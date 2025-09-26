@@ -13,6 +13,14 @@ import
 
 export client, rest_types, eth2_rest_serialization
 
+proc getAttesterDuties*(
+       epoch: Epoch,
+       body: seq[ValidatorIndex]
+     ): RestResponse[GetAttesterDutiesResponse] {.
+     rest, endpoint: "/eth/v1/validator/duties/attester/{epoch}",
+     meth: MethodPost.}
+  ## https://ethereum.github.io/beacon-APIs/#/Validator/getAttesterDuties
+
 proc getAttesterDutiesPlain*(
        epoch: Epoch,
        body: seq[ValidatorIndex]
@@ -20,6 +28,13 @@ proc getAttesterDutiesPlain*(
      rest, endpoint: "/eth/v1/validator/duties/attester/{epoch}",
      meth: MethodPost.}
   ## https://ethereum.github.io/beacon-APIs/#/Validator/getAttesterDuties
+
+proc getProposerDuties*(
+       epoch: Epoch
+     ): RestResponse[GetProposerDutiesResponse] {.
+     rest, endpoint: "/eth/v1/validator/duties/proposer/{epoch}",
+     meth: MethodGet.}
+  ## https://ethereum.github.io/beacon-APIs/#/Validator/getProposerDuties
 
 proc getProposerDutiesPlain*(
        epoch: Epoch
@@ -35,6 +50,14 @@ proc getPtcDutiesPlain*(
      rest, endpoint: "/eth/v1/validator/duties/ptc/{epoch}",
      meth: MethodPost.}
   ## https://ethereum.github.io/beacon-APIs/?urls.primaryName=dev#/Validator/getPtcDuties
+
+proc getSyncCommitteeDuties*(
+       epoch: Epoch,
+       body: seq[ValidatorIndex]
+     ): RestResponse[GetSyncCommitteeDutiesResponse] {.
+     rest, endpoint: "/eth/v1/validator/duties/sync/{epoch}",
+     meth: MethodPost.}
+  ## https://ethereum.github.io/beacon-APIs/#/Validator/getSyncCommitteeDuties
 
 proc getSyncCommitteeDutiesPlain*(
        epoch: Epoch,

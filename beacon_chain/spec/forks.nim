@@ -246,6 +246,11 @@ type
     phase0.Attestation |
     electra.SingleAttestation
 
+  ForkyAttesterSlashing* =
+    phase0.AttesterSlashing |
+    electra.AttesterSlashing |
+    gloas.AttesterSlashing
+
   ForkedAttestation* = object
     case kind*: ConsensusFork
     of ConsensusFork.Phase0:    phase0Data*:    phase0.Attestation
