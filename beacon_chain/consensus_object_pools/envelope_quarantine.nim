@@ -29,6 +29,10 @@ const
 type
   OrphanCacheKey = (Eth2Digest, uint64, ValidatorSig)
   OrphanRecord = object
+    envelope: gloas.SignedExecutionPayloadEnvelope
+    pqEnvelope: PqSignedExecutionPayloadEnvelope
+      ## [New in PQ] Set instead of `envelope` when `isPq`
+    isPq: bool
     trusted: bool
       ## It is set to true when there is source from gossip validated, by root
       ## and by range requests. When it is true, the queue from not-validated
@@ -61,44 +65,35 @@ type
       ## This asynchronous event is triggered when a new orphaned block is added
       ## to the quarantine.
 
+func orphanSigKey(signature: ValidatorSig): ValidatorSig = signature
+
+func orphanSigKey(signature: XMSSSignature): ValidatorSig =
+  var res: ValidatorSig
+  res.blob[0 ..< 32] = eth2digest(signature.blob).data
+  res
+
 template toOrphanCacheKey(
-    envelope: ForkySignedExecutionPayloadEnvelope): OrphanCacheKey =
+    envelope: AnySignedExecutionPayloadEnvelope): OrphanCacheKey =
   (
     envelope.message.beacon_block_root,
-    envelope.message.builder_index, envelope.signature,
+    envelope.message.builder_index, envelope.signature.orphanSigKey,
   )
 
-template withEnvelope(record: OrphanRecord, body: untyped): untyped =
-  case record.kind
-  of ConsensusFork.Heze:
-    template forkyEnvelope: untyped {.inject, used.} = record.hezeEnvelope
-    body
-  else:
-    template forkyEnvelope: untyped {.inject, used.} = record.gloasEnvelope
-    body
+func init(
+    T: type OrphanRecord, envelope: gloas.SignedExecutionPayloadEnvelope,
+    trusted: bool): T =
+  T(envelope: envelope, trusted: trusted)
 
 func init(
-    T: typedesc[OrphanRecord], envelope: ForkySignedExecutionPayloadEnvelope,
+    T: type OrphanRecord, envelope: PqSignedExecutionPayloadEnvelope,
     trusted: bool): T =
-  when typeof(envelope).kind >= ConsensusFork.Heze:
-    T(trusted: trusted, kind: ConsensusFork.Heze, hezeEnvelope: envelope)
-  else:
-    T(trusted: trusted, kind: ConsensusFork.Gloas, gloasEnvelope: envelope)
+  T(pqEnvelope: envelope, isPq: true, trusted: trusted)
 
-func get(
-    record: OrphanRecord, consensusFork: static ConsensusFork
-): Opt[consensusFork.SignedExecutionPayloadEnvelope] =
-  ## The envelope when it is of `consensusFork`, i.e. of its block's fork.
-  when consensusFork >= ConsensusFork.Heze:
-    if record.kind == ConsensusFork.Heze:
-      return ok(record.hezeEnvelope)
+func slot(v: OrphanRecord): Slot =
+  if v.isPq:
+    v.pqEnvelope.message.slot
   else:
-    if record.kind == ConsensusFork.Gloas:
-      return ok(record.gloasEnvelope)
-  err()
-
-func slot(record: OrphanRecord): Slot =
-  withEnvelope(record): forkyEnvelope.message.slot
+    v.envelope.message.slot
 
 proc init*(T: typedesc[EnvelopeQuarantine]): T =
   let missingEvent = newAsyncEvent()
@@ -157,12 +152,12 @@ func hasOrphan*(self: EnvelopeQuarantine, root: Eth2Digest): bool =
 
 func hasOrphan*(
     self: EnvelopeQuarantine,
-    envelope: ForkySignedExecutionPayloadEnvelope): bool =
+    envelope: AnySignedExecutionPayloadEnvelope): bool =
   envelope.toOrphanCacheKey() in self.orphans
 
 func addOrphan(
     self: var EnvelopeQuarantine,
-    envelope: ForkySignedExecutionPayloadEnvelope,
+    envelope: AnySignedExecutionPayloadEnvelope,
     trusted: bool) =
   let cacheKey = envelope.toOrphanCacheKey()
 
@@ -191,14 +186,14 @@ func addOrphan(
 func addOrphan*(
     self: var EnvelopeQuarantine,
     finalizedSlot: Slot,
-    envelope: ForkySignedExecutionPayloadEnvelope) =
+    envelope: AnySignedExecutionPayloadEnvelope) =
   self.cleanupOrphans(finalizedSlot)
   self.addOrphan(envelope, true)
 
 func addUntrustedOrphan*(
     self: var EnvelopeQuarantine,
     finalizedSlot: Slot,
-    envelope: ForkySignedExecutionPayloadEnvelope) =
+    envelope: AnySignedExecutionPayloadEnvelope) =
   self.cleanupOrphans(finalizedSlot)
   self.addOrphan(envelope, false)
 
@@ -243,6 +238,43 @@ func popUntrustedOrphans*(
 
   res
 
+func popOrphan*(
+    self: var EnvelopeQuarantine, blck: pq.SignedBeaconBlock,
+): Opt[PqSignedExecutionPayloadEnvelope] =
+  ## Pop orphaned PQ envelope from trusted source
+  let builderIdx =
+    blck.message.body.signed_execution_payload_bid.message.builder_index
+
+  for k, v in self.peekOrphans(blck.root, builderIdx):
+    if v.trusted and v.isPq:
+      self.orphans.pop(k).isErrOr:
+        return Opt.some(value().pqEnvelope)
+    break
+  Opt.none(PqSignedExecutionPayloadEnvelope)
+
+func popUntrustedOrphans*(
+    self: var EnvelopeQuarantine, blck: pq.SignedBeaconBlock,
+): seq[PqSignedExecutionPayloadEnvelope] =
+  ## Pop orphaned PQ envelopes from untrusted source
+  let builderIdx =
+    blck.message.body.signed_execution_payload_bid.message.builder_index
+
+  var
+    res: seq[PqSignedExecutionPayloadEnvelope]
+    toDel: seq[OrphanCacheKey]
+
+  for k, v in self.peekOrphans(blck.root, builderIdx):
+    if v.trusted:
+      return default(seq[PqSignedExecutionPayloadEnvelope])
+    toDel.add(k)
+    if v.isPq:
+      res.add(v.pqEnvelope)
+
+  for k in toDel:
+    self.orphans.del(k)
+
+  res
+
 proc remove*(self: var EnvelopeQuarantine, root: Eth2Digest) =
   var toDel: seq[OrphanCacheKey]
   for k, _ in self.orphans:
@@ -256,7 +288,7 @@ proc addUnviable*(self: var EnvelopeQuarantine, root: Eth2Digest) =
   self.remove(root)
   self.unviable.put(root, ())
 
-func jsonLog*(envelope: ForkySignedExecutionPayloadEnvelope): string =
+func jsonLog*(envelope: AnySignedExecutionPayloadEnvelope): string =
   $envelope.message.payload.slot_number & "@" &
     shortLog(envelope.message.beacon_block_root) & ">" &
     shortLog(envelope.message.parent_beacon_block_root)
@@ -283,8 +315,10 @@ func debugOrphansJsonDump*(q: EnvelopeQuarantine): string =
       minBlockSlot = slot
     if slot > maxBlockSlot:
       maxBlockSlot = slot
-    withEnvelope(value):
-      res.add("\"" & jsonLog(forkyEnvelope) & "\"")
+    if value.isPq:
+      res.add("\"" & jsonLog(value.pqEnvelope) & "\"")
+    else:
+      res.add("\"" & jsonLog(value.envelope) & "\"")
 
   let
     sminBlockSlot = if len(q.orphans) == 0: "not available" else: $minBlockSlot

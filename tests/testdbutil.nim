@@ -178,7 +178,7 @@ proc lcBackfillDataMatchesFinalized*(
           let blck = dag.getForkedBlock(bsi.bid).valueOr:
             return false
           withBlck(blck):
-            when consensusFork >= ConsensusFork.Altair and
+            when consensusFork.hasSyncCommittees and
                 lcDataForkAtConsensusFork(consensusFork) <= lcDataFork:
               expected[SLOTS_PER_EPOCH - 1 - (epoch.start_slot - slot)] =
                 forkyBlck.toLightClientBlockData(lcDataFork)
@@ -190,7 +190,7 @@ proc lcBackfillDataMatchesFinalized*(
           let blck = dag.getForkedBlock(finalityBid.get).valueOr:
             return false
           withBlck(blck):
-            when consensusFork >= ConsensusFork.Altair and
+            when consensusFork.hasSyncCommittees and
                 lcDataForkAtConsensusFork(consensusFork) <= lcDataFork:
               const gindex =
                 lcDataForkAtConsensusFork(consensusFork).finalized_root_gindex
