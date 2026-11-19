@@ -1040,7 +1040,8 @@ proc newPayload(
 proc newPayload*(
     m: ELManager,
     blck: SomeForkyBeaconBlock,
-    envelope: NoEnvelope | ForkyExecutionPayloadEnvelope,
+    envelope:
+      NoEnvelope | gloas.ExecutionPayloadEnvelope | PqExecutionPayloadEnvelope,
     deadline: DeadlineFuture,
     retry: bool,
 ): Future[Opt[PayloadExecutionStatus]] {.async: (raises: [CancelledError]).} =
@@ -1082,7 +1083,7 @@ proc newPayload*(
 
 proc newPayload*(
     m: ELManager,
-    envelope: ForkyExecutionPayloadEnvelope,
+    envelope: gloas.ExecutionPayloadEnvelope | PqExecutionPayloadEnvelope,
     deadline: DeadlineFuture,
     retry: bool,
 ): Future[Opt[PayloadExecutionStatus]] {.async: (raises: [CancelledError]).} =
