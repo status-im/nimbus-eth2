@@ -101,5 +101,7 @@ template runForkBlockTests(consensusFork: static ConsensusFork) =
           RandomDir, suiteName, path)
 
 withAll(ConsensusFork):
-  when not consensusFork.hasStaleFixtures:
+  # The PQ feature fork has no EF test vectors
+  when consensusFork != ConsensusFork.Pq and
+      not consensusFork.hasStaleFixtures:
     runForkBlockTests(consensusFork)
