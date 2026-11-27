@@ -1701,17 +1701,16 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
         recover_blobs_from_data_columns(
           collectDataColumns(fulu.DataColumnSidecar))
 
-    let final_data = block:
-      var res: Blobs
+    let final_data =
       if vhFilter.len == 0:
-        res = data
+        data
       else:
+        var blobHashes: seq[VersionedHash]
         for blb in data:
           let blb_comm = blobToKzgCommitment(KzgBlob(bytes: blb)).valueOr:
             return RestApiResponse.jsonError(Http500, InvalidAcceptError)
-          if kzg_commitment_to_versioned_hash(blb_comm) in vhFilter:
-            discard res.add blb
-      res
+          blobHashes.add kzg_commitment_to_versioned_hash(blb_comm)
+        selectBlobs(data.asSeq, blobHashes, vhFilter)
 
     if contentType == sszMediaType:
       RestApiResponse.sszResponse(
