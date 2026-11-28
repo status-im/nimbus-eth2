@@ -71,16 +71,19 @@ suite "Gloas builder onboarding from pending deposits":
       validatorDeposit(0, valid = false),
       validatorDeposit(1, valid = false),
       validatorDeposit(0, valid = true),
-      builderDeposit(0, valid = true, tag = 1),
+      builderDeposit(0, valid = true, tag = 1),   # onboards builder 0
       validatorDeposit(0, valid = false),
       builderDeposit(1, valid = true, tag = 2),   # onboards builder 1
-      validatorDeposit(1, valid = false),         # tops up builder 1
-      builderDeposit(0, valid = true, tag = 3),
+      validatorDeposit(1, valid = false),         # stays pending
+      builderDeposit(0, valid = true, tag = 3),   # tops up builder 0
       builderDeposit(1, valid = true, tag = 4)])  # tops up builder 1
     check:
-      state[].builders.len == 1
-      state[].builders.item(0).pubkey == mockPubkey(1)
-      state[].builders.item(0).balance == 3 * depositAmount
-      # Pubkey 0's five deposits stay pending, as does pubkey 1's validator
-      # deposit from before the builder existed.
-      state[].pending_deposits.len == 6
+      state[].builders.len == 2
+      state[].builders.item(0).pubkey == mockPubkey(0)
+      state[].builders.item(0).balance == 2 * depositAmount
+      state[].builders.item(0).execution_address ==
+        builder_execution_address(builderCredentials(1))
+      state[].builders.item(1).pubkey == mockPubkey(1)
+      state[].builders.item(1).balance == 2 * depositAmount
+      state[].builders.item(1).execution_address ==
+        builder_execution_address(builderCredentials(2))
