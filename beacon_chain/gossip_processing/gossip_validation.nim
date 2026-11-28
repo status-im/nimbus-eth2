@@ -956,15 +956,6 @@ proc validateExecutionPayload*(
 
   withState(dag.headState):
     when consensusFork >= ConsensusFork.Gloas:
-      # [REJECT] The number of transactions is within the limit implied by the
-      # parent payload's gas limit
-      let
-        max_gas_limit = get_max_payload_gas_limit(
-          dag, blckRef.parent, bid.parent_block_hash, bid.gas_limit)
-        max_payload_transactions = max_gas_limit div dag.cfg.MIN_TRANSACTION_GAS
-      if payload.transactions.lenu64() > max_payload_transactions:
-        return dag.checkedReject("ExecutionPayload: too many transactions")
-
       # [REJECT] The payload builds on the execution head of the block's
       # post-state
       if payload.parent_hash != forkyState.data.latest_block_hash:
@@ -988,6 +979,15 @@ proc validateExecutionPayload*(
           hash_tree_root(forkyState.data.payload_expected_withdrawals):
         return dag.checkedReject(
           "ExecutionPayload: payload's withdrawals do not match the expected withdrawals")
+
+      # [REJECT] The number of transactions is within the limit implied by the
+      # parent payload's gas limit
+      let
+        max_gas_limit = get_max_payload_gas_limit(
+          dag, blckRef.parent, bid.parent_block_hash, bid.gas_limit)
+        max_payload_transactions = max_gas_limit div dag.cfg.MIN_TRANSACTION_GAS
+      if payload.transactions.lenu64() > max_payload_transactions:
+        return dag.checkedReject("ExecutionPayload: too many transactions")
     else:
       return dag.checkedReject(
         "ExecutionPayload: must be in Gloas or later forks")
