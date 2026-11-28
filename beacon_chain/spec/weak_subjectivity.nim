@@ -14,6 +14,8 @@ import
 const SAFETY_DECAY* = 10'u64
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/weak-subjectivity.md#compute_weak_subjectivity_period
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/electra/weak-subjectivity.md#modified-compute_weak_subjectivity_period
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/weak-subjectivity.md#modified-compute_weak_subjectivity_period
 func compute_weak_subjectivity_period(
     cfg: RuntimeConfig, state: ForkyBeaconState): uint64 =
   ## Returns the weak subjectivity period for the current ``state``.
@@ -27,6 +29,19 @@ func compute_weak_subjectivity_period(
   var
     cache: StateCache
     ws_period = cfg.MIN_VALIDATOR_WITHDRAWABILITY_DELAY
+
+  when typeof(state).kind >= ConsensusFork.Electra:
+    let
+      total_active_balance = get_total_active_balance(state, cache).distinctBase
+      churn =
+        when typeof(state).kind >= ConsensusFork.Gloas:
+          2 * get_exit_churn_limit(cfg, state, cache).distinctBase div 3 +
+            get_activation_churn_limit(cfg, state, cache).distinctBase div 3 +
+            get_consolidation_churn_limit(cfg, state, cache).distinctBase
+        else:
+          get_balance_churn_limit(cfg, state, cache).distinctBase
+    return ws_period + SAFETY_DECAY * total_active_balance div (2 * churn * 100)
+
   let
     N = get_active_validator_indices_len(state, get_current_epoch(state))
     t = (get_total_active_balance(state, cache) div N).toEther()
