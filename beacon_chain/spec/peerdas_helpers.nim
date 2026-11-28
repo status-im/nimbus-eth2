@@ -593,10 +593,16 @@ template verifyKzgBatchBody(
 
   var totalCells = 0
   for sidecar {.inject.} in sidecarsArg:
-    if sidecar.column.len != expectedLen or
-        sidecar.column.len != sidecar.kzg_proofs.len or
-        sidecar.column.len != sidecar.kzg_commitments.len:
-      return err("DataColumnSidecar: length mismatch")
+    when sidecar is gloas.DataColumnSidecar:
+      if sidecar.column.len != expectedLen or
+          sidecar.column.len != sidecar.kzg_proofs.len:
+        return err("DataColumnSidecar: length mismatch")
+    elif sidecar is fulu.DataColumnSidecar:
+      if sidecar.column.len != expectedLen or
+          sidecar.column.len != sidecar.kzg_proofs.len or
+          sidecar.column.len != sidecar.kzg_commitments.len:
+        return err("DataColumnSidecar: length mismatch")
+
     totalCells += sidecar.column.len
 
   var
