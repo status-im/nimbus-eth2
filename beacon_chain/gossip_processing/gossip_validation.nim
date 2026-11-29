@@ -964,6 +964,13 @@ proc validateExecutionPayload*(
     return dag.checkedReject(
       "ExecutionPayload: payload's block hash is not computed correctly")
 
+  # [REJECT] The payload builds on the execution head of the block's post-state
+  #
+  # blckRef has been checked valid so checking with the block instead of state
+  if payload.parent_hash != bid.parent_block_hash:
+    return dag.checkedReject(
+      "ExecutionPayload: payload's parent hash does not match the latest block hash")
+
   let builderKey = withState(dag.headState):
     when consensusFork >= ConsensusFork.Gloas:
       if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
@@ -1002,11 +1009,6 @@ proc validateExecutionPayload*(
     return errIgnore("ExecutionPayload: cannot get the targeted state")
   withState(dag.clearanceState):
     when consensusFork >= ConsensusFork.Gloas:
-      # [REJECT] The payload builds on the execution head of the block's post-state
-      if payload.parent_hash != forkyState.data.latest_block_hash:
-        return dag.checkedReject(
-          "ExecutionPayload: payload's parent hash does not match the latest block hash")
-
       # [REJECT] The payload's timestamp is correct with respect to the slot
       if payload.timestamp !=
           dag.timeParams.compute_timestamp_at_slot(forkyState.data, blockSlot):
