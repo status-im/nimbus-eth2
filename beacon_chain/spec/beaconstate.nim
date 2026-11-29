@@ -3416,7 +3416,7 @@ func get_pending_balance_to_withdraw_for_builder*(
 
   sum
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md.md#new-get_builder_bid_limit
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-get_builder_bid_limit
 func get_builder_bid_limit*(
     state: gloas.BeaconState | heze.BeaconState,
     builder_index: BuilderIndex): uint64 =

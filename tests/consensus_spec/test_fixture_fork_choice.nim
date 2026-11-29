@@ -32,7 +32,6 @@ from std/strutils import contains, rsplit
 from stew/byteutils import fromHex
 from ../testbcutil import addHeadBlock
 from ../../beacon_chain/spec/peerdas_helpers import
-  verify_data_column_sidecar_inclusion_proof,
   verify_data_column_sidecar_kzg_proofs
 from ../../beacon_chain/spec/state_transition_block import
   check_attester_slashing, validate_blobs

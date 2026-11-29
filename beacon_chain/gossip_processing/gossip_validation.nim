@@ -1001,13 +1001,26 @@ proc validateExecutionPayload*(
   if payload.transactions.lenu64() > max_payload_transactions:
     return dag.checkedReject("ExecutionPayload: too many transactions")
 
-  debugGloasComment("revisit if we can avoid updateState")
-  var cache: StateCache
   let bsi = BlockSlotId.init(blckRef.bid, payload.slot_number)
-  dag.loadStateCache(cache, bsi.bid, blckRef.slot.epoch())
-  if not dag.updateState(dag.clearanceState, bsi, false, cache, {}):
-    return errIgnore("ExecutionPayload: cannot get the targeted state")
-  withState(dag.clearanceState):
+
+  template isAtBlock(state: ForkedHashedBeaconState): bool =
+    state.matches_block_slot(bsi.bid.root, bsi.slot)
+
+  let state =
+    if dag.clearanceState.isAtBlock:
+      addr dag.clearanceState
+    elif dag.headState.isAtBlock:
+      addr dag.headState
+    elif dag.epochRefState.isAtBlock:
+      addr dag.epochRefState
+    else:
+      debugGloasComment("revisit if we can avoid updateState")
+      var cache: StateCache
+      dag.loadStateCache(cache, bsi.bid, blckRef.slot.epoch())
+      if not dag.updateState(dag.clearanceState, bsi, false, cache, {}):
+        return errIgnore("ExecutionPayload: cannot get the targeted state")
+      addr dag.clearanceState
+  withState(state[]):
     when consensusFork >= ConsensusFork.Gloas:
       # [REJECT] The payload's timestamp is correct with respect to the slot
       if payload.timestamp !=

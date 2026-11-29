@@ -87,3 +87,4 @@ suite "Gloas builder onboarding from pending deposits":
       state[].builders.item(1).balance == 2 * depositAmount
       state[].builders.item(1).execution_address ==
         builder_execution_address(builderCredentials(2))
+      state[].pending_deposits.len == 5
