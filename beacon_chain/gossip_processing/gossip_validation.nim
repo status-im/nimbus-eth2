@@ -954,24 +954,37 @@ proc validateExecutionPayload*(
   if payload.withdrawals.lenu64 > MAX_WITHDRAWALS_PER_PAYLOAD:
     return dag.checkedReject("ExecutionPayload: too many withdrawals")
 
-  withState(dag.headState):
-    when consensusFork >= ConsensusFork.Gloas:
-      # [REJECT] The payload builds on the execution head of the block's
-      # post-state
-      if payload.parent_hash != forkyState.data.latest_block_hash:
-        return dag.checkedReject(
-          "ExecutionPayload: payload's parent hash does not match the latest block hash")
+  # [REJECT] The payload builds on the execution head of the block's post-state
+  #
+  # blckRef has been checked valid so checking with blckRef instead of state
+  if Opt.some(payload.parent_hash) !=
+      dag.loadExecutionAndParentBlockHash(blckRef).parentHash:
+    return dag.checkedReject(
+      "ExecutionPayload: payload's parent hash does not match the latest block hash")
 
+  # [REJECT] The payload contains no empty transactions
+  if payload.transactions.asSeq().anyIt(it.len() == 0):
+    return dag.checkedReject(
+      "ExecutionPayload: payload contains an empty transaction")
+
+  # [REJECT] The payload's block hash is computed correctly
+  if payload.block_hash != envelope.compute_execution_block_hash():
+    return dag.checkedReject(
+      "ExecutionPayload: payload's block hash is not computed correctly")
+
+  debugGloasComment("revisit if we can avoid updateState")
+  var cache: StateCache
+  let bsi = BlockSlotId.init(blckRef.bid, payload.slot_number)
+  dag.loadStateCache(cache, bsi.bid, blckRef.slot.epoch())
+  if not dag.updateState(dag.clearanceState, bsi, false, cache, {}):
+    return errIgnore("ExecutionPayload: cannot get the targeted state")
+  let builderKey = withState(dag.clearanceState):
+    when consensusFork >= ConsensusFork.Gloas:
       # [REJECT] The payload's timestamp is correct with respect to the slot
       if payload.timestamp !=
           dag.timeParams.compute_timestamp_at_slot(forkyState.data, blockSlot):
         return dag.checkedReject(
           "ExecutionPayload: incorrect execution payload timestamp")
-
-      # [REJECT] The payload contains no empty transactions
-      if payload.transactions.asSeq().anyIt(it.len() == 0):
-        return dag.checkedReject(
-          "ExecutionPayload: payload contains an empty transaction")
 
       # [REJECT] The payload's withdrawals match the withdrawals expected by the
       # block's post-state
@@ -980,37 +993,25 @@ proc validateExecutionPayload*(
         return dag.checkedReject(
           "ExecutionPayload: payload's withdrawals do not match the expected withdrawals")
 
-      # [REJECT] The number of transactions is within the limit implied by the
-      # parent payload's gas limit
-      let
-        max_gas_limit = get_max_payload_gas_limit(
-          dag, blckRef.parent, bid.parent_block_hash, bid.gas_limit)
-        max_payload_transactions = max_gas_limit div dag.cfg.MIN_TRANSACTION_GAS
-      if payload.transactions.lenu64() > max_payload_transactions:
-        return dag.checkedReject("ExecutionPayload: too many transactions")
+      if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
+        forkyState.data.validators.item(proposerIndex).pubkey
+      else:
+        if bid.builder_index >= forkyState.data.builders.lenu64:
+          return dag.checkedReject("ExecutionPayload: unknown builder")
+        forkyState.data.builders.item(bid.builder_index).pubkey
     else:
-      return dag.checkedReject(
-        "ExecutionPayload: must be in Gloas or later forks")
+      return dag.checkedReject("ExecutionPayload: invalid fork")
 
-  # [REJECT] The payload's block hash is computed correctly
-  if payload.block_hash != envelope.compute_execution_block_hash():
-    return dag.checkedReject(
-      "ExecutionPayload: payload's block hash is not computed correctly")
+  # [REJECT] The number of transactions is within the limit implied by the
+  # parent payload's gas limit
+  let
+    max_gas_limit = get_max_payload_gas_limit(
+      dag, blckRef.parent, bid.parent_block_hash, bid.gas_limit)
+    max_payload_transactions = max_gas_limit div dag.cfg.MIN_TRANSACTION_GAS
+  if payload.transactions.lenu64() > max_payload_transactions:
+    return dag.checkedReject("ExecutionPayload: too many transactions")
 
   # [REJECT] The envelope signature is valid
-  # TODO: headState may not match the envelope's fork during extended
-  # non-finality.
-  let builderKey =
-    withState(dag.headState):
-      when consensusFork >= ConsensusFork.Gloas:
-        if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
-          forkyState.data.validators.item(proposerIndex).pubkey
-        else:
-          if bid.builder_index >= forkyState.data.builders.lenu64:
-            return dag.checkedReject("ExecutionPayload: unknown builder")
-          forkyState.data.builders.item(bid.builder_index).pubkey
-      else:
-        return dag.checkedReject("ExecutionPayload: invalid fork")
   if not verify_execution_payload_envelope_signature(
       dag.forkAtEpoch(envelope.slot.epoch),
       dag.genesis_validators_root,
