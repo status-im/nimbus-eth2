@@ -954,14 +954,6 @@ proc validateExecutionPayload*(
   if payload.withdrawals.lenu64 > MAX_WITHDRAWALS_PER_PAYLOAD:
     return dag.checkedReject("ExecutionPayload: too many withdrawals")
 
-  # [REJECT] The payload builds on the execution head of the block's post-state
-  #
-  # blckRef has been checked valid so checking with blckRef instead of state
-  if Opt.some(payload.parent_hash) !=
-      dag.loadExecutionAndParentBlockHash(blckRef).parentHash:
-    return dag.checkedReject(
-      "ExecutionPayload: payload's parent hash does not match the latest block hash")
-
   # [REJECT] The payload contains no empty transactions
   if payload.transactions.asSeq().anyIt(it.len() == 0):
     return dag.checkedReject(
@@ -980,6 +972,11 @@ proc validateExecutionPayload*(
     return errIgnore("ExecutionPayload: cannot get the targeted state")
   let builderKey = withState(dag.clearanceState):
     when consensusFork >= ConsensusFork.Gloas:
+      # [REJECT] The payload builds on the execution head of the block's post-state
+      if payload.parent_hash != forkyState.data.latest_block_hash:
+        return dag.checkedReject(
+          "ExecutionPayload: payload's parent hash does not match the latest block hash")
+
       # [REJECT] The payload's timestamp is correct with respect to the slot
       if payload.timestamp !=
           dag.timeParams.compute_timestamp_at_slot(forkyState.data, blockSlot):
