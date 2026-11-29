@@ -964,13 +964,43 @@ proc validateExecutionPayload*(
     return dag.checkedReject(
       "ExecutionPayload: payload's block hash is not computed correctly")
 
+  let builderKey = withState(dag.headState):
+    when consensusFork >= ConsensusFork.Gloas:
+      if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
+        forkyState.data.validators.item(proposerIndex).pubkey
+      else:
+        if bid.builder_index >= forkyState.data.builders.lenu64:
+          return dag.checkedReject("ExecutionPayload: unknown builder")
+        forkyState.data.builders.item(bid.builder_index).pubkey
+    else:
+      return dag.checkedReject("ExecutionPayload: invalid fork")
+
+  # [REJECT] The envelope signature is valid
+  if not verify_execution_payload_envelope_signature(
+      dag.forkAtEpoch(envelope.slot.epoch),
+      dag.genesis_validators_root,
+      envelope.slot.epoch,
+      signed_execution_payload_envelope.message,
+      builderKey,
+      signed_execution_payload_envelope.signature):
+    return dag.checkedReject("ExecutionPayload: invalid envelope signature")
+
+  # [REJECT] The number of transactions is within the limit implied by the
+  # parent payload's gas limit
+  let
+    max_gas_limit = get_max_payload_gas_limit(
+      dag, blckRef.parent, bid.parent_block_hash, bid.gas_limit)
+    max_payload_transactions = max_gas_limit div dag.cfg.MIN_TRANSACTION_GAS
+  if payload.transactions.lenu64() > max_payload_transactions:
+    return dag.checkedReject("ExecutionPayload: too many transactions")
+
   debugGloasComment("revisit if we can avoid updateState")
   var cache: StateCache
   let bsi = BlockSlotId.init(blckRef.bid, payload.slot_number)
   dag.loadStateCache(cache, bsi.bid, blckRef.slot.epoch())
   if not dag.updateState(dag.clearanceState, bsi, false, cache, {}):
     return errIgnore("ExecutionPayload: cannot get the targeted state")
-  let builderKey = withState(dag.clearanceState):
+  withState(dag.clearanceState):
     when consensusFork >= ConsensusFork.Gloas:
       # [REJECT] The payload builds on the execution head of the block's post-state
       if payload.parent_hash != forkyState.data.latest_block_hash:
@@ -989,34 +1019,8 @@ proc validateExecutionPayload*(
           hash_tree_root(forkyState.data.payload_expected_withdrawals):
         return dag.checkedReject(
           "ExecutionPayload: payload's withdrawals do not match the expected withdrawals")
-
-      if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
-        forkyState.data.validators.item(proposerIndex).pubkey
-      else:
-        if bid.builder_index >= forkyState.data.builders.lenu64:
-          return dag.checkedReject("ExecutionPayload: unknown builder")
-        forkyState.data.builders.item(bid.builder_index).pubkey
     else:
       return dag.checkedReject("ExecutionPayload: invalid fork")
-
-  # [REJECT] The number of transactions is within the limit implied by the
-  # parent payload's gas limit
-  let
-    max_gas_limit = get_max_payload_gas_limit(
-      dag, blckRef.parent, bid.parent_block_hash, bid.gas_limit)
-    max_payload_transactions = max_gas_limit div dag.cfg.MIN_TRANSACTION_GAS
-  if payload.transactions.lenu64() > max_payload_transactions:
-    return dag.checkedReject("ExecutionPayload: too many transactions")
-
-  # [REJECT] The envelope signature is valid
-  if not verify_execution_payload_envelope_signature(
-      dag.forkAtEpoch(envelope.slot.epoch),
-      dag.genesis_validators_root,
-      envelope.slot.epoch,
-      signed_execution_payload_envelope.message,
-      builderKey,
-      signed_execution_payload_envelope.signature):
-    return dag.checkedReject("ExecutionPayload: invalid envelope signature")
 
   ok()
 
