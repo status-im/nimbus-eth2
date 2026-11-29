@@ -3323,7 +3323,6 @@ proc is_proposer_equivocation*(dag: ChainDAGRef, root: Eth2Digest): bool =
     proposer = dag.getProposer(blck, blck.slot).valueOr: return false
   var count = 0
   for other in dag.heads:
-    if blck == other: continue
     if blck.slot != other.slot: continue
     if dag.getProposer(other, other.slot) == Opt.some(proposer):
       inc count
