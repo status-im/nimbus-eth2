@@ -1309,6 +1309,9 @@ proc readRuntimeConfig*(
     checkParsedValue(
       "BLOB_SCHEDULE.MAX_BLOBS_PER_BLOCK", entry.MAX_BLOBS_PER_BLOCK,
       MAX_BLOB_COMMITMENTS_PER_BLOCK, `<=`)
+  checkParsedValue(
+    "MIN_TRANSACTION_GAS", cfg.MIN_TRANSACTION_GAS,
+    1'u64 .. uint64.high, `in`)
 
   var unknowns: seq[string]
   for name in values.keys:
