@@ -10,7 +10,7 @@
 import
   std/[enumerate, sets],
   ../consensus_object_pools/[blockchain_dag, spec_cache],
-  ./[fork_choice_focil, fork_choice_helpers, fork_choice_types, proto_array]
+  ./[fork_choice_focil, fork_choice_types, proto_array]
 
 from ../spec/datatypes/gloas import
   ExecutionPayloadBid, PAYLOAD_TIMELY_THRESHOLD,
@@ -122,7 +122,7 @@ proc is_bid_compatible_with_head*(
     let
       bid_slot_ok = (head.slot + 1) == bid.slot
       head_late = head.root notin self.backend.timely_attestation
-      proposer_equivocation = self.is_proposer_equivocation(dag, head.root)
+      proposer_equivocation = dag.is_proposer_equivocation(head.root)
     return bid_slot_ok and (head_late or proposer_equivocation)
 
   if bid.parent_block_root != head.root:
