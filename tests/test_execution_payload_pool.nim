@@ -72,7 +72,7 @@ suite "Execution Payload Bid Pool":
       highest.get().message.value == 100.Gwei
       highest.get().message.builder_index == 1
 
-  test "Duplicate detection - same builder same slot":
+  test "Increment seen count - same builder same slot":
     let
       bid1 = makeBid(10.Slot, 1, blockRoot, parentHash1, 100.Gwei)
       bid2 = makeBid(10.Slot, 1, blockRoot, parentHash1, 200.Gwei)
@@ -86,8 +86,10 @@ suite "Execution Payload Bid Pool":
     let highest = pool.getHighestBidForSlotAndParent(
       10.Slot, blockRoot, PayloadAvailability.Timely)
     check:
+      pool.getSeenBidCount(
+        10.Slot, 1, blockRoot, PayloadAvailability.Timely) == 2
       highest.isSome()
-      highest.get().message.value == 100.Gwei
+      highest.get().message.value == 200.Gwei
 
   test "Highest bid selection - different builders":
     pool.addBid(
