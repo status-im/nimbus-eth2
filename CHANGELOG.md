@@ -1,7 +1,7 @@
-2026-11-30 v26.11.1
+2026-11-30 v26.11.2
 ===================
 
-The Nimbus consensus client `v26.11` release is `high-urgency` for Hoodi due to scheduling its Glamsterdam fork activation, `medium-urgency` for other networks, and otherwise fills in remaining Glamsterdam beacon REST API endpoint implementations. `v26.11.1` has no functional changes from `v26.11.0`, but only fixes version numbers, so listed improvements and fixes are identical.
+The Nimbus consensus client `v26.11` release is `high-urgency` for Hoodi due to scheduling its Glamsterdam fork activation, `medium-urgency` for other networks, and otherwise fills in remaining Glamsterdam beacon REST API endpoint implementations. `v26.11.2` has no functional changes from `v26.11.0`, but only fixes version numbers, so listed improvements and fixes are identical.
 
 ### Improvements
 
