@@ -17,7 +17,8 @@ import
 from std/sequtils import countIt
 from std/streams import close, openFileStream
 from ../testutil import preset, suite, test
-from ./fixtures_utils import SszTestsDir, loadBlock, parseTest
+from ./fixtures_utils import
+  SszTestsDir, loadBlock, loadForkedState, parseTest
 
 type
   TransitionInfo = object
@@ -42,10 +43,9 @@ proc runTest(
   let testPath = testDir / unitTestName
 
   test testName & " - " & unitTestName & preset():
-    let preState =
-      newClone(parseTest(testPath/"pre.ssz_snappy", SSZ, AnteBeaconState))
     var
-      fhPreState = ForkedHashedBeaconState.new(preState[])
+      fhPreState = loadForkedState(
+        testPath/"pre.ssz_snappy", AnteBeaconState.kind)
       cache = StateCache()
       info = ForkedEpochInfo()
 
@@ -80,8 +80,8 @@ proc runTest(
         checkResult(res, i)
 
     if hasPostState:
-      let postState = newClone(
-        parseTest(testPath/"post.ssz_snappy", SSZ, PostBeaconState))
+      let postState =
+        parseTest(testPath/"post.ssz_snappy", SSZ, ref PostBeaconState)
       when false:
         reportDiff(fhPreState.data, postState)
       doAssert fhPreState[].root == postState[].hash_tree_root()
