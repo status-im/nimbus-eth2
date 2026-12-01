@@ -248,7 +248,8 @@ proc handleLightClientUpdates*(node: BeaconNode, slot: Slot)
     node.dag.timeParams.lightClientFinalityUpdateSlotOffset ==
     node.dag.timeParams.lightClientOptimisticUpdateSlotOffset)
   let sendTime = node.beaconClock.fromNow(
-    slot.light_client_finality_update_time(node.dag.timeParams))
+    slot.light_client_finality_update_time(
+      node.dag.timeParams, node.dag.cfg.consensusForkAtEpoch(slot.epoch)))
   if sendTime.inFuture:
     debug "Waiting to send LC updates", slot, delay = shortLog(sendTime.offset)
     await sleepAsync(sendTime.offset)

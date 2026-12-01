@@ -262,16 +262,6 @@ func inclusion_list_deadline*(
     s: Slot, timeParams: TimeParams): BeaconTime =
   s.start_beacon_time(timeParams) + timeParams.inclusionListSlotOffset
 
-func light_client_finality_update_time*(
-    s: Slot, timeParams: TimeParams): BeaconTime =
-  s.start_beacon_time(timeParams) +
-    timeParams.lightClientFinalityUpdateSlotOffset
-
-func light_client_optimistic_update_time*(
-    s: Slot, timeParams: TimeParams): BeaconTime =
-  s.start_beacon_time(timeParams) +
-    timeParams.lightClientOptimisticUpdateSlotOffset
-
 func slotOrZero*(time: BeaconTime, timeParams: TimeParams): Slot =
   let exSlot = time.toSlot(timeParams)
   if exSlot.afterGenesis: exSlot.slot

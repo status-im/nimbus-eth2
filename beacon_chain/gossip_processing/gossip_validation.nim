@@ -1877,7 +1877,8 @@ proc validateLightClientFinalityUpdate*(
         GENESIS_SLOT
     currentTime = wallTime + dag.cfg.gossipClockDisparityDuration
     forwardTime = signature_slot
-      .light_client_finality_update_time(dag.timeParams)
+      .light_client_finality_update_time(
+        dag.timeParams, dag.cfg.consensusForkAtEpoch(signature_slot.epoch))
   if currentTime < forwardTime:
     # [IGNORE] The `finality_update` is received after the block at
     # `signature_slot` was given enough time to propagate through the network.
@@ -1915,7 +1916,8 @@ proc validateLightClientOptimisticUpdate*(
         GENESIS_SLOT
     currentTime = wallTime + dag.cfg.gossipClockDisparityDuration
     forwardTime = signature_slot
-      .light_client_optimistic_update_time(dag.timeParams)
+      .light_client_optimistic_update_time(
+        dag.timeParams, dag.cfg.consensusForkAtEpoch(signature_slot.epoch))
   if currentTime < forwardTime:
     # [IGNORE] The `optimistic_update` is received after the block at
     # `signature_slot` was given enough time to propagate through the network.

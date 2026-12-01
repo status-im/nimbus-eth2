@@ -637,6 +637,18 @@ func sync_contribution_deadline*(
   else:
     sync_contribution_deadline_legacy(s, timeParams)
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/altair/light-client/p2p-interface.md#light_client_finality_update
+func light_client_finality_update_time*(
+    s: Slot, timeParams: TimeParams,
+    consensusFork: ConsensusFork): BeaconTime =
+  sync_committee_message_deadline(s, timeParams, consensusFork)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/altair/light-client/p2p-interface.md#light_client_optimistic_update
+func light_client_optimistic_update_time*(
+    s: Slot, timeParams: TimeParams,
+    consensusFork: ConsensusFork): BeaconTime =
+  sync_committee_message_deadline(s, timeParams, consensusFork)
+
 func hexNoPad(v: uint16): string =
   ## Lowercase hex with no leading zeros ("0" for zero).
   const digits = "0123456789abcdef"
