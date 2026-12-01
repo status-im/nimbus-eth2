@@ -257,6 +257,24 @@ iterator get_ptc*(epochRef: EpochRef, slot: Slot): ValidatorIndex =
   for vidx in epochRef.ptc[slot.since_epoch_start]:
     yield vidx
 
+# https://github.com/ethereum/beacon-APIs/blob/master/apis/validator/duties/ptc.yaml
+func ptc_dependent_slot*(cfg: RuntimeConfig, epochRef: EpochRef): Slot =
+  ## The PTC of `GLOAS_FORK_EPOCH` is computed at the fork (see
+  ## `initialize_ptc_window`) from the state at the end of the last pre-Gloas
+  ## epoch, so it depends on the last block before the fork epoch. Later PTCs
+  ## are computed one epoch ahead, like the attester shuffling.
+  if epochRef.epoch == cfg.GLOAS_FORK_EPOCH:
+    epochRef.proposer_dependent_slot
+  else:
+    epochRef.shufflingRef.attester_dependent_slot
+
+func ptc_dependent_root*(cfg: RuntimeConfig, epochRef: EpochRef): Eth2Digest =
+  ## Dependent root matching `ptc_dependent_slot`
+  if epochRef.epoch == cfg.GLOAS_FORK_EPOCH:
+    epochRef.proposer_dependent_root
+  else:
+    epochRef.shufflingRef.attester_dependent_root
+
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.13/specs/heze/beacon-chain.md#new-get_inclusion_list_committee
 iterator get_inclusion_list_committee*(
     shufflingRef: ShufflingRef, slot: Slot): (int, uint64) =
