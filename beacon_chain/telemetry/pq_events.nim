@@ -368,7 +368,7 @@ proc isScheduled*(duty: PqDutyRef): bool =
   duty.id in scheduledDuties
 
 proc recordPqCommitteeDutyScheduled*(
-    duty: PqDutyRef, wallSlot: Slot, collectionUnixNs, broadcastUnixNs: uint64,
+    duty: PqDutyRef, wallSlot: Slot, collectionUnixNs, publishUnixNs: uint64,
     position: uint64, committee_index: CommitteeIndex,
     committeeMembers, committeesPerSlot: int) =
   ## `pq.duty_scheduled` of an aggregator, the first time it is known.
@@ -386,14 +386,14 @@ proc recordPqCommitteeDutyScheduled*(
     ("slot", tv(duty.slot.uint64)),
     ("known", tel.point(known)),
     ("collection_unix_ns", ns(collectionUnixNs)),
-    ("broadcast_unix_ns", ns(broadcastUnixNs)),
+    ("scheduled_publish_unix_ns", ns(publishUnixNs)),
     ("aggregator_position", tv(position)),
     ("committee_index", tv(committee_index.uint64)),
     ("committee_members", tv(committeeMembers)),
     ("committees_per_slot", tv(committeesPerSlot))))
 
 proc recordPqProposalDutyScheduled*(
-    duty: PqDutyRef, wallSlot: Slot, proposalUnixNs: uint64) =
+    duty: PqDutyRef, wallSlot: Slot, publishUnixNs: uint64) =
   ## `pq.duty_scheduled` of a proposer, the first time it is known.
   if not pqTel() or duty.isScheduled:
     return
@@ -408,10 +408,10 @@ proc recordPqProposalDutyScheduled*(
     ("kind", tv("proposal")),
     ("slot", tv(duty.slot.uint64)),
     ("known", tel.point(known)),
-    ("proposal_unix_ns", ns(proposalUnixNs))))
+    ("scheduled_publish_unix_ns", ns(publishUnixNs))))
 
 proc recordPqCommitteeDutyCompleted*(
-    duty: PqDutyRef, outcome, reason: string, late: bool,
+    duty: PqDutyRef, outcome, reason: string,
     collectionClosed: TelTime, availableSigners, selectedSigners: Opt[int],
     publication: string, publishedAt: TelTime) =
   ## `pq.duty_completed` of an aggregator.
@@ -428,7 +428,6 @@ proc recordPqCommitteeDutyCompleted*(
     ("terminal", tel.point(terminal)),
     ("outcome", tv(outcome)),
     ("reason", tv(reason)),
-    ("late", tv(late)),
     ("collection_closed", tel.pointOr(collectionClosed, "not_reached")))
   if availableSigners.isSome:
     data.add "available_signers", tv(availableSigners.get)
@@ -441,7 +440,7 @@ proc recordPqCommitteeDutyCompleted*(
   tel.record(TelEvent.PqDutyCompleted, terminal, data)
 
 proc recordPqProposalDutyCompleted*(
-    duty: PqDutyRef, outcome, reason: string, late: bool,
+    duty: PqDutyRef, outcome, reason: string,
     selection: PqSelection, parentRoot: Opt[Eth2Digest],
     publishedAt: TelTime) =
   ## `pq.duty_completed` of a proposer.
@@ -471,7 +470,6 @@ proc recordPqProposalDutyCompleted*(
     ("terminal", tel.point(terminal)),
     ("outcome", tv(outcome)),
     ("reason", tv(reason)),
-    ("late", tv(late)),
     ("selection_time", tel.pointOr(selection.time, "not_reached")),
     ("selected_operations", tv(operations)),
     ("reused_messages", tv(reused)))
