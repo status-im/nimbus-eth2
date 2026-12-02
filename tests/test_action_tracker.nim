@@ -14,10 +14,32 @@ import
 
 from ../beacon_chain/consensus_object_pools/block_pools_types import
   ShufflingRef
+from ../beacon_chain/spec/beaconstate import dependent_root
 
 const
   EPOCHS_PER_SUBNET_SUBSCRIPTION = 256
   SUBNETS_PER_NODE = 2
+
+proc updatesAfterGenesis(): tuple[first, second, secondDone: bool] =
+  ## Whether epochs 0 and 1 need an update once epoch 0 was calculated, and
+  ## epoch 1 once it was too. Both depend on the genesis block.
+  var
+    tracker = ActionTracker.init(
+      default(UInt256), false, EPOCHS_PER_SUBNET_SUBSCRIPTION, SUBNETS_PER_NODE)
+    beaconProposers: array[SLOTS_PER_EPOCH, Opt[ValidatorIndex]]
+  let
+    state = (ref phase0.HashedBeaconState)()
+    dependentRoot = state[].dependent_root(Epoch(0))
+  tracker.updateActions(
+    ShufflingRef(epoch: Epoch(0), attester_dependent_root: dependentRoot),
+    beaconProposers)
+  let
+    first = tracker.needsUpdate(state[], Epoch(0))
+    second = tracker.needsUpdate(state[], Epoch(1))
+  tracker.updateActions(
+    ShufflingRef(epoch: Epoch(1), attester_dependent_root: dependentRoot),
+    beaconProposers)
+  (first, second, tracker.needsUpdate(state[], Epoch(1)))
 
 suite "subnet tracker":
   test "should register stability subnets on attester duties":
@@ -201,3 +223,6 @@ suite "subnet tracker":
       (tracker.ptcSlots[1] and (1'u32 shl 0)) != 0   # Slot 32
       (tracker.ptcSlots[1] and (1'u32 shl 15)) != 0  # Slot 47
       (tracker.ptcSlots[1] and (1'u32 shl 31)) != 0  # Slot 63
+
+  test "should update an epoch that shares its dependent root":
+    check updatesAfterGenesis() == (false, true, false)
