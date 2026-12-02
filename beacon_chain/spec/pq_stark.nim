@@ -9,7 +9,7 @@
 
 ## STARK proofs of many XMSS signatures (the spec's `stark` module).
 ##
-## https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#new-stark_prove_aggregates
+## https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-stark_prove_aggregates
 ##
 ## Two backends:
 ##

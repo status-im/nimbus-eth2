@@ -173,29 +173,93 @@ func get_committee_count_per_slot*(num_active_validators: uint64): uint64 =
     num_active_validators div SLOTS_PER_EPOCH div TARGET_COMMITTEE_SIZE,
     1'u64, MAX_COMMITTEES_PER_SLOT)
 
-var xMaxCommitteeCountPerSlot = MAX_COMMITTEES_PER_SLOT_PQ
-  ## `X_MAX_COMMITTEE_COUNT_PER_SLOT` of the network of this process. The
-  ## config value is temporary and only for testing, and the committee count
-  ## is asked for where no config is at hand: it is set once, when the config
-  ## of the network is loaded, and read from then on.
+const
+  X_COMMITTEE_COUNT_STAGE_EPOCHS = 8'u64
+    ## Epochs for which an entry of `X_COMMITTEE_COUNTS` is held
+  X_MAX_COMMITTEE_COUNT_STAGES = 8
+    ## More than the distinct powers of two up to `MAX_COMMITTEES_PER_SLOT_PQ`
+
+var
+  xMaxCommitteeCountPerSlot = MAX_COMMITTEES_PER_SLOT_PQ
+    ## `X_MAX_COMMITTEE_COUNT_PER_SLOT` of the network of this process. The
+    ## config value is temporary and only for testing, and the committee count
+    ## is asked for where no config is at hand: it is set once, when the config
+    ## of the network is loaded, and read from then on.
+  xCommitteeCounts: array[X_MAX_COMMITTEE_COUNT_STAGES, uint64]
+  xCommitteeCountsLen = 0
+    ## `X_COMMITTEE_COUNTS` of the network of this process, set and read in
+    ## the same way.
+
+static: doAssert MAX_COMMITTEES_PER_SLOT_PQ < 1 shl X_MAX_COMMITTEE_COUNT_STAGES
 
 proc setXMaxCommitteeCountPerSlot*(cfg: RuntimeConfig) =
-  ## Use the `X_MAX_COMMITTEE_COUNT_PER_SLOT` of ``cfg`` from here on.
+  ## Use the `X_MAX_COMMITTEE_COUNT_PER_SLOT` and the `X_COMMITTEE_COUNTS` of
+  ## ``cfg`` from here on.
   {.cast(gcsafe).}:
     xMaxCommitteeCountPerSlot = clamp(
       cfg.X_MAX_COMMITTEE_COUNT_PER_SLOT, 1'u64, MAX_COMMITTEES_PER_SLOT_PQ)
+    # Reading the config has checked that the entries are distinct powers of
+    # two within the cap, so that they fit
+    xCommitteeCountsLen =
+      min(cfg.X_COMMITTEE_COUNTS.len, X_MAX_COMMITTEE_COUNT_STAGES)
+    for i in 0 ..< xCommitteeCountsLen:
+      xCommitteeCounts[i] = cfg.X_COMMITTEE_COUNTS[i]
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-get_committee_count_per_slot
-func committeeCountPerSlotPq*(num_active_validators: uint64): uint64 =
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#experimental-committee-rotation
+func check_x_committee_counts*(
+    cfg: RuntimeConfig, genesis_active_validators: uint64):
+    Result[void, string] =
+  ## Check that a genesis with ``genesis_active_validators`` active validators
+  ## can run every stage of `X_COMMITTEE_COUNTS`.
+  if cfg.X_COMMITTEE_COUNTS.len == 0:
+    return ok()
+  if cfg.PQ_FORK_EPOCH != GENESIS_EPOCH:
+    return err("X_COMMITTEE_COUNTS needs the PQ fork at genesis")
+  let
+    n = genesis_active_validators
+    max_count = max(1'u64, min(
+      cfg.X_MAX_COMMITTEE_COUNT_PER_SLOT,
+      n div SLOTS_PER_EPOCH div TARGET_COMMITTEE_SIZE))
+  for count in cfg.X_COMMITTEE_COUNTS:
+    if count == 0 or (count and (count - 1)) != 0:
+      return err("X_COMMITTEE_COUNTS entries must be powers of two")
+    if count > max_count:
+      return err(
+        "X_COMMITTEE_COUNTS entry " & $count & " exceeds the " & $max_count &
+        " committees that " & $n & " validators allow")
+    if n < SLOTS_PER_EPOCH * count:
+      return err(
+        "X_COMMITTEE_COUNTS entry " & $count & " needs at least " &
+        $(SLOTS_PER_EPOCH * count) & " validators")
+    let committee_size =
+      (n + SLOTS_PER_EPOCH * count - 1) div (SLOTS_PER_EPOCH * count)
+    if committee_size > MAX_VALIDATORS_PER_COMMITTEE:
+      return err(
+        "X_COMMITTEE_COUNTS entry " & $count & " gives committees of " &
+        $committee_size & " validators, more than " &
+        $MAX_VALIDATORS_PER_COMMITTEE)
+  ok()
+
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-get_committee_count_per_slot
+func committeeCountPerSlotPq*(
+    num_active_validators: uint64, epoch: Epoch): uint64 =
+  ## The committee count of ``epoch``: the entry of its rotation stage when
+  ## `X_COMMITTEE_COUNTS` is set, and else the one the validator count gives.
   {.cast(noSideEffect), cast(gcsafe).}:
+    if xCommitteeCountsLen > 0:
+      let stage =
+        (epoch.uint64 div X_COMMITTEE_COUNT_STAGE_EPOCHS) mod
+          xCommitteeCountsLen.uint64
+      return xCommitteeCounts[stage]
     clamp(
       num_active_validators div SLOTS_PER_EPOCH div TARGET_COMMITTEE_SIZE,
       1'u64, xMaxCommitteeCountPerSlot)
 
 func get_committee_count_per_slot*(
-    consensusFork: ConsensusFork, num_active_validators: uint64): uint64 =
+    consensusFork: ConsensusFork, num_active_validators: uint64,
+    epoch: Epoch): uint64 =
   if consensusFork == ConsensusFork.Pq:
-    committeeCountPerSlotPq(num_active_validators)
+    committeeCountPerSlotPq(num_active_validators, epoch)
   else:
     get_committee_count_per_slot(num_active_validators)
 
@@ -206,7 +270,7 @@ func get_committee_count_per_slot*(state: ForkyBeaconState,
   let
     active_validator_count = count_active_validators(state, epoch, cache)
   when typeof(state).kind == ConsensusFork.Pq:
-    committeeCountPerSlotPq(active_validator_count)
+    committeeCountPerSlotPq(active_validator_count, epoch)
   else:
     get_committee_count_per_slot(active_validator_count)
 
@@ -808,7 +872,7 @@ func payloadFailSafeInEffect*(
   false
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/phase0/p2p-interface.md#attestation-subnet-subscription
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/p2p-interface.md#modified-compute_subscribed_subnet
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-compute_subscribed_subnet
 func compute_subscribed_subnet(
     node_id: UInt256, epoch: Epoch, index: uint64,
     nodeOffset: uint64,

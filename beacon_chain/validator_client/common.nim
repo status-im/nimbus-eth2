@@ -293,6 +293,8 @@ type
     payloadsSeen*: Table[Slot, PayloadDataItem]
     pqUnsupportedLogged*: HashSet[ValidatorPubKey]
       ## Validators that were reported not to be able to sign for the PQ fork
+    pqSeedSourceLogged*: bool
+      ## Whether an unusable `--pq-seed-mnemonic-file` was reported
     pqArtifactsFetched*: bool
       ## Whether the files of `--vrf-state-url` and `--xmss-cache-url` were
       ## looked at for the first local validators

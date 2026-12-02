@@ -225,6 +225,8 @@ proc installConfigApiHandlers*(router: var RestRouter, node: BeaconNode) =
             Base10.toString(cfg.UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY),
           X_MAX_COMMITTEE_COUNT_PER_SLOT:
             Base10.toString(cfg.X_MAX_COMMITTEE_COUNT_PER_SLOT),
+          X_COMMITTEE_COUNTS:
+            cfg.X_COMMITTEE_COUNTS.mapIt(Base10.toString(it)),
 
           SECONDS_PER_SLOT:
             Base10.toString(uint64(cfg.timeParams.SLOT_DURATION.seconds)),
