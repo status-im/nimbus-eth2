@@ -14,6 +14,7 @@ import
   ../consensus_object_pools/spec_cache,
   ../gossip_processing/eth2_processor,
   ../networking/eth2_network,
+  ../telemetry/[pq_events, cl_events],
   ./activity_metrics
 
 from std/sequtils import filterIt, mapIt
@@ -121,12 +122,26 @@ proc validateRouteBlock(
 
 proc publishRouteBlock(
     router: ref MessageRouter,
-    blck: ForkySignedBeaconBlock
+    blck: ForkySignedBeaconBlock,
+    fromApi: bool
 ): Future[void] {.async: (raises: [CancelledError]).} =
   let
     sendTime = router[].getCurrentBeaconTime()
     delay = sendTime - blck.message.slot.block_deadline(router[].dag.timeParams)
-    res = await router[].network.broadcastBeaconBlock(blck)
+    info = if clTel() or pqTel(): GossipPublishInfo() else: nil
+    res = await router[].network.broadcastBeaconBlock(blck, info)
+
+  if not info.isNil:
+    let tel = telemetry()
+    notePqBlockPublished(blck.root, tel.at(info.invoked), res.isOk())
+    recordClPublished(
+      ClObjectKind.BeaconBlock,
+      clBlockObject(blck.message.slot, blck.root, blck.message.proposer_index),
+      info.topic, info.gossipId,
+      (if fromApi: ClPublishRole.ApiSubmission else: ClPublishRole.Originator),
+      "proposal-" & $blck.message.slot & "-" & $blck.message.proposer_index,
+      tel.at(info.handoff), tel.at(info.invoked), tel.at(info.returned),
+      info.peers)
 
   if res.isErr():
     notice "Block not sent",
@@ -250,7 +265,7 @@ proc routeSignedBeaconBlock*(
   ? router.validateRouteBlock(blck, checkValidator)
 
   # 2. Publish block
-  await router.publishRouteBlock(blck)
+  await router.publishRouteBlock(blck, fromApi = checkValidator)
 
   # 3. Publish sidecars
   let finalSidecars = await publishSidecars(router, blck, someSidecars)
@@ -269,7 +284,7 @@ proc routeSignedBeaconBlock*(
   ? router.validateRouteBlock(blck, checkValidator)
 
   # 2. Publish block
-  await router.publishRouteBlock(blck)
+  await router.publishRouteBlock(blck, fromApi = checkValidator)
 
   # 3. Add block to DAG
   return await router.addRoutedBlock(blck, noSidecars)
@@ -747,8 +762,11 @@ proc routeSignedInclusionList*(
 
 proc validateAndPublishEnvelope*(
     router: ref MessageRouter,
-    signedEnvelope: AnySignedExecutionPayloadEnvelope
+    signedEnvelope: AnySignedExecutionPayloadEnvelope,
+    local = false
 ): Future[Result[void, cstring]] {.async: (raises: [CancelledError]).} =
+  ## ``local`` is for the envelope of a block that a validator of this node
+  ## proposed.
   if router[].dag.cfg.is_future_slot(
       signedEnvelope.message.slot, router[].getCurrentBeaconTime()):
     const reason = "Envelope is from a future slot"
@@ -770,7 +788,23 @@ proc validateAndPublishEnvelope*(
     return err(vRes.error()[1])
 
   # Publish envelope
-  let res = await router[].network.broadcastExecutionPayloadEnvelope(signedEnvelope)
+  let
+    info = if clTel(): GossipPublishInfo() else: nil
+    res = await router[].network.broadcastExecutionPayloadEnvelope(
+      signedEnvelope, info)
+  if not info.isNil:
+    let tel = telemetry()
+    recordClPublished(
+      ClObjectKind.Envelope,
+      clEnvelopeObject(
+        signedEnvelope.message.slot, signedEnvelope.message.beacon_block_root,
+        signedEnvelope.message.builder_index.uint64,
+        signedEnvelope.message.payload.block_hash),
+      info.topic, info.gossipId,
+      (if local: ClPublishRole.Originator else: ClPublishRole.ApiSubmission),
+      "envelope-" & $signedEnvelope.message.slot,
+      tel.at(info.handoff), tel.at(info.invoked), tel.at(info.returned),
+      info.peers)
   if res.isErr():
     notice "Envelope not sent",
       envelope = shortLog(signedEnvelope.message), error = res.error()
@@ -785,8 +819,9 @@ proc routeExecutionPayloadEnvelope*(
     signedBlock: gloas.SignedBeaconBlock | pq.SignedBeaconBlock | heze.SignedBeaconBlock,
     signedEnvelope: AnySignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
+    local = false
 ): Future[Result[void, cstring]] {.async: (raises: [CancelledError]).} =
-  (await router.validateAndPublishEnvelope(signedEnvelope)).isOkOr:
+  (await router.validateAndPublishEnvelope(signedEnvelope, local)).isOkOr:
     return err(error())
 
   # Publish sidecars
@@ -924,13 +959,17 @@ proc routePqAttestation*(
     attestation, subnet_id, checkSignature = true, checkValidator = true)
 
 proc routePqSignedAggregateAndProof*(
-    router: ref MessageRouter, proof: pq.SignedAggregateAndProof):
+    router: ref MessageRouter, proof: pq.SignedAggregateAndProof,
+    publication: PqAggregatePublication = nil):
     Future[SendResult] {.async: (raises: [CancelledError]).} =
-  ## Validate and broadcast a PQ aggregate
+  ## Validate and broadcast a PQ aggregate; ``publication`` is told of the
+  ## broadcast, for the measurement events
   template aggregate: untyped = proof.message.aggregate
   block:
     let res = router[].processor.processPqSignedAggregateAndProof(
-      MsgSource.api, proof)
+      MsgSource.api, proof,
+      PqAggregateOrigin(operation:
+        if publication.isNil: "" else: publication.operation))
     if not res.isGoodForSending:
       warn "Aggregated attestation failed validation",
         attestation = shortLog(aggregate),
@@ -943,7 +982,24 @@ proc routePqSignedAggregateAndProof*(
     slot = aggregate.data.slot
     delay = sendTime - slot.aggregate_deadline(
       router[].dag.timeParams, ConsensusFork.Pq)
-    res = await router[].network.broadcastAggregateAndProof(proof)
+    info = if pqTel(): GossipPublishInfo() else: nil
+    res = await router[].network.broadcastAggregateAndProof(proof, info)
+
+  if not info.isNil:
+    let
+      tel = telemetry()
+      requested = tel.at(info.invoked)
+      id = recordPqAggregatePublished(
+        proof, info.topic, info.gossipId, tel.at(info.handoff), requested,
+        tel.at(info.returned), info.peers, res.isOk(), info.sszBytes,
+        info.compressedBytes,
+        (if publication.isNil: 0 else: publication.committeeMembers),
+        (if publication.isNil: "" else: publication.operation),
+        (if publication.isNil: PqDutyRef() else: publication.duty))
+    if not publication.isNil:
+      publication.publication = id
+      publication.requested = requested
+      publication.accepted = res.isOk()
 
   if res.isOk():
     beacon_aggregates_sent.inc()
