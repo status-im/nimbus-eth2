@@ -16,6 +16,7 @@ import
   ../spec/[
     beaconstate, state_transition_block, forks, helpers, pq_stark,
     network, signatures, peerdas_helpers],
+  ../telemetry/pq_events,
   ../consensus_object_pools/[
     attestation_pool, blockchain_dag, block_clearance, block_quarantine,
     column_quarantine, envelope_quarantine, execution_payload_pool,
@@ -2406,7 +2407,8 @@ proc validatePqAttestation*(
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-beacon_aggregate_and_proof
 proc validatePqAggregate*(
     pool: ref AttestationPool, envelopeQuarantine: ref EnvelopeQuarantine,
-    signedAggregateAndProof: pq.SignedAggregateAndProof, wallTime: BeaconTime
+    signedAggregateAndProof: pq.SignedAggregateAndProof, wallTime: BeaconTime,
+    attempt: var PqAggregateAttempt
 ): Result[
     tuple[attesting_indices: seq[ValidatorIndex],
           committee_index: CommitteeIndex],
@@ -2442,11 +2444,14 @@ proc validatePqAggregate*(
 
   let shufflingRef =
     pool.dag.getShufflingRef(target.blck, target.slot.epoch, false).valueOr:
+      attempt.committee = PqCommitteeNote.MissingState
       return errIgnore("AggregateAndProof: no shuffling")
   if index.uint64 >= get_committee_count_per_slot(shufflingRef):
     return pool.checkedReject("AggregateAndProof: committee index out of range")
 
   let committee = get_beacon_committee(shufflingRef, slot, index)
+  attempt.committee = PqCommitteeNote.Known
+  attempt.committeeMembers = committee.len
   if aggregate.aggregation_bits.len != committee.len:
     return pool.checkedReject(
       "AggregateAndProof: aggregation bits length does not match committee")

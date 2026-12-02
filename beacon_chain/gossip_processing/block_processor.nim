@@ -12,6 +12,7 @@ import
   ../spec/[forks, helpers_el, signatures, signatures_batch, column_map,
            state_transition_block,
            peerdas_helpers],
+  ../telemetry/cl_events,
   ../sszdump
 
 from std/deques import Deque, addLast, contains, initDeque, items, len, shrink
@@ -414,9 +415,30 @@ proc getExecutionValidity(
     else:
       envelope
 
+  template executionStage(outcome, reason: string) =
+    ## The answer of the execution client to the payload of an envelope,
+    ## as it came
+    when consensusFork >= ConsensusFork.Gloas:
+      if clTel():
+        recordClStage(
+          ClObjectKind.Envelope,
+          clEnvelopeObject(
+            blck.message.slot, blck.root, envelope.message.builder_index.uint64,
+            envelope.message.payload.block_hash),
+          blck.root, "execution", outcome, reason, fromGossip = true,
+          last = false)
+
   let status = (await elManager.newExecutionPayload(
       blck.message, someEnvelope, deadline, retry)).valueOr:
+    executionStage("error", "rpc_error")
     return Opt.none(OptimisticStatus)
+  case status
+  of PayloadExecutionStatus.valid: executionStage("valid", "none")
+  of PayloadExecutionStatus.syncing: executionStage("syncing", "none")
+  of PayloadExecutionStatus.accepted: executionStage("accepted", "none")
+  of PayloadExecutionStatus.invalid: executionStage("invalid", "invalid_object")
+  of PayloadExecutionStatus.invalid_block_hash:
+    executionStage("invalid", "invalid_block_hash")
 
   let optimisticStatus = status.to(OptimisticStatus)
 
@@ -903,8 +925,8 @@ proc storeBlock(
       blck = shortLog(signedBlock.message),
       blockRoot = shortLog(signedBlock.root)
 
-  let blck =
-    ?dag.addHeadBlockWithParent(
+  let
+    added = dag.addHeadBlockWithParent(
       self.verifier,
       signedBlock,
       parent,
@@ -912,6 +934,16 @@ proc storeBlock(
       onBlockAdded(dag, consensusFork, src, wallTime, ap, vm),
       fromGossip,
     )
+  if clTel() and (added.isOk or added.error == VerifierError.Invalid):
+    recordClStage(
+      ClObjectKind.BeaconBlock,
+      clBlockObject(
+        signedBlock.message.slot, signedBlock.root,
+        signedBlock.message.proposer_index),
+      signedBlock.root, "import",
+      (if added.isOk: "success" else: "error"),
+      (if added.isOk: "none" else: "other"), fromGossip, last = true)
+  let blck = ?added
 
   # The block has just been resolved (see the "Block resolved" log): all of its
   # data (incl. blobs / data columns) is available and it has been imported into
@@ -1221,11 +1253,26 @@ proc storePayload(
   if OptimisticStatus.invalidated == optimisticStatus:
     return err(PayloadVerifierError.Invalid)
 
-  ?verifySidecars(signedBlock, sidecarsOpt)
+  template stage(name: string, success, last: bool) =
+    if clTel():
+      recordClStage(
+        ClObjectKind.Envelope,
+        clEnvelopeObject(
+          signedBlock.message.slot, signedBlock.root,
+          signedEnvelope.message.builder_index.uint64,
+          signedEnvelope.message.payload.block_hash),
+        signedBlock.root, name, (if success: "success" else: "error"),
+        (if success: "none" else: "other"), fromGossip = true, last)
+
+  let sidecarsRes = verifySidecars(signedBlock, sidecarsOpt)
+  stage("data_availability", sidecarsRes.isOk, last = sidecarsRes.isErr)
+  ?sidecarsRes
 
   # Try adding the envelope to clearance state.
-  let blck = ?addHeadExecutionPayload(
+  let added = addHeadExecutionPayload(
     dag, signedBlock, signedEnvelope, optimisticStatus)
+  stage("import", added.isOk, last = true)
+  let blck = ?added
 
   # Notify fork choice so it materializes the block's FULL node.
   let fcRes =
