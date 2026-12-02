@@ -1040,7 +1040,7 @@ proc processProposerPreferences*(
   ok()
 
 # PQ
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/p2p-interface.md
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md
 
 proc processPqAttestation*(
     self: ref Eth2Processor, src: MsgSource,

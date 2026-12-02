@@ -186,7 +186,7 @@ proc advance_slot(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/fork.md#upgrading-the-state
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/fork.md#upgrading-the-state
 func upgrade_to_pq*(
     cfg: RuntimeConfig, pre: gloas.BeaconState, cache: var StateCache):
     pq.BeaconState =
@@ -663,7 +663,7 @@ proc makeBeaconBlock*(
     parent_execution_requests
   )
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/validator.md#constructing-the-beaconblockbody
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#constructing-the-beaconblockbody
 proc makeBeaconBlockWithRewards*(
     cfg: RuntimeConfig,
     state: var pq.HashedBeaconState,

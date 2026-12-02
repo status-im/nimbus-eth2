@@ -927,7 +927,18 @@ AllTests-mainnet
 ```
 ## PQ committees
 ```diff
++ A genesis has to fit every configured committee count                                      OK
 + The committee count per slot follows the cap of the network                                OK
++ The committee count rotates through the configured counts                                  OK
+```
+## PQ key seeds (ERC-8517)
+```diff
++ Accounts of a devnet mnemonic                                                              OK
++ Largest chain ID and account                                                               OK
++ Master node                                                                                OK
++ Roles and networks have keys of their own                                                  OK
++ Validator accounts                                                                         OK
++ Values out of range are refused                                                            OK
 ```
 ## PQ leanXMSS
 ```diff
@@ -1145,6 +1156,7 @@ AllTests-mainnet
 ```
 ## Runtime network configuration
 ```diff
++ committee counts to rotate through                                                         OK
 + custom networking values                                                                   OK
 + networking guardrails reject invalid values                                                OK
 ```

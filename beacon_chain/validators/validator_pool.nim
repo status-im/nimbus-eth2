@@ -12,8 +12,9 @@ import
   chronos, chronicles, metrics,
   json_serialization/std/net,
   presto/client,
+  stew/io2,
 
-  ../spec/[keystore, signatures, helpers, crypto, pq_vrf, xmss],
+  ../spec/[keystore, signatures, helpers, crypto, pq_seeds, pq_vrf, xmss],
   ../spec/datatypes/[phase0, altair],
   ../spec/eth2_apis/[rest_types, eth2_rest_serialization,
                      rest_remote_signer_calls],
@@ -87,8 +88,13 @@ type
     lastWarning*: Opt[Slot]
 
     pqKeys*: PqValidatorKeys
-      ## leanXMSS key and VRF tree, derived from the BLS secret key of local
-      ## validators for the PQ fork; `nil` until derived
+      ## leanXMSS key and VRF tree of local validators for the PQ fork; `nil`
+      ## until derived
+    pqAccountSeed*: Opt[PqSeed]
+      ## ERC-8517 account seed that the PQ keys derive from, when known;
+      ## else they derive from the BLS secret key, as on the first PQ devnets
+    pqAccountSeedLookedUp: bool
+      ## Whether the account seed has been looked for in the mnemonic
 
   PqValidatorKeys* = ref object
     xmss*: XMSSSecretKeyRef
@@ -100,6 +106,15 @@ type
       ## Persistent copy of `signedLeaves`, when configured
     taskpool: Taskpool
       ## Threads that sign, when configured
+
+  PqSeedSource* = object
+    ## The accounts `accountMin ..< accountMax` of the validator role of a
+    ## seed on a network. The validator whose BLS key is at index `i` of the
+    ## seed (ERC-2334) has account `i`.
+    seed*: KeySeed
+    chainId*: uint64
+    accountMin*: uint64
+    accountMax*: uint64
 
   PqTreeCacheSummary = tuple[xmssBottomTrees: seq[uint32], vrf: bool]
     ## The XMSS bottom trees, sorted, and whether the VRF subtree roots are
@@ -132,6 +147,8 @@ type
       ## `pq_tree_cache`; none when empty
     pqTreeCacheOnDisk: Table[ValidatorPubKey, PqTreeCacheSummary]
       ## What that file holds for each validator
+    pqSeedSource*: Opt[PqSeedSource]
+      ## Where the ERC-8517 account seeds of local validators come from
     doppelgangerDetectionEnabled*: bool
 
   AddValidatorProc* = proc(keystore: KeystoreData) {.gcsafe, raises: [].}
@@ -926,16 +943,106 @@ proc getBuilderRequestAuthSignature*(
     await v.signData(Web3SignerRequest.init(request_auth))
 
 # PQ: leanXMSS signing
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/validator.md
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md
 #
-# Devnet keys derive from the BLS secret key, as ethpandaops/eth-beacon-genesis
-# does: the XMSS seed is `sha256("leanxmss-seed" || sk)` and the VRF seed
+# The seeds of the PQ keys of a validator are expanded from its ERC-8517
+# account seed when the node has the mnemonic of its keys (`pqSeedSource`).
+# Without it they derive from the BLS secret key, as on the first PQ devnets:
+# the XMSS seed is `sha256("leanxmss-seed" || sk)` and the VRF seed
 # `sha256("vrf-seed" || sk)`.
 
 type PqSignatureResult* = Result[XMSSSignature, string]
 
-func xmssSeed(privkey: ValidatorPrivKey): array[32, byte] =
-  toSha256Digest(@("leanxmss-seed".toOpenArrayByte(0, 12)) & @(privkey.toRaw()))
+func xmssSeed(validator: AttachedValidator): array[32, byte] =
+  if validator.pqAccountSeed.isSome:
+    derive_xmss_seed(validator.pqAccountSeed.get)
+  else:
+    toSha256Digest(
+      @("leanxmss-seed".toOpenArrayByte(0, 12)) &
+      @(validator.data.privateKey.toRaw()))
+
+func vrfSeed(validator: AttachedValidator): array[32, byte] =
+  if validator.pqAccountSeed.isSome:
+    derive_vrf_seed(validator.pqAccountSeed.get)
+  else:
+    vrfSeed(validator.data.privateKey.toRaw())
+
+const PQ_SEED_ACCOUNT_SCAN = 1'u64 shl 17
+  ## Accounts of the mnemonic looked through for the keys of local
+  ## validators when no upper bound is configured
+
+proc loadPqSeedSource*(
+    mnemonicFile: string, chainId, accountMin, accountMax: uint64):
+    Result[PqSeedSource, string] =
+  ## The source of ERC-8517 account seeds that the mnemonic in
+  ## ``mnemonicFile`` gives on the network of ``chainId``. Its accounts are
+  ## looked through from ``accountMin`` up to ``accountMax``, or a fixed
+  ## number of them when that is not above ``accountMin``.
+  if chainId < 1 or chainId >= HARDENED_OFFSET:
+    return err("chain ID " & $chainId & " is not in [1, 2**31)")
+  if accountMin >= HARDENED_OFFSET or accountMax > HARDENED_OFFSET:
+    return err("accounts must be below 2**31")
+  let words = readAllChars(mnemonicFile).valueOr:
+    return err("cannot read " & mnemonicFile & ": " & ioErrorMsg(error))
+  var mnemonic: Mnemonic
+  if not validateMnemonic(words, mnemonic):
+    return err(mnemonicFile & " does not hold a valid mnemonic")
+  let source = PqSeedSource(
+    seed: getSeed(mnemonic, KeystorePass.init ""),
+    chainId: chainId, accountMin: accountMin, accountMax: accountMax)
+  burnMem(mnemonic)
+  ok source
+
+proc assignPqAccountSeeds*(pool: var ValidatorPool) =
+  ## Find the ERC-8517 account seed of each local validator that has none:
+  ## that of the account whose index is the ERC-2334 index of the validator's
+  ## BLS key in the seed of `pqSeedSource`. A validator whose key is not found
+  ## there keeps deriving its PQ keys from its BLS key.
+  let source = pool.pqSeedSource.valueOr:
+    return
+  var pending: Table[ValidatorPubKey, AttachedValidator]
+  for validator in pool.validators.values:
+    if validator.kind == ValidatorKind.Local and validator.pqKeys.isNil and
+        validator.pqAccountSeed.isNone and not validator.pqAccountSeedLookedUp:
+      pending[validator.pubkey] = validator
+  if pending.len == 0:
+    return
+
+  let
+    roleNode = derive_role_node(
+        seq[byte](source.seed), source.chainId, ROLE_VALIDATOR).valueOr:
+      error "Cannot derive PQ seeds from the mnemonic",
+        chainId = source.chainId, reason = error
+      return
+    accountMax = min(
+      HARDENED_OFFSET,
+      if source.accountMax > source.accountMin: source.accountMax
+      else: source.accountMin + PQ_SEED_ACCOUNT_SCAN)
+    # m/12381/3600: the BLS signing key of account `i` is at `/i/0/0`
+    blsParent = deriveMasterKey(source.seed).deriveChildKey(baseKeyPath)
+    total = pending.len
+  info "Looking up PQ account seeds of local validators",
+    validators = total, accountMin = source.accountMin, accountMax
+
+  var account = source.accountMin
+  while account < accountMax and pending.len > 0:
+    let pubkey = blsParent.deriveChildKey(
+      [Natural account, 0, 0]).toPubKey().toPubKey()
+    var validator: AttachedValidator
+    if pending.pop(pubkey, validator):
+      validator.pqAccountSeed = Opt.some(
+        derive_account_seed(roleNode, account).expect("checked range"))
+      validator.pqAccountSeedLookedUp = true
+    inc account
+
+  for validator in pending.values:
+    validator.pqAccountSeedLookedUp = true
+    warn "Validator key is not an account of the PQ seed mnemonic, " &
+      "deriving its PQ keys from its BLS key",
+      validator = shortLog(validator), accountMin = source.accountMin,
+      accountMax
+  info "PQ account seeds of local validators found",
+    found = total - pending.len, missing = pending.len
 
 type
   XmssTreeCache* = object
@@ -960,7 +1067,7 @@ proc pqPublicParams*(pool: ValidatorPool): seq[XmssPublicParam] =
   var res: seq[XmssPublicParam]
   for validator in pool.validators.values:
     if validator.kind == ValidatorKind.Local and validator.pqKeys.isNil:
-      let param = xmssPublicParam(xmssSeed(validator.data.privateKey)).valueOr:
+      let param = xmssPublicParam(xmssSeed(validator)).valueOr:
         continue
       res.add (validator.pubkey, param)
   res
@@ -973,8 +1080,7 @@ proc pqVrfSecondLeaves*(
   var res: Table[Eth2Digest, ValidatorPubKey]
   for validator in pool.validators.values:
     if validator.kind == ValidatorKind.Local and validator.pqKeys.isNil:
-      res[vrfLeaf(
-        vrfSeed(validator.data.privateKey.toRaw()), 1)] = validator.pubkey
+      res[vrfLeaf(vrfSeed(validator), 1)] = validator.pubkey
   res
 
 proc initPqKeys*(pool: var ValidatorPool, caches: XmssTreeCaches) =
@@ -994,7 +1100,7 @@ proc initPqKeys*(pool: var ValidatorPool, caches: XmssTreeCaches) =
   for validator in pool.validators.values:
     if validator.kind != ValidatorKind.Local or not validator.pqKeys.isNil:
       continue
-    let seed = xmssSeed(validator.data.privateKey)
+    let seed = xmssSeed(validator)
     var
       key = Opt.none(XMSSSecretKeyRef)
       roots: seq[byte]
@@ -1014,7 +1120,7 @@ proc initPqKeys*(pool: var ValidatorPool, caches: XmssTreeCaches) =
       seeds.add seed
     pending.add validator
     xmssKeys.add key
-    vrfSeeds.add vrfSeed(validator.data.privateKey.toRaw())
+    vrfSeeds.add vrfSeed(validator)
     vrfRoots.add roots
   if pending.len == 0:
     return

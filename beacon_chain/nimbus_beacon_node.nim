@@ -433,6 +433,23 @@ proc loadChainDag(
             dataDir = config.dataDir
       quit 1
 
+  if cfg.X_COMMITTEE_COUNTS.len > 0:
+    # The rotation of committee counts assumes the validator count of
+    # genesis: a genesis that cannot run every stage is refused, and a later
+    # change of the validator set only gets a warning
+    let activeValidators = withState(dag.headState):
+      get_active_validator_indices_len(
+        forkyState.data, forkyState.data.slot.epoch)
+    check_x_committee_counts(cfg, activeValidators).isOkOr:
+      if dag.head.slot == GENESIS_SLOT:
+        fatal "The network cannot rotate the configured committee counts",
+          committeeCounts = cfg.X_COMMITTEE_COUNTS, activeValidators,
+          reason = error
+        quit 1
+      warn "The validator set no longer fits the configured committee counts",
+        committeeCounts = cfg.X_COMMITTEE_COUNTS, activeValidators,
+        reason = error
+
   # The first pruning after restart may take a while..
   if config.historyMode == HistoryMode.Prune:
     dag.pruneHistory(true)
@@ -940,6 +957,14 @@ proc init*(
     validatorPool[].pqTaskpool = taskpool
     validatorPool[].pqTreeCachePath =
       config.validatorsDir() / PqTreeCacheName
+    if config.pqSeedMnemonicFile.isSome:
+      let seedSource = loadPqSeedSource(
+          string config.pqSeedMnemonicFile.get, metadata.cfg.DEPOSIT_CHAIN_ID,
+          config.pqSeedAccountMin, config.pqSeedAccountMax).valueOr:
+        fatal "Cannot use the mnemonic of the PQ keys of validators",
+          reason = error
+        quit 1
+      validatorPool[].pqSeedSource = Opt.some seedSource
     validatorPool[].xmssLeafRecord =
       XmssLeafRecord.init(config.validatorsDir()).valueOr:
         fatal "Cannot open XMSS leaf record", err = error
@@ -1282,7 +1307,7 @@ proc addGloasMessageHandlers(
     getProposerPreferencesTopic(forkDigest),
     getProposerPreferencesTopicParams(node.dag.timeParams))
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/p2p-interface.md#topics-and-messages
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#topics-and-messages
 proc addPqMessageHandlers(
     node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
   ## PQ removes the `voluntary_exit`, `bls_to_execution_change` and sync
@@ -2047,7 +2072,7 @@ proc installRestHandlers(restServer: RestServerRef, node: BeaconNode) =
 
 from ./spec/datatypes/capella import SignedBeaconBlock
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/p2p-interface.md#topics-and-messages
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#topics-and-messages
 proc installPqMessageValidators(node: BeaconNode, digest: ForkDigest) =
   # beacon_block
   node.network.addValidator(

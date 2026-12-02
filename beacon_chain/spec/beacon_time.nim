@@ -171,7 +171,7 @@ func attestationSlotOffsetGloas*(timeParams: TimeParams): TimeDiff =
 func aggregateSlotOffsetGloas*(timeParams: TimeParams): TimeDiff =
   timeParams.slotOffset(timeParams.AGGREGATE_DUE_BPS_GLOAS)
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/fork-choice.md#new-get_aggregation_cutoff_ms
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/fork-choice.md#new-get_aggregation_cutoff_ms
 func aggregationCutoffSlotOffsetPq*(
     timeParams: TimeParams, position: uint64): TimeDiff =
   ## How far into the slot the aggregator at ``position`` in its aggregation
@@ -181,7 +181,7 @@ func aggregationCutoffSlotOffsetPq*(
       position.int64 *
         timeParams.slotOffset(timeParams.AGGREGATOR_DELAY_BPS).nanoseconds)
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/fork-choice.md#modified-get_aggregate_due_ms
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/fork-choice.md#modified-get_aggregate_due_ms
 func aggregateSlotOffsetPq*(
     timeParams: TimeParams, position: uint64): TimeDiff =
   ## How far into the slot the aggregator at ``position`` in its aggregation
