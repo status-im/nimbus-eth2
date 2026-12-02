@@ -709,6 +709,29 @@ type
               "Without it, the trees of local validators are hashed at startup"
         name: "xmss-cache-url" .}: Option[string]
 
+      pqSeedMnemonicFile* {.
+        hidden
+        desc: "File with the mnemonic that the post-quantum keys of local " &
+              "validators derive from (ERC-8517): the validator whose BLS " &
+              "key is at index i of the mnemonic uses account i. Without " &
+              "it, the keys derive from the BLS keys of the validators"
+        name: "pq-seed-mnemonic-file" .}: Option[InputFile]
+
+      pqSeedAccountMin* {.
+        hidden
+        desc: "First account of the mnemonic of --pq-seed-mnemonic-file " &
+              "that a local validator may have"
+        defaultValue: 0
+        name: "pq-seed-account-min" .}: uint64
+
+      pqSeedAccountMax* {.
+        hidden
+        desc: "Account of the mnemonic of --pq-seed-mnemonic-file after " &
+              "the last one that a local validator may have; 0 looks " &
+              "through the 131072 accounts from the first one"
+        defaultValue: 0
+        name: "pq-seed-account-max" .}: uint64
+
       pqStarkLogInvRate* {.
         hidden
         desc: "Base-2 logarithm of the inverse rate of PQ aggregate proofs"
@@ -1197,6 +1220,29 @@ type
             "file beside the `.vrf` file of --vrf-state-url. Without it, " &
             "the trees of the validators are hashed at startup"
       name: "xmss-cache-url" .}: Option[string]
+
+    pqSeedMnemonicFile* {.
+      hidden
+      desc: "File with the mnemonic that the post-quantum keys of the " &
+            "validators derive from (ERC-8517): the validator whose BLS " &
+            "key is at index i of the mnemonic uses account i. Without " &
+            "it, the keys derive from the BLS keys of the validators"
+      name: "pq-seed-mnemonic-file" .}: Option[InputFile]
+
+    pqSeedAccountMin* {.
+      hidden
+      desc: "First account of the mnemonic of --pq-seed-mnemonic-file " &
+            "that a validator may have"
+      defaultValue: 0
+      name: "pq-seed-account-min" .}: uint64
+
+    pqSeedAccountMax* {.
+      hidden
+      desc: "Account of the mnemonic of --pq-seed-mnemonic-file after the " &
+            "last one that a validator may have; 0 looks through the " &
+            "131072 accounts from the first one"
+      defaultValue: 0
+      name: "pq-seed-account-max" .}: uint64
 
     logFile* {.
       obsolete: "Logging to file has been deprecated since v1.5.3, see https://nimbus.guide/logging.html#logging-to-a-file"

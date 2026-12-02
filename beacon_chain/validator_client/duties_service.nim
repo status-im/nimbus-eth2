@@ -139,6 +139,29 @@ proc derivePqKeys(
       warn "Remote validators cannot do duties in the PQ fork, skipping",
            validator = validatorLog(validator)
 
+  if vc.config.pqSeedMnemonicFile.isSome and pool[].pqSeedSource.isNone:
+    # The network of the keys is that of the beacon nodes
+    var chainId = Opt.none(uint64)
+    for node in vc.beaconNodes:
+      let value = Base10.decode(
+          uint64, node.config.getOrDefault("DEPOSIT_CHAIN_ID", "")).valueOr:
+        continue
+      chainId = Opt.some value
+      break
+    if chainId.isNone:
+      # Not known before a beacon node has answered
+      return
+    let seedSource = loadPqSeedSource(
+        string vc.config.pqSeedMnemonicFile.get, chainId.get,
+        vc.config.pqSeedAccountMin, vc.config.pqSeedAccountMax).valueOr:
+      if not vc.pqSeedSourceLogged:
+        vc.pqSeedSourceLogged = true
+        error "Cannot use the mnemonic of the PQ keys of validators, " &
+              "they cannot do duties", reason = error
+      return
+    pool[].pqSeedSource = Opt.some seedSource
+  pool[].assignPqAccountSeeds()
+
   let secondLeaves = pool[].pqVrfSecondLeaves()
   if len(secondLeaves) == 0:
     return
