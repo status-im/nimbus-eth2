@@ -149,3 +149,33 @@ suite "Beacon validators test suite":
       255'u8, gweiToWei(100), gweiToWei(100)) == false
     check builderBetterBid(
       255'u8, gweiToWei(356), gweiToWei(100)) == true
+
+  test "checkProposerPreferences":
+    const parentGasLimit = 60_000_000'u64
+    let
+      feeRecipient = ExecutionAddress.fromHex(
+        "0x00000000000000000000000000000000000000aa")
+      preferences = Opt.some(ProposerPreferences(
+        fee_recipient: feeRecipient, target_gas_limit: parentGasLimit))
+      bid = gloas.ExecutionPayloadBid(
+        fee_recipient: feeRecipient, gas_limit: parentGasLimit)
+
+    check bid.checkProposerPreferences(
+      preferences, Opt.some(parentGasLimit)).isOk
+
+    # no preferences
+    check bid.checkProposerPreferences(
+      Opt.none(ProposerPreferences), Opt.some(parentGasLimit)).isErr
+
+    # fee recipient mismatch
+    var otherRecipient = bid
+    otherRecipient.fee_recipient = ExecutionAddress.fromHex(
+      "0x00000000000000000000000000000000000000bb")
+    check otherRecipient.checkProposerPreferences(
+      preferences, Opt.some(parentGasLimit)).isErr
+
+    # incompatible gas limit
+    var otherGasLimit = bid
+    otherGasLimit.gas_limit = parentGasLimit + 1
+    check otherGasLimit.checkProposerPreferences(
+      preferences, Opt.some(parentGasLimit)).isErr
