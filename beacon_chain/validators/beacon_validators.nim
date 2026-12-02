@@ -250,6 +250,8 @@ proc addValidators*(node: BeaconNode) {.async: (raises: [CancelledError]).} =
                                                  gasLimit)
     node.attachedValidators[].updateValidator(v, data)
 
+  if node.dag.cfg.PQ_FORK_EPOCH != FAR_FUTURE_EPOCH:
+    node.attachedValidators[].assignPqAccountSeeds()
   let
     vrfTreeStates = await node.fetchVrfTreeStates()
     xmssCaches = await node.fetchXmssTreeCaches()
@@ -474,7 +476,7 @@ proc createAndSendPqAttestation(
     sendAt: Moment) {.async: (raises: [CancelledError]).} =
   ## Sign the attestation and broadcast it, not before ``sendAt``.
   ##
-  ## https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/validator.md#construct-attestation
+  ## https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#construct-attestation
   let signature = (await registered.validator.getPqAttestationSignature(
       fork, genesis_validators_root, registered.data)).valueOr:
     warn "Unable to sign attestation",
@@ -922,7 +924,7 @@ proc proposeBlockAux(
 
   newBlockRef.get()
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/validator.md#block-and-sidecar-proposal
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#block-and-sidecar-proposal
 const PqEnvelopeBroadcastDelay* = chronos.milliseconds(1000)
   ## How long after its block a proposer broadcasts its payload envelope
 
@@ -1441,7 +1443,7 @@ proc createAndSendPqPayloadAttestation(
     node: BeaconNode, fork: Fork, genesis_validators_root: Eth2Digest,
     validator: AttachedValidator, validator_index: ValidatorIndex,
     data: PayloadAttestationData) {.async: (raises: [CancelledError]).} =
-  ## https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/validator.md#constructing-the-payloadattestationmessage
+  ## https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#constructing-the-payloadattestationmessage
   let signature = (await validator.getPqPayloadAttestationSignature(
       fork, genesis_validators_root, data)).valueOr:
     warn "Unable to sign payload attestation",
@@ -1538,7 +1540,7 @@ proc signAndSendPqProposerPreference(
     node: BeaconNode, validator: AttachedValidator,
     fork: Fork, genesis_validators_root: Eth2Digest,
     data: ProposerPreferences) {.async: (raises: [CancelledError]).} =
-  ## https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/validator.md#broadcasting-signedproposerpreferences
+  ## https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#broadcasting-signedproposerpreferences
   let signature = (await validator.getPqProposerPreferencesSignature(
       fork, genesis_validators_root, data)).valueOr:
     warn "Unable to sign proposer preferences",
@@ -1733,7 +1735,7 @@ proc signAndSendPqAggregate(
   ## later than the one before it, so that a later one includes attestations
   ## that came late.
   ##
-  ## https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/validator.md#construct-aggregate
+  ## https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#construct-aggregate
   let cutoff = node.beaconClock.fromNow(
     slot.aggregation_cutoff_pq(node.dag.timeParams, position))
   if cutoff.inFuture:
@@ -1764,7 +1766,7 @@ proc signAndSendPqAggregate(
       validator = shortLog(validator), error_msg = error
     return
 
-  # https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/validator.md#broadcast-aggregate
+  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#broadcast-aggregate
   let due = node.beaconClock.fromNow(
     slot.aggregate_deadline_pq(node.dag.timeParams, position))
   if due.inFuture:
@@ -1820,7 +1822,7 @@ proc sendPqAggregateOfValidatorClient*(
   ## An aggregate whose attesters are all in one that was received is not
   ## broadcast.
   ##
-  ## https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/validator.md#broadcast-aggregate
+  ## https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#broadcast-aggregate
   template aggregate: untyped = msg.message.aggregate
   let
     slot = aggregate.data.slot
@@ -1853,7 +1855,7 @@ proc sendPqAggregateOfValidatorClient*(
 
 proc sendPqAggregatedAttestations(
     node: BeaconNode, shufflingRef: ShufflingRef, slot: Slot) =
-  ## https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/validator.md#aggregation-selection
+  ## https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#aggregation-selection
   ## Each local aggregator of a committee takes its turn. Those of one
   ## committee share a proof as long as no attestations come in between their
   ## turns, and the later ones then find their aggregate already broadcast.

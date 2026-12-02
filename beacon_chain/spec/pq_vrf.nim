@@ -19,7 +19,7 @@
 ## A proof reveals the secret of its slot, followed by the branch of the leaf,
 ## which holds commitments only.
 ##
-## https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/validator.md#vrf-tree
+## https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#vrf-tree
 ##
 ## Devnet clients follow ethpandaops/eth-beacon-genesis@d1a8253d, which derives
 ## the seed from the validator's BLS secret key and populates all 2**31
@@ -69,7 +69,6 @@ type
     root*: Eth2Digest
     siblings*: array[VRF_TREE_DEPTH, Eth2Digest]
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#new-keccak256
 func keccak256(data: openArray[byte]): Eth2Digest =
   ## Return the Keccak-256 hash of ``data``. Private: `eth/common/hashes`
   ## exports a `keccak256` of its own.
@@ -96,7 +95,7 @@ const
   VRF_SECRET_DOMAIN = "VRF_SECRET"
   VRF_LEAF_DOMAIN = "VRF_LEAF"
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/validator.md#new-compute_vrf_secret
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#new-compute_vrf_secret
 func compute_vrf_secret*(
     vrf_seed: array[32, byte], index: uint64): Eth2Digest =
   ## Return the secret for ``index`` of the VRF tree derived from ``vrf_seed``.
@@ -106,7 +105,7 @@ func compute_vrf_secret*(
   buf[VRF_SECRET_DOMAIN.len + 32 ..< buf.len] = index.toBytesLE()
   keccak256(buf)
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#new-compute_vrf_leaf
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-compute_vrf_leaf
 func compute_vrf_leaf*(secret: Eth2Digest, index: uint64): Eth2Digest =
   ## Return the leaf at ``index`` of a VRF tree, which commits to ``secret``.
   var buf {.noinit.}: array[VRF_LEAF_DOMAIN.len + 32 + 8, byte]
