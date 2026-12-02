@@ -1147,6 +1147,7 @@ suite "FinalizedBlocks" & preset():
     check:
       s.low.isNone
       s.high.isNone
+      s.getAtOrBefore(Slot 0).isNone
 
     s.insert(Slot 0, ZERO_HASH)
     check:
@@ -1157,6 +1158,9 @@ suite "FinalizedBlocks" & preset():
     check:
       s.low.get() == Slot 0
       s.high.get() == Slot 5
+      s.getAtOrBefore(Slot 4).get() == BlockId(slot: Slot 0, root: ZERO_HASH)
+      s.getAtOrBefore(Slot 5).get() == BlockId(slot: Slot 5, root: ZERO_HASH)
+      s.getAtOrBefore(Slot 6).get() == BlockId(slot: Slot 5, root: ZERO_HASH)
 
     var items = 0
     for k, v in s:

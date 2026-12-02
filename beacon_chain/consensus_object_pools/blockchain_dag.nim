@@ -295,17 +295,9 @@ func getBlockIdAtSlot*(dag: ChainDAGRef, slot: Slot): Opt[BlockSlotId] =
   # Fallback to database, this only works for backfilled blocks
   let finlow = dag.db.finalizedBlocks.low.expect("at least tailRef written")
   if slot >= finlow:
-    var pos = slot
-    while true:
-      let root = dag.db.finalizedBlocks.get(pos)
-
-      if root.isSome():
-        return ok BlockSlotId.init(
-          BlockId(root: root.get(), slot: pos), slot)
-
-      doAssert pos > finlow, "We should have returned the finlow"
-
-      pos = pos - 1
+    let bid = dag.db.finalizedBlocks.getAtOrBefore(slot)
+      .expect("We should have returned the finlow")
+    return ok BlockSlotId.init(bid, slot)
 
   if slot == GENESIS_SLOT and dag.genesis.isSome():
     return ok dag.genesis.get().atSlot()
