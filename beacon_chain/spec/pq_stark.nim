@@ -23,7 +23,7 @@
 ##   concatenated. For single-client testing only.
 
 import
-  std/algorithm,
+  std/[algorithm, monotimes, times],
   chronicles, chronos, chronos/threadsync, results,
   stew/endians2,
   ./digest, ./xmss
@@ -56,6 +56,36 @@ type
 
   StarkError* = object of CatchableError
 
+  ProveClock* = tuple[unixNs: uint64, monoTicks: int64]
+    ## A reading of the wall clock and of the monotonic clock
+
+  ProveCall* = object
+    ## One call of the prover, when it is asked for
+    inputProofs*: int
+    rawSignatures*: int
+    queued*: ProveClock
+    activeCalls*: int
+      ## Calls that the prover works on, 0 or 1
+    waitingCalls*: int
+      ## Calls that wait for their turn, this one not counted
+
+  ProveResult* = object
+    ## What became of a call. The clocks are read on the thread that calls
+    ## the prover, right before the call and right after it; a call that did
+    ## not get there has none.
+    started*: Opt[ProveClock]
+    backendFinished*: Opt[ProveClock]
+    proofBytes*: int
+    proved*: bool
+    cancelled*: bool
+
+  ProveObserver* = ref object
+    ## Told of each call of the prover on behalf of who passes it along:
+    ## `queued` when the call is asked for, with the number that `finished`
+    ## gets when the call ends.
+    queued*: proc(call: ProveCall): uint64 {.gcsafe, raises: [].}
+    finished*: proc(call: uint64, res: ProveResult) {.gcsafe, raises: [].}
+
 proc leanvm_setup(threads: csize_t): cint {.importc, cdecl.}
 proc leanvm_protocol_version(): uint32 {.importc, cdecl.}
 proc leanvm_max_children(): csize_t {.importc, cdecl.}
@@ -69,9 +99,27 @@ proc leanvm_verify(
   proof_len: csize_t): cint {.importc, cdecl.}
 
 var
-  starkConfig {.global.} = StarkConfig(
+  starkConfig = StarkConfig(
     kind: StarkBackendKind.Reference, logInvRate: DefaultLogInvRate)
-  proveLock {.global.}: AsyncLock
+    ## Set once, before any other thread is started
+  proveLock {.threadvar.}: AsyncLock
+    ## Of the thread of the event loop, which is where proofs are asked for
+  proveActive {.threadvar.}: int
+  proveWaiting {.threadvar.}: int
+  verifyNanos {.threadvar.}: uint64
+
+proc proveClock*(): ProveClock =
+  let wall = getTime()
+  (uint64(wall.toUnix()) * 1_000_000_000'u64 + uint64(wall.nanosecond),
+   getMonoTime().ticks)
+
+proc lastProofVerifyNanos*(): uint64 =
+  ## How long the last call of the leanVM verifier on this thread took; 0
+  ## when it has not been called since `resetProofVerifyNanos`.
+  verifyNanos
+
+proc resetProofVerifyNanos*() =
+  verifyNanos = 0
 
 proc configureStark*(config: StarkConfig): Result[void, string] =
   ## Select the backend. The leanVM prover is started with its threads the
@@ -83,13 +131,11 @@ proc configureStark*(config: StarkConfig): Result[void, string] =
     if leanvm_setup(csize_t(max(config.threads, 0))) != 1:
       return err("the leanVM prover did not start with " & $config.threads &
         " threads")
-  {.cast(gcsafe).}:
-    starkConfig = config
+  starkConfig = config
   ok()
 
 proc starkBackend*(): StarkBackendKind =
-  {.cast(gcsafe).}:
-    starkConfig.kind
+  starkConfig.kind
 
 proc starkProtocolVersion*(): uint32 =
   ## The version of leanVM's proof system: proofs of another do not verify.
@@ -172,9 +218,13 @@ func encodeAggregate(
 proc leanVerify(claims, proof: openArray[byte]): Result[bool, string] =
   if claims.len == 0 or proof.len == 0:
     return ok(false)
-  case leanvm_verify(
-    unsafeAddr claims[0], csize_t(claims.len), unsafeAddr proof[0],
-    csize_t(proof.len))
+  let
+    start = getMonoTime().ticks
+    verdict = leanvm_verify(
+      unsafeAddr claims[0], csize_t(claims.len), unsafeAddr proof[0],
+      csize_t(proof.len))
+  verifyNanos = uint64(max(1'i64, getMonoTime().ticks - start))
+  case verdict
   of 1: ok(true)
   of 0: ok(false)
   else: err("leanVM could not verify the proof")
@@ -186,38 +236,26 @@ type LeanAggregateTask = object
   status: cint
   output: ptr byte
   outputLen: csize_t
+  started, finished: ProveClock
   signal: ThreadSignalPtr
   thread: Thread[ptr LeanAggregateTask]
 
 proc leanAggregateThread(task: ptr LeanAggregateTask) {.thread.} =
   # A thread of its own that waits for the prover, which works on its own
   # threads: no GC
+  task[].started = proveClock()
   task[].status = leanvm_aggregate(
     addr task[].request[0], csize_t(task[].requestLen), addr task[].claims[0],
     csize_t(task[].claimsLen), task[].logInvRate, addr task[].output,
     addr task[].outputLen)
+  task[].finished = proveClock()
   discard task[].signal.fireSync()
 
-proc leanAggregate(
+proc leanAggregateLocked(
     children: seq[(seq[byte], seq[byte])],
     rawXmss: seq[(XMSSPubkey, Eth2Digest, XMSSSignature)],
-    expectedClaims: seq[byte]
+    expectedClaims: seq[byte], logInvRate: uint8, timing: ref ProveResult
 ): Future[Result[seq[byte], string]] {.async: (raises: [CancelledError]).} =
-  ## Prove off the event loop: a proof takes seconds. The prover makes one
-  ## proof at a time, and so do the callers of this.
-  let logInvRate = block:
-    {.cast(gcsafe).}:
-      starkConfig.logInvRate
-  {.cast(gcsafe).}:
-    if proveLock == nil:
-      proveLock = newAsyncLock()
-  let lock = block:
-    {.cast(gcsafe).}:
-      proveLock
-  await lock.acquire()
-  defer:
-    lock.release2()
-
   let request = encodeAggregate(children, rawXmss)
   if expectedClaims.len == 0:
     return err("nothing to prove")
@@ -258,6 +296,8 @@ proc leanAggregate(
     # The thread may still read the task: the memory is left to it
     return err("lost the thread that proves")
   joinThread(task[].thread)
+  timing[].started = Opt.some task[].started
+  timing[].backendFinished = Opt.some task[].finished
 
   var output = newSeq[byte](int(task[].outputLen))
   if output.len > 0:
@@ -274,6 +314,54 @@ proc leanAggregate(
   if output.len == 0:
     return err("leanVM returned an empty proof")
   ok output
+
+proc leanAggregate(
+    children: seq[(seq[byte], seq[byte])],
+    rawXmss: seq[(XMSSPubkey, Eth2Digest, XMSSSignature)],
+    expectedClaims: seq[byte], observer: ProveObserver
+): Future[Result[seq[byte], string]] {.async: (raises: [CancelledError]).} =
+  ## Prove off the event loop: a proof takes seconds. The prover makes one
+  ## proof at a time, and so do the callers of this.
+  if proveLock.isNil:
+    proveLock = newAsyncLock()
+  let
+    logInvRate = starkConfig.logInvRate
+    lock = proveLock
+
+  let
+    observed = not observer.isNil and not observer.queued.isNil and
+      not observer.finished.isNil
+    call =
+      if observed:
+        observer.queued(ProveCall(
+          inputProofs: children.len, rawSignatures: rawXmss.len,
+          queued: proveClock(), activeCalls: proveActive,
+          waitingCalls: proveWaiting))
+      else:
+        0'u64
+    timing = new ProveResult
+
+  inc proveWaiting
+  try:
+    await lock.acquire()
+  except CancelledError as exc:
+    dec proveWaiting
+    if observed:
+      observer.finished(call, ProveResult(cancelled: true))
+    raise exc
+  dec proveWaiting
+  inc proveActive
+  defer:
+    dec proveActive
+    lock.release2()
+
+  let res = await leanAggregateLocked(
+    children, rawXmss, expectedClaims, logInvRate, timing)
+  if observed:
+    timing[].proved = res.isOk
+    timing[].proofBytes = if res.isOk: res.get.len else: 0
+    observer.finished(call, timing[])
+  res
 
 # ----------------------------------------------------------------------------
 # Spec functions
@@ -299,15 +387,17 @@ func referenceVerify(
 
 proc verifyAggregatesImpl(
     statements: openArray[XMSSAggregateStatement],
-    proof: openArray[byte]): Result[bool, string] =
+    proof: openArray[byte]): bool =
   case starkBackend()
   of StarkBackendKind.Reference:
-    ok referenceVerify(statements, proof)
+    referenceVerify(statements, proof)
   of StarkBackendKind.LeanVM:
     let claims = sortedClaims(statements)
     if claims.len == 0 or proof.len == 0:
-      return ok(claims.len == 0 and proof.len == 0)
-    leanVerify(encodeClaims(claims), proof)
+      return claims.len == 0 and proof.len == 0
+    leanVerify(encodeClaims(claims), proof).valueOr:
+      warn "Cannot verify STARK proof", error
+      false
 
 func verifyAggregates*(
     statements: openArray[XMSSAggregateStatement],
@@ -318,20 +408,15 @@ func verifyAggregates*(
   ## (leanVM claims do not include them), and a verifier that fails counts as
   ## an invalid proof.
   {.noSideEffect.}:
-    let res = verifyAggregatesImpl(statements, proof)
-    if res.isErr:
-      {.cast(gcsafe).}:
-        warn "Cannot verify STARK proof", error = res.error
-      false
-    else:
-      res.get
+    verifyAggregatesImpl(statements, proof)
 
 proc proveAggregates*(
     statements: seq[XMSSAggregateStatement],
-    signatures: seq[seq[XMSSSignature]]
+    signatures: seq[seq[XMSSSignature]], observer: ProveObserver = nil
 ): Future[Result[seq[byte], string]] {.async: (raises: [CancelledError]).} =
   ## `stark.ProveAggregates(statements, signatures)`: `signatures` has one
-  ## group per statement, one signature per public key, in order.
+  ## group per statement, one signature per public key, in order. ``observer``
+  ## is told of the call of the leanVM prover.
   if statements.len != signatures.len:
     return err("statements and signature groups differ in number")
   for i, statement in statements:
@@ -361,13 +446,16 @@ proc proveAggregates*(
     for i, statement in statements:
       for j, pubkey in statement.pubkeys:
         raw.add (pubkey, statement.message, signatures[i][j])
-    await leanAggregate(@[], raw, encodeClaims(claims))
+    await leanAggregate(@[], raw, encodeClaims(claims), observer)
 
 proc mergeProofs*(
-    children: seq[(seq[XMSSAggregateStatement], seq[byte])]
+    children: seq[(seq[XMSSAggregateStatement], seq[byte])],
+    observer: ProveObserver = nil
 ): Future[Result[seq[byte], string]] {.async: (raises: [CancelledError]).} =
   ## `stark.MergeProofs(proofs)`, given each child's statements and proof.
-  ## Children are assumed valid: verify untrusted ones first.
+  ## Children are assumed valid: verify untrusted ones first. ``observer`` is
+  ## told of each call of the leanVM prover, of which there are none for a
+  ## single child.
   case starkBackend()
   of StarkBackendKind.Reference:
     var proof: seq[byte]
@@ -399,7 +487,8 @@ proc mergeProofs*(
           children.add (encodeClaims(claims), proof)
           claimSets.add claims
         let union = mergeClaims(claimSets)
-        let proof = ? await leanAggregate(children, @[], encodeClaims(union))
+        let proof = ? await leanAggregate(
+          children, @[], encodeClaims(union), observer)
         next.add (union, proof)
       level = next
     if level.len == 0:

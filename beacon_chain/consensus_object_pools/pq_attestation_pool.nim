@@ -22,11 +22,12 @@ import
   chronicles, chronos,
   nimcrypto/[hash, sha2],
   ../spec/[beaconstate, forks, pq_stark, signatures],
+  ../telemetry/pq_events,
   ./[blockchain_dag, spec_cache]
 
 from std/algorithm import sort
 
-export pq_stark
+export pq_stark, pq_events
 
 logScope: topics = "pq_attpool"
 
@@ -49,6 +50,9 @@ type
     attestation*: pq.Attestation
       ## Single committee
     proof*: seq[byte]
+    origin*: PqAggregateOrigin
+      ## The gossip message or the call of the prover that it came from, for
+      ## the measurement events
 
   PqAggregateFut = Future[Opt[PqAggregate]].Raising([CancelledError])
 
@@ -62,6 +66,9 @@ type
     slot: Slot
       ## The slot of the block it was merged for
     fut: PqMergedProofFut
+    observer: PqProveObserver
+      ## Knows the calls of the prover that the merge took, for the
+      ## measurement events
 
   PqAttestationPool* = object
     dag: ChainDAGRef
@@ -127,11 +134,13 @@ func isAggregateSeen*(
 
 proc addAggregate*(
     pool: var PqAttestationPool, attestation: pq.Attestation,
-    proof: openArray[byte]) =
+    proof: openArray[byte], origin = PqAggregateOrigin()): bool {.
+    discardable.} =
   ## Record a (verified) single-committee aggregate, keeping the one with the
-  ## most attesters.
+  ## most attesters. Returns whether ``attestation`` is the one kept, which
+  ## blocks take from then on.
   let committee_index = attestation.committeeIndex.valueOr:
-    return
+    return false
   let key = (hash_tree_root(attestation.data), committee_index.uint64)
   if not pool.isAggregateSeen(attestation):
     var seen = pool.seen.getOrDefault(key)
@@ -141,8 +150,10 @@ proc addAggregate*(
     pool.seen[key] = seen
   pool.aggregates.withValue(key, existing):
     if existing[].attestation.numBits >= attestation.numBits:
-      return
-  pool.aggregates[key] = PqAggregate(attestation: attestation, proof: @proof)
+      return false
+  pool.aggregates[key] = PqAggregate(
+    attestation: attestation, proof: @proof, origin: origin)
+  true
 
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#broadcast-aggregate
 func should_broadcast_aggregate*(
@@ -214,6 +225,15 @@ func attestationData*(
     return Opt.some entry.data
   Opt.none(AttestationData)
 
+func signatureCount*(
+    pool: PqAttestationPool, data: AttestationData,
+    committee_index: CommitteeIndex): tuple[signatures, committee: int] =
+  ## The signatures collected for ``data`` and ``committee_index``, and the
+  ## size of the committee.
+  let entry = pool.singles.getOrDefault(
+    (hash_tree_root(data), committee_index.uint64))
+  (entry.signatures.len, entry.committee.len)
+
 func bestAttestationData*(
     pool: PqAttestationPool, slot: Slot, committee_index: CommitteeIndex):
     Opt[AttestationData] =
@@ -231,10 +251,11 @@ func bestAttestationData*(
 
 proc makeAggregate*(
     pool: ref PqAttestationPool, data: AttestationData,
-    committee_index: CommitteeIndex
+    committee_index: CommitteeIndex, context = PqProveContext()
 ): Future[Opt[PqAggregate]] {.async: (raises: [CancelledError]).} =
   ## `get_aggregate_stark`: prove the signatures collected for ``data`` and
-  ## ``committee_index``.
+  ## ``committee_index``. ``context`` says what the proof is for, for the
+  ## measurement events.
   let key = (hash_tree_root(data), committee_index.uint64)
   let entry = pool[].singles.getOrDefault(key)
   if entry.signatures.len == 0:
@@ -263,16 +284,33 @@ proc makeAggregate*(
       message: compute_attestation_signing_root(
         pool.dag.forkAtEpoch(data.target.epoch),
         pool.dag.genesis_validators_root, data))
-    proof = (await proveAggregates(@[statement], @[signatures])).valueOr:
+    committeesPerSlot =
+      if pqTel():
+        let shufflingRef = pool.dag.getShufflingRef(
+          pool.dag.head, data.slot.epoch, false)
+        if shufflingRef.isSome:
+          get_committee_count_per_slot(shufflingRef.get).int
+        else:
+          1
+      else:
+        1
+    observer = pqCommitteeProveObserver(
+      context, data.slot, committee_index, committeesPerSlot,
+      entry.committee.len, signatures.len)
+    proof = (await proveAggregates(
+        @[statement], @[signatures], observer.inner)).valueOr:
       warn "Cannot prove attestation aggregate", err = error,
         slot = data.slot, committee_index
       return Opt.none(PqAggregate)
 
-  Opt.some PqAggregate(attestation: attestation, proof: proof)
+  Opt.some PqAggregate(
+    attestation: attestation, proof: proof,
+    origin: PqAggregateOrigin(operation: observer.lastOperation))
 
 proc getAggregate*(
     pool: ref PqAttestationPool, data: AttestationData,
-    committee_index: CommitteeIndex, refresh = false
+    committee_index: CommitteeIndex, refresh = false,
+    context = PqProveContext()
 ): Future[Opt[PqAggregate]] {.async: (raises: [CancelledError]).} =
   ## `makeAggregate`, once: the aggregate being proved or already proved for
   ## ``data`` and ``committee_index`` is shared by those that ask for it, such
@@ -289,7 +327,7 @@ proc getAggregate*(
           fut.value().get.attestation.numBits:
       fut = nil
   if fut == nil:
-    fut = pool.makeAggregate(data, committee_index)
+    fut = pool.makeAggregate(data, committee_index, context)
     pool[].built[key] = PqBuiltAggregate(slot: data.slot, fut: fut)
 
   # The proof goes on for the others when this caller is cancelled
@@ -313,9 +351,9 @@ proc getAggregate*(
 type PqProofChildren = seq[(seq[XMSSAggregateStatement], seq[byte])]
 
 proc mergeChildren(
-    children: PqProofChildren, slot: Slot
+    children: PqProofChildren, slot: Slot, observer: PqProveObserver
 ): Future[Opt[seq[byte]]] {.async: (raises: [CancelledError]).} =
-  let merged = (await mergeProofs(children)).valueOr:
+  let merged = (await mergeProofs(children, observer.inner)).valueOr:
     warn "Cannot merge attestation proofs", err = error, slot
     return Opt.none(seq[byte])
   if merged.lenu64 > MAX_STARK_PROOF_SIZE:
@@ -325,7 +363,7 @@ proc mergeChildren(
 
 proc getMergedProof(
     pool: ref PqAttestationPool, key: Eth2Digest, slot: Slot,
-    children: PqProofChildren
+    children: PqProofChildren, voteSlots: seq[Slot], context: PqProveContext
 ): Future[Opt[seq[byte]]] {.async: (raises: [CancelledError]).} =
   ## `mergeChildren`, once: the proof being merged or already merged from the
   ## aggregates of ``key`` is shared by those that ask for it, such as the
@@ -334,8 +372,16 @@ proc getMergedProof(
   pool[].merged.withValue(key, entry):
     fut = entry[].fut
   do:
-    fut = mergeChildren(children, slot)
-    pool[].merged[key] = PqMergedProof(slot: slot, fut: fut)
+    var messages: seq[Eth2Digest]
+    for (statements, _) in children:
+      for statement in statements:
+        if statement.message notin messages:
+          messages.add statement.message
+    let observer = pqMergeProveObserver(
+      context, voteSlots, messages.len, children.len)
+    fut = mergeChildren(children, slot, observer)
+    pool[].merged[key] = PqMergedProof(
+      slot: slot, fut: fut, observer: observer)
 
   # The merge goes on for the others when this caller is cancelled
   await fut.join()
@@ -356,7 +402,8 @@ proc getMergedProof(
 
 proc getAttestationsForBlock*(
     pool: ref PqAttestationPool, forkedState: ref ForkedHashedBeaconState,
-    cache: ref StateCache, mergeTimeout = InfiniteDuration
+    cache: ref StateCache, mergeTimeout = InfiniteDuration,
+    context = PqProveContext(), selection: ref PqSelection = nil
 ): Future[(seq[pq.Attestation], AttestationProof)] {.
     async: (raises: [CancelledError]).} =
   ## Pick the aggregates to include in a block on ``state``, combine those with
@@ -456,8 +503,11 @@ proc getAttestationsForBlock*(
     attestations: seq[pq.Attestation]
     children: PqProofChildren
     parts: seq[Eth2Digest]
+    voteSlots: seq[Slot]
+    origins: seq[PqAggregateOrigin]
   for candidate in candidates:
     attestations.add candidate.attestation
+    voteSlots.add candidate.attestation.data.slot
     for part in candidate.parts:
       children.add (
         get_attestation_statements(state.data, part.attestation, cache[]),
@@ -465,8 +515,30 @@ proc getAttestationsForBlock*(
       # An aggregate names what its proof proves: the attesters of a
       # committee and what they signed
       parts.add hash_tree_root(part.attestation)
+      origins.add part.origin
+
+  template selected(
+      picked: openArray[pq.Attestation], operation: string,
+      reusedOrigins: openArray[PqAggregateOrigin]) =
+    ## Tell the caller what the block takes, for the measurement events.
+    if not selection.isNil and pqTel():
+      selection[] = PqSelection(
+        time: telemetry().now(), records: picked.len,
+        reused: @reusedOrigins)
+      if operation.len > 0:
+        selection[].operations.add operation
+      for attestation in picked:
+        var found = false
+        for item in selection[].claimsBySlot.mitems:
+          if item[0] == attestation.data.slot:
+            item[1] += attestation.numBits
+            found = true
+        if not found:
+          selection[].claimsBySlot.add (
+            attestation.data.slot, attestation.numBits)
 
   if attestations.len == 0:
+    selected(attestations, "", [])
     return (attestations, default(AttestationProof))
 
   let
@@ -474,7 +546,7 @@ proc getAttestationsForBlock*(
     key = withEth2Hash:
       for part in parts:
         h.update(part.data)
-    mergedFut = pool.getMergedProof(key, slot, children)
+    mergedFut = pool.getMergedProof(key, slot, children, voteSlots, context)
   if mergeTimeout != InfiniteDuration and
       not await mergedFut.withTimeout(mergeTimeout):
     # The aggregates of the first candidate, the one with the most new votes:
@@ -487,10 +559,16 @@ proc getAttestationsForBlock*(
     notice "Attestation proofs not merged in time, proposing one aggregate",
       slot, aggregates = children.len, mergeTimeout,
       attesters = best.attestation.numBits
+    selected([best.attestation], "", [best.origin])
     return (@[best.attestation], AttestationProof.init(best.proof))
 
   let merged = (await mergedFut).valueOr:
     warn "No merged attestation proof, proposing without attestations", slot
     return (newSeq[pq.Attestation](), default(AttestationProof))
 
+  # The proof of the call that merged them or, for a single aggregate, the
+  # proof that it came with
+  let operation = pool[].merged.getOrDefault(key).observer.lastOperation
+  selected(
+    attestations, operation, (if operation.len == 0: origins else: @[]))
   (attestations, AttestationProof.init(merged))

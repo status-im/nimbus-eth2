@@ -11,6 +11,10 @@
 //!
 //! All functions are panic-safe: a panic inside leanVM is reported as a
 //! failure instead of unwinding into the caller.
+//!
+//! The transport of the measurement events of the node is in `otlp`.
+
+pub mod otlp;
 
 #[cfg(unix)]
 #[global_allocator]
