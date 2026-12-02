@@ -1533,6 +1533,7 @@ AllTests-mainnet
 + should register sync committee duties                                                      OK
 + should subscribe to all subnets when flag is enabled                                       OK
 + should track PTC duties in slot bitmaps                                                    OK
++ should update an epoch that shares its dependent root                                      OK
 + should use runtime stability subnet parameters                                             OK
 ```
 ## toPeerAddr port handling
