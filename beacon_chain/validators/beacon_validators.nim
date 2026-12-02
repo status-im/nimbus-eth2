@@ -1122,7 +1122,7 @@ proc proposeBlockPq(
     duty = node.schedulePqProposalDuty(slot, validator_index)
   template failed(selection: PqSelection, parent: Opt[Eth2Digest]) =
     recordPqProposalDutyCompleted(
-      duty, "failed", "other", false, selection, parent, TelTime())
+      duty, "failed", "other", selection, parent, TelTime())
   let
     # [Modified in PQ] The RANDAO reveal is the VRF proof of the slot
     randao_reveal = validator.getVrfProof(slot).valueOr:
@@ -1179,19 +1179,14 @@ proc proposeBlockPq(
     attestations = signedBlock.message.body.attestations.len
   beacon_blocks_proposed.inc()
   if pqTel():
-    # A block is due when its slot starts, and is on time when it is handed
-    # to gossip no later than that
     let published = pqBlockPublished(blockRoot)
     if build.selection.records == 0:
       recordPqProposalDutyCompleted(
-        duty, "empty", "no_inputs", false, build.selection, parentRoot,
-        TelTime())
+        duty, "empty", "no_inputs", build.selection, parentRoot, TelTime())
     elif published.accepted:
       recordPqProposalDutyCompleted(
-        duty, "published", "none",
-        published.invoked.unixNs > node.unixNanos(
-          slot.start_beacon_time(node.dag.timeParams)),
-        build.selection, parentRoot, published.invoked)
+        duty, "published", "none", build.selection, parentRoot,
+        published.invoked)
     else:
       failed(build.selection, parentRoot)
 
@@ -1791,19 +1786,15 @@ proc signAndSendPqAggregate(
   ## that came late.
   ##
   ## https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#construct-aggregate
-  let
-    duty = pqCommitteeDuty(slot, committee_index, validator_index)
-    broadcastUnixNs = node.unixNanos(
-      slot.aggregate_deadline_pq(node.dag.timeParams, position))
+  let duty = pqCommitteeDuty(slot, committee_index, validator_index)
   var
     collectionClosed: TelTime
     available = Opt.none(int)
     selected = Opt.none(int)
   template completed(
-      outcome, reason: string, late = false, publication = "",
-      publishedAt = TelTime()) =
+      outcome, reason: string, publication = "", publishedAt = TelTime()) =
     recordPqCommitteeDutyCompleted(
-      duty, outcome, reason, late, collectionClosed, available, selected,
+      duty, outcome, reason, collectionClosed, available, selected,
       publication, publishedAt)
 
   let cutoff = node.beaconClock.fromNow(
@@ -1872,11 +1863,8 @@ proc signAndSendPqAggregate(
   discard await node.router.routePqSignedAggregateAndProof(msg, publication)
   if not publication.isNil:
     if publication.accepted:
-      # An aggregate is on time when it is handed to gossip no later than it
-      # is due
       completed(
-        "published", "none", publication.requested.unixNs > broadcastUnixNs,
-        publication.publication, publication.requested)
+        "published", "none", publication.publication, publication.requested)
     elif publication.publication.len > 0:
       completed("failed", "other", publication = publication.publication)
     else:
