@@ -71,7 +71,7 @@ proc runTest[T, U](
 
     if fileExists(testDir/"post.ssz_snappy"):
       let postState = parseTest(
-          testDir/"post.ssz_snappy", SSZ, ref fulu.BeaconState)
+        testDir/"post.ssz_snappy", SSZ, ref fulu.BeaconState)
 
       reportDiff(preState, postState)
       check:
