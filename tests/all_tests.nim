@@ -58,6 +58,7 @@ import # Unit test
   ./test_statediff,
   ./test_sync_committee_pool,
   ./test_sync_manager,
+  ./test_telemetry,
   ./test_toblindedblock,
   ./test_validator_api,
   ./test_validator_bucket_sort,
