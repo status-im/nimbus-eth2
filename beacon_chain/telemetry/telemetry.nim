@@ -9,7 +9,7 @@
 
 ## Measurement events (`--telemetry-events`), exported as OTLP log records.
 ##
-## The events follow the `eth.telemetry/0.3` contract of
+## The events follow the `eth.telemetry/0.4` contract of
 ## https://github.com/ethDreamer/pq-measurement-spec: the `pq` family about
 ## aggregates, proofs and duties of the PQ fork, and the `cl` family about
 ## beacon blocks and execution payload envelopes. This module is what the
@@ -38,9 +38,9 @@ export telemetry_values, results
 logScope: topics = "telemetry"
 
 const
-  TelemetrySchemaVersion* = "eth.telemetry/0.3"
+  TelemetrySchemaVersion* = "eth.telemetry/0.4"
   TelemetryScopeName* = "nimbus-eth2.telemetry"
-  TelemetryScopeVersion* = "0.8.0"
+  TelemetryScopeVersion* = "0.9.0"
     ## The registry of the event contract that the records follow
   TelemetryInstrumentationRevision* =
     "nimbus-eth2 telemetry 1, registry " & TelemetryScopeVersion
