@@ -90,6 +90,16 @@ proc new*(
     blocksChunkSize = int(SLOTS_PER_EPOCH),
     sidecarsChunkSize = int(SLOTS_PER_EPOCH)
 ): SyncOverseerRef2 =
+  let
+    sdag = SyncDag.init(Peer, PeerId, cm.dag.cfg)
+    tail = cm.dag.tail
+  # The tail block (genesis, or the checkpoint block when starting from a
+  # trusted checkpoint) is implicitly finalized - register it in the sync
+  # DAG so that nothing at or below it is ever requested from peers and
+  # pruning has a slot anchor for it; earlier history is backfilled.
+  sdag.mgetOrPut(tail).flags = {DagEntryFlag.Finalized}
+  sdag.updateSlot(tail.slot, tail.root)
+
   SyncOverseerRef2(
     network: net,
     consensusManager: cm,
@@ -109,7 +119,7 @@ proc new*(
     blocksChunkSize: blocksChunkSize,
     sidecarsChunkSize: sidecarsChunkSize,
     localPeerId: net.peerId(),
-    sdag: SyncDag.init(Peer, PeerId, cm.dag.cfg),
+    sdag: sdag,
   )
 
 proc now*(sm: typedesc[SyncMoment], slots: uint64): SyncMoment {.inline.} =

@@ -194,10 +194,6 @@ func eraBorderSlot(overseer: SyncOverseerRef2): Opt[Slot] =
     return Opt.some(borderSlot)
   Opt.none(Slot)
 
-func isGenesis(checkpoint: Checkpoint): bool =
-  (checkpoint.epoch == GenesisCheckpoint.epoch) and
-    (checkpoint.root == GenesisCheckpoint.root)
-
 proc getColumnsDistribution(overseer: SyncOverseerRef2): ColumnsDistribution =
   var
     res: seq[string]
@@ -935,14 +931,24 @@ proc updatePeerStatus(overseer: SyncOverseerRef2, peer: Peer) =
       peer.getHeadBlockId()
     checkpoint =
       peer.getFinalizedCheckpoint()
-    hentry = overseer.sdag.mgetOrPut(blockId)
+    # The tail block (genesis, or the checkpoint block when starting from
+    # a trusted checkpoint) is implicitly finalized so we shouldn't request
+    # it.
+    floorSlot = overseer.consensusManager.dag.tail.slot
+    hentry =
+      if blockId.slot <= floorSlot:
+        nil
+      else:
+        overseer.sdag.mgetOrPut(blockId)
     fentry =
-      if checkpoint.isGenesis():
+      if checkpoint.epoch.start_slot() <= floorSlot:
         nil
       else:
         overseer.sdag.mgetOrPut(checkpoint)
     missingHeadRoot =
-      if DagEntryFlag.Pending in hentry.flags:
+      if isNil(hentry):
+        Opt.none(Eth2Digest)
+      elif DagEntryFlag.Pending in hentry.flags:
         # Missing parent situation
         Opt.some(hentry.blockId.root)
       else:

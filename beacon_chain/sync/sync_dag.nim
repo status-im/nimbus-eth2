@@ -230,8 +230,20 @@ proc getPendingParent*(
       # We reach finalized root, so this is finish.
       return Opt.none(SyncDagEntryRef)
     if isNil(currentEntry.parent):
+      if DagEntryFlag.Pending in currentEntry.flags:
+        # Entry missing parent root, so its good candidate
+        return Opt.some(currentEntry)
+      # Entry is present and its parent is below the sync floor
+      # (pruned or implicit), so nothing is missing here.
+      return Opt.none(SyncDagEntryRef)
+  if isNil(entry.parent):
+    if DagEntryFlag.Pending in entry.flags:
       # Entry missing parent root, so its good candidate
-      return Opt.some(currentEntry)
+      return Opt.some(entry)
+    # Entry is the sync floor (or its parent was pruned), so
+    # nothing is missing below it.
+    return Opt.none(SyncDagEntryRef)
+  # Cycle in the parent chain, so the entry is a good candidate.
   Opt.some(entry)
 
 proc getPendingParentRoot*(

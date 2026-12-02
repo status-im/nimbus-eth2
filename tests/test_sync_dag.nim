@@ -439,3 +439,65 @@ suite "SyncDag test suite":
         check len(rcheck) == len(expect)
         for i in 0 ..< len(expect):
           check rcheck[i] == expect[i]
+
+  test "Implicitly finalized floor test":
+    # The floor is the block at the slot of the state we start from
+    # (genesis, or the checkpoint block when checkpoint syncing) - it is
+    # implicitly finalized and never of interest to forward sync: the
+    # first block to download is the one after the floor's slot, and
+    # downloading the floor block itself is backfilling.
+    const FloorSlots = [Slot(0), Slot(32)]
+
+    for floorSlot in FloorSlots:
+      var sdag = SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig)
+      let
+        floorRoot = genBlockRoot(int(floorSlot) + 1000)
+        floor = BlockId(slot: floorSlot, root: floorRoot)
+
+      # Seed the floor the same way the overseer constructor does at
+      # startup.
+      let fentry = sdag.mgetOrPut(floor)
+      fentry.flags = {DagEntryFlag.Finalized}
+      sdag.updateSlot(floorSlot, floorRoot)
+
+      block:
+        # The floor block is never a download candidate.
+        let proot = getPendingParentRoot(fentry)
+        check:
+          DagEntryFlag.Finalized in fentry.flags
+          DagEntryFlag.Pending notin fentry.flags
+          proot.isNone()
+
+      # The first block of interest is the one after the floor's slot.
+      let
+        childRoot = genBlockRoot(int(floorSlot) + 2000)
+        child = BlockId(slot: floorSlot + 1, root: childRoot)
+        centry = sdag.mgetOrPut(child)
+
+      check:
+        DagEntryFlag.Pending in centry.flags
+        getPendingParentRoot(centry).get() == childRoot
+
+      # Receiving the block just above the floor must not report the
+      # floor root as missing.
+      let missing =
+        sdag.updateRoot(childRoot, child.slot, floorRoot, false, false,
+          DagBlockSourceType.Dag)
+
+      check:
+        missing.isNone()
+        DagEntryFlag.Pending notin centry.flags
+        centry.parent == fentry
+
+      # A pending entry with an unknown parent is still a candidate.
+      let
+        orphanRoot = genBlockRoot(int(floorSlot) + 3000)
+        orphan = sdag.mgetOrPut(BlockId(slot: floorSlot + 5, root: orphanRoot))
+      check getPendingParentRoot(orphan).get() == orphanRoot
+
+      # The floor is anchored in the slots table: pruning at its epoch
+      # keeps it, pruning after its epoch removes it.
+      sdag.prune(floorSlot.epoch())
+      check sdag.getRootEntry(floorRoot).isSome()
+      sdag.prune(floorSlot.epoch() + 1)
+      check sdag.getRootEntry(floorRoot).isNone()
