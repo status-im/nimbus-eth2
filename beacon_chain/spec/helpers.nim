@@ -382,7 +382,7 @@ func verify_block_body_operation_limits*(
     return err("too many payload attestations")
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/p2p-interface.md#modified-verify_block_body_operation_limits
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-verify_block_body_operation_limits
 func verify_block_body_operation_limits*(
     body: pq.SomeBeaconBlockBody): Result[void, cstring] =
   if body.proposer_slashings.lenu64 > MAX_PROPOSER_SLASHINGS:
@@ -510,7 +510,7 @@ func computeRequestsHash*(
 
   requestsHash.to(EthHash32)
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-get_execution_requests_list
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-get_execution_requests_list
 func computeRequestsHash*(
     requests: pq.ExecutionRequests): EthHash32 =
 

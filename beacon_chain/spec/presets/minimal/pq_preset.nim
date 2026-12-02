@@ -8,7 +8,7 @@
 {.push raises: [], gcsafe.}
 
 # Minimal preset - PQ
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/presets/minimal/pq.yaml
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/presets/minimal/pq.yaml
 const
   # Misc
   # ---------------------------------------------------------------
@@ -37,9 +37,10 @@ const
   MAX_BUILDER_PREREGISTRATION_REQUESTS_PER_PAYLOAD*: uint64 = 4
   # 2**4 (= 16)
   MAX_VOLUNTARY_EXIT_REQUESTS_PER_PAYLOAD*: uint64 = 16
-  # EIP-8205
+  # [customized] 2**6 (= 64)
   PREREGISTRATIONS_LIMIT*: uint64 = 64
-  PREREGISTRATION_EXPIRY_SLOTS*: uint64 = 64
+  # [customized] 2**3 (= 8) epochs
+  PREREGISTRATION_EXPIRY_EPOCHS*: uint64 = 8
 
   # Type-specific SSZ bounds
   # ---------------------------------------------------------------

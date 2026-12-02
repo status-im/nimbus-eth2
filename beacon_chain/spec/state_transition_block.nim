@@ -1944,7 +1944,7 @@ proc process_block*(
   ok(operations_rewards)
 
 # PQ block processing
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#block-processing
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#block-processing
 #
 # Execution layer requests name validators and builders by 16 zero bytes
 # followed by their XMSS public key. Registries are searched linearly, as in
@@ -1964,7 +1964,7 @@ func findBuilderIndex(
       return Opt.some i.BuilderIndex
   Opt.none(BuilderIndex)
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#new-is_valid_vrf_proof
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-is_valid_vrf_proof
 func is_valid_vrf_proof*(
     state: pq.BeaconState, validator_index: ValidatorIndex, slot: Slot,
     proof: VRFProof): bool =
@@ -1980,7 +1980,7 @@ func is_valid_vrf_proof*(
         hashPair(value, proof[height + 1])
   value == state.validators.item(validator_index).vrf_root
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-process_randao
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-process_randao
 proc process_randao(
     state: var pq.BeaconState, body: pq.SomeBeaconBlockBody,
     flags: UpdateFlags, cache: var StateCache): Result[void, cstring] =
@@ -2006,14 +2006,14 @@ proc process_randao(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-process_deposit_request
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-process_deposit_request
 func process_deposit_request*(
     cfg: RuntimeConfig, state: var pq.BeaconState,
     deposit_request: DepositRequest,
     flags: UpdateFlags): Result[void, cstring] =
   # [New in PQ:EIP8205]
   let pubkey = compute_deposit_pubkey(deposit_request.pubkey)
-  state.get_active_validator_preregistration(pubkey).isErrOr:
+  state.get_validator_preregistration(pubkey).isErrOr:
     if deposit_request.withdrawal_credentials != value.withdrawal_credentials:
       return ok()
     if deposit_request.signature.blob.toOpenArray(0, 31) !=
@@ -2031,7 +2031,7 @@ func process_deposit_request*(
   else:
     err("process_deposit_request: couldn't add deposit to pending_deposits")
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-process_withdrawal_request
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-process_withdrawal_request
 func process_withdrawal_request*(
     cfg: RuntimeConfig, state: var pq.BeaconState,
     withdrawal_request: WithdrawalRequest, cache: var StateCache) =
@@ -2099,7 +2099,7 @@ func process_withdrawal_request*(
       amount: to_withdraw,
       withdrawable_epoch: withdrawable_epoch))
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-is_valid_switch_to_compounding_request
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-is_valid_switch_to_compounding_request
 func is_valid_switch_to_compounding_request(
     state: pq.BeaconState, consolidation_request: ConsolidationRequest): bool =
   if consolidation_request.source_pubkey != consolidation_request.target_pubkey:
@@ -2122,7 +2122,7 @@ func is_valid_switch_to_compounding_request(
 
   true
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-process_consolidation_request
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-process_consolidation_request
 func process_consolidation_request*(
     cfg: RuntimeConfig, state: var pq.BeaconState,
     consolidation_request: ConsolidationRequest, cache: var StateCache) =
@@ -2193,7 +2193,7 @@ func process_consolidation_request*(
   discard state.pending_consolidations.add(PendingConsolidation(
     source_index: source_index.uint64, target_index: target_index.uint64))
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-process_builder_deposit_request
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-process_builder_deposit_request
 func process_builder_deposit_request*(
     cfg: RuntimeConfig, state: var pq.BeaconState,
     request: gloas.BuilderDepositRequest) =
@@ -2203,7 +2203,7 @@ func process_builder_deposit_request*(
   # [Modified in PQ]
   let pubkey = compute_deposit_pubkey(request.pubkey)
   # [New in PQ:EIP8205]
-  state.get_active_builder_preregistration(pubkey).isErrOr:
+  state.get_builder_preregistration(pubkey).isErrOr:
     if request.withdrawal_credentials != value.withdrawal_credentials:
       return
     remove_builder_preregistration(state, pubkey)
@@ -2226,7 +2226,7 @@ func process_builder_deposit_request*(
 
   state.builders.mitem(builder_index).balance += request.amount
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-process_builder_exit_request
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-process_builder_exit_request
 func process_builder_exit_request*(
     cfg: RuntimeConfig, state: var pq.BeaconState,
     request: gloas.BuilderExitRequest) =
@@ -2245,69 +2245,41 @@ func process_builder_exit_request*(
 
   initiate_builder_exit(cfg, state, builder_index)
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#new-process_validator_preregistration_request
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-process_validator_preregistration_request
 func process_validator_preregistration_request*(
     state: var pq.BeaconState, request: ValidatorPreregistrationRequest) =
-  let pubkey = request.pubkey
-
-  # An active binding for this pubkey makes the new request a no-op
-  if state.get_active_validator_preregistration(pubkey).isSome:
+  if state.validator_preregistrations.lenu64 >= PREREGISTRATIONS_LIMIT:
     return
-  # A pubkey with an existing validator cannot be preregistered
-  if state.findValidatorIndex(pubkey).isSome:
+  if state.get_validator_preregistration(request.pubkey).isSome:
     return
-  # A pubkey with a pending deposit cannot be preregistered
+  if state.findValidatorIndex(request.pubkey).isSome:
+    return
   for pending_deposit in state.pending_deposits:
-    if compute_deposit_pubkey(pending_deposit.pubkey) == pubkey:
+    if compute_deposit_pubkey(pending_deposit.pubkey) == request.pubkey:
       return
 
-  var active_preregistrations = 0'u64
-  for preregistration in state.validator_preregistrations:
-    if is_active_validator_preregistration(state, preregistration):
-      inc active_preregistrations
-  if active_preregistrations >= PREREGISTRATIONS_LIMIT:
-    return
-
-  let preregistration = ValidatorPreregistration(
-    pubkey: pubkey,
+  state.validator_preregistrations.add ValidatorPreregistration(
+    pubkey: request.pubkey,
     withdrawal_credentials: request.withdrawal_credentials,
     vrf_root: request.vrf_root,
-    expiry_slot: state.slot + PREREGISTRATION_EXPIRY_SLOTS)
-  let index = state.get_validator_preregistration_index(pubkey)
-  if index.isSome:
-    # Replace the expired record in place
-    state.validator_preregistrations.mitem(index.get) = preregistration
-  else:
-    state.validator_preregistrations.add preregistration
+    expiry_epoch: get_current_epoch(state) + PREREGISTRATION_EXPIRY_EPOCHS)
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#new-process_builder_preregistration_request
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-process_builder_preregistration_request
 func process_builder_preregistration_request*(
     state: var pq.BeaconState, request: BuilderPreregistrationRequest) =
-  let pubkey = request.pubkey
-
-  if state.get_active_builder_preregistration(pubkey).isSome:
+  if state.builder_preregistrations.lenu64 >= PREREGISTRATIONS_LIMIT:
     return
-  if state.findBuilderIndex(pubkey).isSome:
+  if state.get_builder_preregistration(request.pubkey).isSome:
     return
-
-  var active_preregistrations = 0'u64
-  for preregistration in state.builder_preregistrations:
-    if is_active_builder_preregistration(state, preregistration):
-      inc active_preregistrations
-  if active_preregistrations >= PREREGISTRATIONS_LIMIT:
+  if state.findBuilderIndex(request.pubkey).isSome:
     return
 
-  let preregistration = BuilderPreregistration(
-    pubkey: pubkey,
+  state.builder_preregistrations.add BuilderPreregistration(
+    pubkey: request.pubkey,
     withdrawal_credentials: request.withdrawal_credentials,
-    expiry_slot: state.slot + PREREGISTRATION_EXPIRY_SLOTS)
-  let index = state.get_builder_preregistration_index(pubkey)
-  if index.isSome:
-    state.builder_preregistrations.mitem(index.get) = preregistration
-  else:
-    state.builder_preregistrations.add preregistration
+    expiry_epoch: get_current_epoch(state) + PREREGISTRATION_EXPIRY_EPOCHS)
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#new-process_voluntary_exit_request
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-process_voluntary_exit_request
 func process_voluntary_exit_request*(
     cfg: RuntimeConfig, state: var pq.BeaconState,
     request: VoluntaryExitRequest, cache: var StateCache) =
@@ -2328,7 +2300,7 @@ func process_voluntary_exit_request*(
 
   discard initiate_validator_exit(cfg, state, index, ExitQueueInfo(), cache)
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/p2p-interface.md#modified-verify_execution_requests_limits
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-verify_execution_requests_limits
 func verify_execution_requests_limits*(
     requests: pq.ExecutionRequests): Result[void, cstring] =
   if requests.withdrawals.lenu64 > MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD:
@@ -2352,7 +2324,7 @@ func verify_execution_requests_limits*(
     return err("too many voluntary exit requests")
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-apply_parent_execution_payload
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-apply_parent_execution_payload
 proc apply_parent_execution_payload*(
     cfg: RuntimeConfig, state: var pq.BeaconState,
     requests: pq.ExecutionRequests,
@@ -2435,14 +2407,14 @@ template can_process_execution_payload_bid*(
   cfg.can_process_execution_payload_bid_impl(
     state, signed_bid, proposal_slot, flags)
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-process_execution_payload_bid
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-process_execution_payload_bid
 proc process_execution_payload_bid*(
     cfg: RuntimeConfig, state: var pq.BeaconState,
     signed_bid: pq.SignedExecutionPayloadBid,
     cache: var StateCache): Result[Slot, cstring] =
   cfg.process_execution_payload_bid_impl(state, signed_bid, cache)
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#new-process_stark
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-process_stark
 proc process_stark*(
     state: pq.BeaconState, body: pq.SomeBeaconBlockBody, flags: UpdateFlags,
     cache: var StateCache): Result[void, cstring] =
@@ -2455,7 +2427,7 @@ proc process_stark*(
     return err("process_stark: invalid attestation proof")
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-process_operations
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-process_operations
 proc process_operations(
     cfg: RuntimeConfig, state: var pq.BeaconState,
     body: pq.SomeBeaconBlockBody, base_reward_per_increment: Gwei,
@@ -2561,7 +2533,7 @@ proc verify_execution_payload_envelope*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-process_block
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-process_block
 proc process_block*(
     cfg: RuntimeConfig,
     state: var pq.BeaconState, blck: pq.SomeBeaconBlock,

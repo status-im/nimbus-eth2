@@ -15,7 +15,7 @@
 ## the proofs of the aggregates behind its block's attestations into the
 ## block's `proof`.
 ##
-## https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/validator.md#attestation-aggregation
+## https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#attestation-aggregation
 
 import
   std/[sequtils, sets, tables],
@@ -108,7 +108,7 @@ proc addSingleAttestation*(
     data: attestation.data, committee: @committee)).signatures[position] =
       attestation.signature
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/p2p-interface.md#beacon_aggregate_and_proof
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#beacon_aggregate_and_proof
 func isAggregateSeen*(
     pool: PqAttestationPool, aggregate: pq.Attestation): bool =
   ## Whether a valid aggregate with the same data and committee as
@@ -144,7 +144,7 @@ proc addAggregate*(
       return
   pool.aggregates[key] = PqAggregate(attestation: attestation, proof: @proof)
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/validator.md#broadcast-aggregate
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#broadcast-aggregate
 func should_broadcast_aggregate*(
     pool: PqAttestationPool, aggregate: pq.Attestation): bool =
   ## Return whether no aggregate received with the same data and committee as

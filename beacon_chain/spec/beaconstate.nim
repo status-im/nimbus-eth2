@@ -150,7 +150,7 @@ func add_validator_to_registry*(
   ok()
 
 # PQ helpers
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#misc-3
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#misc-3
 
 const XMSS_DEPOSIT_PREFIX_LEN = 16
 
@@ -161,7 +161,7 @@ func is_legacy_pubkey*(pubkey: ValidatorPubKey): bool =
       return true
   false
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#new-compute_legacy_xmss_pubkey
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-compute_legacy_xmss_pubkey
 func compute_legacy_xmss_pubkey*(pubkey: ValidatorPubKey): XMSSPubkey =
   ## Return the XMSS public key derived from the BLS public key ``pubkey``.
   var buf: array[RawPubKeySize + 1, byte]
@@ -169,7 +169,7 @@ func compute_legacy_xmss_pubkey*(pubkey: ValidatorPubKey): XMSSPubkey =
   buf[RawPubKeySize] = LEGACY_XMSS_PUBKEY_DOMAIN
   XMSSPubkey(blob: keccak256Hash(buf).data)
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#new-compute_legacy_vrf_root
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-compute_legacy_vrf_root
 func compute_legacy_vrf_root*(pubkey: ValidatorPubKey): Eth2Digest =
   ## Return the VRF root derived from the BLS public key ``pubkey``.
   var buf: array[RawPubKeySize + 1, byte]
@@ -233,47 +233,23 @@ func add_validator_to_registry*(
   state.current_epoch_participation.add ParticipationFlags(0)
   state.inactivity_scores.add(0'u64)
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#new-is_active_validator_preregistration
-func is_active_validator_preregistration*(
-    state: pq.BeaconState, preregistration: ValidatorPreregistration): bool =
-  ## Check if preregistration has not expired.
-  state.latest_execution_payload_bid.slot < preregistration.expiry_slot
-
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#new-is_active_builder_preregistration
-func is_active_builder_preregistration*(
-    state: pq.BeaconState, preregistration: BuilderPreregistration): bool =
-  ## Check if preregistration has not expired.
-  state.latest_execution_payload_bid.slot < preregistration.expiry_slot
-
-func get_validator_preregistration_index*(
-    state: pq.BeaconState, pubkey: XMSSPubkey): Opt[int] =
-  for i, preregistration in state.validator_preregistrations:
-    if preregistration.pubkey == pubkey:
-      return Opt.some i
-  Opt.none(int)
-
-func get_builder_preregistration_index*(
-    state: pq.BeaconState, pubkey: XMSSPubkey): Opt[int] =
-  for i, preregistration in state.builder_preregistrations:
-    if preregistration.pubkey == pubkey:
-      return Opt.some i
-  Opt.none(int)
-
-func get_active_validator_preregistration*(
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-get_validator_preregistration
+func get_validator_preregistration*(
     state: pq.BeaconState, pubkey: XMSSPubkey): Opt[ValidatorPreregistration] =
-  let index = ? state.get_validator_preregistration_index(pubkey)
-  let preregistration = state.validator_preregistrations.item(index)
-  if not is_active_validator_preregistration(state, preregistration):
-    return Opt.none(ValidatorPreregistration)
-  Opt.some preregistration
+  ## Return the validator preregistration of `pubkey`, if any.
+  for preregistration in state.validator_preregistrations:
+    if preregistration.pubkey == pubkey:
+      return Opt.some preregistration
+  Opt.none(ValidatorPreregistration)
 
-func get_active_builder_preregistration*(
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-get_builder_preregistration
+func get_builder_preregistration*(
     state: pq.BeaconState, pubkey: XMSSPubkey): Opt[BuilderPreregistration] =
-  let index = ? state.get_builder_preregistration_index(pubkey)
-  let preregistration = state.builder_preregistrations.item(index)
-  if not is_active_builder_preregistration(state, preregistration):
-    return Opt.none(BuilderPreregistration)
-  Opt.some preregistration
+  ## Return the builder preregistration of `pubkey`, if any.
+  for preregistration in state.builder_preregistrations:
+    if preregistration.pubkey == pubkey:
+      return Opt.some preregistration
+  Opt.none(BuilderPreregistration)
 
 func remove_validator_preregistration*(
     state: var pq.BeaconState, pubkey: XMSSPubkey) =
@@ -925,7 +901,7 @@ proc is_valid_indexed_attestation*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-is_valid_indexed_attestation
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-is_valid_indexed_attestation
 proc is_valid_indexed_attestation*(
     state: pq.BeaconState, indexed_attestation: pq.IndexedAttestation,
     flags: UpdateFlags): Result[void, cstring] =
@@ -1276,7 +1252,7 @@ func get_attestation_participation_flag_indices(
 
   participation_flag_indices
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#new-get_latest_block_slot
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-get_latest_block_slot
 func get_latest_block_slot*(
     state: pq.BeaconState, slot: Slot, parent_slot: Slot): Slot =
   ## Return the slot of the latest block at or before ``slot``, where
@@ -1290,7 +1266,7 @@ func get_latest_block_slot*(
     res = res - 1
   res
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-get_attestation_participation_flag_indices
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-get_attestation_participation_flag_indices
 func get_attestation_participation_flag_indices(
     state: pq.BeaconState, data: AttestationData,
     inclusion_delay: uint64, parent_slot: Slot): set[TimelyFlag] =
@@ -1489,7 +1465,7 @@ proc check_attestation*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-process_attestation
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-process_attestation
 proc check_attestation*(
     state: pq.BeaconState, attestation: pq.Attestation,
     flags: UpdateFlags, cache: var StateCache): Result[void, cstring] =
@@ -1546,7 +1522,7 @@ proc check_attestation*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#new-get_attestation_statements
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-get_attestation_statements
 func get_attestation_statements*(
     state: pq.BeaconState, attestation: pq.Attestation,
     cache: var StateCache): seq[XMSSAggregateStatement] =
@@ -1945,7 +1921,7 @@ func queue_excess_active_balance(
       signature: ValidatorSig.infinity,
       slot: GENESIS_SLOT))
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-queue_excess_active_balance
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-queue_excess_active_balance
 func queue_excess_active_balance(state: var pq.BeaconState, index: uint64) =
   let balance = state.balances.item(index)
   if balance > static(MIN_ACTIVATION_BALANCE.Gwei):
@@ -2658,7 +2634,7 @@ func add_builder_to_registry*(
     state.builders.mitem(index) = builder
   bucket_sorted_builders.add index.ValidatorIndex
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-add_builder_to_registry
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-add_builder_to_registry
 func add_builder_to_registry*(
     state: var pq.BeaconState, pubkey: XMSSPubkey, version: uint8,
     execution_address: ExecutionAddress, amount: Gwei, slot: Slot):
@@ -2824,7 +2800,7 @@ iterator get_ptc*(
   for idx in state.ptc_window[index]:
     yield ValidatorIndex(idx)
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#new-compute_aggregation_committee
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-compute_aggregation_committee
 func compute_aggregation_committee*(
     state: pq.BeaconState, slot: Slot, index: CommitteeIndex,
     cache: var StateCache): AggregationCommittee =
@@ -2852,7 +2828,7 @@ func compute_aggregation_committee*(
     candidates.keepItIf(it != aggregator)
   aggregators
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#new-compute_aggregation_committees
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-compute_aggregation_committees
 func compute_aggregation_committees*(
     state: pq.BeaconState, slot: Slot,
     cache: var StateCache): AggregationCommittees =
@@ -2865,7 +2841,7 @@ func compute_aggregation_committees*(
     res.add compute_aggregation_committee(state, slot, index, cache)
   res
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#new-get_aggregation_committee
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-get_aggregation_committee
 func get_aggregation_committee*(
     state: pq.BeaconState, slot: Slot, index: CommitteeIndex):
     Opt[AggregationCommittee] =
@@ -2889,7 +2865,7 @@ func get_aggregation_committee*(
     return Opt.none(AggregationCommittee)
   Opt.some committees[index.int]
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/validator.md#aggregation-selection
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#aggregation-selection
 func is_aggregator*(
     state: pq.BeaconState, slot: Slot, index: CommitteeIndex,
     validator_index: ValidatorIndex): bool =
@@ -2897,7 +2873,7 @@ func is_aggregator*(
     return false
   validator_index.uint64 in committee
 
-# https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/fork.md#new-initialize_aggregation_committee_window
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/fork.md#new-initialize_aggregation_committee_window
 func initialize_aggregation_committee_window*(
     state: var pq.BeaconState, cache: var StateCache) =
   ## Fill the aggregation committee window starting from the current epoch.
