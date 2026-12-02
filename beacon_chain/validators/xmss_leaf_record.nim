@@ -14,7 +14,7 @@
 ## The signing root of each leaf is recorded before signing, and signing a
 ## different root at a recorded leaf is refused, across restarts.
 ##
-## https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/validator.md#protection-best-practices
+## https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#protection-best-practices
 
 import
   results,
