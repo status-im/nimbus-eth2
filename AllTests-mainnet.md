@@ -687,6 +687,7 @@ AllTests-mainnet
 + Init from checkpoint                                                                       OK
 + Light client sync                                                                          OK
 + Pre-Altair                                                                                 OK
++ Updates by range stop at the first missing period                                          OK
 ```
 ## Light client block data [Preset: mainnet]
 ```diff

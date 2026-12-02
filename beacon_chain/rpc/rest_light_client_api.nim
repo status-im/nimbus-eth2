@@ -90,13 +90,11 @@ proc installLightClientApiHandlers*(router: var RestRouter, node: BeaconNode) =
         else:
           min(headPeriod + 1 - vstart, MAX_REQUEST_LIGHT_CLIENT_UPDATES)
       numPeriods = min(vcount, maxSupportedCount)
-      onePastPeriod = vstart + numPeriods
 
     var updates =
       newSeqOfCap[RestVersioned[ForkedLightClientUpdate]](numPeriods)
-    for period in vstart..<onePastPeriod:
+    for update in node.dag.getLightClientUpdatesByRange(vstart, numPeriods):
       let
-        update = node.dag.getLightClientUpdateForPeriod(period)
         contextEpoch = withForkyUpdate(update):
           when lcDataFork > LightClientDataFork.None:
             forkyUpdate.contextEpoch

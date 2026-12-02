@@ -1185,6 +1185,23 @@ proc getLightClientUpdateForPeriod*(
     return default(ForkedLightClientUpdate)
   update
 
+# https://github.com/ethereum/consensus-specs/blob/v1.6.1/specs/altair/light-client/p2p-interface.md#lightclientupdatesbyrange
+iterator getLightClientUpdatesByRange*(
+    dag: ChainDAGRef,
+    startPeriod: SyncCommitteePeriod,
+    count: uint64): ForkedLightClientUpdate =
+  ## Yield the best `LightClientUpdate` of consecutive periods, starting at the
+  ## earliest period in `[startPeriod, startPeriod + count)` that has one and
+  ## stopping before the next period that has none
+  var found = false
+  for period in startPeriod ..< startPeriod + count:
+    let update = dag.getLightClientUpdateForPeriod(period)
+    if update.kind > LightClientDataFork.None:
+      found = true
+      yield update
+    elif found:
+      break
+
 func getLightClientFinalityUpdate*(
     dag: ChainDAGRef): ForkedLightClientFinalityUpdate =
   let

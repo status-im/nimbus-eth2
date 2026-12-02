@@ -18,6 +18,7 @@ import
   # Test utilities
   ./testutil, ./testdbutil
 
+from ../beacon_chain/beacon_chain_db_light_client import putBestUpdate
 from ./testbcutil import addHeadBlock
 
 suite "Light client" & preset():
@@ -229,6 +230,39 @@ suite "Light client" & preset():
           res.isOk
           forkyStore.finalized_header == forkyUpdate.finalized_header
           forkyStore.optimistic_header == forkyUpdate.attested_header
+
+  test "Updates by range stop at the first missing period":
+    # Advance into `headPeriod`, so each earlier period has a best update
+    dag.advanceToSlot(altairStartSlot, verifier, quarantine[])
+    const headSlot = (headPeriod.start_epoch + 2).start_slot + 5
+    dag.advanceToSlot(headSlot, verifier, quarantine[])
+
+    template periodsInRange(
+        startPeriod: SyncCommitteePeriod, count: uint64): untyped =
+      block:
+        var res: seq[SyncCommitteePeriod]
+        for update in dag.getLightClientUpdatesByRange(startPeriod, count):
+          withForkyUpdate(update):
+            when lcDataFork > LightClientDataFork.None:
+              res.add forkyUpdate.attested_header.beacon.slot
+                .sync_committee_period
+        res
+
+    let
+      p1 = 1.SyncCommitteePeriod
+      p2 = 2.SyncCommitteePeriod
+      p3 = 3.SyncCommitteePeriod
+    check periodsInRange(p1, 3) == @[p1, p2, p3]
+
+    # Remove the best update of period 2
+    dag.lcDataStore.db.putBestUpdate(p2, default(ForkedLightClientUpdate))
+    check:
+      dag.getLightClientUpdateForPeriod(p2).kind == LightClientDataFork.None
+      dag.getLightClientUpdateForPeriod(p3).kind > LightClientDataFork.None
+      # Results are for consecutive periods, so period 3 is not served after 1
+      periodsInRange(p1, 3) == @[p1]
+      # The earliest known result in the range comes first
+      periodsInRange(p2, 2) == @[p3]
 
   test "Empty epochs after genesis":
     # Set up finalized checkpoint as genesis block root @ non-0 epoch

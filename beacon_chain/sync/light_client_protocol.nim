@@ -117,11 +117,9 @@ p2pProtocol LightClientSync(
         else:
           min(headPeriod + 1 - startPeriod, MAX_REQUEST_LIGHT_CLIENT_UPDATES)
       count = min(reqCount, maxSupportedCount)
-      onePastPeriod = startPeriod + count
 
     var found = 0
-    for period in startPeriod..<onePastPeriod:
-      let update = dag.getLightClientUpdateForPeriod(period)
+    for update in dag.getLightClientUpdatesByRange(startPeriod, count):
       withForkyUpdate(update):
         when lcDataFork > LightClientDataFork.None:
           let
