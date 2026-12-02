@@ -195,15 +195,14 @@ static: doAssert MAX_COMMITTEES_PER_SLOT_PQ < 1 shl X_MAX_COMMITTEE_COUNT_STAGES
 proc setXMaxCommitteeCountPerSlot*(cfg: RuntimeConfig) =
   ## Use the `X_MAX_COMMITTEE_COUNT_PER_SLOT` and the `X_COMMITTEE_COUNTS` of
   ## ``cfg`` from here on.
-  {.cast(gcsafe).}:
-    xMaxCommitteeCountPerSlot = clamp(
-      cfg.X_MAX_COMMITTEE_COUNT_PER_SLOT, 1'u64, MAX_COMMITTEES_PER_SLOT_PQ)
-    # Reading the config has checked that the entries are distinct powers of
-    # two within the cap, so that they fit
-    xCommitteeCountsLen =
-      min(cfg.X_COMMITTEE_COUNTS.len, X_MAX_COMMITTEE_COUNT_STAGES)
-    for i in 0 ..< xCommitteeCountsLen:
-      xCommitteeCounts[i] = cfg.X_COMMITTEE_COUNTS[i]
+  xMaxCommitteeCountPerSlot = clamp(
+    cfg.X_MAX_COMMITTEE_COUNT_PER_SLOT, 1'u64, MAX_COMMITTEES_PER_SLOT_PQ)
+  # Reading the config has checked that the entries are distinct powers of
+  # two within the cap, so that they fit
+  xCommitteeCountsLen =
+    min(cfg.X_COMMITTEE_COUNTS.len, X_MAX_COMMITTEE_COUNT_STAGES)
+  for i in 0 ..< xCommitteeCountsLen:
+    xCommitteeCounts[i] = cfg.X_COMMITTEE_COUNTS[i]
 
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#experimental-committee-rotation
 func check_x_committee_counts*(
@@ -245,7 +244,7 @@ func committeeCountPerSlotPq*(
     num_active_validators: uint64, epoch: Epoch): uint64 =
   ## The committee count of ``epoch``: the entry of its rotation stage when
   ## `X_COMMITTEE_COUNTS` is set, and else the one the validator count gives.
-  {.cast(noSideEffect), cast(gcsafe).}:
+  {.cast(noSideEffect).}:
     if xCommitteeCountsLen > 0:
       let stage =
         (epoch.uint64 div X_COMMITTEE_COUNT_STAGE_EPOCHS) mod

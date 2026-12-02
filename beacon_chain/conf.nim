@@ -709,6 +709,14 @@ type
               "Without it, the trees of local validators are hashed at startup"
         name: "xmss-cache-url" .}: Option[string]
 
+      telemetryEvents* {.
+        hidden
+        desc: "Families of measurement events to export as OTLP logs: " &
+              "`pq`, `cl` or `pq,cl`. The OTEL_EXPORTER_OTLP_LOGS_* " &
+              "variables of the environment set the receiver, and " &
+              "eth.node.id in OTEL_RESOURCE_ATTRIBUTES names the node"
+        name: "telemetry-events" .}: Option[string]
+
       pqSeedMnemonicFile* {.
         hidden
         desc: "File with the mnemonic that the post-quantum keys of local " &
