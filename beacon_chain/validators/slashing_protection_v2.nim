@@ -1297,9 +1297,10 @@ proc retrieveLatestValidatorData*(
 
   if slot != 0:
     result.maxBlockSlot = Opt.some(Slot slot)
-  if source != 0:
-    result.maxAttSourceEpoch = Opt.some(Epoch source)
   if target != 0:
+    # Attestations after genesis exist, so a maximum source epoch of 0 is a
+    # real value and not a NULL from SQLite.
+    result.maxAttSourceEpoch = Opt.some(Epoch source)
     result.maxAttTargetEpoch = Opt.some(Epoch target)
 
 proc registerSyntheticAttestation*(
