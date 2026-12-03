@@ -60,6 +60,8 @@ const
     "Unable to decode voluntary exit object(s)"
   InvalidFeeRecipientRequestError* =
     "Bad request. Request was malformed and could not be processed"
+  ZeroFeeRecipientError* =
+    "Cannot specify the 0x00 fee recipient address"
   InvalidGasLimitRequestError* =
     "Bad request. Request was malformed and could not be processed"
   InvalidGraffitiRequestError* =

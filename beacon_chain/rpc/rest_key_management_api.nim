@@ -399,6 +399,8 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
           let dres = decodeBody(SetFeeRecipientRequest, contentBody.get())
           if dres.isErr():
             return keymanagerApiError(Http400, InvalidFeeRecipientRequestError)
+          if dres.get().ethaddress == default(Eth1Address):
+            return keymanagerApiError(Http400, ZeroFeeRecipientError)
           dres.get()
 
       status = host.setFeeRecipient(pubkey, feeRecipientReq.ethaddress)
