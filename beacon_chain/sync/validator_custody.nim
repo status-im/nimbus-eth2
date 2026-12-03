@@ -16,6 +16,7 @@ import
   ../conf,
   ../consensus_object_pools/[blockchain_dag, block_dag, column_quarantine]
 
+from std/sequtils import filterIt
 from ../beacon_clock import GetBeaconTimeFn
 
 logScope: topics = "validator_custody"
@@ -87,7 +88,7 @@ func supernodeColumnsCount*(): int =
 func lightSupernodeColumnsCount*(): int =
   NUMBER_OF_COLUMNS div 2
 
-func getGroupsCount(
+proc getGroupsCount(
   state: ValidatorCustodyState,
   config: BeaconNodeConf,
   dag: ChainDAGRef,
@@ -104,9 +105,11 @@ func getGroupsCount(
         # While there no active validators attached.
         CgcCount(dag.cfg.CUSTODY_REQUIREMENT)
       else:
+        let finalizedValidators = dag.getFinalizedEpochRef().validators_count
         withState(dag.headState):
           CgcCount(dag.cfg.get_validators_custody_requirement(
-            forkyState.data, validatorIndices))
+            forkyState.data,
+            validatorIndices.filterIt(it < finalizedValidators)))
   of ValidatorCustodyState.LimitedCustody:
     CgcCount(dag.cfg.CUSTODY_REQUIREMENT)
   of ValidatorCustodyState.StabilityPeriod:
@@ -134,7 +137,7 @@ func getColumnMap(
     dag.cfg.resolve_column_map_from_custody_groups(
       network.nodeId, CustodyIndex(groupsCount))
 
-func getGroupsCount(
+proc getGroupsCount(
     vcus: ValidatorCustodyRef,
     validatorIndices: openArray[ValidatorIndex]
 ): CgcCount =
