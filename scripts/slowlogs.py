@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+# beacon_chain
+# Copyright (c) 2026 Status Research & Development GmbH
+# Licensed and distributed under either of
+#   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
+#   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
+# at your option. This file may not be copied, modified, or distributed except according to those terms.
 
 # Print logs that have gaps between them larger than the threshold - useful for
 # finding slowdowns in the code where the thread is busy for long periods of
@@ -23,7 +29,7 @@ for line in sys.stdin:
     match = dt.search(line)
 
     if match:
-        current = datetime.strptime(match.group(1), "%Y-%m-%d %H:%M:%S.%f")
+        current = datetime.fromisoformat(match.group(1))
         if last != None and (current - last).total_seconds() > THRESHOLD:
             print((current - last).total_seconds())
             print(prevline, end="")

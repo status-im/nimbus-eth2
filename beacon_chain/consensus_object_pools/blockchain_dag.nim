@@ -295,17 +295,9 @@ func getBlockIdAtSlot*(dag: ChainDAGRef, slot: Slot): Opt[BlockSlotId] =
   # Fallback to database, this only works for backfilled blocks
   let finlow = dag.db.finalizedBlocks.low.expect("at least tailRef written")
   if slot >= finlow:
-    var pos = slot
-    while true:
-      let root = dag.db.finalizedBlocks.get(pos)
-
-      if root.isSome():
-        return ok BlockSlotId.init(
-          BlockId(root: root.get(), slot: pos), slot)
-
-      doAssert pos > finlow, "We should have returned the finlow"
-
-      pos = pos - 1
+    let bid = dag.db.finalizedBlocks.getAtOrBefore(slot)
+      .expect("We should have returned the finlow")
+    return ok BlockSlotId.init(bid, slot)
 
   if slot == GENESIS_SLOT and dag.genesis.isSome():
     return ok dag.genesis.get().atSlot()
@@ -3315,3 +3307,16 @@ proc rebuildIndex*(dag: ChainDAGRef, cancel: proc(): bool {.raises: [], gcsafe.}
     for i in junk:
       dag.db.delStateRoot(i[0][1], i[0][0])
       dag.db.delState(dag.cfg.consensusForkAtEpoch(i[0][0].epoch), i[1])
+
+# Check if there are other heads from the same proposer.
+# Reference: https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fork-choice.md#is_proposer_equivocation
+proc is_proposer_equivocation*(dag: ChainDAGRef, root: Eth2Digest): bool =
+  let
+    blck = dag.getBlockRef(root).valueOr: return false
+    proposer = dag.getProposer(blck, blck.slot).valueOr: return false
+  var count = 0
+  for other in dag.heads:
+    if blck.slot != other.slot: continue
+    if dag.getProposer(other, other.slot) == Opt.some(proposer):
+      inc count
+  count > 1
