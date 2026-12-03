@@ -17,7 +17,7 @@ import
   toml_serialization/std/net as confTomlNet,
   toml_serialization/std/uri as confTomlUri,
   serialization/errors,
-  stew/[io2, byteutils], unicodedb/properties, normalize,
+  stew/io2, unicodedb/properties, normalize,
   eth/net/nat,
   eth/enr/enr,
   json_serialization, json_serialization/std/net as jsnet, web3/confutils_defs,
@@ -903,7 +903,7 @@ type
       of SlashProtCmd.`export`:
         exportedValidators* {.
           desc: "Limit the export to specific validators " &
-                "(specified as numeric indices or public keys)"
+                "(specified as public keys)"
           abbr: "v"
           name: "validator" .}: seq[PubKey0x]
         exportedInterchangeFile* {.
@@ -1330,7 +1330,7 @@ proc createDumpDirs*(config: BeaconNodeConf) =
 
 func parseCmdArg*(T: type Eth2Digest, input: string): T
                  {.raises: [ValueError].} =
-  Eth2Digest.fromHex(input)
+  Eth2Digest(data: parse0xHex(input, sizeof(Eth2Digest)))
 
 func completeCmdArg*(T: type Eth2Digest, input: string): seq[string] =
   return @[]
@@ -1351,13 +1351,11 @@ func completeCmdArg*(T: type Uri, input: string): seq[string] =
 
 func parseCmdArg*(T: type PubKey0x, input: string): T
                  {.raises: [ValueError].} =
-  PubKey0x(hexToPaddedByteArray[RawPubKeySize](input))
+  PubKey0x(parse0xHex(input, RawPubKeySize))
 
 func parseCmdArg*(T: type ValidatorPubKey, input: string): T
                  {.raises: [ValueError].} =
-  let res = ValidatorPubKey.fromHex(input)
-  if res.isErr(): raise (ref ValueError)(msg: $res.error())
-  res.get()
+  ValidatorPubKey(blob: parse0xHex(input, RawPubKeySize))
 
 func parseCmdArg*(T: type Checkpoint, input: string): T
                  {.raises: [ValueError].} =
@@ -1366,10 +1364,8 @@ func parseCmdArg*(T: type Checkpoint, input: string): T
     raise newException(ValueError,
       "The weak subjectivity checkpoint must be provided in the `block_root:epoch_number` format")
 
-  var root: Eth2Digest
-  hexToByteArrayStrict(input.toOpenArray(0, sepIdx - 1), root.data)
-
-  T(root: root, epoch: parseBiggestUInt(input[sepIdx + 1 .. ^1]).Epoch)
+  T(root: Eth2Digest.parseCmdArg(input[0 ..< sepIdx]),
+    epoch: parseBiggestUInt(input[sepIdx + 1 .. ^1]).Epoch)
 
 func completeCmdArg*(T: type Checkpoint, input: string): seq[string] =
   return @[]
@@ -1514,23 +1510,16 @@ proc readValue*(r: var TomlReader, val: var NatConfig)
 proc readValue*(r: var TomlReader, a: var Eth2Digest)
                {.raises: [IOError, SerializationError].} =
   try:
-    a = fromHex(type(a), r.readValue(string))
+    a = parseCmdArg(Eth2Digest, r.readValue(string))
   except ValueError:
-    r.raiseUnexpectedValue("Hex string expected")
+    r.raiseUnexpectedValue("a 0x-prefixed hex-encoded string expected")
 
 proc readValue*(reader: var TomlReader, value: var ValidatorPubKey)
                {.raises: [SerializationError].} =
-  let keyAsString = try:
-    reader.readValue(string)
+  try:
+    value = parseCmdArg(ValidatorPubKey, reader.readValue(string))
   except CatchableError:
-    raiseUnexpectedValue(reader, "A hex-encoded string expected")
-
-  let key = ValidatorPubKey.fromHex(keyAsString)
-  if key.isOk:
-    value = key.get
-  else:
-    # TODO: Can we provide better diagnostic?
-    raiseUnexpectedValue(reader, "Valid hex-encoded public key expected")
+    raiseUnexpectedValue(reader, "a 0x-prefixed hex-encoded string expected")
 
 proc readValue*(r: var TomlReader, a: var PubKey0x)
                {.raises: [SerializationError].} =

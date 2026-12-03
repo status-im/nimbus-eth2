@@ -9,31 +9,68 @@
 {.used.}
 
 import
+  std/strutils,
   unittest2,
   chronos,
   ../beacon_chain/conf,
   ../beacon_chain/spec/presets
 
+const
+  root = "0x3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb5"
+  pubkey =
+    "0xb5da853a51d935da6f3bd46934c719fcca1bbf0b493264d3d9e7c35a1023b73c" &
+    "703b56d598edf0239663820af36ec615"
+
+type TomlValue[T] = object
+  value: T
+
 template reject(val: string) =
   expect CatchableError:
     echo Checkpoint.parseCmdArg(val)
+
+template checkHex(T: type, hex: string, expected: T) =
+  ## `hex` is valid; inputs that differ from it in prefix, length or digits
+  ## are rejected, on the command line and in TOML
+  let digits = hex[2 .. ^1]
+  check:
+    T.parseCmdArg(hex) == expected
+    T.parseCmdArg("0x" & digits.toUpperAscii()) == expected
+    Toml.decode("value = \"" & hex & "\"", TomlValue[T]).value == expected
+
+  for input in [
+      digits,
+      "0X" & digits,
+      hex[0 .. ^2],
+      hex[0 .. ^3],
+      hex & "0",
+      hex & "00",
+      hex[0 .. ^2] & "g",
+      " " & hex,
+      hex & " ",
+      ""]:
+    checkpoint input
+    expect ValueError:
+      discard T.parseCmdArg(input)
+    expect SerializationError:
+      discard Toml.decode("value = \"" & input & "\"", TomlValue[T])
 
 suite "Configuration parsing":
   suite "weak-subjectivity-checkpoint":
     test "Correct values":
       let
-        c1 = Checkpoint.parseCmdArg("0x3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb5:31714")
-        c2 = Checkpoint.parseCmdArg("3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb5:31714")
+        c1 = Checkpoint.parseCmdArg(root & ":31714")
+        c2 = Checkpoint.parseCmdArg(
+          "0x" & root[2 .. ^1].toUpperAscii() & ":31714")
 
       check:
         c1.epoch == 31714
-        c1.root == Eth2Digest.fromHex("3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb5")
+        c1.root == Eth2Digest.fromHex(root)
         c1 == c2
 
       #[
       let
-        c3 = Checkpoint.parseCmdArg("3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb5:0")
-        c4 = Checkpoint.parseCmdArg("3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb5:1")
+        c3 = Checkpoint.parseCmdArg(root & ":0")
+        c4 = Checkpoint.parseCmdArg(root & ":1")
 
       check:
         c3.epoch == 0
@@ -42,34 +79,48 @@ suite "Configuration parsing":
 
     test "missing separator":
       reject ""
-      reject "3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb5"
-      reject "0x3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb5"
-      reject "3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb531714"
+      reject root
+      reject root & "31714"
 
     test "missing root":
       reject ":31714"
 
+    test "missing 0x prefix":
+      reject root[2 .. ^1] & ":31714"
+      reject "0X" & root[2 .. ^1] & ":31714"
+      reject "1x" & root[2 .. ^1] & ":31714"
+
     test "shorter root":
-      reject "3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfe:31714"
-      reject "3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb:31714"
+      reject root[0 .. ^3] & ":31714"
+      reject root[0 .. ^2] & ":31714"
 
     test "longer root":
-      reject "3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb50:31714"
-      reject "3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb500:31714"
+      reject root & "0:31714"
+      reject root & "00:31714"
 
     test "invalid characters in root":
-      reject "1x3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb5:31714"
-      reject "3g1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb5:31714"
+      reject "0x3g" & root[4 .. ^1] & ":31714"
 
     test "missing epoch":
-      reject "3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb500:"
+      reject root & ":"
 
     test "non-number epoch":
-      reject "3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb500:123c"
-      reject "3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb500:а"
+      reject root & ":123c"
+      reject root & ":а"
 
     test "negative epoch":
-      reject "3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb500:-1000"
+      reject root & ":-1000"
+
+  suite "Hex configuration values":
+    test "Eth2Digest":
+      checkHex(Eth2Digest, root, Eth2Digest.fromHex(root))
+
+    test "PubKey0x":
+      checkHex(
+        PubKey0x, pubkey, PubKey0x(ValidatorPubKey.fromHex(pubkey).get().blob))
+
+    test "ValidatorPubKey":
+      checkHex(ValidatorPubKey, pubkey, ValidatorPubKey.fromHex(pubkey).get())
 
 suite "Runtime network configuration":
   test "custom networking values":
