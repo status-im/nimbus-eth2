@@ -30,13 +30,14 @@ import
     sync_protocol, light_client_protocol, sync_overseer2, validator_custody],
   ./validators/[keystore_management, beacon_validators],
   ./validators/pq_tree_cache,
+  ./telemetry/[telemetry_transport, pq_events, cl_events],
   ./[
     beacon_node, beacon_node_light_client, buildinfo, deposits, era_db,
     nimbus_binary_common, nimbus_rest_common, process_state, statusbar,
     trusted_node_sync, wallets]
 
 from std/sequtils import toSeq
-#from std/strutils import
+from std/strutils import startsWith
 from libp2p/protocols/pubsub/gossipsub import
   TopicParams, validateParameters, init
 from ./spec/datatypes/deneb import SignedBeaconBlock
@@ -1811,7 +1812,8 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
         if node.dag.cfg.consensusForkAtEpoch(nextSlot.epoch) ==
             ConsensusFork.Pq and
             node.consensusManager.checkNextProposer(slot).isSome:
-          asyncSpawn node.preparePqProposal(nextSlot)
+          asyncSpawn node.preparePqProposal(
+            nextSlot, node.consensusManager.checkNextProposer(slot).get[0])
         fcu
       else:
         nil
@@ -2385,6 +2387,10 @@ proc stop(node: BeaconNode) =
   except CatchableError as exc:
     warn "Couldn't stop network", msg = exc.msg
 
+  if not telemetry().isNil:
+    # What is queued gets a last call, within a few seconds
+    telemetry().stop()
+
   waitFor node.metricsServer.stopMetricsServer()
 
   node.attachedValidators[].slashingProtection.close()
@@ -2406,6 +2412,24 @@ proc initializeNetworking(node: BeaconNode) {.async.} =
   writeFile(addressFile, node.network.announcedENR.toURI)
 
   await node.network.start()
+
+proc recordTelemetryContexts(node: BeaconNode) =
+  ## The context records that the measurement events refer to.
+  if telemetry().isNil:
+    return
+  let
+    genesisTime = node.dag.headState.genesis_time
+    slotNanos = node.dag.timeParams.SLOT_DURATION.nanoseconds.uint64
+    hasPq = node.dag.cfg.PQ_FORK_EPOCH != FAR_FUTURE_EPOCH
+  recordPqContext(
+    (if node.dag.cfg.CONFIG_NAME.len > 0: node.dag.cfg.CONFIG_NAME
+     else: "unnamed"),
+    node.dag.genesis_validators_root, genesisTime, slotNanos, fullVersionStr,
+    node.config.pqStarkLogInvRate.int, node.config.pqProverThreads,
+    (if hasPq: starkProtocolVersion() else: 0'u32))
+  recordClContext(
+    node.dag.genesis_validators_root, genesisTime, slotNanos, fullVersionStr,
+    hasExecutionClient = true)
 
 type StopFuture = Future[void].Raising([CancelledError])
 
@@ -2436,6 +2460,7 @@ proc run*(node: BeaconNode, stopper: StopFuture) {.raises: [CatchableError].} =
   if genesisTime.inFuture:
     notice "Waiting for genesis", genesisIn = genesisTime.offset
 
+  node.recordTelemetryContexts()
   waitFor node.initializeNetworking()
 
   node.elManager.start()
@@ -2654,6 +2679,41 @@ proc configurePqStark(config: BeaconNodeConf) =
       logInvRate = config.pqStarkLogInvRate,
       threads = config.pqProverThreads
 
+proc startTelemetry(config: BeaconNodeConf) =
+  ## Start the measurement events of `--telemetry-events`. A setting of
+  ## theirs that cannot be followed stops the node here; a receiver that
+  ## cannot be reached later does not.
+  if config.telemetryEvents.isNone:
+    return
+  var given = 0
+  for param in commandLineParams():
+    if param == "--telemetry-events" or
+        param.startsWith("--telemetry-events=") or
+        param.startsWith("--telemetry-events:"):
+      inc given
+  if given > 1:
+    fatal "Cannot record measurement events",
+      reason = "--telemetry-events is given more than once"
+    quit QuitFailure
+  let
+    telemetryConfig = loadTelemetryConfig(
+        config.telemetryEvents.get, "nimbus-bn").valueOr:
+      fatal "Cannot record measurement events", reason = error
+      quit QuitFailure
+    transport = startOtlpTransport(telemetryConfig).valueOr:
+      fatal "Cannot record measurement events", reason = error
+      quit QuitFailure
+    tel = Telemetry.new(telemetryConfig, transport)
+  tel.start()
+  info "Recording measurement events",
+    families = config.telemetryEvents.get,
+    protocol = $telemetryConfig.protocol,
+    endpoint = telemetryConfig.host & ":" & $telemetryConfig.port &
+      telemetryConfig.path,
+    nodeId = telemetryConfig.nodeId,
+    serviceName = telemetryConfig.serviceName,
+    processId = tel.processId
+
 proc doRunBeaconNode(
     config: var BeaconNodeConf, rng: ref HmacDrbgContext
 ) {.raises: [CatchableError].} =
@@ -2678,6 +2738,7 @@ proc doRunBeaconNode(
     return
 
   config.configurePqStark()
+  config.startTelemetry()
 
   let
     taskpool = setupTaskpool(config.numThreads)

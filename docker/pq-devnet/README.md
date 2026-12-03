@@ -82,6 +82,56 @@ proof is verified.
 `X_MAX_COMMITTEE_COUNT_PER_SLOT` of the network config caps the committees of
 a slot below the preset, for a devnet that wants fewer, larger committees.
 
+## Measurement events
+
+`--telemetry-events=pq,cl` makes the beacon node export the measurement
+events of the [event contract](https://github.com/ethDreamer/pq-measurement-spec)
+`eth.telemetry/0.4` as OTLP log records: the `pq` family (aggregates received,
+validated and published, the calls of the prover, the duties of aggregators
+and proposers) and the `cl` family (blocks and payload envelopes published,
+received, validated and imported). `pq` or `cl` alone selects one family; the
+`bandwidth` family is not there and is refused, as is any other name. Without
+the option nothing is recorded or exported.
+
+The export follows the standard variables of the environment:
+
+```sh
+export OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://otel-collector:4317
+export OTEL_EXPORTER_OTLP_LOGS_PROTOCOL=grpc
+export OTEL_RESOURCE_ATTRIBUTES=eth.node.id=nimbus-1
+export OTEL_SERVICE_NAME=nimbus-bn
+```
+
+- `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL` (or `OTEL_EXPORTER_OTLP_PROTOCOL`) is
+  `grpc`, the default, or `http/protobuf`. The endpoint of the logs is used
+  as it is; a general `OTEL_EXPORTER_OTLP_ENDPOINT` gets `/v1/logs` for
+  `http/protobuf`.
+- `..._COMPRESSION` is `gzip` or `none`, `..._TIMEOUT` a number of
+  milliseconds (10000 by default), `..._HEADERS` a list of `name=value`.
+- `OTEL_RESOURCE_ATTRIBUTES` has to name the node with `eth.node.id`.
+  `service.instance.id` is made by the node, anew each time it starts.
+- TLS is not supported: an `https://` endpoint or a certificate setting stops
+  the node at startup, as does any other setting it cannot follow. Export to
+  a collector that takes plain connections.
+
+A receiver that cannot be reached does not hold up the node: records wait in
+a queue of 16384, a request is sent again for up to 30 seconds, and what does
+not get through is dropped and counted. The counters are on the metrics
+endpoint of the node from the start, at zero:
+`pq_measurement_generated_total{event}`,
+`pq_measurement_dropped_total{event,reason}` and
+`pq_measurement_export_errors_total` (failed calls, one per call of the
+exporter whatever it carried), with
+`pq_measurement_export_rejected_total` for the log records that receivers
+rejected in partial acknowledgements. A request that a receiver answered,
+fully or in part, is not sent again.
+
+What is not recorded: `pq.aggregate_traffic` (the gossip library has no
+per-peer payload hook), `pq.validation_batch` (aggregates are validated one
+at a time), receipts of blocks and envelopes that come over request/response
+or the REST API, and anything in the validator client, which does not take
+the option.
+
 The pinned ethereum-package does not load in the Kurtosis 2.1.0 packaged at
 apt.fury.io/kurtosis-tech: it calls `plan.get_cluster_type()` and `GpuConfig`,
 which that release lacks. `launch.sh` has not completed a run yet for that

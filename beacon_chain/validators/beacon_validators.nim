@@ -907,7 +907,7 @@ proc proposeBlockAux(
       )
 
       let res = await node.router.routeExecutionPayloadEnvelope(
-        signedBlock, signedEnvelope, sidecarsOpt)
+        signedBlock, signedEnvelope, sidecarsOpt, local = true)
       if res.isErr():
         error "Failed to propose envelope", reason = res.error(), slot = slot
         return newBlockRef.get()
@@ -932,6 +932,9 @@ type
     rewards*: BlockRewards
     eps*: gloas.ExecutionPayloadForSigning
     executionRequests*: pq.ExecutionRequests
+    selection*: PqSelection
+      ## The attestations of the block and where their proof came from, for
+      ## the measurement events
 
   PqBlockBuildError* = object
     msg*: string
@@ -941,10 +944,26 @@ type
 func consensusValue*(build: PqBlockBuild): UInt256 =
   blockConsensusValue(build.rewards)
 
+proc unixNanos(node: BeaconNode, time: BeaconTime): uint64 =
+  ## ``time`` on the wall clock, for the measurement events.
+  let genesis = int64(node.dag.headState.genesis_time)
+  uint64(max(0'i64, genesis * 1_000_000_000 + time.ns_since_genesis))
+
+proc schedulePqProposalDuty*(
+    node: BeaconNode, slot: Slot, validator_index: ValidatorIndex): PqDutyRef =
+  ## The proposal of ``validator_index`` at ``slot``, made known to the
+  ## measurement events the first time it is asked for.
+  let duty = pqProposalDuty(slot, validator_index)
+  if pqTel():
+    recordPqProposalDutyScheduled(
+      duty, node.currentSlot(),
+      node.unixNanos(slot.start_beacon_time(node.dag.timeParams)))
+  duty
+
 proc buildPqBlock*(
     node: BeaconNode, head: BlockRef, shouldExtendPayload: bool, slot: Slot,
     validator_index: ValidatorIndex, validator_pubkey: ValidatorPubKey,
-    randao_reveal: VRFProof, graffiti: GraffitiBytes
+    randao_reveal: VRFProof, graffiti: GraffitiBytes, duty = PqDutyRef()
 ): Future[Result[PqBlockBuild, PqBlockBuildError]] {.
     async: (raises: [CancelledError]).} =
   ## Build the block of ``validator_index`` for ``slot`` on ``head``, up to
@@ -1004,10 +1023,14 @@ proc buildPqBlock*(
     mergeCutoff = node.beaconClock.fromNow(
       slot.start_beacon_time(node.dag.timeParams) + TimeDiff(nanoseconds:
         node.dag.timeParams.attestationSlotOffsetGloas.nanoseconds div 3))
+    selection = new PqSelection
     (attestations, proof) =
       await node.pqAttestationPool.getAttestationsForBlock(
         state, cache,
-        if mergeCutoff.inFuture: mergeCutoff.offset else: ZeroDuration)
+        (if mergeCutoff.inFuture: mergeCutoff.offset else: ZeroDuration),
+        PqProveContext(
+          duty: duty, proposalSlot: Opt.some slot, forProposal: true),
+        selection)
     attestationsDur = Moment.now() - attestationsTick
     verificationFlags =
       if shouldExtendPayload: {skipApplyParentExecutionPayload} else: {}
@@ -1026,7 +1049,7 @@ proc buildPqBlock*(
 
   ok(PqBlockBuild(
     blck: blck.blck, rewards: blck.rewards, eps: eps,
-    executionRequests: executionRequests))
+    executionRequests: executionRequests, selection: selection[]))
 
 proc proposePqEnvelope(
     node: BeaconNode, validator: AttachedValidator,
@@ -1055,14 +1078,15 @@ proc proposePqEnvelope(
     await sleepAsync(remaining)
 
   (await node.router.routeExecutionPayloadEnvelope(
-      signedBlock, signedEnvelope, sidecarsOpt)).isOkOr:
+      signedBlock, signedEnvelope, sidecarsOpt, local = true)).isOkOr:
     error "Failed to propose envelope", reason = error, slot
     return
 
   notice "Payload Envelope proposed",
     blockRoot = shortLog(signedBlock.root), validator = shortLog(validator)
 
-proc preparePqProposal*(node: BeaconNode, slot: Slot) {.
+proc preparePqProposal*(
+    node: BeaconNode, slot: Slot, proposer: ValidatorIndex) {.
     async: (raises: [CancelledError]).} =
   ## Merge the proofs of the attestations that a block of ``slot`` on the head
   ## carries, before the slot: merging takes about a second, by which the
@@ -1076,7 +1100,10 @@ proc preparePqProposal*(node: BeaconNode, slot: Slot) {.
   if state[].kind != ConsensusFork.Pq:
     return
   let (attestations, _) =
-    await node.pqAttestationPool.getAttestationsForBlock(state, cache)
+    await node.pqAttestationPool.getAttestationsForBlock(
+      state, cache, context = PqProveContext(
+        duty: node.schedulePqProposalDuty(slot, proposer),
+        proposalSlot: Opt.some slot))
   debug "Prepared attestations of proposal",
     slot, head = shortLog(head), attestations = attestations.len
 
@@ -1088,18 +1115,26 @@ proc proposeBlockPq(
     validator_index = validator.index.expect("index set for proposer")
     fork = node.dag.forkAtEpoch(slot.epoch)
     genesis_validators_root = node.dag.genesis_validators_root
+    duty = node.schedulePqProposalDuty(slot, validator_index)
+  template failed(selection: PqSelection, parent: Opt[Eth2Digest]) =
+    recordPqProposalDutyCompleted(
+      duty, "failed", "other", selection, parent, TelTime())
+  let
     # [Modified in PQ] The RANDAO reveal is the VRF proof of the slot
     randao_reveal = validator.getVrfProof(slot).valueOr:
       warn "Unable to generate VRF proof",
         validator = shortLog(validator), error_msg = error
       beacon_block_production_errors.inc()
+      failed(PqSelection(), Opt.none(Eth2Digest))
       return head
     build = (await node.buildPqBlock(
         head, shouldExtendPayload, slot, validator_index, validator.pubkey,
-        randao_reveal, node.getGraffitiBytes(validator))).valueOr:
+        randao_reveal, node.getGraffitiBytes(validator), duty)).valueOr:
       if error.countsAsProductionError:
         beacon_block_production_errors.inc()
+      failed(PqSelection(), Opt.none(Eth2Digest))
       return head
+  let parentRoot = Opt.some build.blck.parent_root
   template eps: untyped = build.eps
   template executionRequests: untyped = build.executionRequests
 
@@ -1107,6 +1142,7 @@ proc proposeBlockPq(
     blockRoot = node.registerBlock(
         validator, validator_index, build.blck).valueOr:
       beacon_block_production_errors.inc()
+      failed(build.selection, parentRoot)
       return head
     # [Modified in PQ] XMSS signature at the proposer leaf of the slot
     signature = (await validator.getPqBlockSignature(
@@ -1114,6 +1150,7 @@ proc proposeBlockPq(
       warn "Could not get block proposal signature",
         validator = shortLog(validator), err = error
       beacon_block_production_errors.inc()
+      failed(build.selection, parentRoot)
       return head
     signedBlock = pq.SignedBeaconBlock(
       message: build.blck, signature: signature, root: blockRoot)
@@ -1124,10 +1161,12 @@ proc proposeBlockPq(
     newBlockRef = (await node.router.routeSignedBeaconBlock(
         signedBlock, checkValidator = false)).valueOr:
       beacon_block_production_errors.inc()
+      failed(build.selection, parentRoot)
       return head # Errors logged in router
 
   if newBlockRef.isNone():
     beacon_block_production_errors.inc()
+    failed(build.selection, parentRoot)
     return head # Validation errors logged in router
 
   notice "Block proposed",
@@ -1135,6 +1174,17 @@ proc proposeBlockPq(
     signature = shortLog(signature), validator = shortLog(validator),
     attestations = signedBlock.message.body.attestations.len
   beacon_blocks_proposed.inc()
+  if pqTel():
+    let published = pqBlockPublished(blockRoot)
+    if build.selection.records == 0:
+      recordPqProposalDutyCompleted(
+        duty, "empty", "no_inputs", build.selection, parentRoot, TelTime())
+    elif published.accepted:
+      recordPqProposalDutyCompleted(
+        duty, "published", "none", build.selection, parentRoot,
+        published.invoked)
+    else:
+      failed(build.selection, parentRoot)
 
   # The envelope follows on its own: the validators of this node attest to
   # the block meanwhile
@@ -1813,22 +1863,43 @@ proc signAndSendPqAggregate(
   ## that came late.
   ##
   ## https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/validator.md#construct-aggregate
+  let duty = pqCommitteeDuty(slot, committee_index, validator_index)
+  var
+    collectionClosed: TelTime
+    available = Opt.none(int)
+    selected = Opt.none(int)
+  template completed(
+      outcome, reason: string, publication = "", publishedAt = TelTime()) =
+    recordPqCommitteeDutyCompleted(
+      duty, outcome, reason, collectionClosed, available, selected,
+      publication, publishedAt)
+
   let cutoff = node.beaconClock.fromNow(
     slot.aggregation_cutoff_pq(node.dag.timeParams, position))
   if cutoff.inFuture:
     await sleepAsync(cutoff.offset)
+  if pqTel():
+    collectionClosed = telemetry().now()
 
   let
     data = node.pqAttestationPool[].bestAttestationData(
         slot, committee_index).valueOr:
+      completed("no_inputs", "no_inputs")
       return
+    signatures = node.pqAttestationPool[].signatureCount(data, committee_index)
+  available = Opt.some signatures.signatures
+  let
     # Proved once for the aggregators of this node in the committee, and
     # again for a later one when attestations have come in since
     aggregate = (await node.pqAttestationPool.getAggregate(
-        data, committee_index, refresh = true)).valueOr:
+        data, committee_index, refresh = true,
+        context = PqProveContext(duty: duty))).valueOr:
+      completed("failed", "backend_error")
       return
+  selected = Opt.some aggregate.attestation.aggregation_bits.countOnes()
   if aggregate.proof.lenu64 > MAX_STARK_PROOF_SIZE:
     warn "Aggregate proof too large", size = aggregate.proof.len
+    completed("failed", "other")
     return
 
   var msg = pq.SignedAggregateAndProof(
@@ -1841,6 +1912,7 @@ proc signAndSendPqAggregate(
       msg.message)).valueOr:
     warn "Unable to sign aggregate",
       validator = shortLog(validator), error_msg = error
+    completed("failed", "other")
     return
 
   # https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/validator.md#broadcast-aggregate
@@ -1852,12 +1924,29 @@ proc signAndSendPqAggregate(
       aggregate.attestation):
     debug "Aggregate not sent, a received one has its attesters",
       slot, committee_index, position, validator = shortLog(validator)
+    completed("suppressed", "already_covered")
     return
 
   validator.doppelgangerActivity(slot.epoch)
 
   # Logged in the router
-  discard await node.router.routePqSignedAggregateAndProof(msg)
+  let publication =
+    if pqTel():
+      PqAggregatePublication(
+        duty: duty, operation: aggregate.origin.operation,
+        committeeMembers: signatures.committee)
+    else:
+      nil
+  discard await node.router.routePqSignedAggregateAndProof(msg, publication)
+  if not publication.isNil:
+    if publication.accepted:
+      completed(
+        "published", "none", publication.publication, publication.requested)
+    elif publication.publication.len > 0:
+      completed("failed", "other", publication = publication.publication)
+    else:
+      # Turned down by the validation of this node before it was sent
+      completed("failed", "invalid")
 
 proc makePqAggregateForRemote(
     node: BeaconNode, slot: Slot, committee_index: CommitteeIndex) {.
@@ -1950,6 +2039,19 @@ proc sendPqAggregatedAttestations(
             validator =
               node.getValidatorForDuties(validator_index, slot).valueOr:
                 continue
+          if pqTel():
+            # For a duty that was not seen when those of the slot were
+            # registered
+            recordPqCommitteeDutyScheduled(
+              pqCommitteeDuty(slot, committee_index, validator_index), slot,
+              node.unixNanos(slot.aggregation_cutoff_pq(
+                node.dag.timeParams, position.uint64)),
+              node.unixNanos(slot.aggregate_deadline_pq(
+                node.dag.timeParams, position.uint64)),
+              position.uint64, committee_index,
+              get_beacon_committee_len(
+                shufflingRef, slot, committee_index).int,
+              committees_per_slot.int)
           asyncSpawn signAndSendPqAggregate(
             node, validator, validator_index, slot, committee_index,
             position.uint64)
@@ -2364,7 +2466,8 @@ proc handleValidatorDuties*(node: BeaconNode, lastSlot, slot: Slot) {.async: (ra
     # just came in. Its block carries attestations of the slots before this
     # one, which are all in: their proofs are merged from here on, while the
     # prover is not busy with the aggregates of this slot yet.
-    asyncSpawn node.preparePqProposal(slot + 1)
+    asyncSpawn node.preparePqProposal(
+      slot + 1, node.consensusManager.checkNextProposer(slot).get[0])
   if consensusFork.hasSyncCommittees:
     sendSyncCommitteeMessages(node, head, slot)
   asyncSpawn node.sendPayloadAttestations(head, slot)
@@ -2441,14 +2544,33 @@ proc registerPqDuties(
       for committee_index in get_committee_indices(committees_per_slot):
         let subnet_id = compute_subnet_for_attestation_pq(
           committees_per_slot, slot, committee_index)
-        for _, validator_index in
-            get_beacon_committee(shufflingRef, slot, committee_index):
+        let committee =
+          get_beacon_committee(shufflingRef, slot, committee_index)
+        for _, validator_index in committee:
           if node.getValidator(validator_index).isNone:
             continue
           node.consensusManager[].actionTracker.registerDuty(
             slot, subnet_id, validator_index,
             is_aggregator(
               forkyState.data, slot, committee_index, validator_index))
+        if pqTel():
+          let aggregators = get_aggregation_committee(
+            forkyState.data, slot, committee_index).valueOr:
+              continue
+          for position, aggregator in aggregators:
+            let validator_index = ValidatorIndex.init(aggregator).valueOr:
+              continue
+            if node.getValidator(validator_index).isNone:
+              continue
+            recordPqCommitteeDutyScheduled(
+              pqCommitteeDuty(slot, committee_index, validator_index),
+              node.currentSlot(),
+              node.unixNanos(slot.aggregation_cutoff_pq(
+                node.dag.timeParams, position.uint64)),
+              node.unixNanos(slot.aggregate_deadline_pq(
+                node.dag.timeParams, position.uint64)),
+              position.uint64, committee_index, committee.len,
+              committees_per_slot.int)
 
 proc registerDuties*(node: BeaconNode, wallSlot: Slot) {.async: (raises: [CancelledError]).} =
   ## Register upcoming duties of attached validators with the duty tracker

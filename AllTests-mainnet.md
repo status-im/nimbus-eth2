@@ -1321,6 +1321,29 @@ AllTests-mainnet
 + iterator test                                                                              OK
 + split() test                                                                               OK
 ```
+## Telemetry configuration
+```diff
++ Defaults                                                                                   OK
++ Endpoints                                                                                  OK
++ Event families                                                                             OK
++ Settings that cannot be followed are errors                                                OK
++ Transport settings and resource                                                            OK
+```
+## Telemetry export
+```diff
++ A context is announced again when its request is lost                                      OK
++ A record that is too large is dropped whole                                                OK
++ Records are numbered and sent in requests                                                  OK
++ Records wait for a transport that is busy, up to a number                                  OK
++ Stopping gives up what is left                                                             OK
++ The process has an identity of its own                                                     OK
+```
+## Telemetry records
+```diff
++ Failures have an error type                                                                OK
++ OTLP encoding                                                                              OK
++ Values as JSON                                                                             OK
+```
 ## Type helpers
 ```diff
 + BeaconBlock                                                                                OK

@@ -181,13 +181,12 @@ var xMaxCommitteeCountPerSlot = MAX_COMMITTEES_PER_SLOT_PQ
 
 proc setXMaxCommitteeCountPerSlot*(cfg: RuntimeConfig) =
   ## Use the `X_MAX_COMMITTEE_COUNT_PER_SLOT` of ``cfg`` from here on.
-  {.cast(gcsafe).}:
-    xMaxCommitteeCountPerSlot = clamp(
-      cfg.X_MAX_COMMITTEE_COUNT_PER_SLOT, 1'u64, MAX_COMMITTEES_PER_SLOT_PQ)
+  xMaxCommitteeCountPerSlot = clamp(
+    cfg.X_MAX_COMMITTEE_COUNT_PER_SLOT, 1'u64, MAX_COMMITTEES_PER_SLOT_PQ)
 
 # https://github.com/ethereum/consensus-specs/blob/4c296784bb6ff54cbdcf72ebdda2a1057cce8893/specs/_features/pq/beacon-chain.md#modified-get_committee_count_per_slot
 func committeeCountPerSlotPq*(num_active_validators: uint64): uint64 =
-  {.cast(noSideEffect), cast(gcsafe).}:
+  {.cast(noSideEffect).}:
     clamp(
       num_active_validators div SLOTS_PER_EPOCH div TARGET_COMMITTEE_SIZE,
       1'u64, xMaxCommitteeCountPerSlot)

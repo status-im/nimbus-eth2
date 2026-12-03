@@ -28,6 +28,7 @@ import
   ../[version, conf, beacon_clock, conf_light_client],
   ../spec/[eth2_ssz_serialization, network, helpers, forks, peerdas_helpers, column_map],
   ../validators/keystore_management,
+  ../telemetry/[pq_events, cl_events],
   ./[eth2_discovery, eth2_protocol_dsl, eth2_agents,
      libp2p_json_serialization, peer_pool, peer_scores]
 
@@ -2496,6 +2497,112 @@ func gossipId(
 
   messageDigest.data[0..19]
 
+# Measurement events name gossip messages by the identifier that the gossip
+# library has computed for them. It does not hand it to validators or return
+# it from `publish`: the identifiers computed last are kept here, by a
+# fingerprint of the topic and the compressed message.
+type
+  GossipIdEntry = object
+    fingerprint: uint64
+    len: int
+    id: seq[byte]
+
+  GossipMsgKind {.pure.} = enum
+    ## What the measurement events record about gossip
+    Other, PqAggregate, BeaconBlock, Envelope
+
+  GossipPublishInfo* = ref object
+    ## What a `broadcast` tells of itself, for the measurement events: the
+    ## clocks when it was called and around the call of the gossip library
+    topic*: string
+    handoff*, invoked*, returned*: ProveClock
+    peers*: int
+    sszBytes*: int
+    compressedBytes*: int
+    gossipId*: seq[byte]
+
+var
+  gossipIdCache {.threadvar.}: array[64, GossipIdEntry]
+  gossipIdNext {.threadvar.}: int
+
+func gossipFingerprint(topic: string, data: openArray[byte]): uint64 =
+  ## FNV-1a over the topic and three samples of ``data``.
+  var res = 0xcbf29ce484222325'u64
+  template mix(b: byte) =
+    res = (res xor uint64(b)) * 0x100000001b3'u64
+  for c in topic:
+    mix byte(c)
+  for (first, last) in [
+      (0, min(data.len, 32) - 1),
+      (max(0, data.len div 2 - 16), min(data.len, data.len div 2 + 16) - 1),
+      (max(0, data.len - 32), data.len - 1)]:
+    for i in first .. last:
+      mix data[i]
+  res
+
+proc rememberGossipId(topic: string, data: openArray[byte], id: seq[byte]) =
+  gossipIdCache[gossipIdNext] = GossipIdEntry(
+    fingerprint: gossipFingerprint(topic, data), len: data.len, id: id)
+  gossipIdNext = (gossipIdNext + 1) mod gossipIdCache.len
+
+proc recallGossipId(topic: string, data: openArray[byte]): seq[byte] =
+  ## The identifier that the gossip library computed for the message ``data``
+  ## of ``topic``; empty when it is no longer known.
+  let fingerprint = gossipFingerprint(topic, data)
+  for entry in gossipIdCache:
+    if entry.fingerprint == fingerprint and entry.len == data.len and
+        entry.id.len > 0:
+      return entry.id
+  @[]
+
+func gossipMsgKind(T: type): GossipMsgKind {.compileTime.} =
+  when T is pq.SignedAggregateAndProof: GossipMsgKind.PqAggregate
+  elif T is ForkySignedBeaconBlock: GossipMsgKind.BeaconBlock
+  elif T is AnySignedExecutionPayloadEnvelope: GossipMsgKind.Envelope
+  else: GossipMsgKind.Other
+
+proc gossipDelivered(
+    kind: static GossipMsgKind, phase0Prefix, topic: string,
+    data: openArray[byte]) =
+  ## Gossip hands over the message ``data``, which is yet to be decoded.
+  when kind == GossipMsgKind.PqAggregate:
+    if pqTel():
+      let received = telemetry().now()
+      var id = recallGossipId(topic, data)
+      if id.len == 0:
+        # An aggregate is named by its message, which is to be decompressed
+        # once more for it
+        id = gossipId(
+          snappy.decode(data, static(MAX_PAYLOAD_SIZE.uint32)), phase0Prefix,
+          topic)
+      recordPqAggregateReceived(topic, id, received, data.len)
+  elif kind in [GossipMsgKind.BeaconBlock, GossipMsgKind.Envelope]:
+    if clTel():
+      let received = telemetry().now()
+      recordClReceived(
+        (when kind == GossipMsgKind.BeaconBlock: ClObjectKind.BeaconBlock
+         else: ClObjectKind.Envelope),
+        topic, recallGossipId(topic, data), received)
+
+proc gossipDecoded(kind: static GossipMsgKind, sszBytes: int) =
+  when kind == GossipMsgKind.PqAggregate:
+    if pqTel():
+      setPqAggregateDecoded(sszBytes)
+  elif kind == GossipMsgKind.BeaconBlock:
+    if clTel():
+      setClDecoded(ClObjectKind.BeaconBlock)
+  elif kind == GossipMsgKind.Envelope:
+    if clTel():
+      setClDecoded(ClObjectKind.Envelope)
+
+proc gossipDecodeFailed(kind: static GossipMsgKind) =
+  when kind == GossipMsgKind.PqAggregate:
+    recordPqAggregateMalformed()
+  elif kind == GossipMsgKind.BeaconBlock:
+    recordClDecodeFailed(ClObjectKind.BeaconBlock)
+  elif kind == GossipMsgKind.Envelope:
+    recordClDecodeFailed(ClObjectKind.Envelope)
+
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.14/specs/phase0/p2p-interface.md#max_compressed_len
 func max_compressed_len(n: uint64): uint64 {.compileTime.} =
   # Worst-case compressed length for a given payload of size n when using snappy:
@@ -2630,8 +2737,13 @@ proc createEth2Node*(
     try:
       # This doesn't have to be a tight bound, just enough to avoid denial of
       # service attacks.
-      let decoded = snappy.decode(m.data, static(MAX_PAYLOAD_SIZE.uint32))
-      ok(gossipId(decoded, phase0Prefix, m.topic))
+      let
+        decoded = snappy.decode(m.data, static(MAX_PAYLOAD_SIZE.uint32))
+        id = gossipId(decoded, phase0Prefix, m.topic)
+      {.cast(noSideEffect).}:
+        if not telemetry().isNil:
+          rememberGossipId(m.topic, m.data, id)
+      ok(id)
     except CatchableError:
       err(ValidationResult.Reject)
 
@@ -2802,16 +2914,21 @@ func addValidator*[MsgType](
   # data and return an indication of whether the message should be broadcast
   # or not - validation is `async` but implemented without the macro because
   # this is a performance hotspot.
-  let maxSize = node.cfg.gossipMaxSize(MsgType)
+  let
+    maxSize = node.cfg.gossipMaxSize(MsgType)
+    phase0Prefix = "/eth2/" & $node.forkDigests.phase0
+  const msgKind = gossipMsgKind(MsgType)
   proc execValidator(topic: string, message: GossipMsg):
       Future[ValidationResult] {.raises: [].} =
     inc nbc_gossip_messages_received
     trace "Validating incoming gossip message", len = message.data.len, topic
+    gossipDelivered(msgKind, phase0Prefix, topic, message.data)
 
     var decompressed = snappy.decode(message.data, maxSize)
     let res = if decompressed.len > 0:
       try:
         let decoded = SSZ.decode(decompressed, MsgType)
+        gossipDecoded(msgKind, decompressed.len)
         decompressed = newSeq[byte](0) # release memory before validating
         msgValidator(decoded, message.fromPeer) # doesn't raise!
       except SerializationError as e:
@@ -2819,10 +2936,12 @@ func addValidator*[MsgType](
         debug "Error decoding gossip",
           topic, len = message.data.len, decompressed = decompressed.len,
           error = e.msg
+        gossipDecodeFailed(msgKind)
         ValidationResult.Reject
     else: # snappy returns empty seq on failed decompression
       inc nbc_gossip_failed_snappy
       debug "Error decompressing gossip", topic, len = message.data.len
+      gossipDecodeFailed(msgKind)
       ValidationResult.Reject
 
     newValidationResultFuture(res)
@@ -2835,18 +2954,23 @@ proc addAsyncValidator*[MsgType](
     topic: string,
     msgValidator: ValidationAsyncProc[MsgType]
 ) =
-  let maxSize = node.cfg.gossipMaxSize(MsgType)
+  let
+    maxSize = node.cfg.gossipMaxSize(MsgType)
+    phase0Prefix = "/eth2/" & $node.forkDigests.phase0
+  const msgKind = gossipMsgKind(MsgType)
   proc execValidator(
       topic: string,
       message: GossipMsg
   ): Future[ValidationResult] {.async: (raw: true).} =
     inc nbc_gossip_messages_received
     trace "Validating incoming gossip message", len = message.data.len, topic
+    gossipDelivered(msgKind, phase0Prefix, topic, message.data)
 
     var decompressed = snappy.decode(message.data, maxSize)
     if decompressed.len > 0:
       try:
         let decoded = SSZ.decode(decompressed, MsgType)
+        gossipDecoded(msgKind, decompressed.len)
         decompressed = newSeq[byte](0) # release memory before validating
         msgValidator(decoded, message.fromPeer) # doesn't raise!
       except SerializationError as e:
@@ -2854,10 +2978,12 @@ proc addAsyncValidator*[MsgType](
         debug "Error decoding gossip",
           topic, len = message.data.len, decompressed = decompressed.len,
           error = e.msg
+        gossipDecodeFailed(msgKind)
         newValidationResultFuture(ValidationResult.Reject)
     else: # snappy returns empty seq on failed decompression
       inc nbc_gossip_failed_snappy
       debug "Error decompressing gossip", topic, len = message.data.len
+      gossipDecodeFailed(msgKind)
       newValidationResultFuture(ValidationResult.Reject)
 
   node.validTopics.incl topic # Only allow subscription to validated topics
@@ -2891,6 +3017,41 @@ proc broadcast(node: Eth2Node, topic: string, msg: auto):
     Future[SendResult] {.async: (raises: [CancelledError], raw: true).} =
   # Avoid {.async.} copies of message while broadcasting
   broadcast(node, topic, gossipEncode(msg))
+
+proc broadcastObserved(
+    node: Eth2Node, topic: string, uncompressed: seq[byte],
+    info: GossipPublishInfo
+): Future[SendResult] {.async: (raises: [CancelledError]).} =
+  ## `broadcast`, telling ``info`` of the message and of the call of the
+  ## gossip library.
+  let compressed = snappy.encode(uncompressed)
+  info.topic = topic
+  info.sszBytes = uncompressed.len
+  info.compressedBytes = compressed.len
+  info.invoked = proveClock()
+  let peers = await node.pubsub.publish(topic, compressed)
+  info.returned = proveClock()
+  info.peers = peers
+  info.gossipId = recallGossipId(topic, compressed)
+  if info.gossipId.len == 0:
+    info.gossipId = gossipId(
+      uncompressed, "/eth2/" & $node.forkDigests.phase0, topic)
+
+  if peers > 0:
+    inc nbc_gossip_messages_sent
+    ok()
+  else:
+    err("No peers on libp2p topic")
+
+proc broadcast(
+    node: Eth2Node, topic: string, msg: auto, info: GossipPublishInfo):
+    Future[SendResult] {.async: (raises: [CancelledError], raw: true).} =
+  if info.isNil:
+    return broadcast(node, topic, msg)
+  info.handoff = proveClock()
+  let uncompressed = SSZ.encode(msg)
+  doAssert uncompressed.lenu64 <= MAX_PAYLOAD_SIZE
+  broadcastObserved(node, topic, uncompressed, info)
 
 proc subscribeAttestationSubnets*(
     node: Eth2Node, subnets: AttnetBits, forkDigest: ForkDigest,
@@ -3050,18 +3211,20 @@ proc broadcastAggregateAndProof*(
     node: Eth2Node,
     proof:
       phase0.SignedAggregateAndProof | electra.SignedAggregateAndProof |
-      gloas.SignedAggregateAndProof | pq.SignedAggregateAndProof
+      gloas.SignedAggregateAndProof | pq.SignedAggregateAndProof,
+    info: GossipPublishInfo = nil
 ): Future[SendResult] {.async: (raises: [CancelledError], raw: true).} =
   let topic = getAggregateAndProofsTopic(
     node.forkDigestAtEpoch(node.getWallEpoch))
-  node.broadcast(topic, proof)
+  node.broadcast(topic, proof, info)
 
 proc broadcastBeaconBlock*(
-    node: Eth2Node, blck: SomeForkySignedBeaconBlock):
+    node: Eth2Node, blck: SomeForkySignedBeaconBlock,
+    info: GossipPublishInfo = nil):
     Future[SendResult] {.async: (raises: [CancelledError], raw: true).} =
   let topic = getBeaconBlocksTopic(
     node.forkDigestAtEpoch(blck.message.slot.epoch))
-  node.broadcast(topic, blck)
+  node.broadcast(topic, blck, info)
 
 proc broadcastDataColumnSidecar*(
     node: Eth2Node, subnet_id: uint64,
@@ -3135,13 +3298,14 @@ proc broadcastInclusionList*(
   node.broadcast(topic, msg)
 
 proc broadcastExecutionPayloadEnvelope*(
-    node: Eth2Node, envelope: AnySignedExecutionPayloadEnvelope):
+    node: Eth2Node, envelope: AnySignedExecutionPayloadEnvelope,
+    info: GossipPublishInfo = nil):
     Future[SendResult] {.async: (raises: [CancelledError], raw: true).} =
   let
     contextEpoch = envelope.message.slot.epoch
     topic = getExecutionPayloadTopic(
       node.forkDigestAtEpoch(contextEpoch))
-  node.broadcast(topic, envelope)
+  node.broadcast(topic, envelope, info)
 
 proc broadcastProposerPreferences*(
     node: Eth2Node,
