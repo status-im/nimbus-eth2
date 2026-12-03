@@ -1243,7 +1243,7 @@ func decodeString*(t: typedesc[ValidatorSig],
                    value: string): Result[ValidatorSig, cstring] =
   if len(value) != ValidatorSigSize + 2:
     return err("Incorrect validator signature value length")
-  if value[0] != '0' and value[1] != 'x':
+  if value[0] != '0' or value[1] != 'x':
     return err("Incorrect validator signature encoding")
   ValidatorSig.fromHex(value)
 
@@ -1251,7 +1251,7 @@ func decodeString*(t: typedesc[ValidatorPubKey],
                    value: string): Result[ValidatorPubKey, cstring] =
   if len(value) != ValidatorKeySize + 2:
     return err("Incorrect validator's key value length")
-  if value[0] != '0' and value[1] != 'x':
+  if value[0] != '0' or value[1] != 'x':
     err("Incorrect validator's key encoding")
   else:
     ValidatorPubKey.fromHex(value)
@@ -1379,9 +1379,20 @@ func decodeString*(t: typedesc[Eth2Digest],
                    value: string): Result[Eth2Digest, cstring] =
   if len(value) != RootHashSize + 2:
     return err("Incorrect root value length")
-  if value[0] != '0' and value[1] != 'x':
+  if value[0] != '0' or value[1] != 'x':
     return err("Incorrect root value encoding")
   parseRoot(value)
+
+func decodeString*(t: typedesc[VersionedHash],
+                   value: string): Result[VersionedHash, cstring] =
+  if len(value) != RootHashSize + 2:
+    return err("Incorrect versioned hash value length")
+  if value[0] != '0' or value[1] != 'x':
+    return err("Incorrect versioned hash value encoding")
+  try:
+    ok(VersionedHash.fromHex(value))
+  except ValueError:
+    err("Unable to decode versioned hash value")
 
 func decodeString*(t: typedesc[ValidatorFilter],
                    value: string): Result[ValidatorFilter, cstring] =

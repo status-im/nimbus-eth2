@@ -411,6 +411,20 @@ suite "REST encoding and decoding":
       jsonErrorList(RestApiResponse, Http408, "data", ["s1", "s2"]) ==
         """{"code":408,"message":"data","failures":["s1","s2"]}"""
 
+  test "decodeString hex prefix":
+    template checkPrefix(T: type, size: int) =
+      let digits = "ab".repeat(size)
+      check:
+        T.decodeString("0x" & digits).isOk
+        T.decodeString("0x" & digits.toUpperAscii()).isOk
+      for value in ["0X" & digits, "00" & digits, "1x" & digits]:
+        check T.decodeString(value).isErr
+
+    checkPrefix(Eth2Digest, 32)
+    checkPrefix(VersionedHash, 32)
+    checkPrefix(ValidatorPubKey, 48)
+    checkPrefix(ValidatorSig, 96)
+
   test "strictParse(Stuint) tests":
     const
       GoodVectors16 = [
