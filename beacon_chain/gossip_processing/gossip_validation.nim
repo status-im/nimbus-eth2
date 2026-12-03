@@ -954,6 +954,15 @@ proc validateExecutionPayload*(
   if payload.withdrawals.lenu64 > MAX_WITHDRAWALS_PER_PAYLOAD:
     return dag.checkedReject("ExecutionPayload: too many withdrawals")
 
+  # [REJECT] The number of transactions is within the limit implied by the
+  # parent payload's gas limit
+  let
+    max_gas_limit = get_max_payload_gas_limit(
+      dag, blckRef.parent, bid.parent_block_hash, bid.gas_limit)
+    max_payload_transactions = max_gas_limit div dag.cfg.MIN_TRANSACTION_GAS
+  if payload.transactions.lenu64() > max_payload_transactions:
+    return dag.checkedReject("ExecutionPayload: too many transactions")
+
   # [REJECT] The payload contains no empty transactions
   if payload.transactions.asSeq().anyIt(it.len() == 0):
     return dag.checkedReject(
@@ -991,15 +1000,6 @@ proc validateExecutionPayload*(
       builderKey,
       signed_execution_payload_envelope.signature):
     return dag.checkedReject("ExecutionPayload: invalid envelope signature")
-
-  # [REJECT] The number of transactions is within the limit implied by the
-  # parent payload's gas limit
-  let
-    max_gas_limit = get_max_payload_gas_limit(
-      dag, blckRef.parent, bid.parent_block_hash, bid.gas_limit)
-    max_payload_transactions = max_gas_limit div dag.cfg.MIN_TRANSACTION_GAS
-  if payload.transactions.lenu64() > max_payload_transactions:
-    return dag.checkedReject("ExecutionPayload: too many transactions")
 
   let bsi = BlockSlotId.init(blckRef.bid, payload.slot_number)
 
