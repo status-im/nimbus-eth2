@@ -92,15 +92,15 @@ func integer_squareroot*(n: SomeInteger): SomeInteger =
   x
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.7/specs/phase0/beacon-chain.md#is_active_validator
-func is_active_validator*(validator: Validator, epoch: Epoch): bool =
+func is_active_validator*(validator: AnyValidator, epoch: Epoch): bool =
   ## Check if ``validator`` is active.
   validator.activation_epoch <= epoch and epoch < validator.exit_epoch
 
-func is_exited_validator*(validator: Validator, epoch: Epoch): bool =
+func is_exited_validator*(validator: AnyValidator, epoch: Epoch): bool =
   ## Check if ``validator`` is exited.
   validator.exit_epoch <= epoch
 
-func is_withdrawable_validator*(validator: Validator, epoch: Epoch): bool =
+func is_withdrawable_validator*(validator: AnyValidator, epoch: Epoch): bool =
   epoch >= validator.withdrawable_epoch
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#get_active_validator_indices
@@ -361,7 +361,7 @@ func is_merge_transition_complete*(
   state.latest_execution_payload_header != defaultExecutionPayloadHeader
 
 func is_merge_transition_complete*(
-    state: gloas.BeaconState | heze.BeaconState): bool =
+    state: gloas.BeaconState | pq.BeaconState | heze.BeaconState): bool =
   not state.latest_block_hash.isZero
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/p2p-interface.md#modified-verify_block_body_operation_limits
@@ -380,6 +380,22 @@ func verify_block_body_operation_limits*(
     return err("too many bls to execution changes")
   if body.payload_attestations.lenu64 > MAX_PAYLOAD_ATTESTATIONS:
     return err("too many payload attestations")
+  ok()
+
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-verify_block_body_operation_limits
+func verify_block_body_operation_limits*(
+    body: pq.SomeBeaconBlockBody): Result[void, cstring] =
+  if body.proposer_slashings.lenu64 > MAX_PROPOSER_SLASHINGS:
+    return err("too many proposer slashings")
+  if body.attester_slashings.lenu64 > MAX_ATTESTER_SLASHINGS_ELECTRA:
+    return err("too many attester slashings")
+  # [Modified in PQ]
+  if body.attestations.lenu64 > MAX_ATTESTATIONS_PQ:
+    return err("too many attestations")
+  if body.deposits.lenu64 != 0:
+    return err("block must not contain deposits")
+  # [Modified in PQ] Voluntary exits, BLS to execution changes and payload
+  # attestations have no limit of their own
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.9/sync/optimistic.md#helpers
@@ -494,6 +510,39 @@ func computeRequestsHash*(
 
   requestsHash.to(EthHash32)
 
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-get_execution_requests_list
+func computeRequestsHash*(
+    requests: pq.ExecutionRequests): EthHash32 =
+
+  template individualHash(requestType, requestList): Digest =
+    computeDigest:
+      h.update([requestType.byte])
+      for request in requestList:
+        h.update SSZ.encode(request)
+
+  let requestsHash = computeDigest:
+    template mixInRequests(requestType, requestList): untyped =
+      if requestList.len > 0:
+        h.update(individualHash(requestType, requestList).data)
+
+    static:
+      doAssert BUILDER_EXIT_REQUEST_TYPE < VALIDATOR_PREREGISTRATION_REQUEST_TYPE
+      doAssert VALIDATOR_PREREGISTRATION_REQUEST_TYPE <
+        BUILDER_PREREGISTRATION_REQUEST_TYPE
+      doAssert BUILDER_PREREGISTRATION_REQUEST_TYPE < VOLUNTARY_EXIT_REQUEST_TYPE
+    mixInRequests(DEPOSIT_REQUEST_TYPE, requests.deposits)
+    mixInRequests(WITHDRAWAL_REQUEST_TYPE, requests.withdrawals)
+    mixInRequests(CONSOLIDATION_REQUEST_TYPE, requests.consolidations)
+    mixInRequests(BUILDER_DEPOSIT_REQUEST_TYPE, requests.builder_deposits)
+    mixInRequests(BUILDER_EXIT_REQUEST_TYPE, requests.builder_exits)
+    mixInRequests(
+      VALIDATOR_PREREGISTRATION_REQUEST_TYPE, requests.validator_preregistrations)
+    mixInRequests(
+      BUILDER_PREREGISTRATION_REQUEST_TYPE, requests.builder_preregistrations)
+    mixInRequests(VOLUNTARY_EXIT_REQUEST_TYPE, requests.voluntary_exits)
+
+  requestsHash.to(EthHash32)
+
 func toExecutionBlockHeader(
     payload: ForkyExecutionPayload,
     parentRoot: Opt[Eth2Digest],
@@ -596,7 +645,8 @@ func compute_execution_block_hash*(blck: ForkyBeaconBlock): Eth2Digest =
   blck.body.compute_execution_block_hash(blck.parent_root)
 
 func compute_execution_block_hash*(
-    envelope: gloas.ExecutionPayloadEnvelope): Eth2Digest =
+    envelope: gloas.ExecutionPayloadEnvelope |
+              pq.PqExecutionPayloadEnvelope): Eth2Digest =
   const consensusFork = typeof(envelope).kind
   compute_execution_block_hash(
     consensusFork,
@@ -616,7 +666,11 @@ func attestation_deadline*(
 func aggregate_deadline*(
     s: Slot, timeParams: TimeParams,
     consensusFork: ConsensusFork): BeaconTime =
-  if consensusFork >= ConsensusFork.Gloas:
+  if consensusFork == ConsensusFork.Pq:
+    # The aggregators of a committee take turns: this is when the first one
+    # broadcasts
+    aggregate_deadline_pq(s, timeParams, 0)
+  elif consensusFork >= ConsensusFork.Gloas:
     aggregate_deadline_gloas(s, timeParams)
   else:
     aggregate_deadline_legacy(s, timeParams)

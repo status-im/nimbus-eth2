@@ -1,0 +1,60 @@
+# beacon_chain
+# Copyright (c) 2026 Status Research & Development GmbH
+# Licensed and distributed under either of
+#   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
+#   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
+# at your option. This file may not be copied, modified, or distributed except according to those terms.
+
+[package]
+name = "leanxmss_ffi"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# C ABI over leanVM for nimbus-eth2's PQ fork prototype: the leanXMSS
+# signature scheme, and the prover and verifier of signature aggregates. The
+# transport of the measurement events is here as well, the one Rust library
+# that the node links.
+#
+# leanVM must be pinned to ONE commit across the devnet: a proof made with
+# another revision does not verify. This revision is the bindings-v0.19.0 tag,
+# which pq-devnet-1 runs.
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+lean_xmss = { git = "https://github.com/leanEthereum/leanVM", rev = "351f7ae421529ce164ed747eee1f78bdeaec3e80" }
+keccak256 = { git = "https://github.com/leanEthereum/leanVM", rev = "351f7ae421529ce164ed747eee1f78bdeaec3e80" }
+# The prover runs in the fastest of its CPU tiers that the machine supports,
+# which `scripts/leanvm-tier-rustc` compiles, see `.cargo/config.toml`.
+lean_vm = { git = "https://github.com/leanEthereum/leanVM", rev = "351f7ae421529ce164ed747eee1f78bdeaec3e80", features = ["cpu_tiers"] }
+
+# Transport of the measurement events (`--telemetry-events`): OTLP log export
+# requests over gRPC (HTTP/2) or HTTP, sent from a thread of its own.
+bytes = "1"
+flate2 = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "http1", "http2"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time"] }
+
+[target.'cfg(unix)'.dependencies]
+# A proof allocates gigabytes of short-lived buffers, which this allocator
+# keeps for the next proof.
+allocator = { git = "https://github.com/leanEthereum/leanVM", rev = "351f7ae421529ce164ed747eee1f78bdeaec3e80", features = ["library"] }
+
+[dev-dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+hyper = { version = "1", features = ["server"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "unwind"
+
+# leanXMSS is hash chains and Merkle trees: unoptimised, key generation takes minutes.
+[profile.dev]
+opt-level = 3

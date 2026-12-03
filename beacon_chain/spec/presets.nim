@@ -49,6 +49,9 @@ type TimeParams* = object
   PAYLOAD_DUE_BPS*: uint16
   PAYLOAD_ATTESTATION_DUE_BPS*: uint16
   INCLUSION_LIST_DUE_BPS*: uint16
+  AGGREGATION_CUTOFF_BPS*: uint16
+  AGGREGATE_DUE_BPS_PQ*: uint16
+  AGGREGATOR_DELAY_BPS*: uint16
 
 const
   MIN_SLOT_DURATION* = seconds(1)
@@ -83,6 +86,12 @@ func isValid*(timeParams: TimeParams): bool =
   timeParams.PAYLOAD_ATTESTATION_DUE_BPS in
     timeParams.AGGREGATE_DUE_BPS_GLOAS ..< MAX_BPS and
   timeParams.INCLUSION_LIST_DUE_BPS in
+    0'u16 ..< MAX_BPS and
+  timeParams.AGGREGATION_CUTOFF_BPS in
+    timeParams.ATTESTATION_DUE_BPS_GLOAS ..< MAX_BPS and
+  timeParams.AGGREGATE_DUE_BPS_PQ in
+    timeParams.AGGREGATION_CUTOFF_BPS ..< MAX_BPS and
+  timeParams.AGGREGATOR_DELAY_BPS in
     0'u16 ..< MAX_BPS
 
 type
@@ -126,6 +135,8 @@ type
     FULU_FORK_EPOCH*: Epoch
     GLOAS_FORK_VERSION*: Version
     GLOAS_FORK_EPOCH*: Epoch
+    PQ_FORK_VERSION*: Version
+    PQ_FORK_EPOCH*: Epoch
     HEZE_FORK_VERSION*: Version
     HEZE_FORK_EPOCH*: Epoch
 
@@ -134,6 +145,13 @@ type
     SECONDS_PER_ETH1_BLOCK*: uint64
     MIN_VALIDATOR_WITHDRAWABILITY_DELAY*: uint64
     MIN_BUILDER_WITHDRAWABILITY_DELAY*: uint64
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY*: uint64
+    X_MAX_COMMITTEE_COUNT_PER_SLOT*: uint64
+    X_COMMITTEE_COUNTS*: seq[uint64]
+      ## Committee counts per slot, eight epochs each from genesis, then
+      ## from the first one again; empty for the static rule
+      ## Temporary and only for testing: a devnet lowers it to put its
+      ## validators into fewer, larger committees
     SHARD_COMMITTEE_PERIOD*: uint64
     ETH1_FOLLOW_DISTANCE*: uint64
 
@@ -303,6 +321,9 @@ when const_preset == "mainnet":
     # Gloas
     GLOAS_FORK_VERSION: Version [byte 0x07, 0x00, 0x00, 0x00],
     GLOAS_FORK_EPOCH: FAR_FUTURE_EPOCH,
+    # PQ
+    PQ_FORK_VERSION: Version [byte 0xe0, 0x00, 0x00, 0x00],
+    PQ_FORK_EPOCH: FAR_FUTURE_EPOCH,
     # Heze
     HEZE_FORK_VERSION: Version [byte 0x08, 0x00, 0x00, 0x00],
     HEZE_FORK_EPOCH: FAR_FUTURE_EPOCH,
@@ -340,7 +361,15 @@ when const_preset == "mainnet":
       # 7500 basis points, ~75% of SLOT_DURATION_MS
       PAYLOAD_ATTESTATION_DUE_BPS: 7500,
       # 6667 basis points, ~67% of SLOT_DURATION_MS
-      INCLUSION_LIST_DUE_BPS: 6667),
+      INCLUSION_LIST_DUE_BPS: 6667,
+
+      # PQ
+      # 4000 basis points, 40% of SLOT_DURATION_MS
+      AGGREGATION_CUTOFF_BPS: 4000,
+      # 6000 basis points, 60% of SLOT_DURATION_MS
+      AGGREGATE_DUE_BPS_PQ: 6000,
+      # 500 basis points, 5% of SLOT_DURATION_MS
+      AGGREGATOR_DELAY_BPS: 500),
 
     # 14 (estimate from Eth1 mainnet)
     SECONDS_PER_ETH1_BLOCK: 14,
@@ -348,6 +377,10 @@ when const_preset == "mainnet":
     MIN_VALIDATOR_WITHDRAWABILITY_DELAY: 256,
     # 2**6 (= 64) epochs
     MIN_BUILDER_WITHDRAWABILITY_DELAY: 64,
+    # 2**14 (= 16,384) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
+    # `MAX_COMMITTEES_PER_SLOT_PQ` committees, temporary and only for testing
+    X_MAX_COMMITTEE_COUNT_PER_SLOT: MAX_COMMITTEES_PER_SLOT_PQ,
     # 2**8 (= 256) epochs ~27 hours
     SHARD_COMMITTEE_PERIOD: 256,
     # 2**11 (= 2,048) Eth1 blocks ~8 hours
@@ -524,6 +557,9 @@ elif const_preset == "gnosis":
     # Gloas
     GLOAS_FORK_VERSION: Version [byte 0x07, 0x00, 0x00, 0x64],
     GLOAS_FORK_EPOCH: FAR_FUTURE_EPOCH,
+    # PQ
+    PQ_FORK_VERSION: Version [byte 0xe0, 0x00, 0x00, 0x64],
+    PQ_FORK_EPOCH: FAR_FUTURE_EPOCH,
     # Heze
     HEZE_FORK_VERSION: Version [byte 0x08, 0x00, 0x00, 0x64],
     HEZE_FORK_EPOCH: FAR_FUTURE_EPOCH,
@@ -561,7 +597,15 @@ elif const_preset == "gnosis":
       # 7500 basis points, ~75% of SLOT_DURATION_MS
       PAYLOAD_ATTESTATION_DUE_BPS: 7500,
       # 6667 basis points, ~67% of SLOT_DURATION_MS
-      INCLUSION_LIST_DUE_BPS: 6667),
+      INCLUSION_LIST_DUE_BPS: 6667,
+
+      # PQ
+      # 4000 basis points, 40% of SLOT_DURATION_MS
+      AGGREGATION_CUTOFF_BPS: 4000,
+      # 6000 basis points, 60% of SLOT_DURATION_MS
+      AGGREGATE_DUE_BPS_PQ: 6000,
+      # 500 basis points, 5% of SLOT_DURATION_MS
+      AGGREGATOR_DELAY_BPS: 500),
 
     # 14 (estimate from Eth1 mainnet)
     SECONDS_PER_ETH1_BLOCK: 5,
@@ -569,6 +613,10 @@ elif const_preset == "gnosis":
     MIN_VALIDATOR_WITHDRAWABILITY_DELAY: 256,
     # 2**6 (= 64) epochs
     MIN_BUILDER_WITHDRAWABILITY_DELAY: 64,
+    # 2**14 (= 16,384) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
+    # `MAX_COMMITTEES_PER_SLOT_PQ` committees, temporary and only for testing
+    X_MAX_COMMITTEE_COUNT_PER_SLOT: MAX_COMMITTEES_PER_SLOT_PQ,
     # 2**8 (= 256) epochs ~27 hours
     SHARD_COMMITTEE_PERIOD: 256,
     # 2**11 (= 2,048) Eth1 blocks ~8 hours
@@ -739,6 +787,9 @@ elif const_preset == "minimal":
     # Gloas
     GLOAS_FORK_VERSION: Version [byte 0x07, 0x00, 0x00, 0x01],
     GLOAS_FORK_EPOCH: Epoch(uint64.high),
+    # PQ
+    PQ_FORK_VERSION: Version [byte 0xe0, 0x00, 0x00, 0x01],
+    PQ_FORK_EPOCH: Epoch(uint64.high),
     # Heze
     HEZE_FORK_VERSION: Version [byte 0x08, 0x00, 0x00, 0x01],
     HEZE_FORK_EPOCH: Epoch(uint64.high),
@@ -776,7 +827,15 @@ elif const_preset == "minimal":
       # 7500 basis points, ~75% of SLOT_DURATION_MS
       PAYLOAD_ATTESTATION_DUE_BPS: 7500,
       # 6667 basis points, ~67% of SLOT_DURATION_MS
-      INCLUSION_LIST_DUE_BPS: 6667),
+      INCLUSION_LIST_DUE_BPS: 6667,
+
+      # PQ
+      # 4000 basis points, 40% of SLOT_DURATION_MS
+      AGGREGATION_CUTOFF_BPS: 4000,
+      # 6000 basis points, 60% of SLOT_DURATION_MS
+      AGGREGATE_DUE_BPS_PQ: 6000,
+      # 500 basis points, 5% of SLOT_DURATION_MS
+      AGGREGATOR_DELAY_BPS: 500),
 
     # 14 (estimate from Eth1 mainnet)
     SECONDS_PER_ETH1_BLOCK: 14,
@@ -784,6 +843,10 @@ elif const_preset == "minimal":
     MIN_VALIDATOR_WITHDRAWABILITY_DELAY: 256,
     # 2**1 (= 2) epochs
     MIN_BUILDER_WITHDRAWABILITY_DELAY: 2,
+    # 2**14 (= 16,384) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
+    # `MAX_COMMITTEES_PER_SLOT_PQ` committees, temporary and only for testing
+    X_MAX_COMMITTEE_COUNT_PER_SLOT: MAX_COMMITTEES_PER_SLOT_PQ,
     # [customized] higher frequency of committee turnover and faster time to acceptable voluntary exit
     SHARD_COMMITTEE_PERIOD: 64,
     # [customized] process deposits more quickly, but insecure
@@ -936,6 +999,19 @@ func parse(T: type array[4, byte], input: string): T
 func parse(T: type Version, input: string): T
            {.raises: [ValueError].} =
   Version hexToByteArray(input, 4)
+
+func parse(T: type seq[uint64], input: string): T
+           {.raises: [ValueError].} =
+  ## An inline list of integers, as in `[16, 8, 4, 2, 1]` or `[]`.
+  let input = input.strip()
+  if input.len < 2 or input[0] != '[' or input[^1] != ']':
+    raise newException(ValueError, "The value should be an inline list")
+  let items = input[1 ..^ 2].strip()
+  var res: seq[uint64]
+  if items.len > 0:
+    for item in items.split(','):
+      res.add parse(uint64, item.strip())
+  res
 
 template parse(T: type Epoch, input: string): T =
   Epoch parse(uint64, input)
@@ -1270,6 +1346,37 @@ proc readRuntimeConfig*(
       cfg.timeParams.PAYLOAD_DUE_BPS ..< MAX_BPS, `in`)
     checkParsedValue(
       "INCLUSION_LIST_DUE_BPS", cfg.timeParams.INCLUSION_LIST_DUE_BPS,
+      0'u16 ..< MAX_BPS, `in`)
+    # It must not exceed the number of bits in `CommitteeBits`
+    checkParsedValue(
+      "X_MAX_COMMITTEE_COUNT_PER_SLOT", cfg.X_MAX_COMMITTEE_COUNT_PER_SLOT,
+      1'u64 .. MAX_COMMITTEES_PER_SLOT_PQ, `in`)
+    # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#experimental-committee-rotation
+    for i, count in cfg.X_COMMITTEE_COUNTS:
+      if count == 0 or (count and (count - 1)) != 0:
+        raise (ref PresetFileError)(msg:
+          "X_COMMITTEE_COUNTS entries must be powers of two" &
+          " - config: " & $cfg.X_COMMITTEE_COUNTS)
+      if count > cfg.X_MAX_COMMITTEE_COUNT_PER_SLOT:
+        raise (ref PresetFileError)(msg:
+          "X_COMMITTEE_COUNTS entries must not exceed" &
+          " X_MAX_COMMITTEE_COUNT_PER_SLOT - config: " &
+          $cfg.X_COMMITTEE_COUNTS)
+      if count in cfg.X_COMMITTEE_COUNTS.toOpenArray(0, i - 1):
+        raise (ref PresetFileError)(msg:
+          "X_COMMITTEE_COUNTS entries must be distinct - config: " &
+          $cfg.X_COMMITTEE_COUNTS)
+    if cfg.X_COMMITTEE_COUNTS.len > 0 and cfg.PQ_FORK_EPOCH.uint64 != 0:
+      raise (ref PresetFileError)(msg:
+        "X_COMMITTEE_COUNTS needs the PQ fork at genesis")
+    checkParsedValue(
+      "AGGREGATION_CUTOFF_BPS", cfg.timeParams.AGGREGATION_CUTOFF_BPS,
+      cfg.timeParams.ATTESTATION_DUE_BPS_GLOAS ..< MAX_BPS, `in`)
+    checkParsedValue(
+      "AGGREGATE_DUE_BPS_PQ", cfg.timeParams.AGGREGATE_DUE_BPS_PQ,
+      cfg.timeParams.AGGREGATION_CUTOFF_BPS ..< MAX_BPS, `in`)
+    checkParsedValue(
+      "AGGREGATOR_DELAY_BPS", cfg.timeParams.AGGREGATOR_DELAY_BPS,
       0'u16 ..< MAX_BPS, `in`)
   doAssert cfg.timeParams.isValid
 

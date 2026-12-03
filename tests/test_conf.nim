@@ -132,3 +132,38 @@ suite "Runtime network configuration":
         "BLOB_SCHEDULE:\n  - EPOCH: 123\n    MAX_BLOBS_PER_BLOCK: " &
         $(MAX_BLOB_COMMITMENTS_PER_BLOCK + 1) & "\n",
         "runtime-config-blobs-per-block-schedule-too-large")
+
+  test "committee counts to rotate through":
+    let base = "PRESET_BASE: " & const_preset & "\n"
+
+    let (rotatingCfg, rotatingUnknowns) = readRuntimeConfig(
+      base & "PQ_FORK_EPOCH: 0\nX_COMMITTEE_COUNTS: [4, 2, 1]\n",
+      "runtime-config-committee-counts")
+    check:
+      rotatingUnknowns.len == 0
+      rotatingCfg.X_COMMITTEE_COUNTS == @[4'u64, 2, 1]
+
+    let (staticCfg, staticUnknowns) = readRuntimeConfig(
+      base & "X_COMMITTEE_COUNTS: []\n",
+      "runtime-config-committee-counts-empty")
+    check:
+      staticUnknowns.len == 0
+      staticCfg.X_COMMITTEE_COUNTS.len == 0
+
+    for invalid in [
+        "[3]",         # Not a power of two
+        "[0]",
+        "[2, 2]",      # Not distinct
+        "[" & $(2 * MAX_COMMITTEES_PER_SLOT_PQ) & "]",  # Above the cap
+        "4",           # Not a list
+        "[4, x]"]:
+      expect PresetFileError:
+        discard readRuntimeConfig(
+          base & "PQ_FORK_EPOCH: 0\nX_COMMITTEE_COUNTS: " & invalid & "\n",
+          "runtime-config-committee-counts-invalid")
+
+    # The rotation starts at genesis, which has to be the PQ fork
+    expect PresetFileError:
+      discard readRuntimeConfig(
+        base & "PQ_FORK_EPOCH: 1\nX_COMMITTEE_COUNTS: [2, 1]\n",
+        "runtime-config-committee-counts-after-genesis")
