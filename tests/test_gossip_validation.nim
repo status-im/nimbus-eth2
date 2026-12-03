@@ -206,6 +206,27 @@ suite "Gossip validation " & preset():
         fut_1_0.waitFor().error()[0] == ValidationResult.Reject
         fut_1_1.waitFor().error()[0] == ValidationResult.Reject
 
+    block:
+      # An attester index beyond the validator registry is not a member of the
+      # committee - the result must not depend on whether the shuffling is
+      # already cached
+      pool[].nextAttestationEpoch.setLen(0) # reset for test
+      var unknown = att_1_0
+      unknown.attester_index = dag.headState.validators.lenu64
+      dag.shufflingRefs.reset()
+      dag.epochRefs.reset()
+      check:
+        # Shuffling not cached
+        dag.findShufflingRef(dag.head.bid, unknown.data.target.epoch).isNone()
+        validateAttestation(
+          pool, batchCrypto, envQuarantine, unknown, beaconTime, subnet, true).waitFor().
+            error()[0] == ValidationResult.Reject
+        # Shuffling cached
+        dag.findShufflingRef(dag.head.bid, unknown.data.target.epoch).isSome()
+        validateAttestation(
+          pool, batchCrypto, envQuarantine, unknown, beaconTime, subnet, true).waitFor().
+            error()[0] == ValidationResult.Reject
+
 suite "Gossip validation - Altair":
   let cfg = block:
     var res = defaultRuntimeConfig
