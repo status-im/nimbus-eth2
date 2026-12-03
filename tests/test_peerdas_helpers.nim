@@ -241,6 +241,25 @@ suite "EIP-7594 Unit Tests":
           sidecars, deneb.KzgCommitments.init(shortened)).isErr
     testBatchGloas()
 
+  test "EIP-7594: Validators custody requirement skips unknown indices":
+    let
+      cfg = defaultRuntimeConfig
+      state = (ref fulu.BeaconState)()
+    var validator_indices: seq[ValidatorIndex]
+    for i in 0 ..< 10:
+      check state.validators.add Validator(
+        effective_balance: cfg.BALANCE_PER_ADDITIONAL_CUSTODY_GROUP.Gwei)
+      validator_indices.add i.ValidatorIndex
+    let known =
+      cfg.get_validators_custody_requirement(state[], validator_indices)
+    validator_indices.add state.validators.lenu64.ValidatorIndex
+    check:
+      known == 10
+      cfg.get_validators_custody_requirement(state[], validator_indices) ==
+        known
+      cfg.get_validators_custody_requirement(state[], [10.ValidatorIndex]) ==
+        cfg.VALIDATOR_CUSTODY_REQUIREMENT
+
   test "KZG: Recover Cells And Kzg Proofs Parallel - valid":
     proc testRecoverParallelValid() =
       var rng = initRand(126)
