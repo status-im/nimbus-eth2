@@ -1150,7 +1150,6 @@ AllTests-mainnet
 ## Spec datatypes
 ```diff
 + Graffiti bytes                                                                             OK
-+ Variable-length 0x hex                                                                     OK
 ```
 ## Spec helpers
 ```diff
@@ -1454,7 +1453,6 @@ AllTests-mainnet
 + Correct values                                                                             OK
 + invalid characters in root                                                                 OK
 + longer root                                                                                OK
-+ missing 0x prefix                                                                          OK
 + missing epoch                                                                              OK
 + missing root                                                                               OK
 + missing separator                                                                          OK

@@ -2534,7 +2534,7 @@ proc doRecord(config: BeaconNodeConf, rng: ref HmacDrbgContext) {.
       let fieldPair = field.split(":", maxsplit = 1)
       if fieldPair.len > 1:
         try:
-          fieldPairs.add(toFieldPair(fieldPair[0], parse0xHex(fieldPair[1])))
+          fieldPairs.add(toFieldPair(fieldPair[0], hexToSeqByte(fieldPair[1])))
         except ValueError as exc:
           fatal "Invalid field value", field, err = exc.msg
           quit QuitFailure

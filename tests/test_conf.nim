@@ -29,24 +29,26 @@ template reject(val: string) =
     echo Checkpoint.parseCmdArg(val)
 
 template checkHex(T: type, hex: string, expected: T) =
-  ## `hex` is valid; inputs that differ from it in prefix, length or digits
-  ## are rejected, on the command line and in TOML
+  ## `hex` is valid with or without its `0x` prefix; inputs that differ from
+  ## it in length or digits are rejected, on the command line and in TOML
   let digits = hex[2 .. ^1]
-  check:
-    T.parseCmdArg(hex) == expected
-    T.parseCmdArg("0x" & digits.toUpperAscii()) == expected
-    Toml.decode("value = \"" & hex & "\"", TomlValue[T]).value == expected
+  for input in [hex, digits, "0X" & digits, "0x" & digits.toUpperAscii()]:
+    checkpoint input
+    check:
+      T.parseCmdArg(input) == expected
+      Toml.decode("value = \"" & input & "\"", TomlValue[T]).value == expected
 
   for input in [
-      digits,
-      "0X" & digits,
       hex[0 .. ^2],
       hex[0 .. ^3],
+      digits[0 .. ^3],
       hex & "0",
       hex & "00",
       hex[0 .. ^2] & "g",
       " " & hex,
       hex & " ",
+      "0x",
+      "5",
       ""]:
     checkpoint input
     expect ValueError:
@@ -59,13 +61,15 @@ suite "Configuration parsing":
     test "Correct values":
       let
         c1 = Checkpoint.parseCmdArg(root & ":31714")
-        c2 = Checkpoint.parseCmdArg(
-          "0x" & root[2 .. ^1].toUpperAscii() & ":31714")
+        c2 = Checkpoint.parseCmdArg(root[2 .. ^1] & ":31714")
 
       check:
         c1.epoch == 31714
         c1.root == Eth2Digest.fromHex(root)
         c1 == c2
+        c1 == Checkpoint.parseCmdArg("0X" & root[2 .. ^1] & ":31714")
+        c1 == Checkpoint.parseCmdArg(
+          "0x" & root[2 .. ^1].toUpperAscii() & ":31714")
 
       #[
       let
@@ -85,11 +89,6 @@ suite "Configuration parsing":
     test "missing root":
       reject ":31714"
 
-    test "missing 0x prefix":
-      reject root[2 .. ^1] & ":31714"
-      reject "0X" & root[2 .. ^1] & ":31714"
-      reject "1x" & root[2 .. ^1] & ":31714"
-
     test "shorter root":
       reject root[0 .. ^3] & ":31714"
       reject root[0 .. ^2] & ":31714"
@@ -99,6 +98,7 @@ suite "Configuration parsing":
       reject root & "00:31714"
 
     test "invalid characters in root":
+      reject "1x" & root[2 .. ^1] & ":31714"
       reject "0x3g" & root[4 .. ^1] & ":31714"
 
     test "missing epoch":

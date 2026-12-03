@@ -657,29 +657,17 @@ proc readValue*(
   except ValueError:
     raiseUnexpectedValue(reader, "Hex string of 4 bytes expected")
 
-func check0xPrefix(hex: string) {.raises: [ValueError].} =
-  if not hex.startsWith("0x"):
-    raise newException(ValueError, "0x prefix expected")
-
-func parse0xHex*(hex: string, N: static int): array[N, byte] {.
-    raises: [ValueError].} =
-  ## `0x` followed by exactly `N` hex bytes, as Ethereum specs use for hex
-  check0xPrefix(hex)
-  hexToByteArrayStrict(hex, N)
-
-func parse0xHex*(hex: string): seq[byte] {.raises: [ValueError].} =
-  ## `0x` followed by any number of hex bytes
-  check0xPrefix(hex)
-  hexToSeqByte(hex)
-
 func `$`*(x: JustificationBits): string =
   to0xHex([uint8(x)])
 
 proc readValue*(reader: var JsonReader, value: var JustificationBits)
     {.raises: [IOError, SerializationError].} =
+  let hex = reader.readValue(string)
+  if not hex.startsWith("0x"):
+    raiseUnexpectedValue(reader, "Hex string of 1 byte expected")
   let bits =
     try:
-      parse0xHex(reader.readValue(string), 1)[0]
+      hexToByteArrayStrict(hex, 1)[0]
     except ValueError:
       raiseUnexpectedValue(reader, "Hex string of 1 byte expected")
   if (bits shr JUSTIFICATION_BITS_LENGTH) != 0:
