@@ -1407,8 +1407,7 @@ proc getState*(
     db: BeaconChainDB, fork: ConsensusFork, state_root: Eth2Digest,
     state: var ForkedHashedBeaconState, rollback: RollbackProc): bool =
   if state.kind != fork:
-    # Avoid temporary (!)
-    state = (ref ForkedHashedBeaconState)(kind: fork)[]
+    state = ForkedHashedBeaconState(kind: fork)
 
   withState(state):
     if not db.getState(state_root, forkyState.data, rollback):
