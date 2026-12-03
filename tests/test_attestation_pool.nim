@@ -148,7 +148,7 @@ suite "Attestation pool electra processing" & preset():
     # Create two alternate histories with different shufflings
     check process_slots(
       dag.cfg, state[], (SLOTS_PER_EPOCH - 2).Slot, cache, info, {}).isOk
-    let state2 = newClone(state[])
+    let state2 = assignClone(state[])
 
     const epoch = 3.Epoch
     template fillToEpoch(
