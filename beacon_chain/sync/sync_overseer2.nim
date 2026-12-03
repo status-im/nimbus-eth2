@@ -1349,11 +1349,12 @@ proc getMissingBlocksRequest(
         duplicates.incl(item)
         res.add(item)
 
-  debug "Missing block roots request prepared",
-    missing_peer_roots = shortLog(res.toOpenArray(0, delim - 1)),
-    missing_peer_roots_len = delim,
-    missing_global_roots = shortLog(res.toOpenArray(delim, len(res) - 1)),
-    missing_global_roots_len = len(res) - delim
+  if len(res) > 0:
+    debug "Missing block roots request prepared",
+      missing_peer_roots = shortLog(res.toOpenArray(0, delim - 1)),
+      missing_peer_roots_len = delim,
+      missing_global_roots = shortLog(res.toOpenArray(delim, len(res) - 1)),
+      missing_global_roots_len = len(res) - delim
 
   res
 
@@ -1606,8 +1607,6 @@ proc doPeerUpdateStatus(
     debug "Failed to obtain fresh status information from peer"
     peer.updateScore(PeerScoreNoStatus)
     return false
-
-  peerEntry.setWorking()
 
   let
     newPeerHead = peer.getHeadBlockId()
@@ -3293,11 +3292,7 @@ proc startPeer(
         break
 
       if overseer.finalizedDistance().get() < RootSyncEpochsActivationCount:
-        debug "Peer current root state",
-          local_head = dag.head.slot,
-          head_distance = overseer.syncDistance(peer)
-
-        if not(await overseer.doRootSyncStep(peer, peerEntry)):
+         if not(await overseer.doRootSyncStep(peer, peerEntry)):
           break
         if not(overseer.pool.checkPeerScore(peer)):
           break
