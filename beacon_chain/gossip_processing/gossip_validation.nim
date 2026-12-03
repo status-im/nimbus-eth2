@@ -312,8 +312,10 @@ proc validateDataColumnSidecar*(
 
   # [IGNORE] The sidecar is the first sidecar for the tuple
   # (block_header.slot, block_header.proposer_index, sidecar.index)
+  # with valid header signature, sidecar inclusion proof, and kzg proof.
+  # A copy whose KZG proofs are not yet checked (from req/resp) does not count.
   let block_root = hash_tree_root(block_header)
-  if fuluColumnQuarantine[].hasSidecar(
+  if fuluColumnQuarantine[].hasVerifiedSidecar(
       block_root, block_header.slot, block_header.proposer_index,
       data_column_sidecar[].index):
     return errIgnore(
