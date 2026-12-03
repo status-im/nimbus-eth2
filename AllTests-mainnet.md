@@ -883,6 +883,10 @@ AllTests-mainnet
 ```diff
 + pre-1.1.0                                                                                  OK
 ```
+## PTC dependent root
+```diff
++ Gloas fork epoch PTC depends on the last pre-fork block                                    OK
+```
 ## Partial Column Quarantine
 ```diff
 + Assemble multiple columns for the same block independently                                 OK
