@@ -664,6 +664,7 @@ AllTests-mainnet
 ```
 ## KeyStorage testing suite
 ```diff
++ Key path validation                                                                        OK
 + Load Prysm keystore                                                                        OK
 + Pbkdf2 errors                                                                              OK
 + [PBKDF2] Keystore decryption                                                               OK
