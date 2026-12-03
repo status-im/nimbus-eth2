@@ -180,12 +180,14 @@ proc init*(
 
 proc initGenesis*(
     t: typedesc[SyncDagEntryRef],
-    root: Eth2Digest
+    root: Eth2Digest,
+    parent: SyncDagEntryRef
 ): SyncDagEntryRef =
   SyncDagEntryRef(
     blockId: BlockId(root: root, slot: GENESIS_SLOT),
     flags: {DagEntryFlag.Finalized},
     source: {DagBlockSourceType.Dag},
+    parent: parent,
     moment: Moment.now())
 
 func init*[T](
@@ -272,7 +274,8 @@ proc storeGenesisBlock*[A, B](
     sdag: var SyncDag[A, B],
     root: Eth2Digest
 ) =
-  sdag.roots[root] = SyncDagEntryRef.initGenesis(root)
+  let genesis = SyncDagEntryRef.initGenesis(Eth2Digest(), nil)
+  sdag.roots[root] = SyncDagEntryRef.initGenesis(root, genesis)
 
 proc mgetOrPut*[A, B](
     sdag: var SyncDag[A, B],
