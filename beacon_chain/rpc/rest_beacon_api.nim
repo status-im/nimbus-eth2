@@ -1896,10 +1896,11 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
     elif contentType == jsonMediaType:
       let envelope = node.dag.db.getExecutionPayloadEnvelope(bid.root).valueOr:
         return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
-      RestApiResponse.jsonResponseFinalized(
+      RestApiResponse.jsonResponseFinalizedWVersion(
         envelope.asSigned(),
         Opt.some(node.dag.is_optimistic(bid)),
-        node.dag.isFinalized(bid))
+        node.dag.isFinalized(bid),
+        consensusFork, node.hasRestAllowedOrigin)
     else:
       RestApiResponse.jsonError(Http500, InvalidAcceptError)
 
