@@ -1218,6 +1218,17 @@ proc runTests(keymanager: KeymanagerToTest) {.async.} =
       check:
         resultFromApi == defaultFeeRecipient
 
+    asyncTest "Deleting the unset fee recipient of a managed validator returns 204" & testFlavour:
+      let
+        pubkey = ValidatorPubKey.fromHex(oldPublicKeys[0]).expect("valid key")
+        response = await client.deleteFeeRecipientPlain(
+          pubkey,
+          EmptyBody(),
+          extraHeaders = @[("Authorization", "Bearer " & correctTokenValue)])
+
+      check:
+        response.status == 204
+
     asyncTest "Configuring the fee recipient" & testFlavour:
       let
         pubkey = ValidatorPubKey.fromHex(oldPublicKeys[1]).expect("valid key")
@@ -1425,6 +1436,17 @@ proc runTests(keymanager: KeymanagerToTest) {.async.} =
 
       check:
         resultFromApi == defaultGasLimit
+
+    asyncTest "Deleting the unset gas limit of a managed validator returns 204" & testFlavour:
+      let
+        pubkey = ValidatorPubKey.fromHex(oldPublicKeys[0]).expect("valid key")
+        response = await client.deleteGasLimitPlain(
+          pubkey,
+          EmptyBody(),
+          extraHeaders = @[("Authorization", "Bearer " & correctTokenValue)])
+
+      check:
+        response.status == 204
 
     asyncTest "Configuring the gas limit" & testFlavour:
       let
@@ -1662,6 +1684,17 @@ proc runTests(keymanager: KeymanagerToTest) {.async.} =
       check:
         res.isOk()
         res.get().data.pubkey == pubkey
+
+    asyncTest "Deleting the unset graffiti of a managed validator returns " &
+              "204" & testFlavour:
+      let
+        pubkey = ValidatorPubKey.fromHex(oldPublicKeys[0]).expect("valid key")
+        response = await client.deleteGraffitiPlain(
+          pubkey,
+          extraHeaders = @[("Authorization", "Bearer " & correctTokenValue)])
+
+      check:
+        response.status == 204
 
     asyncTest "Configuring the graffiti" & testFlavour:
       let
