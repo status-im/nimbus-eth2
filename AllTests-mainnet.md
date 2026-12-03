@@ -1262,6 +1262,7 @@ AllTests-mainnet
 ```diff
 + addValidatorChangeMessage/getAttesterSlashingMessage (Electra)                             OK
 + addValidatorChangeMessage/getBlsToExecutionChange                                          OK
++ addValidatorChangeMessage/getBlsToExecutionChange - dropped message stays seen             OK
 + addValidatorChangeMessage/getProposerSlashingMessage                                       OK
 + addValidatorChangeMessage/getVoluntaryExitMessage                                          OK
 + pre-pre-fork voluntary exit                                                                OK
