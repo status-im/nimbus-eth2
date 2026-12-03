@@ -7,7 +7,7 @@
 
 {.push raises: [], gcsafe.}
 
-import std/macros,
+import std/[macros, sets],
        results, stew/byteutils, presto/route,
        ../spec/[forks],
        ../spec/eth2_apis/[rest_types, eth2_rest_serialization, rest_common],
@@ -253,10 +253,10 @@ func selectBlobs*(
   doAssert blobs.len == blobHashes.len
   var
     res: Blobs
-    seen: seq[VersionedHash]
+    pending = versionedHashes.toHashSet()
   for i, blobHash in blobHashes:
-    if blobHash in versionedHashes and blobHash notin seen:
-      seen.add blobHash
+    # Removing a hash once it matches skips later blobs with the same hash
+    if not pending.missingOrExcl(blobHash):
       discard res.add blobs[i]
   res
 
