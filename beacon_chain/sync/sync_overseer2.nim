@@ -1669,7 +1669,6 @@ proc doPeerUpdateMetadata(
     peer.updateScore(PeerScoreNoStatus)
     return false
 
-  peerEntry.setWorking()
   peer.resetColumnMap()
 
   let
