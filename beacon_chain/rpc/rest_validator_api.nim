@@ -424,7 +424,6 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
       epochRef = node.dag.getEpochRef(qhead, qepoch, true).valueOr:
         return RestApiResponse.jsonError(Http400, PrunedStateError, $error)
-      shufflingRef = epochRef.shufflingRef
 
       duties =
         block:
@@ -443,12 +442,11 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
                     slot: slot))
           res
 
+      dependentRoot = node.dag.cfg.ptc_dependent_root(epochRef)
       optimistic = node.getShufflingOptimistic(
-        shufflingRef.attester_dependent_slot,
-        shufflingRef.attester_dependent_root)
+        node.dag.cfg.ptc_dependent_slot(epochRef), dependentRoot)
 
-    RestApiResponse.jsonResponseWRoot(
-      duties, shufflingRef.attester_dependent_root, optimistic)
+    RestApiResponse.jsonResponseWRoot(duties, dependentRoot, optimistic)
 
   router.api2(MethodGet, "/eth/v1/validator/blocks/{slot}") do (
     slot: Slot, randao_reveal: Option[ValidatorSig],

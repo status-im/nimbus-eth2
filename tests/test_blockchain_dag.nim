@@ -2507,3 +2507,77 @@ suite "Gloas block validity":
 
       check:
         dag.head.executionBlockHash == bRef.executionParentHash
+
+suite "PTC dependent root":
+  setup:
+    let
+      rng = HmacDrbgContext.new()
+      cfg = block:
+        var cfg = defaultRuntimeConfig
+        cfg.ALTAIR_FORK_EPOCH = Epoch(0)
+        cfg.BELLATRIX_FORK_EPOCH = Epoch(0)
+        cfg.CAPELLA_FORK_EPOCH = Epoch(0)
+        cfg.DENEB_FORK_EPOCH = Epoch(0)
+        cfg.ELECTRA_FORK_EPOCH = Epoch(0)
+        cfg.FULU_FORK_EPOCH = Epoch(0)
+        cfg.GLOAS_FORK_EPOCH = Epoch(2)
+        cfg
+    var
+      db = cfg.makeTestDB(SLOTS_PER_EPOCH)
+      validatorMonitor = newClone(ValidatorMonitor.init(cfg))
+      dag = init(ChainDAGRef, cfg, db, validatorMonitor, {})
+      taskpool = Taskpool.new()
+      verifier = BatchVerifier.init(rng, taskpool)
+      quarantine = Quarantine.init(dag.cfg)
+      cache: StateCache
+      info = ForkedEpochInfo()
+
+  teardown:
+    taskpool.shutdown()
+
+  test "Gloas fork epoch PTC depends on the last pre-fork block":
+    let
+      state = assignClone(dag.headState)
+      forkEpoch = cfg.GLOAS_FORK_EPOCH
+
+    template addFuluBlockAt(slot: Slot): BlockRef =
+      block:
+        process_slots(
+          cfg, state[], slot - 1, cache, info, {}).expect("advance")
+        let
+          b = addTestBlock(state[], cache, cfg = cfg).fuluData
+          res = dag.addHeadBlock(
+            verifier, b, OnBlockAdded[ConsensusFork.Fulu](nil))
+        check res.isOk()
+        dag.updateHead(res.get(), quarantine, @[])
+        res.get()
+
+    # Last blocks before the attester shuffling and the fork epoch PTC are
+    # decided - distinct, so a mix-up of the two roots is visible
+    let
+      attesterDependent = addFuluBlockAt(forkEpoch.attester_dependent_slot)
+      forkDependent = addFuluBlockAt(forkEpoch.proposer_dependent_slot)
+    check attesterDependent.root != forkDependent.root
+
+    let
+      forkEpochRef = dag.getEpochRef(dag.head, forkEpoch, false).expect(
+        "fork epoch EpochRef")
+      nextEpochRef = dag.getEpochRef(dag.head, forkEpoch + 1, false).expect(
+        "post-fork EpochRef")
+
+    check:
+      # The attester shuffling of the fork epoch is decided one epoch earlier
+      forkEpochRef.shufflingRef.attester_dependent_root ==
+        attesterDependent.root
+
+      # ... but its PTC only at the fork
+      cfg.ptc_dependent_slot(forkEpochRef) ==
+        forkEpoch.proposer_dependent_slot
+      cfg.ptc_dependent_root(forkEpochRef) == forkDependent.root
+
+      # Later epochs use the regular one-epoch lookahead
+      cfg.ptc_dependent_slot(nextEpochRef) ==
+        (forkEpoch + 1).attester_dependent_slot
+      cfg.ptc_dependent_root(nextEpochRef) ==
+        nextEpochRef.shufflingRef.attester_dependent_root
+      cfg.ptc_dependent_root(nextEpochRef) == forkDependent.root
