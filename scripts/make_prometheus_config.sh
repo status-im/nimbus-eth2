@@ -89,7 +89,7 @@ scrape_configs:
 EOF
 for NUM_NODE in $(seq 1 $NUM_NODES); do
 	cat >> "${CONFIG_FILE}" <<EOF
-      - targets: ['127.0.0.1:$(( BASE_METRICS_PORT + NUM_NODE ))']
+      - targets: ['127.0.0.1:$(( BASE_METRICS_PORT + NUM_NODE - 1 ))']
 EOF
 done
 

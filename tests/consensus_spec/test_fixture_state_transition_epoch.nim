@@ -27,8 +27,8 @@ template runSuite(
         suiteDir / "pyspec_tests", yieldFilter = {pcDir}, checkDir = true):
       let unitTestName = testDir.rsplit(DirSep, 1)[1]
       test testName & " - " & unitTestName & preset():
-        let preState {.inject.} = newClone(
-          parseTest(testDir/"pre.ssz_snappy", SSZ, consensusFork.BeaconState))
+        let preState {.inject.} = parseTest(
+          testDir/"pre.ssz_snappy", SSZ, ref consensusFork.BeaconState)
         var cache {.inject, used.}: StateCache
         template state: untyped {.inject, used.} = preState[]
         template cfg: untyped {.inject, used.} = defaultRuntimeConfig
@@ -40,8 +40,8 @@ template runSuite(
           var info {.inject.} = altair.EpochInfo.init(preState[])
 
         if transitionProc.isOk:
-          let postState = newClone(
-            parseTest(testDir/"post.ssz_snappy", SSZ, consensusFork.BeaconState))
+          let postState = parseTest(
+            testDir/"post.ssz_snappy", SSZ, ref consensusFork.BeaconState)
           check: hash_tree_root(preState[]) == hash_tree_root(postState[])
           reportDiff(preState, postState)
         else:
