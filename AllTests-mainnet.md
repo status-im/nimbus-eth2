@@ -1129,6 +1129,7 @@ AllTests-mainnet
 + Don't prune the very last attestation(s) even by mistake                                   OK
 + Don't prune the very last block even by mistake                                            OK
 + Empty database [Preset: mainnet]                                                           OK
++ Import keeps protection when a source epoch exceeds a target epoch                         OK
 + Pruning attestations works                                                                 OK
 + Pruning blocks works                                                                       OK
 + SP for block proposal - backtracking append                                                OK
