@@ -9,7 +9,7 @@
 
 ## Measurement events (`--telemetry-events`), exported as OTLP log records.
 ##
-## The events follow the `eth.telemetry/0.4` contract of
+## The events follow the `eth.telemetry/0.5` contract of
 ## https://github.com/ethDreamer/pq-measurement-spec: the `pq` family about
 ## aggregates, proofs and duties of the PQ fork, and the `cl` family about
 ## beacon blocks and execution payload envelopes. This module is what the
@@ -38,12 +38,12 @@ export telemetry_values, results
 logScope: topics = "telemetry"
 
 const
-  TelemetrySchemaVersion* = "eth.telemetry/0.4"
+  TelemetrySchemaVersion* = "eth.telemetry/0.5"
   TelemetryScopeName* = "nimbus-eth2.telemetry"
-  TelemetryScopeVersion* = "0.9.0"
+  TelemetryScopeVersion* = "0.10.0"
     ## The registry of the event contract that the records follow
   TelemetryInstrumentationRevision* =
-    "nimbus-eth2 telemetry 1, registry " & TelemetryScopeVersion
+    "nimbus-eth2 telemetry 2, registry " & TelemetryScopeVersion
 
   MaxQueuedRecords* = 16384
     ## Records waiting to be exported; a record that finds as many is dropped
@@ -71,13 +71,13 @@ type
     PqContext = "pq.context"
     PqAggregateReceived = "pq.aggregate_received"
     PqAggregateProcessed = "pq.aggregate_processed"
-    PqAggregatePublished = "pq.aggregate_published"
+    PqAggregatePublication = "pq.aggregate_publication"
     PqOperationAdmitted = "pq.operation_admitted"
     PqOperationCompleted = "pq.operation_completed"
     PqDutyScheduled = "pq.duty_scheduled"
     PqDutyCompleted = "pq.duty_completed"
     ClContext = "eth.cl.context"
-    ClObjectPublished = "eth.cl.object_published"
+    ClObjectPublication = "eth.cl.object_publication"
     ClObjectReceived = "eth.cl.object_received"
     ClObjectProcessed = "eth.cl.object_processed"
     ClObjectStage = "eth.cl.object_stage"
@@ -230,6 +230,31 @@ func pointOr*(tel: Telemetry, time: TelTime, reason: string): TelValue =
 func reference*(tel: Telemetry, id: string): TelValue =
   ## A reference to something of this process.
   tmap(("process_id", tv(tel.processId)), ("id", tv(id)))
+
+func closure*(tel: Telemetry, time: TelTime, cause = "resolved"): TelValue =
+  ## The closure of a summary: when its record was made, and whether what it
+  ## tells of was `resolved` by then.
+  tmap(("at", tel.point(time)), ("cause", tv(cause)))
+
+func publicationResult*(
+    tel: Telemetry, invoked, returned: TelTime, recipients: int): TelValue =
+  ## What became of a publication: the answer of the gossip library, which is
+  ## the number of peers that it sent the message to. It answers zero when no
+  ## peer takes the topic and also when it drops the message, and does not
+  ## say which.
+  if not invoked.isSet:
+    # Given up before the gossip library was called
+    tmap(
+      ("stage", tv("local")), ("outcome", tv("failed")),
+      ("at", missing("not_exposed")), ("reason", tv("other")))
+  elif not returned.isSet:
+    tmap(("outcome", tv("unknown")))
+  else:
+    tmap(
+      ("stage", tv("network")), ("outcome", tv("accepted")),
+      ("at", tel.point(returned)),
+      ("reason", tv(
+        if recipients > 0: "none" else: "accepted_zero_recipients")))
 
 proc newId*(tel: Telemetry, prefix: string): string =
   ## An identifier that this process does not use twice.
@@ -461,38 +486,44 @@ proc loadTelemetryConfig*(
 # Records
 
 func errorType*(event: TelEvent, data: TelValue): Opt[string] =
-  ## `error.type` of a record: the reason, or else the outcome, of the
-  ## outcomes that are failures; none for the others.
-  func text(key: string): string =
-    let value = data.get(key)
-    if value.kind == TelValueKind.String: value.str else: ""
-  let
-    reason = text("reason")
-    (outcome, failures) =
-      case event
-      of TelEvent.PqAggregateProcessed:
-        (text("validation_outcome"),
-         @["rejected", "error", "dropped", "expired", "cancelled"])
-      of TelEvent.PqAggregatePublished: (text("outcome"), @["failed"])
-      of TelEvent.PqOperationCompleted:
-        (text("outcome"), @["failed", "expired", "cancelled", "discarded_late"])
-      of TelEvent.PqDutyCompleted:
-        (text("outcome"), @["failed", "unavailable", "missed_deadline"])
-      of TelEvent.ClObjectPublished:
-        (text("outcome"), @["failed", "not_observed"])
-      of TelEvent.ClObjectProcessed:
-        (text("outcome"),
-         @["rejected", "decode_error", "error", "dropped", "expired",
-           "cancelled"])
-      of TelEvent.ClObjectStage:
-        (text("outcome"), @["invalid", "error", "cancelled"])
-      else: ("", newSeq[string]())
-  if event == TelEvent.PqAggregateProcessed and text("pool_outcome") == "error":
-    return Opt.some(if reason.len > 0 and reason != "none": reason
-                    else: "pool_error")
-  if outcome notin failures:
-    return Opt.none(string)
-  Opt.some(if reason.len > 0 and reason != "none": reason else: outcome)
+  ## `error.type` of a record: the reason, or else the outcome, of the first
+  ## of its outcomes that is a failure; none when there is no such outcome.
+  func text(value: TelValue, key: string): string =
+    if value.kind != TelValueKind.Map:
+      return ""
+    let field = value.get(key)
+    if field.kind == TelValueKind.String: field.str else: ""
+  func failure(
+      value: TelValue, outcomeKey: string, failures: openArray[string],
+      reasonKey = "reason"): Opt[string] =
+    let
+      outcome = value.text(outcomeKey)
+      reason = value.text(reasonKey)
+    if outcome notin failures:
+      Opt.none(string)
+    elif reason.len > 0 and reason != "none":
+      Opt.some reason
+    else:
+      Opt.some outcome
+  const processingFailures = ["rejected", "error", "dropped", "decode_error"]
+  case event
+  of TelEvent.PqAggregateProcessed:
+    data.failure("pool_outcome", ["error"], "pool_reason") or
+      data.failure("outcome", processingFailures) or
+      data.get("admission").failure("outcome", ["rejected"])
+  of TelEvent.ClObjectProcessed:
+    data.failure("outcome", processingFailures) or
+      data.get("admission").failure("outcome", ["rejected"])
+  of TelEvent.PqAggregatePublication, TelEvent.ClObjectPublication:
+    data.get("result").failure("outcome", ["failed"])
+  of TelEvent.PqOperationCompleted:
+    data.failure("outcome", ["failed", "expired"])
+  of TelEvent.PqDutyCompleted:
+    data.failure("outcome", ["failed", "unavailable", "missed_deadline"])
+  of TelEvent.ClObjectStage:
+    data.failure("outcome", ["invalid", "error"])
+  else:
+    Opt.none(string)
 
 func payloadPrefix(event: TelEvent): string =
   if event.family == TelFamily.Cl: "eth.cl." else: "pq."

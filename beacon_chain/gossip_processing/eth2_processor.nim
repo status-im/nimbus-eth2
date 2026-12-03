@@ -1136,14 +1136,14 @@ proc processPqSignedAggregateAndProof*(
     if error[0] == ValidationResult.Reject:
       attempt.finish(
         aggregate, proofBytes, "rejected", "validation", "invalid",
-        "not_inserted")
+        "not_applicable")
     else:
       attempt.finish(
         aggregate, proofBytes, "ignored", "validation",
         (if attempt.committee == PqCommitteeNote.MissingState: "missing_state"
          elif "already" in $error[1]: "duplicate"
          else: "other"),
-        "not_inserted")
+        "not_applicable")
     return err(error)
   attempt.validationFinished()
 
@@ -1153,8 +1153,9 @@ proc processPqSignedAggregateAndProof*(
     inserted = self.pqAttestationPool[].addAggregate(
       aggregate, signedAggregateAndProof.message.proof.asSeq,
       (if aggregateOrigin.gossipId.len > 0: aggregateOrigin else: origin))
+  # The pool keeps the aggregate with the most attesters of its committee
   attempt.finish(
-    aggregate, proofBytes, "accepted", "pool", "none",
+    aggregate, proofBytes, "accepted", "validation", "none",
     if inserted: "inserted" else: "not_inserted")
   self.attestationPool[].addForkChoiceVotes(
     aggregate.data.slot, v.attesting_indices, aggregate.data.beacon_block_root,
