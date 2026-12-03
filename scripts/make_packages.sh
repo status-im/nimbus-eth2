@@ -1,6 +1,6 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
-# Copyright (c) 2020-2021 Status Research & Development GmbH. Licensed under
+# Copyright (c) 2020-2026 Status Research & Development GmbH. Licensed under
 # either of:
 # - Apache License, version 2.0
 # - MIT license
@@ -109,7 +109,7 @@ PKG_PATH_RPM="${SCRIPT_DIR}/../dist/${PKG_NAME}_${PKG_VERSION}_${PKG_ARCH_RPM}.r
 
 [ -d $PKG_SRC_DIR ] || { echo Unsupported binary "${BINARY}"; exit 1; }
 
-FPM_VERSION=1.14.2
+FPM_VERSION=1.18.0
 if [[ "$(fpm -v)" != "$FPM_VERSION" ]] ; then
   if [[ "$INSTALL_FPM" == "1" ]] ; then
     gem install fpm -v $FPM_VERSION
@@ -147,8 +147,7 @@ fpm -s dir -t deb -n "${PKG_NAME}" \
   --license "Apache 2.0 + MIT" \
   --maintainer "The Nimbus Team" \
   --description "$(cat ${PKG_SRC_DIR}/description)" \
-  --url "https://nimbus.team/" \
-  2>/dev/null
+  --url "https://nimbus.team/"
 
 fpm -s dir -t rpm -n "${PKG_NAME}" \
   -v "${PKG_VERSION}" \
@@ -162,7 +161,6 @@ fpm -s dir -t rpm -n "${PKG_NAME}" \
   --license "Apache 2.0 + MIT" \
   --maintainer "The Nimbus Team" \
   --description "$(cat ${PKG_SRC_DIR}/description)" \
-  --url "https://nimbus.team/" \
-  2>/dev/null
+  --url "https://nimbus.team/"
 
 ls -l "${PKG_PATH_DEB}" "${PKG_PATH_RPM}"

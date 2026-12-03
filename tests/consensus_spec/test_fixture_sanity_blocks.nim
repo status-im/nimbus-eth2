@@ -18,7 +18,7 @@ from std/sequtils import countIt
 from ../../beacon_chain/spec/presets import
   const_preset, defaultRuntimeConfig, readRuntimeConfig
 from ./fixtures_utils import
-  SSZ, SszTestsDir, hash_tree_root, loadBlock, parseTest,
+  SSZ, SszTestsDir, hash_tree_root, loadBlock, loadForkedState, parseTest,
   readSszBytes, toSszType
 
 proc runTest(
@@ -37,10 +37,8 @@ proc runTest(
           readRuntimeConfig(testPath/"config.yaml")[0]
         else:
           defaultRuntimeConfig
-      preState = newClone(parseTest(testPath/"pre.ssz_snappy",
-        SSZ, consensusFork.BeaconState))
     var
-      fhPreState = ForkedHashedBeaconState.new(preState[])
+      fhPreState = loadForkedState(testPath/"pre.ssz_snappy", consensusFork)
       cache = StateCache()
       info = ForkedEpochInfo()
 
@@ -66,8 +64,8 @@ proc runTest(
           "We didn't expect these invalid blocks to be processed"
 
     if hasPostState:
-      let postState = newClone(parseTest(testPath/"post.ssz_snappy",
-        SSZ, consensusFork.BeaconState))
+      let postState = parseTest(testPath/"post.ssz_snappy",
+        SSZ, ref consensusFork.BeaconState)
       when false:
         reportDiff(hashedPreState.phase0Data.data, postState)
       doAssert fhPreState[].root == postState[].hash_tree_root()

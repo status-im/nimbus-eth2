@@ -33,10 +33,10 @@ proc runTest(
       skip()
     else:
       let
-        preState = newClone(
-          parseTest(testDir/"pre.ssz_snappy", SSZ, BeaconStateAnte))
-        postState = newClone(
-          parseTest(testDir/"post.ssz_snappy", SSZ, BeaconStatePost))
+        preState =
+          parseTest(testDir/"pre.ssz_snappy", SSZ, ref BeaconStateAnte)
+        postState =
+          parseTest(testDir/"post.ssz_snappy", SSZ, ref BeaconStatePost)
 
       var
         cfg = defaultRuntimeConfig
