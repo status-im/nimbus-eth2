@@ -593,7 +593,7 @@ proc initFullNode(
     payloadAttestationPool = newClone(PayloadAttestationPool.init(dag))
     inclusionListPool = newClone(InclusionListPool.init(dag.cfg))
     validatorCustody = ValidatorCustodyRef.init(
-      node.config, node.network, dag, node.attachedValidatorBalanceTotal)
+      node.config, node.network, dag)
 
   let
     fuluColumnQuarantine = newClone(FuluColumnQuarantine.init(
@@ -1761,7 +1761,7 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
 
   # TODO (cheatfate): This does not include VC provided validators balances.
   node.validatorCustody.updateValidatorCustody(
-    slot, node.attachedValidatorBalanceTotal)
+    slot, toSeq(node.attachedValidators[].indices))
 
   # Update nfd field for BPOs
   node.network.updateNextForkDigest(
