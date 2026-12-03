@@ -151,6 +151,13 @@ template `<`*(a, b: PubKey0x): bool =
 # Serialization
 # --------------------------------------------
 
+func parse0xHex(hex: string, N: static int): array[N, byte] {.
+    raises: [ValueError].} =
+  ## `0x` followed by exactly `N` hex bytes, as Ethereum specs use for hex
+  if not hex.startsWith("0x"):
+    raise newException(ValueError, "0x prefix expected")
+  hexToByteArrayStrict(hex, N)
+
 proc writeValue*(
     writer: var JsonWriter, value: PubKey0x) {.inline, raises: [IOError].} =
   writer.writeValue(value.PubKeyBytes.to0xHex())
@@ -158,7 +165,7 @@ proc writeValue*(
 proc readValue*(reader: var JsonReader, value: var PubKey0x)
                {.raises: [SerializationError, IOError].} =
   try:
-    value = PubKey0x hexToByteArray(reader.readValue(string), RawPubKeySize)
+    value = PubKey0x parse0xHex(reader.readValue(string), RawPubKeySize)
   except ValueError:
     raiseUnexpectedValue(reader, "Hex string expected")
 
@@ -169,7 +176,8 @@ proc writeValue*(
 proc readValue*(r: var JsonReader, a: var Eth2Digest0x)
                {.raises: [SerializationError, IOError].} =
   try:
-    a = Eth2Digest0x fromHex(Eth2Digest, r.readValue(string))
+    a = Eth2Digest0x Eth2Digest(
+      data: parse0xHex(r.readValue(string), sizeof(Eth2Digest)))
   except ValueError:
     raiseUnexpectedValue(r, "Hex string expected")
 
