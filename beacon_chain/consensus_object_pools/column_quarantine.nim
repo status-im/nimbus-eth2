@@ -534,16 +534,22 @@ func hasVerifiedSidecar*(
 
 func hasVerifiedSidecar*(
     quarantine: FuluColumnQuarantine,
-    blockRoot: Eth2Digest,
     slot: Slot,
     proposer_index: uint64,
     index: ColumnIndex
 ): bool =
   ## Function returns ``true`` if quarantine has column corresponding to
   ## specific ``index``, ``slot`` and ``proposer_index``, and its KZG proofs
-  ## have been verified.
-  quarantine.hasSidecar(blockRoot, slot, proposer_index, index) and
-    quarantine.hasVerifiedSidecar(blockRoot, index)
+  ## have been verified. The column may belong to any block root.
+  let idx = quarantine.getIndex(index)
+  if idx == -1:
+    return false
+  for node in quarantine.roots.values():
+    template sidecar: untyped = node[].value.sidecars[idx]
+    if not(sidecar.isEmpty()) and sidecar.verified and
+        (sidecar.slot == slot) and (sidecar.proposer_index == proposer_index):
+      return true
+  false
 
 func hasSidecars*(
     quarantine: SomeColumnQuarantine,

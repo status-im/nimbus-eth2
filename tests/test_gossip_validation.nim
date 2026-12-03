@@ -617,4 +617,66 @@ suite "Gossip validation - Fulu":
         batchCrypto, quarantine, colQuarantine, sidecar, wallTime,
         subnetId)).error()[0] == ValidationResult.Ignore
 
+  test "validateDataColumnSidecar - another block of the same proposer and slot":
+    let batchCrypto = BatchCrypto.new(
+      rng, cfg.timeParams, eager = proc(): bool = false,
+      genesis_validators_root = dag.genesis_validators_root, taskpool).expect(
+        "working batcher")
+
+    var blob: array[kzg_abi.BYTES_PER_BLOB, byte]
+    for i in 0 ..< kzg_abi.BYTES_PER_BLOB:
+      # Keep each field element below the BLS modulus
+      blob[i] =
+        if i mod kzg_abi.BYTES_PER_FIELD_ELEMENT == 0: 114'u8 else: byte(i mod 256)
+    let
+      kzgBlob = kzg.KzgBlob(bytes: blob)
+      commitment = kzg.blobToKzgCommitment(kzgBlob).expect("commitment")
+      proofs = kzg.computeCellsAndKzgProofs(kzgBlob).expect("cells").proofs.mapIt(
+        kzg.KzgProof(it))
+      state = assignClone(dag.headState)
+    # Blocks after this slot carry an execution payload, with blobs
+    check cfg.process_slots(
+      state[], cfg.lastPremergeSlotInTestCfg + 1, cache, info, {}).isOk()
+
+    # Two blocks of one proposer for one slot, with the same blob
+    template engineBlock(graffitiText: string): untyped =
+      block:
+        let blockState = assignClone(state[])
+        withState(blockState[]):
+          when consensusFork == ConsensusFork.Fulu:
+            addTestEngineBlock(
+              cfg, ConsensusFork.Fulu, forkyState, cache,
+              graffiti = graffitiText.graffiti,
+              blobs_bundle = testblockutil.BlobsBundle(
+                commitments: @[commitment], proofs: proofs,
+                blobs: @[kzgBlob.bytes]))
+          else:
+            raiseAssert "Fulu genesis expected"
+    let
+      blockA = engineBlock("a")
+      blockB = engineBlock("b")
+      sidecarA = assemble_data_column_sidecars(
+        blockA.blck, @[kzgBlob], proofs, supernodeMap)[0]
+      sidecarB = assemble_data_column_sidecars(
+        blockB.blck, @[kzgBlob], proofs, supernodeMap)[0]
+      wallTime = blockA.blck.message.slot.start_beacon_time(cfg.timeParams)
+      subnetId = compute_subnet_for_data_column_sidecar(sidecarA[].index)
+      colQuarantine = newClone(FuluColumnQuarantine.init(
+        dag.cfg, toSeq(ColumnIndex(0) ..< ColumnIndex(NUMBER_OF_COLUMNS)),
+        dag.db.getQuarantineDB(), 10, nil))
+    check:
+      blockA.blck.root != blockB.blck.root
+      blockA.blck.message.slot == blockB.blck.message.slot
+      blockA.blck.message.proposer_index == blockB.blck.message.proposer_index
+      (waitFor dag.validateDataColumnSidecar(
+        batchCrypto, quarantine, colQuarantine, sidecarA, wallTime,
+        subnetId)).isOk()
+
+    colQuarantine[].put(blockA.blck.root, sidecarA, verified = true)
+    check:
+      # Valid on its own, but not the first for (slot, proposer_index, index)
+      (waitFor dag.validateDataColumnSidecar(
+        batchCrypto, quarantine, colQuarantine, sidecarB, wallTime,
+        subnetId)).error()[0] == ValidationResult.Ignore
+
 doAssert kzg.freeTrustedSetup().isOk
