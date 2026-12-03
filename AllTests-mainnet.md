@@ -1150,6 +1150,7 @@ AllTests-mainnet
 ## Spec datatypes
 ```diff
 + Graffiti bytes                                                                             OK
++ Variable-length 0x hex                                                                     OK
 ```
 ## Spec helpers
 ```diff

@@ -877,7 +877,7 @@ type
           name: "seq-number" .}: uint
 
         fields* {.
-          desc: "Additional record key pairs, provide as <string>:<bytes in hex>"
+          desc: "Additional record key pairs, provide as <string>:<bytes in 0x-prefixed hex>"
           name: "field" .}: seq[(string)]
 
       of RecordCmd.print:
