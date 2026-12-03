@@ -3292,7 +3292,7 @@ proc startPeer(
         break
 
       if overseer.finalizedDistance().get() < RootSyncEpochsActivationCount:
-         if not(await overseer.doRootSyncStep(peer, peerEntry)):
+        if not(await overseer.doRootSyncStep(peer, peerEntry)):
           break
         if not(overseer.pool.checkPeerScore(peer)):
           break
