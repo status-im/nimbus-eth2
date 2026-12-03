@@ -781,7 +781,7 @@ proc processSyncCommitteeMessage*(
 ): Future[Result[void, ValidationError]] {.async: (raises: [CancelledError]).} =
   let
     wallTime = self.getCurrentBeaconTime()
-    wallSlot = wallTime.slotOrZero(self.dag.timeParams)
+    (afterGenesis, wallSlot) = wallTime.toSlot(self.dag.timeParams)
     consensusFork =
       self.dag.cfg.consensusForkAtEpoch(syncCommitteeMsg.slot.epoch)
 
@@ -789,6 +789,10 @@ proc processSyncCommitteeMessage*(
     syncCommitteeMsg = shortLog(syncCommitteeMsg)
     subcommitteeIdx
     wallSlot
+
+  if not afterGenesis:
+    notice "Sync committee message before genesis"
+    return errIgnore("Sync committee message before genesis")
 
   # Potential under/overflows are fine; would just create odd metrics and logs
   let delay = wallTime -
@@ -830,13 +834,17 @@ proc processSignedContributionAndProof*(
 ): Future[Result[void, ValidationError]] {.async: (raises: [CancelledError]).} =
   let
     wallTime = self.getCurrentBeaconTime()
-    wallSlot = wallTime.slotOrZero(self.dag.timeParams)
+    (afterGenesis, wallSlot) = wallTime.toSlot(self.dag.timeParams)
 
   logScope:
     signature = shortLog(contributionAndProof.signature)
     aggregator_index = contributionAndProof.message.aggregator_index
     selection_proof = contributionAndProof.message.selection_proof
     wallSlot
+
+  if not afterGenesis:
+    notice "Contribution before genesis"
+    return errIgnore("Contribution before genesis")
 
   # Potential under/overflows are fine; would just create odd metrics and logs
   let
@@ -963,7 +971,7 @@ proc processPayloadAttestationMessage*(
   # Record the PTC vote in fork choice.
   self.attestationPool[].forkChoice.on_payload_attestation_message(
       self.dag, payload_attestation_message.validator_index,
-      payload_attestation_message.data).isOkOr:
+      payload_attestation_message.data, wallTime).isOkOr:
     debug "on_payload_attestation_message failed", error
 
   beacon_payload_attestations_received.inc()

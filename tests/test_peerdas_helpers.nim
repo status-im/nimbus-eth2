@@ -180,9 +180,9 @@ suite "EIP-7594 Unit Tests":
       doAssert verify_data_column_sidecar_kzg_proofs(
         sidecars[0 ..< sidecars.len div 2]).isOk
 
-      # Empty batch is trivially ok.
+      # Empty batch is error.
       doAssert verify_data_column_sidecar_kzg_proofs(
-        newSeq[fulu.DataColumnSidecar](0)).isOk
+        newSeq[fulu.DataColumnSidecar](0)).isErr
 
       # Corrupting a proof anywhere in the batch must fail the whole batch.
       block:
@@ -219,9 +219,9 @@ suite "EIP-7594 Unit Tests":
       doAssert verify_data_column_sidecar_kzg_proofs(
         sidecars[0 ..< sidecars.len div 2], commitments).isOk
 
-      # Empty batch is trivially ok.
+      # Empty batch is error.
       doAssert verify_data_column_sidecar_kzg_proofs(
-        newSeq[gloas.DataColumnSidecar](0), commitments).isOk
+        newSeq[gloas.DataColumnSidecar](0), commitments).isErr
 
       # Corrupting a proof anywhere in the batch must fail the whole batch.
       block:

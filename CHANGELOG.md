@@ -1,3 +1,39 @@
+2026-11-30 v26.11.2
+===================
+
+The Nimbus consensus client `v26.11` release is `high-urgency` for Hoodi due to scheduling its Glamsterdam fork activation, `medium-urgency` for other networks, and otherwise fills in remaining Glamsterdam beacon REST API endpoint implementations.
+
+### Improvements
+
+- Schedule Hoodi Glamsterdam activation:
+  https://github.com/status-im/nimbus-eth2/pull/9487
+
+- Implement submitBuilderPreferences beacon REST API endpoint:
+  https://github.com/status-im/nimbus-eth2/pull/9292
+
+- Implement getNodeVersionV2 beacon REST API endpoint:
+  https://github.com/status-im/nimbus-eth2/pull/9383
+
+- Implement getDebugForkChoiceV2 beacon REST API endpoint:
+  https://github.com/status-im/nimbus-eth2/pull/9331
+
+- Improve trusted node sync timeout handling:
+  https://github.com/status-im/nimbus-eth2/pull/9434
+
+- Cache light client block data on import:
+  https://github.com/status-im/nimbus-eth2/pull/9479
+
+### Fixes
+
+- Fix file descriptor leak in era file handling:
+  https://github.com/status-im/nimbus-eth2/pull/9431
+
+- Avoid incorrectly penalizing peers for empty responses regarding unknown roots:
+  https://github.com/status-im/nimbus-eth2/pull/9427
+
+- Use wall clock for PTC vote current slot check:
+  https://github.com/status-im/nimbus-eth2/pull/9455
+
 2026-10-23 v26.10.2
 ====================
 

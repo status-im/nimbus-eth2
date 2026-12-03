@@ -207,9 +207,13 @@ AllTests-mainnet
 + Buffer advance test [forward]                                                              OK
 + Buffer invalidate test [backward]                                                          OK
 + Buffer invalidate test [forward]                                                           OK
++ Overlapping backward rewind preserves newer blocks                                         OK
++ Range overlap includes skipped slots [forward and backward]                                OK
++ Range overlap test [forward and backward]                                                  OK
 + Range peek real test cases [forward]                                                       OK
 + Range peek test [backward]                                                                 OK
 + Range peek test [forward]                                                                  OK
++ Single block range overlap test [forward and backward]                                     OK
 ```
 ## Builder config management [Beacon Node] [Preset: mainnet]
 ```diff
@@ -449,9 +453,9 @@ AllTests-mainnet
 ## Execution Payload Bid Pool
 ```diff
 + Add and retrieve highest bid                                                               OK
-+ Duplicate detection - same builder same slot                                               OK
 + Empty pool returns none                                                                    OK
 + Highest bid selection - different builders                                                 OK
++ Increment seen count - same builder same slot                                              OK
 + Multiple bids for different beacon parent roots same slot                                  OK
 + Multiple bids for different execution parent hashes same slot                              OK
 + Pruning removes old bids                                                                   OK
