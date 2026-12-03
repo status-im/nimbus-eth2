@@ -977,6 +977,57 @@ proc runTests(keymanager: KeymanagerToTest) {.async.} =
         responseJson["data"][0]["status"].getStr() == "not_found"
         responseJson["data"][0]["message"].getStr() == ""
 
+    asyncTest "No slashing protection data for a key that failed to be " &
+              "deleted" & testFlavour:
+      when defined(posix):
+        let
+          privateKey = ValidatorPrivKey.fromHex(newPrivateKeys[0]).tryGet()
+          pubkey = privateKey.toPubKey().toPubKey()
+          store = createKeystore(kdfPbkdf2, rng[], privateKey,
+            KeystorePass.init password, salt = salt, iv = iv,
+            description = "Test keystore",
+            path = validateKeyPath("m/12381/60/0/0").expect("Valid Keypath"))
+          importResponse = await client.importKeystoresPlain(
+            KeystoresAndSlashingProtection(
+              keystores: @[store], passwords: @[password]),
+            extraHeaders = @[("Authorization", "Bearer " & correctTokenValue)])
+          keystoreDir = keymanager.validatorsDir / ("0x" & pubkey.toHex())
+
+        check:
+          importResponse.status == 200
+          keymanager.validatorPool[].slashingProtection.registerBlock(
+            ValidatorIndex(0), pubkey, Slot(1), Eth2Digest()).isOk()
+
+        # A read-only keystore directory makes the removal of the key fail.
+        setFilePermissions(keystoreDir, {fpUserRead, fpUserExec})
+        let
+          response1 = await client.deleteKeysPlain(
+            DeleteKeystoresBody(pubkeys: @[pubkey]),
+            extraHeaders = @[("Authorization", "Bearer " & correctTokenValue)])
+          responseJson1 = Json.decode(response1.data, JsonNode)
+          spdir1 = Json.decode(
+            responseJson1["slashing_protection"].getStr(), JsonNode)
+        setFilePermissions(keystoreDir, {fpUserRead, fpUserWrite, fpUserExec})
+
+        check:
+          response1.status == 200
+          responseJson1["data"][0]["status"].getStr() == "error"
+          spdir1["data"].len == 0
+
+        let
+          response2 = await client.deleteKeysPlain(
+            DeleteKeystoresBody(pubkeys: @[pubkey]),
+            extraHeaders = @[("Authorization", "Bearer " & correctTokenValue)])
+          responseJson2 = Json.decode(response2.data, JsonNode)
+          spdir2 = Json.decode(
+            responseJson2["slashing_protection"].getStr(), JsonNode)
+
+        check:
+          response2.status == 200
+          responseJson2["data"][0]["status"].getStr() == "deleted"
+          spdir2["data"].len == 1
+          spdir2["data"][0]["pubkey"].getStr() == "0x" & pubkey.toHex()
+
     asyncTest "Missing Authorization header" & testFlavour:
       let
         response = await client.deleteKeysPlain(deleteKeysBody)

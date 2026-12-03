@@ -281,10 +281,13 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
     for validator in nodeSPDIR.data:
       keysAndDeleteStatus.withValue(validator.pubkey.PubKeyBytes,
                                     foundKeystore) do:
-        responseSPDIR.data.add(validator)
+        # Slashing protection data must only be returned for keys with status
+        # `deleted` or `not_active`, never for a key that could not be removed.
+        if foundKeystore.status != $KeystoreStatus.error:
+          responseSPDIR.data.add(validator)
 
-        if foundKeystore.status == $KeystoreStatus.notFound:
-          foundKeystore.status = $KeystoreStatus.notActive
+          if foundKeystore.status == $KeystoreStatus.notFound:
+            foundKeystore.status = $KeystoreStatus.notActive
 
     for index, key in keys:
       response.data.add(
