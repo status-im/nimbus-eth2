@@ -664,6 +664,7 @@ AllTests-mainnet
 ```
 ## KeyStorage testing suite
 ```diff
++ Key path validation                                                                        OK
 + Load Prysm keystore                                                                        OK
 + Pbkdf2 errors                                                                              OK
 + [PBKDF2] Keystore decryption                                                               OK
@@ -1016,6 +1017,7 @@ AllTests-mainnet
 + RestErrorMessage writer tests                                                              OK
 + VCRuntimeConfig getSpec BLOB_SCHEDULE and GAS_LIMIT_SCHEDULE arrays                        OK
 + Validator pubkey hack                                                                      OK
++ decodeString hex prefix                                                                    OK
 + remote signing example AGGREGATE_AND_PROOF (DEPRECATED)                                    OK
 + remote signing example AGGREGATE_AND_PROOF_V2 (ELECTRA)                                    OK
 + remote signing example AGGREGATION_SLOT                                                    OK
@@ -1084,6 +1086,7 @@ AllTests-mainnet
 ```
 ## Slashing Interchange tests  [Preset: mainnet]
 ```diff
++ Hex must be 0x-prefixed, with exact length                                                 OK
 + Slashing test: duplicate_pubkey_not_slashable.json                                         OK
 + Slashing test: duplicate_pubkey_slashable_attestation.json                                 OK
 + Slashing test: duplicate_pubkey_slashable_block.json                                       OK
