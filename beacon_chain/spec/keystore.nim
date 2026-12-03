@@ -390,10 +390,15 @@ func init*(T: type KeystorePass, input: string): T =
     if not isControlRune(rune):
       result.str.add rune
 
-func getSeed*(mnemonic: Mnemonic, password: KeystorePass): KeySeed =
+func getSeed*(mnemonic: Mnemonic, passphrase: string): KeySeed =
   # https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki#from-mnemonic-to-seed
-  let salt = toNFKD("mnemonic" & password.str)
+  # The passphrase is only NFKD-normalized - unlike a keystore password
+  # (`KeystorePass.init`), control codes are kept
+  let salt = toNFKD("mnemonic" & passphrase)
   KeySeed sha512.pbkdf2(mnemonic.string, salt, 2048, 64)
+
+func getSeed*(mnemonic: Mnemonic, password: KeystorePass): KeySeed =
+  getSeed(mnemonic, password.str)
 
 template add(m: var Mnemonic, s: cstring) =
   m.string.add s
