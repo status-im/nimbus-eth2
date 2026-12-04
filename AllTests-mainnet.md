@@ -1239,6 +1239,8 @@ AllTests-mainnet
 + getUniqueVotes() test vectors                                                              OK
 + normalizeUri() test vectors                                                                OK
 + parseRoles() test                                                                          OK
++ pollForAttesterDuties() requests all validator index chunks                                OK
++ pollForAttesterDuties() restarts when dependent_root changes                               OK
 ```
 ## Validator change pool testing suite
 ```diff
