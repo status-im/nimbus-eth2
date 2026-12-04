@@ -1183,8 +1183,8 @@ proc proposeBlockPq(
         duty, "empty", "no_inputs", build.selection, parentRoot, TelTime())
     elif published.accepted:
       recordPqProposalDutyCompleted(
-        duty, "published", "none", build.selection, parentRoot,
-        published.invoked)
+        duty, "published", publishedReason(published.recipients),
+        build.selection, parentRoot, published.invoked)
     else:
       failed(build.selection, parentRoot)
 
@@ -1943,7 +1943,8 @@ proc signAndSendPqAggregate(
   if not publication.isNil:
     if publication.accepted:
       completed(
-        "published", "none", publication.publication, publication.requested)
+        "published", publishedReason(publication.recipients),
+        publication.publication, publication.invoked)
     elif publication.publication.len > 0:
       completed("failed", "other", publication = publication.publication)
     else:
