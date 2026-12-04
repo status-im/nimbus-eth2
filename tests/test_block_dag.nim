@@ -770,6 +770,44 @@ suite "get_ancestor_support_by_slot":
       res[current_slot - 3.Epoch.start_slot].total_support == 10.Gwei
       res[^1].total_support == 10.Gwei
 
+  test "Gap in chain, parent support by payload status":
+    let
+      current_slot = 3.Epoch.start_slot + 5
+      parent_slot = 3.Epoch.start_slot
+      child_slot = parent_slot + 3
+      chain = makeChain(
+        toSeq(0.Slot .. parent_slot) & toSeq(child_slot .. current_slot))
+      parent_root = chain[distinctBase(parent_slot)].bid.root
+      backend = makeBackend(@[
+        # FULL node of the parent
+        VoteTracker(
+          next_root: parent_root, slot: parent_slot + 1,
+          next_payload_present: true),
+        # EMPTY node of the parent
+        VoteTracker(next_root: parent_root, slot: parent_slot + 2),
+        # Pending node of the parent
+        VoteTracker(
+          next_root: parent_root, slot: parent_slot, next_pending: true)])
+      balance_source = makeBalanceSource(
+        @[makeBalance(10.Gwei).withAssignedSlots(parent_slot + 1),
+          makeBalance(20.Gwei).withAssignedSlots(parent_slot + 2),
+          makeBalance(40.Gwei).withAssignedSlots(parent_slot + 2)],
+        3.Epoch)
+      empty_slots = parent_slot + 1 ..< child_slot
+      i = (current_slot - child_slot).int
+    var res = backend.get_ancestor_support_by_slot(
+      balance_source, chain[^1], chain[0].bid, current_slot)
+    check:
+      res[current_slot - (parent_slot + 1)].full_support == 10.Gwei
+      res[current_slot - (parent_slot + 2)].empty_support == 20.Gwei
+      res[current_slot - (parent_slot + 2)].support == 60.Gwei
+      not res[i].parent_full
+      res.get_parent_support_between_slots(i, empty_slots, current_slot) ==
+        60.Gwei
+    res[i].parent_full = true
+    check res.get_parent_support_between_slots(
+      i, empty_slots, current_slot) == 50.Gwei
+
   test "Gap in chain, vote from later epoch":
     let
       current_slot = 3.Epoch.start_slot + 3
