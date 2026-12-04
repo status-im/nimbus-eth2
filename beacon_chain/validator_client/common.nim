@@ -295,6 +295,9 @@ type
       ## Validators that were reported not to be able to sign for the PQ fork
     pqSeedSourceLogged*: bool
       ## Whether an unusable `--pq-seed-mnemonic-file` was reported
+    pqUnregisteredLogged*: bool
+      ## Whether local validators without a PQ key in the registry were
+      ## reported
     pqArtifactsFetched*: bool
       ## Whether the files of `--vrf-state-url` and `--xmss-cache-url` were
       ## looked at for the first local validators

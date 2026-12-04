@@ -1332,7 +1332,7 @@ proc readValue*(
     # https://ethereum.github.io/beacon-APIs/#/Config/getSpec
     let fieldValue =
       case toLowerAscii(fieldName)
-      of "blob_schedule", "gas_limit_schedule":
+      of "blob_schedule", "gas_limit_schedule", "x_committee_counts":
         string(r.readValue(JsonString))
       else:
         r.readValue(string)
