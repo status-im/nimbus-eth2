@@ -1290,6 +1290,7 @@ AllTests-mainnet
 ## chain DAG finalization tests [Preset: mainnet]
 ```diff
 + discard unloadable and duplicate heads on init [Preset: mainnet]                           OK
++ getBlockIdsByParentRoot [Preset: mainnet]                                                  OK
 + init with gaps [Preset: mainnet]                                                           OK
 + init with missed epoch start slot in finalized epoch [Preset: mainnet]                     OK
 + orphaned epoch block [Preset: mainnet]                                                     OK
