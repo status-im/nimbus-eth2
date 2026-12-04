@@ -11,7 +11,7 @@
 ## validated and published, the calls of the prover, and the duties of
 ## aggregators and proposers.
 ##
-## https://github.com/ethDreamer/pq-measurement-spec/blob/main/README.md
+## https://github.com/ethDreamer/pq-measurement-spec/blob/main/spec/pq.md
 ##
 ## What this node records, and where:
 ##
@@ -19,8 +19,9 @@
 ##   is decoded (`eth2_network.addValidator`).
 ## * `pq.aggregate_processed`: when its validation ends
 ##   (`Eth2Processor.processPqSignedAggregateAndProof`). Validation runs where
-##   the aggregate is received: there is no queue, and no batch.
-## * `pq.aggregate_published`: around the call of the gossip library that
+##   the aggregate is received: there is no queue to be admitted to, and no
+##   batch.
+## * `pq.aggregate_publication`: around the call of the gossip library that
 ##   publishes an aggregate of this node (`eth2_network.broadcast`).
 ## * `pq.operation_admitted`, `pq.operation_completed`: one pair for each call
 ##   of the leanVM prover (`pq_stark.leanAggregate`).
@@ -145,12 +146,19 @@ proc recordPqContext*(
           ("deduplication", tv("before")))),
         ("validation_start",
           tv(PqCodeValidation & ": before validatePqAggregate, after the " &
-            "check that no aggregate seen has all of the attesters")),
+            "check that no aggregate seen has all of the attesters. The " &
+            "aggregate is validated where gossip hands it over, on the " &
+            "thread of the event loop: no queue admits it, and submitted " &
+            "and admission are not applicable.")),
         ("validation_finish",
           tv(PqCodeValidation & ": validatePqAggregate returned")),
         ("usable", tv(PqCodePool & " returned, the aggregate is the one " &
           "that blocks take for its committee and attestation data")),
-        ("publish", tv(PqCodePublish)),
+        ("publish", tv(PqCodePublish & ", which returns the number of " &
+          "peers that the message was sent to once it has queued it for " &
+          "them. Zero is what it returns when no peer takes the topic, and " &
+          "also when it drops the message: such a return is recorded as " &
+          "accepted with the reason accepted_zero_recipients.")),
         ("backend_start", tv(PqCodeBackend)),
         ("backend_finish", tv(PqCodeBackend)),
         ("backend_scope",
@@ -218,6 +226,10 @@ func sizesMetadata(sszBytes, compressedBytes, proofBytes: int): TelValue =
     ("compressed_payload_bytes", tv(compressedBytes)),
     ("proof_bytes", tv(proofBytes)))
 
+func notAdmitted(): TelValue =
+  ## The admission of work that no queue stands before.
+  tmap(("outcome", tv("not_applicable")))
+
 proc recordPqAggregateReceived*(
     topic: string, gossipId: seq[byte], received: TelTime,
     compressedBytes: int) =
@@ -244,19 +256,22 @@ proc recordPqAggregateMalformed*() =
     tel = telemetry()
     receipt = pendingReceipt.get
   pendingReceipt.reset()
-  tel.record(TelEvent.PqAggregateProcessed, tel.now(), tmap(
+  let closed = tel.now()
+  tel.record(TelEvent.PqAggregateProcessed, closed, tmap(
     ("message", message(receipt.topic, receipt.gossipId)),
     ("attempt", tel.reference(receipt.attempt)),
     ("receipt_attempt", tel.reference(receipt.attempt)),
-    ("queued", missing("not_reached")),
+    ("submitted", missing("not_applicable")),
+    ("admission", notAdmitted()),
     ("started", missing("not_reached")),
     ("finished", missing("not_reached")),
     ("usable", missing("not_reached")),
-    ("validation_outcome", tv("rejected")),
-    ("pool_outcome", tv("not_applicable")),
+    ("outcome", tv("rejected")),
+    ("decision_stage", tv("decode")),
     ("reason", tv("decode_error")),
-    ("terminal_stage", tv("decode")),
-    ("metadata_status", tv("malformed"))))
+    ("pool_outcome", tv("not_applicable")),
+    ("metadata_status", tv("malformed")),
+    ("closed", tel.closure(closed))))
 
 proc setPqAggregateDecoded*(sszBytes: int) =
   ## The aggregate last received decoded from ``sszBytes`` bytes.
@@ -292,15 +307,15 @@ func origin*(attempt: PqAggregateAttempt): PqAggregateOrigin =
 proc finish*(
     attempt: var PqAggregateAttempt, aggregate: pq.Attestation,
     proofBytes: int, outcome, stage, reason, poolOutcome: string) =
-  ## `pq.aggregate_processed`: the validation ended with ``outcome`` at
-  ## ``stage``; with the pool outcome `inserted`, the aggregate is usable
+  ## `pq.aggregate_processed`: the aggregate was decided on with ``outcome``
+  ## at ``stage``; with the pool outcome `inserted`, the aggregate is usable
   ## from now on.
   if not attempt.active:
     return
   attempt.active = false
   let
     tel = telemetry()
-    terminal = tel.now()
+    closed = tel.now()
     receipt = attempt.receipt
     verifyNanos = lastProofVerifyNanos()
   var data = tmap(
@@ -308,27 +323,29 @@ proc finish*(
     ("attempt", tel.reference(receipt.attempt)),
     ("receipt_attempt", tel.reference(receipt.attempt)),
     # Validation follows the receipt at once, where the aggregate was handed
-    # over: it does not wait in a queue
-    ("queued", tel.point(receipt.received)),
+    # over: no queue stands before it
+    ("submitted", missing("not_applicable")),
+    ("admission", notAdmitted()),
     ("started", tel.pointOr(attempt.started, "not_reached")),
     ("finished", tel.pointOr(attempt.finished, "not_reached")),
     ("usable",
-      if poolOutcome == "inserted": tel.point(terminal)
+      if poolOutcome == "inserted": tel.point(closed)
       elif poolOutcome == "already_available": missing("not_applicable")
       else: missing("not_reached")),
-    ("validation_outcome", tv(outcome)),
-    ("pool_outcome", tv(poolOutcome)),
+    ("outcome", tv(outcome)),
+    ("decision_stage", tv(stage)),
     ("reason", tv(reason)),
-    ("terminal_stage", tv(stage)),
+    ("pool_outcome", tv(poolOutcome)),
     ("metadata_status", tv("decoded")),
     ("vote", voteMetadata(
       aggregate, attempt.committee, attempt.committeeMembers)),
     ("sizes", sizesMetadata(
-      receipt.sszBytes, receipt.compressedBytes, proofBytes)))
+      receipt.sszBytes, receipt.compressedBytes, proofBytes)),
+    ("closed", tel.closure(closed)))
   if attempt.started.isSet and verifyNanos > 0:
     data.add "proof_verify_ns", ns(verifyNanos)
     data.add "proof_verify_scope", tv("backend")
-  tel.record(TelEvent.PqAggregateProcessed, terminal, data)
+  tel.record(TelEvent.PqAggregateProcessed, closed, data)
 
 # ----------------------------------------------------------------------------
 # Duties
@@ -485,26 +502,25 @@ proc recordPqProposalDutyCompleted*(
 # ----------------------------------------------------------------------------
 # Publication
 
-proc recordPqAggregatePublished*(
+proc recordPqAggregatePublication*(
     msg: pq.SignedAggregateAndProof, topic: string, gossipId: seq[byte],
-    handoff, requested, returned: TelTime, peers: int, accepted: bool,
+    handoff, invoked, returned: TelTime, peers: int,
     sszBytes, compressedBytes, committeeMembers: int, operation: string,
     duty: PqDutyRef): string =
-  ## `pq.aggregate_published`; returns the identifier of the publication.
-  if not pqTel() or not requested.isSet:
+  ## `pq.aggregate_publication`: the gossip library was asked to publish the
+  ## aggregate and answered that it sent it to ``peers`` peers. Returns the
+  ## identifier of the publication.
+  if not pqTel() or not invoked.isSet:
     return ""
   let
     tel = telemetry()
     publication = tel.newId("publication")
+    closed = tel.now()
   var data = tmap(
     ("message", message(topic, gossipId)),
     ("publication", tel.reference(publication)),
-    ("requested", tel.point(requested)),
-    ("returned", tel.pointOr(returned, "not_exposed")),
-    ("outcome", tv(if accepted: "accepted" else: "failed")),
-    # No peer to publish to: the library took the aggregate from nobody's
-    # point of view
-    ("reason", tv(if accepted: "none" else: "other")),
+    ("invoked", tel.point(invoked)),
+    ("result", tel.publicationResult(invoked, returned, peers)),
     ("metadata_status", tv("decoded")),
     ("vote", voteMetadata(
       msg.message.aggregate,
@@ -513,7 +529,10 @@ proc recordPqAggregatePublished*(
       committeeMembers)),
     ("sizes", sizesMetadata(
       sszBytes, compressedBytes, msg.message.proof.len)),
-    ("recipient_count", tv(peers)))
+    ("closed", tel.closure(
+      closed, if returned.isSet: "resolved" else: "interrupted")))
+  if returned.isSet:
+    data.add "recipient_count", tv(peers)
   if handoff.isSet:
     data.add "handoff", tel.point(handoff)
   if operation.len > 0:
@@ -521,9 +540,7 @@ proc recordPqAggregatePublished*(
   if duty.isSome and duty.isScheduled:
     data.add "duty", tel.reference(duty.id)
     data.add "duty_revision", tv(0)
-  tel.record(
-    TelEvent.PqAggregatePublished,
-    if returned.isSet: returned else: tel.now(), data)
+  tel.record(TelEvent.PqAggregatePublication, closed, data)
   publication
 
 # ----------------------------------------------------------------------------
@@ -711,23 +728,32 @@ type
     operation*: string
     committeeMembers*: int
     publication*: string
-    requested*: TelTime
+    invoked*: TelTime
     accepted*: bool
+      ## The gossip library took the aggregate
+    recipients*: int
 
 var lastBlockPublished {.threadvar.}: tuple[
-  root: Eth2Digest, invoked: TelTime, accepted: bool]
+  root: Eth2Digest, invoked: TelTime, accepted: bool, recipients: int]
 
-proc notePqBlockPublished*(root: Eth2Digest, invoked: TelTime, accepted: bool) =
-  ## The block ``root`` was handed to gossip at ``invoked``.
-  lastBlockPublished = (root, invoked, accepted)
+proc notePqBlockPublished*(
+    root: Eth2Digest, invoked: TelTime, accepted: bool, recipients: int) =
+  ## The block ``root`` was handed to gossip at ``invoked``, which took it
+  ## when ``accepted`` and sent it to ``recipients`` peers.
+  lastBlockPublished = (root, invoked, accepted, recipients)
 
-proc pqBlockPublished*(
-    root: Eth2Digest): tuple[invoked: TelTime, accepted: bool] =
+proc pqBlockPublished*(root: Eth2Digest):
+    tuple[invoked: TelTime, accepted: bool, recipients: int] =
   ## When the block ``root`` was handed to gossip, if it was the last one.
   if lastBlockPublished.root == root:
-    (lastBlockPublished.invoked, lastBlockPublished.accepted)
+    (lastBlockPublished.invoked, lastBlockPublished.accepted,
+     lastBlockPublished.recipients)
   else:
-    (TelTime(), false)
+    (TelTime(), false, 0)
+
+func publishedReason*(recipients: int): string =
+  ## The reason of a duty whose message the gossip library took.
+  if recipients > 0: "none" else: "accepted_zero_recipients"
 
 func inner*(observer: PqProveObserver): ProveObserver =
   if observer.isNil: nil else: observer.observer
