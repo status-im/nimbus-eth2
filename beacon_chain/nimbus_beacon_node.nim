@@ -1250,13 +1250,6 @@ proc addGloasMessageHandlers(
     getProposerPreferencesTopic(forkDigest),
     getProposerPreferencesTopicParams(node.dag.timeParams))
 
-proc addHezeMessageHandlers(
-    node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
-  node.addGloasMessageHandlers(forkDigest, slot)
-  node.network.subscribe(
-    getInclusionListTopic(forkDigest),
-    getInclusionListTopicParams(node.dag.timeParams))
-
 proc removeAltairMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
   node.removePhase0MessageHandlers(forkDigest)
 
@@ -1289,10 +1282,6 @@ proc removeGloasMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
   node.network.unsubscribe(getExecutionPayloadBidTopic(forkDigest))
   node.network.unsubscribe(getPayloadAttestationMessageTopic(forkDigest))
   node.network.unsubscribe(getProposerPreferencesTopic(forkDigest))
-
-proc removeHezeMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
-  node.removeGloasMessageHandlers(forkDigest)
-  node.network.unsubscribe(getInclusionListTopic(forkDigest))
 
 proc updateSyncCommitteeTopics(node: BeaconNode, slot: Slot) =
   template lastSyncUpdate: untyped =
@@ -1465,7 +1454,7 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     removeCapellaMessageHandlers,  # electra (capella handlers, different forkDigest)
     removeFuluMessageHandlers,
     removeGloasMessageHandlers,
-    removeHezeMessageHandlers
+    removeGloasMessageHandlers     # heze (gloas handlers, different forkDigest)
   ]
 
   for gossipEpoch in oldGossipEpochs:
@@ -1482,7 +1471,7 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     addCapellaMessageHandlers,  # electra (capella handlers, different forkDigest)
     addFuluMessageHandlers,
     addGloasMessageHandlers,
-    addHezeMessageHandlers
+    addGloasMessageHandlers     # heze (gloas handlers, different forkDigest)
   ]
 
   for gossipEpoch in newGossipEpochs:
