@@ -6,7 +6,7 @@
  *   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
  * at your option. This file may not be copied, modified, or distributed except according to those terms.
  */
-library 'status-jenkins-lib@v1.10.2'
+library 'status-jenkins-lib@add-log-upload'
 
 def result = ''
 
@@ -48,6 +48,10 @@ pipeline {
     disableConcurrentBuilds(
       abortPrevious: !isMainBranch()
     )
+  }
+
+  environment {
+    PLATFORM = 'nix/x86_64'
   }
 
   stages {
@@ -99,11 +103,18 @@ pipeline {
   }
 
   post {
-    always {
+    success { script {
+      if (utils.isPRBuild()) { github.notifyPR(true, uploadLog: true) }
+    } }
+    failure { script {
+      if (utils.isPRBuild()) { github.notifyPR(false, uploadLog: true) }
+    } }
+    cleanup {
       cleanWs(
         disableDeferredWipeout: true,
         deleteDirs: true
       )
+      dir("${env.WORKSPACE}@tmp") { deleteDir() }
     }
   }
 }
