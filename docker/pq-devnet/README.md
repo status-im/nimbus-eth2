@@ -7,10 +7,11 @@ staggered aggregators and VRF leaves that commit to secrets).
 
 - `Dockerfile`: an image with the beacon node, which signs with leanXMSS and
   proves and verifies PQ signature aggregates with leanVM in its own process.
-  `beacon_chain/pq/leanxmss_ffi` pins leanVM to the `bindings-v0.19.0` tag:
-  all clients of a devnet have to be on one leanVM version, as proofs of
-  another do not verify. Building needs Rust 1.99 or later. The beacon node
-  is the host build.
+  `beacon_chain/pq/leanxmss_ffi` pins leanVM to the `bindings-v0.19.2` tag:
+  all clients of a devnet have to be on compatible leanVM versions, as
+  proofs of an incompatible one do not verify (those of `bindings-v0.19.0`
+  and `bindings-v0.19.2` verify with either). Building needs Rust 1.99 or
+  later. The beacon node is the host build.
 - `build-image.sh`: builds `nimbus-eth2/pq-devnet-1`. Run `make nimbus_beacon_node`
   first, then either the script or, from the repository root,
   `docker build -f docker/pq-devnet/Dockerfile -t nimbus-eth2/pq-devnet-1 .`.
