@@ -593,6 +593,12 @@ AllTests-mainnet
 + Obtaining the graffiti of an unconfigured validator returns the suggested default [Beacon  OK
 + Setting the graffiti on a missing validator creates a record for it [Beacon Node] [Preset: OK
 ```
+## Hex configuration values
+```diff
++ Eth2Digest                                                                                 OK
++ PubKey0x                                                                                   OK
++ ValidatorPubKey                                                                            OK
+```
 ## Honest validator
 ```diff
 + General pubsub topics                                                                      OK
