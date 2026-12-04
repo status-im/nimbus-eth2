@@ -936,7 +936,6 @@ proc updateQueues(
 
 proc updatePeerStatus(overseer: SyncOverseerRef2, peer: Peer) =
   let
-    finalizedSlot = overseer.consensusManager.dag.finalizedHead.slot
     blockId =
       peer.getHeadBlockId()
     checkpoint =
@@ -950,10 +949,7 @@ proc updatePeerStatus(overseer: SyncOverseerRef2, peer: Peer) =
     missingHeadRoot =
       block:
         let root =
-          if blockId.slot <= finalizedSlot:
-            # Can only import blocks that are newer than our finalized head.
-            Opt.none(Eth2Digest)
-          elif DagEntryFlag.Pending in hentry.flags:
+          if DagEntryFlag.Pending in hentry.flags:
             # Missing parent situation
             Opt.some(hentry.blockId.root)
           else:
@@ -964,8 +960,7 @@ proc updatePeerStatus(overseer: SyncOverseerRef2, peer: Peer) =
         else:
           root
     missingFinalizedRoot =
-      if not(isNil(fentry)) and (DagEntryFlag.Pending in fentry.flags) and
-         (checkpoint.epoch.start_slot() > finalizedSlot):
+      if not(isNil(fentry)) and (DagEntryFlag.Pending in fentry.flags):
         # Missing parent situation
         Opt.some(fentry.blockId.root)
       else:
