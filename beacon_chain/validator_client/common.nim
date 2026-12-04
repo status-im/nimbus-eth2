@@ -663,7 +663,7 @@ func parseConfigValue[T: uint16 | uint64](_: typedesc[T], str: string): Opt[T] =
 func parseConfigValue[T: DomainType](_: typedesc[T], str: string): Opt[T] =
   try:
     var res: DomainType
-    hexToByteArray(str, distinctBase(res))
+    hexToByteArrayStrict(str, distinctBase(res))
     Opt.some res
   except ValueError:
     Opt.none T
