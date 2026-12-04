@@ -208,27 +208,43 @@ proc recordTests() =
     test "Failures have an error type":
       func outcome(key, value: string, reason = "none"): TelValue =
         tmap((key, tv(value)), ("reason", tv(reason)))
+      func result(value: string, reason = "none"): TelValue =
+        tmap(("result", outcome("outcome", value, reason)))
       check:
         errorType(
           TelEvent.PqAggregateProcessed,
-          outcome("validation_outcome", "rejected", "invalid")).get() ==
-            "invalid"
+          outcome("outcome", "rejected", "invalid")).get() == "invalid"
         errorType(
           TelEvent.PqAggregateProcessed,
-          outcome("validation_outcome", "ignored", "already_covered")).isNone()
+          outcome("outcome", "ignored", "already_covered")).isNone()
         errorType(
           TelEvent.PqAggregateProcessed,
-          outcome("validation_outcome", "accepted")).isNone()
-        # The pool failed after the aggregate was accepted
+          outcome("outcome", "accepted")).isNone()
+        # The pool failed after the aggregate was accepted: its reason first
         errorType(TelEvent.PqAggregateProcessed, tmap(
-          ("validation_outcome", tv("accepted")), ("pool_outcome", tv("error")),
-          ("reason", tv("none")))).get() == "pool_error"
+          ("outcome", tv("accepted")), ("reason", tv("none")),
+          ("pool_outcome", tv("error")),
+          ("pool_reason", tv("pool_error")))).get() == "pool_error"
+        errorType(TelEvent.PqAggregateProcessed, tmap(
+          ("outcome", tv("accepted")), ("reason", tv("none")),
+          ("pool_outcome", tv("error")))).get() == "error"
+        # A queue that turned the work down
+        errorType(TelEvent.PqAggregateProcessed, tmap(
+          ("outcome", tv("not_reached")), ("reason", tv("none")),
+          ("admission", outcome("outcome", "rejected", "queue_full")))).get() ==
+            "queue_full"
+        errorType(TelEvent.ClObjectProcessed, tmap(
+          ("outcome", tv("accepted")), ("reason", tv("none")),
+          ("admission", tmap(("outcome", tv("not_applicable")))))).isNone()
         errorType(
           TelEvent.PqOperationCompleted,
           outcome("outcome", "failed", "backend_error")).get() ==
             "backend_error"
         errorType(
           TelEvent.PqOperationCompleted, outcome("outcome", "success")).isNone()
+        errorType(
+          TelEvent.PqOperationCompleted,
+          outcome("outcome", "cancelled", "shutdown")).isNone()
         # Without a reason, the outcome
         errorType(
           TelEvent.PqDutyCompleted,
@@ -237,8 +253,11 @@ proc recordTests() =
           TelEvent.PqDutyCompleted,
           outcome("outcome", "suppressed", "already_covered")).isNone()
         errorType(
-          TelEvent.PqAggregatePublished,
-          outcome("outcome", "failed", "other")).get() == "other"
+          TelEvent.PqAggregatePublication, result("failed", "other")).get() ==
+            "other"
+        errorType(
+          TelEvent.PqAggregatePublication,
+          result("accepted", "accepted_zero_recipients")).isNone()
         errorType(
           TelEvent.ClObjectProcessed,
           outcome("outcome", "decode_error", "decode_error")).get() ==
@@ -247,12 +266,18 @@ proc recordTests() =
           TelEvent.ClObjectProcessed,
           outcome("outcome", "deferred", "unknown_parent")).isNone()
         errorType(
-          TelEvent.ClObjectPublished,
-          outcome("outcome", "failed", "no_peers")).get() == "no_peers"
+          TelEvent.ClObjectPublication, result("failed", "no_peers")).get() ==
+            "no_peers"
+        errorType(
+          TelEvent.ClObjectPublication,
+          tmap(("result", tmap(("outcome", tv("unknown")))))).isNone()
         errorType(
           TelEvent.ClObjectStage,
           outcome("outcome", "invalid", "invalid_object")).get() ==
             "invalid_object"
+        errorType(
+          TelEvent.ClObjectStage,
+          outcome("outcome", "cancelled", "cancelled")).isNone()
         errorType(
           TelEvent.ClObjectStage, outcome("outcome", "syncing")).isNone()
         errorType(

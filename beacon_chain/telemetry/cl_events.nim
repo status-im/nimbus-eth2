@@ -10,8 +10,8 @@
 ## The `cl` family of measurement events: beacon blocks and execution payload
 ## envelopes as they are published, received, validated and imported.
 ##
-## https://github.com/ethDreamer/pq-measurement-spec/blob/main/CL.md
-## https://github.com/ethDreamer/pq-measurement-spec/blob/main/CL_READINESS.md
+## https://github.com/ethDreamer/pq-measurement-spec/blob/main/spec/cl.md
+## https://github.com/ethDreamer/pq-measurement-spec/blob/main/spec/cl-stages.md
 ##
 ## What this node records, and where:
 ##
@@ -20,9 +20,10 @@
 ##   over request/response or the REST API have no receipt.
 ## * `eth.cl.object_processed`: when the gossip validation of the object ends
 ##   (`Eth2Processor.processSignedBeaconBlock`,
-##   `Eth2Processor.processExecutionPayloadEnvelope`). The import follows on
-##   its own and is not part of this record.
-## * `eth.cl.object_published`: around the call of the gossip library that
+##   `Eth2Processor.processExecutionPayloadEnvelope`). The object is decoded
+##   and validated where it is received: there is no queue to be admitted
+##   to. The import follows on its own and is not part of this record.
+## * `eth.cl.object_publication`: around the call of the gossip library that
 ##   publishes a block or an envelope (`eth2_network.broadcast`).
 ## * `eth.cl.object_stage`: the import of a block (`BlockProcessor.storeBlock`)
 ##   and, for an envelope, the answer of the execution client, the check of
@@ -51,7 +52,6 @@ type
     receipt*: string
     message*: TelValue
     received*: TelTime
-    admitted*: TelTime
     decodeStarted*: TelTime
     decodeFinished*: TelTime
 
@@ -73,6 +73,8 @@ type
 
 var
   pendingReceipts {.threadvar.}: array[ClObjectKind, Opt[ClReceipt]]
+  executionApplies {.threadvar.}: bool
+    ## An execution client is there to answer for the payload of an envelope
   accepted {.threadvar.}:
     array[ClObjectKind, OrderedTable[Eth2Digest, ClRelated]]
 
@@ -131,19 +133,26 @@ proc recordClContext*(
           "eth2_network.broadcast: before the SSZ and snappy encoding")),
         ("network_result", hook("available",
           "eth2_network.broadcast: around PubSub.publish, which returns " &
-          "the number of peers the message was sent to")),
+          "the number of peers that the message was sent to once it has " &
+          "queued it for them. Zero is what it returns when no peer takes " &
+          "the topic, and also when it drops the message: such a return is " &
+          "recorded as accepted with the reason accepted_zero_recipients")),
         ("receipt", hook("available",
           ClCodeReceipt & ", after the gossip library has decompressed the " &
           "message for its identifier and dropped duplicates")),
         ("decode", hook("available",
           "eth2_network.addValidator: snappy and SSZ decoding")),
         ("validation", hook("available",
-          if envelope:
+          (if envelope:
             "Eth2Processor.processExecutionPayloadEnvelope: around " &
             "validateExecutionPayload"
           else:
             "Eth2Processor.processSignedBeaconBlock: around " &
-            "validateBeaconBlock")),
+            "validateBeaconBlock") &
+          ", all of the gossip rules on the decoded object, with the reads " &
+          "of state that they need. It runs where gossip hands the object " &
+          "over, on the thread of the event loop, after the decoding: no " &
+          "queue admits it")),
         ("import", hook("available",
           if envelope:
             "BlockProcessor.storePayload: addHeadExecutionPayload returned"
@@ -175,6 +184,7 @@ proc recordClContext*(
       ("publication_roles", tv(@[
         tv($ClPublishRole.Originator), tv($ClPublishRole.ApiSubmission)])))
 
+  executionApplies = hasExecutionClient
   tel.record(TelEvent.ClContext, tel.now(), tmap(
     ("chain", tmap(
       ("genesis_validators_root", hex(genesisValidatorsRoot.data)),
@@ -222,42 +232,40 @@ proc recordClReceived*(
     ("source", tv("gossip")),
     ("received", tel.point(received))))
   pendingReceipts[kind] = Opt.some receipt
-  let now = tel.now()
-  pendingReceipts[kind].get.admitted = now
-  pendingReceipts[kind].get.decodeStarted = now
-
-func notApplicableOr(kind: ClObjectKind, reason: string): TelValue =
-  ## Of the fields of an envelope alone, which a block does not have.
-  if kind == ClObjectKind.Envelope: missing(reason)
-  else: missing("not_applicable")
+  pendingReceipts[kind].get.decodeStarted = tel.now()
 
 proc processed(
     tel: Telemetry, receipt: ClReceipt, attempt: string, objectValue: TelValue,
     validationStarted, validationFinished: TelTime,
     outcome, reason: string) =
-  let terminal = tel.now()
-  tel.record(TelEvent.ClObjectProcessed, terminal, tmap(
+  let
+    closed = tel.now()
+    envelope = receipt.kind == ClObjectKind.Envelope
+  tel.record(TelEvent.ClObjectProcessed, closed, tmap(
     ("attempt", tel.reference(attempt)),
     ("receipt", tel.reference(receipt.receipt)),
     ("object_kind", tv($receipt.kind)),
     ("object", objectValue),
     ("message", receipt.message),
-    ("admitted", tel.point(receipt.admitted)),
+    # The object is decoded and validated where it was handed over: no queue
+    # stands before that
+    ("submitted", missing("not_applicable")),
+    ("admission", tmap(("outcome", tv("not_applicable")))),
     ("decode_started", tel.pointOr(receipt.decodeStarted, "not_reached")),
     ("decode_finished", tel.pointOr(receipt.decodeFinished, "not_reached")),
     ("validation_started", tel.pointOr(validationStarted, "not_reached")),
     ("validation_finished", tel.pointOr(validationFinished, "not_reached")),
-    ("terminal", tel.point(terminal)),
     ("outcome", tv(outcome)),
     ("reason", tv(reason)),
+    ("closed", tel.closure(closed)),
     # The import of the object and what follows it are recorded as stages:
-    # they happen after the validation has ended
-    ("readiness", tmap(
-      ("imported", missing("not_reached")),
-      ("payload_available", notApplicableOr(receipt.kind, "not_reached")),
-      ("execution_validated", notApplicableOr(receipt.kind, "not_reached")),
-      ("execution_status", tv(
-        if receipt.kind == ClObjectKind.Envelope: "not_observed"
+    # they come after the validation has ended
+    ("readiness_gaps", tmap(
+      ("import", tv("not_reached")),
+      ("data_availability", tv(
+        if envelope: "not_reached" else: "not_applicable")),
+      ("execution", tv(
+        if envelope and executionApplies: "not_reached"
         else: "not_applicable"))))))
 
 proc recordClDecodeFailed*(kind: ClObjectKind) =
@@ -342,23 +350,18 @@ func clOutcome*(ignored: bool, error: cstring): tuple[outcome, reason: string] =
 # ----------------------------------------------------------------------------
 # Publication
 
-proc recordClPublished*(
+proc recordClPublication*(
     kind: ClObjectKind, objectValue: TelValue, topic: string,
     gossipId: openArray[byte], role: ClPublishRole, originReference: string,
     handoff, invoked, returned: TelTime, peers: int) =
-  ## `eth.cl.object_published`: the gossip library was asked to publish the
-  ## object and sent it to ``peers`` peers.
+  ## `eth.cl.object_publication`: the gossip library was asked to publish
+  ## the object and answered that it sent it to ``peers`` peers.
   if not clTel() or not handoff.isSet:
     return
   let
     tel = telemetry()
-    terminal = tel.now()
-    reached = invoked.isSet and returned.isSet
-    outcome =
-      if not reached: ("failed", "other")
-      elif peers > 0: ("accepted", "none")
-      else: ("failed", "no_peers")
-  tel.record(TelEvent.ClObjectPublished, terminal, tmap(
+    closed = tel.now()
+  tel.record(TelEvent.ClObjectPublication, closed, tmap(
     ("publication", tel.reference(tel.newId("publication"))),
     ("object_kind", tv($kind)),
     ("object", objectValue),
@@ -371,10 +374,11 @@ proc recordClPublished*(
         tmap(("basis", tv("unknown")))),
     ("handoff", tel.point(handoff)),
     ("invoked", tel.pointOr(invoked, "not_reached")),
-    ("returned", tel.pointOr(returned, "not_reached")),
-    ("terminal", tel.point(terminal)),
-    ("outcome", tv(outcome[0])),
-    ("reason", tv(outcome[1]))))
+    ("result", tel.publicationResult(invoked, returned, peers)),
+    ("closed", tel.closure(
+      closed,
+      if returned.isSet or not invoked.isSet: "resolved"
+      else: "interrupted"))))
 
 # ----------------------------------------------------------------------------
 # Stages
