@@ -1212,9 +1212,13 @@ suite "get_current_target_info":
         info.total_active_balance == 10.Gwei
         info.total_support == 0.Gwei
       if assigned_slots[0].get < current_slot:
-        check info.total_adversarial == 10.Gwei
+        check:
+          info.total_adversarial == 10.Gwei
+          info.committee_weight_till_now == 10.Gwei
       else:
-        check info.total_adversarial == 0.Gwei
+        check:
+          info.total_adversarial == 0.Gwei
+          info.committee_weight_till_now == 0.Gwei
 
   test "Vote for unknown block":
     let
