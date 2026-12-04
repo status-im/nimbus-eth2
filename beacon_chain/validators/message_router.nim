@@ -133,8 +133,10 @@ proc publishRouteBlock(
 
   if not info.isNil:
     let tel = telemetry()
-    notePqBlockPublished(blck.root, tel.at(info.invoked), res.isOk())
-    recordClPublished(
+    notePqBlockPublished(
+      blck.root, tel.at(info.invoked), tel.at(info.returned).isSet,
+      info.peers)
+    recordClPublication(
       ClObjectKind.BeaconBlock,
       clBlockObject(blck.message.slot, blck.root, blck.message.proposer_index),
       info.topic, info.gossipId,
@@ -765,7 +767,7 @@ proc validateAndPublishEnvelope*(
       signedEnvelope, info)
   if not info.isNil:
     let tel = telemetry()
-    recordClPublished(
+    recordClPublication(
       ClObjectKind.Envelope,
       clEnvelopeObject(
         signedEnvelope.message.slot, signedEnvelope.message.beacon_block_root,
@@ -959,18 +961,19 @@ proc routePqSignedAggregateAndProof*(
   if not info.isNil:
     let
       tel = telemetry()
-      requested = tel.at(info.invoked)
-      id = recordPqAggregatePublished(
-        proof, info.topic, info.gossipId, tel.at(info.handoff), requested,
-        tel.at(info.returned), info.peers, res.isOk(), info.sszBytes,
-        info.compressedBytes,
+      invoked = tel.at(info.invoked)
+      returned = tel.at(info.returned)
+      id = recordPqAggregatePublication(
+        proof, info.topic, info.gossipId, tel.at(info.handoff), invoked,
+        returned, info.peers, info.sszBytes, info.compressedBytes,
         (if publication.isNil: 0 else: publication.committeeMembers),
         (if publication.isNil: "" else: publication.operation),
         (if publication.isNil: PqDutyRef() else: publication.duty))
     if not publication.isNil:
       publication.publication = id
-      publication.requested = requested
-      publication.accepted = res.isOk()
+      publication.invoked = invoked
+      publication.accepted = id.len > 0 and returned.isSet
+      publication.recipients = info.peers
 
   if res.isOk():
     beacon_aggregates_sent.inc()

@@ -942,7 +942,7 @@ proc storeBlock(
         signedBlock.message.proposer_index),
       signedBlock.root, "import",
       (if added.isOk: "success" else: "error"),
-      (if added.isOk: "none" else: "other"), fromGossip, last = true)
+      (if added.isOk: "none" else: "invalid_object"), fromGossip, last = true)
   let blck = ?added
 
   # The block has just been resolved (see the "Block resolved" log): all of its
@@ -1253,7 +1253,9 @@ proc storePayload(
   if OptimisticStatus.invalidated == optimisticStatus:
     return err(PayloadVerifierError.Invalid)
 
-  template stage(name: string, success, last: bool) =
+  template stage(name: string, res: untyped, last: bool) =
+    ## What became of a step of the import; an envelope or data that is not
+    ## valid ends it as an error of that reason.
     if clTel():
       recordClStage(
         ClObjectKind.Envelope,
@@ -1261,17 +1263,22 @@ proc storePayload(
           signedBlock.message.slot, signedBlock.root,
           signedEnvelope.message.builder_index.uint64,
           signedEnvelope.message.payload.block_hash),
-        signedBlock.root, name, (if success: "success" else: "error"),
-        (if success: "none" else: "other"), fromGossip = true, last)
+        signedBlock.root, name, (if res.isOk: "success" else: "error"),
+        (if res.isOk: "none"
+         elif res.error in [
+             PayloadVerifierError.Invalid,
+             PayloadVerifierError.InvalidSidecars]: "invalid_object"
+         else: "other"),
+        fromGossip = true, last)
 
   let sidecarsRes = verifySidecars(signedBlock, sidecarsOpt)
-  stage("data_availability", sidecarsRes.isOk, last = sidecarsRes.isErr)
+  stage("data_availability", sidecarsRes, last = sidecarsRes.isErr)
   ?sidecarsRes
 
   # Try adding the envelope to clearance state.
   let added = addHeadExecutionPayload(
     dag, signedBlock, signedEnvelope, optimisticStatus)
-  stage("import", added.isOk, last = true)
+  stage("import", added, last = true)
   let blck = ?added
 
   # Notify fork choice so it materializes the block's FULL node.
