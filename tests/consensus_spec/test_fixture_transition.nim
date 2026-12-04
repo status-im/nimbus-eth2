@@ -12,13 +12,11 @@ import
   chronicles,
   yaml,
   ../../beacon_chain/spec/[state_transition, forks],
-  ./os_ops
+  ./fixtures_utils, ./os_ops
 
 from std/sequtils import countIt
 from std/streams import close, openFileStream
 from ../testutil import preset, suite, test
-from ./fixtures_utils import
-  SszTestsDir, loadBlock, loadForkedState, parseTest
 
 type
   TransitionInfo = object
