@@ -198,11 +198,6 @@ func isGenesis(checkpoint: Checkpoint): bool =
   (checkpoint.epoch == GenesisCheckpoint.epoch) and
     (checkpoint.root == GenesisCheckpoint.root)
 
-func isGenesisBlock(overseer: SyncOverseerRef2, root: Eth2Digest): bool =
-  let genesis = overseer.consensusManager.dag.genesis.valueOr:
-    return false
-  root == genesis.root
-
 proc getColumnsDistribution(overseer: SyncOverseerRef2): ColumnsDistribution =
   var
     res: seq[string]
@@ -936,7 +931,6 @@ proc updateQueues(
 
 proc updatePeerStatus(overseer: SyncOverseerRef2, peer: Peer) =
   let
-    finalizedSlot = overseer.consensusManager.dag.finalizedHead.slot
     blockId =
       peer.getHeadBlockId()
     checkpoint =
@@ -948,24 +942,18 @@ proc updatePeerStatus(overseer: SyncOverseerRef2, peer: Peer) =
       else:
         overseer.sdag.mgetOrPut(checkpoint)
     missingHeadRoot =
-      block:
-        let root =
-          if blockId.slot <= finalizedSlot:
-            # Can only import blocks that are newer than our finalized head.
-            Opt.none(Eth2Digest)
-          elif DagEntryFlag.Pending in hentry.flags:
-            # Missing parent situation
-            Opt.some(hentry.blockId.root)
-          else:
-            # Parent is present, so we searching for first missing one.
-            getPendingParentRoot(hentry)
-        if root.isSome() and overseer.isGenesisBlock(root.get()):
+      if DagEntryFlag.Pending in hentry.flags:
+        # Missing parent situation
+        Opt.some(hentry.blockId.root)
+      else:
+        # Parent is present, so we searching for first missing one.
+        let root = getPendingParentRoot(hentry)
+        if root.isSome() and (root.get() == GenesisCheckpoint.root):
           Opt.none(Eth2Digest)
         else:
           root
     missingFinalizedRoot =
-      if not(isNil(fentry)) and (DagEntryFlag.Pending in fentry.flags) and
-         (checkpoint.epoch.start_slot() > finalizedSlot):
+      if not(isNil(fentry)) and (DagEntryFlag.Pending in fentry.flags):
         # Missing parent situation
         Opt.some(fentry.blockId.root)
       else:
@@ -1023,7 +1011,7 @@ proc updatePeer(
         sidecarsMissed, envelopeMissed, src)
 
   if missingParentRoot.isSome() and
-     not(overseer.isGenesisBlock(missingParentRoot.get())):
+     (missingParentRoot.get() != GenesisCheckpoint.root):
     if not(isNil(peerEntry)):
       peerEntry.pendingRoots.add(missingParentRoot.get())
     else:
@@ -1361,11 +1349,12 @@ proc getMissingBlocksRequest(
         duplicates.incl(item)
         res.add(item)
 
-  debug "Missing block roots request prepared",
-    missing_peer_roots = shortLog(res.toOpenArray(0, delim - 1)),
-    missing_peer_roots_len = delim,
-    missing_global_roots = shortLog(res.toOpenArray(delim, len(res) - 1)),
-    missing_global_roots_len = len(res) - delim
+  if len(res) > 0:
+    debug "Missing block roots request prepared",
+      missing_peer_roots = shortLog(res.toOpenArray(0, delim - 1)),
+      missing_peer_roots_len = delim,
+      missing_global_roots = shortLog(res.toOpenArray(delim, len(res) - 1)),
+      missing_global_roots_len = len(res) - delim
 
   res
 
@@ -1619,8 +1608,6 @@ proc doPeerUpdateStatus(
     peer.updateScore(PeerScoreNoStatus)
     return false
 
-  peerEntry.setWorking()
-
   let
     newPeerHead = peer.getHeadBlockId()
     newPeerFinalizedCheckpoint = peer.getFinalizedCheckpoint()
@@ -1682,7 +1669,6 @@ proc doPeerUpdateMetadata(
     peer.updateScore(PeerScoreNoStatus)
     return false
 
-  peerEntry.setWorking()
   peer.resetColumnMap()
 
   let
@@ -3305,10 +3291,6 @@ proc startPeer(
         break
 
       if overseer.finalizedDistance().get() < RootSyncEpochsActivationCount:
-        debug "Peer current root state",
-          local_head = dag.head.slot,
-          head_distance = overseer.syncDistance(peer)
-
         if not(await overseer.doRootSyncStep(peer, peerEntry)):
           break
         if not(overseer.pool.checkPeerScore(peer)):
