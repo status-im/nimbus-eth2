@@ -625,15 +625,6 @@ AllTests-mainnet
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
 ```
-## Inclusion list [Preset: mainnet]
-```diff
-+ end-to-end: committee members sign, validate, and are collected                            OK
-+ get_inclusion_list_bits and is_inclusion_list_bits_inclusive                               OK
-+ get_inclusion_list_committee                                                               OK
-+ get_inclusion_list_transactions dedups and filters                                         OK
-+ is_valid_inclusion_list_signature                                                          OK
-+ process_inclusion_list detects equivocation                                                OK
-```
 ## Key splitting
 ```diff
 + k < n                                                                                      OK
@@ -817,7 +808,6 @@ AllTests-mainnet
 + Voluntary exit signatures                                                                  OK
 + execution payload bid signatures                                                           OK
 + execution payload envelope signatures                                                      OK
-+ inclusion list signatures                                                                  OK
 + payload attestation message signatures                                                     OK
 + proposer preferences message signatures                                                    OK
 ```
