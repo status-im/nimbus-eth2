@@ -34,16 +34,6 @@ AllTests-mainnet
 + Inclusion list satisfaction is not recorded before Heze                                    OK
 + Stored payload envelopes are replayed into fork choice on restart                          OK
 ```
-## Attestation pool heze processing [Preset: mainnet]
-```diff
-+ A payload missing inclusion list transactions is not extended                              OK
-+ An optimistically imported payload is recorded as satisfying                               OK
-+ An unrevealed payload does not satisfy the constraints                                     OK
-+ Constraints come from the previous slot's committee                                        OK
-+ Inclusion list satisfaction for pruned blocks is dropped                                   OK
-+ The genesis block has no inclusion list constraints                                        OK
-+ Untimely inclusion lists do not constrain the payload                                      OK
-```
 ## Backfill
 ```diff
 + Backfill to genesis                                                                        OK
@@ -603,6 +593,12 @@ AllTests-mainnet
 + Obtaining the graffiti of an unconfigured validator returns the suggested default [Beacon  OK
 + Setting the graffiti on a missing validator creates a record for it [Beacon Node] [Preset: OK
 ```
+## Hex configuration values
+```diff
++ Eth2Digest                                                                                 OK
++ PubKey0x                                                                                   OK
++ ValidatorPubKey                                                                            OK
+```
 ## Honest validator
 ```diff
 + General pubsub topics                                                                      OK
@@ -637,23 +633,6 @@ AllTests-mainnet
 + get_inclusion_list_transactions dedups and filters                                         OK
 + is_valid_inclusion_list_signature                                                          OK
 + process_inclusion_list detects equivocation                                                OK
-```
-## Inclusion list pool [Preset: mainnet]
-```diff
-+ A list for a future slot is rejected [Preset: mainnet]                                     OK
-+ A list for the next slot within clock disparity is accepted [Preset: mainnet]              OK
-+ A list one slot behind the wall slot is still accepted [Preset: mainnet]                   OK
-+ A list past the lookback window is rejected [Preset: mainnet]                              OK
-+ Accepts two distinct lists then drops the third [Preset: mainnet]                          OK
-+ Byte-identical resubmission is a no-op [Preset: mainnet]                                   OK
-+ Equivocators are not served [Preset: mainnet]                                              OK
-+ Lists are keyed by dependent root [Preset: mainnet]                                        OK
-+ Response is deduplicated and capped [Preset: mainnet]                                      OK
-+ Serves stored lists, signature included [Preset: mainnet]                                  OK
-+ Stale slots are pruned [Preset: mainnet]                                                   OK
-+ Stores transactions for the slot [Preset: mainnet]                                         OK
-+ Untimely lists are excluded unless requested [Preset: mainnet]                             OK
-+ Untimely lists are still served over req/resp [Preset: mainnet]                            OK
 ```
 ## Key splitting
 ```diff
@@ -1260,6 +1239,8 @@ AllTests-mainnet
 + getUniqueVotes() test vectors                                                              OK
 + normalizeUri() test vectors                                                                OK
 + parseRoles() test                                                                          OK
++ pollForAttesterDuties() requests all validator index chunks                                OK
++ pollForAttesterDuties() restarts when dependent_root changes                               OK
 ```
 ## Validator change pool testing suite
 ```diff

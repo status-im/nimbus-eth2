@@ -910,6 +910,14 @@ const SLOTS_PER_SYNC_COMMITTEE_PERIOD* =
 func safeMinEpochsForBlockRequests*(cfg: RuntimeConfig): uint64 =
   cfg.MIN_VALIDATOR_WITHDRAWABILITY_DELAY + cfg.CHURN_LIMIT_QUOTIENT div 2
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/configs/README.md#format
+func parse0xHex*(hex: string, N: static int): array[N, byte] {.
+    raises: [ValueError].} =
+  ## `0x` followed by exactly `N` hex bytes, as Ethereum specs use for hex
+  if not hex.startsWith("0x"):
+    raise newException(ValueError, "0x prefix expected")
+  hexToByteArrayStrict(hex, N)
+
 func parse[T: uint16 | uint64](
     _: typedesc[T], input: string): T {.raises: [ValueError].} =
   var res: BiggestUInt
@@ -927,15 +935,15 @@ func parse[T: uint16 | uint64](
   res.T
 
 template parse(T: type byte, input: string): T =
-  byte parse(uint64, input)
+  parse0xHex(input, 1)[0]
 
 func parse(T: type array[4, byte], input: string): T
            {.raises: [ValueError].} =
-  hexToByteArray(input, 4)
+  parse0xHex(input, 4)
 
 func parse(T: type Version, input: string): T
            {.raises: [ValueError].} =
-  Version hexToByteArray(input, 4)
+  Version parse0xHex(input, 4)
 
 template parse(T: type Epoch, input: string): T =
   Epoch parse(uint64, input)
@@ -944,7 +952,7 @@ template parse(T: type string, input: string): T =
   input.strip(chars = {'"', '\''})
 
 template parse(T: type Eth1Address, input: string): T =
-  Eth1Address.fromHex(input)
+  Eth1Address parse0xHex(input, 20)
 
 template parse(T: type Hash32, input: string): T =
   Hash32.fromHex(input)
@@ -954,7 +962,7 @@ template parse(T: type UInt256, input: string): T =
 
 func parse(T: type DomainType, input: string): T
            {.raises: [ValueError].} =
-  DomainType hexToByteArray(input, 4)
+  DomainType parse0xHex(input, 4)
 
 func cmpBlobParameters*(x, y: BlobParameters): int =
   # Don't care about ties and want reverse order.

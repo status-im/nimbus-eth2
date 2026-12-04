@@ -275,8 +275,6 @@ const
     "Requested block slot is unavailable"
   DataColumnsOutOfRange* =
     "Requested slot is outside of data columns window"
-  InclusionListsOutOfRange* =
-    "Requested slot is outside of inclusion lists window"
   InvalidBlsToExecutionChangeObjectError* =
     "Unable to decode BLS to execution change object(s)"
   BlsToExecutionChangeValidationError* =
