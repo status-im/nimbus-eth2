@@ -105,6 +105,8 @@ proc getGroupsCount(
         # While there no active validators attached.
         CgcCount(dag.cfg.CUSTODY_REQUIREMENT)
       else:
+        # Only count validators whose registry entry is finalized - indices
+        # are never reused, so these are also valid in the head state
         let finalizedValidators = dag.getFinalizedEpochRef().validators_count
         withState(dag.headState):
           CgcCount(dag.cfg.get_validators_custody_requirement(
