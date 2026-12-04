@@ -646,6 +646,33 @@ suite "REST encoding and decoding":
       "GAS_LIMIT" in resp.data["GAS_LIMIT_SCHEDULE"]
       "60000000" in resp.data["GAS_LIMIT_SCHEDULE"]
 
+  test "VCRuntimeConfig getSpec X_COMMITTEE_COUNTS array":
+    const rotatingSpec = """
+      {
+        "data": {
+          "SECONDS_PER_SLOT": "12",
+          "X_MAX_COMMITTEE_COUNT_PER_SLOT": "16",
+          "X_COMMITTEE_COUNTS": ["16", "8", "4", "2", "1"],
+          "DEPOSIT_CHAIN_ID": "3151908"
+        }
+      }
+    """
+    let rotating = RestJson.decode(rotatingSpec, GetSpecVCResponse)
+    check:
+      rotating.data["SECONDS_PER_SLOT"] == "12"
+      rotating.data["X_MAX_COMMITTEE_COUNT_PER_SLOT"] == "16"
+      rotating.data["X_COMMITTEE_COUNTS"] == """["16","8","4","2","1"]"""
+      rotating.data["DEPOSIT_CHAIN_ID"] == "3151908"
+
+    # The value of a network without committee rotation
+    const staticSpec = """
+      {"data": {"X_COMMITTEE_COUNTS": [], "SECONDS_PER_SLOT": "12"}}
+    """
+    let fixed = RestJson.decode(staticSpec, GetSpecVCResponse)
+    check:
+      fixed.data["X_COMMITTEE_COUNTS"] == "[]"
+      fixed.data["SECONDS_PER_SLOT"] == "12"
+
   let examples = Json.decode(Web3SignerExamples, Table[string, Table[string, JsonString]])
 
   for name, example in examples:
