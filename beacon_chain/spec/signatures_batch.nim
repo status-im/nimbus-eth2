@@ -386,6 +386,12 @@ proc collectSignatureSets*(
   #   including peer or RPC
   #   have at most MAX_ATTESTER_SLASHINGS attester slashings.
   for slashing in signed_block.message.body.attester_slashings:
+    if slashing.attestation_1.attesting_indices.lenu64 >
+        MAX_VALIDATORS_PER_COMMITTEE * MAX_COMMITTEES_PER_SLOT or
+      slashing.attestation_2.attesting_indices.lenu64 >
+        MAX_VALIDATORS_PER_COMMITTEE * MAX_COMMITTEES_PER_SLOT:
+      return err("collectSignatureSets: too many attesting indices")
+
     # Attestation 1
     block:
       let

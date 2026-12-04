@@ -244,11 +244,13 @@ proc handleLightClientUpdates*(node: BeaconNode, slot: Slot)
     {.async: (raises: [CancelledError]).} =
   template pool: untyped = node.lightClientPool[]
 
-  doAssert(
-    node.dag.timeParams.lightClientFinalityUpdateSlotOffset ==
-    node.dag.timeParams.lightClientOptimisticUpdateSlotOffset)
-  let sendTime = node.beaconClock.fromNow(
-    slot.light_client_finality_update_time(node.dag.timeParams))
+  let
+    consensusFork = node.dag.cfg.consensusForkAtEpoch(slot.epoch)
+    finalityUpdateTime = slot.light_client_finality_update_time(
+      node.dag.timeParams, consensusFork)
+  doAssert finalityUpdateTime == slot.light_client_optimistic_update_time(
+    node.dag.timeParams, consensusFork)
+  let sendTime = node.beaconClock.fromNow(finalityUpdateTime)
   if sendTime.inFuture:
     debug "Waiting to send LC updates", slot, delay = shortLog(sendTime.offset)
     await sleepAsync(sendTime.offset)

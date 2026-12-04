@@ -2611,15 +2611,17 @@ proc executionParent*(
     # When parent block hash is zero, it could be either genesis or pre-Gloas
     # block. We limit the search to exactly 1 ancestor for these cases to
     # strictly check over hashes.
-    maxDepth = if parentHash.isZero(): 1 else: EXECUTION_PARENT_MAX_DEPTH
+    singleAncestor = parentHash.isZero()
 
   var cur = parentRef
-  debugGloasComment("revisit the max depth of ancestors")
-  for _ in 0 ..< maxDepth:
-    let pBhash = ?dag.loadExecutionBlockHash(cur)
-    if pBhash == parentBlockHash:
+  while not isNil(cur):
+    let (curBlockHash, curParentHash) =
+      dag.loadExecutionAndParentBlockHash(cur)
+    if ?curBlockHash == parentBlockHash:
       return Opt.some(cur)
-    if isNil(cur.parent):
+    # Blocks before the execution parent had no payload, so they build on the
+    # same payload. If this one does not, the payload is not in this chain.
+    if singleAncestor or ?curParentHash != parentBlockHash:
       break
     cur = cur.parent
   Opt.none(BlockRef)

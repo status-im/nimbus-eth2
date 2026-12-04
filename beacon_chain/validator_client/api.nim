@@ -102,10 +102,10 @@ func getMaxAggregationBitsLength(fork: ConsensusFork): uint64 =
   withConsensusFork(fork):
     when consensusFork < ConsensusFork.Electra:
       MAX_VALIDATORS_PER_COMMITTEE
-    elif consensusFork <= ConsensusFork.Gloas:
+    elif consensusFork <= ConsensusFork.Heze:
       MAX_VALIDATORS_PER_COMMITTEE * MAX_COMMITTEES_PER_SLOT
     else:
-      raiseAssert "Unsupported fork!"
+      {.error: "getMaxAggregationBitsLength: unsupported fork!"}
 
 func getMaxSubCommitteeBitsLength(): uint64 =
   SYNC_SUBCOMMITTEE_SIZE
