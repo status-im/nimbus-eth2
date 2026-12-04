@@ -14,8 +14,8 @@ import
   kzg4844/[kzg, kzg_abi],
   # Internals
   ../spec/[
-    beaconstate, state_transition_block, forks, helpers, inclusion_list,
-    network, signatures, peerdas_helpers],
+    beaconstate, state_transition_block, forks, helpers, network, signatures,
+    peerdas_helpers],
   ../consensus_object_pools/[
     attestation_pool, blockchain_dag, block_clearance, block_quarantine,
     column_quarantine, envelope_quarantine, execution_payload_pool,
