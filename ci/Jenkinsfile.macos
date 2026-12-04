@@ -6,7 +6,7 @@
  *   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
  * at your option. This file may not be copied, modified, or distributed except according to those terms.
  */
-library 'status-jenkins-lib@v1.10.2'
+library 'status-jenkins-lib@add-log-upload'
 
 pipeline {
   /* This way we run the same Jenkinsfile on different platforms. */
@@ -54,6 +54,7 @@ pipeline {
   environment {
     XDG_CACHE_HOME = "${env.WORKSPACE_TMP}/.cache"
     PATH = "/nix/var/nix/profiles/default/bin:${env.PATH}"
+    PLATFORM = 'macos/aarch64'
   }
 
   stages {
@@ -66,8 +67,8 @@ pipeline {
         env.NPROC = Math.max(1, cores.intdiv(executors)).toString()
         env.MAKEFLAGS = "V=${params.VERBOSITY} NIM_COMMIT=${params.NIM_COMMIT} -j${env.NPROC}"
         def brew_prefix = brew.prefix()
-        /* Explicit PATH to avoid using HomeBrew LLVM. */
-        env.PATH = "/usr/local/bin:/usr/sbin:/usr/bin:/bin:${brew_prefix}/bin"
+        /* Explicit PATH to avoid using HomeBrew LLVM. Nix profile kept for s5cmd. */
+        env.PATH = "/usr/local/bin:/usr/sbin:/usr/bin:/bin:${brew_prefix}/bin:/nix/var/nix/profiles/default/bin"
         /* Newer Clang 18.0 from Homebrew on macOS, XCode provides 15.0.
          * Temp fix for BLST issue: https://github.com/supranational/blst/issues/209 */
         if (utils.arch() == 'arm64') {
@@ -159,7 +160,13 @@ pipeline {
   }
 
   post {
-    always {
+    success { script {
+      if (utils.isPRBuild()) { github.notifyPR(true, uploadLog: true) }
+    } }
+    failure { script {
+      if (utils.isPRBuild()) { github.notifyPR(false, uploadLog: true) }
+    } }
+    cleanup {
       cleanWs(
         disableDeferredWipeout: true,
         deleteDirs: true
