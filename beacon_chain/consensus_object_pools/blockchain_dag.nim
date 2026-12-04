@@ -295,17 +295,9 @@ func getBlockIdAtSlot*(dag: ChainDAGRef, slot: Slot): Opt[BlockSlotId] =
   # Fallback to database, this only works for backfilled blocks
   let finlow = dag.db.finalizedBlocks.low.expect("at least tailRef written")
   if slot >= finlow:
-    var pos = slot
-    while true:
-      let root = dag.db.finalizedBlocks.get(pos)
-
-      if root.isSome():
-        return ok BlockSlotId.init(
-          BlockId(root: root.get(), slot: pos), slot)
-
-      doAssert pos > finlow, "We should have returned the finlow"
-
-      pos = pos - 1
+    let bid = dag.db.finalizedBlocks.getAtOrBefore(slot)
+      .expect("We should have returned the finlow")
+    return ok BlockSlotId.init(bid, slot)
 
   if slot == GENESIS_SLOT and dag.genesis.isSome():
     return ok dag.genesis.get().atSlot()
@@ -523,11 +515,6 @@ func get_dependent_root*(
   let dependent = dag.atSlot(bid, epoch.attester_dependent_slot).valueOr:
     return ZERO_HASH
   dependent.bid.root
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/fork-choice.md#get_shuffling_dependent_root
-func get_shuffling_dependent_root*(
-    dag: ChainDAGRef, bid: BlockId, epoch: Epoch): Opt[Eth2Digest] =
-  ok (? dag.atSlot(bid, epoch.attester_dependent_slot)).bid.root
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-is_valid_dependent_root
 func is_valid_dependent_root*(
