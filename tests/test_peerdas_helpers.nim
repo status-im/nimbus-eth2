@@ -241,24 +241,41 @@ suite "EIP-7594 Unit Tests":
           sidecars, deneb.KzgCommitments.init(shortened)).isErr
     testBatchGloas()
 
-  test "EIP-7594: Validators custody requirement skips unknown indices":
+  test "EIP-7594: Validators custody requirement":
     let
       cfg = defaultRuntimeConfig
       state = (ref fulu.BeaconState)()
+      balance_per_group = cfg.BALANCE_PER_ADDITIONAL_CUSTODY_GROUP
     var validator_indices: seq[ValidatorIndex]
     for i in 0 ..< 10:
       check state.validators.add Validator(
-        effective_balance: cfg.BALANCE_PER_ADDITIONAL_CUSTODY_GROUP.Gwei)
+        effective_balance: balance_per_group.Gwei)
       validator_indices.add i.ValidatorIndex
-    let known =
-      cfg.get_validators_custody_requirement(state[], validator_indices)
-    validator_indices.add state.validators.lenu64.ValidatorIndex
+
     check:
-      known == 10
-      cfg.get_validators_custody_requirement(state[], validator_indices) ==
-        known
-      cfg.get_validators_custody_requirement(state[], [10.ValidatorIndex]) ==
+      # No / too little balance falls back to VALIDATOR_CUSTODY_REQUIREMENT
+      cfg.get_validators_custody_requirement(state[], []) ==
         cfg.VALIDATOR_CUSTODY_REQUIREMENT
+      cfg.get_validators_custody_requirement(state[], [0.ValidatorIndex]) ==
+        cfg.VALIDATOR_CUSTODY_REQUIREMENT
+      # Effective balances are summed over all attached validators
+      cfg.get_validators_custody_requirement(state[], validator_indices) == 10
+
+    # Floor division - one Gwei short of a group doesn't count
+    state.validators.mitem(3).effective_balance =
+      (balance_per_group * 9 - 1).Gwei
+    check:
+      cfg.get_validators_custody_requirement(
+        state[], [3.ValidatorIndex, 4.ValidatorIndex]) == 9
+
+    # Capped at NUMBER_OF_CUSTODY_GROUPS
+    for i in 0 ..< 3:
+      state.validators.mitem(i).effective_balance =
+        (balance_per_group * 64).Gwei
+    check:
+      cfg.get_validators_custody_requirement(
+        state[], [0.ValidatorIndex, 1.ValidatorIndex, 2.ValidatorIndex]) ==
+          cfg.NUMBER_OF_CUSTODY_GROUPS.uint64
 
   test "KZG: Recover Cells And Kzg Proofs Parallel - valid":
     proc testRecoverParallelValid() =
