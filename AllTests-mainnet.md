@@ -340,7 +340,7 @@ AllTests-mainnet
 ```diff
 + EIP-7594: Batch Verify DataColumnSidecar KZG Proofs (fulu)                                 OK
 + EIP-7594: Batch Verify DataColumnSidecar KZG Proofs (gloas)                                OK
-+ EIP-7594: Validators custody requirement skips unknown indices                             OK
++ EIP-7594: Validators custody requirement                                                   OK
 + EIP-7594: Verify DataColumnSidecar KZG Proofs (fulu, single)                               OK
 + EIP-7594: Verify DataColumnSidecar KZG Proofs (gloas, single)                              OK
 + KZG: Recover Cells And Kzg Proofs Parallel - invalid                                       OK
