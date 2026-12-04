@@ -225,6 +225,25 @@ proc attachPqValidators*(
               vrf_root = shortLog(pqValidator.vrf_root),
               derived = shortLog(attached[].vrfRoot.get(default(Eth2Digest)))
 
+      var unregistered = 0
+      for validator in node.attachedValidators[].validators.values:
+        if validator.kind == ValidatorKind.Local and validator.index.isNone:
+          inc unregistered
+      if unregistered > 0:
+        # Not an error by itself: a deposit may be on its way
+        if node.attachedValidators[].pqSeedSource.isNone:
+          warn "PQ keys of local validators are not in the validator " &
+            "registry, they have no duties. The keys derive from the BLS " &
+            "keys of the validators: a network whose PQ keys derive from " &
+            "a mnemonic needs --pq-seed-mnemonic-file",
+            validators = unregistered,
+            total = node.attachedValidators[].count
+        else:
+          warn "PQ keys of local validators are not in the validator " &
+            "registry, they have no duties",
+            validators = unregistered,
+            total = node.attachedValidators[].count
+
 proc addValidators*(node: BeaconNode) {.async: (raises: [CancelledError]).} =
   info "Loading validators", validatorsDir = node.config.validatorsDir(),
                 keystore_cache_available = not(isNil(node.keystoreCache))

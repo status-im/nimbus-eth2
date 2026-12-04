@@ -238,7 +238,9 @@ proc pollForPqValidatorIndices(
           if validator.needsUpdate() and validator.xmssPubkey.isSome:
             res.add(validator)
         res
-  var updated = 0
+  var
+    updated = 0
+    unregistered = 0
 
   for chunk in pending.chunks(ConcurrentRequests):
     let requests = chunk.mapIt(vc.getPqValidator(
@@ -266,6 +268,7 @@ proc pollForPqValidatorIndices(
                    pubkey = validator.pubkey,
                    xmss_pubkey = shortLog(validator.xmssPubkey.get())
             validator.updated = true
+          inc unregistered
           continue
       validator.updated = true
       var changed = false
@@ -292,6 +295,20 @@ proc pollForPqValidatorIndices(
         changed = true
       if changed:
         inc(updated)
+
+  if unregistered > 0 and not vc.pqUnregisteredLogged:
+    vc.pqUnregisteredLogged = true
+    # Not an error by itself: a deposit may be on its way
+    if vc.attachedValidators[].pqSeedSource.isNone:
+      warn "PQ keys of local validators are not in the validator registry, " &
+           "they have no duties. The keys derive from the BLS keys of the " &
+           "validators: a network whose PQ keys derive from a mnemonic " &
+           "needs --pq-seed-mnemonic-file",
+           validators = unregistered, total = len(pending)
+    else:
+      warn "PQ keys of local validators are not in the validator registry, " &
+           "they have no duties",
+           validators = unregistered, total = len(pending)
 
   if updated > 0:
     info "Validator indices updated",
