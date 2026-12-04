@@ -103,7 +103,7 @@ pq-devnet-0 and pq-devnet-1.
 
 `--telemetry-events=pq,cl` makes the beacon node export the measurement
 events of the [event contract](https://github.com/ethDreamer/pq-measurement-spec)
-`eth.telemetry/0.4` as OTLP log records: the `pq` family (aggregates received,
+`eth.telemetry/0.5` as OTLP log records: the `pq` family (aggregates received,
 validated and published, the calls of the prover, the duties of aggregators
 and proposers) and the `cl` family (blocks and payload envelopes published,
 received, validated and imported). `pq` or `cl` alone selects one family; the
