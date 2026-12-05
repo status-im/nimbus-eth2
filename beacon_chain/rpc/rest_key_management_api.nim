@@ -421,8 +421,6 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
 
     if not(host.checkValidatorKeystoreDir(pubkey)):
       return keymanagerApiError(Http404, ValidatorNotFoundError)
-    if not(host.checkConfigFile(ConfigFileKind.FeeRecipientFile, pubkey)):
-      return keymanagerApiError(Http404, PathNotFoundError)
 
     let res = host.removeFeeRecipientFile(pubkey)
     if res.isOk:
@@ -495,8 +493,6 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
 
     if not(host.checkValidatorKeystoreDir(pubkey)):
       return keymanagerApiError(Http404, ValidatorNotFoundError)
-    if not(host.checkConfigFile(ConfigFileKind.GasLimitFile, pubkey)):
-      return keymanagerApiError(Http404, PathNotFoundError)
 
     let res = host.removeGasLimitFile(pubkey)
     if res.isOk:
@@ -772,8 +768,6 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
 
     if not(host.checkValidatorKeystoreDir(pubkey)):
       return keymanagerApiError(Http404, ValidatorNotFoundError)
-    if not(host.checkConfigFile(ConfigFileKind.GraffitiFile, pubkey)):
-      return keymanagerApiError(Http404, PathNotFoundError)
 
     let res = host.removeGraffitiFile(pubkey)
     if res.isOk:

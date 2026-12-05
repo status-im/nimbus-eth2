@@ -469,6 +469,7 @@ AllTests-mainnet
 ```diff
 + Configuring the fee recipient [Beacon Node] [Preset: mainnet]                              OK
 + Configuring the fee recipient for dynamic validator [Beacon Node] [Preset: mainnet]        OK
++ Deleting the unset fee recipient of a managed validator returns 204 [Beacon Node] [Preset: OK
 + Invalid Authorization Header [Beacon Node] [Preset: mainnet]                               OK
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
@@ -505,6 +506,7 @@ AllTests-mainnet
 ```diff
 + Configuring the gas limit [Beacon Node] [Preset: mainnet]                                  OK
 + Configuring the gas limit for dynamic validator [Beacon Node] [Preset: mainnet]            OK
++ Deleting the unset gas limit of a managed validator returns 204 [Beacon Node] [Preset: mai OK
 + Invalid Authorization Header [Beacon Node] [Preset: mainnet]                               OK
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
@@ -587,6 +589,7 @@ AllTests-mainnet
 ## Graffiti management [Beacon Node] [Preset: mainnet]
 ```diff
 + Configuring the graffiti [Beacon Node] [Preset: mainnet]                                   OK
++ Deleting the unset graffiti of a managed validator returns 204 [Beacon Node] [Preset: main OK
 + Invalid Authorization Header [Beacon Node] [Preset: mainnet]                               OK
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
