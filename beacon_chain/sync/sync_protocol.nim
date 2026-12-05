@@ -8,6 +8,7 @@
 {.push raises: [], gcsafe.}
 
 import
+  std/[algorithm, sequtils],
   chronicles, chronos, snappy, snappy/codec,
   ../spec/[eth2_ssz_serialization, helpers, forks, network],
   ../beacon_clock,
@@ -646,6 +647,11 @@ p2pProtocol BeaconSync(version = 1,
       startIndex =
         dag.getBlockRange(startSlot, blockIds.toOpenArray(0, endIndex))
 
+    # https://github.com/ethereum/consensus-specs/blob/v1.6.0/specs/fulu/p2p-interface.md#datacolumnsidecarsbyrange-v1
+    # "The following data column sidecars, where they exist, MUST be sent in
+    # `(slot, column_index)` order."
+    let columns = reqColumns.asSeq.sorted().deduplicate(isSorted = true)
+
     var
       found = 0'u64
       bytes: seq[byte]
@@ -653,7 +659,7 @@ p2pProtocol BeaconSync(version = 1,
     block outer:
       for i in startIndex..endIndex:
         let blockFork = dag.cfg.consensusForkAtEpoch(blockIds[i].slot.epoch)
-        for k in reqColumns:
+        for k in columns:
           if dag.db.getDataColumnSidecarSZ(
               blockFork, blockIds[i].root, ColumnIndex k, bytes):
             let uncompressedLen = uncompressedLenFramed(bytes).valueOr:
