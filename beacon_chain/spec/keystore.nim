@@ -18,7 +18,7 @@ import
   eth/keyfile/uuid, blscurve,
   json_serialization, json_serialization/std/options,
   chronos/timer,
-  nimcrypto/[sha2, rijndael, pbkdf2, bcmode, hash, scrypt],
+  nimcrypto/[sha2, rijndael, pbkdf2, bcmode, hash, hmac, scrypt],
   # Local modules
   libp2p/crypto/crypto as lcrypto,
   ./datatypes/base, ./[ssz_codec, signatures]
@@ -66,12 +66,14 @@ type
 
   CipherFunctionKind* = enum
     aes128CtrCipher = "aes-128-ctr"
+    aes256CtrCipher = "aes-256-ctr"
+      ## Of ERC-8519 keystores only, see `PqKeystore`
 
   CipherBytes* = distinct seq[byte]
 
   Cipher* = object
     case function*: CipherFunctionKind
-    of aes128CtrCipher:
+    of aes128CtrCipher, aes256CtrCipher:
       params*: Aes128CtrParams
     message*: CipherBytes
 
@@ -134,6 +136,34 @@ type
     uuid*: string
     version*: int
 
+  PqKeystorePubkey* = distinct array[32, byte]
+    ## A leanXMSS public key as an ERC-8519 keystore names it
+
+  PqKeystoreSeed* = array[32, byte]
+    ## The secret of an ERC-8519 keystore: an ERC-8517 account seed
+
+  # https://github.com/ethereum/ERCs/blob/master/ERCS/erc-8519.md
+  PqKeystore* = object
+    ## The keystore of the account seed that the post-quantum keys of a
+    ## validator are expanded from: an ERC-2335 keystore with a 64-byte
+    ## decryption key, AES-256 and the version `5`.
+    crypto*: Crypto
+    description*: Option[string]
+    scheme*: string
+    pubkey*: PqKeystorePubkey
+    path*: KeyPath
+    uuid*: string
+    version*: int
+
+  KeystoreVersion* = object
+    ## The field that tells the formats of keystores apart
+    version*: int
+
+  PqKeystoreKey* = object
+    ## What an ERC-8519 keystore gives once decrypted
+    seed*: PqKeystoreSeed
+    pubkey*: PqKeystorePubkey
+
   KeystoreKind* = enum
     Local, Remote
 
@@ -170,6 +200,10 @@ type
       privateKey*: ValidatorPrivKey
       path*: KeyPath
       uuid*: string
+      pqKey*: Opt[PqKeystoreKey]
+        ## Set when the keystore is an ERC-8519 one. Such a validator has no
+        ## BLS key: `privateKey` and `pubkey` are then a local name of it,
+        ## see `pqLocalKey`.
     of KeystoreKind.Remote:
       flags*: set[RemoteKeystoreFlag]
       remotes*: seq[RemoteSignerInfo]
@@ -242,6 +276,14 @@ type
 
 const
   keyLen = 32
+
+  pqKeystoreVersion* = 5
+  pqKeystoreScheme* = "leanxmss"
+  pqKeyLen = 64
+    ## Decryption key of an ERC-8519 keystore: the AES-256 key followed by
+    ## the key of the checksum
+  pqScryptMaxMem = 1'u64 shl 31
+    ## Memory a scrypt key derivation of an ERC-8519 keystore may ask for
 
   scryptParams = ScryptParams(
     dklen: uint64 keyLen,
@@ -545,12 +587,34 @@ proc readValue*(r: var JsonReader, value: var Aes128CtrIv)
 
   if s.len != 32:
     r.raiseUnexpectedValue(
-      "The aes-128-ctr IV must be a string of length 32")
+      "The AES-CTR IV must be a string of length 32")
 
   value = Aes128CtrIv ncrutils.fromHex(s)
   if len(seq[byte](value)) != 16:
     r.raiseUnexpectedValue(
-      "The aes-128-ctr IV must be a valid hex string")
+      "The AES-CTR IV must be a valid hex string")
+
+proc readValue*(r: var JsonReader, value: var PqKeystorePubkey)
+               {.raises: [SerializationError, IOError].} =
+  let
+    s = r.readValue(string)
+    offset = if s.startsWith("0x"): 2 else: 0
+  if s.len - offset != 64 or not allCharsInSet(
+      s.substr(offset), {'0'..'9', 'a'..'f', 'A'..'F'}):
+    r.raiseUnexpectedValue(
+      "The leanXMSS public key must be 64 hexadecimal characters")
+  let bytes = ncrutils.fromHex(s.substr(offset))
+  if bytes.len != 32:
+    r.raiseUnexpectedValue(
+      "The leanXMSS public key must be 64 hexadecimal characters")
+  var res: array[32, byte]
+  res[0 ..< 32] = bytes
+  value = PqKeystorePubkey res
+
+func `==`*(a, b: PqKeystorePubkey): bool {.borrow.}
+
+func toHex*(pubkey: PqKeystorePubkey): string =
+  ncrutils.toHex(distinctBase pubkey, {HexFlags.LowerCase})
 
 proc readValue*[T: SimpleHexEncodedTypes](r: var JsonReader, value: var T) {.
      raises: [SerializationError, IOError].} =
@@ -620,7 +684,7 @@ template readValueImpl(r: var JsonReader, value: var Cipher) =
     of "params":
       if functionSpecified:
         case value.function
-        of aes128CtrCipher:
+        of aes128CtrCipher, aes256CtrCipher:
           r.readValue(value.params)
       else:
         r.raiseUnexpectedValue(
@@ -977,6 +1041,9 @@ func decryptCryptoField*(crypto: Crypto, decKey: openArray[byte],
     return DecryptionStatus.InvalidKeystore
   if len(decKey) < keyLen:
     return DecryptionStatus.InvalidKeystore
+  if crypto.cipher.function != aes128CtrCipher:
+    # AES-256 goes with the key layout of `decryptPqKeystore`
+    return DecryptionStatus.InvalidKeystore
   let valid =
     case crypto.checksum.function
     of sha256Checksum:
@@ -986,8 +1053,7 @@ func decryptCryptoField*(crypto: Crypto, decKey: openArray[byte],
   if not valid:
     return DecryptionStatus.InvalidPassword
 
-  case crypto.cipher.function
-  of aes128CtrCipher:
+  block:
     template params: auto = crypto.cipher.params
     var aesCipher: CTR[aes128]
     outSecret.setLen(crypto.cipher.message.bytes.len)
@@ -1036,6 +1102,21 @@ template parseKeystore*(jsonContent: string): Keystore =
               requireAllFields = true,
               allowUnknownFields = true)
 
+template parsePqKeystore*(jsonContent: string): PqKeystore =
+  Json.decode(jsonContent, PqKeystore,
+              requireAllFields = true,
+              allowUnknownFields = true)
+
+proc keystoreVersion*(jsonContent: string): Opt[int] =
+  ## The `version` of a keystore file, which tells an ERC-8519 keystore (`5`)
+  ## from an ERC-2335 one (`4`); none when the file has no such field.
+  try:
+    Opt.some Json.decode(
+      jsonContent, KeystoreVersion,
+      requireAllFields = true, allowUnknownFields = true).version
+  except SerializationError:
+    Opt.none(int)
+
 template parseNetKeystore*(jsonContent: string): NetKeystore =
   Json.decode(jsonContent, NetKeystore,
               requireAllFields = true,
@@ -1046,11 +1127,11 @@ template parseRemoteKeystore*(jsonContent: string): RemoteKeystore =
               requireAllFields = false,
               allowUnknownFields = true)
 
-func getSaltKey(keystore: Keystore, password: KeystorePass): KdfSaltKey =
+func getSaltKey(crypto: Crypto, password: KeystorePass): KdfSaltKey =
   let digest =
-    case keystore.crypto.kdf.function
+    case crypto.kdf.function
     of kdfPbkdf2:
-      template params: auto = keystore.crypto.kdf.pbkdf2Params
+      template params: auto = crypto.kdf.pbkdf2Params
       withEth2Hash:
         h.update(seq[byte](params.salt))
         h.update(password.str.toOpenArrayByte(0, len(password.str) - 1))
@@ -1059,7 +1140,7 @@ func getSaltKey(keystore: Keystore, password: KeystorePass): KdfSaltKey =
         let prf = $params.prf
         h.update(prf.toOpenArrayByte(0, len(prf) - 1))
     of kdfScrypt:
-      template params: auto = keystore.crypto.kdf.scryptParams
+      template params: auto = crypto.kdf.scryptParams
       withEth2Hash:
         h.update(seq[byte](params.salt))
         h.update(password.str.toOpenArrayByte(0, len(password.str) - 1))
@@ -1119,41 +1200,56 @@ proc pruneExpiredKeys*(cache: KeystoreCacheRef) =
   for item in keys:
     cache.table.del(item)
 
-proc init*(t: typedesc[KeystoreCacheItem], keystore: Keystore,
+proc init*(t: typedesc[KeystoreCacheItem], crypto: Crypto,
            key: openArray[byte]): KeystoreCacheItem =
-  KeystoreCacheItem(flag: CacheItemFlag.Present, kdf: keystore.crypto.kdf,
-                    cipher: keystore.crypto.cipher, decryptionKey: @key,
+  KeystoreCacheItem(flag: CacheItemFlag.Present, kdf: crypto.kdf,
+                    cipher: crypto.cipher, decryptionKey: @key,
                     timestamp: Moment.now())
 
-func getCachedKey*(cache: KeystoreCacheRef,
-                   keystore: Keystore, password: KeystorePass): Opt[seq[byte]] =
+proc init*(t: typedesc[KeystoreCacheItem], keystore: Keystore,
+           key: openArray[byte]): KeystoreCacheItem =
+  KeystoreCacheItem.init(keystore.crypto, key)
+
+func getCachedKey(cache: KeystoreCacheRef,
+                  crypto: Crypto, password: KeystorePass): Opt[seq[byte]] =
   if isNil(cache): return Opt.none(seq[byte])
   let
-    saltKey = keystore.getSaltKey(password)
+    saltKey = crypto.getSaltKey(password)
     item = cache.table.getOrDefault(saltKey)
   case item.flag
   of CacheItemFlag.Present:
-    if (item.kdf == keystore.crypto.kdf) and
-       (item.cipher == keystore.crypto.cipher):
+    if (item.kdf == crypto.kdf) and (item.cipher == crypto.cipher):
       Opt.some(item.decryptionKey)
     else:
       Opt.none(seq[byte])
   else:
     Opt.none(seq[byte])
 
+func getCachedKey*(cache: KeystoreCacheRef,
+                   keystore: Keystore, password: KeystorePass): Opt[seq[byte]] =
+  cache.getCachedKey(keystore.crypto, password)
+
+proc setCachedKey(cache: KeystoreCacheRef, crypto: Crypto,
+                  password: KeystorePass, key: openArray[byte]) =
+  if isNil(cache): return
+  let saltKey = crypto.getSaltKey(password)
+  cache.table[saltKey] = KeystoreCacheItem.init(crypto, key)
+
 proc setCachedKey*(cache: KeystoreCacheRef, keystore: Keystore,
                    password: KeystorePass, key: openArray[byte]) =
-  if isNil(cache): return
-  let saltKey = keystore.getSaltKey(password)
-  cache.table[saltKey] = KeystoreCacheItem.init(keystore, key)
+  cache.setCachedKey(keystore.crypto, password, key)
 
-func destroyCacheKey*(cache: KeystoreCacheRef,
-                      keystore: Keystore, password: KeystorePass) =
+func destroyCacheKey(cache: KeystoreCacheRef,
+                     crypto: Crypto, password: KeystorePass) =
   if isNil(cache): return
-  let saltKey = keystore.getSaltKey(password)
+  let saltKey = crypto.getSaltKey(password)
   cache.table.withValue(saltKey, item):
     burnMem(item[].decryptionKey)
   cache.table.del(saltKey)
+
+func destroyCacheKey*(cache: KeystoreCacheRef,
+                      keystore: Keystore, password: KeystorePass) =
+  cache.destroyCacheKey(keystore.crypto, password)
 
 proc decryptKeystore*(keystore: Keystore,
                       password: KeystorePass,
@@ -1205,6 +1301,131 @@ proc decryptKeystore*(keystore: Keystore,
 proc decryptKeystore*(keystore: JsonString,
                       password: KeystorePass): KsResult[ValidatorPrivKey] =
   decryptKeystore(keystore, password, nil)
+
+# ERC-8519: keystore of the account seed of the post-quantum keys
+# https://github.com/ethereum/ERCs/blob/master/ERCS/erc-8519.md
+
+func getPqDecryptionKey(crypto: Crypto, password: KeystorePass,
+                        decKey: var seq[byte]): DecryptionStatus =
+  ## The 64-byte decryption key of an ERC-8519 keystore. The parameters of
+  ## the key derivation are those of the keystore, whatever its tool chose.
+  case crypto.kdf.function
+  of kdfPbkdf2:
+    template params: auto = crypto.kdf.pbkdf2Params
+    if params.dklen != pqKeyLen or params.c == 0 or
+        params.c > high(int32).uint64 or params.salt.bytes.len == 0:
+      return DecryptionStatus.InvalidKeystore
+    decKey = Eth2DigestCtx.pbkdf2(
+      password.str, params.salt.bytes, int(params.c), pqKeyLen)
+  of kdfScrypt:
+    template params: auto = crypto.kdf.scryptParams
+    if params.dklen != pqKeyLen or params.salt.bytes.len == 0 or
+        params.n <= 1 or params.n > (1 shl 30) or
+        params.r <= 0 or params.r > (1 shl 20) or
+        params.p <= 0 or params.p > (1 shl 20) or
+        128'u64 * uint64(params.r) * (uint64(params.n) + uint64(params.p)) >
+          pqScryptMaxMem:
+      return DecryptionStatus.InvalidKeystore
+    let (xyvLen, bLen) = scryptCalc(params.n, params.r, params.p)
+    var
+      xyv = newSeq[uint32](xyvLen)
+      b = newSeq[byte](bLen)
+      key = newSeq[byte](pqKeyLen)
+    # Zero when `n` is not a power of two
+    let written = scrypt(
+      password.str, params.salt.bytes, params.n, params.r, params.p, xyv, b,
+      key)
+    burnMem(xyv)
+    burnMem(b)
+    if written != pqKeyLen:
+      return DecryptionStatus.InvalidKeystore
+    decKey = move(key)
+  if decKey.len != pqKeyLen:
+    return DecryptionStatus.InvalidKeystore
+  DecryptionStatus.Success
+
+func decryptPqCryptoField(crypto: Crypto, decKey: openArray[byte],
+                          outSecret: var seq[byte]): DecryptionStatus =
+  ## The secret of an ERC-8519 keystore: the checksum is over the second half
+  ## of the decryption key, the first half is the AES-256 key.
+  if crypto.cipher.function != aes256CtrCipher or
+      crypto.cipher.message.bytes.len == 0 or len(decKey) != pqKeyLen:
+    return DecryptionStatus.InvalidKeystore
+  let valid =
+    case crypto.checksum.function
+    of sha256Checksum:
+      crypto.checksum.message == shaChecksum(
+        decKey.toOpenArray(32, 63), crypto.cipher.message.bytes)
+  if not valid:
+    return DecryptionStatus.InvalidPassword
+
+  var aesCipher: CTR[aes256]
+  outSecret.setLen(crypto.cipher.message.bytes.len)
+  aesCipher.init(decKey.toOpenArray(0, 31), crypto.cipher.params.iv.bytes)
+  aesCipher.decrypt(crypto.cipher.message.bytes, outSecret)
+  aesCipher.clear()
+  DecryptionStatus.Success
+
+proc decryptPqKeystore*(keystore: PqKeystore,
+                        password: KeystorePass,
+                        cache: KeystoreCacheRef): KsResult[PqKeystoreSeed] =
+  ## The account seed that ``keystore`` holds. The caller checks that the
+  ## leanXMSS key of the seed is the `pubkey` of the keystore.
+  if keystore.version != pqKeystoreVersion:
+    return err("Keystore version " & $keystore.version & " is not " &
+      $pqKeystoreVersion)
+  if keystore.scheme != pqKeystoreScheme:
+    return err("Unknown keystore scheme '" & keystore.scheme & "'")
+
+  var secret: seq[byte]
+  defer: burnMem(secret)
+
+  while true:
+    let res = cache.getCachedKey(keystore.crypto, password)
+    if res.isNone():
+      var decKey: seq[byte]
+      defer: burnMem(decKey)
+
+      let kres = getPqDecryptionKey(keystore.crypto, password, decKey)
+      if kres != DecryptionStatus.Success:
+        return err($kres)
+      let dres = decryptPqCryptoField(keystore.crypto, decKey, secret)
+      if dres != DecryptionStatus.Success:
+        return err($dres)
+      cache.setCachedKey(keystore.crypto, password, decKey)
+      break
+    else:
+      var decKey = res.get()
+      defer: burnMem(decKey)
+
+      let dres = decryptPqCryptoField(keystore.crypto, decKey, secret)
+      if dres == DecryptionStatus.Success:
+        break
+
+      cache.destroyCacheKey(keystore.crypto, password)
+
+  var seed: PqKeystoreSeed
+  if secret.len != seed.len:
+    return err("The secret of the keystore is not 32 bytes")
+  seed[0 ..< seed.len] = secret
+  ok seed
+
+proc decryptPqKeystore*(keystore: PqKeystore,
+                        password: KeystorePass): KsResult[PqKeystoreSeed] =
+  decryptPqKeystore(keystore, password, nil)
+
+func pqLocalKey*(seed: PqKeystoreSeed): ValidatorPrivKey =
+  ## Validators are known to the validator pool, the slashing protection
+  ## database and the keymanager API by a BLS public key. The validator of an
+  ## ERC-8519 keystore has none, so it gets this one as a local name. It is
+  ## derived one-way from the account seed with a domain of its own, so that
+  ## it tells nothing about the seed or the keys expanded from it, and it
+  ## signs no message of a PQ network.
+  const domain = "local name of a PQ validator"
+  var digest = sha256.hmac(seed, domain.toOpenArrayByte(0, domain.high))
+  let key = deriveMasterKey(KeySeed @(digest.data))
+  burnMem(digest)
+  key
 
 proc writeValue*(
     writer: var JsonWriter, value: lcrypto.PublicKey

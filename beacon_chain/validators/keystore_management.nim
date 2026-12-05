@@ -13,7 +13,7 @@ import
   bearssl/rand,
   serialization, blscurve, confutils,
   nimbus_security_resources,
-  ../spec/[eth2_merkleization, keystore, crypto],
+  ../spec/[eth2_merkleization, keystore, crypto, pq_seeds, xmss],
   ../spec/datatypes/base,
   stew/[io2, byteutils], libp2p/crypto/crypto as lcrypto,
   nimcrypto/utils as ncrutils,
@@ -44,6 +44,9 @@ const
   GraffitiBytesFilename = "graffiti.hex"
   BuilderConfigPath = "payload_builder.json"
   KeyNameSize = 98 # 0x + hexadecimal key representation 96 characters.
+  PqKeyNameSize = 66
+    # 0x + the 64 characters of a leanXMSS public key: the directory of an
+    # ERC-8519 keystore
   MaxKeystoreFileSize = 65536
 
 type
@@ -177,6 +180,23 @@ func init*(T: type KeystoreData,
     handle: handle,
     version: uint64(keystore.version),
     pubkey: privateKey.toPubKey().toPubKey()
+  )
+
+func init(T: type KeystoreData, seed: PqKeystoreSeed, keystore: PqKeystore,
+          handle: FileLockHandle): T {.raises: [].} =
+  ## The validator of an ERC-8519 keystore, whose keys are expanded from
+  ## ``seed``. It has no BLS key: the one here is its local name.
+  let privateKey = pqLocalKey(seed)
+  KeystoreData(
+    kind: KeystoreKind.Local,
+    privateKey: privateKey,
+    description: keystore.description,
+    path: keystore.path,
+    uuid: keystore.uuid,
+    handle: handle,
+    version: uint64(keystore.version),
+    pubkey: privateKey.toPubKey().toPubKey(),
+    pqKey: Opt.some(PqKeystoreKey(seed: seed, pubkey: keystore.pubkey))
   )
 
 func init(T: type KeystoreData, keystore: RemoteKeystore,
@@ -454,6 +474,75 @@ proc loadRemoteKeystoreImpl(validatorsDir,
   success = true
   Opt.some(keystore)
 
+proc decryptPqKeystoreChecked(
+    keystore: PqKeystore, password: KeystorePass,
+    cache: KeystoreCacheRef): KsResult[PqKeystoreSeed] =
+  ## The account seed of ``keystore``, when the leanXMSS key of the seed can
+  ## be the one that the keystore names. Only the public parameter of the key
+  ## is compared here, a single hash: the Merkle root in the other half takes
+  ## the trees of the key and is compared once they are there, see
+  ## `initPqKeys`.
+  let
+    seed = ? decryptPqKeystore(keystore, password, cache)
+    param = xmssPublicParam(derive_xmss_seed(seed)).valueOr:
+      return err("Cannot derive the leanXMSS key of the keystore")
+  if param != XMSSPubkey(blob: distinctBase(keystore.pubkey)).publicParam:
+    return err("The leanXMSS key of the seed in the keystore is not the " &
+      "public key that the keystore names")
+  ok seed
+
+proc loadPqKeystoreImpl(
+    buffer, keystorePath, passphrasePath, validatorsDir, secretsDir,
+    keyName: string, nonInteractive: bool, cache: KeystoreCacheRef,
+    handle: FileLockHandle): Opt[KeystoreData] =
+  ## `loadLocalKeystoreImpl` for the ERC-8519 keystore in ``buffer``, the
+  ## content of the locked file ``handle``.
+  let keystore =
+    try:
+      parsePqKeystore(buffer)
+    except SerializationError as e:
+      error "Invalid local keystore file", key_path = keystorePath,
+            error_msg = e.formatMsg(keystorePath)
+      return Opt.none(KeystoreData)
+
+  if fileExists(passphrasePath):
+    if not(checkSensitiveFilePermissions(passphrasePath)):
+      error "Password file has insecure permissions", key_path = keystorePath
+      return Opt.none(KeystoreData)
+
+    let
+      passphrase = loadSecretFile(passphrasePath).valueOr:
+        error "Failed to read passphrase file", error_msg = error,
+              path = passphrasePath
+        return Opt.none(KeystoreData)
+      seed = decryptPqKeystoreChecked(keystore, passphrase, cache).valueOr:
+        error "Failed to decrypt keystore", key_path = keystorePath,
+              secure_path = passphrasePath, reason = error
+        return Opt.none(KeystoreData)
+    return Opt.some(KeystoreData.init(seed, keystore, handle))
+
+  if nonInteractive:
+    error "Unable to load validator key store. Please ensure matching " &
+          "passphrase exists in the secrets dir", key_path = keystorePath,
+          key_name = keyName, validatorsDir, secretsDir = secretsDir
+    return Opt.none(KeystoreData)
+
+  let
+    prompt = "Please enter passphrase for key \"" &
+             (validatorsDir / keyName) & "\": "
+    seed = keyboardGetPassword[PqKeystoreSeed](prompt, 3,
+      proc (password: string): KsResult[PqKeystoreSeed] =
+        let decrypted = decryptPqKeystoreChecked(
+          keystore, KeystorePass.init password, cache)
+        if decrypted.isErr():
+          error "Keystore decryption failed. Please try again",
+                keystore_path = keystorePath, reason = decrypted.error
+        decrypted
+    ).valueOr:
+      return Opt.none(KeystoreData)
+
+  Opt.some(KeystoreData.init(seed, keystore, handle))
+
 proc loadLocalKeystoreImpl(validatorsDir, secretsDir, keyName: string,
                            nonInteractive: bool,
                            cache: KeystoreCacheRef): Opt[KeystoreData] =
@@ -475,22 +564,30 @@ proc loadLocalKeystoreImpl(validatorsDir, secretsDir, keyName: string,
       discard handle.closeLockedFile()
 
   let
-    keystore =
+    buffer =
       block:
         let gres = handle.getData(MaxKeystoreFileSize)
         if gres.isErr():
           error "Could not read local keystore file", key_path = keystorePath,
                 error_msg = ioErrorMsg(gres.error())
           return Opt.none(KeystoreData)
-        let buffer = gres.get()
-        let data =
-          try:
-            parseKeystore(buffer)
-          except SerializationError as e:
-            error "Invalid local keystore file", key_path = keystorePath,
-                  error_msg = e.formatMsg(keystorePath)
-            return Opt.none(KeystoreData)
-        data
+        gres.get()
+
+  if keystoreVersion(buffer) == Opt.some(pqKeystoreVersion):
+    let res = loadPqKeystoreImpl(
+      buffer, keystorePath, passphrasePath, validatorsDir, secretsDir,
+      keyName, nonInteractive, cache, handle)
+    success = res.isSome()
+    return res
+
+  let
+    keystore =
+      try:
+        parseKeystore(buffer)
+      except SerializationError as e:
+        error "Invalid local keystore file", key_path = keystorePath,
+              error_msg = e.formatMsg(keystorePath)
+        return Opt.none(KeystoreData)
 
   if fileExists(passphrasePath):
     if not(checkSensitiveFilePermissions(passphrasePath)):
@@ -619,7 +716,14 @@ proc removeValidator*(pool: var ValidatorPool,
   let cres = validator.data.handle.closeLockedFile()
   if cres.isErr():
     return err("Could not unlock validator keystore file")
-  let res = removeValidatorFiles(validatorsDir, secretsDir, publicKey.fsName, kind)
+  let
+    # The directory of an ERC-8519 keystore has the name of its leanXMSS key
+    keyName =
+      if validator.pqKeystorePubkey.isSome:
+        validator.pqKeystorePubkey.get.toHex()
+      else:
+        publicKey.fsName
+    res = removeValidatorFiles(validatorsDir, secretsDir, keyName, kind)
   if res.isErr():
     return err(res.error())
   pool.removeValidator(publicKey)
@@ -627,8 +731,9 @@ proc removeValidator*(pool: var ValidatorPool,
 
 func checkKeyName(keyName: string): Result[void, string] =
   const keyAlphabet = {'a'..'f', 'A'..'F', '0'..'9'}
-  if len(keyName) != KeyNameSize:
-    return err("Length should be at least " & $KeyNameSize & " characters")
+  if len(keyName) != KeyNameSize and len(keyName) != PqKeyNameSize:
+    return err("Length should be " & $KeyNameSize & " characters, or " &
+      $PqKeyNameSize & " for the keystore of a PQ key")
   if keyName[0] != '0' or keyName[1] != 'x':
     return err("Name should be prefixed with '0x' characters")
   for index in 2 ..< len(keyName):

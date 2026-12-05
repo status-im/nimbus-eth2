@@ -225,13 +225,17 @@ proc attachPqValidators*(
               vrf_root = shortLog(pqValidator.vrf_root),
               derived = shortLog(attached[].vrfRoot.get(default(Eth2Digest)))
 
-      var unregistered = 0
+      var
+        unregistered = 0
+        fromBlsKey = 0
       for validator in node.attachedValidators[].validators.values:
         if validator.kind == ValidatorKind.Local and validator.index.isNone:
           inc unregistered
+          if validator.pqKeysFromBlsKey:
+            inc fromBlsKey
       if unregistered > 0:
         # Not an error by itself: a deposit may be on its way
-        if node.attachedValidators[].pqSeedSource.isNone:
+        if fromBlsKey > 0 and node.attachedValidators[].pqSeedSource.isNone:
           warn "PQ keys of local validators are not in the validator " &
             "registry, they have no duties. The keys derive from the BLS " &
             "keys of the validators: a network whose PQ keys derive from " &
