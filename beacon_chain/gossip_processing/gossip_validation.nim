@@ -1167,8 +1167,10 @@ proc validateAttestation*(
   # store.finalized_checkpoint.epoch) == store.finalized_checkpoint.root
   let shufflingRef = pool.dag.findShufflingRef(target.blck.bid, target.slot.epoch).valueOr:
     # getShufflingRef might be slow here, so first try to eliminate by
-    # signature check
-    doSigCheck()
+    # signature check - unless the pubkey is unknown, in which case the
+    # attester is not a committee member and the check below rejects it
+    if pool.dag.validatorKey(validator_index).isSome():
+      doSigCheck()
     pool.dag.getShufflingRef(target.blck, target.slot.epoch, false).valueOr:
       # Target is verified - shouldn't happen
       warn "No shuffling for SingleAttestation - report bug",
