@@ -16,7 +16,7 @@ import
   ../conf,
   ../consensus_object_pools/[blockchain_dag, block_dag, column_quarantine]
 
-from std/sequtils import filterIt
+from std/sequtils import keepItIf
 from ../beacon_clock import GetBeaconTimeFn
 
 logScope: topics = "validator_custody"
@@ -53,6 +53,10 @@ type
     curGroupsCount: CgcCount
     curColumnMap: ColumnMap
     validatorsCount: int
+    validatorIndices: seq[ValidatorIndex]
+    epochRequirements: seq[tuple[checkpoint: BlockSlotId, requirement: uint64]]
+    finalized: Opt[BlockSlotId]
+    validatorsRequirement: Opt[uint64]
     fuluColumnQuarantine: ref FuluColumnQuarantine
     gloasColumnQuarantine: ref GloasColumnQuarantine
     state: ValidatorCustodyState
@@ -88,11 +92,11 @@ func supernodeColumnsCount*(): int =
 func lightSupernodeColumnsCount*(): int =
   NUMBER_OF_COLUMNS div 2
 
-proc getGroupsCount(
+func getGroupsCount(
   state: ValidatorCustodyState,
   config: BeaconNodeConf,
   dag: ChainDAGRef,
-  validatorIndices: openArray[ValidatorIndex]
+  validatorsRequirement: Opt[uint64]
 ): CgcCount =
   case state
   of ValidatorCustodyState.Init, ValidatorCustodyState.FullCustody:
@@ -101,17 +105,11 @@ proc getGroupsCount(
     elif config.lightSupernode:
       lightSupernodeGroupsCount(dag.cfg)
     else:
-      if validatorIndices.len == 0:
+      if validatorsRequirement.isNone:
         # While there no active validators attached.
         CgcCount(dag.cfg.CUSTODY_REQUIREMENT)
       else:
-        # Only count validators whose registry entry is finalized - indices
-        # are never reused, so these are also valid in the head state
-        let finalizedValidators = dag.getFinalizedEpochRef().validators_count
-        withState(dag.headState):
-          CgcCount(dag.cfg.get_validators_custody_requirement(
-            forkyState.data,
-            validatorIndices.filterIt(it < finalizedValidators)))
+        CgcCount(validatorsRequirement.get)
   of ValidatorCustodyState.LimitedCustody:
     CgcCount(dag.cfg.CUSTODY_REQUIREMENT)
   of ValidatorCustodyState.StabilityPeriod:
@@ -139,11 +137,79 @@ func getColumnMap(
     dag.cfg.resolve_column_map_from_custody_groups(
       network.nodeId, CustodyIndex(groupsCount))
 
+proc getValidatorsCustodyRequirement*(
+    dag: ChainDAGRef,
+    validatorIndices: openArray[ValidatorIndex]
+): Opt[uint64] =
+  let
+    finalized = ? dag.finalizedHead.toBlockSlotId()
+    tmpState = assignClone(dag.headState)
+  dag.withUpdatedState(tmpState[], finalized) do:
+    withState(updatedState):
+      Opt.some(dag.cfg.get_validators_custody_requirement(
+        forkyState.data, validatorIndices))
+  do:
+    Opt.none(uint64)
+
+func getValidatorsCustodyRequirement*(
+    vcus: ValidatorCustodyRef,
+    checkpoint: BlockSlotId
+): Opt[uint64] =
+  for item in vcus.epochRequirements:
+    if item.checkpoint == checkpoint:
+      return Opt.some(item.requirement)
+  Opt.none(uint64)
+
+proc recordValidatorsRequirement(
+    vcus: ValidatorCustodyRef,
+    validatorIndices: openArray[ValidatorIndex]
+) =
+  ## From Electra onwards, effective balances only change when an epoch is
+  ## processed and validators added by a block have none, so every state of an
+  ## epoch has the requirement of the state that epoch starts with.
+  let dag = vcus.dag
+  if vcus.validatorIndices != validatorIndices:
+    vcus.validatorIndices = @validatorIndices
+    vcus.epochRequirements.setLen(0)
+    vcus.finalized = Opt.none(BlockSlotId)
+
+  let finalizedSlot = dag.finalizedHead.slot
+  vcus.epochRequirements.keepItIf(it.checkpoint.slot >= finalizedSlot)
+
+  let checkpoint =
+    dag.head.atEpochStart(dag.head.slot.epoch).toBlockSlotId().valueOr:
+      return
+  if vcus.getValidatorsCustodyRequirement(checkpoint).isNone:
+    withState(dag.headState):
+      vcus.epochRequirements.add((
+        checkpoint,
+        dag.cfg.get_validators_custody_requirement(
+          forkyState.data, validatorIndices)))
+
+proc updateValidatorsRequirement(vcus: ValidatorCustodyRef) =
+  let finalized = vcus.dag.finalizedHead.toBlockSlotId().expect("not nil")
+  if vcus.finalized == Opt.some(finalized):
+    return
+
+  let requirement = vcus.getValidatorsCustodyRequirement(finalized).valueOr:
+    vcus.dag.getValidatorsCustodyRequirement(vcus.validatorIndices).valueOr:
+      warn "Finalized state unavailable, keeping validator custody requirement",
+        finalized = shortLog(finalized)
+      return
+  vcus.validatorsRequirement = Opt.some(requirement)
+  vcus.finalized = Opt.some(finalized)
+
 proc getGroupsCount(
     vcus: ValidatorCustodyRef,
     validatorIndices: openArray[ValidatorIndex]
 ): CgcCount =
-  getGroupsCount(vcus.state, vcus.config, vcus.dag, validatorIndices)
+  if not (vcus.config.peerdasSupernode or vcus.config.lightSupernode):
+    vcus.recordValidatorsRequirement(validatorIndices)
+    if vcus.state in
+        {ValidatorCustodyState.Init, ValidatorCustodyState.FullCustody}:
+      vcus.updateValidatorsRequirement()
+  getGroupsCount(
+    vcus.state, vcus.config, vcus.dag, vcus.validatorsRequirement)
 
 func getColumnMap(
     vcus: ValidatorCustodyRef,
@@ -205,7 +271,7 @@ proc init*(
 ): ValidatorCustodyRef =
   let
     localGroupsCount = getGroupsCount(
-      ValidatorCustodyState.Init, config, dag, [])
+      ValidatorCustodyState.Init, config, dag, Opt.none(uint64))
     columnMap = getColumnMap(config, network, dag, localGroupsCount)
 
   network.loadCgcnetMetadataAndEnr(localGroupsCount.uint8, columnMap)
