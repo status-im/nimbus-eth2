@@ -632,7 +632,8 @@ proc runTests(keymanager: KeymanagerToTest) {.async.} =
          (seq[byte](a.message) != seq[byte](b.message)):
         return false
       case a.function
-      of CipherFunctionKind.aes128CtrCipher:
+      of CipherFunctionKind.aes128CtrCipher,
+          CipherFunctionKind.aes256CtrCipher:
         seq[byte](a.params.iv) == seq[byte](b.params.iv)
 
     func `==`(a, b: Crypto): bool =
