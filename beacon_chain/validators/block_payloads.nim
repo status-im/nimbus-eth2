@@ -36,7 +36,7 @@ import
   chronicles,
   results,
   ../consensus_object_pools/
-    [attestation_pool, consensus_manager, execution_payload_pool,
+    [attestation_pool, common_tools, consensus_manager, execution_payload_pool,
      payload_attestation_pool],
   ../spec/[forks, state_transition, state_transition_block],
   ../spec/mev/rest_mev_calls,
@@ -562,6 +562,51 @@ proc getExecutionPayloadBidFromBuilder(
     )
   ok(res.data)
 
+func checkProposerPreferences*(
+    bid: gloas.ExecutionPayloadBid,
+    preferences: Opt[ProposerPreferences],
+    parent_gas_limit: Opt[uint64]): Result[void, cstring] =
+  let preferences = preferences.valueOr:
+    return err("matching proposer preferences have not been seen")
+
+  if not (bid.fee_recipient == preferences.fee_recipient):
+    return err("bid's fee recipient does not match the proposer's preference")
+
+  if parent_gas_limit.isSome and not is_gas_limit_target_compatible(
+      parent_gas_limit.get(), bid.gas_limit, preferences.target_gas_limit):
+    return err("bid's gas limit is not compatible with the proposer's target")
+
+  ok()
+
+proc checkProposerPreferences(
+    node: BeaconNode, bid: gloas.ExecutionPayloadBid): Result[void, cstring] =
+  let
+    parentBlck = node.dag.getBlockRef(bid.parent_block_root).valueOr:
+      return err("bid's parent block root is not a known beacon block")
+    dependentRoot = node.dag.get_dependent_root(parentBlck.bid, bid.slot)
+    seenBucket = uint64(bid.slot.epoch()) mod (MIN_SEED_LOOKAHEAD + 2)
+    seenKey = uint64(bid.slot) mod SLOTS_PER_EPOCH
+    executionParent =
+      node.dag.executionParent(parentBlck, bid.parent_block_hash).valueOr:
+        return err("bid's parent block hash is not a known execution payload")
+    parentPayload =
+      node.dag.db.getExecutionPayloadEnvelope(executionParent.root)
+  if parentPayload.isNone and
+      executionParent.slot.epoch() >= node.dag.cfg.GLOAS_FORK_EPOCH:
+    return err("bid's parent block hash is not a known execution payload")
+
+  var preferences = Opt.none(ProposerPreferences)
+  node.processor.seenProposerPreferences[seenBucket][seenKey].withValue(
+      dependentRoot, pref):
+    preferences = Opt.some(pref[].message)
+
+  checkProposerPreferences(
+    bid, preferences,
+    if parentPayload.isSome:
+      Opt.some(parentPayload.get().message.payload.gas_limit)
+    else:
+      Opt.none(uint64))
+
 proc getBuilderExecutionPayloadBid(
     node: BeaconNode,
     consensusFork: static ConsensusFork,
@@ -597,6 +642,11 @@ proc getBuilderExecutionPayloadBid(
   node.dag.cfg.can_process_execution_payload_bid(
       proposalState[].forky(consensusFork).data, signedBid, slot).isOkOr:
     scopedDebug "Builder getBid API: invalid bid", err = error()
+    return Opt.none(gloas.SignedExecutionPayloadBid)
+
+  node.checkProposerPreferences(signedBid.message).isOkOr:
+    scopedDebug "Builder getBid API: bid does not match proposer preferences",
+      err = error()
     return Opt.none(gloas.SignedExecutionPayloadBid)
 
   scopedDebug "Builder getBid API: success", bid = shortLog(signedBid.message)
