@@ -2331,6 +2331,47 @@ suite "Fast confirmation" & preset():
       let slots = toSeq(balance_source.assigned_slots(valIdx.ValidatorIndex))
       check slots.len == 2
 
+  test "Committee weight between slots" & preset():
+    let
+      epoch = dag.head.slot.epoch
+      epochRef = dag.getEpochRef(dag.head, epoch, false).get
+    var balance_source = epochRef.to_balance_checkpoint(dag.head).balance_source
+    check balance_source.update_latest_shufflings(dag, dag.head.slot).isOk
+
+    let
+      weights = balance_source.get_committee_weights(dag.head.slot)
+      shufflings = [
+        dag.getShufflingRef(dag.head, epoch - 2, false).get,
+        dag.getShufflingRef(dag.head, epoch - 1, false).get,
+        dag.getShufflingRef(dag.head, epoch, false).get]
+      first_slot = (epoch - 2).start_slot
+      last_slot = (epoch + 1).start_slot - 1
+
+    # Total balance of the union of the committees, as the spec computes it
+    func expected_weight(slots: Slice[Slot]): Gwei =
+      if slots.a > slots.b:
+        return 0.Gwei
+      if (slots.a + (SLOTS_PER_EPOCH - 1)).epoch < (slots.b + 1).epoch:
+        return balance_source.total_active_balance
+      var
+        participants = newSeq[bool](balance_source.balances.len)
+        res = 0.Gwei
+      for slot in slots.a.uint64 .. slots.b.uint64:
+        let shuffling = shufflings[(slot.Slot.epoch - (epoch - 2)).int]
+        for committee_index in get_committee_indices(shuffling):
+          for _, val in shuffling.get_beacon_committee(
+              slot.Slot, committee_index):
+            if not participants[val]:
+              participants[val] = true
+              res += balance_source.balances[val].effective_balance
+      max(EFFECTIVE_BALANCE_INCREMENT.Gwei, res)
+
+    for a in first_slot.uint64 .. last_slot.uint64:
+      for b in a - 1 .. last_slot.uint64:
+        let slots = a.Slot .. b.Slot
+        check weights.compute_committee_weight_between_slots(slots) ==
+          expected_weight(slots)
+
 suite "Gloas block validity":
   setup:
     let
