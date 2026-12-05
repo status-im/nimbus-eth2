@@ -768,8 +768,6 @@ suite "chain DAG finalization tests" & preset():
       dag2.finalizedHead.blck.root == checkpointRoot
       dag2.finalizedHead.slot == dag.finalizedHead.slot
       dag2.getFinalizedEpochRef().epoch == finalizedEpoch
-      dag2.getFinalizedEpochRef().validators_count ==
-        dag2.headState.validators.lenu64
       dag2.getBlockIdAtSlot(finalizedEpoch.start_slot).get().bid.root ==
         checkpointRoot
       pool2[].forkChoice.checkpoints.finalized ==

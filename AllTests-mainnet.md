@@ -1246,6 +1246,23 @@ AllTests-mainnet
 + addValidatorChangeMessage/getVoluntaryExitMessage                                          OK
 + pre-pre-fork voluntary exit                                                                OK
 ```
+## Validator custody
+```diff
++ Custody follows finality                                                                   OK
++ Custody follows the finalized state of attached validators                                 OK
++ Custody of a node that is not in sync                                                      OK
++ Requirement before finality uses the genesis state                                         OK
++ Requirement uses the finalized state                                                       OK
++ Supernode custody ignores attached validators                                              OK
+```
+## Validator custody - Electra and Fulu
+```diff
++ Recorded requirements follow the attached validators                                       OK
++ Recorded requirements match the finalized state                                            OK
++ Requirement is loaded when it was not recorded                                             OK
++ Requirements are recorded while not in sync                                                OK
++ Supernode does not record requirements                                                     OK
+```
 ## Validator pool
 ```diff
 + Doppelganger for genesis validator                                                         OK
