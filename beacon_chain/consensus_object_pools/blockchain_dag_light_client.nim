@@ -228,13 +228,13 @@ proc getExistingLightClientHeader(
     assign(result, value)
     return
 
-  let bdata = dag.getExistingForkedBlock(bid)
-  if bdata.isNone:
-    return default(ForkedLightClientHeader)
+  dag.getExistingForkedBlock(bid).isErrOr:
+    let res = withBlck(value): forkyBlck.lightClientHeader()
+    dag.lcDataStore.cache.recentHeaders.put(bid, res)
+    assign(result, res)
+    return
 
-  let res = withBlck(bdata.get): forkyBlck.lightClientHeader()
-  dag.lcDataStore.cache.recentHeaders.put(bid, res)
-  assign(result, res)
+  default(ForkedLightClientHeader)
 
 func sync_aggregate(
     blck: ForkyTrustedSignedBeaconBlock): SyncAggregate =
@@ -245,17 +245,46 @@ proc getExistingSyncAggregate(
   if bid in dag.lcDataStore.cache.recentSyncAggregates:
     return dag.lcDataStore.cache.recentSyncAggregates.get(bid)
 
-  let bdata = dag.getExistingForkedBlock(bid)
-  if bdata.isNone:
-    return Opt.none(SyncAggregate)
+  dag.getExistingForkedBlock(bid).isErrOr:
+    let res = withBlck(value):
+      when consensusFork >= ConsensusFork.Altair:
+        forkyBlck.sync_aggregate()
+      else:
+        return Opt.none(SyncAggregate)
+    dag.lcDataStore.cache.recentSyncAggregates.put(bid, res)
+    return Opt.some res
 
-  let res = withBlck(bdata.get):
-    when consensusFork >= ConsensusFork.Altair:
-      forkyBlck.sync_aggregate()
-    else:
-      return Opt.none(SyncAggregate)
-  dag.lcDataStore.cache.recentSyncAggregates.put(bid, res)
-  Opt.some res
+  Opt.none(SyncAggregate)
+
+proc getExistingLightClientBlockData(
+    dag: ChainDAGRef, bid: BlockId, lcDataFork: static LightClientDataFork
+): Opt[lcDataFork.LightClientBlockData] =
+  dag.lcDataStore.cache.recentBlockData.pop(bid).isErrOr:
+    return Opt.some value.toLightClientBlockData(lcDataFork)
+
+  dag.getExistingForkedBlock(bid).isErrOr:
+    withBlck(value):
+      when consensusFork >= ConsensusFork.Altair and
+          lcDataForkAtConsensusFork(consensusFork) <= lcDataFork:
+        return Opt.some forkyBlck.toLightClientBlockData(lcDataFork)
+      else: raiseAssert "Unreachable"
+
+  Opt.none(lcDataFork.LightClientBlockData)
+
+proc getExistingBeaconBlockHeader(
+    dag: ChainDAGRef, bid: BlockId): Opt[BeaconBlockHeader] =
+  withLcDataFork(lcDataForkAtConsensusFork(
+      dag.cfg.consensusForkAtEpoch(bid.slot.epoch))):
+    when lcDataFork > LightClientDataFork.None:
+      getHeader[lcDataFork.LightClientHeader](
+          dag.lcDataStore.db, bid.root).isErrOr:
+        return Opt.some value.beacon
+
+  dag.getExistingForkedBlock(bid).isErrOr:
+    withBlck(value):
+      return Opt.some forkyBlck.toBeaconBlockHeader()
+
+  Opt.none(BeaconBlockHeader)
 
 proc assignLightClientData(
     obj: var SomeForkedLightClientUpdateWithFinality,
@@ -444,6 +473,73 @@ proc createLightClientUpdate(
     finalized_checkpoint = finalized_checkpoint,
     current_period_best_update = best,
     latest_signature_slot = latest_signature_slot)
+
+func assignLightClientFinality(
+    backfillData: var ForkyLightClientBackfillData,
+    dag: ChainDAGRef, bid: BlockId) =
+  let cachedData {.cursor.} = dag.getLightClientData(bid)
+  backfillData.finalized_root = cachedData.finalized_checkpoint.root
+  withLcDataFork(lcDataForkAtConsensusFork(
+      dag.cfg.consensusForkAtEpoch(bid.slot.epoch))):
+    when lcDataFork > LightClientDataFork.None and
+        lcDataFork <= typeof(backfillData).kind:
+      backfillData.finality_branch = normalize_merkle_branch(
+        cachedData.finality_branch,
+        typeof(backfillData).kind.finalized_root_gindex)
+    else: raiseAssert "Unreachable"
+
+proc createLightClientBackfillData(dag: ChainDAGRef, epochs: Slice[Epoch]) =
+  let bsi = dag.getExistingBlockIdAtSlot(epochs.b.start_slot).valueOr:
+    dag.handleUnexpectedLightClientError(epochs.b.start_slot)
+    return
+  var bid = bsi.bid
+  for epoch in countdown(epochs.b, epochs.a):
+    let
+      lastSlot = epoch.start_slot
+      firstSlot =
+        if epoch > dag.cfg.ALTAIR_FORK_EPOCH:
+          (epoch - 1).start_slot + 1
+        else:
+          lastSlot
+    if firstSlot.epoch.start_slot < dag.lcDataStore.cache.tailSlot:
+      break
+    let contextEpoch =
+      if bid.slot >= firstSlot:
+        bid.slot.epoch
+      else:
+        epoch
+    withLcDataFork(lcDataForkAtConsensusFork(
+        dag.cfg.consensusForkAtEpoch(contextEpoch))):
+      when lcDataFork > LightClientDataFork.None:
+        var
+          backfillData = lcDataFork.LightClientBackfillData(epoch: epoch)
+          finalityBid: Opt[BlockId]
+        while bid.slot >= firstSlot:
+          let index = SLOTS_PER_EPOCH - 1 - (lastSlot - bid.slot)
+          backfillData.block_data[index] =
+            dag.getExistingLightClientBlockData(bid, lcDataFork).valueOr:
+              dag.handleUnexpectedLightClientError(bid.slot)
+              return
+          if bid.slot < lastSlot:
+            finalityBid.ok bid
+          if bid.slot == GENESIS_SLOT:
+            break
+          bid = dag.existingParent(bid).valueOr:
+            dag.handleUnexpectedLightClientError(bid.slot)
+            return
+        if firstSlot > GENESIS_SLOT:
+          if bid.slot < dag.backfill.slot:
+            return
+          backfillData.parent_block_header =
+            dag.getExistingBeaconBlockHeader(bid).valueOr:
+              dag.handleUnexpectedLightClientError(bid.slot)
+              return
+          if epoch > dag.cfg.ALTAIR_FORK_EPOCH and bid.slot == firstSlot - 1:
+            finalityBid.ok bid
+        if finalityBid.isSome:
+          backfillData.assignLightClientFinality(dag, finalityBid.get)
+        dag.lcDataStore.db.putBackfillData(backfillData)
+      else: raiseAssert "Unreachable"
 
 proc createLightClientBootstrap(
     dag: ChainDAGRef, bid: BlockId): Opt[void] =
@@ -916,6 +1012,12 @@ proc initLightClientDataCache*(dag: ChainDAGRef) =
   if res.isErr:
     return
 
+  # Import initial `LightClientBackfillData`
+  if dag.lcDataStore.importBackfill:
+    dag.createLightClientBackfillData(
+      dag.lcDataStore.cache.tailSlot.nextEpochBoundarySlot.epoch ..
+      dag.finalizedHead.slot.epoch)
+
   # Import historic data
   if dag.lcDataStore.importMode == LightClientDataImportMode.Full:
     dag.lcDataStore.cache.tailSlot = targetTailSlot
@@ -1062,6 +1164,11 @@ proc processFinalizationForLightClient*(
       debug "Best LC update sealed",
         period, update = dag.lcDataStore.db.getBestUpdate(period)
       dag.lcDataStore.db.sealPeriod(period)
+
+  # Cache `LightClientBackfillData` for newly finalized epochs
+  if dag.lcDataStore.importBackfill:
+    dag.createLightClientBackfillData(
+      lowSlot.nextEpochBoundarySlot.epoch .. finalizedSlot.epoch)
 
   # Prune light client data that is no longer referrable by future updates
   var bidsToDelete: seq[BlockId]
