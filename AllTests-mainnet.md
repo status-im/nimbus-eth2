@@ -980,6 +980,14 @@ AllTests-mainnet
 + Tree cache of another key is refused                                                       OK
 + Trees built in the background are those built in place                                     OK
 ```
+## PQ legacy deposits
+```diff
++ Legacy deposit does not top up a builder with another address                              OK
++ Legacy deposit does not top up a validator with other credentials                          OK
++ Legacy deposit tops up a builder with the same address                                     OK
++ Legacy deposit tops up a validator with the same credentials                               OK
++ Legacy top-up of an active validator consumes churn                                        OK
+```
 ## PQ legacy keys
 ```diff
 + Keys of validators that did not register are derived with keccak256                        OK
