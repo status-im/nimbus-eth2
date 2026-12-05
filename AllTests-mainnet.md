@@ -914,6 +914,36 @@ AllTests-mainnet
 + Validator accounts                                                                         OK
 + Values out of range are refused                                                            OK
 ```
+## PQ keystore (ERC-8519)
+```diff
++ Decryption key cache                                                                       OK
++ Key derivation parameters out of range are refused                                         OK
++ Key layout of ERC-2335 is refused                                                          OK
++ Local name of a validator without a BLS key                                                OK
++ Malformed keystores are not parsed                                                         OK
++ Other key derivation parameters are those of the keystore                                  OK
++ PBKDF2 test vector                                                                         OK
++ Password is normalised                                                                     OK
++ Public key of the test vectors is that of their seed                                       OK
++ Public key with a prefix or in upper case, and an unknown path                             OK
++ Readers of ERC-2335 keystores refuse the format                                            OK
++ Scrypt test vector                                                                         OK
++ Unknown scheme and other versions are refused                                              OK
++ Version of a keystore file                                                                 OK
++ Wrong password and modified ciphertext are refused                                         OK
+```
+## PQ keystore directories
+```diff
++ Keystore and its password are loaded                                                       OK
++ Keystore directories are listed                                                            OK
++ Keystore of an unknown scheme is refused                                                   OK
++ Keystore that names another Merkle root is not signed with                                 OK
++ Keystore that names another public parameter is refused                                    OK
++ Keystore with another password is not loaded                                               OK
++ Keystore without its password is not loaded                                                OK
++ Validator signs with the keys of the seed in its keystore                                  OK
++ Validators with a BLS key are told apart                                                   OK
+```
 ## PQ leanXMSS
 ```diff
 + Key derivation matches ethpandaops genesis                                                 OK
@@ -1084,6 +1114,7 @@ AllTests-mainnet
 + RestErrorMessage parser tests                                                              OK
 + RestErrorMessage writer tests                                                              OK
 + VCRuntimeConfig getSpec BLOB_SCHEDULE and GAS_LIMIT_SCHEDULE arrays                        OK
++ VCRuntimeConfig getSpec X_COMMITTEE_COUNTS array                                           OK
 + Validator pubkey hack                                                                      OK
 + decodeString hex prefix                                                                    OK
 + remote signing example AGGREGATE_AND_PROOF (DEPRECATED)                                    OK

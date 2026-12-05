@@ -91,10 +91,15 @@ type
       ## leanXMSS key and VRF tree of local validators for the PQ fork; `nil`
       ## until derived
     pqAccountSeed*: Opt[PqSeed]
-      ## ERC-8517 account seed that the PQ keys derive from, when known;
-      ## else they derive from the BLS secret key, as on the first PQ devnets
+      ## ERC-8517 account seed that the PQ keys derive from, when known: that
+      ## of the validator's ERC-8519 keystore, or the one found for its BLS
+      ## key in the mnemonic. Else the PQ keys derive from the BLS secret
+      ## key, as on the first PQ devnets
     pqAccountSeedLookedUp: bool
       ## Whether the account seed has been looked for in the mnemonic
+    pqKeystoreRefused: bool
+      ## Whether the validator's ERC-8519 keystore names another leanXMSS key
+      ## than that of its seed: its keys are then not derived again
 
   PqValidatorKeys* = ref object
     xmss*: XMSSSecretKeyRef
@@ -156,10 +161,22 @@ type
 template pubkey*(v: AttachedValidator): ValidatorPubKey =
   v.data.pubkey
 
+func pqKeystorePubkey*(v: AttachedValidator): Opt[XMSSPubkey] =
+  ## The leanXMSS public key that the validator's keystore names, when it is
+  ## an ERC-8519 one. Such a validator has no BLS key: `pubkey` is then only
+  ## its local name, see `pqLocalKey`.
+  if v.kind == ValidatorKind.Local and v.data.kind == KeystoreKind.Local and
+      v.data.pqKey.isSome:
+    Opt.some XMSSPubkey(blob: distinctBase(v.data.pqKey.get.pubkey))
+  else:
+    Opt.none(XMSSPubkey)
+
 func shortLog*(v: AttachedValidator): string =
   case v.kind
   of ValidatorKind.Local:
-    shortLog(v.pubkey)
+    let xmssPubkey = v.pqKeystorePubkey.valueOr:
+      return shortLog(v.pubkey)
+    shortLog(xmssPubkey)
   of ValidatorKind.Remote:
     shortLog(v.pubkey)
 
@@ -190,11 +207,22 @@ proc addLocalValidator(
   pool.validators[v.pubkey] = v
 
   # Fee recipient may change after startup, but we log the initial value here
-  notice "Local validator attached",
-    pubkey = v.pubkey,
-    validator = shortLog(v),
-    initial_fee_recipient = feeRecipient.toHex(),
-    initial_gas_limit = gasLimit
+  if keystore.pqKey.isSome:
+    # The account seed is in the keystore: nothing to look up in a mnemonic
+    v.pqAccountSeed = Opt.some keystore.pqKey.get.seed
+    v.pqAccountSeedLookedUp = true
+    notice "Local validator attached",
+      pubkey = v.pubkey,
+      validator = shortLog(v),
+      xmss_pubkey = "0x" & keystore.pqKey.get.pubkey.toHex(),
+      initial_fee_recipient = feeRecipient.toHex(),
+      initial_gas_limit = gasLimit
+  else:
+    notice "Local validator attached",
+      pubkey = v.pubkey,
+      validator = shortLog(v),
+      initial_fee_recipient = feeRecipient.toHex(),
+      initial_gas_limit = gasLimit
   validators.set(pool.count().int64)
 
   v
@@ -929,8 +957,10 @@ proc getBuilderRequestAuthSignature*(
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md
 #
 # The seeds of the PQ keys of a validator are expanded from its ERC-8517
-# account seed when the node has the mnemonic of its keys (`pqSeedSource`).
-# Without it they derive from the BLS secret key, as on the first PQ devnets:
+# account seed: the secret of its keystore when that is an ERC-8519 one, else
+# the one found for its BLS key when the node has the mnemonic of its keys
+# (`pqSeedSource`). Without either they derive from the BLS secret key, as on
+# the first PQ devnets:
 # the XMSS seed is `sha256("leanxmss-seed" || sk)` and the VRF seed
 # `sha256("vrf-seed" || sk)`.
 
@@ -1027,6 +1057,16 @@ proc assignPqAccountSeeds*(pool: var ValidatorPool) =
   info "PQ account seeds of local validators found",
     found = total - pending.len, missing = pending.len
 
+func pqKeysFromBlsKey*(validator: AttachedValidator): bool =
+  ## Whether the PQ keys of the local ``validator`` derive from its BLS key,
+  ## for want of an account seed.
+  validator.kind == ValidatorKind.Local and validator.pqAccountSeed.isNone
+
+func needsPqKeys(validator: AttachedValidator): bool =
+  ## Whether the PQ keys of ``validator`` are still to be derived.
+  validator.kind == ValidatorKind.Local and validator.pqKeys.isNil and
+    not validator.pqKeystoreRefused
+
 type
   XmssTreeCache* = object
     ## The precomputed trees of the XMSS key of a local validator, see
@@ -1049,7 +1089,7 @@ proc pqPublicParams*(pool: ValidatorPool): seq[XmssPublicParam] =
   ## and, unlike the first half, takes a single hash to compute.
   var res: seq[XmssPublicParam]
   for validator in pool.validators.values:
-    if validator.kind == ValidatorKind.Local and validator.pqKeys.isNil:
+    if validator.needsPqKeys:
       let param = xmssPublicParam(xmssSeed(validator)).valueOr:
         continue
       res.add (validator.pubkey, param)
@@ -1062,7 +1102,7 @@ proc pqVrfSecondLeaves*(
   ## `--vrf-state-url` starts with.
   var res: Table[Eth2Digest, ValidatorPubKey]
   for validator in pool.validators.values:
-    if validator.kind == ValidatorKind.Local and validator.pqKeys.isNil:
+    if validator.needsPqKeys:
       res[vrfLeaf(vrfSeed(validator), 1)] = validator.pubkey
   res
 
@@ -1081,7 +1121,7 @@ proc initPqKeys*(pool: var ValidatorPool, caches: XmssTreeCaches) =
     vrfRoots: seq[seq[byte]]
     loaded = 0
   for validator in pool.validators.values:
-    if validator.kind != ValidatorKind.Local or not validator.pqKeys.isNil:
+    if not validator.needsPqKeys:
       continue
     let seed = xmssSeed(validator)
     var
@@ -1134,6 +1174,17 @@ proc initPqKeys*(pool: var ValidatorPool, caches: XmssTreeCaches) =
   for i, validator in pending:
     let key = xmssKeys[i].valueOr:
       warn "Unable to derive XMSS key", validator = shortLog(validator)
+      continue
+    let named = validator.pqKeystorePubkey
+    if named.isSome and named.get != key.pubkey:
+      # ERC-8519: such a keystore is refused. Its public key was replaced,
+      # or it is that of another scheme
+      error "leanXMSS key of the seed in the keystore is not the public " &
+        "key that the keystore names, not using the keystore",
+        validator = shortLog(validator), pubkey = validator.pubkey,
+        keystore_xmss_pubkey = named.get.toHex(),
+        derived_xmss_pubkey = key.pubkey.toHex()
+      validator.pqKeystoreRefused = true
       continue
     validator.pqKeys = PqValidatorKeys(
       xmss: key,
