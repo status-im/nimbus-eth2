@@ -429,6 +429,13 @@ suite "eth2.0-deposits-cli compatibility":
       v3SK.toHex == "05935491479f8ad8887c4bf64e69fddf9c2d42848bb8a98170a5fe41e94c4122"
       v3WK.toHex == "56b158b3b170e9c339b94b895afc28964a0b6d7a0809a39b558ca8b6688487cd"
 
+  test "restoring mnemonic with password containing a control character":
+    # https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki#from-mnemonic-to-seed
+    # The passphrase is only NFKD-normalized, so the tab is part of the salt
+    let mnemonic = Mnemonic "swear umbrella lesson couch void gentle rocket valley distance match floor rocket flag solve muscle common modify target city youth pottery predict flip ghost"
+    let seed = getSeed(mnemonic, "abracadabra\t!@#$%^7890")
+    check byteutils.toHex(distinctBase seed) == "a608925f54f5a77aeed1070450fe0e21682145fc01f7361848ee619d1ad3700adb097de43eed33c97f2a9a4c1ea803beba0e242e6d55c157b8df82a90f017f91"
+
   test "restoring mnemonic with password":
     let mnemonic = Mnemonic "swear umbrella lesson couch void gentle rocket valley distance match floor rocket flag solve muscle common modify target city youth pottery predict flip ghost"
     let seed = getSeed(mnemonic, KeystorePass.init "abracadabra!@#$%^7890")
