@@ -1004,8 +1004,6 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
   # https://ethereum.github.io/beacon-APIs/#/Beacon/getBlockHeaders
   router.api2(MethodGet, "/eth/v1/beacon/headers") do (
     slot: Option[Slot], parent_root: Option[Eth2Digest]) -> RestApiResponse:
-    # TODO (cheatfate): This call is incomplete, because structure
-    # of database do not allow to query blocks by `parent_root`.
     let qslot =
       if slot.isSome():
         let rslot = slot.get()
@@ -1021,7 +1019,33 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
       if rroot.isErr():
         return RestApiResponse.jsonError(Http400, InvalidParentRootValueError,
                                          $rroot.error)
-      return RestApiResponse.jsonError(Http500, NoImplementationError)
+      var
+        headers: seq[tuple[
+          root: Eth2Digest, canonical: bool,
+          header: tuple[message: BeaconBlockHeader, signature: TrustedSig]]]
+        optimistic = Opt.none(bool)
+        finalized = true
+      for bid in node.dag.getBlockIdsByParentRoot(rroot.get()):
+        # When both filters are given, a header must match both
+        if slot.isSome() and bid.slot != qslot:
+          continue
+        let bdata = node.dag.getForkedBlock(bid).valueOr:
+          continue
+        let blockOptimistic = node.getBlockOptimistic(bdata)
+        if blockOptimistic.isSome():
+          optimistic = Opt.some(optimistic.get(false) or blockOptimistic.get())
+        finalized = finalized and node.dag.isFinalized(bid)
+        withBlck(bdata):
+          headers.add (
+            root: forkyBlck.root,
+            canonical: node.dag.isCanonical(bid),
+            header: (
+              message: forkyBlck.toBeaconBlockHeader,
+              signature: forkyBlck.signature
+            )
+          )
+      return RestApiResponse.jsonResponseFinalized(
+        headers, optimistic, finalized and headers.len > 0)
 
     let bdata = node.getForkedBlock(BlockIdent.init(qslot)).valueOr:
       return RestApiResponse.jsonError(Http404, BlockNotFoundError)

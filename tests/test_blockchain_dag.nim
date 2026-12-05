@@ -614,6 +614,55 @@ suite "chain DAG finalization tests" & preset():
     # The unviable block should have been pruned however
     check: dag2.getForkedBlock(lateBlock.root).isNone
 
+  test "getBlockIdsByParentRoot" & preset():
+    # Canonical chain with empty slots 1 and 2, then finalization
+    let tmpState = assignClone(dag.headState)
+    check cfg.process_slots(
+      tmpState[], tmpState[].slot + 2.uint64,
+      cache, info, {}).isOk()
+    for i in 0 ..< (SLOTS_PER_EPOCH * 6):
+      let
+        blck = addTestBlock(
+          tmpState[], cache,
+          attestations = makeFullAttestations(
+            tmpState[], dag.head.root, tmpState[].slot, cache, {})).phase0Data
+        added = dag.addHeadBlock(verifier, blck, nilPhase0Callback)
+      check: added.isOk()
+      dag.updateHead(added[], quarantine, [])
+      dag.pruneAtFinalization()
+
+    let
+      genesis = dag.getBlockIdAtSlot(0.Slot).get().bid
+      first = dag.getBlockIdAtSlot(3.Slot).get().bid
+      second = dag.getBlockIdAtSlot(4.Slot).get().bid
+      finalizedChild =
+        dag.getBlockIdAtSlot(dag.finalizedHead.blck.slot + 1).get().bid
+    check:
+      dag.finalizedHead.blck.slot > 4.Slot
+      first.slot == 3.Slot
+      # Finalized parents: the canonical child, across empty slots
+      dag.getBlockIdsByParentRoot(genesis.root) == @[first]
+      dag.getBlockIdsByParentRoot(first.root) == @[second]
+      # Finalized head: its child is not finalized yet
+      dag.getBlockIdsByParentRoot(dag.finalizedHead.blck.root) ==
+        @[finalizedChild]
+      dag.getBlockIdsByParentRoot(dag.head.root).len == 0
+      dag.getBlockIdsByParentRoot(ZERO_HASH).len == 0
+
+    # Two children of the head at different slots, neither selected as head
+    cache = StateCache()
+    let forkState = assignClone(dag.headState)
+    check cfg.process_slots(
+      forkState[], forkState[].slot + 1, cache, info, {}).isOk()
+    let
+      child1 = makeTestBlock(dag.headState, cache).phase0Data
+      child2 = addTestBlock(forkState[], cache).phase0Data
+    check:
+      dag.addHeadBlock(verifier, child1, nilPhase0Callback).isOk()
+      dag.addHeadBlock(verifier, child2, nilPhase0Callback).isOk()
+      dag.getBlockIdsByParentRoot(dag.head.root) == @[
+        child1.toBlockId(), child2.toBlockId()]
+
   test "discard unloadable and duplicate heads on init" & preset():
     let blck = makeTestBlock(dag.headState, cache).phase0Data
     block:

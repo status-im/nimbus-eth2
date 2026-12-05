@@ -474,6 +474,47 @@ func parent*(dag: ChainDAGRef, bid: BlockId): Opt[BlockId] =
   let bids = ? dag.getBlockIdAtSlot(bid.slot - 1)
   ok(bids.bid)
 
+proc getBlockIdsByParentRoot*(
+    dag: ChainDAGRef, parentRoot: Eth2Digest): seq[BlockId] =
+  ## Return the known blocks whose parent is `parentRoot`, by slot. Blocks
+  ## that are not finalized are returned whether canonical or not - orphans
+  ## are pruned at finalization, so a finalized parent only has its canonical
+  ## child.
+  let parent = dag.getBlockId(parentRoot).valueOr:
+    return @[]
+  if isNil(dag.finalizedHead.blck):
+    return @[]
+
+  if parent.slot >= dag.finalizedHead.blck.slot:
+    var children: seq[BlockId]
+    for key in dag.forkBlocks:
+      let blck = key.blockRef()
+      if not isNil(blck.parent) and blck.parent.root == parentRoot:
+        children.add blck.bid
+    return children.sortedByIt(it.slot)
+
+  if not dag.isCanonical(parent):
+    return @[]
+
+  # The canonical child is the block in effect at the first slot after the
+  # parent where it is not the parent - binary search over finalized history
+  var
+    lo = parent.slot + 1
+    hi = dag.finalizedHead.blck.slot
+  while lo < hi:
+    let mid = lo + (hi - lo) div 2
+    let bsi = dag.getBlockIdAtSlot(mid)
+    if bsi.isSome() and bsi.get().bid.slot > parent.slot:
+      hi = mid
+    else:
+      lo = mid + 1
+  let child = dag.getBlockIdAtSlot(lo).valueOr:
+    return @[]
+  if child.bid.slot == lo and dag.parent(child.bid) == Opt.some(parent):
+    @[child.bid]
+  else:
+    @[]
+
 func parentOrSlot*(dag: ChainDAGRef, bsi: BlockSlotId): Opt[BlockSlotId] =
   if bsi.slot == 0:
     return err()

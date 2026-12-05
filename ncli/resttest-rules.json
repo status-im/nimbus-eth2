@@ -2803,9 +2803,9 @@
       "headers": {"Accept": "application/json"}
     },
     "response": {
-      "status": {"operator": "equals", "value": "500"},
+      "status": {"operator": "equals", "value": "200"},
       "headers": [{"key": "Content-Type", "value": "application/json", "operator": "equals"}],
-      "body": [{"operator": "jstructcmpns", "value": {"code": 500, "message": ""}}]
+      "body": [{"operator": "jstructcmps", "start": ["data"], "value": []}]
     }
   },
   {
