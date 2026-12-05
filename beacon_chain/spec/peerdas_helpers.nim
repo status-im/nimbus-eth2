@@ -651,9 +651,14 @@ proc verify_data_column_sidecar_kzg_proofs*[
     sidecars, sidecar.kzg_commitments.len, sidecar.kzg_commitments[blobIdx])
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.4/specs/fulu/validator.md#validator-custody
-func get_validators_custody_requirement*(cfg: RuntimeConfig,
-                                         total_node_balance: Gwei):
-                                         uint64 =
+func get_validators_custody_requirement*(
+    cfg: RuntimeConfig, state: ForkyBeaconState,
+    validator_indices: openArray[ValidatorIndex]): uint64 =
+  ## `validator_indices` must all be present in `state.validators` - filtering
+  ## unknown indices is the caller's responsibility
+  var total_node_balance: Gwei
+  for index in validator_indices:
+    total_node_balance += state.validators.item(index).effective_balance
   let count = total_node_balance div cfg.BALANCE_PER_ADDITIONAL_CUSTODY_GROUP
   min(max(count.uint64, cfg.VALIDATOR_CUSTODY_REQUIREMENT),
       cfg.NUMBER_OF_CUSTODY_GROUPS.uint64)

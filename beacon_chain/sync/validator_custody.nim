@@ -16,6 +16,7 @@ import
   ../conf,
   ../consensus_object_pools/[blockchain_dag, block_dag, column_quarantine]
 
+from std/sequtils import filterIt
 from ../beacon_clock import GetBeaconTimeFn
 
 logScope: topics = "validator_custody"
@@ -51,7 +52,7 @@ type
     config: BeaconNodeConf
     curGroupsCount: CgcCount
     curColumnMap: ColumnMap
-    totalNodeBalance: Gwei
+    validatorsCount: int
     fuluColumnQuarantine: ref FuluColumnQuarantine
     gloasColumnQuarantine: ref GloasColumnQuarantine
     state: ValidatorCustodyState
@@ -87,11 +88,11 @@ func supernodeColumnsCount*(): int =
 func lightSupernodeColumnsCount*(): int =
   NUMBER_OF_COLUMNS div 2
 
-func getGroupsCount(
+proc getGroupsCount(
   state: ValidatorCustodyState,
   config: BeaconNodeConf,
   dag: ChainDAGRef,
-  nodeBalance: Gwei
+  validatorIndices: openArray[ValidatorIndex]
 ): CgcCount =
   case state
   of ValidatorCustodyState.Init, ValidatorCustodyState.FullCustody:
@@ -100,11 +101,17 @@ func getGroupsCount(
     elif config.lightSupernode:
       lightSupernodeGroupsCount(dag.cfg)
     else:
-      if nodeBalance == Gwei(0):
+      if validatorIndices.len == 0:
         # While there no active validators attached.
         CgcCount(dag.cfg.CUSTODY_REQUIREMENT)
       else:
-        CgcCount(dag.cfg.get_validators_custody_requirement(nodeBalance))
+        # Only count validators whose registry entry is finalized - indices
+        # are never reused, so these are also valid in the head state
+        let finalizedValidators = dag.getFinalizedEpochRef().validators_count
+        withState(dag.headState):
+          CgcCount(dag.cfg.get_validators_custody_requirement(
+            forkyState.data,
+            validatorIndices.filterIt(it < finalizedValidators)))
   of ValidatorCustodyState.LimitedCustody:
     CgcCount(dag.cfg.CUSTODY_REQUIREMENT)
   of ValidatorCustodyState.StabilityPeriod:
@@ -132,11 +139,11 @@ func getColumnMap(
     dag.cfg.resolve_column_map_from_custody_groups(
       network.nodeId, CustodyIndex(groupsCount))
 
-func getGroupsCount(
+proc getGroupsCount(
     vcus: ValidatorCustodyRef,
-    nodeBalance: Gwei
+    validatorIndices: openArray[ValidatorIndex]
 ): CgcCount =
-  getGroupsCount(vcus.state, vcus.config, vcus.dag, nodeBalance)
+  getGroupsCount(vcus.state, vcus.config, vcus.dag, validatorIndices)
 
 func getColumnMap(
     vcus: ValidatorCustodyRef,
@@ -194,12 +201,11 @@ proc init*(
     T: type ValidatorCustodyRef,
     config: BeaconNodeConf,
     network: Eth2Node,
-    dag: ChainDAGRef,
-    totalNodeBalance: Gwei
+    dag: ChainDAGRef
 ): ValidatorCustodyRef =
   let
     localGroupsCount = getGroupsCount(
-      ValidatorCustodyState.Init, config, dag, totalNodeBalance)
+      ValidatorCustodyState.Init, config, dag, [])
     columnMap = getColumnMap(config, network, dag, localGroupsCount)
 
   network.loadCgcnetMetadataAndEnr(localGroupsCount.uint8, columnMap)
@@ -223,8 +229,7 @@ proc setValidatorCustody*(
   vcus: ValidatorCustodyRef,
   currentSlot: Slot,
   newGroupsCount: CgcCount,
-  newMap: ColumnMap,
-  nodeBalance: Gwei
+  newMap: ColumnMap
 ) =
   if len(newMap) != len(vcus.curColumnMap):
     let oldMapLen = len(vcus.curColumnMap)
@@ -249,32 +254,31 @@ proc setValidatorCustody*(
 proc updateValidatorCustody*(
     vcus: ValidatorCustodyRef,
     currentSlot: Slot,
-    totalNodeBalance: Gwei
+    validatorIndices: openArray[ValidatorIndex]
 ) =
-  if totalNodeBalance == Gwei(0):
+  if validatorIndices.len == 0:
     if vcus.state == ValidatorCustodyState.Init:
       vcus.updateState(currentSlot)
     return
 
   logScope:
-    total_node_balance = totalNodeBalance
+    attached_validators = validatorIndices.len
     current_state = vcus.state
     current_slot = currentSlot
 
-  debug "Total node balance before applying validator custody"
+  debug "Attached validators before applying validator custody"
 
-  vcus.totalNodeBalance = totalNodeBalance
+  vcus.validatorsCount = validatorIndices.len
 
   vcus.updateState(currentSlot)
 
   let
-    newGroupsCount = vcus.getGroupsCount(totalNodeBalance)
+    newGroupsCount = vcus.getGroupsCount(validatorIndices)
     newMap = vcus.getColumnMap(newGroupsCount)
 
   if len(vcus.curColumnMap) != len(newMap):
     info "New validator custody count detected"
-    vcus.setValidatorCustody(
-      currentSlot, newGroupsCount, newMap, totalNodeBalance)
+    vcus.setValidatorCustody(currentSlot, newGroupsCount, newMap)
 
 func getMap*(vcus: ValidatorCustodyRef): ColumnMap =
   vcus.curColumnMap
@@ -352,7 +356,7 @@ proc debugCustodyJsonDump*(vcus: ValidatorCustodyRef, slot: Slot): string =
   "\"state\":\"" & shortLog(vcus.getCurrentState()) & "\"," &
   "\"custody_groups_count\":" & $vcus.curGroupsCount & "," &
   "\"custody_columns\":" & $vcus.getMap() & "," &
-  "\"total_node_balance\":\"" & $vcus.totalNodeBalance & "\"," &
+  "\"attached_validators\":" & $vcus.validatorsCount & "," &
   "\"supernode_config\":" & $vcus.config.peerdasSupernode & "," &
   "\"light_supernode_config\":" & $vcus.config.lightSupernode & "," &
   "\"is_supernode_check\":" & $vcus.isSupernode() & "," &
