@@ -209,10 +209,6 @@ func fork_choice_balances*(epochRef: EpochRef): seq[ForkChoiceBalance] =
   except CatchableError as exc:
     raiseAssert exc.msg
 
-func validators_count*(epochRef: EpochRef): uint64 =
-  uncompressedLen(epochRef.fork_choice_balances_bytes).expect(
-    "valid snappy") div sizeof(ForkChoiceBalance).uint64
-
 func getBlockRef*(dag: ChainDAGRef, root: Eth2Digest): Opt[BlockRef] =
   ## Retrieve a resolved block reference, if available - this function does
   ## not return historical finalized blocks, see `getBlockIdAtSlot` for a
