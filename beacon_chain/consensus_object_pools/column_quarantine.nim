@@ -532,6 +532,19 @@ func hasVerifiedSidecar*(
   (idx != -1) and not node[].value.sidecars[idx].isEmpty() and
     node[].value.sidecars[idx].verified
 
+func hasVerifiedSidecar*(
+    quarantine: FuluColumnQuarantine,
+    blockRoot: Eth2Digest,
+    slot: Slot,
+    proposer_index: uint64,
+    index: ColumnIndex
+): bool =
+  ## Function returns ``true`` if quarantine has column corresponding to
+  ## specific ``index``, ``slot`` and ``proposer_index``, and its KZG proofs
+  ## have been verified.
+  quarantine.hasSidecar(blockRoot, slot, proposer_index, index) and
+    quarantine.hasVerifiedSidecar(blockRoot, index)
+
 func hasSidecars*(
     quarantine: SomeColumnQuarantine,
     blockRoot: Eth2Digest,

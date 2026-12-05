@@ -583,6 +583,7 @@ AllTests-mainnet
 ## Gossip validation - Fulu
 ```diff
 + validateBeaconBlock - Proposer equivocation                                                OK
++ validateDataColumnSidecar - unverified copy in quarantine                                  OK
 ```
 ## Graffiti management [Beacon Node] [Preset: mainnet]
 ```diff
