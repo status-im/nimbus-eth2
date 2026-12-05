@@ -241,6 +241,73 @@ suite "EIP-7594 Unit Tests":
           sidecars, deneb.KzgCommitments.init(shortened)).isErr
     testBatchGloas()
 
+  test "EIP-7594: Validators custody requirement":
+    proc runTest(BeaconState: typedesc) =
+      let
+        cfg = defaultRuntimeConfig
+        state = (ref BeaconState)()
+        balance_per_group = cfg.BALANCE_PER_ADDITIONAL_CUSTODY_GROUP
+        min_groups = cfg.VALIDATOR_CUSTODY_REQUIREMENT
+        max_groups = cfg.NUMBER_OF_CUSTODY_GROUPS.uint64
+      var validator_indices: seq[ValidatorIndex]
+      for i in 0 ..< 10:
+        check:
+          state.validators.add Validator(
+            effective_balance: balance_per_group.Gwei)
+          state.balances.add (balance_per_group * 4).Gwei
+        validator_indices.add i.ValidatorIndex
+      let
+        unknown_index = state.validators.len.ValidatorIndex
+        next_unknown_index = (state.validators.len + 1).ValidatorIndex
+
+      template requirement(indices: openArray[ValidatorIndex]): uint64 =
+        cfg.get_validators_custody_requirement(state[], indices)
+
+      check:
+        # VALIDATOR_CUSTODY_REQUIREMENT is the minimum
+        requirement([]) == min_groups
+        requirement([0.ValidatorIndex]) == min_groups
+        requirement(validator_indices.toOpenArray(0, 7)) == min_groups
+        requirement(validator_indices.toOpenArray(0, 8)) == min_groups + 1
+        # Effective balances are summed, actual balances are not used
+        requirement(validator_indices) == 10
+
+        # Unknown indices contribute no balance
+        requirement(validator_indices & unknown_index) == 10
+        requirement(validator_indices & next_unknown_index) == 10
+        requirement(validator_indices & ValidatorIndex.high) == 10
+        requirement(unknown_index & validator_indices) == 10
+        requirement([unknown_index]) == min_groups
+        requirement([unknown_index, ValidatorIndex.high]) == min_groups
+
+      # Floor division - one Gwei short of a group doesn't count
+      state.validators.mitem(3).effective_balance =
+        (balance_per_group * 9 - 1).Gwei
+      check:
+        requirement([3.ValidatorIndex]) == min_groups
+        requirement([3.ValidatorIndex, 4.ValidatorIndex]) == 9
+      state.validators.mitem(3).effective_balance = (balance_per_group * 9).Gwei
+      check requirement([3.ValidatorIndex, 4.ValidatorIndex]) == 10
+
+      # Capped at NUMBER_OF_CUSTODY_GROUPS
+      for i in 0 ..< 3:
+        state.validators.mitem(i).effective_balance =
+          (balance_per_group * (max_groups div 2)).Gwei
+      check:
+        requirement([0.ValidatorIndex]) == max_groups div 2
+        requirement([0.ValidatorIndex, 1.ValidatorIndex]) == max_groups
+        requirement(
+          [0.ValidatorIndex, 1.ValidatorIndex, 2.ValidatorIndex]) == max_groups
+        requirement(validator_indices & unknown_index) == max_groups
+
+      # No effective balance
+      for i in 0 ..< 10:
+        state.validators.mitem(i).effective_balance = 0.Gwei
+      check requirement(validator_indices) == min_groups
+
+    runTest(fulu.BeaconState)
+    runTest(gloas.BeaconState)
+
   test "KZG: Recover Cells And Kzg Proofs Parallel - valid":
     proc testRecoverParallelValid() =
       var rng = initRand(126)
