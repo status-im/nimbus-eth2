@@ -1190,6 +1190,21 @@ proc runTests(keymanager: KeymanagerToTest) {.async.} =
       check:
         resultFromApi == defaultFeeRecipient
 
+    asyncTest "Setting the zero fee recipient returns 400" & testFlavour:
+      let
+        pubkey = ValidatorPubKey.fromHex(oldPublicKeys[0]).expect("valid key")
+        response = await client.setFeeRecipientPlain(
+          pubkey,
+          SetFeeRecipientRequest(ethaddress: default(Eth1Address)),
+          extraHeaders = @[("Authorization", "Bearer " & correctTokenValue)])
+
+      check:
+        response.status == 400
+
+      let resultFromApi = await client.listFeeRecipient(pubkey, correctTokenValue)
+      check:
+        resultFromApi == defaultFeeRecipient
+
     asyncTest "Configuring the fee recipient" & testFlavour:
       let
         pubkey = ValidatorPubKey.fromHex(oldPublicKeys[1]).expect("valid key")
