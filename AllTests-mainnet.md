@@ -287,6 +287,7 @@ AllTests-mainnet
 + Invalid Authorization Header [Beacon Node] [Preset: mainnet]                               OK
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
++ No slashing protection data for a key that failed to be deleted [Beacon Node] [Preset: mai OK
 ```
 ## DeleteRemoteKeys requests [Beacon Node] [Preset: mainnet]
 ```diff
