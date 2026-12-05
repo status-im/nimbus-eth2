@@ -553,7 +553,9 @@ proc slash_validator*(
   increase_balance(
     state, whistleblower_index, whistleblower_reward - proposer_reward)
 
-  ok((proposer_reward, post_exit_queue_info))
+  # The proposer is also the whistleblower, so it receives the whole
+  # whistleblower reward
+  ok((whistleblower_reward, post_exit_queue_info))
 
 func genesis_time_from_eth1_timestamp(
     cfg: RuntimeConfig, eth1_timestamp: uint64): uint64 =
