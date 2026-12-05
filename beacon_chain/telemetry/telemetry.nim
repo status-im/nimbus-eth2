@@ -9,7 +9,7 @@
 
 ## Measurement events (`--telemetry-events`), exported as OTLP log records.
 ##
-## The events follow the `eth.telemetry/0.5` contract of
+## The events follow the `eth.telemetry/0.6` contract of
 ## https://github.com/ethDreamer/pq-measurement-spec: the `pq` family about
 ## aggregates, proofs and duties of the PQ fork, and the `cl` family about
 ## beacon blocks and execution payload envelopes. This module is what the
@@ -38,12 +38,20 @@ export telemetry_values, results
 logScope: topics = "telemetry"
 
 const
-  TelemetrySchemaVersion* = "eth.telemetry/0.5"
+  TelemetrySchemaVersion* = "eth.telemetry/0.6"
   TelemetryScopeName* = "nimbus-eth2.telemetry"
-  TelemetryScopeVersion* = "0.10.0"
+  TelemetryScopeVersion* = "0.12.0"
     ## The registry of the event contract that the records follow
   TelemetryInstrumentationRevision* =
-    "nimbus-eth2 telemetry 2, registry " & TelemetryScopeVersion
+    "nimbus-eth2 telemetry 3, registry " & TelemetryScopeVersion
+  GossipIdRule* =
+    "ethereum-altair:sha256(domain4||topic_len_le_u64||topic||" &
+    "uncompressed_ssz)[0..20]"
+    ## How gossip names a message, the `compute_message_id` of the consensus
+    ## specs for a payload that decompresses. The records of the node that
+    ## publishes a message and of those that receive it are joined by that
+    ## identifier and by the name of its rule: nodes that derive it this way
+    ## have to give the rule this name, to the letter.
 
   MaxQueuedRecords* = 16384
     ## Records waiting to be exported; a record that finds as many is dropped
