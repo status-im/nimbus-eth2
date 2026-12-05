@@ -90,15 +90,35 @@ within the cap, the PQ fork is at genesis, and a node refuses a genesis whose
 validators cannot fill every count of the list.
 
 On pq-devnet-2 the seeds of the PQ keys of a validator come from a mnemonic
-(ERC-8517) and no longer from its BLS key. `--pq-seed-mnemonic-file` names a
-file with that mnemonic: the validator whose BLS key is at index `i` of the
-mnemonic (ERC-2334) uses the account `m/5326/3600/<chain ID>/0/<i>`, on the
-chain ID that is the `DEPOSIT_CHAIN_ID` of the network. The node finds `i` by
-deriving the BLS keys of the mnemonic from `--pq-seed-account-min` (0 by
-default) up to `--pq-seed-account-max`, which takes a few milliseconds per
-account: give the range of the keys of the node. The validator client takes
-the same options. Without the mnemonic, keys derive from the BLS keys as on
-pq-devnet-0 and pq-devnet-1.
+(ERC-8517) and no longer from its BLS key, and a validator is handed to a
+node as an ERC-8519 keystore, which holds its account seed. The beacon node
+and the validator client load such keystores from `--validators-dir` with no
+other option: a directory named `0x<leanXMSS public key>` that holds the
+keystore as `keystore.json`, and its password in the file of the same name in
+`--secrets-dir`. This is the layout of the `nimbus-keys` directory that the
+ethereum-package makes of the output of `eth2-val-tools pq-keys`. A keystore
+is refused when its `scheme` is not `leanxmss`, or when the key of its seed
+is not the public key it names.
+
+A validator of such a keystore has no BLS key. Where a validator is named by
+one (log lines, the keymanager API, the slashing protection database), it has
+a local name derived from its account seed, which signs nothing on a PQ
+network; the `Local validator attached` line gives it next to the leanXMSS
+public key. The keymanager API lists and removes these validators, it does
+not import ERC-8519 keystores. A leanXMSS key must never sign at one leaf
+twice: do not load a keystore in two nodes, and keep the `pq_xmss_leaves`
+database of the validators directory when a keystore moves.
+
+Validators with BLS keystores still work. `--pq-seed-mnemonic-file` names a
+file with the mnemonic of their keys: the validator whose BLS key is at index
+`i` of the mnemonic (ERC-2334) uses the account
+`m/5326/3600/<chain ID>/0/<i>`, on the chain ID that is the
+`DEPOSIT_CHAIN_ID` of the network. The node finds `i` by deriving the BLS
+keys of the mnemonic from `--pq-seed-account-min` (0 by default) up to
+`--pq-seed-account-max`, which takes a few milliseconds per account: give the
+range of the keys of the node. The validator client takes the same options.
+Without the mnemonic, the PQ keys of these validators derive from their BLS
+keys as on pq-devnet-0 and pq-devnet-1.
 
 ## Measurement events
 
