@@ -1192,6 +1192,9 @@ proc readValue*(
     r.raiseUnexpectedValue("Missing or empty `keystores` value")
   if len(passwords) == 0:
     r.raiseUnexpectedValue("Missing or empty `passwords` value")
+  if len(passwords) != len(strKeystores):
+    r.raiseUnexpectedValue(
+      "Number of `passwords` does not match number of `keystores`")
 
   let keystores = block:
     var res: seq[Keystore]
