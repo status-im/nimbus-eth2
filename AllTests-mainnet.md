@@ -1398,6 +1398,7 @@ AllTests-mainnet
 + Failures have an error type                                                                OK
 + OTLP encoding                                                                              OK
 + Values as JSON                                                                             OK
++ Wire version and the reference to an aggregate                                             OK
 ```
 ## Type helpers
 ```diff
