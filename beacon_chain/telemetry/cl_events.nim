@@ -194,9 +194,7 @@ proc recordClContext*(
     ("instrumentation_revision", tv(TelemetryInstrumentationRevision)),
     ("protocol", tv("gossipsub")),
     ("protocol_variant", tv("nim-libp2p gossipsub v1.2")),
-    ("gossip_id_rule",
-      tv("consensus-specs altair: SHA256(MESSAGE_DOMAIN_VALID_SNAPPY + " &
-        "uint64_le(len(topic)) + topic + snappy_decompress(data))[:20]")),
+    ("gossip_id_rule", tv(GossipIdRule & ";lowercase-0x-hex")),
     ("deployment_ref", tv("deployment/" & tel.config.nodeId)),
     ("clock", tmap(
       ("source_process_id", tv(tel.processId)),

@@ -12,7 +12,7 @@ import
   std/[strutils, tables],
   unittest2,
   stew/byteutils,
-  ../beacon_chain/telemetry/telemetry
+  ../beacon_chain/telemetry/pq_events
 
 func envOf(
     values: openArray[(string, string)]
@@ -181,6 +181,14 @@ proc recordTests() =
           """"list":[1,{"missing":"not_exposed"}]}"""
         value.get("count").num == 5
         value.get("none").fields.len == 0
+
+    test "Wire version and the reference to an aggregate":
+      check:
+        TelemetrySchemaVersion == "eth.telemetry/0.6"
+        TelemetryScopeVersion == "0.12.0"
+        pqMessage("/eth2/abcdef01/t/ssz_snappy", [0xab'u8, 0x01]).toJson() ==
+          """{"topic":"/eth2/abcdef01/t/ssz_snappy",""" &
+          """"transport":"gossipsub","gossip_message_id":"0xab01"}"""
 
     test "OTLP encoding":
       # Checked against the encoding of the `opentelemetry-proto` package
