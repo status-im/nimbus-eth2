@@ -178,6 +178,18 @@ proc init*(
     flags: {DagEntryFlag.Finalized, DagEntryFlag.Pending},
     moment: Moment.now())
 
+proc initGenesis*(
+    t: typedesc[SyncDagEntryRef],
+    root: Eth2Digest,
+    parent: SyncDagEntryRef
+): SyncDagEntryRef =
+  SyncDagEntryRef(
+    blockId: BlockId(root: root, slot: GENESIS_SLOT),
+    flags: {DagEntryFlag.Finalized},
+    source: {DagBlockSourceType.Dag},
+    parent: parent,
+    moment: Moment.now())
+
 func init*[T](
     t: typedesc[PeerEntryRef],
     cfg: RuntimeConfig,
@@ -257,6 +269,13 @@ proc getFinalizedParent*[A, B](
   if isNil(entry):
     return Opt.none(SyncDagEntryRef)
   getFinalizedParent(entry)
+
+proc storeGenesisBlock*[A, B](
+    sdag: var SyncDag[A, B],
+    root: Eth2Digest
+) =
+  let genesis = SyncDagEntryRef.initGenesis(Eth2Digest(), nil)
+  sdag.roots[root] = SyncDagEntryRef.initGenesis(root, genesis)
 
 proc mgetOrPut*[A, B](
     sdag: var SyncDag[A, B],
@@ -501,9 +520,12 @@ proc init*(
     t: typedesc[SyncDag],
     A: typedesc,
     B: typedesc,
-    cfg: RuntimeConfig
+    cfg: RuntimeConfig,
+    genesisBlockRoot: Eth2Digest
 ): SyncDag[A, B] =
-  SyncDag[A, B](config: cfg)
+  var res = SyncDag[A, B](config: cfg)
+  res.storeGenesisBlock(genesisBlockRoot)
+  res
 
 func getPeerEntry*[A, B](
     sdag: SyncDag[A, B],

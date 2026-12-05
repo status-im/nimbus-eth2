@@ -548,7 +548,7 @@ func toExecutionBlockHeader(
     gasLimit              : payload.gas_limit,
     gasUsed               : payload.gas_used,
     timestamp             : EthTime(payload.timestamp),
-    extraData             : payload.extra_data.asSeq,
+    extraData             : toExtraData(payload.extra_data.asSeq),
     mixHash               : Bytes32 payload.prev_randao.data, # EIP-4399 `mixHash` -> `prevRandao`
     nonce                 : default(Bytes8),
     baseFeePerGas         : Opt.some payload.base_fee_per_gas,
@@ -636,6 +636,18 @@ func sync_contribution_deadline*(
     sync_contribution_deadline_gloas(s, timeParams)
   else:
     sync_contribution_deadline_legacy(s, timeParams)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/altair/light-client/p2p-interface.md#light_client_finality_update
+func light_client_finality_update_time*(
+    s: Slot, timeParams: TimeParams,
+    consensusFork: ConsensusFork): BeaconTime =
+  sync_committee_message_deadline(s, timeParams, consensusFork)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/altair/light-client/p2p-interface.md#light_client_optimistic_update
+func light_client_optimistic_update_time*(
+    s: Slot, timeParams: TimeParams,
+    consensusFork: ConsensusFork): BeaconTime =
+  sync_committee_message_deadline(s, timeParams, consensusFork)
 
 func hexNoPad(v: uint16): string =
   ## Lowercase hex with no leading zeros ("0" for zero).

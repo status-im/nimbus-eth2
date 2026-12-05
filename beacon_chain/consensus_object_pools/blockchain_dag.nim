@@ -516,11 +516,6 @@ func get_dependent_root*(
     return ZERO_HASH
   dependent.bid.root
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/fork-choice.md#get_shuffling_dependent_root
-func get_shuffling_dependent_root*(
-    dag: ChainDAGRef, bid: BlockId, epoch: Epoch): Opt[Eth2Digest] =
-  ok (? dag.atSlot(bid, epoch.attester_dependent_slot)).bid.root
-
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-is_valid_dependent_root
 func is_valid_dependent_root*(
     dag: ChainDAGRef, root: Eth2Digest, epoch: Epoch): bool =
@@ -2616,15 +2611,17 @@ proc executionParent*(
     # When parent block hash is zero, it could be either genesis or pre-Gloas
     # block. We limit the search to exactly 1 ancestor for these cases to
     # strictly check over hashes.
-    maxDepth = if parentHash.isZero(): 1 else: EXECUTION_PARENT_MAX_DEPTH
+    singleAncestor = parentHash.isZero()
 
   var cur = parentRef
-  debugGloasComment("revisit the max depth of ancestors")
-  for _ in 0 ..< maxDepth:
-    let pBhash = ?dag.loadExecutionBlockHash(cur)
-    if pBhash == parentBlockHash:
+  while not isNil(cur):
+    let (curBlockHash, curParentHash) =
+      dag.loadExecutionAndParentBlockHash(cur)
+    if ?curBlockHash == parentBlockHash:
       return Opt.some(cur)
-    if isNil(cur.parent):
+    # Blocks before the execution parent had no payload, so they build on the
+    # same payload. If this one does not, the payload is not in this chain.
+    if singleAncestor or ?curParentHash != parentBlockHash:
       break
     cur = cur.parent
   Opt.none(BlockRef)

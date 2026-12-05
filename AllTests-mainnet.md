@@ -34,16 +34,6 @@ AllTests-mainnet
 + Inclusion list satisfaction is not recorded before Heze                                    OK
 + Stored payload envelopes are replayed into fork choice on restart                          OK
 ```
-## Attestation pool heze processing [Preset: mainnet]
-```diff
-+ A payload missing inclusion list transactions is not extended                              OK
-+ An optimistically imported payload is recorded as satisfying                               OK
-+ An unrevealed payload does not satisfy the constraints                                     OK
-+ Constraints come from the previous slot's committee                                        OK
-+ Inclusion list satisfaction for pruned blocks is dropped                                   OK
-+ The genesis block has no inclusion list constraints                                        OK
-+ Untimely inclusion lists do not constrain the payload                                      OK
-```
 ## Backfill
 ```diff
 + Backfill to genesis                                                                        OK
@@ -188,6 +178,7 @@ AllTests-mainnet
 ```
 ## BlockRef and helpers
 ```diff
++ executionParent across a long run of payload-absent blocks                                 OK
 + executionParent sanity                                                                     OK
 + get_ancestor sanity                                                                        OK
 + isAncestorOf sanity                                                                        OK
@@ -603,6 +594,12 @@ AllTests-mainnet
 + Obtaining the graffiti of an unconfigured validator returns the suggested default [Beacon  OK
 + Setting the graffiti on a missing validator creates a record for it [Beacon Node] [Preset: OK
 ```
+## Hex configuration values
+```diff
++ Eth2Digest                                                                                 OK
++ PubKey0x                                                                                   OK
++ ValidatorPubKey                                                                            OK
+```
 ## Honest validator
 ```diff
 + General pubsub topics                                                                      OK
@@ -629,32 +626,6 @@ AllTests-mainnet
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
 ```
-## Inclusion list [Preset: mainnet]
-```diff
-+ end-to-end: committee members sign, validate, and are collected                            OK
-+ get_inclusion_list_bits and is_inclusion_list_bits_inclusive                               OK
-+ get_inclusion_list_committee                                                               OK
-+ get_inclusion_list_transactions dedups and filters                                         OK
-+ is_valid_inclusion_list_signature                                                          OK
-+ process_inclusion_list detects equivocation                                                OK
-```
-## Inclusion list pool [Preset: mainnet]
-```diff
-+ A list for a future slot is rejected [Preset: mainnet]                                     OK
-+ A list for the next slot within clock disparity is accepted [Preset: mainnet]              OK
-+ A list one slot behind the wall slot is still accepted [Preset: mainnet]                   OK
-+ A list past the lookback window is rejected [Preset: mainnet]                              OK
-+ Accepts two distinct lists then drops the third [Preset: mainnet]                          OK
-+ Byte-identical resubmission is a no-op [Preset: mainnet]                                   OK
-+ Equivocators are not served [Preset: mainnet]                                              OK
-+ Lists are keyed by dependent root [Preset: mainnet]                                        OK
-+ Response is deduplicated and capped [Preset: mainnet]                                      OK
-+ Serves stored lists, signature included [Preset: mainnet]                                  OK
-+ Stale slots are pruned [Preset: mainnet]                                                   OK
-+ Stores transactions for the slot [Preset: mainnet]                                         OK
-+ Untimely lists are excluded unless requested [Preset: mainnet]                             OK
-+ Untimely lists are still served over req/resp [Preset: mainnet]                            OK
-```
 ## Key splitting
 ```diff
 + k < n                                                                                      OK
@@ -664,6 +635,7 @@ AllTests-mainnet
 ```
 ## KeyStorage testing suite
 ```diff
++ Key path validation                                                                        OK
 + Load Prysm keystore                                                                        OK
 + Pbkdf2 errors                                                                              OK
 + [PBKDF2] Keystore decryption                                                               OK
@@ -839,7 +811,6 @@ AllTests-mainnet
 + Voluntary exit signatures                                                                  OK
 + execution payload bid signatures                                                           OK
 + execution payload envelope signatures                                                      OK
-+ inclusion list signatures                                                                  OK
 + payload attestation message signatures                                                     OK
 + proposer preferences message signatures                                                    OK
 ```
@@ -1018,6 +989,7 @@ AllTests-mainnet
 + RestErrorMessage writer tests                                                              OK
 + VCRuntimeConfig getSpec BLOB_SCHEDULE and GAS_LIMIT_SCHEDULE arrays                        OK
 + Validator pubkey hack                                                                      OK
++ decodeString hex prefix                                                                    OK
 + remote signing example AGGREGATE_AND_PROOF (DEPRECATED)                                    OK
 + remote signing example AGGREGATE_AND_PROOF_V2 (ELECTRA)                                    OK
 + remote signing example AGGREGATION_SLOT                                                    OK
@@ -1086,6 +1058,7 @@ AllTests-mainnet
 ```
 ## Slashing Interchange tests  [Preset: mainnet]
 ```diff
++ Hex must be 0x-prefixed, with exact length                                                 OK
 + Slashing test: duplicate_pubkey_not_slashable.json                                         OK
 + Slashing test: duplicate_pubkey_slashable_attestation.json                                 OK
 + Slashing test: duplicate_pubkey_slashable_block.json                                       OK
@@ -1259,11 +1232,14 @@ AllTests-mainnet
 + getUniqueVotes() test vectors                                                              OK
 + normalizeUri() test vectors                                                                OK
 + parseRoles() test                                                                          OK
++ pollForAttesterDuties() requests all validator index chunks                                OK
++ pollForAttesterDuties() restarts when dependent_root changes                               OK
 ```
 ## Validator change pool testing suite
 ```diff
 + addValidatorChangeMessage/getAttesterSlashingMessage (Electra)                             OK
 + addValidatorChangeMessage/getBlsToExecutionChange                                          OK
++ addValidatorChangeMessage/getBlsToExecutionChange - dropped message stays seen             OK
 + addValidatorChangeMessage/getProposerSlashingMessage                                       OK
 + addValidatorChangeMessage/getVoluntaryExitMessage                                          OK
 + pre-pre-fork voluntary exit                                                                OK

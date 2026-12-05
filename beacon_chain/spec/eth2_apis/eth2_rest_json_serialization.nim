@@ -603,21 +603,6 @@ proc readValue*(r: var RestJsonReader, value: var HashedValidatorPubKey) {.reade
 proc writeValue*(w: var RestJsonWriter, value: HashedValidatorPubKey) {.writer.} =
   w.writeValue(value.pubkey)
 
-proc readValue*[T: BitSeq | BitList](r: var RestJsonReader, value: var T) {.reader.} =
-  try:
-    value = T hexToSeqByte(r.readValue(string))
-  except ValueError:
-    r.raiseUnexpectedValue(&"{$type(value)} should be a valid hex string")
-
-proc writeValue*(w: var RestJsonWriter, value: BitSeq | BitList | BitArray) {.writer.} =
-  w.write0xHex(value.bytes)
-
-proc readValue*(r: var RestJsonReader, value: var BitArray) {.reader.} =
-  try:
-    hexToByteArray(r.readValue(string), value.bytes)
-  except ValueError:
-    r.raiseUnexpectedValue("BitArray value should be a valid hex string")
-
 proc readValue*(
     r: var RestJsonReader, value: var (Eth2Digest | BloomLogs | Eth1Address | Blob)
 ) {.reader.} =

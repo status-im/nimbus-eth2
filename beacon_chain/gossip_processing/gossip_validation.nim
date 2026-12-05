@@ -14,13 +14,13 @@ import
   kzg4844/[kzg, kzg_abi],
   # Internals
   ../spec/[
-    beaconstate, state_transition_block, forks, helpers, inclusion_list,
-    network, signatures, peerdas_helpers],
+    beaconstate, state_transition_block, forks, helpers, network, signatures,
+    peerdas_helpers],
   ../consensus_object_pools/[
     attestation_pool, blockchain_dag, block_clearance, block_quarantine,
     column_quarantine, envelope_quarantine, execution_payload_pool,
-    inclusion_list_pool, light_client_pool, payload_attestation_pool,
-    spec_cache, sync_committee_msg_pool, validator_change_pool],
+    light_client_pool, payload_attestation_pool, spec_cache,
+    sync_committee_msg_pool, validator_change_pool],
   ../beacon_clock,
   ./batch_validation
 
@@ -954,6 +954,15 @@ proc validateExecutionPayload*(
   if payload.withdrawals.lenu64 > MAX_WITHDRAWALS_PER_PAYLOAD:
     return dag.checkedReject("ExecutionPayload: too many withdrawals")
 
+  # [REJECT] The number of transactions is within the limit implied by the
+  # parent payload's gas limit
+  let
+    max_gas_limit = get_max_payload_gas_limit(
+      dag, blckRef.parent, bid.parent_block_hash, bid.gas_limit)
+    max_payload_transactions = max_gas_limit div dag.cfg.MIN_TRANSACTION_GAS
+  if payload.transactions.lenu64() > max_payload_transactions:
+    return dag.checkedReject("ExecutionPayload: too many transactions")
+
   # [REJECT] The payload contains no empty transactions
   if payload.transactions.asSeq().anyIt(it.len() == 0):
     return dag.checkedReject(
@@ -991,15 +1000,6 @@ proc validateExecutionPayload*(
       builderKey,
       signed_execution_payload_envelope.signature):
     return dag.checkedReject("ExecutionPayload: invalid envelope signature")
-
-  # [REJECT] The number of transactions is within the limit implied by the
-  # parent payload's gas limit
-  let
-    max_gas_limit = get_max_payload_gas_limit(
-      dag, blckRef.parent, bid.parent_block_hash, bid.gas_limit)
-    max_payload_transactions = max_gas_limit div dag.cfg.MIN_TRANSACTION_GAS
-  if payload.transactions.lenu64() > max_payload_transactions:
-    return dag.checkedReject("ExecutionPayload: too many transactions")
 
   let bsi = BlockSlotId.init(blckRef.bid, payload.slot_number)
 
@@ -1877,7 +1877,8 @@ proc validateLightClientFinalityUpdate*(
         GENESIS_SLOT
     currentTime = wallTime + dag.cfg.gossipClockDisparityDuration
     forwardTime = signature_slot
-      .light_client_finality_update_time(dag.timeParams)
+      .light_client_finality_update_time(
+        dag.timeParams, dag.cfg.consensusForkAtEpoch(signature_slot.epoch))
   if currentTime < forwardTime:
     # [IGNORE] The `finality_update` is received after the block at
     # `signature_slot` was given enough time to propagate through the network.
@@ -1915,7 +1916,8 @@ proc validateLightClientOptimisticUpdate*(
         GENESIS_SLOT
     currentTime = wallTime + dag.cfg.gossipClockDisparityDuration
     forwardTime = signature_slot
-      .light_client_optimistic_update_time(dag.timeParams)
+      .light_client_optimistic_update_time(
+        dag.timeParams, dag.cfg.consensusForkAtEpoch(signature_slot.epoch))
   if currentTime < forwardTime:
     # [IGNORE] The `optimistic_update` is received after the block at
     # `signature_slot` was given enough time to propagate through the network.
@@ -2088,8 +2090,7 @@ proc validateExecutionPayloadBid*(
         return errIgnore("ExecutionPayloadBid: bid's gas limit is not compatible with the proposer's target")
 
       # Blocked on the bid type here being `heze.SignedExecutionPayloadBid`,
-      # which is what carries `inclusion_list_bits`; the check itself is
-      # `inclusionListPool[].isInclusionListBitsInclusive(bid.slot - 1, ...)`.
+      # which is what carries `inclusion_list_bits`.
       debugHezeComment """
 - _[IGNORE]_ `bid.inclusion_list_bits` is inclusive of the node's view of
 inclusion lists for the slot preceding the bid's slot -- i.e.
@@ -2269,117 +2270,4 @@ proc validateProposerPreferences*(
       "ProposerPreferences: invalid proposer preferences signature")
 
   seen[bucket][slotInEpoch][preferences.dependent_root] = signed_preferences
-  ok()
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/heze/p2p-interface.md#new-inclusion_list
-proc validateInclusionList*(
-    dag: ChainDAGRef,
-    inclusionListPool: ref InclusionListPool,
-    batchCrypto: ref BatchCrypto,
-    signed_inclusion_list: SignedInclusionList,
-    wallTime: BeaconTime
-): Future[Result[void, ValidationError]] {.async: (raises: [CancelledError]).} =
-  template message: untyped = signed_inclusion_list.message
-
-  # [IGNORE] The slot `message.slot` is equal to the current slot (with a
-  # `MAXIMUM_GOSSIP_CLOCK_DISPARITY` allowance), i.e.
-  # `message.slot == current_slot`.
-  block:
-    let v = dag.cfg.check_slot_exact(message.slot, wallTime)
-    if v.isErr():
-      return err(v.error())
-
-  let epoch = message.slot.epoch
-  if epoch < dag.cfg.HEZE_FORK_EPOCH:
-    return dag.checkedReject("InclusionList: only valid for Heze fork or later")
-
-  # [IGNORE] The `message` is either the first or second valid message received
-  # from the validator with index `message.validator_index`.
-  if inclusionListPool[].numSeen(message.slot, message.validator_index) >=
-      MAX_INCLUSION_LISTS_PER_VALIDATOR:
-    return errIgnore(
-      "InclusionList: already seen two messages from this validator")
-
-  var transactions_size = 0'u64
-  for transaction in message.transactions:
-    transactions_size += transaction.lenu64
-
-  # [IGNORE] The size of `message.transactions` is greater than 0.
-  if transactions_size == 0:
-    return errIgnore("InclusionList: no transactions")
-
-  # [REJECT] The size of `message.transactions` is within upperbound
-  # `MAX_TRANSACTIONS_BYTES_PER_INCLUSION_LIST`.
-  if transactions_size > dag.cfg.MAX_TRANSACTIONS_BYTES_PER_INCLUSION_LIST:
-    return dag.checkedReject(
-      "InclusionList: transactions exceed MAX_TRANSACTIONS_BYTES_PER_INCLUSION_LIST")
-
-  # [REJECT] Every transaction in `message.transactions` is non-empty.
-  for transaction in message.transactions:
-    if transaction.len == 0:
-      return dag.checkedReject("InclusionList: empty transaction")
-
-  # [IGNORE] The block with root `message.dependent_root` has been seen (via
-  # gossip or non-gossip sources) (a client MAY queue the message for processing
-  # once the block is retrieved).
-  let dependentRef = dag.getBlockRef(message.dependent_root).valueOr:
-    return errIgnore("InclusionList: dependent block has not been seen")
-
-  # [REJECT] The slot of the block with root `message.dependent_root` is
-  # strictly less than
-  # `compute_start_slot_at_epoch(compute_epoch_at_slot(message.slot) - MIN_SEED_LOOKAHEAD)`.
-  if dependentRef.slot > epoch.attester_dependent_slot:
-    return dag.checkedReject(
-      "InclusionList: dependent block is after the shuffling dependent slot")
-
-  # [IGNORE] `is_valid_dependent_root(store, message.dependent_root, epoch)`
-  # returns `True`, where `store` is the fork choice store and `epoch` is
-  # `compute_epoch_at_slot(message.slot) - MIN_SEED_LOOKAHEAD`.
-  let lookaheadEpoch =
-    if epoch <= MIN_SEED_LOOKAHEAD: GENESIS_EPOCH
-    else: epoch - MIN_SEED_LOOKAHEAD
-  if not dag.is_valid_dependent_root(message.dependent_root, lookaheadEpoch):
-    return errIgnore(
-      "InclusionList: dependent block is not a possible dependent block")
-
-  # [REJECT] The message's validator index is in
-  # `get_inclusion_list_committee(state, message.slot)`, where `state` is the
-  # state corresponding to processing the block with root `message.dependent_root`
-  # up to the slot `message.slot`.
-  let shufflingRef = dag.getShufflingRef(dependentRef, epoch, false).valueOr:
-    return errIgnore("InclusionList: no shuffling for slot")
-
-  var isMember = false
-  for _, validator_index in get_inclusion_list_committee(
-      shufflingRef, message.slot):
-    if validator_index == message.validator_index:
-      isMember = true
-      break
-
-  if not isMember:
-    return dag.checkedReject(
-      "InclusionList: validator not in inclusion list committee")
-
-  # [REJECT] The signature of `signed_inclusion_list.signature` is valid with
-  # respect to the validator's public key.
-  let
-    vidx = ValidatorIndex.init(message.validator_index).valueOr:
-      return dag.checkedReject("InclusionList: invalid validator index")
-    pubkey = dag.validatorKey(vidx).valueOr:
-      return dag.checkedReject("InclusionList: invalid validator index")
-    deferredCrypto = batchCrypto.scheduleInclusionListCheck(
-      dag.forkAtEpoch(epoch), dag.genesis_validators_root, message, pubkey,
-      signed_inclusion_list.signature)
-  if deferredCrypto.isErr():
-    return dag.checkedReject(deferredCrypto.error)
-
-  let (cryptoFut, _) = deferredCrypto.get()
-  case await cryptoFut
-  of BatchResult.Invalid:
-    return dag.checkedReject("InclusionList: invalid signature")
-  of BatchResult.Timeout:
-    return errIgnore("InclusionList: timeout checking signature")
-  of BatchResult.Valid:
-    discard
-
   ok()

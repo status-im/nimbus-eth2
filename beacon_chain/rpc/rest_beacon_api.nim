@@ -1662,7 +1662,8 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
   # https://ethereum.github.io/beacon-APIs/#/Beacon/getBlobs
   router.api2(MethodGet, "/eth/v1/beacon/blobs/{block_id}") do (
-      block_id: BlockIdent, versioned_hashes: seq[string]) -> RestApiResponse:
+      block_id: BlockIdent,
+      versioned_hashes: seq[VersionedHash]) -> RestApiResponse:
     # https://github.com/ethereum/beacon-APIs/blob/v4.0.0/apis/beacon/blobs/blobs.yaml
     let
       blockIdent = block_id.valueOr:
@@ -1706,18 +1707,10 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
         res = data
       else:
         for blb in data:
-          let
-            blb_comm = blobToKzgCommitment(KzgBlob(bytes: blb)).valueOr:
-              return RestApiResponse.jsonError(Http500, InvalidAcceptError)
-            blb_vh = kzg_commitment_to_versioned_hash(blb_comm)
-
-          for vh in vhFilter:
-            try:
-              let vh_decoded = Hash32.fromHex(vh)
-              if blb_vh == vh_decoded:
-                discard res.add blb
-            except ValueError:
-              return RestApiResponse.jsonError(Http400, InvalidVersionedHashError)
+          let blb_comm = blobToKzgCommitment(KzgBlob(bytes: blb)).valueOr:
+            return RestApiResponse.jsonError(Http500, InvalidAcceptError)
+          if kzg_commitment_to_versioned_hash(blb_comm) in vhFilter:
+            discard res.add blb
       res
 
     if contentType == sszMediaType:
@@ -1896,10 +1889,11 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
     elif contentType == jsonMediaType:
       let envelope = node.dag.db.getExecutionPayloadEnvelope(bid.root).valueOr:
         return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
-      RestApiResponse.jsonResponseFinalized(
+      RestApiResponse.jsonResponseFinalizedWVersion(
         envelope.asSigned(),
         Opt.some(node.dag.is_optimistic(bid)),
-        node.dag.isFinalized(bid))
+        node.dag.isFinalized(bid),
+        consensusFork, node.hasRestAllowedOrigin)
     else:
       RestApiResponse.jsonError(Http500, InvalidAcceptError)
 
