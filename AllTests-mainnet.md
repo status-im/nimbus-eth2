@@ -683,10 +683,12 @@ AllTests-mainnet
 ```
 ## Light client [Preset: mainnet]
 ```diff
++ Altair at genesis                                                                          OK
 + Empty epochs after genesis                                                                 OK
 + Init from checkpoint                                                                       OK
 + Light client sync                                                                          OK
 + Pre-Altair                                                                                 OK
++ Restart with backfill import                                                               OK
 ```
 ## Light client block data [Preset: mainnet]
 ```diff

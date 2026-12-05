@@ -38,13 +38,15 @@ suite "Light client" & preset():
       res
     altairStartSlot = cfg.ALTAIR_FORK_EPOCH.start_slot
 
+  const defaultSyncCommitteeRatio = 0.82
+
   proc advanceToSlot(
       dag: ChainDAGRef,
       targetSlot: Slot,
       verifier: var BatchVerifier,
       quarantine: var Quarantine,
       attested = true,
-      syncCommitteeRatio = 0.82) =
+      syncCommitteeRatio = defaultSyncCommitteeRatio) =
     var cache: StateCache
     const maxAttestedSlotsPerPeriod = 3 * SLOTS_PER_EPOCH
     while true:
@@ -148,8 +150,41 @@ suite "Light client" & preset():
     const
       periodEpoch = headPeriod.start_epoch
       headSlot = (periodEpoch + 2).start_slot + 5
+    let
+      capellaStartSlot = cfg.CAPELLA_FORK_EPOCH.start_slot
+      gloasStartSlot = cfg.GLOAS_FORK_EPOCH.start_slot
+
+    # Same-slot competitor, imported after the canonical block
+    dag.advanceToSlot(capellaStartSlot - 3, verifier, quarantine[])
+    block:
+      var
+        cache: StateCache
+        heads: seq[BlockRef]
+      for graffiti in [default(GraffitiBytes), defaultGraffitiBytes()]:
+        for blck in makeTestBlocks(
+            dag.headState, cache, 1, attested = true,
+            syncCommitteeRatio = defaultSyncCommitteeRatio, graffiti = graffiti,
+            cfg = dag.cfg):
+          let added = withBlck(blck):
+            const nilCallback = OnBlockAdded[consensusFork](nil)
+            dag.addHeadBlock(verifier, forkyBlck, nilCallback)
+          check: added.isOk()
+          heads.add added[]
+      dag.updateHead(heads[0], quarantine[], [])
+
+    # Empty Deneb start slot after a Capella block in the same window
+    dag.advanceToSlot(
+      (cfg.DENEB_FORK_EPOCH - 1).start_slot + 1, verifier, quarantine[])
+
+    # Block data cache miss for the last block before the Gloas start
+    dag.advanceToSlot(gloasStartSlot, verifier, quarantine[])
+    dag.lcDataStore.cache.recentBlockData.del(dag.head.parent.bid)
+
     dag.advanceToSlot(headSlot, verifier, quarantine[])
     let currentSlot = dag.headState.slot
+
+    # Verify light client backfill data
+    check dag.lcBackfillDataMatchesFinalized()
 
     # Initialize light client store
     var bootstrap = dag.getLightClientBootstrap(trusted_block_root)
@@ -248,6 +283,7 @@ suite "Light client" & preset():
       check:
         dag.finalizedHead.slot == checkpointEpoch.start_slot
         dag.finalizedHead.blck.slot == GENESIS_SLOT
+        dag.lcBackfillDataMatchesFinalized()
 
     # Restart while the finalized block is from before Altair
     discard ChainDAGRef.init(
@@ -270,6 +306,7 @@ suite "Light client" & preset():
     check:
       dag.finalizedHead.blck.slot > GENESIS_SLOT
       dag.finalizedHead.blck.slot.sync_committee_period == period
+      dag.lcBackfillDataMatchesFinalized()
 
     # Compute historic best update
     let
@@ -298,6 +335,76 @@ suite "Light client" & preset():
             lcDag.headState.slot, cfg, lcDag.genesis_validators_root)
         check res.isOk
 
+  test "Altair at genesis":
+    let
+      genesisCfg = block:
+        var res = cfg
+        res.ALTAIR_FORK_EPOCH = GENESIS_EPOCH
+        res
+      genesisDag = ChainDAGRef.init(
+        genesisCfg, genesisCfg.makeTestDB(numValidators),
+        newClone(ValidatorMonitor.init(genesisCfg)), {},
+        lcDataConfig = LightClientDataConfig(
+          serve: true,
+          importMode: LightClientDataImportMode.OnlyNew,
+          importBackfill: true))
+      genesisQuarantine = newClone(Quarantine.init(genesisCfg))
+    check genesisDag.lcBackfillDataMatchesFinalized()
+    block:
+      var
+        cache: StateCache
+        info: ForkedEpochInfo
+      check process_slots(
+        genesisCfg, genesisDag.headState, (GENESIS_EPOCH + 2).start_slot,
+        cache, info, flags = {}).isOk()
+    genesisDag.advanceToSlot(
+      (GENESIS_EPOCH + 4).start_slot + 1, verifier, genesisQuarantine[])
+    check:
+      genesisDag.finalizedHead.slot.epoch > GENESIS_EPOCH
+      genesisDag.lcBackfillDataMatchesFinalized()
+
+  test "Restart with backfill import":
+    let checkpointEpoch = cfg.ALTAIR_FORK_EPOCH + 2
+    dag.lcDataStore.importBackfill = false
+    block:
+      var
+        cache: StateCache
+        info: ForkedEpochInfo
+      check process_slots(
+        cfg, dag.headState, checkpointEpoch.start_slot,
+        cache, info, flags = {}).isOk()
+    dag.advanceToSlot((checkpointEpoch + 2).start_slot, verifier, quarantine[])
+    check:
+      dag.finalizedHead.slot == checkpointEpoch.start_slot
+      dag.finalizedHead.blck.slot == GENESIS_SLOT
+
+    let restartedDag = ChainDAGRef.init(
+      cfg, dag.db, validatorMonitor, {},
+      lcDataConfig = LightClientDataConfig(
+        serve: true, importMode: LightClientDataImportMode.Full,
+        importBackfill: true))
+    check restartedDag.lcBackfillDataMatchesFinalized()
+
+    block:
+      var
+        cache: StateCache
+        info: ForkedEpochInfo
+      check process_slots(
+        cfg, restartedDag.headState, (checkpointEpoch + 3).start_slot,
+        cache, info, flags = {}).isOk()
+    restartedDag.advanceToSlot(
+      (checkpointEpoch + 5).start_slot, verifier, quarantine[])
+    check:
+      restartedDag.finalizedHead.slot == (checkpointEpoch + 3).start_slot
+      restartedDag.finalizedHead.blck.slot == (checkpointEpoch + 2).start_slot
+      restartedDag.lcBackfillDataMatchesFinalized()
+
+    check ChainDAGRef.init(
+      cfg, dag.db, validatorMonitor, {},
+      lcDataConfig = LightClientDataConfig(
+        serve: true, importMode: LightClientDataImportMode.Full,
+        importBackfill: true)).lcBackfillDataMatchesFinalized()
+
   test "Init from checkpoint":
     let genesisState = assignClone dag.headState
 
@@ -305,24 +412,38 @@ suite "Light client" & preset():
         cfg.ALTAIR_FORK_EPOCH, cfg.CAPELLA_FORK_EPOCH,
         cfg.ELECTRA_FORK_EPOCH, cfg.GLOAS_FORK_EPOCH]:
       let consensusFork = cfg.consensusForkAtEpoch(epoch)
-      for importMode in [
-          LightClientDataImportMode.OnlyNew,
-          LightClientDataImportMode.Full]:
+      for (importMode, emptyStartSlot) in [
+          (importMode: LightClientDataImportMode.OnlyNew, emptyStartSlot: true),
+          (importMode: LightClientDataImportMode.Full, emptyStartSlot: false)]:
         let finalizedSlot = (epoch + 2).start_slot
-        dag.advanceToSlot(finalizedSlot, verifier, quarantine[])
+        let cpState =
+          if emptyStartSlot:
+            dag.advanceToSlot(finalizedSlot - 1, verifier, quarantine[])
+            let res = assignClone dag.headState
+            var
+              cache: StateCache
+              info: ForkedEpochInfo
+            check process_slots(
+              cfg, res[], finalizedSlot, cache, info, flags = {}).isOk()
+            res
+          else:
+            dag.advanceToSlot(finalizedSlot, verifier, quarantine[])
+            assignClone dag.headState
 
         let cpDb = BeaconChainDB.new(
           "", cfg, inMemory = true, lightClientDataImportBackfill = true)
         ChainDAGRef.preInit(cpDb, genesisState[])
-        ChainDAGRef.preInit(cpDb, dag.headState)
+        ChainDAGRef.preInit(cpDb, cpState[])
         let cpDag = ChainDAGRef.init(
-          cfg, cpDb, validatorMonitor, {},
+          cfg, cpDb, validatorMonitor, {strictVerification},
           lcDataConfig = LightClientDataConfig(
             serve: true, importMode: importMode, importBackfill: true))
 
-        for i in 1'u64 .. 4:
+        for i in 1'u64 .. 5:
           let headSlot = (finalizedSlot.epoch + i).start_slot
           cpDag.advanceToSlot(headSlot, verifier, quarantine[])
+        check cpDag.lcBackfillDataMatchesFinalized(
+          startEpoch = finalizedSlot.epoch + 2)
 
         let finalityUpdate = cpDag.getLightClientFinalityUpdate
         check finalityUpdate.kind >= lcDataForkAtConsensusFork(consensusFork)
@@ -390,7 +511,11 @@ suite "Light client block data" & preset():
       withAll(LightClientDataFork):
         test $consensusFork & " -> " & $lcDataFork:
           when lcDataFork >= blckLcDataFork:
-            let blockData = blck.toLightClientBlockData(lcDataFork)
+            let
+              blockData = blck.toLightClientBlockData(lcDataFork)
+              leaf = hash_tree_root([
+                blockData.sync_committee_bits.hash_tree_root(),
+                blockData.sync_committee_signature_root])
             check:
               blockData.proposer_index == blck.message.proposer_index
               blockData.state_root == blck.message.state_root
@@ -399,13 +524,14 @@ suite "Light client block data" & preset():
               blockData.sync_committee_signature_root ==
                 body.sync_aggregate.sync_committee_signature.hash_tree_root()
               is_valid_normalized_merkle_branch(
-                hash_tree_root([
-                  blockData.sync_committee_bits.hash_tree_root(),
-                  blockData.sync_committee_signature_root]),
-                blockData.sync_aggregate_branch,
-                blckLcDataFork.sync_aggregate_gindex,
-                bodyRoot)
+                leaf, blockData.sync_aggregate_branch,
+                blckLcDataFork.sync_aggregate_gindex, bodyRoot)
               blck.asTrusted().toLightClientBlockData(lcDataFork) == blockData
+            for i in 0 ..< blockData.sync_aggregate_branch.len:
+              var branch = blockData.sync_aggregate_branch
+              branch[i].data[0].inc()
+              check not is_valid_normalized_merkle_branch(
+                leaf, branch, blckLcDataFork.sync_aggregate_gindex, bodyRoot)
           else:
             when compiles(blck.toLightClientBlockData(lcDataFork)):
               check lcDataFork.LightClientBlockData is
