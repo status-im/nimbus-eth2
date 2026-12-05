@@ -776,3 +776,44 @@ suite "Slashing Protection DB" & preset():
       # the MAX(SourceEpoch) and MAX(TargetEpoch)
       # on 2 different attestations
       # given all the other constraints?
+
+  test "Import after attestations with source epoch 0":
+    sqlite3db_delete(TestDir, TestDbName)
+    let db = SlashingProtectionDB.init(ZERO_HASH, TestDir, TestDbName)
+    defer:
+      db.close()
+      sqlite3db_delete(TestDir, TestDbName)
+
+    # The import parses the key, so it must be a valid BLS public key
+    let pubkey = ValidatorPubKey.fromHex(
+      "0xa99a76ed7796f7be22d5b7e85deeb7c5677e88e511e0b337618f8c4eb61349b4" &
+      "bf2d153f649f7b53359fe8b94a38e44c").expect("valid public key")
+
+    db.registerAttestation(
+      ValidatorIndex(100),
+      pubkey,
+      Epoch 0, Epoch 1,
+      fakeRoot(1)
+    ).expect("registered attestation")
+
+    # An interchange entry for the same key with blocks but no attestations
+    let spdir = SPDIR(
+      metadata: SPDIR_Meta(
+        interchange_format_version: "5",
+        genesis_validators_root: Eth2Digest0x(ZERO_HASH)),
+      data: @[SPDIR_Validator(
+        pubkey: PubKey0x(pubkey.blob),
+        signed_blocks: @[SPDIR_SignedBlock(slot: SlotString(Slot 5))])])
+
+    check:
+      db.inclSPDIR(spdir) == siSuccess
+      db.checkSlashableAttestation(
+        ValidatorIndex(100),
+        pubkey,
+        Epoch 0, Epoch 1
+      ).isErr()
+      db.checkSlashableAttestation(
+        ValidatorIndex(100),
+        pubkey,
+        Epoch 1, Epoch 2
+      ).isOk()
