@@ -351,12 +351,16 @@ proc importInterchangeV5Impl*(
     if not(maxValidSourceEpochSeen < maxValidTargetEpochSeen) and
        not(maxValidSourceEpochSeen == 0 and maxValidTargetEpochSeen == 0):
       # Special-case genesis (Slashing prot is deactivated anyway)
-      warn "Invalid attestation(s), source epochs should be less than target epochs, skipping import",
+      # The maxima still bound every later attestation: its source must be
+      # at least the maximum source, so its target is after it. Raising the
+      # target to one past the maximum source keeps that protection with a
+      # valid synthetic attestation.
+      warn "Invalid attestation(s), source epochs should be less than target epochs, raising the target",
         pubkey = spdir.data[v].pubkey.PubKeyBytes.toHex(),
         maxValidSourceEpochSeen = maxValidSourceEpochSeen,
         maxValidTargetEpochSeen = maxValidTargetEpochSeen
       result = siPartial
-      continue
+      maxValidTargetEpochSeen = maxValidSourceEpochSeen + 1
 
     db.registerSyntheticAttestation(
       parsedKey,
