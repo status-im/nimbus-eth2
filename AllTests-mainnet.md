@@ -689,6 +689,7 @@ AllTests-mainnet
 ```diff
 + Empty epochs after genesis                                                                 OK
 + Init from checkpoint                                                                       OK
++ Light client Req/Resp is not served once PQ is scheduled                                   OK
 + Light client sync                                                                          OK
 + Pre-Altair                                                                                 OK
 ```
