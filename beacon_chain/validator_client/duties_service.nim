@@ -1149,7 +1149,9 @@ proc sendProposerPreferences*(
         continue
 
       let validator = vc.getValidatorForDuties(
-          duty.pubkey, duty.slot, slashingSafe = true).valueOr:
+          duty.pubkey, currentSlot,
+          slashingSafe = nonSlashableDutiesSafe(vc.getConsensusFork(fork))
+      ).valueOr:
         continue
 
       let data = ProposerPreferences(

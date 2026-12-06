@@ -1759,6 +1759,13 @@ proc sendProposerPreferences(
               node.sentProposerPreferences[proposal_slot.epoch.uint64 mod 2]:
             continue
 
+          let consensusFork =
+            node.dag.cfg.consensusForkAtEpoch(proposal_slot.epoch)
+          if node.getValidatorForDuties(
+              validator_index, slot,
+              slashingSafe = nonSlashableDutiesSafe(consensusFork)).isNone:
+            continue
+
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/validator.md#broadcasting-signedproposerpreferences
           let dependent_root =
             forkyState.get_proposer_dependent_root(proposal_slot.epoch)
@@ -1772,8 +1779,7 @@ proc sendProposerPreferences(
 
           node.sentProposerPreferences[proposal_slot.epoch.uint64 mod 2].incl(
             (validator_index.uint64, proposal_slot))
-          if node.dag.cfg.consensusForkAtEpoch(proposal_slot.epoch) ==
-              ConsensusFork.Pq:
+          if consensusFork == ConsensusFork.Pq:
             pqPreferences.add (
               validator, node.dag.forkAtEpoch(proposal_slot.epoch), data)
           else:

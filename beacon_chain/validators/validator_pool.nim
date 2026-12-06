@@ -482,6 +482,15 @@ func doppelgangerReady*(validator: AttachedValidator, slot: Slot): bool =
       (((validator.doppelCheck.get() + 1) == epoch) or
       (((validator.doppelCheck.get() + 2).start_slot) == slot)))
 
+func nonSlashableDutiesSafe*(consensusFork: ConsensusFork): bool =
+  ## Whether duties that are not slashable can run during doppelganger
+  ## detection.
+  ## A PQ message is signed with XMSS, and each signature spends a one-time
+  ## leaf.
+  ## Two instances of one key would sign different messages with the same
+  ## leaf, which exposes the key.
+  consensusFork != ConsensusFork.Pq
+
 proc getValidatorForDuties*(
     pool: ValidatorPool, key: ValidatorPubKey | ValidatorIndex, slot: Slot,
     slashingSafe: bool):

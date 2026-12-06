@@ -1424,6 +1424,7 @@ AllTests-mainnet
 ```diff
 + Doppelganger for genesis validator                                                         OK
 + Doppelganger for validator that activates in same epoch as check                           OK
++ Doppelganger detection holds back duties that are not slashable at PQ                      OK
 + Dynamic validator set: queryValidatorsSource() test                                        OK
 + Dynamic validator set: updateDynamicValidators() test                                      OK
 ```
