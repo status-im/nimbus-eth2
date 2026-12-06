@@ -31,6 +31,10 @@ static: doAssert 1 shl (ATTESTATION_SUBNET_PREFIX_BITS - ATTESTATION_SUBNET_EXTR
   ATTESTATION_SUBNET_COUNT
 
 const
+  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#configs
+  ATTESTATION_SUBNET_COUNT_PQ*: uint64 = 16
+
+const
   # 2^64 - 1 in spec
   FAR_FUTURE_SLOT* = Slot(not 0'u64)
   FAR_FUTURE_EPOCH* = Epoch(not 0'u64)
