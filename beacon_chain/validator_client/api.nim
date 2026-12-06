@@ -110,6 +110,26 @@ func getMaxAggregationBitsLength(fork: ConsensusFork): uint64 =
 func getMaxSubCommitteeBitsLength(): uint64 =
   SYNC_SUBCOMMITTEE_SIZE
 
+func checkAggregationBitsLength*(
+    forked: ForkedAttestation): Result[void, string] =
+  ## A beacon node response is untrusted: an `aggregation_bits` list longer
+  ## than the fork's bound would later trip the SSZ merkleizer limit assertion
+  ## while signing, so it must be rejected before it is used.
+  withAttestation(forked):
+    let maxLength = getMaxAggregationBitsLength(consensusFork)
+    if lenu64(forkyAttestation.aggregation_bits) > maxLength:
+      Result[void, string].err("Incorrect aggregation_bits length")
+    else:
+      Result[void, string].ok()
+
+func checkAggregationBitsLength*(
+    contrib: SyncCommitteeContribution): Result[void, string] =
+  let maxLength = getMaxSubCommitteeBitsLength()
+  if lenu64(contrib.aggregation_bits) > maxLength:
+    Result[void, string].err("Incorrect aggregation_bits size")
+  else:
+    Result[void, string].ok()
+
 func timedOut(dt: DoubleTimeout): bool =
   if isNil(dt.timeoutFuture):
     false
@@ -2313,7 +2333,14 @@ proc getAggregatedAttestationV2*(
             handleUnexpectedData()
             ApiResponse[GetAggregatedAttestationV2Response].err($res.error)
           else:
-            ApiResponse[GetAggregatedAttestationV2Response].ok(res.get())
+            let
+              forked = res.get()
+              check = checkAggregationBitsLength(forked)
+            if check.isErr():
+              handleUnexpectedData(check.error)
+              ApiResponse[GetAggregatedAttestationV2Response].err(check.error)
+            else:
+              ApiResponse[GetAggregatedAttestationV2Response].ok(forked)
         of 400:
           handle400()
           ApiResponse[GetAggregatedAttestationV2Response].err(
@@ -2359,15 +2386,14 @@ proc getAggregatedAttestationV2*(
             handleUnexpectedData()
             ApiResponse[GetAggregatedAttestationV2Response].err($res.error)
           else:
-            let forked = res.get()
-            withAttestation(forked):
-              let maxLength = getMaxAggregationBitsLength(consensusFork)
-              if lenu64(forkyAttestation.aggregation_bits) > maxLength:
-                handleUnexpectedData("Incorrect aggregation_bits length")
-                ApiResponse[GetAggregatedAttestationV2Response].err(
-                  "Incorrect aggregation_bits length")
-              else:
-                ApiResponse[GetAggregatedAttestationV2Response].ok(forked)
+            let
+              forked = res.get()
+              check = checkAggregationBitsLength(forked)
+            if check.isErr():
+              handleUnexpectedData(check.error)
+              ApiResponse[GetAggregatedAttestationV2Response].err(check.error)
+            else:
+              ApiResponse[GetAggregatedAttestationV2Response].ok(forked)
         of 400:
           handle400()
           ApiResponse[GetAggregatedAttestationV2Response].err(
@@ -2407,9 +2433,17 @@ proc getAggregatedAttestationV2*(
         of 200:
           let res = decodeBytes(GetAggregatedAttestationV2Response,
                                 response.data, response.contentType)
-          if res.isOk(): return res.get()
-          handleUnexpectedData()
-          false
+          if res.isOk():
+            let
+              forked = res.get()
+              check = checkAggregationBitsLength(forked)
+            if check.isOk():
+              return forked
+            handleUnexpectedData(check.error)
+            false
+          else:
+            handleUnexpectedData()
+            false
         of 400:
           handle400()
           false
@@ -2463,7 +2497,16 @@ proc produceSyncCommitteeContribution*(
             ApiResponse[ProduceSyncCommitteeContributionResponse].err(
               $res.error)
           else:
-            ApiResponse[ProduceSyncCommitteeContributionResponse].ok(res.get())
+            let
+              contrib = res.get()
+              check = checkAggregationBitsLength(contrib.data)
+            if check.isErr():
+              handleUnexpectedData(check.error)
+              ApiResponse[ProduceSyncCommitteeContributionResponse].err(
+                check.error)
+            else:
+              ApiResponse[ProduceSyncCommitteeContributionResponse].ok(
+                contrib)
         of 400:
           handle400()
           ApiResponse[ProduceSyncCommitteeContributionResponse].err(
@@ -2509,11 +2552,11 @@ proc produceSyncCommitteeContribution*(
           else:
             let
               contrib = res.get()
-              maxLength = getMaxSubCommitteeBitsLength()
-            if lenu64(contrib.data.aggregation_bits) > maxLength:
-              handleUnexpectedData("Incorrect aggregation_bits size")
+              check = checkAggregationBitsLength(contrib.data)
+            if check.isErr():
+              handleUnexpectedData(check.error)
               ApiResponse[ProduceSyncCommitteeContributionResponse].err(
-                "Incorrect aggregation_bits size")
+                check.error)
             else:
               ApiResponse[ProduceSyncCommitteeContributionResponse].ok(
                 contrib)
@@ -2550,9 +2593,17 @@ proc produceSyncCommitteeContribution*(
         of 200:
           let res = decodeBytes(ProduceSyncCommitteeContributionResponse,
                                 response.data, response.contentType)
-          if res.isOk(): return res.get().data
-          handleUnexpectedData()
-          false
+          if res.isOk():
+            let
+              contrib = res.get().data
+              check = checkAggregationBitsLength(contrib)
+            if check.isOk():
+              return contrib
+            handleUnexpectedData(check.error)
+            false
+          else:
+            handleUnexpectedData()
+            false
         of 400:
           handle400()
           false
