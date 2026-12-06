@@ -770,6 +770,13 @@ proc storeBlock(
       blockRoot = shortLog(signedBlock.root)
     return err(VerifierError.Invalid)
 
+  if typeof(signedBlock).kind !=
+      dag.cfg.consensusForkAtEpoch(signedBlock.message.slot.epoch):
+    debug "Block fork does not match scheduled fork",
+      blockRoot = shortLog(signedBlock.root),
+      blockSlot = signedBlock.message.slot
+    return err(VerifierError.Invalid)
+
   # We have to be careful that there exists only one in-flight entry point
   # for adding blocks or the checks performed in `checkHeadBlock` might
   # be invalidated (ie a block could be added while we wait for EL response
@@ -1232,10 +1239,17 @@ proc addPayload*(
       if sidecarsOpt.isSome():
         self.gloasColumnQuarantine[].put(
           signedBlock.root, sidecarsOpt.get(), verified = false)
-    of PayloadVerifierError.Invalid, PayloadVerifierError.UnviableFork:
+    of PayloadVerifierError.Invalid:
       # The block is verified and has added to the DAG, but the envelope isn't
-      # valid. It should be marked as invalid so that we can ignore it from
-      # gossip or skip processing the same one.
+      # valid. Only the envelope a peer served is invalid, and any peer can
+      # forge it for a valid block. instead re-request the envelope, `missingTable`
+      # already bounds the number of retries.
+      self.envelopeQuarantine[].addMissing(signedBlock.root)
+      # The sidecars were popped for this import; restore them for the retry.
+      if sidecarsOpt.isSome():
+        self.gloasColumnQuarantine[].put(
+          signedBlock.root, sidecarsOpt.get(), verified = false)
+    of PayloadVerifierError.UnviableFork:
       self.envelopeQuarantine[].addUnviable(signedBlock.root)
     of PayloadVerifierError.InvalidSidecars:
       debugGloasComment(

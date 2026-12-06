@@ -341,7 +341,6 @@ static:
   doAssert(checkEnglishWords(), "English words array is corrupted!")
 
 func validateKeyPath*(path: string): Result[KeyPath, cstring] =
-  var digitCount: int
   var number: BiggestUInt
   try:
     for elem in path.split("/"):
@@ -349,10 +348,16 @@ func validateKeyPath*(path: string): Result[KeyPath, cstring] =
       # place where it is valid?
       if elem == "m":
         continue
-      # parseBiggestUInt can raise if overflow
-      digitCount = elem.parseBiggestUInt(number)
-      if digitCount == 0:
+      # https://eips.ethereum.org/EIPS/eip-2334#path
+      # https://eips.ethereum.org/EIPS/eip-2333#derive_child_sk
+      # Each node is a decimal index below 2^32 - `parseBiggestUInt` alone
+      # would accept a numeric prefix such as "12abc", a leading "+" or "_"
+      if elem.len == 0 or not elem.allCharsInSet(Digits):
         return err("Invalid derivation path")
+      # parseBiggestUInt can raise if overflow
+      discard elem.parseBiggestUInt(number)
+      if number > uint32.high:
+        return err("KeyPath contains invalid number(s)")
   except ValueError:
     return err("KeyPath contains invalid number(s)")
 

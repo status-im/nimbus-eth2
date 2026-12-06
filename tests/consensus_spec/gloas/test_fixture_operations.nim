@@ -72,8 +72,8 @@ proc runTest[T, U](
       "[Invalid] "
 
   test prefix & baseDescription & opName & " - " & identifier:
-    let preState = newClone(
-      parseTest(testDir/"pre.ssz_snappy", SSZ, gloas.BeaconState))
+    let preState =
+      parseTest(testDir/"pre.ssz_snappy", SSZ, ref gloas.BeaconState)
     let done =
       when T is PayloadAttestation:
         applyProc(
@@ -85,8 +85,8 @@ proc runTest[T, U](
 
     if fileExists(testDir/"post.ssz_snappy"):
       let
-        postState = newClone(parseTest(
-          testDir/"post.ssz_snappy", SSZ, gloas.BeaconState))
+        postState = parseTest(
+          testDir/"post.ssz_snappy", SSZ, ref gloas.BeaconState)
         pass = preState[].hash_tree_root() == postState[].hash_tree_root()
 
       # TODO reportDiff doesn't understand at least one of HashArray or
@@ -352,14 +352,14 @@ suite baseDescription & "Withdrawals " & preset():
     test prefix & baseDescription & "Withdrawals - " & path:
       let
         testDir = OpWithdrawalsDir / "pyspec_tests" / path
-        preState = newClone(
-          parseTest(testDir/"pre.ssz_snappy", SSZ, gloas.BeaconState))
+        preState =
+          parseTest(testDir/"pre.ssz_snappy", SSZ, ref gloas.BeaconState)
         done = process_withdrawals(preState[])
 
       if fileExists(testDir/"post.ssz_snappy"):
         let
-          postState = newClone(parseTest(
-            testDir/"post.ssz_snappy", SSZ, gloas.BeaconState))
+          postState = parseTest(
+            testDir/"post.ssz_snappy", SSZ, ref gloas.BeaconState)
           pass = preState[].hash_tree_root() == postState[].hash_tree_root()
         if not pass:
           reportDiff(preState, postState)

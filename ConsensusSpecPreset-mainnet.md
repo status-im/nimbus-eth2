@@ -2463,12 +2463,19 @@ ConsensusSpecPreset-mainnet
 + EF - Gloas - Fork - after_fork_deactivate_validators_wo_block_from_fulu_to_gloas [Preset:  OK
 + EF - Gloas - Fork - after_fork_new_validator_active_from_fulu_to_gloas [Preset: mainnet]   OK
 + EF - Gloas - Fork - fork_base_state [Preset: mainnet]                                      OK
++ EF - Gloas - Fork - fork_builder_deposit_followed_by_invalid_validator_deposit [Preset: ma OK
 + EF - Gloas - Fork - fork_builder_deposit_followed_by_non_builder_credentials [Preset: main OK
 + EF - Gloas - Fork - fork_builder_deposit_uses_deposit_slot_epoch [Preset: mainnet]         OK
 + EF - Gloas - Fork - fork_builder_deposit_version [Preset: mainnet]                         OK
-+ EF - Gloas - Fork - fork_builder_deposit_with_existing_validator_pubkey_builder_creds [Pre OK
++ EF - Gloas - Fork - fork_builder_registration_and_topup_with_existing_validator_pubkey [Pr OK
++ EF - Gloas - Fork - fork_builder_topup_overrides_earlier_pending_validator [Preset: mainne OK
++ EF - Gloas - Fork - fork_existing_validator_invalid_builder_then_valid_builder [Preset: ma OK
++ EF - Gloas - Fork - fork_existing_validator_valid_non_builder_topup_after_builder [Preset: OK
 + EF - Gloas - Fork - fork_invalid_builder_deposit_followed_by_valid_builder_deposit [Preset OK
-+ EF - Gloas - Fork - fork_invalid_then_valid_validator_then_builder_deposit [Preset: mainne OK
++ EF - Gloas - Fork - fork_invalid_builder_deposit_with_existing_validator_pubkey [Preset: m OK
++ EF - Gloas - Fork - fork_invalid_then_valid_validator_then_invalid_builder_deposit [Preset OK
++ EF - Gloas - Fork - fork_invalid_topup_before_validator_and_builder_is_discarded [Preset:  OK
++ EF - Gloas - Fork - fork_invalid_validator_deposit_does_not_claim_builder_topup [Preset: m OK
 + EF - Gloas - Fork - fork_invalid_validator_deposit_followed_by_builder_credentials [Preset OK
 + EF - Gloas - Fork - fork_many_next_epoch [Preset: mainnet]                                 OK
 + EF - Gloas - Fork - fork_missed_slots_before_fork [Preset: mainnet]                        OK
@@ -2481,13 +2488,16 @@ ConsensusSpecPreset-mainnet
 + EF - Gloas - Fork - fork_no_pending_deposits [Preset: mainnet]                             OK
 + EF - Gloas - Fork - fork_pending_deposit_for_existing_validator [Preset: mainnet]          OK
 + EF - Gloas - Fork - fork_pending_deposit_validator_credentials [Preset: mainnet]           OK
++ EF - Gloas - Fork - fork_pending_validator_invalid_non_builder_topup_after_builder [Preset OK
 + EF - Gloas - Fork - fork_proposer_lookahead_slashed_validators_carried_over [Preset: mainn OK
 + EF - Gloas - Fork - fork_random_low_balances [Preset: mainnet]                             OK
 + EF - Gloas - Fork - fork_random_misc_balances [Preset: mainnet]                            OK
 + EF - Gloas - Fork - fork_single_builder_deposit [Preset: mainnet]                          OK
++ EF - Gloas - Fork - fork_topups_to_non_latest_builders [Preset: mainnet]                   OK
 + EF - Gloas - Fork - fork_valid_builder_deposit_followed_by_invalid_builder_deposit [Preset OK
-+ EF - Gloas - Fork - fork_valid_then_invalid_validator_then_builder_deposit [Preset: mainne OK
++ EF - Gloas - Fork - fork_valid_then_invalid_validator_then_invalid_builder_deposit [Preset OK
 + EF - Gloas - Fork - fork_validator_deposit_followed_by_builder_credentials [Preset: mainne OK
++ EF - Gloas - Fork - fork_validator_topup_before_builder_registration_stays_pending [Preset OK
 + EF - Gloas - Fork - gloas_fork_random_0 [Preset: mainnet]                                  OK
 + EF - Gloas - Fork - gloas_fork_random_1 [Preset: mainnet]                                  OK
 + EF - Gloas - Fork - gloas_fork_random_2 [Preset: mainnet]                                  OK
@@ -3086,6 +3096,7 @@ ConsensusSpecPreset-mainnet
 + EF - Gloas - Transition - transition_with_proposer_slashing_right_before_fork [Preset: mai OK
 + EF - Gloas - Transition - transition_with_random_half_participation [Preset: mainnet]      OK
 + EF - Gloas - Transition - transition_with_random_three_quarters_participation [Preset: mai OK
++ EF - Gloas - Transition - transition_withheld_first_gloas_payload_gets_head_flag [Preset:  OK
 ```
 ## EF - Gloas - Unittests - Light client - Sync protocol [Preset: mainnet]
 ```diff
@@ -3104,6 +3115,7 @@ ConsensusSpecPreset-mainnet
 + EF - Heze - Fork - fork_next_epoch_with_block [Preset: mainnet]                            OK
 + EF - Heze - Fork - fork_random_low_balances [Preset: mainnet]                              OK
 + EF - Heze - Fork - fork_random_misc_balances [Preset: mainnet]                             OK
++ EF - Heze - Fork - fork_unset_deposit_requests_start_index [Preset: mainnet]               OK
 ```
 ## EF - Heze - Operations - Attestation  [Preset: mainnet]
 ```diff
@@ -3819,6 +3831,7 @@ ConsensusSpecPreset-mainnet
 + fulu - gossip_beacon_aggregate_and_proof__ignores_first_slot_before_epoch_window_opens     OK
 + fulu - gossip_beacon_aggregate_and_proof__ignores_last_slot_after_epoch_window_closes      OK
 + fulu - gossip_beacon_aggregate_and_proof__reject_aggregation_bits_size_mismatch            OK
++ fulu - gossip_beacon_aggregate_and_proof__reject_aggregation_bits_size_mismatch_after_seen OK
 + fulu - gossip_beacon_aggregate_and_proof__reject_aggregator_index_out_of_range             OK
 + fulu - gossip_beacon_aggregate_and_proof__reject_aggregator_not_in_committee               OK
 + fulu - gossip_beacon_aggregate_and_proof__reject_block_failed_validation                   OK
@@ -3855,6 +3868,7 @@ ConsensusSpecPreset-mainnet
 + gloas - gossip_beacon_aggregate_and_proof__ignores_first_slot_before_epoch_window_opens    OK
 + gloas - gossip_beacon_aggregate_and_proof__ignores_last_slot_after_epoch_window_closes     OK
 + gloas - gossip_beacon_aggregate_and_proof__reject_aggregation_bits_size_mismatch           OK
++ gloas - gossip_beacon_aggregate_and_proof__reject_aggregation_bits_size_mismatch_after_see OK
 + gloas - gossip_beacon_aggregate_and_proof__reject_aggregator_index_out_of_range            OK
 + gloas - gossip_beacon_aggregate_and_proof__reject_aggregator_not_in_committee              OK
 + gloas - gossip_beacon_aggregate_and_proof__reject_block_failed_validation                  OK
@@ -3894,6 +3908,7 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_beacon_aggregate_and_proof__ignores_first_slot_before_epoch_window_opens     OK
 + heze - gossip_beacon_aggregate_and_proof__ignores_last_slot_after_epoch_window_closes      OK
 + heze - gossip_beacon_aggregate_and_proof__reject_aggregation_bits_size_mismatch            OK
++ heze - gossip_beacon_aggregate_and_proof__reject_aggregation_bits_size_mismatch_after_seen OK
 + heze - gossip_beacon_aggregate_and_proof__reject_aggregator_index_out_of_range             OK
 + heze - gossip_beacon_aggregate_and_proof__reject_aggregator_not_in_committee               OK
 + heze - gossip_beacon_aggregate_and_proof__reject_block_failed_validation                   OK
@@ -4159,16 +4174,20 @@ ConsensusSpecPreset-mainnet
 ```
 ## EF - Networking - Gossip - Execution Payload Bid [Preset: mainnet]
 ```diff
++ gloas - gossip_execution_payload_bid__ignore_before_payload_attestation_due                OK
++ gloas - gossip_execution_payload_bid__ignore_builder_bid_limit_excludes_pending_balance    OK
++ gloas - gossip_execution_payload_bid__ignore_builder_bid_limit_reached                     OK
 + gloas - gossip_execution_payload_bid__ignore_builder_cannot_cover                          OK
 + gloas - gossip_execution_payload_bid__ignore_builder_exit_in_parent_payload                OK
 + gloas - gossip_execution_payload_bid__ignore_builder_exit_with_pending_balance             OK
-+ gloas - gossip_execution_payload_bid__ignore_duplicate_from_builder                        OK
 + gloas - gossip_execution_payload_bid__ignore_equal_value                                   OK
 + gloas - gossip_execution_payload_bid__ignore_fee_recipient_mismatch                        OK
 + gloas - gossip_execution_payload_bid__ignore_gas_limit_decrease_exceeding_limit_off_by_one OK
 + gloas - gossip_execution_payload_bid__ignore_gas_limit_incompatible                        OK
 + gloas - gossip_execution_payload_bid__ignore_gas_limit_increase_exceeding_limit_off_by_one OK
 + gloas - gossip_execution_payload_bid__ignore_not_highest_value                             OK
++ gloas - gossip_execution_payload_bid__ignore_on_head_parent_for_head_slot                  OK
++ gloas - gossip_execution_payload_bid__ignore_on_head_parent_timely_head                    OK
   gloas - gossip_execution_payload_bid__ignore_parent_block_hash_unknown                     Skip
 + gloas - gossip_execution_payload_bid__ignore_parent_block_unknown                          OK
 + gloas - gossip_execution_payload_bid__ignore_parent_state_unavailable                      OK
@@ -4187,6 +4206,7 @@ ConsensusSpecPreset-mainnet
 + gloas - gossip_execution_payload_bid__reject_slot_not_higher_than_parent                   OK
 + gloas - gossip_execution_payload_bid__reject_too_many_blobs                                OK
 + gloas - gossip_execution_payload_bid__valid                                                OK
++ gloas - gossip_execution_payload_bid__valid_at_payload_attestation_due                     OK
 + gloas - gossip_execution_payload_bid__valid_gas_limit_after_empty_parent                   OK
 + gloas - gossip_execution_payload_bid__valid_gas_limit_decrease_exceeding_limit             OK
 + gloas - gossip_execution_payload_bid__valid_gas_limit_decrease_within_limit                OK
@@ -4196,11 +4216,11 @@ ConsensusSpecPreset-mainnet
 + gloas - gossip_execution_payload_bid__valid_gas_limit_target_equals_parent                 OK
 + gloas - gossip_execution_payload_bid__valid_higher_value                                   OK
 + gloas - gossip_execution_payload_bid__valid_max_blobs                                      OK
++ gloas - gossip_execution_payload_bid__valid_on_head_parent_proposer_equivocation           OK
 + gloas - gossip_execution_payload_bid__valid_on_head_parent_uses_parent_randao              OK
 + gloas - gossip_execution_payload_bid__valid_parent_exit_unknown_pubkey                     OK
 + gloas - gossip_execution_payload_bid__valid_parent_exit_wrong_source_address               OK
   gloas - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch           Skip
-+ gloas - gossip_execution_payload_bid__valid_slot_at_lower_disparity                        OK
 + gloas - gossip_execution_payload_bid__valid_slot_at_upper_disparity                        OK
 + gloas - gossip_execution_payload_bid__valid_zero_value_first_bid                           OK
 ```
@@ -4212,18 +4232,32 @@ ConsensusSpecPreset-mainnet
 + gloas - gossip_execution_payload_envelope__reject_block_failed_validation                  OK
 + gloas - gossip_execution_payload_envelope__reject_block_hash_mismatch                      OK
 + gloas - gossip_execution_payload_envelope__reject_builder_index_mismatch                   OK
++ gloas - gossip_execution_payload_envelope__reject_empty_transaction                        OK
 + gloas - gossip_execution_payload_envelope__reject_execution_requests_root_mismatch         OK
++ gloas - gossip_execution_payload_envelope__reject_gas_limit_mismatch                       OK
++ gloas - gossip_execution_payload_envelope__reject_incorrect_timestamp                      OK
++ gloas - gossip_execution_payload_envelope__reject_invalid_block_hash                       OK
 + gloas - gossip_execution_payload_envelope__reject_invalid_signature                        OK
++ gloas - gossip_execution_payload_envelope__reject_parent_beacon_block_root_mismatch        OK
++ gloas - gossip_execution_payload_envelope__reject_parent_hash_mismatch                     OK
++ gloas - gossip_execution_payload_envelope__reject_prev_randao_mismatch                     OK
 + gloas - gossip_execution_payload_envelope__reject_slot_mismatch                            OK
 + gloas - gossip_execution_payload_envelope__reject_too_many_builder_deposit_requests        OK
 + gloas - gossip_execution_payload_envelope__reject_too_many_builder_exit_requests           OK
 + gloas - gossip_execution_payload_envelope__reject_too_many_consolidation_requests          OK
++ gloas - gossip_execution_payload_envelope__reject_too_many_transactions                    OK
++ gloas - gossip_execution_payload_envelope__reject_too_many_transactions_parent_gas_limit   OK
++ gloas - gossip_execution_payload_envelope__reject_too_many_transactions_withheld_parent    OK
 + gloas - gossip_execution_payload_envelope__reject_too_many_withdrawal_requests             OK
 + gloas - gossip_execution_payload_envelope__reject_too_many_withdrawals                     OK
++ gloas - gossip_execution_payload_envelope__reject_withdrawals_mismatch                     OK
 + gloas - gossip_execution_payload_envelope__valid                                           OK
 + gloas - gossip_execution_payload_envelope__valid_max_builder_deposit_requests              OK
 + gloas - gossip_execution_payload_envelope__valid_max_builder_exit_requests                 OK
 + gloas - gossip_execution_payload_envelope__valid_max_consolidation_requests                OK
++ gloas - gossip_execution_payload_envelope__valid_max_transactions                          OK
++ gloas - gossip_execution_payload_envelope__valid_max_transactions_parent_gas_limit         OK
++ gloas - gossip_execution_payload_envelope__valid_max_transactions_withheld_parent          OK
 + gloas - gossip_execution_payload_envelope__valid_max_withdrawal_requests                   OK
 + gloas - gossip_execution_payload_envelope__valid_max_withdrawals                           OK
 + heze - gossip_execution_payload_envelope__ignore_block_unseen                              OK
@@ -4232,48 +4266,34 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_execution_payload_envelope__reject_block_failed_validation                   OK
 + heze - gossip_execution_payload_envelope__reject_block_hash_mismatch                       OK
 + heze - gossip_execution_payload_envelope__reject_builder_index_mismatch                    OK
++ heze - gossip_execution_payload_envelope__reject_empty_transaction                         OK
 + heze - gossip_execution_payload_envelope__reject_execution_requests_root_mismatch          OK
++ heze - gossip_execution_payload_envelope__reject_gas_limit_mismatch                        OK
++ heze - gossip_execution_payload_envelope__reject_incorrect_timestamp                       OK
++ heze - gossip_execution_payload_envelope__reject_invalid_block_hash                        OK
 + heze - gossip_execution_payload_envelope__reject_invalid_signature                         OK
++ heze - gossip_execution_payload_envelope__reject_parent_beacon_block_root_mismatch         OK
++ heze - gossip_execution_payload_envelope__reject_parent_hash_mismatch                      OK
++ heze - gossip_execution_payload_envelope__reject_prev_randao_mismatch                      OK
 + heze - gossip_execution_payload_envelope__reject_slot_mismatch                             OK
 + heze - gossip_execution_payload_envelope__reject_too_many_builder_deposit_requests         OK
 + heze - gossip_execution_payload_envelope__reject_too_many_builder_exit_requests            OK
 + heze - gossip_execution_payload_envelope__reject_too_many_consolidation_requests           OK
++ heze - gossip_execution_payload_envelope__reject_too_many_transactions                     OK
++ heze - gossip_execution_payload_envelope__reject_too_many_transactions_parent_gas_limit    OK
++ heze - gossip_execution_payload_envelope__reject_too_many_transactions_withheld_parent     OK
 + heze - gossip_execution_payload_envelope__reject_too_many_withdrawal_requests              OK
 + heze - gossip_execution_payload_envelope__reject_too_many_withdrawals                      OK
++ heze - gossip_execution_payload_envelope__reject_withdrawals_mismatch                      OK
 + heze - gossip_execution_payload_envelope__valid                                            OK
 + heze - gossip_execution_payload_envelope__valid_max_builder_deposit_requests               OK
 + heze - gossip_execution_payload_envelope__valid_max_builder_exit_requests                  OK
 + heze - gossip_execution_payload_envelope__valid_max_consolidation_requests                 OK
++ heze - gossip_execution_payload_envelope__valid_max_transactions                           OK
++ heze - gossip_execution_payload_envelope__valid_max_transactions_parent_gas_limit          OK
++ heze - gossip_execution_payload_envelope__valid_max_transactions_withheld_parent           OK
 + heze - gossip_execution_payload_envelope__valid_max_withdrawal_requests                    OK
 + heze - gossip_execution_payload_envelope__valid_max_withdrawals                            OK
-```
-## EF - Networking - Gossip - Inclusion List [Preset: mainnet]
-```diff
-+ heze - gossip_inclusion_list__ignore_dependent_block_not_possible                          OK
-+ heze - gossip_inclusion_list__ignore_dependent_block_state_unavailable                     OK
-+ heze - gossip_inclusion_list__ignore_dependent_block_unseen                                OK
-+ heze - gossip_inclusion_list__ignore_not_current_slot                                      OK
-+ heze - gossip_inclusion_list__ignore_slot_outside_lower_disparity                          OK
-+ heze - gossip_inclusion_list__ignore_slot_outside_upper_disparity                          OK
-+ heze - gossip_inclusion_list__ignore_third_message_from_validator                          OK
-+ heze - gossip_inclusion_list__ignore_transactions_empty                                    OK
-+ heze - gossip_inclusion_list__reject_dependent_block_at_lookahead_epoch_start              OK
-+ heze - gossip_inclusion_list__reject_empty_transaction                                     OK
-+ heze - gossip_inclusion_list__reject_includer_not_in_committee                             OK
-+ heze - gossip_inclusion_list__reject_invalid_signature                                     OK
-+ heze - gossip_inclusion_list__reject_non_genesis_dependent_root_at_lookahead_epoch         OK
-+ heze - gossip_inclusion_list__reject_non_genesis_dependent_root_in_genesis_epoch           OK
-+ heze - gossip_inclusion_list__reject_transactions_too_large                                OK
-+ heze - gossip_inclusion_list__reject_transactions_too_large_multiple_transactions          OK
-+ heze - gossip_inclusion_list__valid                                                        OK
-+ heze - gossip_inclusion_list__valid_dependent_block_across_empty_epochs                    OK
-+ heze - gossip_inclusion_list__valid_dependent_block_is_head                                OK
-+ heze - gossip_inclusion_list__valid_dependent_block_on_fork                                OK
-+ heze - gossip_inclusion_list__valid_genesis_dependent_root_at_lookahead_epoch              OK
-+ heze - gossip_inclusion_list__valid_genesis_dependent_root_in_genesis_epoch                OK
-+ heze - gossip_inclusion_list__valid_slot_at_lower_disparity                                OK
-+ heze - gossip_inclusion_list__valid_slot_at_upper_disparity                                OK
-+ heze - gossip_inclusion_list__valid_transactions_at_size_limit                             OK
 ```
 ## EF - Networking - Gossip - Payload Attestation Message [Preset: mainnet]
 ```diff
@@ -4466,6 +4486,7 @@ ConsensusSpecPreset-mainnet
 + fulu - gossip_voluntary_exit__ignore_before_clock_disparity                                OK
 + fulu - gossip_voluntary_exit__ignore_epoch_in_future                                       OK
 + fulu - gossip_voluntary_exit__ignore_far_future_epoch                                      OK
++ fulu - gossip_voluntary_exit__ignore_pending_partial_withdrawal                            OK
 + fulu - gossip_voluntary_exit__reject_deneb_signature                                       OK
 + fulu - gossip_voluntary_exit__reject_invalid_signature                                     OK
 + fulu - gossip_voluntary_exit__reject_not_active_long_enough                                OK
@@ -4480,6 +4501,7 @@ ConsensusSpecPreset-mainnet
 + gloas - gossip_voluntary_exit__ignore_before_clock_disparity                               OK
 + gloas - gossip_voluntary_exit__ignore_epoch_in_future                                      OK
 + gloas - gossip_voluntary_exit__ignore_far_future_epoch                                     OK
++ gloas - gossip_voluntary_exit__ignore_pending_partial_withdrawal                           OK
 + gloas - gossip_voluntary_exit__reject_deneb_signature                                      OK
 + gloas - gossip_voluntary_exit__reject_invalid_signature                                    OK
 + gloas - gossip_voluntary_exit__reject_not_active_long_enough                               OK
@@ -4494,6 +4516,7 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_voluntary_exit__ignore_before_clock_disparity                                OK
 + heze - gossip_voluntary_exit__ignore_epoch_in_future                                       OK
 + heze - gossip_voluntary_exit__ignore_far_future_epoch                                      OK
++ heze - gossip_voluntary_exit__ignore_pending_partial_withdrawal                            OK
 + heze - gossip_voluntary_exit__reject_deneb_signature                                       OK
 + heze - gossip_voluntary_exit__reject_invalid_signature                                     OK
 + heze - gossip_voluntary_exit__reject_not_active_long_enough                                OK
@@ -6436,6 +6459,9 @@ ConsensusSpecPreset-mainnet
 + Pending deposits - apply_pending_deposit_with_previous_fork_version [Preset: mainnet]      OK
 + Pending deposits - ineffective_deposit_with_current_fork_version [Preset: mainnet]         OK
 + Pending deposits - process_pending_deposits__builder_deposit_domain [Preset: mainnet]      OK
++ Pending deposits - process_pending_deposits__existing_validator_valid_non_builder_topup [P OK
++ Pending deposits - process_pending_deposits__invalid_builder_topup_with_existing_validator OK
++ Pending deposits - process_pending_deposits__pending_validator_invalid_non_builder_topup [ OK
 + Pending deposits - process_pending_deposits_balance_above_churn [Preset: mainnet]          OK
 + Pending deposits - process_pending_deposits_balance_equal_churn [Preset: mainnet]          OK
 + Pending deposits - process_pending_deposits_eth1_bridge_transition_complete [Preset: mainn OK
@@ -6790,6 +6816,9 @@ ConsensusSpecPreset-mainnet
 + Pending deposits - new_bls_withdrawal_credentials_invalid_signature [Preset: mainnet]      OK
 + Pending deposits - new_bls_withdrawal_credentials_valid_signature [Preset: mainnet]        OK
 + Pending deposits - process_pending_deposits__builder_deposit_domain [Preset: mainnet]      OK
++ Pending deposits - process_pending_deposits__existing_validator_valid_non_builder_topup [P OK
++ Pending deposits - process_pending_deposits__invalid_builder_topup_with_existing_validator OK
++ Pending deposits - process_pending_deposits__pending_validator_invalid_non_builder_topup [ OK
 + Pending deposits - process_pending_deposits_balance_above_churn [Preset: mainnet]          OK
 + Pending deposits - process_pending_deposits_balance_equal_churn [Preset: mainnet]          OK
 + Pending deposits - process_pending_deposits_limit_is_reached [Preset: mainnet]             OK
@@ -7347,6 +7376,8 @@ ConsensusSpecPreset-mainnet
 + ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_mism OK
 + ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_mism OK
 + ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_mism OK
++ ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_wron OK
++ ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_wron OK
 + ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_wron OK
 + ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_wron OK
 + ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_wron OK

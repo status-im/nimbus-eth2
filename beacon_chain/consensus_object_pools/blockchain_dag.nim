@@ -295,17 +295,9 @@ func getBlockIdAtSlot*(dag: ChainDAGRef, slot: Slot): Opt[BlockSlotId] =
   # Fallback to database, this only works for backfilled blocks
   let finlow = dag.db.finalizedBlocks.low.expect("at least tailRef written")
   if slot >= finlow:
-    var pos = slot
-    while true:
-      let root = dag.db.finalizedBlocks.get(pos)
-
-      if root.isSome():
-        return ok BlockSlotId.init(
-          BlockId(root: root.get(), slot: pos), slot)
-
-      doAssert pos > finlow, "We should have returned the finlow"
-
-      pos = pos - 1
+    let bid = dag.db.finalizedBlocks.getAtOrBefore(slot)
+      .expect("We should have returned the finlow")
+    return ok BlockSlotId.init(bid, slot)
 
   if slot == GENESIS_SLOT and dag.genesis.isSome():
     return ok dag.genesis.get().atSlot()
@@ -523,11 +515,6 @@ func get_dependent_root*(
   let dependent = dag.atSlot(bid, epoch.attester_dependent_slot).valueOr:
     return ZERO_HASH
   dependent.bid.root
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/fork-choice.md#get_shuffling_dependent_root
-func get_shuffling_dependent_root*(
-    dag: ChainDAGRef, bid: BlockId, epoch: Epoch): Opt[Eth2Digest] =
-  ok (? dag.atSlot(bid, epoch.attester_dependent_slot)).bid.root
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-is_valid_dependent_root
 func is_valid_dependent_root*(
@@ -2007,7 +1994,7 @@ proc getBlockRange*(
       startSlot, backfillSlot = dag.backfill.slot, horizonSlot = dag.horizon
     return output.len
 
-  if headSlot <= startSlot or requestedCount == 0:
+  if headSlot < startSlot or requestedCount == 0:
     return output.len # Identical to returning an empty set of block as indicated above
 
   let
@@ -2624,15 +2611,17 @@ proc executionParent*(
     # When parent block hash is zero, it could be either genesis or pre-Gloas
     # block. We limit the search to exactly 1 ancestor for these cases to
     # strictly check over hashes.
-    maxDepth = if parentHash.isZero(): 1 else: EXECUTION_PARENT_MAX_DEPTH
+    singleAncestor = parentHash.isZero()
 
   var cur = parentRef
-  debugGloasComment("revisit the max depth of ancestors")
-  for _ in 0 ..< maxDepth:
-    let pBhash = ?dag.loadExecutionBlockHash(cur)
-    if pBhash == parentBlockHash:
+  while not isNil(cur):
+    let (curBlockHash, curParentHash) =
+      dag.loadExecutionAndParentBlockHash(cur)
+    if ?curBlockHash == parentBlockHash:
       return Opt.some(cur)
-    if isNil(cur.parent):
+    # Blocks before the execution parent had no payload, so they build on the
+    # same payload. If this one does not, the payload is not in this chain.
+    if singleAncestor or ?curParentHash != parentBlockHash:
       break
     cur = cur.parent
   Opt.none(BlockRef)
@@ -3315,3 +3304,16 @@ proc rebuildIndex*(dag: ChainDAGRef, cancel: proc(): bool {.raises: [], gcsafe.}
     for i in junk:
       dag.db.delStateRoot(i[0][1], i[0][0])
       dag.db.delState(dag.cfg.consensusForkAtEpoch(i[0][0].epoch), i[1])
+
+# Check if there are other heads from the same proposer.
+# Reference: https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fork-choice.md#is_proposer_equivocation
+proc is_proposer_equivocation*(dag: ChainDAGRef, root: Eth2Digest): bool =
+  let
+    blck = dag.getBlockRef(root).valueOr: return false
+    proposer = dag.getProposer(blck, blck.slot).valueOr: return false
+  var count = 0
+  for other in dag.heads:
+    if blck.slot != other.slot: continue
+    if dag.getProposer(other, other.slot) == Opt.some(proposer):
+      inc count
+  count > 1

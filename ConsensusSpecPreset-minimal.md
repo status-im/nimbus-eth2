@@ -2573,12 +2573,19 @@ ConsensusSpecPreset-minimal
 + EF - Gloas - Fork - after_fork_deactivate_validators_wo_block_from_fulu_to_gloas [Preset:  OK
 + EF - Gloas - Fork - after_fork_new_validator_active_from_fulu_to_gloas [Preset: minimal]   OK
 + EF - Gloas - Fork - fork_base_state [Preset: minimal]                                      OK
++ EF - Gloas - Fork - fork_builder_deposit_followed_by_invalid_validator_deposit [Preset: mi OK
 + EF - Gloas - Fork - fork_builder_deposit_followed_by_non_builder_credentials [Preset: mini OK
 + EF - Gloas - Fork - fork_builder_deposit_uses_deposit_slot_epoch [Preset: minimal]         OK
 + EF - Gloas - Fork - fork_builder_deposit_version [Preset: minimal]                         OK
-+ EF - Gloas - Fork - fork_builder_deposit_with_existing_validator_pubkey_builder_creds [Pre OK
++ EF - Gloas - Fork - fork_builder_registration_and_topup_with_existing_validator_pubkey [Pr OK
++ EF - Gloas - Fork - fork_builder_topup_overrides_earlier_pending_validator [Preset: minima OK
++ EF - Gloas - Fork - fork_existing_validator_invalid_builder_then_valid_builder [Preset: mi OK
++ EF - Gloas - Fork - fork_existing_validator_valid_non_builder_topup_after_builder [Preset: OK
 + EF - Gloas - Fork - fork_invalid_builder_deposit_followed_by_valid_builder_deposit [Preset OK
-+ EF - Gloas - Fork - fork_invalid_then_valid_validator_then_builder_deposit [Preset: minima OK
++ EF - Gloas - Fork - fork_invalid_builder_deposit_with_existing_validator_pubkey [Preset: m OK
++ EF - Gloas - Fork - fork_invalid_then_valid_validator_then_invalid_builder_deposit [Preset OK
++ EF - Gloas - Fork - fork_invalid_topup_before_validator_and_builder_is_discarded [Preset:  OK
++ EF - Gloas - Fork - fork_invalid_validator_deposit_does_not_claim_builder_topup [Preset: m OK
 + EF - Gloas - Fork - fork_invalid_validator_deposit_followed_by_builder_credentials [Preset OK
 + EF - Gloas - Fork - fork_many_next_epoch [Preset: minimal]                                 OK
 + EF - Gloas - Fork - fork_missed_slots_before_fork [Preset: minimal]                        OK
@@ -2591,14 +2598,17 @@ ConsensusSpecPreset-minimal
 + EF - Gloas - Fork - fork_no_pending_deposits [Preset: minimal]                             OK
 + EF - Gloas - Fork - fork_pending_deposit_for_existing_validator [Preset: minimal]          OK
 + EF - Gloas - Fork - fork_pending_deposit_validator_credentials [Preset: minimal]           OK
++ EF - Gloas - Fork - fork_pending_validator_invalid_non_builder_topup_after_builder [Preset OK
 + EF - Gloas - Fork - fork_proposer_lookahead_slashed_validators_carried_over [Preset: minim OK
 + EF - Gloas - Fork - fork_random_large_validator_set [Preset: minimal]                      OK
 + EF - Gloas - Fork - fork_random_low_balances [Preset: minimal]                             OK
 + EF - Gloas - Fork - fork_random_misc_balances [Preset: minimal]                            OK
 + EF - Gloas - Fork - fork_single_builder_deposit [Preset: minimal]                          OK
++ EF - Gloas - Fork - fork_topups_to_non_latest_builders [Preset: minimal]                   OK
 + EF - Gloas - Fork - fork_valid_builder_deposit_followed_by_invalid_builder_deposit [Preset OK
-+ EF - Gloas - Fork - fork_valid_then_invalid_validator_then_builder_deposit [Preset: minima OK
++ EF - Gloas - Fork - fork_valid_then_invalid_validator_then_invalid_builder_deposit [Preset OK
 + EF - Gloas - Fork - fork_validator_deposit_followed_by_builder_credentials [Preset: minima OK
++ EF - Gloas - Fork - fork_validator_topup_before_builder_registration_stays_pending [Preset OK
 + EF - Gloas - Fork - gloas_fork_random_0 [Preset: minimal]                                  OK
 + EF - Gloas - Fork - gloas_fork_random_1 [Preset: minimal]                                  OK
 + EF - Gloas - Fork - gloas_fork_random_2 [Preset: minimal]                                  OK
@@ -3218,6 +3228,8 @@ ConsensusSpecPreset-minimal
 + EF - Gloas - Transition - simple_transition [Preset: minimal]                              OK
 + EF - Gloas - Transition - transition_accepts_gloas_payload_attestations [Preset: minimal]  OK
 + EF - Gloas - Transition - transition_attestation_from_previous_fork_with_new_range [Preset OK
++ EF - Gloas - Transition - transition_builder_bid_signed_from_pre_fork_head [Preset: minima OK
++ EF - Gloas - Transition - transition_builder_bid_signed_with_pre_fork_version [Preset: min OK
 + EF - Gloas - Transition - transition_missing_first_post_block [Preset: minimal]            OK
 + EF - Gloas - Transition - transition_missing_last_pre_fork_block [Preset: minimal]         OK
 + EF - Gloas - Transition - transition_only_blocks_post_fork [Preset: minimal]               OK
@@ -3246,6 +3258,7 @@ ConsensusSpecPreset-minimal
 + EF - Gloas - Transition - transition_with_random_three_quarters_participation [Preset: min OK
 + EF - Gloas - Transition - transition_with_voluntary_exit_right_after_fork [Preset: minimal OK
 + EF - Gloas - Transition - transition_with_voluntary_exit_right_before_fork [Preset: minima OK
++ EF - Gloas - Transition - transition_withheld_first_gloas_payload_gets_head_flag [Preset:  OK
 ```
 ## EF - Gloas - Unittests - Light client - Sync protocol [Preset: minimal]
 ```diff
@@ -3265,6 +3278,7 @@ ConsensusSpecPreset-minimal
 + EF - Heze - Fork - fork_random_large_validator_set [Preset: minimal]                       OK
 + EF - Heze - Fork - fork_random_low_balances [Preset: minimal]                              OK
 + EF - Heze - Fork - fork_random_misc_balances [Preset: minimal]                             OK
++ EF - Heze - Fork - fork_unset_deposit_requests_start_index [Preset: minimal]               OK
 ```
 ## EF - Heze - Operations - Attestation  [Preset: minimal]
 ```diff
@@ -4108,6 +4122,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_beacon_aggregate_and_proof__ignores_first_slot_before_epoch_window_opens     OK
 + fulu - gossip_beacon_aggregate_and_proof__ignores_last_slot_after_epoch_window_closes      OK
 + fulu - gossip_beacon_aggregate_and_proof__reject_aggregation_bits_size_mismatch            OK
++ fulu - gossip_beacon_aggregate_and_proof__reject_aggregation_bits_size_mismatch_after_seen OK
 + fulu - gossip_beacon_aggregate_and_proof__reject_aggregator_index_out_of_range             OK
 + fulu - gossip_beacon_aggregate_and_proof__reject_aggregator_not_in_committee               OK
 + fulu - gossip_beacon_aggregate_and_proof__reject_block_failed_validation                   OK
@@ -4144,6 +4159,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_aggregate_and_proof__ignores_first_slot_before_epoch_window_opens    OK
 + gloas - gossip_beacon_aggregate_and_proof__ignores_last_slot_after_epoch_window_closes     OK
 + gloas - gossip_beacon_aggregate_and_proof__reject_aggregation_bits_size_mismatch           OK
++ gloas - gossip_beacon_aggregate_and_proof__reject_aggregation_bits_size_mismatch_after_see OK
 + gloas - gossip_beacon_aggregate_and_proof__reject_aggregator_index_out_of_range            OK
 + gloas - gossip_beacon_aggregate_and_proof__reject_aggregator_not_in_committee              OK
 + gloas - gossip_beacon_aggregate_and_proof__reject_block_failed_validation                  OK
@@ -4183,6 +4199,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_beacon_aggregate_and_proof__ignores_first_slot_before_epoch_window_opens     OK
 + heze - gossip_beacon_aggregate_and_proof__ignores_last_slot_after_epoch_window_closes      OK
 + heze - gossip_beacon_aggregate_and_proof__reject_aggregation_bits_size_mismatch            OK
++ heze - gossip_beacon_aggregate_and_proof__reject_aggregation_bits_size_mismatch_after_seen OK
 + heze - gossip_beacon_aggregate_and_proof__reject_aggregator_index_out_of_range             OK
 + heze - gossip_beacon_aggregate_and_proof__reject_aggregator_not_in_committee               OK
 + heze - gossip_beacon_aggregate_and_proof__reject_block_failed_validation                   OK
@@ -4447,16 +4464,20 @@ ConsensusSpecPreset-minimal
 ```
 ## EF - Networking - Gossip - Execution Payload Bid [Preset: minimal]
 ```diff
++ gloas - gossip_execution_payload_bid__ignore_before_payload_attestation_due                OK
++ gloas - gossip_execution_payload_bid__ignore_builder_bid_limit_excludes_pending_balance    OK
++ gloas - gossip_execution_payload_bid__ignore_builder_bid_limit_reached                     OK
 + gloas - gossip_execution_payload_bid__ignore_builder_cannot_cover                          OK
 + gloas - gossip_execution_payload_bid__ignore_builder_exit_in_parent_payload                OK
 + gloas - gossip_execution_payload_bid__ignore_builder_exit_with_pending_balance             OK
-+ gloas - gossip_execution_payload_bid__ignore_duplicate_from_builder                        OK
 + gloas - gossip_execution_payload_bid__ignore_equal_value                                   OK
 + gloas - gossip_execution_payload_bid__ignore_fee_recipient_mismatch                        OK
 + gloas - gossip_execution_payload_bid__ignore_gas_limit_decrease_exceeding_limit_off_by_one OK
 + gloas - gossip_execution_payload_bid__ignore_gas_limit_incompatible                        OK
 + gloas - gossip_execution_payload_bid__ignore_gas_limit_increase_exceeding_limit_off_by_one OK
 + gloas - gossip_execution_payload_bid__ignore_not_highest_value                             OK
++ gloas - gossip_execution_payload_bid__ignore_on_head_parent_for_head_slot                  OK
++ gloas - gossip_execution_payload_bid__ignore_on_head_parent_timely_head                    OK
   gloas - gossip_execution_payload_bid__ignore_parent_block_hash_unknown                     Skip
 + gloas - gossip_execution_payload_bid__ignore_parent_block_unknown                          OK
 + gloas - gossip_execution_payload_bid__ignore_parent_state_unavailable                      OK
@@ -4475,6 +4496,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_execution_payload_bid__reject_slot_not_higher_than_parent                   OK
 + gloas - gossip_execution_payload_bid__reject_too_many_blobs                                OK
 + gloas - gossip_execution_payload_bid__valid                                                OK
++ gloas - gossip_execution_payload_bid__valid_at_payload_attestation_due                     OK
 + gloas - gossip_execution_payload_bid__valid_gas_limit_after_empty_parent                   OK
 + gloas - gossip_execution_payload_bid__valid_gas_limit_decrease_exceeding_limit             OK
 + gloas - gossip_execution_payload_bid__valid_gas_limit_decrease_within_limit                OK
@@ -4484,11 +4506,11 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_execution_payload_bid__valid_gas_limit_target_equals_parent                 OK
 + gloas - gossip_execution_payload_bid__valid_higher_value                                   OK
 + gloas - gossip_execution_payload_bid__valid_max_blobs                                      OK
++ gloas - gossip_execution_payload_bid__valid_on_head_parent_proposer_equivocation           OK
 + gloas - gossip_execution_payload_bid__valid_on_head_parent_uses_parent_randao              OK
 + gloas - gossip_execution_payload_bid__valid_parent_exit_unknown_pubkey                     OK
 + gloas - gossip_execution_payload_bid__valid_parent_exit_wrong_source_address               OK
   gloas - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch           Skip
-+ gloas - gossip_execution_payload_bid__valid_slot_at_lower_disparity                        OK
 + gloas - gossip_execution_payload_bid__valid_slot_at_upper_disparity                        OK
 + gloas - gossip_execution_payload_bid__valid_zero_value_first_bid                           OK
 ```
@@ -4500,18 +4522,32 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_execution_payload_envelope__reject_block_failed_validation                  OK
 + gloas - gossip_execution_payload_envelope__reject_block_hash_mismatch                      OK
 + gloas - gossip_execution_payload_envelope__reject_builder_index_mismatch                   OK
++ gloas - gossip_execution_payload_envelope__reject_empty_transaction                        OK
 + gloas - gossip_execution_payload_envelope__reject_execution_requests_root_mismatch         OK
++ gloas - gossip_execution_payload_envelope__reject_gas_limit_mismatch                       OK
++ gloas - gossip_execution_payload_envelope__reject_incorrect_timestamp                      OK
++ gloas - gossip_execution_payload_envelope__reject_invalid_block_hash                       OK
 + gloas - gossip_execution_payload_envelope__reject_invalid_signature                        OK
++ gloas - gossip_execution_payload_envelope__reject_parent_beacon_block_root_mismatch        OK
++ gloas - gossip_execution_payload_envelope__reject_parent_hash_mismatch                     OK
++ gloas - gossip_execution_payload_envelope__reject_prev_randao_mismatch                     OK
 + gloas - gossip_execution_payload_envelope__reject_slot_mismatch                            OK
 + gloas - gossip_execution_payload_envelope__reject_too_many_builder_deposit_requests        OK
 + gloas - gossip_execution_payload_envelope__reject_too_many_builder_exit_requests           OK
 + gloas - gossip_execution_payload_envelope__reject_too_many_consolidation_requests          OK
++ gloas - gossip_execution_payload_envelope__reject_too_many_transactions                    OK
++ gloas - gossip_execution_payload_envelope__reject_too_many_transactions_parent_gas_limit   OK
++ gloas - gossip_execution_payload_envelope__reject_too_many_transactions_withheld_parent    OK
 + gloas - gossip_execution_payload_envelope__reject_too_many_withdrawal_requests             OK
 + gloas - gossip_execution_payload_envelope__reject_too_many_withdrawals                     OK
++ gloas - gossip_execution_payload_envelope__reject_withdrawals_mismatch                     OK
 + gloas - gossip_execution_payload_envelope__valid                                           OK
 + gloas - gossip_execution_payload_envelope__valid_max_builder_deposit_requests              OK
 + gloas - gossip_execution_payload_envelope__valid_max_builder_exit_requests                 OK
 + gloas - gossip_execution_payload_envelope__valid_max_consolidation_requests                OK
++ gloas - gossip_execution_payload_envelope__valid_max_transactions                          OK
++ gloas - gossip_execution_payload_envelope__valid_max_transactions_parent_gas_limit         OK
++ gloas - gossip_execution_payload_envelope__valid_max_transactions_withheld_parent          OK
 + gloas - gossip_execution_payload_envelope__valid_max_withdrawal_requests                   OK
 + gloas - gossip_execution_payload_envelope__valid_max_withdrawals                           OK
 + heze - gossip_execution_payload_envelope__ignore_block_unseen                              OK
@@ -4520,48 +4556,34 @@ ConsensusSpecPreset-minimal
 + heze - gossip_execution_payload_envelope__reject_block_failed_validation                   OK
 + heze - gossip_execution_payload_envelope__reject_block_hash_mismatch                       OK
 + heze - gossip_execution_payload_envelope__reject_builder_index_mismatch                    OK
++ heze - gossip_execution_payload_envelope__reject_empty_transaction                         OK
 + heze - gossip_execution_payload_envelope__reject_execution_requests_root_mismatch          OK
++ heze - gossip_execution_payload_envelope__reject_gas_limit_mismatch                        OK
++ heze - gossip_execution_payload_envelope__reject_incorrect_timestamp                       OK
++ heze - gossip_execution_payload_envelope__reject_invalid_block_hash                        OK
 + heze - gossip_execution_payload_envelope__reject_invalid_signature                         OK
++ heze - gossip_execution_payload_envelope__reject_parent_beacon_block_root_mismatch         OK
++ heze - gossip_execution_payload_envelope__reject_parent_hash_mismatch                      OK
++ heze - gossip_execution_payload_envelope__reject_prev_randao_mismatch                      OK
 + heze - gossip_execution_payload_envelope__reject_slot_mismatch                             OK
 + heze - gossip_execution_payload_envelope__reject_too_many_builder_deposit_requests         OK
 + heze - gossip_execution_payload_envelope__reject_too_many_builder_exit_requests            OK
 + heze - gossip_execution_payload_envelope__reject_too_many_consolidation_requests           OK
++ heze - gossip_execution_payload_envelope__reject_too_many_transactions                     OK
++ heze - gossip_execution_payload_envelope__reject_too_many_transactions_parent_gas_limit    OK
++ heze - gossip_execution_payload_envelope__reject_too_many_transactions_withheld_parent     OK
 + heze - gossip_execution_payload_envelope__reject_too_many_withdrawal_requests              OK
 + heze - gossip_execution_payload_envelope__reject_too_many_withdrawals                      OK
++ heze - gossip_execution_payload_envelope__reject_withdrawals_mismatch                      OK
 + heze - gossip_execution_payload_envelope__valid                                            OK
 + heze - gossip_execution_payload_envelope__valid_max_builder_deposit_requests               OK
 + heze - gossip_execution_payload_envelope__valid_max_builder_exit_requests                  OK
 + heze - gossip_execution_payload_envelope__valid_max_consolidation_requests                 OK
++ heze - gossip_execution_payload_envelope__valid_max_transactions                           OK
++ heze - gossip_execution_payload_envelope__valid_max_transactions_parent_gas_limit          OK
++ heze - gossip_execution_payload_envelope__valid_max_transactions_withheld_parent           OK
 + heze - gossip_execution_payload_envelope__valid_max_withdrawal_requests                    OK
 + heze - gossip_execution_payload_envelope__valid_max_withdrawals                            OK
-```
-## EF - Networking - Gossip - Inclusion List [Preset: minimal]
-```diff
-+ heze - gossip_inclusion_list__ignore_dependent_block_not_possible                          OK
-+ heze - gossip_inclusion_list__ignore_dependent_block_state_unavailable                     OK
-+ heze - gossip_inclusion_list__ignore_dependent_block_unseen                                OK
-+ heze - gossip_inclusion_list__ignore_not_current_slot                                      OK
-+ heze - gossip_inclusion_list__ignore_slot_outside_lower_disparity                          OK
-+ heze - gossip_inclusion_list__ignore_slot_outside_upper_disparity                          OK
-+ heze - gossip_inclusion_list__ignore_third_message_from_validator                          OK
-+ heze - gossip_inclusion_list__ignore_transactions_empty                                    OK
-+ heze - gossip_inclusion_list__reject_dependent_block_at_lookahead_epoch_start              OK
-+ heze - gossip_inclusion_list__reject_empty_transaction                                     OK
-+ heze - gossip_inclusion_list__reject_includer_not_in_committee                             OK
-+ heze - gossip_inclusion_list__reject_invalid_signature                                     OK
-+ heze - gossip_inclusion_list__reject_non_genesis_dependent_root_at_lookahead_epoch         OK
-+ heze - gossip_inclusion_list__reject_non_genesis_dependent_root_in_genesis_epoch           OK
-+ heze - gossip_inclusion_list__reject_transactions_too_large                                OK
-+ heze - gossip_inclusion_list__reject_transactions_too_large_multiple_transactions          OK
-+ heze - gossip_inclusion_list__valid                                                        OK
-+ heze - gossip_inclusion_list__valid_dependent_block_across_empty_epochs                    OK
-+ heze - gossip_inclusion_list__valid_dependent_block_is_head                                OK
-+ heze - gossip_inclusion_list__valid_dependent_block_on_fork                                OK
-+ heze - gossip_inclusion_list__valid_genesis_dependent_root_at_lookahead_epoch              OK
-+ heze - gossip_inclusion_list__valid_genesis_dependent_root_in_genesis_epoch                OK
-+ heze - gossip_inclusion_list__valid_slot_at_lower_disparity                                OK
-+ heze - gossip_inclusion_list__valid_slot_at_upper_disparity                                OK
-+ heze - gossip_inclusion_list__valid_transactions_at_size_limit                             OK
 ```
 ## EF - Networking - Gossip - Payload Attestation Message [Preset: minimal]
 ```diff
@@ -4681,6 +4703,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_sync_committee_contribution_and_proof__ignore_future_slot                    OK
 + fulu - gossip_sync_committee_contribution_and_proof__ignore_past_slot                      OK
 + fulu - gossip_sync_committee_contribution_and_proof__ignore_superset_contribution          OK
++ fulu - gossip_sync_committee_contribution_and_proof__missed_period_boundary_slot           OK
 + fulu - gossip_sync_committee_contribution_and_proof__reject_aggregator_index_out_of_range  OK
 + fulu - gossip_sync_committee_contribution_and_proof__reject_aggregator_not_in_subcommittee OK
 + fulu - gossip_sync_committee_contribution_and_proof__reject_invalid_aggregate_signature    OK
@@ -4695,6 +4718,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_sync_committee_contribution_and_proof__ignore_future_slot                   OK
 + gloas - gossip_sync_committee_contribution_and_proof__ignore_past_slot                     OK
 + gloas - gossip_sync_committee_contribution_and_proof__ignore_superset_contribution         OK
++ gloas - gossip_sync_committee_contribution_and_proof__missed_period_boundary_slot          OK
 + gloas - gossip_sync_committee_contribution_and_proof__reject_aggregator_index_out_of_range OK
 + gloas - gossip_sync_committee_contribution_and_proof__reject_aggregator_not_in_subcommitte OK
 + gloas - gossip_sync_committee_contribution_and_proof__reject_invalid_aggregate_signature   OK
@@ -4709,6 +4733,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_sync_committee_contribution_and_proof__ignore_future_slot                    OK
 + heze - gossip_sync_committee_contribution_and_proof__ignore_past_slot                      OK
 + heze - gossip_sync_committee_contribution_and_proof__ignore_superset_contribution          OK
++ heze - gossip_sync_committee_contribution_and_proof__missed_period_boundary_slot           OK
 + heze - gossip_sync_committee_contribution_and_proof__reject_aggregator_index_out_of_range  OK
 + heze - gossip_sync_committee_contribution_and_proof__reject_aggregator_not_in_subcommittee OK
 + heze - gossip_sync_committee_contribution_and_proof__reject_invalid_aggregate_signature    OK
@@ -4725,6 +4750,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_sync_committee_message__ignore_duplicate                                     OK
 + fulu - gossip_sync_committee_message__ignore_future_slot                                   OK
 + fulu - gossip_sync_committee_message__ignore_past_slot                                     OK
++ fulu - gossip_sync_committee_message__missed_period_boundary_slot                          OK
 + fulu - gossip_sync_committee_message__reject_invalid_signature                             OK
 + fulu - gossip_sync_committee_message__reject_validator_index_out_of_range                  OK
 + fulu - gossip_sync_committee_message__reject_wrong_subnet                                  OK
@@ -4732,6 +4758,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_sync_committee_message__ignore_duplicate                                    OK
 + gloas - gossip_sync_committee_message__ignore_future_slot                                  OK
 + gloas - gossip_sync_committee_message__ignore_past_slot                                    OK
++ gloas - gossip_sync_committee_message__missed_period_boundary_slot                         OK
 + gloas - gossip_sync_committee_message__reject_invalid_signature                            OK
 + gloas - gossip_sync_committee_message__reject_validator_index_out_of_range                 OK
 + gloas - gossip_sync_committee_message__reject_wrong_subnet                                 OK
@@ -4739,6 +4766,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_sync_committee_message__ignore_duplicate                                     OK
 + heze - gossip_sync_committee_message__ignore_future_slot                                   OK
 + heze - gossip_sync_committee_message__ignore_past_slot                                     OK
++ heze - gossip_sync_committee_message__missed_period_boundary_slot                          OK
 + heze - gossip_sync_committee_message__reject_invalid_signature                             OK
 + heze - gossip_sync_committee_message__reject_validator_index_out_of_range                  OK
 + heze - gossip_sync_committee_message__reject_wrong_subnet                                  OK
@@ -4751,6 +4779,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_voluntary_exit__ignore_before_clock_disparity                                OK
 + fulu - gossip_voluntary_exit__ignore_epoch_in_future                                       OK
 + fulu - gossip_voluntary_exit__ignore_far_future_epoch                                      OK
++ fulu - gossip_voluntary_exit__ignore_pending_partial_withdrawal                            OK
 + fulu - gossip_voluntary_exit__reject_deneb_signature                                       OK
 + fulu - gossip_voluntary_exit__reject_invalid_signature                                     OK
 + fulu - gossip_voluntary_exit__reject_not_active_long_enough                                OK
@@ -4765,6 +4794,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_voluntary_exit__ignore_before_clock_disparity                               OK
 + gloas - gossip_voluntary_exit__ignore_epoch_in_future                                      OK
 + gloas - gossip_voluntary_exit__ignore_far_future_epoch                                     OK
++ gloas - gossip_voluntary_exit__ignore_pending_partial_withdrawal                           OK
 + gloas - gossip_voluntary_exit__reject_deneb_signature                                      OK
 + gloas - gossip_voluntary_exit__reject_invalid_signature                                    OK
 + gloas - gossip_voluntary_exit__reject_not_active_long_enough                               OK
@@ -4779,6 +4809,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_voluntary_exit__ignore_before_clock_disparity                                OK
 + heze - gossip_voluntary_exit__ignore_epoch_in_future                                       OK
 + heze - gossip_voluntary_exit__ignore_far_future_epoch                                      OK
++ heze - gossip_voluntary_exit__ignore_pending_partial_withdrawal                            OK
 + heze - gossip_voluntary_exit__reject_deneb_signature                                       OK
 + heze - gossip_voluntary_exit__reject_invalid_signature                                     OK
 + heze - gossip_voluntary_exit__reject_not_active_long_enough                                OK
@@ -6867,6 +6898,9 @@ ConsensusSpecPreset-minimal
 + Pending deposits - apply_pending_deposit_with_previous_fork_version [Preset: minimal]      OK
 + Pending deposits - ineffective_deposit_with_current_fork_version [Preset: minimal]         OK
 + Pending deposits - process_pending_deposits__builder_deposit_domain [Preset: minimal]      OK
++ Pending deposits - process_pending_deposits__existing_validator_valid_non_builder_topup [P OK
++ Pending deposits - process_pending_deposits__invalid_builder_topup_with_existing_validator OK
++ Pending deposits - process_pending_deposits__pending_validator_invalid_non_builder_topup [ OK
 + Pending deposits - process_pending_deposits_balance_above_churn [Preset: minimal]          OK
 + Pending deposits - process_pending_deposits_balance_equal_churn [Preset: minimal]          OK
 + Pending deposits - process_pending_deposits_eth1_bridge_transition_complete [Preset: minim OK
@@ -7257,6 +7291,9 @@ ConsensusSpecPreset-minimal
 + Pending deposits - new_bls_withdrawal_credentials_invalid_signature [Preset: minimal]      OK
 + Pending deposits - new_bls_withdrawal_credentials_valid_signature [Preset: minimal]        OK
 + Pending deposits - process_pending_deposits__builder_deposit_domain [Preset: minimal]      OK
++ Pending deposits - process_pending_deposits__existing_validator_valid_non_builder_topup [P OK
++ Pending deposits - process_pending_deposits__invalid_builder_topup_with_existing_validator OK
++ Pending deposits - process_pending_deposits__pending_validator_invalid_non_builder_topup [ OK
 + Pending deposits - process_pending_deposits_balance_above_churn [Preset: minimal]          OK
 + Pending deposits - process_pending_deposits_balance_equal_churn [Preset: minimal]          OK
 + Pending deposits - process_pending_deposits_limit_is_reached [Preset: minimal]             OK
@@ -7742,6 +7779,9 @@ ConsensusSpecPreset-minimal
   Fast Confirmation - minimal/altair/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_hea Skip
   Fast Confirmation - minimal/altair/fast_confirmation/ffg/pyspec_tests/will_current_target_ Skip
   Fast Confirmation - minimal/altair/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_ Skip
+  Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/compute Skip
+  Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/compute Skip
+  Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/compute Skip
   Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_conf Skip
   Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ Skip
   Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ Skip
@@ -7917,6 +7957,9 @@ ConsensusSpecPreset-minimal
   Fast Confirmation - minimal/bellatrix/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_ Skip
   Fast Confirmation - minimal/bellatrix/fast_confirmation/ffg/pyspec_tests/will_current_targ Skip
   Fast Confirmation - minimal/bellatrix/fast_confirmation/ffg/pyspec_tests/will_no_conflicti Skip
+  Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/comp Skip
+  Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/comp Skip
+  Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/comp Skip
   Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_c Skip
   Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o Skip
   Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o Skip
@@ -8092,6 +8135,9 @@ ConsensusSpecPreset-minimal
   Fast Confirmation - minimal/capella/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_he Skip
   Fast Confirmation - minimal/capella/fast_confirmation/ffg/pyspec_tests/will_current_target Skip
   Fast Confirmation - minimal/capella/fast_confirmation/ffg/pyspec_tests/will_no_conflicting Skip
+  Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/comput Skip
+  Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/comput Skip
+  Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/comput Skip
   Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_con Skip
   Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
   Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
@@ -8267,6 +8313,9 @@ ConsensusSpecPreset-minimal
   Fast Confirmation - minimal/deneb/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_head Skip
   Fast Confirmation - minimal/deneb/fast_confirmation/ffg/pyspec_tests/will_current_target_b Skip
   Fast Confirmation - minimal/deneb/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_c Skip
+  Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ Skip
+  Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ Skip
+  Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ Skip
   Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_confi Skip
   Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
   Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
@@ -8441,8 +8490,17 @@ ConsensusSpecPreset-minimal
   Fast Confirmation - minimal/electra/fast_confirmation/empty_slots/pyspec_tests/fcr_handles Skip
   Fast Confirmation - minimal/electra/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_he Skip
   Fast Confirmation - minimal/electra/fast_confirmation/ffg/pyspec_tests/will_current_target Skip
+  Fast Confirmation - minimal/electra/fast_confirmation/ffg/pyspec_tests/will_current_target Skip
   Fast Confirmation - minimal/electra/fast_confirmation/ffg/pyspec_tests/will_no_conflicting Skip
+  Fast Confirmation - minimal/electra/fast_confirmation/ffg/pyspec_tests/will_no_conflicting Skip
+  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/comput Skip
+  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/comput Skip
+  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/comput Skip
+  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/comput Skip
   Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_con Skip
+  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
+  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
+  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
   Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
   Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
   Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
@@ -8625,8 +8683,17 @@ ConsensusSpecPreset-minimal
   Fast Confirmation - minimal/fulu/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_si Skip
   Fast Confirmation - minimal/fulu/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_head_ Skip
   Fast Confirmation - minimal/fulu/fast_confirmation/ffg/pyspec_tests/will_current_target_be Skip
+  Fast Confirmation - minimal/fulu/fast_confirmation/ffg/pyspec_tests/will_current_target_be Skip
   Fast Confirmation - minimal/fulu/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_ch Skip
+  Fast Confirmation - minimal/fulu/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_ch Skip
+  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
+  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
+  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
+  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
   Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_confir Skip
+  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
   Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
   Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
   Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
@@ -8809,8 +8876,19 @@ ConsensusSpecPreset-minimal
   Fast Confirmation - minimal/gloas/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_s Skip
   Fast Confirmation - minimal/gloas/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_head Skip
   Fast Confirmation - minimal/gloas/fast_confirmation/ffg/pyspec_tests/will_current_target_b Skip
+  Fast Confirmation - minimal/gloas/fast_confirmation/ffg/pyspec_tests/will_current_target_b Skip
   Fast Confirmation - minimal/gloas/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_c Skip
+  Fast Confirmation - minimal/gloas/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_c Skip
+  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ Skip
+  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ Skip
+  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ Skip
+  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ Skip
+  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/empty_sl Skip
+  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/empty_sl Skip
   Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_confi Skip
+  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
+  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
+  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
   Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
   Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
   Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
@@ -9275,6 +9353,8 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_mism OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_mism OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_mism OK
++ ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_wron OK
++ ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_wron OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_wron OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_wron OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_wron OK
