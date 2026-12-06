@@ -48,6 +48,7 @@ import # Unit test
   ./test_peer_pool,
   ./test_peerdas_helpers,
   ./test_pq_fork,
+  ./test_pq_parent_requests,
   ./test_pq_rest,
   ./test_pq_keystore,
   ./test_pq_ssz,

@@ -968,6 +968,11 @@ AllTests-mainnet
 ```diff
 + Keys of validators that did not register are derived with keccak256                        OK
 ```
+## PQ parent execution requests
+```diff
++ Builder preregistration is processed before a deposit for the same key                     OK
++ Preregistration is processed before a deposit for the same key                             OK
+```
 ## PQ state transition
 ```diff
   Genesis aggregation window and slot processing                                             Skip
