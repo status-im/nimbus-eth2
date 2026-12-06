@@ -799,7 +799,7 @@ proc initFullNode(
   node.network.registerProtocol(
     BeaconSync, BeaconSync.NetworkState.init(node.dag))
 
-  if node.dag.lcDataStore.serve:
+  if node.dag.cfg.shouldServeLightClientSync(node.dag.lcDataStore.serve):
     node.network.registerProtocol(
       LightClientSync, LightClientSync.NetworkState.init(node.dag))
 

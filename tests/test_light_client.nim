@@ -98,6 +98,15 @@ suite "Light client" & preset():
   teardown:
     taskpool.shutdown()
 
+  test "Light client Req/Resp is not served once PQ is scheduled":
+    var pqCfg = cfg
+    check:
+      cfg.shouldServeLightClientSync(serve = true)
+      not cfg.shouldServeLightClientSync(serve = false)
+    pqCfg.PQ_FORK_EPOCH = 4.SyncCommitteePeriod.start_epoch
+    check:
+      not pqCfg.shouldServeLightClientSync(serve = true)
+
   test "Pre-Altair":
     # Genesis
     block:

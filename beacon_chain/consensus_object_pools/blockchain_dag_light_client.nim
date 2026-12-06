@@ -210,6 +210,13 @@ func shouldImportLcData(dag: ChainDAGRef): bool =
   dag.cfg.ALTAIR_FORK_EPOCH != FAR_FUTURE_EPOCH and
   dag.cfg.PQ_FORK_EPOCH == FAR_FUTURE_EPOCH
 
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#introduction
+func shouldServeLightClientSync*(cfg: RuntimeConfig, serve: bool): bool =
+  ## Whether to register the light client Req/Resp protocol.
+  ## PQ removes sync committees and the light client protocol, and no light
+  ## client data is imported once PQ is scheduled.
+  serve and cfg.PQ_FORK_EPOCH == FAR_FUTURE_EPOCH
+
 func deleteLightClientData*(dag: ChainDAGRef, bid: BlockId) =
   ## Delete cached light client data for a given block. This needs to be called
   ## when a block becomes unreachable due to finalization of a different fork.

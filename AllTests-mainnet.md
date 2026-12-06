@@ -662,6 +662,7 @@ AllTests-mainnet
 + Altair at genesis                                                                          OK
 + Empty epochs after genesis                                                                 OK
 + Init from checkpoint                                                                       OK
++ Light client Req/Resp is not served once PQ is scheduled                                   OK
 + Light client sync                                                                          OK
 + Pre-Altair                                                                                 OK
 + Restart with backfill import                                                               OK
