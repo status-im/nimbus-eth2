@@ -758,6 +758,121 @@ suite "Validator Client test suite":
       score == "0.0000"
       isLowestScoreAggregatedAttestation(adata.data) == true
 
+  test "checkAggregationBitsLength() test":
+    const
+      Phase0Max = MAX_VALIDATORS_PER_COMMITTEE
+      ElectraMax = MAX_VALIDATORS_PER_COMMITTEE * MAX_COMMITTEES_PER_SLOT
+
+    func phase0Bits(len: uint64): ForkedAttestation =
+      ForkedAttestation(
+        kind: ConsensusFork.Phase0,
+        phase0Data: phase0.Attestation(
+          aggregation_bits: CommitteeValidatorsBits(BitSeq.init(int(len)))))
+
+    func electraBits(fork: ConsensusFork, len: uint64): ForkedAttestation =
+      ForkedAttestation.init(
+        electra.Attestation(
+          aggregation_bits: electra.AggregationBits(BitSeq.init(int(len)))),
+        fork)
+
+    func gloasBits(fork: ConsensusFork, len: uint64): ForkedAttestation =
+      ForkedAttestation.init(
+        gloas.Attestation(aggregation_bits: BitSeq.init(int(len))), fork)
+
+    check:
+      checkAggregationBitsLength(phase0Bits(0)).isOk()
+      checkAggregationBitsLength(phase0Bits(Phase0Max)).isOk()
+      checkAggregationBitsLength(phase0Bits(Phase0Max + 1)).isErr()
+      checkAggregationBitsLength(phase0Bits(ElectraMax)).isErr()
+
+    for fork in [ConsensusFork.Electra, ConsensusFork.Fulu]:
+      check:
+        checkAggregationBitsLength(electraBits(fork, 0)).isOk()
+        checkAggregationBitsLength(electraBits(fork, ElectraMax)).isOk()
+        checkAggregationBitsLength(electraBits(fork, ElectraMax + 1)).isErr()
+        checkAggregationBitsLength(electraBits(fork, ElectraMax + 7)).isErr()
+
+    for fork in [ConsensusFork.Gloas, ConsensusFork.Heze]:
+      check:
+        checkAggregationBitsLength(gloasBits(fork, 0)).isOk()
+        checkAggregationBitsLength(gloasBits(fork, ElectraMax)).isOk()
+        checkAggregationBitsLength(gloasBits(fork, ElectraMax + 1)).isErr()
+
+    check:
+      checkAggregationBitsLength(SyncCommitteeContribution()).isOk()
+
+  asyncTest "getAggregatedAttestationV2() aggregation_bits length test":
+    const MaxLength = MAX_VALIDATORS_PER_COMMITTEE * MAX_COMMITTEES_PER_SLOT
+
+    var bitsLength = 0
+    proc process(r: RequestFence): Future[HttpResponseRef] {.async.} =
+      if r.isOk():
+        let request = r.get()
+        case request.uri.path
+        of "/eth/v2/validator/aggregate_attestation":
+          # Mimic a malicious or faulty beacon node which does not respect the
+          # `aggregation_bits` bound of the fork.
+          let
+            attestation = ForkedAttestation.init(
+              electra.Attestation(
+                aggregation_bits:
+                  electra.AggregationBits(BitSeq.init(bitsLength))),
+              ConsensusFork.Electra)
+            headers = HttpTable.init([
+              ("Content-Type", "application/json"),
+              ("Eth-Consensus-Version", "electra")])
+          return await request.respond(Http200, RestJson.encode(attestation),
+                                       headers)
+        else:
+          return await request.respond(Http404, "Page not found")
+      else:
+        return defaultResponse()
+
+    let server = createServer(initTAddress("127.0.0.1:0"), process, false)
+    server.start()
+    defer:
+      await server.stop()
+      await server.closeWait()
+
+    let
+      remoteUri = "http://" & $server.instance.localAddress
+      beaconNodes = @[BeaconNodeServerRef.init(parseUri(remoteUri), 0).tryGet()]
+      vconf = ValidatorClientConf.load(
+        cmdLine = mapIt(["--beacon-node=" & remoteUri], it))
+      vc = ValidatorClientRef(
+        config: vconf,
+        beaconNodes: beaconNodes,
+        timeParams: defaultRuntimeConfig.timeParams)
+
+    vc.fallbackService = await FallbackServiceRef.init(vc)
+
+    proc getAggregate(strategy: ApiStrategyKind,
+                      length: int): Future[Opt[ForkedAttestation]] {.async.} =
+      # Each unexpected response marks the node as such, so restore the status
+      # before every request to keep the node selectable.
+      beaconNodes[0].status = RestBeaconNodeStatus.Synced
+      bitsLength = length
+      try:
+        Opt.some(await vc.getAggregatedAttestationV2(
+          Slot(5), Eth2Digest(), CommitteeIndex(0), strategy))
+      except ValidatorApiError:
+        Opt.none(ForkedAttestation)
+
+    for strategy in [ApiStrategyKind.First, ApiStrategyKind.Best,
+                     ApiStrategyKind.Priority]:
+      block:
+        let res = await getAggregate(strategy, int(MaxLength))
+        check:
+          res.isSome()
+          res.get().kind == ConsensusFork.Electra
+          lenu64(res.get().electraData.aggregation_bits) == MaxLength
+          beaconNodes[0].status == RestBeaconNodeStatus.Synced
+      block:
+        let res = await getAggregate(strategy, int(MaxLength) + 7)
+        check:
+          res.isNone()
+          beaconNodes[0].status == RestBeaconNodeStatus.UnexpectedResponse
+
   test "getProduceBlockResponseV3Score() default test":
     let
       bdata1 = ProduceBlockResponseV3()
