@@ -135,15 +135,35 @@ proc recordPqContext*(
       ("hardware_ref", tv("deployment/" & tel.config.nodeId)),
       ("metrics_node_ref", tv(tel.config.nodeId)),
       ("schedule_ref", tv("pq.duty_scheduled")),
-      ("gossip_id_algorithm",
-        tv("consensus-specs altair: SHA256(MESSAGE_DOMAIN_VALID_SNAPPY + " &
-          "uint64_le(len(topic)) + topic + snappy_decompress(data))[:20]")),
+      ("aggregate_transports", tmap(
+        ("gossipsub", tmap(
+          ("identity_rule", tv(GossipIdRule)),
+          ("receipt", tmap(
+            ("code_location", tv(PqCodeReceipt)),
+            ("decompression", tv("before")),
+            ("deduplication", tv("before")))),
+          ("incomplete_receive", tmap(
+            ("coverage", tv("not_applicable")),
+            ("code_location",
+              tv("Not applicable: gossip hands over whole messages, " &
+                "nothing tracks an aggregate before that.")))),
+          ("publish", tmap(
+            ("code_location",
+              tv(PqCodePublish & ". handoff is taken before the SSZ and " &
+                "snappy encoding, invoked before the call and the result " &
+                "when it returns the number of peers that it started to " &
+                "send the message to. Zero is what it returns when no " &
+                "peer takes the topic, and also when it drops the " &
+                "message: such a return is recorded as accepted with the " &
+                "reason accepted_zero_recipients.")),
+            ("acceptance", tv("unknown")),
+            ("origin_dispatch",
+              tv("Not exposed: the gossip library has no hook where the " &
+                "queue of a peer takes a message. It hands the message " &
+                "to its peers inside the call, between invoked and the " &
+                "result.")))))))),
       ("instrumentation_revision", tv(TelemetryInstrumentationRevision)),
       ("hooks", tmap(
-        ("receipt", tmap(
-          ("code_location", tv(PqCodeReceipt)),
-          ("decompression", tv("before")),
-          ("deduplication", tv("before")))),
         ("validation_start",
           tv(PqCodeValidation & ": before validatePqAggregate, after the " &
             "check that no aggregate seen has all of the attesters. The " &
@@ -154,11 +174,6 @@ proc recordPqContext*(
           tv(PqCodeValidation & ": validatePqAggregate returned")),
         ("usable", tv(PqCodePool & " returned, the aggregate is the one " &
           "that blocks take for its committee and attestation data")),
-        ("publish", tv(PqCodePublish & ", which returns the number of " &
-          "peers that the message was sent to once it has queued it for " &
-          "them. Zero is what it returns when no peer takes the topic, and " &
-          "also when it drops the message: such a return is recorded as " &
-          "accepted with the reason accepted_zero_recipients.")),
         ("backend_start", tv(PqCodeBackend)),
         ("backend_finish", tv(PqCodeBackend)),
         ("backend_scope",
@@ -187,8 +202,12 @@ proc recordPqContext*(
 # ----------------------------------------------------------------------------
 # Aggregates
 
-func message(topic: string, gossipId: openArray[byte]): TelValue =
-  tmap(("topic", tv(topic)), ("gossip_id", hex(gossipId)))
+func pqMessage*(topic: string, gossipId: openArray[byte]): TelValue =
+  ## The reference to an aggregate that gossip carries: its topic and the
+  ## message identifier of the gossip library.
+  tmap(
+    ("topic", tv(topic)), ("transport", tv("gossipsub")),
+    ("gossip_message_id", hex(gossipId)))
 
 func voteMetadata(
     aggregate: pq.Attestation, committee: PqCommitteeNote,
@@ -243,7 +262,7 @@ proc recordPqAggregateReceived*(
       topic: topic, gossipId: gossipId, attempt: tel.newId("aggregate"),
       received: received, compressedBytes: compressedBytes)
   tel.record(TelEvent.PqAggregateReceived, received, tmap(
-    ("message", message(topic, gossipId)),
+    ("message", pqMessage(topic, gossipId)),
     ("attempt", tel.reference(receipt.attempt)),
     ("received", tel.point(received))))
   pendingReceipt = Opt.some receipt
@@ -258,7 +277,7 @@ proc recordPqAggregateMalformed*() =
   pendingReceipt.reset()
   let closed = tel.now()
   tel.record(TelEvent.PqAggregateProcessed, closed, tmap(
-    ("message", message(receipt.topic, receipt.gossipId)),
+    ("message", pqMessage(receipt.topic, receipt.gossipId)),
     ("attempt", tel.reference(receipt.attempt)),
     ("receipt_attempt", tel.reference(receipt.attempt)),
     ("submitted", missing("not_applicable")),
@@ -319,7 +338,7 @@ proc finish*(
     receipt = attempt.receipt
     verifyNanos = lastProofVerifyNanos()
   var data = tmap(
-    ("message", message(receipt.topic, receipt.gossipId)),
+    ("message", pqMessage(receipt.topic, receipt.gossipId)),
     ("attempt", tel.reference(receipt.attempt)),
     ("receipt_attempt", tel.reference(receipt.attempt)),
     # Validation follows the receipt at once, where the aggregate was handed
@@ -474,7 +493,7 @@ proc recordPqProposalDutyCompleted*(
     operations.add tel.reference(operation)
   for origin in selection.reused:
     if origin.gossipId.len > 0:
-      reused.add message(origin.topic, origin.gossipId)
+      reused.add pqMessage(origin.topic, origin.gossipId)
     elif origin.operation.len > 0:
       operations.add tel.reference(origin.operation)
   for (slot, count) in selection.claimsBySlot:
@@ -517,9 +536,10 @@ proc recordPqAggregatePublication*(
     publication = tel.newId("publication")
     closed = tel.now()
   var data = tmap(
-    ("message", message(topic, gossipId)),
+    ("message", pqMessage(topic, gossipId)),
     ("publication", tel.reference(publication)),
     ("invoked", tel.point(invoked)),
+    ("origin_dispatch", missing("not_exposed")),
     ("result", tel.publicationResult(invoked, returned, peers)),
     ("metadata_status", tv("decoded")),
     ("vote", voteMetadata(

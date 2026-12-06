@@ -86,7 +86,7 @@ a slot below the preset, for a devnet that wants fewer, larger committees.
 
 `--telemetry-events=pq,cl` makes the beacon node export the measurement
 events of the [event contract](https://github.com/ethDreamer/pq-measurement-spec)
-`eth.telemetry/0.5` as OTLP log records: the `pq` family (aggregates received,
+`eth.telemetry/0.6` as OTLP log records: the `pq` family (aggregates received,
 validated and published, the calls of the prover, the duties of aggregators
 and proposers) and the `cl` family (blocks and payload envelopes published,
 received, validated and imported). `pq` or `cl` alone selects one family; the
@@ -126,11 +126,18 @@ exporter whatever it carried), with
 rejected in partial acknowledgements. A request that a receiver answered,
 fully or in part, is not sent again.
 
+Aggregates are named as the contract has it for gossip: the topic, the
+transport `gossipsub` and the message identifier of the gossip library, under
+the rule that the `aggregate_transports` of `pq.context` declares. The node
+has no other transport for aggregates.
+
 What is not recorded: `pq.aggregate_traffic` (the gossip library has no
-per-peer payload hook), `pq.validation_batch` (aggregates are validated one
-at a time), receipts of blocks and envelopes that come over request/response
-or the REST API, and anything in the validator client, which does not take
-the option.
+per-peer payload hook), the `origin_dispatch` of a publication, which is
+`not_exposed` for the same reason, `pq.aggregate_receive_incomplete` (gossip
+hands over whole messages), `pq.validation_batch` (aggregates are validated
+one at a time), receipts of blocks and envelopes that come over
+request/response or the REST API, and anything in the validator client, which
+does not take the option.
 
 The pinned ethereum-package does not load in the Kurtosis 2.1.0 packaged at
 apt.fury.io/kurtosis-tech: it calls `plan.get_cluster_type()` and `GpuConfig`,
