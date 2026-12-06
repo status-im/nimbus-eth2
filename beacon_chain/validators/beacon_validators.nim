@@ -1064,8 +1064,9 @@ proc buildPqBlock*(
     blck = makeBeaconBlockWithRewards(
         node.dag.cfg, pqState, cache[], validator_index, randao_reveal,
         Eth1Data(), graffiti, attestations, proof,
-        default(PqBeaconBlockValidatorChanges), bid, parentExecutionRequests,
-        verificationFlags).valueOr:
+        node.validatorChangePool[].getPqBeaconBlockValidatorChanges(
+          node.dag.cfg, pqState.data),
+        bid, parentExecutionRequests, verificationFlags).valueOr:
       warn "Cannot create block for proposal",
         slot, head = shortLog(head), error = error
       return fail("Cannot create block for proposal: " & $error, true)

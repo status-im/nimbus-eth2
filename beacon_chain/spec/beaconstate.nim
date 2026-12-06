@@ -3850,10 +3850,10 @@ func get_pending_balance_to_withdraw_for_builder*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-get_builder_bid_limit
 func get_builder_bid_limit*(
-    state: gloas.BeaconState | heze.BeaconState,
+    state: gloas.BeaconState | pq.BeaconState | heze.BeaconState,
     builder_index: BuilderIndex): uint64 =
   let
-    balance = state.builders[builder_index].balance
+    balance = state.builders.item(builder_index).balance
     pending_withdrawals_amount = get_pending_balance_to_withdraw_for_builder(
       state, builder_index)
   if balance > pending_withdrawals_amount:
