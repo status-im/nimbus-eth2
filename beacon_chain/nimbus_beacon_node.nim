@@ -1308,9 +1308,16 @@ proc addPqMessageHandlers(
     node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
   ## PQ removes the `voluntary_exit`, `bls_to_execution_change` and sync
   ## committee topics.
-  # TODO PQ: `attester_slashing`, `proposer_slashing` and
-  #      `execution_payload_bid` once their messages are validated
   let validatorsCount = node.dag.headState.validatorsLen
+  node.network.subscribe(
+    getExecutionPayloadBidTopic(forkDigest),
+    getExecutionPayloadBidTopicParams(node.dag.timeParams))
+  node.network.subscribe(
+    getAttesterSlashingsTopic(forkDigest),
+    getAttesterSlashingTopicParams(node.dag.timeParams))
+  node.network.subscribe(
+    getProposerSlashingsTopic(forkDigest),
+    getProposerSlashingTopicParams(node.dag.timeParams))
   node.network.subscribe(
     getAggregateAndProofsTopic(forkDigest),
     getAggregateProofTopicParams(node.dag.timeParams, validatorsCount),
@@ -1359,6 +1366,9 @@ proc removeGloasMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
   node.network.unsubscribe(getProposerPreferencesTopic(forkDigest))
 
 proc removePqMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
+  node.network.unsubscribe(getExecutionPayloadBidTopic(forkDigest))
+  node.network.unsubscribe(getProposerSlashingsTopic(forkDigest))
+  node.network.unsubscribe(getAttesterSlashingsTopic(forkDigest))
   node.network.unsubscribe(getAggregateAndProofsTopic(forkDigest))
   for subnet_id in SubnetId:
     node.network.unsubscribe(getAttestationTopic(forkDigest, subnet_id))
@@ -2131,7 +2141,30 @@ proc installPqMessageValidators(node: BeaconNode, digest: ForkDigest) =
             await node.processor.processDataColumnSidecar(
               MsgSource.gossip, newClone(dataColumnSidecar), subnet_id)))
 
-  # TODO PQ: attester_slashing, proposer_slashing and execution_payload_bid
+  # attester_slashing: as before PQ, with attestations that carry a proof
+  node.network.addValidator(
+    getAttesterSlashingsTopic(digest), proc (
+      attesterSlashing: pq.AttesterSlashing, src: PeerId): ValidationResult =
+      toValidationResult(
+        node.processor[].processAttesterSlashing(
+          MsgSource.gossip, attesterSlashing)))
+
+  # proposer_slashing
+  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-proposer_slashing
+  node.network.addValidator(
+    getProposerSlashingsTopic(digest), proc (
+      proposerSlashing: PqProposerSlashing, src: PeerId): ValidationResult =
+      toValidationResult(
+        node.processor[].processProposerSlashing(
+          MsgSource.gossip, proposerSlashing)))
+
+  # execution_payload_bid
+  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-execution_payload_bid
+  node.network.addValidator(
+    getExecutionPayloadBidTopic(digest), proc (
+      signedBid: pq.SignedExecutionPayloadBid, src: PeerId): ValidationResult =
+      toValidationResult(
+        node.processor[].processExecutionPayloadBid(signedBid)))
 
 proc installMessageValidators(node: BeaconNode) =
   # These validators stay around the whole time, regardless of which specific

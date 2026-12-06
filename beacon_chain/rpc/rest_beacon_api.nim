@@ -1713,7 +1713,11 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
       node.dag.cfg.consensusForkAtEpoch(node.currentSlot.epoch)
 
     withConsensusFork(contextFork):
-      when consensusFork >= ConsensusFork.Gloas:
+      when consensusFork == ConsensusFork.Pq:
+        RestApiResponse.jsonResponseWVersion(
+          toSeq(node.validatorChangePool.pq_attester_slashings),
+          contextFork, node.hasRestAllowedOrigin)
+      elif consensusFork >= ConsensusFork.Gloas:
         RestApiResponse.jsonResponseWVersion(
           toSeq(node.validatorChangePool.attester_slashings),
           contextFork, node.hasRestAllowedOrigin)
@@ -1759,34 +1763,48 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
                                   $error)
       of ConsensusFork.Electra .. ConsensusFork.Fulu:
         decodeAttesterSlashing(electra.AttesterSlashing)
-      of ConsensusFork.Gloas .. ConsensusFork.Heze:
+      of ConsensusFork.Pq:
+        decodeAttesterSlashing(pq.AttesterSlashing)
+      of ConsensusFork.Gloas, ConsensusFork.Heze:
         decodeAttesterSlashing(gloas.AttesterSlashing)
 
   # https://ethereum.github.io/beacon-APIs/#/Beacon/getPoolProposerSlashings
   router.api2(MethodGet, "/eth/v1/beacon/pool/proposer_slashings") do (
     ) -> RestApiResponse:
-    RestApiResponse.jsonResponse(
-      toSeq(node.validatorChangePool.proposer_slashings))
+    # The headers of a proposer slashing are signed with leanXMSS in PQ
+    if node.dag.cfg.consensusForkAtEpoch(node.currentSlot.epoch) ==
+        ConsensusFork.Pq:
+      RestApiResponse.jsonResponse(
+        toSeq(node.validatorChangePool.pq_proposer_slashings))
+    else:
+      RestApiResponse.jsonResponse(
+        toSeq(node.validatorChangePool.proposer_slashings))
 
   # https://ethereum.github.io/beacon-APIs/#/Beacon/submitPoolProposerSlashings
   router.api(MethodPost, "/eth/v1/beacon/pool/proposer_slashings") do (
     contentBody: Option[ContentBody]) -> RestApiResponse:
-    let slashing =
-      block:
-        if contentBody.isNone():
-          return RestApiResponse.jsonError(Http400, EmptyRequestBodyError)
-        let dres = decodeBody(ProposerSlashing, contentBody.get())
-        if dres.isErr():
-          return RestApiResponse.jsonError(Http400,
-                                           InvalidProposerSlashingObjectError,
-                                           $dres.error)
-        dres.get()
-    let res = await node.router.routeProposerSlashing(slashing)
-    if res.isErr():
-      return RestApiResponse.jsonError(Http400,
-                                       ProposerSlashingValidationError,
-                                       $res.error)
-    RestApiResponse.jsonMsgResponse(ProposerSlashingValidationSuccess)
+    if contentBody.isNone():
+      return RestApiResponse.jsonError(Http400, EmptyRequestBodyError)
+
+    template routeSlashing(ProposerSlashingType: untyped) =
+      let dres = decodeBody(ProposerSlashingType, contentBody.get())
+      if dres.isErr():
+        return RestApiResponse.jsonError(Http400,
+                                         InvalidProposerSlashingObjectError,
+                                         $dres.error)
+      let res = await node.router.routeProposerSlashing(dres.get())
+      if res.isErr():
+        return RestApiResponse.jsonError(Http400,
+                                         ProposerSlashingValidationError,
+                                         $res.error)
+      return RestApiResponse.jsonMsgResponse(ProposerSlashingValidationSuccess)
+
+    # The headers of a proposer slashing are signed with leanXMSS in PQ
+    if node.dag.cfg.consensusForkAtEpoch(node.currentSlot.epoch) ==
+        ConsensusFork.Pq:
+      routeSlashing(PqProposerSlashing)
+    else:
+      routeSlashing(ProposerSlashing)
 
   # https://ethereum.github.io/beacon-APIs/?urls.primaryName=dev#/Beacon/getPoolBLSToExecutionChanges
   # https://github.com/ethereum/beacon-APIs/blob/86850001845df9163da5ae9605dbf15cd318d5d0/apis/beacon/pool/bls_to_execution_changes.yaml
