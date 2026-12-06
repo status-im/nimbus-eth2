@@ -430,9 +430,7 @@ p2pProtocol BeaconSync(version = 1,
         indices.add(i)
         blockHashes.add(value())
 
-    var
-      found = 0
-      skipCount = 0
+    var found = 0
 
     block fn:
       if indices.len() == 0:
@@ -443,6 +441,7 @@ p2pProtocol BeaconSync(version = 1,
       if payloads.len() == 0:
         break fn
 
+      var skipCount = 0
       for i in startIndex..endIndex:
         let k = found + skipCount
         if indices.len() <= k:
