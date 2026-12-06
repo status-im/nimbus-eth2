@@ -2221,6 +2221,13 @@ func process_builder_deposit_request*(
     return
 
   let builder = state.builders.item(builder_index)
+  # A legacy deposit tops up a builder only if it names the builder's
+  # execution address
+  if is_legacy_pubkey(request.pubkey) and
+      builder_execution_address(request.withdrawal_credentials) !=
+        builder.execution_address:
+    return
+
   if builder.withdrawable_epoch != FAR_FUTURE_EPOCH and
       builder.balance == 0.Gwei:
     state.builders.mitem(builder_index).withdrawable_epoch =
