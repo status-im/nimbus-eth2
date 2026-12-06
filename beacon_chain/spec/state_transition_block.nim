@@ -1332,13 +1332,15 @@ type SomeGloasBeaconBlock =
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.13/specs/gloas/beacon-chain.md#new-process_execution_payload_bid
 proc process_execution_payload_bid_impl[S, B](
     cfg: RuntimeConfig, state: var S, signed_bid: B,
-    cache: var StateCache): Result[Slot, cstring] =
+    cache: var StateCache,
+    flags = default(UpdateFlags)): Result[Slot, cstring] =
   template bid: untyped = signed_bid.message
   let
     builder_index = bid.builder_index
     amount = bid.value
 
-  ? cfg.can_process_execution_payload_bid(state, signed_bid, state.slot)
+  ? cfg.can_process_execution_payload_bid(
+    state, signed_bid, state.slot, flags)
 
   # Record the pending payment if there is some payment
   if amount > 0.Gwei:
@@ -1981,7 +1983,7 @@ func is_valid_vrf_proof*(
   value == state.validators.item(validator_index).vrf_root
 
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-process_randao
-proc process_randao(
+proc process_randao*(
     state: var pq.BeaconState, body: pq.SomeBeaconBlockBody,
     flags: UpdateFlags, cache: var StateCache): Result[void, cstring] =
   let
@@ -2411,8 +2413,11 @@ template can_process_execution_payload_bid*(
 proc process_execution_payload_bid*(
     cfg: RuntimeConfig, state: var pq.BeaconState,
     signed_bid: pq.SignedExecutionPayloadBid,
-    cache: var StateCache): Result[Slot, cstring] =
-  cfg.process_execution_payload_bid_impl(state, signed_bid, cache)
+    cache: var StateCache,
+    flags = default(UpdateFlags)): Result[Slot, cstring] =
+  ## With `skipBlsValidation`, the signature of a builder is not verified, as
+  ## the other signatures of a block are not.
+  cfg.process_execution_payload_bid_impl(state, signed_bid, cache, flags)
 
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-process_stark
 proc process_stark*(
@@ -2546,7 +2551,7 @@ proc process_block*(
   ? process_block_header(state, blck, flags, cache)
   ? process_withdrawals(state)
   discard ? process_execution_payload_bid(
-    cfg, state, blck.body.signed_execution_payload_bid, cache)
+    cfg, state, blck.body.signed_execution_payload_bid, cache, flags)
   ? process_randao(state, blck.body, flags, cache)
   ? process_eth1_data(state, blck.body)
 

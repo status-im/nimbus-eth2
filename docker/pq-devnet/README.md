@@ -81,6 +81,13 @@ client signs is held by the node until the turn of its aggregator. An
 aggregate whose attesters are all in one already seen is ignored before its
 proof is verified.
 
+Proposer and attester slashings are validated on their gossip topics and on
+the pool endpoints of the REST API, and go into the next block the node
+proposes. As on other networks, a node stops (exit code 198) when a slashing
+names one of the validators it runs. Bids of builders are validated and passed
+on, but a proposal always carries the payload of the node's own execution
+client.
+
 `X_MAX_COMMITTEE_COUNT_PER_SLOT` of the network config caps the committees of
 a slot below the preset, for a devnet that wants fewer, larger committees.
 `X_COMMITTEE_COUNTS`, as in `[16, 8, 4, 2, 1]`, sets the committee count

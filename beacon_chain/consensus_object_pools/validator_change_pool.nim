@@ -50,6 +50,15 @@ type
     proposer_slashings*: Deque[ProposerSlashing]  ## \
     ## Not a function of chain DAG branch; just used as a FIFO queue for blocks
 
+    pq_attester_slashings*: Deque[pq.AttesterSlashing]  ## \
+    ## The attester slashings of the PQ fork, whose attestations carry a proof
+    ## in place of a signature: they are of no use to a block of another fork,
+    ## as those of other forks are of none to a PQ block.
+
+    pq_proposer_slashings*: Deque[PqProposerSlashing]  ## \
+    ## The proposer slashings of the PQ fork, whose headers are signed with
+    ## leanXMSS.
+
     voluntary_exits*: Deque[SignedVoluntaryExit]  ## \
     ## Not a function of chain DAG branch; just used as a FIFO queue for blocks
 
@@ -93,6 +102,10 @@ func init*(T: type ValidatorChangePool, dag: ChainDAGRef,
       initialSize = ATTESTER_SLASHINGS_BOUND.int),
     proposer_slashings:
       initDeque[ProposerSlashing](initialSize = PROPOSER_SLASHINGS_BOUND.int),
+    pq_attester_slashings: initDeque[pq.AttesterSlashing](
+      initialSize = ATTESTER_SLASHINGS_BOUND.int),
+    pq_proposer_slashings: initDeque[PqProposerSlashing](
+      initialSize = PROPOSER_SLASHINGS_BOUND.int),
     voluntary_exits:
       initDeque[SignedVoluntaryExit](initialSize = VOLUNTARY_EXITS_BOUND.int),
     bls_to_execution_changes_gossip:
@@ -126,7 +139,8 @@ func addValidatorChangeMessage(
   subpool.addLast(validatorChangeMessage)
   doAssert subpool.lenu64 <= bound
 
-iterator getValidatorIndices*(proposer_slashing: ProposerSlashing): uint64 =
+iterator getValidatorIndices*(
+    proposer_slashing: ProposerSlashing | PqProposerSlashing): uint64 =
   yield proposer_slashing.signed_header_1.message.proposer_index
 
 iterator getValidatorIndices(voluntary_exit: SignedVoluntaryExit): uint64 =
@@ -138,14 +152,17 @@ iterator getValidatorIndices(
 
 func isSeen*(
     pool: ValidatorChangePool,
-    msg: electra.AttesterSlashing | gloas.AttesterSlashing): bool =
+    msg: electra.AttesterSlashing | gloas.AttesterSlashing |
+         pq.AttesterSlashing): bool =
   for idx in getValidatorIndices(msg):
     # One index is enough!
     if idx notin pool.prior_seen_attester_slashed_indices:
       return false
   true
 
-func isSeen*(pool: ValidatorChangePool, msg: ProposerSlashing): bool =
+func isSeen*(
+    pool: ValidatorChangePool,
+    msg: ProposerSlashing | PqProposerSlashing): bool =
   msg.signed_header_1.message.proposer_index in
     pool.prior_seen_proposer_slashed_indices
 
@@ -158,7 +175,8 @@ func isSeen*(pool: ValidatorChangePool, msg: SignedBLSToExecutionChange): bool =
 
 func addMessage*(
     pool: var ValidatorChangePool,
-    msg: electra.AttesterSlashing | gloas.AttesterSlashing) =
+    msg: electra.AttesterSlashing | gloas.AttesterSlashing |
+         pq.AttesterSlashing) =
   for idx in getValidatorIndices(msg):
     pool.prior_seen_attester_slashed_indices.incl idx
     if not pool.attestationPool.isNil:
@@ -166,7 +184,10 @@ func addMessage*(
         continue
       pool.attestationPool.forkChoice.process_equivocation(i)
 
-  when msg is gloas.AttesterSlashing:
+  when msg is pq.AttesterSlashing:
+    pool.pq_attester_slashings.addValidatorChangeMessage(
+      pool.prior_seen_attester_slashed_indices, msg, ATTESTER_SLASHINGS_BOUND)
+  elif msg is gloas.AttesterSlashing:
     pool.attester_slashings.addValidatorChangeMessage(
       pool.prior_seen_attester_slashed_indices, msg, ATTESTER_SLASHINGS_BOUND)
   else:
@@ -174,11 +195,16 @@ func addMessage*(
       pool.prior_seen_attester_slashed_indices,
       upgrade_attester_slashing_to_gloas(msg), ATTESTER_SLASHINGS_BOUND)
 
-func addMessage*(pool: var ValidatorChangePool, msg: ProposerSlashing) =
+func addMessage*(
+    pool: var ValidatorChangePool, msg: ProposerSlashing | PqProposerSlashing) =
   pool.prior_seen_proposer_slashed_indices.incl(
     msg.signed_header_1.message.proposer_index)
-  pool.proposer_slashings.addValidatorChangeMessage(
-    pool.prior_seen_proposer_slashed_indices, msg, PROPOSER_SLASHINGS_BOUND)
+  when msg is PqProposerSlashing:
+    pool.pq_proposer_slashings.addValidatorChangeMessage(
+      pool.prior_seen_proposer_slashed_indices, msg, PROPOSER_SLASHINGS_BOUND)
+  else:
+    pool.proposer_slashings.addValidatorChangeMessage(
+      pool.prior_seen_proposer_slashed_indices, msg, PROPOSER_SLASHINGS_BOUND)
 
 func addMessage*(pool: var ValidatorChangePool, msg: SignedVoluntaryExit) =
   pool.prior_seen_voluntary_exit_indices.incl(
@@ -201,11 +227,13 @@ func addMessage*(
     addMessageAux(pool.bls_to_execution_changes_gossip)
 
 proc validateValidatorChangeMessage(
-    _: RuntimeConfig, state: ForkyBeaconState, msg: ProposerSlashing): bool =
+    _: RuntimeConfig, state: ForkyBeaconState,
+    msg: ProposerSlashing | PqProposerSlashing): bool =
   check_proposer_slashing(state, msg, {}).isOk
 proc validateValidatorChangeMessage(
     _: RuntimeConfig, state: ForkyBeaconState,
-    msg: electra.AttesterSlashing | gloas.AttesterSlashing): bool =
+    msg: electra.AttesterSlashing | gloas.AttesterSlashing |
+         pq.AttesterSlashing): bool =
   check_attester_slashing(state, msg, {}).isOk
 proc validateValidatorChangeMessage(
     cfg: RuntimeConfig, state: ForkyBeaconState,
@@ -287,4 +315,21 @@ proc getBeaconBlockValidatorChanges*(
         pool.bls_to_execution_changes_gossip, cfg, state, indices,
         res.bls_to_execution_changes, MAX_BLS_TO_EXECUTION_CHANGES)
 
+  res
+
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#constructing-the-beaconblockbody
+proc getPqBeaconBlockValidatorChanges*(
+    pool: var ValidatorChangePool, cfg: RuntimeConfig,
+    state: pq.BeaconState): PqBeaconBlockValidatorChanges =
+  ## The slashings for a block on `state`. Voluntary exits and credential
+  ## changes are requests of the execution layer in PQ and are not in a block.
+  var
+    res: PqBeaconBlockValidatorChanges
+    indices: HashSet[uint64]
+  getValidatorChangeMessagesForBlock(
+    pool.pq_attester_slashings, cfg, state, indices,
+    res.attester_slashings, MAX_ATTESTER_SLASHINGS_ELECTRA)
+  getValidatorChangeMessagesForBlock(
+    pool.pq_proposer_slashings, cfg, state, indices,
+    res.proposer_slashings, MAX_PROPOSER_SLASHINGS)
   res

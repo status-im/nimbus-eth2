@@ -3187,14 +3187,15 @@ proc broadcastVoluntaryExit*(
 
 proc broadcastAttesterSlashing*(
     node: Eth2Node,
-    slashing: electra.AttesterSlashing | gloas.AttesterSlashing):
+    slashing:
+      electra.AttesterSlashing | gloas.AttesterSlashing | pq.AttesterSlashing):
     Future[SendResult] {.async: (raises: [CancelledError], raw: true).} =
   let topic = getAttesterSlashingsTopic(
     node.forkDigestAtEpoch(node.getWallEpoch))
   node.broadcast(topic, slashing)
 
 proc broadcastProposerSlashing*(
-    node: Eth2Node, slashing: ProposerSlashing):
+    node: Eth2Node, slashing: ProposerSlashing | PqProposerSlashing):
     Future[SendResult] {.async: (raises: [CancelledError], raw: true).} =
   let topic = getProposerSlashingsTopic(
     node.forkDigestAtEpoch(node.getWallEpoch))

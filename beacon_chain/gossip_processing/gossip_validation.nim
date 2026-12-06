@@ -1546,12 +1546,19 @@ proc validateBlsToExecutionChange*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#attester_slashing
 proc validateAttesterSlashing*(
     pool: ValidatorChangePool,
-    attester_slashing: electra.AttesterSlashing | gloas.AttesterSlashing
+    attester_slashing:
+      electra.AttesterSlashing | gloas.AttesterSlashing | pq.AttesterSlashing
 ): Result[void, ValidationError] =
   # [IGNORE] At least one index in the intersection has not yet been seen
   if pool.isSeen(attester_slashing):
     return errIgnore(
       "AttesterSlashing: all attester slashing indices already seen")
+
+  # Not from spec: a slashing of the PQ fork is checked against a state of
+  # that fork only, and the other way around
+  if (attester_slashing is pq.AttesterSlashing) !=
+      (pool.dag.headState.kind == ConsensusFork.Pq):
+    return errIgnore("AttesterSlashing: head is of another fork")
 
   # [REJECT] The attestation data is slashable (double vote or surround vote)
   # [REJECT] All validator indices in the first indexed attestation are valid
@@ -1565,18 +1572,24 @@ proc validateAttesterSlashing*(
     return pool.checkedReject(attester_slashing_validity.error)
 
   # Send notification about new attester slashing via callback
-  if not(isNil(pool.onAttesterSlashingReceived)):
-    when typeof(attester_slashing) is gloas.AttesterSlashing:
-      pool.onAttesterSlashingReceived(attester_slashing)
-    else:
-      pool.onAttesterSlashingReceived(
-        upgrade_attester_slashing_to_gloas(attester_slashing))
+  when typeof(attester_slashing) is pq.AttesterSlashing:
+    # The event stream has no PQ attester slashings
+    discard
+  else:
+    if not(isNil(pool.onAttesterSlashingReceived)):
+      when typeof(attester_slashing) is gloas.AttesterSlashing:
+        pool.onAttesterSlashingReceived(attester_slashing)
+      else:
+        pool.onAttesterSlashingReceived(
+          upgrade_attester_slashing_to_gloas(attester_slashing))
 
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#proposer_slashing
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-proposer_slashing
 proc validateProposerSlashing*(
-    pool: ValidatorChangePool, proposer_slashing: ProposerSlashing):
+    pool: ValidatorChangePool,
+    proposer_slashing: ProposerSlashing | PqProposerSlashing):
     Result[void, ValidationError] =
   # Not from spec; the rest of NBC wouldn't have correctly processed it either.
   if proposer_slashing.signed_header_1.message.proposer_index > int.high.uint64:
@@ -1586,6 +1599,12 @@ proc validateProposerSlashing*(
   if pool.isSeen(proposer_slashing):
     return errIgnore(
       "ProposerSlashing: already seen proposer slashing for this proposer")
+
+  # Not from spec: a slashing of the PQ fork is checked against a state of
+  # that fork only, and the other way around
+  if (proposer_slashing is PqProposerSlashing) !=
+      (pool.dag.headState.kind == ConsensusFork.Pq):
+    return errIgnore("ProposerSlashing: head is of another fork")
 
   # [REJECT] The header slots match
   # [REJECT] The header proposer indices match
@@ -1599,8 +1618,12 @@ proc validateProposerSlashing*(
     return pool.checkedReject(proposer_slashing_validity.error)
 
   # Send notification about new proposer slashing via callback
-  if not(isNil(pool.onProposerSlashingReceived)):
-    pool.onProposerSlashingReceived(proposer_slashing)
+  when proposer_slashing is PqProposerSlashing:
+    # The event stream has no PQ proposer slashings
+    discard
+  else:
+    if not(isNil(pool.onProposerSlashingReceived)):
+      pool.onProposerSlashingReceived(proposer_slashing)
 
   ok()
 
@@ -1979,14 +2002,19 @@ proc validateLightClientOptimisticUpdate*(
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-execution_payload_bid
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-execution_payload_bid
 proc validateExecutionPayloadBid*(
     dag: ChainDAGRef,
     forkChoice: var ForkChoice,
     executionPayloadBidPool: ref ExecutionPayloadBidPool,
     seenProposerPreferences: var SeenProposerPreferences,
-    signed_execution_payload_bid: gloas.SignedExecutionPayloadBid,
+    signed_execution_payload_bid:
+      gloas.SignedExecutionPayloadBid | pq.SignedExecutionPayloadBid,
     wallTime: BeaconTime): Result[PayloadAvailability, ValidationError] =
+  ## A bid of the PQ fork differs in the key of its builder and in its
+  ## signature, which are of leanXMSS.
   template bid: untyped = signed_execution_payload_bid.message
+  const isPqBid = signed_execution_payload_bid is pq.SignedExecutionPayloadBid
 
   # [IGNORE] The bid's slot is the current slot or the next slot
   if dag.cfg.check_slot_exact(bid.slot, wallTime).isErr and
@@ -2039,9 +2067,8 @@ proc validateExecutionPayloadBid*(
       "bid is not compatible with the current head branch")
 
   withState(dag.headState):
-    # PQ bids are validated by `validatePqExecutionPayloadBid`
     when consensusFork >= ConsensusFork.Gloas and
-        consensusFork != ConsensusFork.Pq:
+        (consensusFork == ConsensusFork.Pq) == isPqBid:
       # [REJECT] The builder index is valid
       if bid.builder_index >= forkyState.data.builders.lenu64:
         return dag.checkedReject("ExecutionPayloadBid: builder index out of range")
@@ -2116,7 +2143,10 @@ proc validateExecutionPayloadBid*(
           dag.executionParent(parentBlck, bid.parent_block_hash).valueOr:
             return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
         parentPayload =
-          dag.db.getExecutionPayloadEnvelope(executionParent.root)
+          when isPqBid:
+            dag.db.getPqExecutionPayloadEnvelope(executionParent.root)
+          else:
+            dag.db.getExecutionPayloadEnvelope(executionParent.root)
       if parentPayload.isNone and
           executionParent.slot.epoch() >= dag.cfg.GLOAS_FORK_EPOCH:
         return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
@@ -2127,7 +2157,11 @@ proc validateExecutionPayloadBid*(
       if parentPayload.isSome and
           executionParent.root == bid.parent_block_root and
           parentPayload.get().message.execution_requests.builder_exits.anyIt(
-            it.pubkey == builder[].pubkey and
+            (when isPqBid:
+              # [Modified in PQ]
+              xmssPubkeyFromRequest(it.pubkey) == builder[].pubkey
+            else:
+              it.pubkey == builder[].pubkey) and
             it.source_address == builder[].execution_address):
         return errIgnore("ExecutionPayloadBid: builder may exit")
 
@@ -2161,6 +2195,9 @@ the block up to the current slot as determined by the fork choice.
           "ExecutionPayloadBid: invalid bid signature")
 
       ok payloadAvailability
+    elif consensusFork >= ConsensusFork.Gloas:
+      # Not from spec: the builders of the PQ fork have other keys
+      errIgnore("ExecutionPayloadBid: head is of another fork")
     else:
       dag.checkedReject(
         "ExecutionPayloadBid: only valid for Gloas fork or later")
@@ -2527,6 +2564,39 @@ proc validatePqAttestation*(
 
   ok((validator_index, committee))
 
+proc isAggregatorAtHead(
+    dag: ChainDAGRef, slot: Slot, index: CommitteeIndex,
+    aggregator_index: ValidatorIndex): Opt[bool] =
+  ## Whether the validator is one of the aggregators that the state of the
+  ## head gives the committee `index` of `slot`, or none when that state
+  ## cannot be had. The state holds the aggregators up to the epoch after its
+  ## own: for a later one, which takes a chain without blocks for an epoch, it
+  ## is advanced to the start of the epoch of `slot`.
+  let atHead = withState(dag.headState):
+    when consensusFork == ConsensusFork.Pq:
+      if get_current_epoch(forkyState.data) + MIN_SEED_LOOKAHEAD >= slot.epoch:
+        Opt.some is_aggregator(
+          forkyState.data, slot, index, aggregator_index)
+      else:
+        Opt.none(bool)
+    else:
+      Opt.some false
+  if atHead.isSome:
+    return atHead
+
+  var cache: StateCache
+  # Slots without blocks cannot satisfy the checks of finality
+  if not updateState(
+      dag, dag.epochRefState,
+      BlockSlotId.init(dag.head.bid, slot.epoch.start_slot), false, cache,
+      dag.updateFlags - {strictVerification}):
+    return Opt.none(bool)
+  withState(dag.epochRefState):
+    when consensusFork == ConsensusFork.Pq:
+      Opt.some is_aggregator(forkyState.data, slot, index, aggregator_index)
+    else:
+      Opt.some false
+
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-beacon_aggregate_and_proof
 proc validatePqAggregate*(
     pool: ref AttestationPool, envelopeQuarantine: ref EnvelopeQuarantine,
@@ -2592,11 +2662,10 @@ proc validatePqAggregate*(
     return pool.checkedReject("AggregateAndProof: no participants")
 
   # [REJECT] The validator is one of the committee's aggregators
-  let isAggregator = withState(pool.dag.headState):
-    when consensusFork == ConsensusFork.Pq:
-      is_aggregator(forkyState.data, slot, index, aggregator_index)
-    else:
-      false
+  let isAggregator = pool.dag.isAggregatorAtHead(
+      slot, index, aggregator_index).valueOr:
+    attempt.committee = PqCommitteeNote.MissingState
+    return errIgnore("AggregateAndProof: no state for the aggregators")
   if not isAggregator:
     return pool.checkedReject(
       "AggregateAndProof: validator is not selected as aggregator")

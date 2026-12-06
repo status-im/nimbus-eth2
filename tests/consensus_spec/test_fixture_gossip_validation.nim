@@ -42,12 +42,16 @@ from ../../beacon_chain/consensus_object_pools/inclusion_list_pool import
   InclusionListPool, addInclusionList, init
 from ../../beacon_chain/consensus_object_pools/payload_attestation_pool import
   PayloadAttestationPool, addPayloadAttestation, init
+from ../../beacon_chain/consensus_object_pools/pq_attestation_pool import
+  PqAttestationPool, addAggregate, init, isAggregateSeen
 from ../../beacon_chain/consensus_object_pools/sync_committee_msg_pool import
   SyncCommitteeMsgPool, init, addSyncCommitteeMessage, addContribution
 from ../../beacon_chain/consensus_object_pools/validator_change_pool import
-  ValidatorChangePool, init, addMessage
+  ValidatorChangePool, init, addMessage, getPqBeaconBlockValidatorChanges
 from ../../beacon_chain/fork_choice/fork_choice import on_execution_payload
 from ../../beacon_chain/spec/signatures_batch import BatchVerifier, init
+from ../../beacon_chain/spec/validator import setXMaxCommitteeCountPerSlot
+from ../../beacon_chain/telemetry/pq_events import beginPqAggregateAttempt
 from ../testbcutil import addHeadBlock
 
 type
@@ -142,6 +146,10 @@ proc initDag(
     db = BeaconChainDB.new("", cfg, inMemory = true)
     state = loadForkedState(path/"state.ssz_snappy", consensusFork)
 
+  when consensusFork == ConsensusFork.Pq:
+    # The committee counts of PQ are those of the config of the process
+    setXMaxCommitteeCountPerSlot(cfg)
+
   let blck = loadBlock(path/meta.blocks[0].name & ".ssz_snappy", consensusFork)
   doAssert blck.message.state_root == state[].root,
     "Anchor block state root must match anchor state"
@@ -210,15 +218,22 @@ template gossipTest(
           dag.updateHead(headRef, quarantine[], @[])
     for blck in meta.blocks:
       if blck.payload.len > 0:
-        dag.db.putExecutionPayloadEnvelope(parseTest(
-          path/blck.payload & ".ssz_snappy", SSZ,
-          SignedExecutionPayloadEnvelope))
+        when consensusFork == ConsensusFork.Pq:
+          dag.db.putExecutionPayloadEnvelope(parseTest(
+            path/blck.payload & ".ssz_snappy", SSZ,
+            PqSignedExecutionPayloadEnvelope))
+        else:
+          dag.db.putExecutionPayloadEnvelope(parseTest(
+            path/blck.payload & ".ssz_snappy", SSZ,
+            SignedExecutionPayloadEnvelope))
     when MsgType is SingleAttestation | electra.SignedAggregateAndProof |
-        gloas.SignedAggregateAndProof:
+        gloas.SignedAggregateAndProof | PqSingleAttestation |
+        pq.SignedAggregateAndProof:
       let attPool {.inject.} = newClone(AttestationPool.init(dag, quarantine))
     setup
     meta.finalizedEpoch.isErrOr:
-      when MsgType is gloas.SignedExecutionPayloadBid:
+      when MsgType is gloas.SignedExecutionPayloadBid |
+          pq.SignedExecutionPayloadBid:
         withState(dag.headState):
           when consensusFork >= ConsensusFork.Gloas:
             forkyState.data.finalized_checkpoint.epoch = value
@@ -226,7 +241,18 @@ template gossipTest(
         dag.finalizedHead.slot = value.start_slot
 
     for msg in meta.messages:
-      when MsgType is gloas.SignedExecutionPayloadBid:
+      when MsgType is pq.SignedExecutionPayloadBid:
+        if msg.name.startsWith("proposer_preferences_"):
+          check dag.validatePqProposerPreferences(seenPrefs, parseTest(
+            path/msg.name & ".ssz_snappy", SSZ, PqSignedProposerPreferences),
+            msg.time).isOk
+          continue
+        if msg.name.startsWith("execution_payload_envelope_"):
+          dag.db.putExecutionPayloadEnvelope(parseTest(
+            path/msg.name & ".ssz_snappy", SSZ,
+            PqSignedExecutionPayloadEnvelope))
+          continue
+      elif MsgType is gloas.SignedExecutionPayloadBid:
         if msg.name.startsWith("proposer_preferences_"):
           check dag.validateProposerPreferences(seenPrefs, parseTest(
             path/msg.name & ".ssz_snappy", SSZ, SignedProposerPreferences),
@@ -250,7 +276,7 @@ template gossipTest(
         let subcommitteeIdx {.inject.} =
           SyncSubcommitteeIndex.init(msg.subnetId).expect("valid subnet id")
         dag.addBlockRef(message.beacon_block_root, message.slot)
-      elif MsgType is SingleAttestation:
+      elif MsgType is SingleAttestation | PqSingleAttestation:
         let subnetId {.inject.} = SubnetId(msg.subnetId)
       elif MsgType is fulu.DataColumnSidecar | gloas.DataColumnSidecar:
         let
@@ -289,10 +315,19 @@ proc runGossipVoluntaryExit(
 proc runGossipProposerSlashing(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
+  when consensusFork == ConsensusFork.Pq:
+    type ProposerSlashing = PqProposerSlashing
   gossipTest(
       suiteName, path, consensusFork, ProposerSlashing,
       pool[].validateProposerSlashing(message)):
     pool[].addMessage(message)
+    when consensusFork == ConsensusFork.Pq:
+      # A block on the head takes the slashing from the pool, once
+      check:
+        pool[].getPqBeaconBlockValidatorChanges(
+          dag.cfg, dag.headState.pqData.data).proposer_slashings == @[message]
+        pool[].getPqBeaconBlockValidatorChanges(
+          dag.cfg, dag.headState.pqData.data).proposer_slashings.len == 0
 
 proc runGossipBlsToExecutionChange(
     suiteName: static string, path: string,
@@ -306,7 +341,9 @@ proc runGossipBlsToExecutionChange(
 proc runGossipAttesterSlashing(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  when consensusFork >= ConsensusFork.Gloas:
+  when consensusFork == ConsensusFork.Pq:
+    type AttesterSlashing = pq.AttesterSlashing
+  elif consensusFork >= ConsensusFork.Gloas:
     type AttesterSlashing = gloas.AttesterSlashing
   else:
     type AttesterSlashing = electra.AttesterSlashing
@@ -314,6 +351,13 @@ proc runGossipAttesterSlashing(
       suiteName, path, consensusFork, AttesterSlashing,
       pool[].validateAttesterSlashing(message)):
     pool[].addMessage(message)
+    when consensusFork == ConsensusFork.Pq:
+      # A block on the head takes the slashing from the pool, once
+      check:
+        pool[].getPqBeaconBlockValidatorChanges(
+          dag.cfg, dag.headState.pqData.data).attester_slashings == @[message]
+        pool[].getPqBeaconBlockValidatorChanges(
+          dag.cfg, dag.headState.pqData.data).attester_slashings.len == 0
 
 proc runGossipSyncCommitteeMessage(
     suiteName: static string, path: string,
@@ -342,50 +386,94 @@ proc runGossipSyncCommitteeContribution(
 proc runGossipPayloadAttestationMessage(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  gossipTest(
-      suiteName, path, consensusFork, PayloadAttestationMessage,
-      (let ptcPool = newClone(PayloadAttestationPool.init(dag))),
-      await dag.validatePayloadAttestationMessage(
-        quarantine, ptcPool, batchCrypto, message, wallTime)):
-    check ptcPool[].addPayloadAttestation(message, wallTime)
+  when consensusFork == ConsensusFork.Pq:
+    gossipTest(
+        suiteName, path, consensusFork, PqPayloadAttestationMessage,
+        (let ptcPool = newClone(PayloadAttestationPool.init(dag))),
+        dag.validatePqPayloadAttestationMessage(
+          quarantine, ptcPool, message, wallTime)):
+      # The pool records which messages were seen
+      check ptcPool[].addPayloadAttestation(
+        PayloadAttestationMessage(
+          validator_index: message.validator_index, data: message.data),
+        wallTime)
+  else:
+    gossipTest(
+        suiteName, path, consensusFork, PayloadAttestationMessage,
+        (let ptcPool = newClone(PayloadAttestationPool.init(dag))),
+        await dag.validatePayloadAttestationMessage(
+          quarantine, ptcPool, batchCrypto, message, wallTime)):
+      check ptcPool[].addPayloadAttestation(message, wallTime)
 
 proc runGossipExecutionPayloadEnvelope(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  gossipTest(
-      suiteName, path, consensusFork, SignedExecutionPayloadEnvelope,
-      dag.validateExecutionPayload(
-        quarantine, envQuarantine, message, wallTime)):
-    dag.db.putExecutionPayloadEnvelope(message)
+  when consensusFork == ConsensusFork.Pq:
+    gossipTest(
+        suiteName, path, consensusFork, PqSignedExecutionPayloadEnvelope,
+        dag.validateExecutionPayload(
+          quarantine, envQuarantine, message, wallTime)):
+      dag.db.putExecutionPayloadEnvelope(message)
+  else:
+    gossipTest(
+        suiteName, path, consensusFork, SignedExecutionPayloadEnvelope,
+        dag.validateExecutionPayload(
+          quarantine, envQuarantine, message, wallTime)):
+      dag.db.putExecutionPayloadEnvelope(message)
 
 proc runGossipBeaconAttestation(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  gossipTest(
-      suiteName, path, consensusFork, SingleAttestation,
-      await attPool.validateAttestation(
-        batchCrypto, envQuarantine, message, wallTime, subnetId,
-        checkSignature = true)):
-    let (attesterIndex, committeeLen, indexInCommittee, sig) = res.get()
-    attPool[].addAttestation(
-      message, [attesterIndex], committeeLen, indexInCommittee, sig, wallTime)
+  when consensusFork == ConsensusFork.Pq:
+    gossipTest(
+        suiteName, path, consensusFork, PqSingleAttestation,
+        attPool.validatePqAttestation(
+          envQuarantine, message, wallTime, subnetId, checkSignature = true)):
+      discard
+  else:
+    gossipTest(
+        suiteName, path, consensusFork, SingleAttestation,
+        await attPool.validateAttestation(
+          batchCrypto, envQuarantine, message, wallTime, subnetId,
+          checkSignature = true)):
+      let (attesterIndex, committeeLen, indexInCommittee, sig) = res.get()
+      attPool[].addAttestation(
+        message, [attesterIndex], committeeLen, indexInCommittee, sig,
+        wallTime)
 
 proc runGossipBeaconAggregateAndProof(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  when consensusFork >= ConsensusFork.Gloas:
-    type SignedAggregateAndProof = gloas.SignedAggregateAndProof
+  when consensusFork == ConsensusFork.Pq:
+    gossipTest(
+        suiteName, path, consensusFork, pq.SignedAggregateAndProof,
+        (let pqPool = newClone(PqAttestationPool.init(dag))), (
+          # As the node does it: an aggregate whose attesters are all in one
+          # already seen is ignored before anything else is looked at
+          var attempt = beginPqAggregateAttempt(false)
+          if pqPool[].isAggregateSeen(message.message.aggregate):
+            typeof(attPool.validatePqAggregate(
+              envQuarantine, message, wallTime, attempt)).err(
+                (ValidationResult.Ignore, cstring"already seen"))
+          else:
+            attPool.validatePqAggregate(
+              envQuarantine, message, wallTime, attempt))):
+      pqPool[].addAggregate(
+        message.message.aggregate, message.message.proof.asSeq)
   else:
-    type SignedAggregateAndProof = electra.SignedAggregateAndProof
-  gossipTest(
-      suiteName, path, consensusFork, SignedAggregateAndProof,
-      await attPool.validateAggregate(
-        batchCrypto, envQuarantine, message, wallTime)):
-    template aggregate: untyped = message.message.aggregate
-    let (attestingIndices, sig) = res.get()
-    attPool[].addAttestation(
-      aggregate, attestingIndices, aggregate.aggregation_bits.len, -1, sig,
-      wallTime)
+    when consensusFork >= ConsensusFork.Gloas:
+      type SignedAggregateAndProof = gloas.SignedAggregateAndProof
+    else:
+      type SignedAggregateAndProof = electra.SignedAggregateAndProof
+    gossipTest(
+        suiteName, path, consensusFork, SignedAggregateAndProof,
+        await attPool.validateAggregate(
+          batchCrypto, envQuarantine, message, wallTime)):
+      template aggregate: untyped = message.message.aggregate
+      let (attestingIndices, sig) = res.get()
+      attPool[].addAttestation(
+        aggregate, attestingIndices, aggregate.aggregation_bits.len, -1, sig,
+        wallTime)
 
 proc runGossipDataColumnSidecar(
     suiteName: static string, path: string,
@@ -428,13 +516,22 @@ proc runGossipBeaconBlock(
 proc runGossipProposerPreferences(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  gossipTest(
-      suiteName, path, consensusFork, SignedProposerPreferences,
-      ( dag.updateHead(headRef, quarantine[], []);
-        var seenPrefs: SeenProposerPreferences),
-      dag.validateProposerPreferences(seenPrefs, message, wallTime)):
-    check dag.validateProposerPreferences(
-      seenPrefs, message, wallTime).error[0] == ValidationResult.Ignore
+  when consensusFork == ConsensusFork.Pq:
+    gossipTest(
+        suiteName, path, consensusFork, PqSignedProposerPreferences,
+        ( dag.updateHead(headRef, quarantine[], []);
+          var seenPrefs: SeenProposerPreferences),
+        dag.validatePqProposerPreferences(seenPrefs, message, wallTime)):
+      check dag.validatePqProposerPreferences(
+        seenPrefs, message, wallTime).error[0] == ValidationResult.Ignore
+  else:
+    gossipTest(
+        suiteName, path, consensusFork, SignedProposerPreferences,
+        ( dag.updateHead(headRef, quarantine[], []);
+          var seenPrefs: SeenProposerPreferences),
+        dag.validateProposerPreferences(seenPrefs, message, wallTime)):
+      check dag.validateProposerPreferences(
+        seenPrefs, message, wallTime).error[0] == ValidationResult.Ignore
 
 template bidAttestationPool(
     dag: ChainDAGRef, meta: GossipTestMeta, path: string, headRef: BlockRef,
@@ -446,10 +543,16 @@ template bidAttestationPool(
     AttestationPool.init(dag, quarantine, meta.messages[0].time))
   for blck in meta.blocks:
     if blck.payload.len > 0:
-      check pool.forkChoice.on_execution_payload(
-        dag.cfg, dag.timeParams, parseTest(
-          path/blck.payload & ".ssz_snappy", SSZ,
-          SignedExecutionPayloadEnvelope)).isOk
+      when consensusFork == ConsensusFork.Pq:
+        check pool.forkChoice.on_execution_payload(
+          dag.cfg, dag.timeParams, parseTest(
+            path/blck.payload & ".ssz_snappy", SSZ,
+            PqSignedExecutionPayloadEnvelope)).isOk
+      else:
+        check pool.forkChoice.on_execution_payload(
+          dag.cfg, dag.timeParams, parseTest(
+            path/blck.payload & ".ssz_snappy", SSZ,
+            SignedExecutionPayloadEnvelope)).isOk
     if blck.late:
       let signedBlock = loadBlock(
         path/blck.name & ".ssz_snappy", consensusFork)
@@ -460,9 +563,10 @@ proc runGossipExecutionPayloadBid(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
   debugHezeComment "Heze `SignedExecutionPayloadBid` adds `inclusion_list_bits`"
-  when consensusFork == ConsensusFork.Gloas:
+  when consensusFork in [ConsensusFork.Gloas, ConsensusFork.Pq]:
     gossipTest(
-        suiteName, path, consensusFork, gloas.SignedExecutionPayloadBid, (
+        suiteName, path, consensusFork,
+        consensusFork.SignedExecutionPayloadBid, (
           let
             attPool = dag.bidAttestationPool(meta, path, headRef, quarantine)
             bidPool = newClone(ExecutionPayloadBidPool.init(dag))
