@@ -186,6 +186,29 @@ proc advance_slot(
 
   ok()
 
+# https://github.com/ethereum/consensus-specs/pull/5962
+func compute_pending_deposits*(
+    pre: gloas.BeaconState, validators: openArray[PqValidator]):
+    seq[PendingDeposit] =
+  ## The pending deposits after the fork.
+  ## A deposit for an existing validator names that validator's XMSS key.
+  ## A deposit whose key starts with 16 zero bytes names no BLS key.
+  ## Such a deposit is dropped.
+  var validatorIndices: Table[ValidatorPubKey, int]
+  for i, validator in pre.validators:
+    validatorIndices[validator.pubkey] = i
+  for deposit in pre.pending_deposits:
+    # A compressed BLS key never starts with 16 zero bytes.
+    # No signature verifies for such a key, so Gloas would drop the deposit.
+    # Kept, it would read as a deposit for the XMSS key in its last 32 bytes.
+    # That deposit would create a validator that is not exited.
+    if not is_legacy_pubkey(deposit.pubkey):
+      continue
+    var renamed = deposit
+    validatorIndices.withValue(deposit.pubkey, index):
+      renamed.pubkey = toDepositPubkey(validators[index[]].pubkey)
+    result.add renamed
+
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/fork.md#upgrading-the-state
 func upgrade_to_pq*(
     cfg: RuntimeConfig, pre: gloas.BeaconState, cache: var StateCache):
@@ -224,15 +247,7 @@ func upgrade_to_pq*(
       deposit_epoch: builder.deposit_epoch,
       withdrawable_epoch: min(builder.withdrawable_epoch, epoch))
 
-  var validatorIndices: Table[ValidatorPubKey, int]
-  for i, validator in pre.validators:
-    validatorIndices[validator.pubkey] = i
-  var pending_deposits: seq[PendingDeposit]
-  for deposit in pre.pending_deposits:
-    var renamed = deposit
-    validatorIndices.withValue(deposit.pubkey, index):
-      renamed.pubkey = toDepositPubkey(validators[index[]].pubkey)
-    pending_deposits.add renamed
+  let pending_deposits = compute_pending_deposits(pre, validators)
 
   # No builder registered: settle unsettled payments that reached the quorum
   let quorum = get_builder_payment_quorum_threshold(pre, cache)
