@@ -220,7 +220,7 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
       toHashSet(expectedDirs)
 
 withAll(ConsensusFork):
-  # The PQ feature fork has no EF test vectors
+  # The tests of the PQ feature fork are run by `pq/all_pq_fixtures`
   when consensusFork != ConsensusFork.Pq and
       not consensusFork.hasStaleFixtures:
     epochProcessingSuite(consensusFork)
