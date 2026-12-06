@@ -430,7 +430,9 @@ p2pProtocol BeaconSync(version = 1,
         indices.add(i)
         blockHashes.add(value())
 
-    var found = 0
+    var
+      found = 0
+      skipCount = 0
 
     block fn:
       if indices.len() == 0:
@@ -442,16 +444,18 @@ p2pProtocol BeaconSync(version = 1,
         break fn
 
       for i in startIndex..endIndex:
-        if indices.len() <= found:
+        let k = found + skipCount
+        if indices.len() <= k:
           break
-        if indices[found] != i:
+        if indices[k] != i:
           continue
 
-        if payloads.len() <= found:
+        if payloads.len() <= k:
           break
-        if payloads[found].isNone():
+        if payloads[k].isNone():
+          inc skipCount
           continue
-        if payloads[found].get().block_hash != blockHashes[found]:
+        if payloads[k].get().block_hash != blockHashes[k]:
           continue
 
         let blindedEnvelope = dag.db.getExecutionPayloadEnvelope(
@@ -464,7 +468,7 @@ p2pProtocol BeaconSync(version = 1,
 
         await response.writeSSZ(
           blindedEnvelope.toTrustedSignedExecutionPayloadEnvelope(
-            payloads[found].get()),
+            payloads[k].get()),
           peer.network.forkDigestAtEpoch(blocks[i].slot.epoch).data)
 
         inc found
