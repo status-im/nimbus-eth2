@@ -672,10 +672,14 @@ template builder_index*(
 func toVRFProof*(p: VRFProofArray): VRFProof = p
 
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-compute_xmss_attestation_leaf_index
-func compute_xmss_attestation_leaf_index*(epoch: Epoch): uint64 =
+func compute_xmss_attestation_leaf_index*(epoch: Epoch): Opt[uint64] =
   ## Return the XMSS leaf at which an attestation is signed for target
   ## ``epoch``.
-  XMSS_RESERVED_LEAVES + distinctBase(epoch)
+  ## The specification computes it as a `uint64`, which fails on overflow:
+  ## an epoch from `2^64 - XMSS_RESERVED_LEAVES` has no leaf.
+  if distinctBase(epoch) > high(uint64) - XMSS_RESERVED_LEAVES:
+    return Opt.none(uint64)
+  Opt.some(XMSS_RESERVED_LEAVES + distinctBase(epoch))
 
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-compute_xmss_leaf_index
 func compute_xmss_leaf_index*(slot: Slot, leaf_offset: uint64): uint64 =

@@ -2681,9 +2681,13 @@ proc validatePqAggregate*(
     return pool.checkedReject("AggregateAndProof: invalid aggregator signature")
 
   # [REJECT] The aggregate stark is valid
+  let leaf_index = compute_xmss_attestation_leaf_index(
+      aggregate.data.target.epoch).valueOr:
+    return pool.checkedReject(
+      "AggregateAndProof: target epoch has no XMSS leaf")
   let statement = XMSSAggregateStatement(
     pubkeys: pubkeys,
-    leaf_index: compute_xmss_attestation_leaf_index(aggregate.data.target.epoch),
+    leaf_index: leaf_index,
     message: compute_attestation_signing_root(
       fork, pool.dag.genesis_validators_root, aggregate.data))
   if not verifyAggregates([statement], aggregate_and_proof.proof.asSeq):

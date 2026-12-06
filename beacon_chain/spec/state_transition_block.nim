@@ -2427,7 +2427,10 @@ proc process_stark*(
     return ok()
   var statements: seq[XMSSAggregateStatement]
   for attestation in body.attestations:
-    statements.add get_attestation_statements(state, attestation, cache)
+    let attestation_statements = get_attestation_statements(
+        state, attestation, cache).valueOr:
+      return err("process_stark: target epoch has no XMSS leaf")
+    statements.add attestation_statements
   if not verifyAggregates(statements, body.proof.asSeq):
     return err("process_stark: invalid attestation proof")
   ok()

@@ -1408,7 +1408,8 @@ proc preparePqLeavesAhead*(pool: ref ValidatorPool, slot: Slot) =
   ## background.
   let ahead = slot + PQ_PREPARE_AHEAD_EPOCHS * SLOTS_PER_EPOCH
   pool.preparePqLeavesAhead([
-    compute_xmss_attestation_leaf_index(ahead.epoch),
+    compute_xmss_attestation_leaf_index(ahead.epoch).expect(
+      "the epoch of a slot has a leaf"),
     compute_xmss_leaf_index(ahead, LEAF_OFFSET_BEACON_PROPOSER)])
 
 proc preparePqLeavesFrom*(pool: ref ValidatorPool, wallSlot: Slot) =
@@ -1417,7 +1418,8 @@ proc preparePqLeavesFrom*(pool: ref ValidatorPool, wallSlot: Slot) =
   ## those ahead; `preparePqLeavesAhead` keeps them ahead of the wall clock
   ## afterwards.
   pool[].preparePqLeaves([
-    compute_xmss_attestation_leaf_index(wallSlot.epoch),
+    compute_xmss_attestation_leaf_index(wallSlot.epoch).expect(
+      "the epoch of a slot has a leaf"),
     compute_xmss_leaf_index(wallSlot, LEAF_OFFSET_BEACON_PROPOSER),
     compute_xmss_leaf_index(
       wallSlot + 3 * SLOTS_PER_EPOCH, LEAF_OFFSET_EXECUTION_PAYLOAD_ENVELOPE)])
@@ -1474,9 +1476,12 @@ proc getPqBlockSignature*(
 proc getPqAttestationSignature*(
     v: AttachedValidator, fork: Fork, genesis_validators_root: Eth2Digest,
     data: AttestationData): Future[PqSignatureResult] {.
-    async: (raises: [CancelledError], raw: true).} =
-  v.xmssSign(
-    compute_xmss_attestation_leaf_index(data.target.epoch),
+    async: (raises: [CancelledError]).} =
+  let leaf_index = compute_xmss_attestation_leaf_index(
+      data.target.epoch).valueOr:
+    return err("Target epoch has no XMSS leaf")
+  await v.xmssSign(
+    leaf_index,
     compute_attestation_signing_root(fork, genesis_validators_root, data))
 
 proc getPqAggregateAndProofSignature*(

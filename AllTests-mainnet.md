@@ -920,6 +920,11 @@ AllTests-mainnet
 + VRF tree states are read by validator index                                                OK
 + VRF trees hashed in a batch are the same trees                                             OK
 ```
+## PQ attestation leaves
+```diff
++ Indexed attestation with a target epoch without a leaf is invalid                          OK
++ Target epochs from 2^64 - 2^15 have no leaf                                                OK
+```
 ## PQ attestation timing
 ```diff
 + Attestations to a block after the deadline are not held back                               OK
