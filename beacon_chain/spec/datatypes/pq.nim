@@ -71,9 +71,6 @@ const
   BUILDER_PREREGISTRATION_REQUEST_TYPE*: byte = 0x08
   VOLUNTARY_EXIT_REQUEST_TYPE*: byte = 0x09
 
-  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#configs
-  ATTESTATION_SUBNET_COUNT_PQ*: uint64 = 16
-
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-compute_attestation_subnet_prefix_bits
   ATTESTATION_SUBNET_PREFIX_BITS_PQ*: uint64 =
     4'u64 + ATTESTATION_SUBNET_EXTRA_BITS

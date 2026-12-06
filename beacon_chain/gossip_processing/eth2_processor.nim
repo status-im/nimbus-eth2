@@ -715,7 +715,8 @@ proc checkKnownValidatorSlashing(
     self: var Eth2Processor,
     msg:
       ProposerSlashing | phase0.AttesterSlashing |
-      electra.AttesterSlashing | gloas.AttesterSlashing) =
+      electra.AttesterSlashing | gloas.AttesterSlashing |
+      PqProposerSlashing | pq.AttesterSlashing) =
   for idx in getValidatorIndices(msg):
     let i = ValidatorIndex.init(idx).valueOr:
       continue
@@ -725,7 +726,8 @@ proc checkKnownValidatorSlashing(
 proc processAttesterSlashing*(
     self: var Eth2Processor, src: MsgSource,
     attesterSlashing:
-      electra.AttesterSlashing | gloas.AttesterSlashing): ValidationRes =
+      electra.AttesterSlashing | gloas.AttesterSlashing |
+      pq.AttesterSlashing): ValidationRes =
   logScope:
     attesterSlashing = shortLog(attesterSlashing)
 
@@ -751,7 +753,8 @@ proc processAttesterSlashing*(
 
 proc processProposerSlashing*(
     self: var Eth2Processor, src: MsgSource,
-    proposerSlashing: ProposerSlashing): Result[void, ValidationError] =
+    proposerSlashing: ProposerSlashing | PqProposerSlashing
+): Result[void, ValidationError] =
   logScope:
     proposerSlashing = shortLog(proposerSlashing)
 
@@ -937,7 +940,8 @@ proc processLightClientOptimisticUpdate*(
   v
 
 proc processExecutionPayloadBid*(
-    self: var Eth2Processor, signedBid: gloas.SignedExecutionPayloadBid
+    self: var Eth2Processor,
+    signedBid: gloas.SignedExecutionPayloadBid | pq.SignedExecutionPayloadBid
 ): ValidationRes =
   let wallTime = self.getCurrentBeaconTime()
 
@@ -958,8 +962,10 @@ proc processExecutionPayloadBid*(
     self.executionPayloadBidPool[].addBid(
       signedBid, payloadAvailability, wallTime)
 
-    if not isNil(self.dag.onExecutionPayloadBidAdded):
-      self.dag.onExecutionPayloadBidAdded(signedBid)
+    when signedBid is gloas.SignedExecutionPayloadBid:
+      # The event stream has no bids of the PQ fork
+      if not isNil(self.dag.onExecutionPayloadBidAdded):
+        self.dag.onExecutionPayloadBidAdded(signedBid)
 
     beacon_execution_payload_bids_received.inc()
 
