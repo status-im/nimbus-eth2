@@ -623,7 +623,8 @@ proc routeSignedVoluntaryExit*(
 
 proc routeAttesterSlashing*(
     router: ref MessageRouter,
-    slashing: electra.AttesterSlashing | gloas.AttesterSlashing):
+    slashing:
+      electra.AttesterSlashing | gloas.AttesterSlashing | pq.AttesterSlashing):
     Future[SendResult] {.async: (raises: [CancelledError]).} =
   block:
     let res =
@@ -644,7 +645,7 @@ proc routeAttesterSlashing*(
   ok()
 
 proc routeProposerSlashing*(
-    router: ref MessageRouter, slashing: ProposerSlashing):
+    router: ref MessageRouter, slashing: ProposerSlashing | PqProposerSlashing):
     Future[SendResult] {.async: (raises: [CancelledError]).} =
   block:
     let res =

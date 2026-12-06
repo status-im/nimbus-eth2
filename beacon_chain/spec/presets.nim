@@ -1190,6 +1190,7 @@ proc readRuntimeConfig*(
   checkCompatibility MESSAGE_DOMAIN_INVALID_SNAPPY
   checkCompatibility MESSAGE_DOMAIN_VALID_SNAPPY
   checkCompatibility ATTESTATION_SUBNET_COUNT
+  checkCompatibility ATTESTATION_SUBNET_COUNT_PQ
   checkCompatibility ATTESTATION_SUBNET_EXTRA_BITS
   checkCompatibility ATTESTATION_SUBNET_PREFIX_BITS
 
