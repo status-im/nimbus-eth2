@@ -2349,6 +2349,14 @@ proc apply_parent_execution_payload*(
       amount: parent_bid.value,
       builder_index: parent_bid.builder_index))
 
+  # [New in PQ:EIP8205]
+  # Preregistrations come before deposits, so that a deposit for the same key
+  # in the same payload has to match the binding.
+  # Otherwise, anyone who sees a preregistration request could void it.
+  for op in requests.validator_preregistrations:
+    process_validator_preregistration_request(state, op)
+  for op in requests.builder_preregistrations:
+    process_builder_preregistration_request(state, op)
   for op in requests.deposits:
     ? process_deposit_request(cfg, state, op, {})
   for op in requests.withdrawals:
@@ -2359,11 +2367,6 @@ proc apply_parent_execution_payload*(
     process_builder_deposit_request(cfg, state, op)
   for op in requests.builder_exits:
     process_builder_exit_request(cfg, state, op)
-  # [New in PQ:EIP8205]
-  for op in requests.validator_preregistrations:
-    process_validator_preregistration_request(state, op)
-  for op in requests.builder_preregistrations:
-    process_builder_preregistration_request(state, op)
   # [New in PQ]
   for op in requests.voluntary_exits:
     process_voluntary_exit_request(cfg, state, op, cache)
