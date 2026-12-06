@@ -1811,6 +1811,10 @@ func apply_pending_deposit(
     increase_balance(state, validator_index.get, deposit.amount)
     return
 
+  # Do not create validators with BLS withdrawal credentials
+  if deposit.withdrawal_credentials.data[0] == BLS_WITHDRAWAL_PREFIX:
+    return
+
   let index = state.validators.lenu64
   add_validator_to_registry(
     state, compute_deposit_pubkey(deposit.pubkey),
