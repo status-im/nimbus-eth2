@@ -286,11 +286,11 @@ proc updateValidatorCustody*(
   let uniqueIndices = toSeq(toHashSet(validatorIndices))
 
   logScope:
-    attached_validators = uniqueIndices.len
+    validators = uniqueIndices.len
     current_state = vcus.state
     current_slot = currentSlot
 
-  debug "Attached validators before applying validator custody"
+  debug "Validators before applying validator custody"
 
   vcus.validatorsCount = uniqueIndices.len
 
@@ -380,7 +380,7 @@ proc debugCustodyJsonDump*(vcus: ValidatorCustodyRef, slot: Slot): string =
   "\"state\":\"" & shortLog(vcus.getCurrentState()) & "\"," &
   "\"custody_groups_count\":" & $vcus.curGroupsCount & "," &
   "\"custody_columns\":" & $vcus.getMap() & "," &
-  "\"attached_validators\":" & $vcus.validatorsCount & "," &
+  "\"validators\":" & $vcus.validatorsCount & "," &
   "\"validators_requirement\":\"" & $vcus.validatorsRequirement & "\"," &
   "\"supernode_config\":" & $vcus.config.peerdasSupernode & "," &
   "\"light_supernode_config\":" & $vcus.config.lightSupernode & "," &

@@ -212,7 +212,7 @@ type
     kDataColumnPruneSlot
       ## Data columns before this slot have been pruned
     kValidatorsCustodyRequirement
-      ## Highest custody requirement of the attached validators
+      ## Highest validator custody requirement
 
   BeaconBlockSummary* = object
     ## Cache of beacon block summaries - during startup when we construct the
