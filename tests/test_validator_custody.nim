@@ -151,12 +151,12 @@ suite "Validator custody":
       custody.groups == cfg.CUSTODY_REQUIREMENT
       custody.getValidatorsRequirement() == Opt.some(20'u64)
 
-  test "Custody follows the head state of attached validators":
+  test "Custody follows the head state of its validators":
     let
       custody = newCustody()
       slot = dag.head.slot
       unknown = indices(numDeposits.int .. numDeposits.int + 19)
-      attached = indices(0 .. 24)
+      validators = indices(0 .. 24)
     check:
       custody.getCurrentState() == ValidatorCustodyState.Init
       custody.groups == 20
@@ -172,9 +172,9 @@ suite "Validator custody":
     check custody.groups == 20
 
     # Known to both the node and a validator client
-    custody.updateValidatorCustody(slot, attached & unknown & attached[0 .. 9])
+    custody.updateValidatorCustody(slot, validators & unknown & validators[0 .. 9])
     check:
-      headRequirement(attached) == 25
+      headRequirement(validators) == 25
       custody.groups == 25
       custody.getMap().len == 25
       dag.eaSlot == slot
@@ -248,7 +248,7 @@ suite "Validator custody":
       # Validators added by blocks have no effective balance until processed
       dag.headState.validators.len.uint64 > custody.groups
 
-  test "Supernode custody ignores attached validators":
+  test "Supernode custody ignores validators":
     let
       slot = dag.head.slot
       supernode = newCustody(BeaconNodeConf(peerdasSupernode: true))

@@ -1250,10 +1250,10 @@ AllTests-mainnet
 ```diff
 + Custody does not decrease                                                                  OK
 + Custody follows deposits as they are processed                                             OK
-+ Custody follows the head state of attached validators                                      OK
++ Custody follows the head state of its validators                                           OK
 + Custody is restored after a restart                                                        OK
 + Custody of a node that is not in sync                                                      OK
-+ Supernode custody ignores attached validators                                              OK
++ Supernode custody ignores validators                                                       OK
 ```
 ## Validator pool
 ```diff

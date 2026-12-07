@@ -210,7 +210,7 @@ type
     kHeadBlocks
       ## List of pointers to all head blocks in the fork choice. v26.7.0+
     kValidatorsCustodyRequirement
-      ## Highest custody requirement of the attached validators
+      ## Highest validator custody requirement
 
   BeaconBlockSummary* = object
     ## Cache of beacon block summaries - during startup when we construct the
