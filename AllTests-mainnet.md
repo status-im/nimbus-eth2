@@ -1248,20 +1248,12 @@ AllTests-mainnet
 ```
 ## Validator custody
 ```diff
-+ Custody follows finality                                                                   OK
-+ Custody follows the finalized state of attached validators                                 OK
++ Custody does not decrease                                                                  OK
++ Custody follows deposits as they are processed                                             OK
++ Custody follows the head state of attached validators                                      OK
++ Custody is restored after a restart                                                        OK
 + Custody of a node that is not in sync                                                      OK
-+ Requirement before finality uses the genesis state                                         OK
-+ Requirement uses the finalized state                                                       OK
 + Supernode custody ignores attached validators                                              OK
-```
-## Validator custody - Electra and Fulu
-```diff
-+ Recorded requirements follow the attached validators                                       OK
-+ Recorded requirements match the finalized state                                            OK
-+ Requirement is loaded when it was not recorded                                             OK
-+ Requirements are recorded while not in sync                                                OK
-+ Supernode does not record requirements                                                     OK
 ```
 ## Validator pool
 ```diff

@@ -650,7 +650,7 @@ proc verify_data_column_sidecar_kzg_proofs*[
   verifyKzgBatchBody(
     sidecars, sidecar.kzg_commitments.len, sidecar.kzg_commitments[blobIdx])
 
-# https://github.com/ethereum/consensus-specs/blob/029d4c8c8af013371d7504862517b7f99787ef19/specs/fulu/validator.md#validator-custody
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/fulu/validator.md#validator-custody
 func get_validators_custody_requirement*(
     cfg: RuntimeConfig, state: ForkyBeaconState,
     validator_indices: openArray[ValidatorIndex]): uint64 =

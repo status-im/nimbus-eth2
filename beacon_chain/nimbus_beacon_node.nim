@@ -1743,9 +1743,10 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
   # above, this will be done just before the next slot starts
   node.updateSyncCommitteeTopics(slot + 1)
 
-  # TODO (cheatfate): This does not include VC provided validators balances.
   node.validatorCustody.updateValidatorCustody(
-    slot, toSeq(node.attachedValidators[].indices))
+    slot,
+    toSeq(node.attachedValidators[].indices) &
+      toSeq(node.consensusManager[].actionTracker.knownValidators.keys))
 
   # Update nfd field for BPOs
   node.network.updateNextForkDigest(
