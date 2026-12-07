@@ -953,7 +953,8 @@ proc updatePeerStatus(overseer: SyncOverseerRef2, peer: Peer) =
         else:
           root
     missingFinalizedRoot =
-      if not(isNil(fentry)) and (DagEntryFlag.Pending in fentry.flags):
+      if not(isNil(fentry)) and (DagEntryFlag.Pending in fentry.flags) and
+        not(DagEntryFlag.Finalized in fentry.flags):
         # Missing parent situation
         Opt.some(fentry.blockId.root)
       else:
@@ -1328,15 +1329,18 @@ proc getMissingBlocksRequest(
     duplicates: HashSet[Eth2Digest]
     res: seq[Eth2Digest]
 
+  let dag = overseer.consensusManager.dag
+
   while len(res) < peerEntry.maxBlocksPerRequest:
     if len(peerEntry.pendingRoots) == 0:
       break
     let blockRoot = peerEntry.pendingRoots.pop()
     if blockRoot notin duplicates:
-      if overseer.sdag.downloadAvailable(blockRoot, DagEntity.Blocks):
-        overseer.sdag.useDownload(blockRoot, DagEntity.Blocks)
-        duplicates.incl(blockRoot)
-        res.add(blockRoot)
+      if dag.getBlockId(blockRoot).isNone():
+        if overseer.sdag.downloadAvailable(blockRoot, DagEntity.Blocks):
+          overseer.sdag.useDownload(blockRoot, DagEntity.Blocks)
+          duplicates.incl(blockRoot)
+          res.add(blockRoot)
 
   let delim = len(res)
 
@@ -1344,10 +1348,11 @@ proc getMissingBlocksRequest(
     if len(res) >= peerEntry.maxBlocksPerRequest:
       break
     if item notin duplicates:
-      if overseer.sdag.downloadAvailable(item, DagEntity.Blocks):
-        overseer.sdag.useDownload(item, DagEntity.Blocks)
-        duplicates.incl(item)
-        res.add(item)
+      if dag.getBlockId(item).isNone():
+        if overseer.sdag.downloadAvailable(item, DagEntity.Blocks):
+          overseer.sdag.useDownload(item, DagEntity.Blocks)
+          duplicates.incl(item)
+          res.add(item)
 
   if len(res) > 0:
     debug "Missing block roots request prepared",
