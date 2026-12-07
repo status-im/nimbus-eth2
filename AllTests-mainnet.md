@@ -864,13 +864,13 @@ AllTests-mainnet
 ```
 ## PQ REST encoding and decoding
 ```diff
-- Aggregate and proof                                                                        Fail
++ Aggregate and proof                                                                        OK
 + Block header with an XMSS signature                                                        OK
 + Envelope with and without blob data                                                        OK
 + PQ duties                                                                                  OK
 + PQ validator                                                                               OK
 + Payload attestations one after another                                                     OK
-- Produced block                                                                             Fail
++ Produced block                                                                             OK
 + Proposer preferences one after another                                                     OK
 + Signed block                                                                               OK
 + Single attestations                                                                        OK
