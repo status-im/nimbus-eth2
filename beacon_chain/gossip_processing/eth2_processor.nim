@@ -27,6 +27,7 @@ import
   ../nimbus_binary_common
 
 from std/strutils import contains
+from ../spec/network import is_future_slot
 
 export
   results, taskpools, block_clearance, blockchain_dag, attestation_pool,
@@ -184,6 +185,11 @@ type
 
     # Application-provided current time provider (to facilitate testing)
     getCurrentBeaconTime*: GetBeaconTimeFn
+
+    # Headers of the aggregates received over Waggle (EIP-8529) that passed
+    # their checks, by `hash_tree_root` of the `AggregateHeader`, until the
+    # proof of the aggregate is complete
+    pqWoofHeaders*: Table[Eth2Digest, pq.SignedAggregateHeader]
 
   ValidationRes* = Result[void, ValidationError]
 
@@ -1065,68 +1071,183 @@ proc processPqAttestation*(
   beacon_attestations_received.inc()
   ok()
 
+template processPqAggregateImpl(
+    self: ref Eth2Processor, src: MsgSource, pqAggregate: pq.Attestation,
+    pqAggregatorIndex: uint64, proofLen: int, proofSeq: untyped,
+    origin: PqAggregateOrigin, validate: untyped): ValidationRes =
+  ## The processing of a PQ aggregate, whether its proof came whole in a
+  ## `SignedAggregateAndProof` or in chunks over Waggle (EIP-8529).
+  ## ``validate`` sees ``wallTime`` and ``attempt``, and gives the attesters
+  ## and the committee.
+  block:
+    let wallTime {.inject.} = self.getCurrentBeaconTime()
+    template aggregate: untyped = pqAggregate
+    let aggregatorIndex = pqAggregatorIndex
+    logScope:
+      aggregate = shortLog(pqAggregate)
+      aggregator_index = aggregatorIndex
+
+    # [IGNORE] A valid aggregate with a superset of aggregation bits has not
+    # already been seen. The aggregators of a committee take turns, and most
+    # aggregates of the later ones are of this kind: they are dropped before
+    # their proof, which is costly to verify, is looked at.
+    var attempt {.inject.} = beginPqAggregateAttempt(src == MsgSource.gossip)
+    if self.pqAttestationPool[].isAggregateSeen(aggregate):
+      debug "Dropping aggregate", reason = "already seen its attesters"
+      beacon_aggregates_dropped.inc(1, [$ValidationResult.Ignore])
+      attempt.finish(
+        aggregate, proofLen, "ignored", "precheck", "already_covered",
+        "not_applicable")
+      ValidationRes.err((ValidationResult.Ignore,
+        cstring"AggregateAndProof: already seen aggregate for this data"))
+    else:
+      attempt.validationStarted()
+      let res = validate
+      if res.isErr:
+        let error = res.error
+        debug "Dropping aggregate", reason = $error
+        beacon_aggregates_dropped.inc(1, [$error[0]])
+        attempt.validationFinished()
+        if error[0] == ValidationResult.Reject:
+          attempt.finish(
+            aggregate, proofLen, "rejected", "validation", "invalid",
+            "not_applicable")
+        else:
+          attempt.finish(
+            aggregate, proofLen, "ignored", "validation",
+            (if attempt.committee == PqCommitteeNote.MissingState:
+               "missing_state"
+             elif "already" in $error[1]: "duplicate"
+             else: "other"),
+            "not_applicable")
+        ValidationRes.err(error)
+      else:
+        attempt.validationFinished()
+        trace "Aggregate validated"
+        let
+          v = res.get
+          aggregateOrigin = attempt.origin
+          inserted = self.pqAttestationPool[].addAggregate(
+            aggregate, proofSeq,
+            (if aggregateOrigin.gossipId.len > 0: aggregateOrigin
+             else: origin))
+        # The pool keeps the aggregate with the most attesters of its
+        # committee
+        attempt.finish(
+          aggregate, proofLen, "accepted", "validation", "none",
+          if inserted: "inserted" else: "not_inserted")
+        self.attestationPool[].addForkChoiceVotes(
+          aggregate.data.slot, v.attesting_indices,
+          aggregate.data.beacon_block_root,
+          CommitteeIndex(aggregate.data.index), wallTime)
+        beacon_aggregates_received.inc()
+        ValidationRes.ok()
+
 proc processPqSignedAggregateAndProof*(
     self: ref Eth2Processor, src: MsgSource,
     signedAggregateAndProof: pq.SignedAggregateAndProof,
     origin = PqAggregateOrigin()): ValidationRes =
   ## ``origin`` names the call of the prover behind an aggregate of this
   ## node, for the measurement events.
+  template message: untyped = signedAggregateAndProof.message
+  self.processPqAggregateImpl(
+    src, message.aggregate, message.aggregator_index, message.proof.len,
+    message.proof.asSeq, origin,
+    self.attestationPool.validatePqAggregate(
+      self.envelopeQuarantine, signedAggregateAndProof, wallTime, attempt))
+
+proc processPqWoofAggregate*(
+    self: ref Eth2Processor, src: MsgSource,
+    signedHeader: pq.SignedAggregateHeader, proof: seq[byte],
+    checkSignature: bool, origin = PqAggregateOrigin()): ValidationRes =
+  ## An aggregate of EIP-8529: its header, and its proof reassembled from the
+  ## chunks that `proof_chunks_root` commits to. The signature of a header
+  ## that `checkPqWoofHeader` accepted is not checked again.
+  template message: untyped = signedHeader.message
+  self.processPqAggregateImpl(
+    src, message.aggregate, message.aggregator_index, proof.len, proof,
+    origin,
+    self.attestationPool.validatePqWoofAggregate(
+      self.envelopeQuarantine, signedHeader, proof, wallTime, attempt,
+      checkSignature))
+
+# https://github.com/ethereum/EIPs/pull/12792 (EIP-8529), Validation: the
+# checks of an `AggregateID` that need consensus state, other than the topic
+proc checkPqWoofAggregateId*(
+    self: ref Eth2Processor, slot: Slot, aggregatorIndex: uint64
+): ValidationRes =
   let wallTime = self.getCurrentBeaconTime()
-  template aggregate: untyped = signedAggregateAndProof.message.aggregate
-  logScope:
-    aggregate = shortLog(aggregate)
-    aggregator_index = signedAggregateAndProof.message.aggregator_index
+  # [IGNORE] Not from a future slot, and the tracking window has not ended:
+  # it closes `MAXIMUM_GOSSIP_CLOCK_DISPARITY` after the end of slot
+  # `slot + MIN_ATTESTATION_INCLUSION_DELAY_PQ`
+  if self.dag.cfg.is_future_slot(slot, wallTime):
+    return errIgnore("AggregateID: slot in the future")
+  if (slot + MIN_ATTESTATION_INCLUSION_DELAY_PQ + 1).start_beacon_time(
+      self.dag.timeParams) + self.dag.cfg.gossipClockDisparityDuration <
+        wallTime:
+    return errIgnore("AggregateID: tracking window has ended")
+  if slot.epoch < self.dag.cfg.PQ_FORK_EPOCH:
+    return errIgnore("AggregateID: slot before the PQ fork")
 
-  # [IGNORE] A valid aggregate with a superset of aggregation bits has not
-  # already been seen. The aggregators of a committee take turns, and most
-  # aggregates of the later ones are of this kind: they are dropped before
-  # their proof, which is costly to verify, is looked at.
-  var attempt = beginPqAggregateAttempt(src == MsgSource.gossip)
-  template proofBytes: int = signedAggregateAndProof.message.proof.len
-  if self.pqAttestationPool[].isAggregateSeen(aggregate):
-    debug "Dropping aggregate", reason = "already seen its attesters"
-    beacon_aggregates_dropped.inc(1, [$ValidationResult.Ignore])
-    attempt.finish(
-      aggregate, proofBytes, "ignored", "precheck", "already_covered",
-      "not_applicable")
-    return errIgnore("AggregateAndProof: already seen aggregate for this data")
-
-  attempt.validationStarted()
-  let v = self.attestationPool.validatePqAggregate(
-      self.envelopeQuarantine, signedAggregateAndProof, wallTime,
-      attempt).valueOr:
-    debug "Dropping aggregate", reason = $error
-    beacon_aggregates_dropped.inc(1, [$error[0]])
-    attempt.validationFinished()
-    if error[0] == ValidationResult.Reject:
-      attempt.finish(
-        aggregate, proofBytes, "rejected", "validation", "invalid",
-        "not_applicable")
-    else:
-      attempt.finish(
-        aggregate, proofBytes, "ignored", "validation",
-        (if attempt.committee == PqCommitteeNote.MissingState: "missing_state"
-         elif "already" in $error[1]: "duplicate"
-         else: "other"),
-        "not_applicable")
-    return err(error)
-  attempt.validationFinished()
-
-  trace "Aggregate validated"
-  let
-    aggregateOrigin = attempt.origin
-    inserted = self.pqAttestationPool[].addAggregate(
-      aggregate, signedAggregateAndProof.message.proof.asSeq,
-      (if aggregateOrigin.gossipId.len > 0: aggregateOrigin else: origin))
-  # The pool keeps the aggregate with the most attesters of its committee
-  attempt.finish(
-    aggregate, proofBytes, "accepted", "validation", "none",
-    if inserted: "inserted" else: "not_inserted")
-  self.attestationPool[].addForkChoiceVotes(
-    aggregate.data.slot, v.attesting_indices, aggregate.data.beacon_block_root,
-    CommitteeIndex(aggregate.data.index), wallTime)
-  beacon_aggregates_received.inc()
+  # [REJECT] The aggregator is in the aggregation committee of one of the
+  # committees of the slot
+  let isAggregator = self.dag.isAggregatorOfSlot(slot, aggregatorIndex).valueOr:
+    return errIgnore("AggregateID: no state for the aggregators")
+  if not isAggregator:
+    return errReject("AggregateID: not an aggregator of the slot")
   ok()
+
+# https://github.com/ethereum/EIPs/pull/12792 (EIP-8529), Validation: the
+# checks of the `SignedAggregateHeader` that comes with the first chunk of an
+# aggregate. Returns its `proof_chunks_root`.
+proc checkPqWoofHeader*(
+    self: ref Eth2Processor, slot: Slot, aggregatorIndex: uint64,
+    headerRoot: Eth2Digest, data: openArray[byte]
+): Result[Eth2Digest, ValidationError] =
+  if data.lenu64 > MAX_SIGNED_AGGREGATE_HEADER_SIZE:
+    return errReject("AggregateHeader: too large")
+  let signedHeader =
+    try:
+      SSZ.decode(data, pq.SignedAggregateHeader)
+    except SerializationError:
+      return errReject("AggregateHeader: cannot decode")
+  template header: untyped = signedHeader.message
+
+  # [REJECT] The header is the one the `AggregateID` names
+  if hash_tree_root(header) != headerRoot:
+    return errReject("AggregateHeader: root does not match the AggregateID")
+  if header.aggregate.data.slot != slot or
+      header.aggregator_index != aggregatorIndex:
+    return errReject(
+      "AggregateHeader: slot or aggregator does not match the AggregateID")
+
+  ? self.attestationPool.validatePqAggregateHeader(
+    self.envelopeQuarantine, signedHeader, self.getCurrentBeaconTime())
+
+  self.pqWoofHeaders[headerRoot] = signedHeader
+  ok header.proof_chunks_root
+
+proc processPqWoofCompleted*(
+    self: ref Eth2Processor, headerRoot: Eth2Digest, proof: seq[byte]
+): ValidationRes =
+  ## Every chunk of an aggregate received over Waggle is held, and the proof
+  ## they make matches its `proof_chunks_root`
+  let signedHeader = self.pqWoofHeaders.getOrDefault(headerRoot)
+  if signedHeader.message.aggregate.aggregation_bits.len == 0:
+    return errIgnore("AggregateHeader: header no longer held")
+  # WOOF completes an aggregate once
+  self.pqWoofHeaders.del headerRoot
+  self.processPqWoofAggregate(
+    MsgSource.gossip, signedHeader, proof, checkSignature = false)
+
+proc prunePqWoofHeaders*(self: ref Eth2Processor, minSlot: Slot) =
+  ## Forget the headers of the aggregates of slots before ``minSlot``
+  var stale: seq[Eth2Digest]
+  for root, signedHeader in self.pqWoofHeaders:
+    if signedHeader.message.aggregate.data.slot < minSlot:
+      stale.add root
+  for root in stale:
+    self.pqWoofHeaders.del root
 
 proc processPqPayloadAttestationMessage*(
     self: ref Eth2Processor, message: PqPayloadAttestationMessage

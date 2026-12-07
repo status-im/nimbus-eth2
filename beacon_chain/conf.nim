@@ -746,6 +746,14 @@ type
         defaultValue: 2
         name: "pq-stark-log-inv-rate" .}: uint8
 
+      pqWoof* {.
+        hidden
+        desc: "Disseminate PQ aggregates in chunks over Waggle (WOOF, " &
+              "EIP-8529) in place of the beacon_aggregate_and_proof " &
+              "gossipsub topic; every node of a network has to agree"
+        defaultValue: true
+        name: "pq-woof" .}: bool
+
       historyMode* {.
         desc: "Retention strategy for historical data (prune/archive/column-archive)"
         defaultValue: HistoryMode.Prune

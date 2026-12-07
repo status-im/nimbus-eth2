@@ -55,6 +55,11 @@ const
   XMSS_BUILDER_BID_LEAVES*: uint64 = 1'u64 shl 30
   XMSS_LEAVES_PER_SLOT*: uint64 = 8
 
+  # https://github.com/ethereum/EIPs/pull/12792 (EIP-8529, WOOF): bound of a
+  # `SignedAggregateHeader`, the bound of a `SignedAggregateAndProof` less the
+  # proof and its offset, plus `proof_chunks_root`
+  MAX_SIGNED_AGGREGATE_HEADER_SIZE*: uint64 = 6683
+
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#xmss-leaf-offsets
   LEAF_OFFSET_BEACON_PROPOSER*: uint64 = 0
   LEAF_OFFSET_AGGREGATE_AND_PROOF*: uint64 = 1
@@ -170,6 +175,19 @@ type
 
   SignedAggregateAndProof* = object
     message*: AggregateAndProof
+    signature*: XMSSSignature
+
+  # https://github.com/ethereum/EIPs/pull/12792 (EIP-8529, WOOF): the
+  # `AggregateAndProof` with a commitment to the chunks of its proof in place
+  # of the proof, signed at the same leaf and under the same domain. The proof
+  # travels in chunks over Waggle.
+  AggregateHeader* = object
+    aggregator_index*: uint64
+    aggregate*: Attestation
+    proof_chunks_root*: Eth2Digest
+
+  SignedAggregateHeader* = object
+    message*: AggregateHeader
     signature*: XMSSSignature
 
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#payloadattestationmessage
@@ -621,8 +639,22 @@ func shortLog*(v: SignedAggregateAndProof): auto =
     signature: shortLog(v.signature)
   )
 
+func shortLog*(v: AggregateHeader): auto =
+  (
+    aggregator_index: v.aggregator_index,
+    aggregate: shortLog(v.aggregate),
+    proof_chunks_root: shortLog(v.proof_chunks_root),
+  )
+
+func shortLog*(v: SignedAggregateHeader): auto =
+  (
+    message: shortLog(v.message),
+    signature: shortLog(v.signature)
+  )
+
 chronicles.formatIt PqSingleAttestation: shortLog(it)
 chronicles.formatIt SignedAggregateAndProof: shortLog(it)
+chronicles.formatIt SignedAggregateHeader: shortLog(it)
 chronicles.formatIt PqPayloadAttestationMessage: shortLog(it)
 
 template asSigned*(

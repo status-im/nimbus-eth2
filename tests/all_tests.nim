@@ -52,6 +52,7 @@ import # Unit test
   ./test_pq_keystore,
   ./test_pq_ssz,
   ./test_pq_validator_client,
+  ./test_pq_woof,
   ./test_pq_xmss,
   ./test_quarantine_types,
   ./test_remote_keystore,

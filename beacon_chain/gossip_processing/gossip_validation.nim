@@ -2474,18 +2474,23 @@ proc isAggregatorAtHead(
     else:
       Opt.some false
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-beacon_aggregate_and_proof
-proc validatePqAggregate*(
-    pool: ref AttestationPool, envelopeQuarantine: ref EnvelopeQuarantine,
-    signedAggregateAndProof: pq.SignedAggregateAndProof, wallTime: BeaconTime,
-    attempt: var PqAggregateAttempt
-): Result[
-    tuple[attesting_indices: seq[ValidatorIndex],
-          committee_index: CommitteeIndex],
-    ValidationError] =
-  template aggregate_and_proof: untyped = signedAggregateAndProof.message
-  template aggregate: untyped = aggregate_and_proof.aggregate
+type
+  PqAggregateChecked = object
+    ## What the checks of an aggregate that need no signature or proof give
+    attesting_indices: seq[ValidatorIndex]
+    pubkeys: seq[XMSSPubkey]
+    committee_index: CommitteeIndex
+    aggregator_index: ValidatorIndex
+    fork: Fork
 
+proc checkPqAggregate(
+    pool: ref AttestationPool, envelopeQuarantine: ref EnvelopeQuarantine,
+    aggregate: pq.Attestation, aggregatorIndex: uint64, wallTime: BeaconTime,
+    attempt: var PqAggregateAttempt
+): Result[PqAggregateChecked, ValidationError] =
+  ## The checks of `beacon_aggregate_and_proof` in the PQ fork up to the
+  ## aggregator signature: those that a `SignedAggregateAndProof` and an
+  ## EIP-8529 `SignedAggregateHeader` share.
   if aggregate.data.index > 1:
     return pool.checkedReject("AggregateAndProof: data index must be 0 or 1")
   let index = get_committee_index_one(aggregate.committee_bits).valueOr:
@@ -2496,8 +2501,7 @@ proc validatePqAggregate*(
     return pool.checkedReject(error)
   ? pool.dag.cfg.check_propagation_slot_range(slot, wallTime)
 
-  let aggregator_index = ValidatorIndex.init(
-      aggregate_and_proof.aggregator_index).valueOr:
+  let aggregator_index = ValidatorIndex.init(aggregatorIndex).valueOr:
     return errReject("AggregateAndProof: aggregator index too high")
 
   # [IGNORE] This is the first valid aggregate for this epoch and aggregator
@@ -2526,16 +2530,16 @@ proc validatePqAggregate*(
     return pool.checkedReject(
       "AggregateAndProof: aggregation bits length does not match committee")
 
-  var
-    attesting_indices: seq[ValidatorIndex]
-    pubkeys: seq[XMSSPubkey]
+  var res = PqAggregateChecked(
+    committee_index: index, aggregator_index: aggregator_index,
+    fork: pool.dag.forkAtEpoch(aggregate.data.target.epoch))
   for i, vidx in committee:
     if aggregate.aggregation_bits[i]:
       let pubkey = pool.dag.pqValidatorKey(vidx).valueOr:
         return errIgnore("AggregateAndProof: cannot find attester pubkey")
-      attesting_indices.add vidx
-      pubkeys.add pubkey
-  if attesting_indices.len < 1:
+      res.attesting_indices.add vidx
+      res.pubkeys.add pubkey
+  if res.attesting_indices.len < 1:
     return pool.checkedReject("AggregateAndProof: no participants")
 
   # [REJECT] The validator is one of the committee's aggregators
@@ -2547,35 +2551,161 @@ proc validatePqAggregate*(
     return pool.checkedReject(
       "AggregateAndProof: validator is not selected as aggregator")
 
-  # [REJECT] The aggregator signature is valid
-  let
-    fork = pool.dag.forkAtEpoch(aggregate.data.target.epoch)
-    aggregatorKey = pool.dag.pqValidatorKey(aggregator_index).valueOr:
-      return errIgnore("AggregateAndProof: cannot find aggregator pubkey")
-  if not verify_aggregate_and_proof_signature(
-      fork, pool.dag.genesis_validators_root, aggregate_and_proof,
-      aggregatorKey, signedAggregateAndProof.signature):
-    return pool.checkedReject("AggregateAndProof: invalid aggregator signature")
+  ok res
 
+proc checkPqAggregateStark(
+    pool: ref AttestationPool, aggregate: pq.Attestation,
+    checked: PqAggregateChecked, proof: openArray[byte]
+): Result[void, ValidationError] =
   # [REJECT] The aggregate stark is valid
   let leaf_index = compute_xmss_attestation_leaf_index(
       aggregate.data.target.epoch).valueOr:
     return pool.checkedReject(
       "AggregateAndProof: target epoch has no XMSS leaf")
   let statement = XMSSAggregateStatement(
-    pubkeys: pubkeys,
+    pubkeys: checked.pubkeys,
     leaf_index: leaf_index,
     message: compute_attestation_signing_root(
-      fork, pool.dag.genesis_validators_root, aggregate.data))
-  if not verifyAggregates([statement], aggregate_and_proof.proof.asSeq):
+      checked.fork, pool.dag.genesis_validators_root, aggregate.data))
+  if not verifyAggregates([statement], proof):
     return pool.checkedReject("AggregateAndProof: invalid aggregate stark")
+  ok()
 
+func markPqAggregated(
+    pool: ref AttestationPool, aggregator_index: ValidatorIndex,
+    target_epoch: Epoch) =
   if not (pool.nextAttestationEpoch.lenu64 > aggregator_index.uint64):
     pool.nextAttestationEpoch.setLen(aggregator_index.int + 1)
-  pool.nextAttestationEpoch[aggregator_index].aggregate =
-    aggregate.data.target.epoch + 1
+  pool.nextAttestationEpoch[aggregator_index].aggregate = target_epoch + 1
 
-  ok((attesting_indices, index))
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-beacon_aggregate_and_proof
+proc validatePqAggregate*(
+    pool: ref AttestationPool, envelopeQuarantine: ref EnvelopeQuarantine,
+    signedAggregateAndProof: pq.SignedAggregateAndProof, wallTime: BeaconTime,
+    attempt: var PqAggregateAttempt
+): Result[
+    tuple[attesting_indices: seq[ValidatorIndex],
+          committee_index: CommitteeIndex],
+    ValidationError] =
+  template aggregate_and_proof: untyped = signedAggregateAndProof.message
+  template aggregate: untyped = aggregate_and_proof.aggregate
+
+  let checked = ? pool.checkPqAggregate(
+    envelopeQuarantine, aggregate, aggregate_and_proof.aggregator_index,
+    wallTime, attempt)
+
+  # [REJECT] The aggregator signature is valid
+  let aggregatorKey = pool.dag.pqValidatorKey(checked.aggregator_index).valueOr:
+    return errIgnore("AggregateAndProof: cannot find aggregator pubkey")
+  if not verify_aggregate_and_proof_signature(
+      checked.fork, pool.dag.genesis_validators_root, aggregate_and_proof,
+      aggregatorKey, signedAggregateAndProof.signature):
+    return pool.checkedReject("AggregateAndProof: invalid aggregator signature")
+
+  ? pool.checkPqAggregateStark(
+    aggregate, checked, aggregate_and_proof.proof.asSeq)
+
+  pool.markPqAggregated(checked.aggregator_index, aggregate.data.target.epoch)
+  ok((checked.attesting_indices, checked.committee_index))
+
+# https://github.com/ethereum/EIPs/pull/12792 (EIP-8529), Validation: the
+# checks of a `SignedAggregateHeader` that arrives with the first chunk of an
+# aggregate, before any of its proof is held
+proc validatePqAggregateHeader*(
+    pool: ref AttestationPool, envelopeQuarantine: ref EnvelopeQuarantine,
+    signedHeader: pq.SignedAggregateHeader, wallTime: BeaconTime
+): Result[void, ValidationError] =
+  template header: untyped = signedHeader.message
+  var attempt = beginPqAggregateAttempt(false)
+  let checked = ? pool.checkPqAggregate(
+    envelopeQuarantine, header.aggregate, header.aggregator_index, wallTime,
+    attempt)
+
+  # [REJECT] The aggregator signature is valid, with the `AggregateHeader` as
+  # the signed message
+  let aggregatorKey = pool.dag.pqValidatorKey(checked.aggregator_index).valueOr:
+    return errIgnore("AggregateHeader: cannot find aggregator pubkey")
+  if not verify_aggregate_header_signature(
+      checked.fork, pool.dag.genesis_validators_root, header, aggregatorKey,
+      signedHeader.signature):
+    return pool.checkedReject("AggregateHeader: invalid aggregator signature")
+  ok()
+
+# https://github.com/ethereum/EIPs/pull/12792 (EIP-8529), Aggregate state: the
+# checks of an aggregate whose proof was reassembled from its chunks, which
+# `proof_chunks_root` already matched. ``checkSignature`` is false for headers
+# that `validatePqAggregateHeader` accepted.
+proc validatePqWoofAggregate*(
+    pool: ref AttestationPool, envelopeQuarantine: ref EnvelopeQuarantine,
+    signedHeader: pq.SignedAggregateHeader, proof: openArray[byte],
+    wallTime: BeaconTime, attempt: var PqAggregateAttempt,
+    checkSignature: bool
+): Result[
+    tuple[attesting_indices: seq[ValidatorIndex],
+          committee_index: CommitteeIndex],
+    ValidationError] =
+  template header: untyped = signedHeader.message
+  template aggregate: untyped = header.aggregate
+
+  if proof.lenu64 > MAX_STARK_PROOF_SIZE:
+    return pool.checkedReject("AggregateHeader: proof too large")
+
+  let checked = ? pool.checkPqAggregate(
+    envelopeQuarantine, aggregate, header.aggregator_index, wallTime, attempt)
+
+  if checkSignature:
+    let aggregatorKey =
+      pool.dag.pqValidatorKey(checked.aggregator_index).valueOr:
+        return errIgnore("AggregateHeader: cannot find aggregator pubkey")
+    if not verify_aggregate_header_signature(
+        checked.fork, pool.dag.genesis_validators_root, header, aggregatorKey,
+        signedHeader.signature):
+      return pool.checkedReject("AggregateHeader: invalid aggregator signature")
+
+  ? pool.checkPqAggregateStark(aggregate, checked, proof)
+
+  pool.markPqAggregated(checked.aggregator_index, aggregate.data.target.epoch)
+  ok((checked.attesting_indices, checked.committee_index))
+
+# https://github.com/ethereum/EIPs/pull/12792 (EIP-8529), Validation: whether
+# ``aggregatorIndex`` is in the aggregation committee of one of the committees
+# of ``slot``, or none when the state that tells it cannot be had
+proc isAggregatorOfSlot*(
+    dag: ChainDAGRef, slot: Slot, aggregatorIndex: uint64): Opt[bool] =
+  template find(state: pq.BeaconState): Opt[bool] =
+    var found = Opt.none(bool)
+    for index in get_committee_indices(MAX_COMMITTEES_PER_SLOT_PQ):
+      let committee = get_aggregation_committee(state, slot, index).valueOr:
+        break
+      if found.isNone:
+        found = Opt.some false
+      if aggregatorIndex in committee:
+        found = Opt.some true
+        break
+    found
+
+  let atHead = withState(dag.headState):
+    when consensusFork == ConsensusFork.Pq:
+      if get_current_epoch(forkyState.data) + MIN_SEED_LOOKAHEAD >= slot.epoch:
+        find(forkyState.data)
+      else:
+        Opt.none(bool)
+    else:
+      Opt.some false
+  if atHead.isSome:
+    return atHead
+
+  var cache: StateCache
+  if not updateState(
+      dag, dag.epochRefState,
+      BlockSlotId.init(dag.head.bid, slot.epoch.start_slot), false, cache,
+      dag.updateFlags - {strictVerification}):
+    return Opt.none(bool)
+  withState(dag.epochRefState):
+    when consensusFork == ConsensusFork.Pq:
+      find(forkyState.data)
+    else:
+      Opt.some false
 
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-payload_attestation_message
 proc validatePqPayloadAttestationMessage*(

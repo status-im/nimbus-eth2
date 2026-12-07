@@ -990,6 +990,55 @@ proc routePqSignedAggregateAndProof*(
 
   ok()
 
+proc routePqWoofAggregate*(
+    router: ref MessageRouter, signedHeader: pq.SignedAggregateHeader,
+    proof: seq[byte], publication: PqAggregatePublication = nil):
+    Future[SendResult] {.async: (raises: [CancelledError]).} =
+  ## Validate a PQ aggregate of this node and disseminate it in chunks over
+  ## Waggle (EIP-8529); ``publication`` is told of the broadcast
+  template aggregate: untyped = signedHeader.message.aggregate
+  block:
+    let res = router[].processor.processPqWoofAggregate(
+      MsgSource.api, signedHeader, proof, checkSignature = true,
+      PqAggregateOrigin(operation:
+        if publication.isNil: "" else: publication.operation))
+    if not res.isGoodForSending:
+      warn "Aggregated attestation failed validation",
+        attestation = shortLog(aggregate),
+        aggregator_index = signedHeader.message.aggregator_index,
+        error = res.error()
+      return err(res.error()[1])
+
+  let
+    sendTime = router[].processor.getCurrentBeaconTime()
+    slot = aggregate.data.slot
+    delay = sendTime - slot.aggregate_deadline(
+      router[].dag.timeParams, ConsensusFork.Pq)
+    res = router[].network.broadcastPqWoofAggregate(signedHeader, proof)
+
+  if not publication.isNil:
+    publication.invoked = if pqTel(): telemetry().now() else: TelTime()
+    publication.accepted = res.isOk and res.get > 0
+    publication.recipients =
+      if res.isOk:
+        router[].network.woof.subscribers(getAggregateAndProofsTopic(
+          router[].network.forkDigestAtEpoch(slot.epoch))).len
+      else: 0
+
+  if res.isOk():
+    beacon_aggregates_sent.inc()
+    info "Aggregated attestation sent over Waggle",
+      attestation = shortLog(aggregate),
+      aggregator_index = signedHeader.message.aggregator_index,
+      proof_len = proof.len, chunk_messages = res.get, delay
+  else: # "no broadcast" is not a fatal error
+    notice "Aggregated attestation not sent",
+      attestation = shortLog(aggregate),
+      aggregator_index = signedHeader.message.aggregator_index,
+      error = res.error()
+
+  ok()
+
 proc routePqPayloadAttestationMessage*(
     router: ref MessageRouter, message: PqPayloadAttestationMessage
 ): Future[SendResult] {.async: (raises: [CancelledError]).} =

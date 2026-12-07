@@ -1318,11 +1318,18 @@ proc addPqMessageHandlers(
   node.network.subscribe(
     getProposerSlashingsTopic(forkDigest),
     getProposerSlashingTopicParams(node.dag.timeParams))
-  node.network.subscribe(
-    getAggregateAndProofsTopic(forkDigest),
-    getAggregateProofTopicParams(node.dag.timeParams, validatorsCount),
-    enableTopicMetrics = true)
-  observePqAggregateTopic(getAggregateAndProofsTopic(forkDigest))
+  if node.network.woofEnabled:
+    # https://github.com/ethereum/EIPs/pull/12792 (EIP-8529): a Waggle topic
+    # of the same name replaces the gossipsub one
+    node.network.subscribeWoof(getAggregateAndProofsTopic(forkDigest))
+  else:
+    node.network.subscribe(
+      getAggregateAndProofsTopic(forkDigest),
+      getAggregateProofTopicParams(node.dag.timeParams, validatorsCount),
+      enableTopicMetrics = true)
+    # pq.aggregate_traffic counts whole gossipsub copies; Waggle chunks are
+    # not aggregate copies
+    observePqAggregateTopic(getAggregateAndProofsTopic(forkDigest))
   for i in node.lastColumnCustodyIndices:
     node.network.subscribe(
       getDataColumnSidecarTopic(forkDigest, i), basicParams())
@@ -1370,8 +1377,11 @@ proc removePqMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
   node.network.unsubscribe(getExecutionPayloadBidTopic(forkDigest))
   node.network.unsubscribe(getProposerSlashingsTopic(forkDigest))
   node.network.unsubscribe(getAttesterSlashingsTopic(forkDigest))
-  node.network.unsubscribe(getAggregateAndProofsTopic(forkDigest))
-  retirePqAggregateTopic(getAggregateAndProofsTopic(forkDigest))
+  if node.network.woofEnabled:
+    node.network.unsubscribeWoof(getAggregateAndProofsTopic(forkDigest))
+  else:
+    node.network.unsubscribe(getAggregateAndProofsTopic(forkDigest))
+    retirePqAggregateTopic(getAggregateAndProofsTopic(forkDigest))
   for subnet_id in SubnetId:
     node.network.unsubscribe(getAttestationTopic(forkDigest, subnet_id))
   node.consensusManager[].actionTracker.subscribedSubnets.reset()
@@ -1653,6 +1663,20 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
       node.dag.finalizedHead.slot.epoch(), backfillSlot)
     node.processor.quarantine[].pruneAfterFinalization(
       node.dag.finalizedHead.slot.epoch())
+
+  if node.network.woofEnabled and slot.epoch >= node.dag.cfg.PQ_FORK_EPOCH:
+    # https://github.com/ethereum/EIPs/pull/12792 (EIP-8529): the tracking
+    # window of the aggregates of a slot ends with slot
+    # `slot + MIN_ATTESTATION_INCLUSION_DELAY_PQ`, so those of
+    # `slot - MIN_ATTESTATION_INCLUSION_DELAY_PQ` are tracked until this one
+    # ends
+    if slot > MIN_ATTESTATION_INCLUSION_DELAY_PQ:
+      let minSlot = slot - MIN_ATTESTATION_INCLUSION_DELAY_PQ
+      for epoch in [minSlot.epoch, slot.epoch]:
+        discard node.network.woof.prune(
+          getAggregateAndProofsTopic(node.network.forkDigestAtEpoch(epoch)),
+          minSlot.uint64)
+      node.processor.prunePqWoofHeaders(minSlot)
 
   # Delay part of pruning until latency critical duties are done.
   # The other part of pruning, `pruneBlocksDAG`, is done eagerly.
@@ -2121,14 +2145,16 @@ proc installPqMessageValidators(node: BeaconNode, digest: ForkDigest) =
               MsgSource.gossip, attestation, subnet_id,
               checkSignature = true, checkValidator = false)))
 
-  # beacon_aggregate_and_proof
-  node.network.addValidator(
-    getAggregateAndProofsTopic(digest), proc (
-      signedAggregateAndProof: pq.SignedAggregateAndProof,
-      src: PeerId): ValidationResult =
-      toValidationResult(
-        node.processor.processPqSignedAggregateAndProof(
-          MsgSource.gossip, signedAggregateAndProof)))
+  # beacon_aggregate_and_proof: over Waggle with WOOF (EIP-8529), see
+  # `installPqWoof`
+  if not node.network.woofEnabled:
+    node.network.addValidator(
+      getAggregateAndProofsTopic(digest), proc (
+        signedAggregateAndProof: pq.SignedAggregateAndProof,
+        src: PeerId): ValidationResult =
+        toValidationResult(
+          node.processor.processPqSignedAggregateAndProof(
+            MsgSource.gossip, signedAggregateAndProof)))
 
   # data_column_sidecar_{subnet_id}: unchanged from Gloas
   for it in 0'u64 ..< node.dag.cfg.NUMBER_OF_CUSTODY_GROUPS:
@@ -2168,10 +2194,69 @@ proc installPqMessageValidators(node: BeaconNode, digest: ForkDigest) =
       toValidationResult(
         node.processor[].processExecutionPayloadBid(signedBid)))
 
+# https://github.com/ethereum/EIPs/pull/12792 (EIP-8529)
+proc installPqWoof(node: BeaconNode) =
+  ## The consensus checks of the aggregates that WOOF disseminates over
+  ## Waggle, and their processing once their proof is complete
+  proc validateId(
+      topic: string, id: PqAggregateId): PqWoofVerdict {.gcsafe, raises: [].} =
+    let slot = Slot(id.slot)
+    # [IGNORE] The message arrived on the topic of the fork digest of the
+    # epoch of the slot
+    if topic != getAggregateAndProofsTopic(
+        node.network.forkDigestAtEpoch(slot.epoch)):
+      return PqWoofVerdict.Ignore
+    let res = node.processor.checkPqWoofAggregateId(slot, id.aggregatorIndex)
+    if res.isOk:
+      PqWoofVerdict.Accept
+    elif res.error[0] == ValidationResult.Reject:
+      debug "WOOF aggregate ID rejected", slot,
+        aggregator_index = id.aggregatorIndex, reason = $res.error[1]
+      PqWoofVerdict.Reject
+    else:
+      trace "WOOF aggregate ID ignored", slot,
+        aggregator_index = id.aggregatorIndex, reason = $res.error[1]
+      PqWoofVerdict.Ignore
+
+  proc validateHeader(
+      topic: string, id: PqAggregateId, signedHeader: seq[byte]
+  ): Result[Eth2Digest, string] {.gcsafe, raises: [].} =
+    let res = node.processor.checkPqWoofHeader(
+      Slot(id.slot), id.aggregatorIndex, id.headerRoot, signedHeader)
+    if res.isOk:
+      return ok res.get
+    if res.error[0] == ValidationResult.Reject:
+      err($res.error[1])
+    else:
+      err(PqWoofIgnorePrefix & $res.error[1])
+
+  proc onEvent(event: PqWoofEvent) {.gcsafe, raises: [].} =
+    case event.kind
+    of PqWoofEventKind.Completed:
+      let res = node.processor.processPqWoofCompleted(
+        event.id.headerRoot, event.proof)
+      if res.isErr and res.error[0] == ValidationResult.Reject:
+        # The aggregate is invalid; nobody is penalized for it, and it stops
+        # spreading
+        discard node.network.woof.invalidate(event.topic, event.id)
+    of PqWoofEventKind.Invalid:
+      debug "WOOF aggregate proof does not match its root",
+        slot = event.id.slot, aggregator_index = event.id.aggregatorIndex
+    of PqWoofEventKind.Rejected:
+      if event.penalize:
+        node.network.penalizeWoofPeer(event.peerId, event.reason)
+      else:
+        trace "WOOF message ignored", peer = event.peerId,
+          reason = event.reason
+
+  node.network.woof.init(validateId, validateHeader, onEvent)
+
 proc installMessageValidators(node: BeaconNode) =
   # These validators stay around the whole time, regardless of which specific
   # subnets are subscribed to during any given epoch.
   let forkDigests = node.dag.forkDigests
+  if node.network.woofEnabled:
+    node.installPqWoof()
 
   for fork in ConsensusFork:
     withConsensusFork(fork):

@@ -1537,6 +1537,18 @@ proc getPqAggregateAndProofSignature*(
     compute_aggregate_and_proof_signing_root(
       fork, genesis_validators_root, aggregate_and_proof))
 
+proc getPqAggregateHeaderSignature*(
+    v: AttachedValidator, fork: Fork, genesis_validators_root: Eth2Digest,
+    aggregate_header: pq.AggregateHeader): Future[PqSignatureResult] {.
+    async: (raises: [CancelledError], raw: true).} =
+  ## EIP-8529: the header takes the leaf of the `AggregateAndProof` of the
+  ## slot, so an aggregator signs one or the other, never both.
+  v.xmssSign(
+    compute_xmss_leaf_index(
+      aggregate_header.aggregate.data.slot, LEAF_OFFSET_AGGREGATE_AND_PROOF),
+    compute_aggregate_and_proof_signing_root(
+      fork, genesis_validators_root, aggregate_header))
+
 proc getPqPayloadAttestationSignature*(
     v: AttachedValidator, fork: Fork, genesis_validators_root: Eth2Digest,
     data: PayloadAttestationData): Future[PqSignatureResult] {.

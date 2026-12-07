@@ -29,8 +29,10 @@ import
   ../spec/[eth2_ssz_serialization, network, helpers, forks, peerdas_helpers, column_map],
   ../validators/keystore_management,
   ../telemetry/[pq_events, pq_traffic, cl_events],
-  ./[eth2_discovery, eth2_protocol_dsl, eth2_agents,
+  ./[eth2_discovery, eth2_protocol_dsl, eth2_agents, eth2_woof,
      libp2p_json_serialization, peer_pool, peer_scores]
+
+export eth2_woof
 
 from std/math import round
 from std/os import isAbsolute, `/`
@@ -78,6 +80,9 @@ type
   Eth2Node* = ref object of RootObj
     switch*: Switch
     pubsub*: GossipSub
+    woof*: PqWoof
+      ## PQ aggregates over Waggle (EIP-8529), in place of their gossipsub
+      ## topic; nil when disabled
     discovery*: Eth2DiscoveryProtocol
     discoveryEnabled*: bool
     wantedPeers*: int
@@ -2153,10 +2158,14 @@ proc start*(node: Eth2Node) {.async: (raises: [CancelledError]).} =
         await node.connQueue.addLast(pa.get())
   node.peerPingerHeartbeatFut = node.peerPingerHeartbeat()
   node.peerTrimmerHeartbeatFut = node.peerTrimmerHeartbeat()
+  if not node.woof.isNil:
+    await node.woof.start()
 
 proc stop*(node: Eth2Node) {.async: (raises: [CancelledError]).} =
   # Ignore errors in futures, since we're shutting down (but log them on the
   # TRACE level, if a timeout is reached).
+  if not node.woof.isNil:
+    await node.woof.stop()
   var waitedFutures =
     @[
         node.switch.stop(),
@@ -2812,6 +2821,13 @@ proc createEth2Node*(
     proc(topic: string): bool {.gcsafe, raises: [].} =
       topic in node.validTopics
 
+  when config is BeaconNodeConf:
+    if config.pqWoof:
+      try:
+        node.woof = newPqWoof(switch, config.maxPeers)
+      except LPError as exc:
+        return err("Cannot mount Waggle: " & exc.msg)
+
   ok node
 
 func announcedENR*(node: Eth2Node): enr.Record =
@@ -2991,6 +3007,27 @@ proc addAsyncValidator*[MsgType](
 
 proc unsubscribe*(node: Eth2Node, topic: string) =
   node.pubsub.unsubscribeAll(topic)
+
+func woofEnabled*(node: Eth2Node): bool =
+  ## Whether PQ aggregates go over Waggle (EIP-8529) instead of gossipsub
+  not node.woof.isNil
+
+proc penalizeWoofPeer*(node: Eth2Node, peerId: PeerId, reason: string) =
+  ## A peer sent a WOOF message that failed a REJECT check
+  debug "Penalizing peer for an invalid WOOF message", peer = peerId, reason
+  node.getPeer(peerId).updateScore(PeerScoreBadValues)
+
+proc subscribeWoof*(node: Eth2Node, topic: string) =
+  doAssert node.woofEnabled
+  node.woof.subscribe(topic).isOkOr:
+    warn "Cannot subscribe to the WOOF topic", topic, error
+    return
+  debug "Subscribed to the WOOF topic", topic
+
+proc unsubscribeWoof*(node: Eth2Node, topic: string) =
+  if node.woofEnabled:
+    asyncSpawn node.woof.unsubscribe(topic)
+
 
 func gossipEncode(msg: auto): seq[byte] =
   let uncompressed = SSZ.encode(msg)
@@ -3217,6 +3254,21 @@ proc broadcastAggregateAndProof*(
   let topic = getAggregateAndProofsTopic(
     node.forkDigestAtEpoch(node.getWallEpoch))
   node.broadcast(topic, proof, info)
+
+proc broadcastPqWoofAggregate*(
+    node: Eth2Node, signedHeader: pq.SignedAggregateHeader,
+    proof: seq[byte]): Result[int, string] =
+  ## Disseminate an aggregate of this node over Waggle, on the topic of the
+  ## fork digest of the epoch of its slot. Returns the chunk messages queued.
+  doAssert node.woofEnabled
+  let
+    slot = signedHeader.message.aggregate.data.slot
+    topic = getAggregateAndProofsTopic(node.forkDigestAtEpoch(slot.epoch))
+    id = PqAggregateId(
+      slot: slot.uint64,
+      aggregatorIndex: signedHeader.message.aggregator_index,
+      headerRoot: hash_tree_root(signedHeader.message))
+  node.woof.publish(topic, id, SSZ.encode(signedHeader), proof)
 
 proc broadcastBeaconBlock*(
     node: Eth2Node, blck: SomeForkySignedBeaconBlock,

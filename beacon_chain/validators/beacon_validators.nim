@@ -1911,18 +1911,43 @@ proc signAndSendPqAggregate(
     completed("failed", "other")
     return
 
-  var msg = pq.SignedAggregateAndProof(
-    message: pq.AggregateAndProof(
-      aggregator_index: validator_index.uint64,
-      aggregate: aggregate.attestation,
-      proof: AttestationProof.init(aggregate.proof)))
-  msg.signature = (await validator.getPqAggregateAndProofSignature(
-      node.dag.forkAtEpoch(slot.epoch), node.dag.genesis_validators_root,
-      msg.message)).valueOr:
-    warn "Unable to sign aggregate",
-      validator = shortLog(validator), error_msg = error
-    completed("failed", "other")
-    return
+  let woof = node.network.woofEnabled
+  var
+    msg: pq.SignedAggregateAndProof
+    signedHeader: pq.SignedAggregateHeader
+  if woof:
+    # https://github.com/ethereum/EIPs/pull/12792 (EIP-8529): the aggregator
+    # signs the root of the chunks of its proof in place of the proof, at
+    # the same leaf
+    let proofChunksRoot = pqProofChunksRoot(aggregate.proof).valueOr:
+      warn "Unable to chunk aggregate proof", error_msg = error
+      completed("failed", "other")
+      return
+    signedHeader = pq.SignedAggregateHeader(
+      message: pq.AggregateHeader(
+        aggregator_index: validator_index.uint64,
+        aggregate: aggregate.attestation,
+        proof_chunks_root: proofChunksRoot))
+    signedHeader.signature = (await validator.getPqAggregateHeaderSignature(
+        node.dag.forkAtEpoch(slot.epoch), node.dag.genesis_validators_root,
+        signedHeader.message)).valueOr:
+      warn "Unable to sign aggregate header",
+        validator = shortLog(validator), error_msg = error
+      completed("failed", "other")
+      return
+  else:
+    msg = pq.SignedAggregateAndProof(
+      message: pq.AggregateAndProof(
+        aggregator_index: validator_index.uint64,
+        aggregate: aggregate.attestation,
+        proof: AttestationProof.init(aggregate.proof)))
+    msg.signature = (await validator.getPqAggregateAndProofSignature(
+        node.dag.forkAtEpoch(slot.epoch), node.dag.genesis_validators_root,
+        msg.message)).valueOr:
+      warn "Unable to sign aggregate",
+        validator = shortLog(validator), error_msg = error
+      completed("failed", "other")
+      return
 
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#broadcast-aggregate
   let due = node.beaconClock.fromNow(
@@ -1946,7 +1971,11 @@ proc signAndSendPqAggregate(
         committeeMembers: signatures.committee)
     else:
       nil
-  discard await node.router.routePqSignedAggregateAndProof(msg, publication)
+  if woof:
+    discard await node.router.routePqWoofAggregate(
+      signedHeader, aggregate.proof, publication)
+  else:
+    discard await node.router.routePqSignedAggregateAndProof(msg, publication)
   if not publication.isNil:
     if publication.accepted:
       completed(
@@ -2000,6 +2029,14 @@ proc sendPqAggregateOfValidatorClient*(
   ##
   ## https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#broadcast-aggregate
   template aggregate: untyped = msg.message.aggregate
+  if node.network.woofEnabled:
+    # EIP-8529 replaces the `SignedAggregateAndProof` with a header that the
+    # aggregator signs; one signed by a validator client cannot be turned
+    # into it
+    warn "Aggregate of a validator client not sent: PQ aggregates go over " &
+      "Waggle (--pq-woof), which validator clients do not support yet",
+      aggregator_index = msg.message.aggregator_index
+    return err(cstring"PQ aggregates of validator clients are not supported with WOOF")
   let
     slot = aggregate.data.slot
     position = block:
