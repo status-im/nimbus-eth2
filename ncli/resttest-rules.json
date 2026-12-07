@@ -4237,7 +4237,16 @@
       "url": "/eth/v1/node/health",
       "headers": {"Accept": "application/json"}
     },
-    "response": {"status": {"operator": "oneof", "value": ["200", "206", "503"]}}
+    "comment": "Check numeric and string Content-Length expectations",
+    "response": {
+      "status": {"operator": "oneof", "value": ["200", "206", "503"]},
+      "headers": [
+        {"key": "Content-Length", "operator": "oneof", "value": [1, 0]},
+        {"key": "Content-Length", "operator": "oneof", "value": ["1", 0]},
+        {"key": "Content-Length", "operator": "oneof", "value": ["1", "0"]},
+        {"key": "Content-Length", "operator": "equals", "value": 0}
+      ]
+    }
   },
   {
     "topics": ["validator", "proposer_duties"],
