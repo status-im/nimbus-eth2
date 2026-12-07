@@ -16,7 +16,10 @@ import
   ../conf,
   ../consensus_object_pools/[blockchain_dag, block_dag, column_quarantine]
 
-from std/sequtils import keepItIf
+from std/sequtils import toSeq
+from std/sets import toHashSet, items
+from ../beacon_chain_db import
+  getValidatorsCustodyRequirement, putValidatorsCustodyRequirement
 from ../beacon_clock import GetBeaconTimeFn
 
 logScope: topics = "validator_custody"
@@ -53,9 +56,6 @@ type
     curGroupsCount: CgcCount
     curColumnMap: ColumnMap
     validatorsCount: int
-    validatorIndices: seq[ValidatorIndex]
-    epochRequirements: seq[tuple[checkpoint: BlockSlotId, requirement: uint64]]
-    finalized: Opt[BlockSlotId]
     validatorsRequirement: Opt[uint64]
     fuluColumnQuarantine: ref FuluColumnQuarantine
     gloasColumnQuarantine: ref GloasColumnQuarantine
@@ -137,77 +137,27 @@ func getColumnMap(
     dag.cfg.resolve_column_map_from_custody_groups(
       network.nodeId, CustodyIndex(groupsCount))
 
-proc getValidatorsCustodyRequirement*(
-    dag: ChainDAGRef,
-    validatorIndices: openArray[ValidatorIndex]
-): Opt[uint64] =
-  let
-    finalized = ? dag.finalizedHead.toBlockSlotId()
-    tmpState = assignClone(dag.headState)
-  dag.withUpdatedState(tmpState[], finalized) do:
-    withState(updatedState):
-      Opt.some(dag.cfg.get_validators_custody_requirement(
-        forkyState.data, validatorIndices))
-  do:
-    Opt.none(uint64)
+func getValidatorsRequirement*(vcus: ValidatorCustodyRef): Opt[uint64] =
+  vcus.validatorsRequirement
 
-func getValidatorsCustodyRequirement*(
-    vcus: ValidatorCustodyRef,
-    checkpoint: BlockSlotId
-): Opt[uint64] =
-  for item in vcus.epochRequirements:
-    if item.checkpoint == checkpoint:
-      return Opt.some(item.requirement)
-  Opt.none(uint64)
-
-proc recordValidatorsRequirement(
+proc updateValidatorsRequirement(
     vcus: ValidatorCustodyRef,
     validatorIndices: openArray[ValidatorIndex]
 ) =
-  ## From Electra onwards, effective balances only change when an epoch is
-  ## processed and validators added by a block have none, so every state of an
-  ## epoch has the requirement of the state that epoch starts with.
-  let dag = vcus.dag
-  if vcus.validatorIndices != validatorIndices:
-    vcus.validatorIndices = @validatorIndices
-    vcus.epochRequirements.setLen(0)
-    vcus.finalized = Opt.none(BlockSlotId)
-
-  let finalizedSlot = dag.finalizedHead.slot
-  vcus.epochRequirements.keepItIf(it.checkpoint.slot >= finalizedSlot)
-
-  let checkpoint =
-    dag.head.atEpochStart(dag.head.slot.epoch).toBlockSlotId().valueOr:
-      return
-  if vcus.getValidatorsCustodyRequirement(checkpoint).isNone:
-    withState(dag.headState):
-      vcus.epochRequirements.add((
-        checkpoint,
-        dag.cfg.get_validators_custody_requirement(
-          forkyState.data, validatorIndices)))
-
-proc updateValidatorsRequirement(vcus: ValidatorCustodyRef) =
-  let finalized = vcus.dag.finalizedHead.toBlockSlotId().expect("not nil")
-  if vcus.finalized == Opt.some(finalized):
-    return
-
-  let requirement = vcus.getValidatorsCustodyRequirement(finalized).valueOr:
-    vcus.dag.getValidatorsCustodyRequirement(vcus.validatorIndices).valueOr:
-      warn "Finalized state unavailable, keeping validator custody requirement",
-        finalized = shortLog(finalized)
-      return
-  vcus.validatorsRequirement = Opt.some(requirement)
-  vcus.finalized = Opt.some(finalized)
+  let requirement = withState(vcus.dag.headState):
+    vcus.dag.cfg.get_validators_custody_requirement(
+      forkyState.data, validatorIndices)
+  if requirement > vcus.validatorsRequirement.get(0'u64):
+    vcus.validatorsRequirement = Opt.some(requirement)
+    vcus.dag.db.putValidatorsCustodyRequirement(requirement)
 
 proc getGroupsCount(
     vcus: ValidatorCustodyRef,
     validatorIndices: openArray[ValidatorIndex]
 ): CgcCount =
-  if not (vcus.config.peerdasSupernode or vcus.config.lightSupernode):
-    vcus.recordValidatorsRequirement(validatorIndices)
-    if vcus.state in
-        {ValidatorCustodyState.Init, ValidatorCustodyState.FullCustody}:
-      vcus.updateValidatorsRequirement()
+  if not (vcus.config.peerdasSupernode or vcus.config.lightSupernode) and
+      vcus.state == ValidatorCustodyState.FullCustody:
+    vcus.updateValidatorsRequirement(validatorIndices)
   getGroupsCount(
     vcus.state, vcus.config, vcus.dag, vcus.validatorsRequirement)
 
@@ -270,8 +220,13 @@ proc init*(
     dag: ChainDAGRef
 ): ValidatorCustodyRef =
   let
+    validatorsRequirement =
+      if config.peerdasSupernode or config.lightSupernode:
+        Opt.none(uint64)
+      else:
+        dag.db.getValidatorsCustodyRequirement()
     localGroupsCount = getGroupsCount(
-      ValidatorCustodyState.Init, config, dag, Opt.none(uint64))
+      ValidatorCustodyState.Init, config, dag, validatorsRequirement)
     columnMap = getColumnMap(config, network, dag, localGroupsCount)
 
   network.loadCgcnetMetadataAndEnr(localGroupsCount.uint8, columnMap)
@@ -282,6 +237,7 @@ proc init*(
     dag: dag,
     curGroupsCount: localGroupsCount,
     curColumnMap: columnMap,
+    validatorsRequirement: validatorsRequirement,
     state: ValidatorCustodyState.Init
   )
 
@@ -327,19 +283,21 @@ proc updateValidatorCustody*(
       vcus.updateState(currentSlot)
     return
 
+  let uniqueIndices = toSeq(toHashSet(validatorIndices))
+
   logScope:
-    attached_validators = validatorIndices.len
+    attached_validators = uniqueIndices.len
     current_state = vcus.state
     current_slot = currentSlot
 
   debug "Attached validators before applying validator custody"
 
-  vcus.validatorsCount = validatorIndices.len
+  vcus.validatorsCount = uniqueIndices.len
 
   vcus.updateState(currentSlot)
 
   let
-    newGroupsCount = vcus.getGroupsCount(validatorIndices)
+    newGroupsCount = vcus.getGroupsCount(uniqueIndices)
     newMap = vcus.getColumnMap(newGroupsCount)
 
   if len(vcus.curColumnMap) != len(newMap):
@@ -423,6 +381,7 @@ proc debugCustodyJsonDump*(vcus: ValidatorCustodyRef, slot: Slot): string =
   "\"custody_groups_count\":" & $vcus.curGroupsCount & "," &
   "\"custody_columns\":" & $vcus.getMap() & "," &
   "\"attached_validators\":" & $vcus.validatorsCount & "," &
+  "\"validators_requirement\":\"" & $vcus.validatorsRequirement & "\"," &
   "\"supernode_config\":" & $vcus.config.peerdasSupernode & "," &
   "\"light_supernode_config\":" & $vcus.config.lightSupernode & "," &
   "\"is_supernode_check\":" & $vcus.isSupernode() & "," &
