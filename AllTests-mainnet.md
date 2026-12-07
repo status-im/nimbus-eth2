@@ -476,6 +476,7 @@ AllTests-mainnet
 + Obtaining the fee recipient of a missing validator returns 404 [Beacon Node] [Preset: main OK
 + Obtaining the fee recipient of an unconfigured validator returns the suggested default [Be OK
 + Setting the fee recipient on a missing validator creates a record for it [Beacon Node] [Pr OK
++ Setting the zero fee recipient returns 400 [Beacon Node] [Preset: mainnet]                 OK
 ```
 ## FinalizedBlocks [Preset: mainnet]
 ```diff
