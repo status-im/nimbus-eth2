@@ -754,6 +754,15 @@ type
         defaultValue: true
         name: "pq-woof" .}: bool
 
+      pqWoofMode* {.
+        hidden
+        desc: "WOOF parameter set (announce-pull/with-pushes): with " &
+              "announce-pull only the aggregator pushes, and every other " &
+              "node announces and pulls; with-pushes also pushes for 250 ms " &
+              "after the first chunk of an aggregate"
+        defaultValue: PqWoofMode.AnnouncePull
+        name: "pq-woof-mode" .}: PqWoofMode
+
       historyMode* {.
         desc: "Retention strategy for historical data (prune/archive/column-archive)"
         defaultValue: HistoryMode.Prune

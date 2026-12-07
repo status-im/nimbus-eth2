@@ -1678,6 +1678,16 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
           minSlot.uint64)
       node.processor.prunePqWoofHeaders(minSlot)
 
+    let stats = node.network.woof.stats
+    debug "WOOF counters", slot, mode = node.config.pqWoofMode,
+      chunksPushed = stats.chunksPushed, chunksServed = stats.chunksServed,
+      chunksReceived = stats.chunksReceived,
+      duplicateChunks = stats.duplicateChunks,
+      headersSent = stats.headersSent,
+      duplicateHeaders = stats.duplicateHeaders,
+      chunksRequested = stats.chunksRequested,
+      requestTimeouts = stats.requestTimeouts
+
   # Delay part of pruning until latency critical duties are done.
   # The other part of pruning, `pruneBlocksDAG`, is done eagerly.
   # ----
@@ -2253,7 +2263,8 @@ proc installPqWoof(node: BeaconNode) =
         trace "WOOF message ignored", peer = event.peerId,
           reason = event.reason
 
-  node.network.woof.init(validateId, validateHeader, onEvent)
+  node.network.woof.init(
+    validateId, validateHeader, onEvent, node.config.pqWoofMode)
 
 proc installMessageValidators(node: BeaconNode) =
   # These validators stay around the whole time, regardless of which specific

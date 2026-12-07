@@ -16,6 +16,10 @@
 ## gives the rest of the beacon node an API in its own types; the consensus
 ## checks are passed in as callbacks.
 ##
+## `PqWoofMode` selects one of the two parameter sets of
+## ethereum/network-specs#2: announce and pull, where only the aggregator
+## pushes, and WOOF with pushes.
+##
 ## https://github.com/ethereum/EIPs/pull/12792
 
 import
@@ -26,11 +30,13 @@ import
   libp2p/protocols/waggle/woof,
   ../spec/digest
 
+from ../spec/network import PqWoofMode
+
 # Not imported whole: the `codec` module that `snappy` exports would hide the
 # `codec=` setter that the generic `Waggle.new` uses
 from snappy import nil
 
-export results, peerid
+export results, peerid, PqWoofMode
 
 logScope:
   topics = "woof"
@@ -83,10 +89,15 @@ type
 
   PqWoofEventHandler* = proc(event: PqWoofEvent) {.gcsafe, raises: [].}
 
+  PqWoofStats* = WoofStats
+    ## Counters of WOOF since it was set up: chunks pushed, served, received
+    ## and requested, duplicates, and request timeouts
+
   PqWoof* = ref object
     waggle: Waggle
     woof: Woof
     config: WoofConfig
+    mode: PqWoofMode
     started: bool
 
 func penalize*(event: PqWoofEvent): bool =
@@ -133,6 +144,13 @@ func snappyCodec(): WoofCodec =
         ok(decoded),
   )
 
+func woofConfig*(mode: PqWoofMode): WoofConfig =
+  ## The parameters of EIP-8529, with the `PUSH_PHASE` and `REQUEST_DELAY` of
+  ## ``mode``
+  case mode
+  of PqWoofMode.AnnouncePull: WoofConfig.init(WoofMode.AnnouncePull)
+  of PqWoofMode.WithPushes: WoofConfig.init(WoofMode.WithPushes)
+
 proc pqProofChunksRoot*(proof: openArray[byte]): Result[Eth2Digest, string] =
   ## `compute_proof_chunks_root` of EIP-8529
   ok (? proofChunksRoot(proof)).toEth2Digest
@@ -171,8 +189,10 @@ func initialized*(w: PqWoof): bool =
 proc init*(
     w: PqWoof, validateId: PqWoofIdValidator,
     validateHeader: PqWoofHeaderValidator, onEvent: PqWoofEventHandler,
-    rng: Rng = nil) =
+    mode = PqWoofMode.AnnouncePull, rng: Rng = nil) =
   doAssert not w.initialized, "WOOF is set up once"
+  let config = woofConfig(mode)
+  config.validate().expect("the parameter sets of the EIP are valid")
   doAssert validateId != nil and validateHeader != nil and onEvent != nil
   proc idValidator(
       topicId: TopicId, id: AggregateId): WoofVerdict {.gcsafe, raises: [].} =
@@ -196,14 +216,13 @@ proc init*(
       kind: kind, topic: event.topicId.toTopic, id: event.id.toPqAggregateId,
       peerId: event.peerId, proof: event.proof, reason: event.reason))
 
-  # WOOF with pushes (ethereum/network-specs#2): PUSH_PHASE 250 ms and
-  # REQUEST_DELAY 100 ms. `WoofConfig()` holds the EIP defaults, 0/0, which are
-  # announce and pull, the parameters of the -wap network.
-  w.config = WoofConfig(
-    pushPhase: 250.milliseconds, requestDelay: 100.milliseconds)
+  w.config = config
+  w.mode = mode
   w.woof = Woof.new(
     w.waggle, snappyCodec(), idValidator, headerValidator,
     onEvent = woofEvent, config = w.config, rng = rng)
+  info "WOOF set up", mode, pushPhase = config.pushPhase,
+    requestDelay = config.requestDelay
 
 func pushPhase*(w: PqWoof): Duration =
   ## `PUSH_PHASE` of the WOOF of this node
@@ -260,3 +279,15 @@ proc heldChunks*(w: PqWoof, topic: string, id: PqAggregateId): int =
 
 proc subscribers*(w: PqWoof, topic: string): seq[PeerId] =
   if w.isNil: @[] else: w.waggle.subscribers(topic.toBytes)
+
+func mode*(w: PqWoof): PqWoofMode =
+  doAssert w.initialized
+  w.mode
+
+func announcesAndPulls*(w: PqWoof): bool =
+  ## Whether only the aggregator pushes and requests start at once
+  w.initialized and w.woof.config.announcesAndPulls
+
+func stats*(w: PqWoof): PqWoofStats =
+  ## Counters since WOOF was set up; `stop` does not reset them
+  if w.initialized: w.woof.stats else: default(PqWoofStats)
