@@ -76,11 +76,9 @@ proc loadGenesis*(
     suffix = const_preset & "_" & $validators & "_" & SPEC_VERSION
     genesisFn = genesisDir /
       "genesis_" & suffix & ".ssz"
-    contractSnapshotFn = genesisDir /
-      "deposit_contract_snapshot_" & suffix & ".ssz"
   const cfg = getSimulationConfig()
 
-  if fileExists(genesisFn) and fileExists(contractSnapshotFn):
+  if fileExists(genesisFn):
     let res =
       try:
         newClone(readSszForkedHashedBeaconState(
