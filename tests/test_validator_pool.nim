@@ -133,6 +133,31 @@ suite "Validator pool":
       not v.doppelgangerReady(GENESIS_EPOCH.start_slot)
       v.doppelgangerReady(now)
 
+  test "Doppelganger detection holds back duties that are not slashable at PQ":
+    let
+      pool = newClone(ValidatorPool(doppelgangerDetectionEnabled: true))
+      v = AttachedValidator(activationEpoch: FAR_FUTURE_EPOCH)
+      index = ValidatorIndex(3)
+      now = Epoch(10).start_slot()
+
+    pool[].updateValidator(v, makeValidatorAndIndex(index, GENESIS_EPOCH))
+
+    check: # Not checked in the previous epoch
+      not v.doppelgangerReady(now)
+      pool[].getValidatorForDuties(
+        index, now, nonSlashableDutiesSafe(ConsensusFork.Gloas)).isSome()
+      pool[].getValidatorForDuties(
+        index, now, nonSlashableDutiesSafe(ConsensusFork.Pq)).isNone()
+      pool[].getValidatorForDuties(
+        index, now, nonSlashableDutiesSafe(ConsensusFork.Heze)).isSome()
+
+    v.doppelgangerChecked(now.epoch - 1)
+
+    check:
+      v.doppelgangerReady(now)
+      pool[].getValidatorForDuties(
+        index, now, nonSlashableDutiesSafe(ConsensusFork.Pq)).isSome()
+
   asyncTest "Dynamic validator set: queryValidatorsSource() test":
     proc makeJson(keys: openArray[ValidatorPubKey]): string =
       var res = "["

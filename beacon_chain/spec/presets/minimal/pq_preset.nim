@@ -12,6 +12,7 @@
 const
   # Misc
   # ---------------------------------------------------------------
+  # [customized] 2**2 (= 4) committees
   MAX_COMMITTEES_PER_SLOT_PQ*: uint64 = 4
 
   # Time parameters
@@ -35,15 +36,18 @@ const
   MAX_VALIDATOR_PREREGISTRATION_REQUESTS_PER_PAYLOAD*: uint64 = 64
   # 2**2 (= 4)
   MAX_BUILDER_PREREGISTRATION_REQUESTS_PER_PAYLOAD*: uint64 = 4
-  # 2**4 (= 16)
-  MAX_VOLUNTARY_EXIT_REQUESTS_PER_PAYLOAD*: uint64 = 16
   # [customized] 2**6 (= 64)
   PREREGISTRATIONS_LIMIT*: uint64 = 64
   # [customized] 2**3 (= 8) epochs
   PREREGISTRATION_EXPIRY_EPOCHS*: uint64 = 8
+  # 2**4 (= 16)
+  MAX_VOLUNTARY_EXIT_REQUESTS_PER_PAYLOAD*: uint64 = 16
 
   # Type-specific SSZ bounds
   # ---------------------------------------------------------------
+  # [customized] 1,052,158 bytes, ~1 MiB
   MAX_SIGNED_AGGREGATE_AND_PROOF_SIZE_PQ*: uint64 = 1052158
+  # [customized] 2,228,504 bytes, ~2 MiB
   MAX_ATTESTER_SLASHING_SIZE_PQ*: uint64 = 2228504
+  # 199,240 bytes, ~195 KiB
   MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE_PQ*: uint64 = 199240

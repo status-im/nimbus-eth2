@@ -277,10 +277,13 @@ proc makeAggregate*(
     pubkeys.add pubkey
     signatures.add entry.signatures.getOrDefault(position)
 
+  let leaf_index = compute_xmss_attestation_leaf_index(
+      data.target.epoch).valueOr:
+    return Opt.none(PqAggregate)
   let
     statement = XMSSAggregateStatement(
       pubkeys: pubkeys,
-      leaf_index: compute_xmss_attestation_leaf_index(data.target.epoch),
+      leaf_index: leaf_index,
       message: compute_attestation_signing_root(
         pool.dag.forkAtEpoch(data.target.epoch),
         pool.dag.genesis_validators_root, data))
@@ -509,9 +512,10 @@ proc getAttestationsForBlock*(
     attestations.add candidate.attestation
     voteSlots.add candidate.attestation.data.slot
     for part in candidate.parts:
-      children.add (
-        get_attestation_statements(state.data, part.attestation, cache[]),
-        part.proof)
+      let statements = get_attestation_statements(
+          state.data, part.attestation, cache[]).expect(
+        "check_attestation keeps the target epoch near the state's")
+      children.add (statements, part.proof)
       # An aggregate names what its proof proves: the attesters of a
       # committee and what they signed
       parts.add hash_tree_root(part.attestation)
