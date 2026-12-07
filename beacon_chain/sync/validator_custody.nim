@@ -247,7 +247,7 @@ func setQuarantine*(vcus: ValidatorCustodyRef, q: ref FuluColumnQuarantine) =
 func setQuarantine*(vcus: ValidatorCustodyRef, q: ref GloasColumnQuarantine) =
   vcus.gloasColumnQuarantine = q
 
-proc setValidatorCustody*(
+proc setValidatorCustody(
   vcus: ValidatorCustodyRef,
   currentSlot: Slot,
   newGroupsCount: CgcCount,
