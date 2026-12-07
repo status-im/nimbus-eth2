@@ -919,13 +919,17 @@ proc is_valid_indexed_attestation*(
     return err("indexed attestation: indices not sorted and unique")
 
   # [Modified in PQ] Verify the proof of the attesters' signatures
+  # The leaf is computed even when signatures are not checked, as the
+  # specification computes it before verifying the proof
+  let leaf_index = compute_xmss_attestation_leaf_index(
+      indexed_attestation.data.target.epoch).valueOr:
+    return err("indexed attestation: target epoch has no XMSS leaf")
   if skipBlsValidation notin flags:
     let statement = XMSSAggregateStatement(
       pubkeys: mapIt(
         indexed_attestation.attesting_indices,
         state.validators.item(it).pubkey),
-      leaf_index: compute_xmss_attestation_leaf_index(
-        indexed_attestation.data.target.epoch),
+      leaf_index: leaf_index,
       message: compute_attestation_signing_root(
         state.fork, state.genesis_validators_root, indexed_attestation.data))
     if not verifyAggregates([statement], indexed_attestation.proof.asSeq):
@@ -1525,13 +1529,14 @@ proc check_attestation*(
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-get_attestation_statements
 func get_attestation_statements*(
     state: pq.BeaconState, attestation: pq.Attestation,
-    cache: var StateCache): seq[XMSSAggregateStatement] =
+    cache: var StateCache): Opt[seq[XMSSAggregateStatement]] =
   ## Return, for each committee of ``attestation`` in order, the statement
-  ## that the signatures of its attesters in that committee prove.
+  ## that the signatures of its attesters in that committee prove, or nothing
+  ## when its target epoch has no XMSS leaf.
   let
     message = compute_attestation_signing_root(
       state.fork, state.genesis_validators_root, attestation.data)
-    leaf_index = compute_xmss_attestation_leaf_index(
+    leaf_index = ? compute_xmss_attestation_leaf_index(
       attestation.data.target.epoch)
   var
     statements: seq[XMSSAggregateStatement]
@@ -1550,7 +1555,7 @@ func get_attestation_statements*(
     statements.add XMSSAggregateStatement(
       pubkeys: pubkeys, leaf_index: leaf_index, message: message)
     committee_offset += committee_len
-  statements
+  Opt.some(statements)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.2/specs/capella/beacon-chain.md#new-process_bls_to_execution_change
 proc check_bls_to_execution_change*(

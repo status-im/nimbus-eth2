@@ -28,8 +28,9 @@ yaml_expected() {  # $1: yaml file, $2: title
   tail -n +2 "$1"
 }
 
-capitalize() {  # $1: string
-  printf '%s%s' "$(printf %s "${1:0:1}" | tr '[:lower:]' '[:upper:]')" "${1:1}"
+fork_title() {  # $1: yaml file
+  # The fork as the title of the yaml file names it, such as `PQ`
+  sed -n -E '1s/^# [A-Za-z]+ preset - (.*)$/\1/p' "$1"
 }
 
 status=0
@@ -57,12 +58,21 @@ if [[ -z "${SPEC_VERSION}" ]]; then
   exit 1
 fi
 
+spec_ref() {  # $1: nim preset file
+  # A preset that names a consensus-specs commit, such as one of a feature
+  # that no release has yet, is checked against that commit
+  local ref
+  ref="$(grep -m1 -oE "github\.com/${SPEC_REPO}/blob/[0-9a-f]{40}/" "$1" \
+    | cut -d/ -f5 || true)"
+  printf '%s' "${ref:-v${SPEC_VERSION}}"
+}
+
 for preset in mainnet minimal; do
   for nim in beacon_chain/spec/presets/"${preset}"/*_preset.nim; do
     fork="$(basename "${nim}" _preset.nim)"
     yaml="presets/${preset}/${fork}.yaml"
-    if curl -fsSL --retry 3 "https://raw.githubusercontent.com/${SPEC_REPO}/v${SPEC_VERSION}/${yaml}" -o "${tmp}/yaml"; then
-      compare "${nim}" "# $(capitalize "${preset}") preset - $(capitalize "${fork}")"
+    if curl -fsSL --retry 3 "https://raw.githubusercontent.com/${SPEC_REPO}/$(spec_ref "${nim}")/${yaml}" -o "${tmp}/yaml"; then
+      compare "${nim}" "# ${preset^} preset - $(fork_title "${tmp}/yaml")"
     else
       echo "Error: cannot fetch ${preset} ${fork}" >&2
       status=1
@@ -81,12 +91,12 @@ for nim in beacon_chain/spec/presets/gnosis/*_preset.nim; do
   fork="$(basename "${nim}" _preset.nim)"
   yaml="consensus/preset/gnosis/${fork}.yaml"
   if curl -fsSL --retry 3 "https://raw.githubusercontent.com/${GNOSIS_REPO}/${GNOSIS_VERSION}/${yaml}" -o "${tmp}/yaml" 2>/dev/null; then
-    compare "${nim}" "# Gnosis preset - $(capitalize "${fork}")"
+    compare "${nim}" "# Gnosis preset - $(fork_title "${tmp}/yaml")"
   else
     yaml="presets/mainnet/${fork}.yaml"
-    if curl -fsSL --retry 3 "https://raw.githubusercontent.com/${SPEC_REPO}/v${SPEC_VERSION}/${yaml}" -o "${tmp}/yaml"; then
+    if curl -fsSL --retry 3 "https://raw.githubusercontent.com/${SPEC_REPO}/$(spec_ref "${nim}")/${yaml}" -o "${tmp}/yaml"; then
       compare "${nim}" \
-        "# Mainnet preset - $(capitalize "${fork}") (Gnosis version not available yet; EF mainnet for now)"
+        "# Mainnet preset - $(fork_title "${tmp}/yaml") (Gnosis version not available yet; EF mainnet for now)"
     else
       echo "Error: cannot fetch gnosis ${fork}" >&2
       status=1

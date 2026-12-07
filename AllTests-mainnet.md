@@ -864,13 +864,13 @@ AllTests-mainnet
 ```
 ## PQ REST encoding and decoding
 ```diff
-+ Aggregate and proof                                                                        OK
+- Aggregate and proof                                                                        Fail
 + Block header with an XMSS signature                                                        OK
 + Envelope with and without blob data                                                        OK
 + PQ duties                                                                                  OK
 + PQ validator                                                                               OK
 + Payload attestations one after another                                                     OK
-+ Produced block                                                                             OK
+- Produced block                                                                             Fail
 + Proposer preferences one after another                                                     OK
 + Signed block                                                                               OK
 + Single attestations                                                                        OK
@@ -893,6 +893,11 @@ AllTests-mainnet
 + VRF tree rejects the state of another tree                                                 OK
 + VRF tree states are read by validator index                                                OK
 + VRF trees hashed in a batch are the same trees                                             OK
+```
+## PQ attestation leaves
+```diff
++ Indexed attestation with a target epoch without a leaf is invalid                          OK
++ Target epochs from 2^64 - 2^15 have no leaf                                                OK
 ```
 ## PQ attestation timing
 ```diff
@@ -1406,6 +1411,7 @@ AllTests-mainnet
 ```
 ## Validator pool
 ```diff
++ Doppelganger detection holds back duties that are not slashable at PQ                      OK
 + Doppelganger for genesis validator                                                         OK
 + Doppelganger for validator that activates in same epoch as check                           OK
 + Dynamic validator set: queryValidatorsSource() test                                        OK

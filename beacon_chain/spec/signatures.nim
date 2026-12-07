@@ -615,7 +615,7 @@ func get_attestation_signature*(
   let signing_root = compute_attestation_signing_root(
     fork, genesis_validators_root, attestation_data)
   privkey.sign(
-    compute_xmss_attestation_leaf_index(attestation_data.target.epoch),
+    ? compute_xmss_attestation_leaf_index(attestation_data.target.epoch),
     signing_root.data)
 
 func verify_attestation_signature*(
@@ -624,9 +624,10 @@ func verify_attestation_signature*(
     pubkey: XMSSPubkey, signature: XMSSSignature): bool =
   let signing_root = compute_attestation_signing_root(
     fork, genesis_validators_root, attestation_data)
-  verify(
-    pubkey, compute_xmss_attestation_leaf_index(attestation_data.target.epoch),
-    signing_root.data, signature)
+  let leaf_index = compute_xmss_attestation_leaf_index(
+      attestation_data.target.epoch).valueOr:
+    return false
+  verify(pubkey, leaf_index, signing_root.data, signature)
 
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#broadcast-aggregate
 func get_aggregate_and_proof_signature*(
