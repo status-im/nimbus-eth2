@@ -229,6 +229,18 @@ func getDiscoveryForkID*(cfg: RuntimeConfig,
       # set `next_fork_epoch = FAR_FUTURE_EPOCH` to signal this fact."
       next_fork_epoch: cfg.nextForkEpochAtEpoch(epoch))
 
+# https://github.com/ethereum/network-specs/issues/2
+type PqWoofMode* {.pure.} = enum
+  ## The WOOF (EIP-8529) parameter sets that the PQ devnets compare
+  AnnouncePull = "announce-pull"
+    ## `PUSH_PHASE` and `REQUEST_DELAY` are zero: only the aggregator pushes;
+    ## every other node announces the chunks it holds and requests the ones it
+    ## lacks as soon as a peer announces them
+  WithPushes = "with-pushes"
+    ## Every node also pushes the chunks that become valid within 250 ms of
+    ## its first chunk of an aggregate, and requests nothing in the first
+    ## 100 ms of tracking it
+
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/altair/p2p-interface.md#transitioning-the-gossip
 type GossipState* = HashSet[Epoch]
 func getTargetGossipState*(epoch: Epoch, cfg: RuntimeConfig, isBehind: bool):

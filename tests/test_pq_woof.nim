@@ -11,6 +11,7 @@
 ## WOOF (EIP-8529): PQ aggregates in chunks over Waggle
 
 import
+  std/strutils,
   unittest2, chronos, testutils/unittests,
   libp2p/[switch, builders, multiaddress, crypto/rng],
   ../beacon_chain/networking/eth2_woof,
@@ -22,6 +23,7 @@ import
   ../beacon_chain/telemetry/pq_events
 
 from libp2p/protocols/pubsub/errors import ValidationResult
+from libp2p/protocols/waggle/woof import announcesAndPulls, validate
 
 const
   testSlot = Slot(1000)
@@ -228,7 +230,8 @@ proc acceptId(
 
 proc newTestNode(
     validateId: PqWoofIdValidator = acceptId,
-    validateHeader: PqWoofHeaderValidator = acceptHeader
+    validateHeader: PqWoofHeaderValidator = acceptHeader,
+    mode = PqWoofMode.AnnouncePull
 ): TestNode {.raises: [LPError].} =
   let
     rng = newRng()
@@ -248,7 +251,7 @@ proc newTestNode(
       node.events.addLastNoWait(event)
     except AsyncQueueFullError:
       raiseAssert "an unbounded queue is never full"
-  node.woof.init(validateId, validateHeader, onEvent, rng)
+  node.woof.init(validateId, validateHeader, onEvent, mode, rng = rng)
   node
 
 proc start(nodes: seq[TestNode]) {.async.} =
@@ -403,4 +406,161 @@ suite "PQ WOOF (EIP-8529): dissemination over Waggle":
       nodes[1].woof.prune(topic, testSlot.uint64) == 0
       nodes[1].woof.prune(topic, testSlot.uint64 + 1) == 1
       not nodes[1].woof.isTracked(topic, signed.idOf)
+    await nodes.stop()
+
+proc line(nodes: seq[TestNode]) {.async.} =
+  ## Connect ``nodes`` in a line, and wait for each to see its neighbours
+  for i in 1 ..< nodes.len:
+    await connect(nodes[i - 1], nodes[i])
+  for i, node in nodes:
+    await node.waitSubscribers(if i == 0 or i == nodes.high: 1 else: 2)
+
+proc completes(
+    node: TestNode, signed: pq.SignedAggregateHeader,
+    proof: seq[byte]): Future[bool] {.async.} =
+  let event = await node.nextEvent()
+  event.kind == PqWoofEventKind.Completed and event.id == signed.idOf and
+    event.proof == proof and
+    node.woof.heldChunks(topic, signed.idOf) == PqTotalProofChunks
+
+suite "PQ WOOF (EIP-8529): announce and pull":
+  test "The modes are the parameter sets of ethereum/network-specs#2":
+    let
+      announcePull = woofConfig(PqWoofMode.AnnouncePull)
+      withPushes = woofConfig(PqWoofMode.WithPushes)
+    check:
+      announcePull.announcesAndPulls
+      announcePull.pushPhase == ZeroDuration
+      announcePull.requestDelay == ZeroDuration
+      not withPushes.announcesAndPulls
+      withPushes.pushPhase == 250.milliseconds
+      withPushes.requestDelay == 100.milliseconds
+      # Only the push phase and the request delay differ
+      withPushes.pushPeers == announcePull.pushPeers
+      withPushes.announceInterval == announcePull.announceInterval
+      withPushes.requestTimeout == announcePull.requestTimeout
+      withPushes.maxRequestsPerPeer == announcePull.maxRequestsPerPeer
+      announcePull.validate().isOk
+      withPushes.validate().isOk
+
+  test "Modes are named as on the command line":
+    check:
+      $PqWoofMode.AnnouncePull == "announce-pull"
+      $PqWoofMode.WithPushes == "with-pushes"
+      parseEnum[PqWoofMode]("announce-pull") == PqWoofMode.AnnouncePull
+      parseEnum[PqWoofMode]("with-pushes") == PqWoofMode.WithPushes
+
+  test "WOOF announces and pulls unless told otherwise":
+    let
+      default = newTestNode()
+      pushes = newTestNode(mode = PqWoofMode.WithPushes)
+    check:
+      default.woof.mode == PqWoofMode.AnnouncePull
+      default.woof.announcesAndPulls
+      pushes.woof.mode == PqWoofMode.WithPushes
+      not pushes.woof.announcesAndPulls
+      default.woof.stats == default(PqWoofStats)
+
+  test "WOOF that is not set up counts nothing":
+    let switch = SwitchBuilder.new()
+      .withRng(newRng())
+      .withAddress(MultiAddress.init("/ip4/127.0.0.1/tcp/0").tryGet())
+      .withTcpTransport().withMplex().withNoise().build()
+    let woof = newPqWoof(switch, maxPeers = 10)
+    check:
+      not woof.initialized
+      not woof.announcesAndPulls
+      woof.stats == default(PqWoofStats)
+
+  asyncTest "Only the aggregator pushes; a line of relays carries the proof by requests":
+    # aggregator - relay - relay - far
+    let
+      nodes = @[newTestNode(), newTestNode(), newTestNode(), newTestNode()]
+      proof = testProof(150_000)
+      signed = sign(testHeader(proof))
+    await nodes.start()
+    await nodes.line()
+
+    let sent = nodes[0].woof.publish(
+      topic, signed.idOf, SSZ.encode(signed), proof).expect("published")
+    check sent > 0
+    for node in nodes[1 .. ^1]:
+      check await node.completes(signed, proof)
+
+    let
+      aggregator = nodes[0].woof.stats
+      far = nodes[^1].woof.stats
+    check:
+      aggregator.chunksPushed > 0
+      aggregator.chunksReceived == 0
+      aggregator.headersSent > 0
+    for node in nodes[1 .. ^1]:
+      let stats = node.woof.stats
+      check:
+        stats.chunksPushed == 0
+        stats.chunksReceived == PqTotalProofChunks.uint64
+    for node in nodes[1 .. ^2]:
+      # The relays served what the next node down the line asked for
+      check node.woof.stats.chunksServed > 0
+    check:
+      # Every chunk of the far node was asked for, and arrived once
+      far.chunksRequested >= PqTotalProofChunks.uint64
+      far.duplicateChunks == 0
+      far.chunksServed == 0
+    await nodes.stop()
+
+  asyncTest "With pushes, relays push as well":
+    # aggregator - relay - far
+    let
+      nodes = @[
+        newTestNode(mode = PqWoofMode.WithPushes),
+        newTestNode(mode = PqWoofMode.WithPushes),
+        newTestNode(mode = PqWoofMode.WithPushes)]
+      proof = testProof(100_000)
+      signed = sign(testHeader(proof))
+    await nodes.start()
+    await nodes.line()
+
+    discard nodes[0].woof.publish(
+      topic, signed.idOf, SSZ.encode(signed), proof).expect("published")
+    for node in nodes[1 .. ^1]:
+      check await node.completes(signed, proof)
+    check:
+      nodes[0].woof.stats.chunksPushed > 0
+      nodes[1].woof.stats.chunksPushed > 0
+      nodes[2].woof.stats.chunksReceived == PqTotalProofChunks.uint64
+    await nodes.stop()
+
+  asyncTest "Nodes of either mode share a network":
+    # with pushes - announce and pull - with pushes - announce and pull: the
+    # modes change what a node sends, not the messages
+    let
+      nodes = @[
+        newTestNode(mode = PqWoofMode.WithPushes),
+        newTestNode(mode = PqWoofMode.AnnouncePull),
+        newTestNode(mode = PqWoofMode.WithPushes),
+        newTestNode(mode = PqWoofMode.AnnouncePull)]
+      proof = testProof(100_000)
+      first = sign(testHeader(proof))
+    await nodes.start()
+    await nodes.line()
+
+    discard nodes[0].woof.publish(
+      topic, first.idOf, SSZ.encode(first), proof).expect("published")
+    for node in nodes[1 .. ^1]:
+      check await node.completes(first, proof)
+    check nodes[1].woof.stats.chunksPushed == 0
+
+    # And back the other way, from an announce-and-pull aggregator
+    let
+      otherProof = testProof(90_000)
+      second = block:
+        var header = testHeader(otherProof)
+        header.aggregator_index = aggregatorIndex + 1
+        sign(header)
+    discard nodes[^1].woof.publish(
+      topic, second.idOf, SSZ.encode(second), otherProof).expect("published")
+    for node in nodes[0 .. ^2]:
+      check await node.completes(second, otherProof)
+    check nodes[1].woof.stats.chunksPushed == 0
     await nodes.stop()
