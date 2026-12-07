@@ -1750,7 +1750,7 @@ proc doRootSyncStep(
     if roots.countIt(it in peerKnownRoots) > 0:
       # Apply a penalty to a peer only when the `block_root` is known.
       peer.updateScore(PeerScoreNoValues)
-    return false
+    return true
 
   debug "Blocks by root passed response validation",
     blocks = slimLog(blocks.asSeq()), blocks_count = len(blocks)
