@@ -143,21 +143,20 @@ func aggregateAttesters(
   ok(finish(attestersAgg))
 
 func committeeAggregate(
-    aggregates: CommitteeAggregates,
-    committee: uint64, members: openArray[ValidatorIndex],
+    shufflingRef: ShufflingRef, committee: uint64, members: Slice[int],
     validatorKeys: openArray[ImmutableValidatorData2]): Opt[CookedPubKey] =
-  if aggregates.keys[committee.int].isNone():
+  template shuffled: untyped = shufflingRef.shuffled_active_validator_indices
+  if shufflingRef.committee_aggregates[committee.int].isNone():
     var sum {.noinit.}: AggregatePublicKey
-    sum.init(? validatorKeys.load(members[0]))
-    for i in 1 ..< members.len:
-      sum.aggregate(? validatorKeys.load(members[i]))
-    aggregates.keys[committee.int] = Opt.some(finish(sum))
+    sum.init(? validatorKeys.load(shuffled[members.a]))
+    for i in members.a + 1 .. members.b:
+      sum.aggregate(? validatorKeys.load(shuffled[i]))
+    shufflingRef.committee_aggregates[committee.int] = Opt.some(finish(sum))
 
-  aggregates.keys[committee.int]
+  shufflingRef.committee_aggregates[committee.int]
 
 func subtractNonParticipants*(
-    aggregates: CommitteeAggregates,
-    shuffled_active_validator_indices: openArray[ValidatorIndex],
+    shufflingRef: ShufflingRef,
     slot: Slot,
     committee_bits: AttestationCommitteeBits,
     aggregation_bits: electra.AggregationBits | gloas.AggregationBits,
@@ -169,18 +168,21 @@ func subtractNonParticipants*(
   ## doesn't match the shuffling. Attestations in blocks get here before
   ## `check_attestation`, so it's up to the caller to handle them like any other
   ## attestation that doesn't take this path.
-  if aggregates == nil or aggregates.epoch != slot.epoch:
+  if shufflingRef == nil or shufflingRef.epoch != slot.epoch:
     return Opt.none(CookedPubKey)
 
+  template shuffled: untyped = shufflingRef.shuffled_active_validator_indices
+  template sums: untyped = shufflingRef.committee_aggregates
+
   let
-    active_validators = shuffled_active_validator_indices.lenu64
+    active_validators = shuffled.lenu64
     committees_per_slot = get_committee_count_per_slot(active_validators)
     committee_count = committees_per_slot * SLOTS_PER_EPOCH
     first_committee = (slot mod SLOTS_PER_EPOCH) * committees_per_slot
 
-  if aggregates.keys.len == 0:
-    aggregates.keys.setLen(committee_count.int)
-  elif aggregates.keys.lenu64 != committee_count:
+  if sums.len == 0:
+    sums.setLen(committee_count.int)
+  elif sums.lenu64 != committee_count:
     return Opt.none(CookedPubKey)
 
   var num_committees, num_members = 0
@@ -210,9 +212,7 @@ func subtractNonParticipants*(
       committee = first_committee + index.uint64
       slice = compute_committee_slice(
         active_validators, committee, committee_count)
-      key = ? aggregates.committeeAggregate(
-        committee, shuffled_active_validator_indices.toOpenArray(slice.a, slice.b),
-        validatorKeys)
+      key = ? shufflingRef.committeeAggregate(committee, slice, validatorKeys)
 
     if inited:
       committeesAgg.aggregate(key)
@@ -222,7 +222,7 @@ func subtractNonParticipants*(
 
     for i in slice:
       if not aggregation_bits[committee_offset + i - slice.a]:
-        missed.add(? validatorKeys.load(shuffled_active_validator_indices[i]))
+        missed.add(? validatorKeys.load(shuffled[i]))
     committee_offset += slice.len
 
   Opt.some(finish(committeesAgg).subtractAll(missed))
@@ -235,16 +235,16 @@ func aggregateAttesters(
   when attestation isnot phase0.Attestation:
     let
       epoch = attestation.data.slot.epoch
-      aggregates = cache.committee_aggregates.getOrDefault(epoch)
+      shufflingRef = cache.shufflings.getOrDefault(epoch)
 
-    # `StateCache` doesn't know about forks, whereas the sums are shared
-    if aggregates != nil and aggregates.attester_dependent_root ==
+    # The shuffling and its sums are shared between states, so make sure that
+    # they belong to this one - the rest of `cache` doesn't come into it
+    if shufflingRef != nil and shufflingRef.attester_dependent_root ==
         state.dependent_root(epoch.get_previous_epoch):
-      cache.shuffled_active_validator_indices.withValue(epoch, shuffled) do:
-        aggregates.subtractNonParticipants(
-          shuffled[], attestation.data.slot, attestation.committee_bits,
+      shufflingRef.subtractNonParticipants(
+          attestation.data.slot, attestation.committee_bits,
           attestation.aggregation_bits, validatorKeys).isErrOr:
-          return ok(value)
+        return ok(value)
 
   aggregateAttesters(
     state.data.get_attesting_indices(attestation, cache), validatorKeys)

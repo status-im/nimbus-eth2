@@ -509,10 +509,9 @@ proc scheduleAggregateChecks*(
       return err("aggregateAndProof: invalid proof signature")
     slotSig = aggregate_and_proof.selection_proof.load().valueOr:
       return err("aggregateAndProof: invalid selection signature")
-    aggregateKey = shufflingRef.committee_aggregates.subtractNonParticipants(
-        shufflingRef.shuffled_active_validator_indices, aggregate.data.slot,
-        aggregate.committee_bits, aggregate.aggregation_bits,
-        dag.db.immutableValidators).valueOr:
+    aggregateKey = shufflingRef.subtractNonParticipants(
+        aggregate.data.slot, aggregate.committee_bits,
+        aggregate.aggregation_bits, dag.db.immutableValidators).valueOr:
       ? aggregateAll(dag, attesting_indices)
 
   let

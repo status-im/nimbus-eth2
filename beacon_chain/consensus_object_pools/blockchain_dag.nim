@@ -698,8 +698,6 @@ func init*(
     attester_dependent_root: attester_dependent_root,
     shuffled_active_validator_indices:
       cache.get_shuffled_active_validator_indices(state, epoch),
-    committee_aggregates: CommitteeAggregates(
-      epoch: epoch, attester_dependent_root: attester_dependent_root),
   )
 
 func init*(
@@ -771,18 +769,17 @@ func loadStateCache*(
         epoch = e
         missingShuffled = epoch notin cache.shuffled_active_validator_indices
         # `process_slots` may already have added the shuffled indices to the
-        # cache without the committee aggregates
-        missingAggregates = epoch notin cache.committee_aggregates
+        # cache without the shared `ShufflingRef`
+        missingShuffling = epoch notin cache.shufflings
 
-      if missingShuffled or missingAggregates:
+      if missingShuffled or missingShuffling:
         let shufflingRef = dag.findShufflingRef(bid, epoch)
         if shufflingRef.isSome():
           if missingShuffled:
             cache.shuffled_active_validator_indices[epoch] =
               shufflingRef[][].shuffled_active_validator_indices
-          if missingAggregates:
-            cache.committee_aggregates[epoch] =
-              shufflingRef[][].committee_aggregates
+          if missingShuffling:
+            cache.shufflings[epoch] = shufflingRef[]
 
       if missingShuffled:
         let epochRef = dag.findEpochRef(bid, epoch)
@@ -1931,9 +1928,7 @@ proc computeShufflingRef*(
     epoch: epoch,
     attester_dependent_root: dependentBid.root,
     shuffled_active_validator_indices:
-      state.data.get_shuffled_active_validator_indices(epoch, mix),
-    committee_aggregates: CommitteeAggregates(
-      epoch: epoch, attester_dependent_root: dependentBid.root))
+      state.data.get_shuffled_active_validator_indices(epoch, mix))
 
 proc computeShufflingRefFromMemory*(
     dag: ChainDAGRef, blck: BlockRef, epoch: Epoch): Opt[ShufflingRef] =

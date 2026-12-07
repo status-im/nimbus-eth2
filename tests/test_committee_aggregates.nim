@@ -104,9 +104,13 @@ proc expectedKey(
     committees: openArray[uint64], missed: openArray[int]): CookedPubKey =
   addedUp(participants(committees, missed).mapIt(validatorKeys[it.int].pubkey))
 
+func testShufflingRef(): ShufflingRef =
+  ShufflingRef(
+    epoch: testSlot.epoch, shuffled_active_validator_indices: shuffled)
+
 suite "Committee aggregates" & preset():
   setup:
-    let aggregates = CommitteeAggregates(epoch: testSlot.epoch)
+    let shufflingRef = testShufflingRef()
 
   test "Subtracting non-participants matches adding up the attesters":
     for (committees, missed) in [
@@ -116,12 +120,12 @@ suite "Committee aggregates" & preset():
         (@[0'u64, 1'u64, 2'u64], newSeq[int]()),
         (@[0'u64, 1'u64, 2'u64], @[int(3 * TARGET_COMMITTEE_SIZE - 1)])]:
       let
-        electraKey = aggregates.subtractNonParticipants(
-          shuffled, testSlot, committeeBits(committees),
+        electraKey = shufflingRef.subtractNonParticipants(
+          testSlot, committeeBits(committees),
           electra.AggregationBits.aggregationBits(committees, missed),
           validatorKeys)
-        gloasKey = aggregates.subtractNonParticipants(
-          shuffled, testSlot, committeeBits(committees),
+        gloasKey = shufflingRef.subtractNonParticipants(
+          testSlot, committeeBits(committees),
           gloas.AggregationBits.aggregationBits(committees, missed),
           validatorKeys)
       check:
@@ -136,15 +140,17 @@ suite "Committee aggregates" & preset():
       bits = electra.AggregationBits.aggregationBits([1'u64], [0])
 
     check:
-      aggregates.subtractNonParticipants(
-        shuffled, testSlot, committeeBits([1'u64]), bits, validatorKeys).isSome()
-      aggregates.keys.lenu64 == committee_count
-      aggregates.keys.countIt(it.isSome()) == 1
-      aggregates.keys[index].get().isSameKey(expectedKey([1'u64], []))
+      shufflingRef.subtractNonParticipants(
+        testSlot, committeeBits([1'u64]), bits, validatorKeys).isSome()
+      shufflingRef.committee_aggregates.lenu64 == committee_count
+      shufflingRef.committee_aggregates.countIt(it.isSome()) == 1
+      shufflingRef.committee_aggregates[index].get()
+        .isSameKey(expectedKey([1'u64], []))
 
-    aggregates.keys[index] = Opt.some(validatorKeys[0].pubkey)
-    check not aggregates.subtractNonParticipants(
-      shuffled, testSlot, committeeBits([1'u64]), bits, validatorKeys
+    shufflingRef.committee_aggregates[index] =
+      Opt.some(validatorKeys[0].pubkey)
+    check not shufflingRef.subtractNonParticipants(
+      testSlot, committeeBits([1'u64]), bits, validatorKeys
     ).get().isSameKey(expectedKey([1'u64], [0]))
 
   test "Attesters are added up when that's cheaper":
@@ -156,15 +162,15 @@ suite "Committee aggregates" & preset():
         mostMissed.add position
 
     check:
-      aggregates.subtractNonParticipants(
-        shuffled, testSlot, committeeBits([0'u64]),
+      shufflingRef.subtractNonParticipants(
+        testSlot, committeeBits([0'u64]),
         electra.AggregationBits.aggregationBits([0'u64], mostMissed),
         validatorKeys).isNone()
-      aggregates.subtractNonParticipants(
-        shuffled, testSlot, committeeBits([0'u64]),
+      shufflingRef.subtractNonParticipants(
+        testSlot, committeeBits([0'u64]),
         electra.AggregationBits.aggregationBits([0'u64], allMissed),
         validatorKeys).isNone()
-      aggregates.keys.countIt(it.isSome()) == 0
+      shufflingRef.committee_aggregates.countIt(it.isSome()) == 0
 
   test "Attestations that don't match the shuffling are left alone":
     let
@@ -172,11 +178,14 @@ suite "Committee aggregates" & preset():
       cBits = committeeBits([0'u64])
       aBits = electra.AggregationBits.aggregationBits([0'u64], [])
       wrongLength = committee_count.int + 1
-      otherEpoch = CommitteeAggregates(epoch: testSlot.epoch + 1)
-      otherCount = CommitteeAggregates(
+      otherEpoch = ShufflingRef(
+        epoch: testSlot.epoch + 1, shuffled_active_validator_indices: shuffled)
+      otherCount = ShufflingRef(
+        epoch: testSlot.epoch, shuffled_active_validator_indices: shuffled,
+        committee_aggregates: newSeq[Opt[CookedPubKey]](wrongLength))
+      noMembers = ShufflingRef(
         epoch: testSlot.epoch,
-        keys: newSeq[Opt[CookedPubKey]](wrongLength))
-      noMembers = CommitteeAggregates(epoch: testSlot.epoch)
+        shuffled_active_validator_indices: shuffled[0 .. 2])
     var
       tooShort = electra.AggregationBits.init(numMembers - 1)
       tooLong = electra.AggregationBits.init(numMembers + 1)
@@ -189,37 +198,36 @@ suite "Committee aggregates" & preset():
 
     check:
       # Sanity check that it's the deviation that makes these fail
-      aggregates.subtractNonParticipants(
-        shuffled, testSlot, cBits, aBits, validatorKeys).isSome()
+      shufflingRef.subtractNonParticipants(
+        testSlot, cBits, aBits, validatorKeys).isSome()
 
-      aggregates.subtractNonParticipants(
-        shuffled, testSlot, cBits, tooShort, validatorKeys).isNone()
-      aggregates.subtractNonParticipants(
-        shuffled, testSlot, cBits, tooLong, validatorKeys).isNone()
-      aggregates.subtractNonParticipants(
-        shuffled, testSlot, default(AttestationCommitteeBits), aBits,
+      shufflingRef.subtractNonParticipants(
+        testSlot, cBits, tooShort, validatorKeys).isNone()
+      shufflingRef.subtractNonParticipants(
+        testSlot, cBits, tooLong, validatorKeys).isNone()
+      shufflingRef.subtractNonParticipants(
+        testSlot, default(AttestationCommitteeBits), aBits,
         validatorKeys).isNone()
-      aggregates.subtractNonParticipants(
-        shuffled, testSlot, outOfRange, aBits, validatorKeys).isNone()
-      aggregates.subtractNonParticipants(
-        shuffled, testSlot + SLOTS_PER_EPOCH, cBits, aBits,
+      shufflingRef.subtractNonParticipants(
+        testSlot, outOfRange, aBits, validatorKeys).isNone()
+      shufflingRef.subtractNonParticipants(
+        testSlot + SLOTS_PER_EPOCH, cBits, aBits,
         validatorKeys).isNone()
-      CommitteeAggregates(nil).subtractNonParticipants(
-        shuffled, testSlot, cBits, aBits, validatorKeys).isNone()
+      ShufflingRef(nil).subtractNonParticipants(
+        testSlot, cBits, aBits, validatorKeys).isNone()
       otherEpoch.subtractNonParticipants(
-        shuffled, testSlot, cBits, aBits, validatorKeys).isNone()
+        testSlot, cBits, aBits, validatorKeys).isNone()
       otherCount.subtractNonParticipants(
-        shuffled, testSlot, cBits, aBits, validatorKeys).isNone()
+        testSlot, cBits, aBits, validatorKeys).isNone()
 
       # A committee without members has nothing to start from
       noMembers.subtractNonParticipants(
-        shuffled.toOpenArray(0, 2), testSlot, cBits,
-        electra.AggregationBits.init(0), validatorKeys).isNone()
+        testSlot, cBits, electra.AggregationBits.init(0),
+        validatorKeys).isNone()
 
       # The validators don't need to be known either, as this isn't verified yet
-      CommitteeAggregates(epoch: testSlot.epoch).subtractNonParticipants(
-        shuffled, testSlot, cBits, aBits,
-        validatorKeys.toOpenArray(0, 0)).isNone()
+      testShufflingRef().subtractNonParticipants(
+        testSlot, cBits, aBits, validatorKeys.toOpenArray(0, 0)).isNone()
 
   test "Keys that cancel out or repeat":
     let
@@ -244,8 +252,8 @@ suite "Committee aggregates" & preset():
     for i in countup(0, members.len - 2, 2):
       keys[members[i + 1].int].pubkey = negated(keys[members[i].int].pubkey)
 
-    let key = aggregates.subtractNonParticipants(
-      shuffled, testSlot, committeeBits([0'u64]),
+    let key = shufflingRef.subtractNonParticipants(
+      testSlot, committeeBits([0'u64]),
       electra.AggregationBits.aggregationBits([0'u64], []), keys)
     check:
       key.isSome()
@@ -287,7 +295,7 @@ suite "Committee aggregates in the DAG" & preset():
     # Without this, all of the above is just the regular code path
     for epoch in [head.slot.epoch - 1, head.slot.epoch]:
       check dag.findShufflingRef(head.bid, epoch).get()
-        .committee_aggregates.keys.anyIt(it.isSome())
+        .committee_aggregates.anyIt(it.isSome())
 
   test "Sums only apply to the shuffling they belong to":
     check process_slots(
@@ -323,26 +331,32 @@ suite "Committee aggregates in the DAG" & preset():
     discard get_shuffled_active_validator_indices(plainCache, preState[], epoch)
     let expected = signatureSets(plainCache)
 
+    let shuffled = plainCache.shuffled_active_validator_indices[epoch]
     var
       otherForkCache = plainCache
       wrongSumsCache = plainCache
       emptyCache = plainCache
-      otherFork = CommitteeAggregates(
-        epoch: epoch, attester_dependent_root: ZERO_HASH, keys: wrongKeys)
-      wrongSums = CommitteeAggregates(
-        epoch: epoch, attester_dependent_root: shuffling_root, keys: wrongKeys)
-      empty = CommitteeAggregates(
-        epoch: epoch, attester_dependent_root: shuffling_root)
-    otherForkCache.committee_aggregates[epoch] = otherFork
-    wrongSumsCache.committee_aggregates[epoch] = wrongSums
-    emptyCache.committee_aggregates[epoch] = empty
+      otherFork = ShufflingRef(
+        epoch: epoch, attester_dependent_root: ZERO_HASH,
+        shuffled_active_validator_indices: shuffled,
+        committee_aggregates: wrongKeys)
+      wrongSums = ShufflingRef(
+        epoch: epoch, attester_dependent_root: shuffling_root,
+        shuffled_active_validator_indices: shuffled,
+        committee_aggregates: wrongKeys)
+      empty = ShufflingRef(
+        epoch: epoch, attester_dependent_root: shuffling_root,
+        shuffled_active_validator_indices: shuffled)
+    otherForkCache.shufflings[epoch] = otherFork
+    wrongSumsCache.shufflings[epoch] = wrongSums
+    emptyCache.shufflings[epoch] = empty
 
     check:
       signatureSets(otherForkCache) == expected
       # Ensures that the above didn't pass for an unrelated reason
       signatureSets(wrongSumsCache) != expected
       signatureSets(emptyCache) == expected
-      empty.keys.anyIt(it.isSome())
+      empty.committee_aggregates.anyIt(it.isSome())
 
   test "Each fork gets its own sums":
     # Create two alternate histories with different shufflings
@@ -372,13 +386,14 @@ suite "Committee aggregates in the DAG" & preset():
       dag.cfg, state2[], state2[].slot + 1, cache2, info, {}).isOk()
     let
       head2 = state2.fillToEpoch(cache2)
-      aggregates1 = dag.findShufflingRef(head1.bid, epoch).get().committee_aggregates
-      aggregates2 = dag.findShufflingRef(head2.bid, epoch).get().committee_aggregates
+      shufflingRef1 = dag.findShufflingRef(head1.bid, epoch).get()
+      shufflingRef2 = dag.findShufflingRef(head2.bid, epoch).get()
 
     check:
-      aggregates1.attester_dependent_root != aggregates2.attester_dependent_root
-      aggregates1.keys.anyIt(it.isSome())
-      aggregates2.keys.anyIt(it.isSome())
+      shufflingRef1.attester_dependent_root !=
+        shufflingRef2.attester_dependent_root
+      shufflingRef1.committee_aggregates.anyIt(it.isSome())
+      shufflingRef2.committee_aggregates.anyIt(it.isSome())
 
   test "Gossip aggregates verify against the sums":
     let
@@ -415,10 +430,10 @@ suite "Committee aggregates in the DAG" & preset():
 
     check:
       aggregateResult() == BatchResult.Valid
-      shufflingRef.committee_aggregates.keys.countIt(it.isSome()) == 1
+      shufflingRef.committee_aggregates.countIt(it.isSome()) == 1
 
     # Ensures that it's the cached sum that got verified
-    for key in shufflingRef.committee_aggregates.keys.mitems():
+    for key in shufflingRef.committee_aggregates.mitems():
       if key.isSome():
         key = Opt.some(validatorKeys[0].pubkey)
     check aggregateResult() == BatchResult.Invalid

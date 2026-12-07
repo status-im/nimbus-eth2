@@ -400,13 +400,20 @@ type
     current_sync_committee*: array[SYNC_COMMITTEE_SIZE, ValidatorIndex]
     next_sync_committee*: array[SYNC_COMMITTEE_SIZE, ValidatorIndex]
 
-  CommitteeAggregates* = ref object
-    ## Sum of the public keys of each beacon committee of `epoch` in the
-    ## shuffling identified by `attester_dependent_root`, computed on first use
-    ## and indexed by `slot_in_epoch * committees_per_slot + committee_index`.
+  ShufflingRef* = ref object
+    ## Attestation committee shuffling that determines when validators have
+    ## duties - determined with one epoch of look-ahead - the dependent root is
+    ## the block root that is the last to affect the shuffling outcome.
     epoch*: Epoch
     attester_dependent_root*: Eth2Digest
-    keys*: seq[Opt[CookedPubKey]]
+      ## Root of the block that determined the shuffling - this is the last
+      ## block that was applied in (epoch - 2).
+
+    shuffled_active_validator_indices*: seq[ValidatorIndex]
+
+    committee_aggregates*: seq[Opt[CookedPubKey]]
+      ## Sum of the public keys of each beacon committee, computed on first use
+      ## and indexed by `slot_in_epoch * committees_per_slot + committee_index`
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/beacon-chain.md#participation-flag-indices
   TimelyFlag* {.pure.} = enum
@@ -424,7 +431,10 @@ type
   StateCache* = object
     total_active_balance*: Table[Epoch, Gwei]
     shuffled_active_validator_indices*: Table[Epoch, seq[ValidatorIndex]]
-    committee_aggregates*: Table[Epoch, CommitteeAggregates]
+    shufflings*: Table[Epoch, ShufflingRef]
+      ## Shufflings shared with other states, with their committee sums - the
+      ## cache doesn't know which fork it's for, so check the dependent root
+      ## against the state before using one
     beacon_proposer_indices*: Table[Slot, Opt[ValidatorIndex]]
     sync_committees*: Table[SyncCommitteePeriod, SyncCommitteeCache]
     participating*: Opt[tuple[slot: Slot, balances: ParticipatingBalances]]
