@@ -1041,6 +1041,7 @@ AllTests-mainnet
 ## Serialization/deserialization [Beacon Node] [Preset: mainnet]
 ```diff
 + Deserialization test vectors                                                               OK
++ Different numbers of keystores and passwords are rejected [Beacon Node] [Preset: mainnet]  OK
 ```
 ## Shufflings
 ```diff
