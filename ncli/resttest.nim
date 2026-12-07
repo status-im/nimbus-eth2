@@ -618,7 +618,7 @@ proc getResponseHeadersExpect(rule: JsonNode): Result[HeadersExpect, cstring] =
               of JString:
                 vres.add(jelem.str)
               of JInt:
-                vres.add(Base10.toString(uint64(jvalue.num)))
+                vres.add(Base10.toString(uint64(jelem.num)))
               else:
                 return err("`response.header` element has incorrect value")
           of JString:
