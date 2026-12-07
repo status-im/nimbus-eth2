@@ -65,7 +65,23 @@ type
 
 const
   leanXmssFfiDir = currentSourcePath.parentDir.parentDir / "pq" / "leanxmss_ffi"
-  leanXmssFfiLib = leanXmssFfiDir / "target" / "release" / "libleanxmss_ffi.a"
+
+  leanXmssRustTarget =
+    # Windows builds link with llvm-mingw, whose Rust target is `gnullvm`; the
+    # default `msvc` target of Rust on Windows makes libraries it cannot link
+    when defined(windows) and defined(amd64):
+      "x86_64-pc-windows-gnullvm"
+    elif defined(windows) and defined(arm64):
+      "aarch64-pc-windows-gnullvm"
+    else:
+      ""
+
+  leanXmssFfiLib =
+    when leanXmssRustTarget.len > 0:
+      leanXmssFfiDir / "target" / leanXmssRustTarget / "release" /
+        "libleanxmss_ffi.a"
+    else:
+      leanXmssFfiDir / "target" / "release" / "libleanxmss_ffi.a"
 
 const
   leanXmssRustFlags {.strdefine.} = ""
@@ -94,16 +110,28 @@ const
 
 when leanXmssNeedsAvx2 and defined(linux):
   from std/strutils import contains
+when defined(windows):
+  from std/strutils import splitWhitespace
+  from ../pq/leanxmss_ffi/cargo_build import cargoBuild
 
 static:
   # Build the Rust library on demand; a no-op when it is up to date. Flags set
   # in the environment win.
   when not defined(leanXmssNoCargo):
-    let (output, code) = gorgeEx(
-      "cd " & quoteShell(leanXmssFfiDir) & " && RUSTFLAGS=\"${RUSTFLAGS:-" &
-        leanXmssDefaultRustFlags & "}\" cargo build --release 2>&1")
-    if code != 0:
-      raiseAssert "failed to build leanxmss_ffi:\n" & output
+    when defined(windows):
+      # No shell runs the command on Windows
+      let (output, code) = cargoBuild(
+        leanXmssRustTarget, leanXmssDefaultRustFlags.splitWhitespace())
+      if code != 0:
+        raiseAssert "failed to build leanxmss_ffi (on Windows, `rustup " &
+          "target add " & leanXmssRustTarget & "` installs the target):\n" &
+          output
+    else:
+      let (output, code) = gorgeEx(
+        "cd " & quoteShell(leanXmssFfiDir) & " && RUSTFLAGS=\"${RUSTFLAGS:-" &
+          leanXmssDefaultRustFlags & "}\" cargo build --release 2>&1")
+      if code != 0:
+        raiseAssert "failed to build leanxmss_ffi:\n" & output
 
 proc xmssCpuSupport*(): Result[void, string] =
   ## Whether this CPU runs the leanXMSS code of this build: a portable x86-64
@@ -124,7 +152,12 @@ proc xmssCpuSupport*(): Result[void, string] =
   ok()
 
 {.passl: leanXmssFfiLib.}
-{.passl: "-lpthread -ldl -lm".}
+when defined(windows):
+  # The system libraries of the Rust standard library on Windows, as
+  # `--print native-static-libs` lists them
+  {.passl: "-lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization".}
+else:
+  {.passl: "-lpthread -ldl -lm".}
 
 proc leanxmss_key_gen(
   seed: ptr byte, pubkey_out: ptr byte): LeanXmssKeyPtr {.importc, cdecl.}
