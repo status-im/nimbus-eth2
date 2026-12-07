@@ -281,8 +281,10 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
     for validator in nodeSPDIR.data:
       keysAndDeleteStatus.withValue(validator.pubkey.PubKeyBytes,
                                     foundKeystore) do:
-        # Slashing protection data must only be returned for keys with status
-        # `deleted` or `not_active`, never for a key that could not be removed.
+        # https://github.com/ethereum/keymanager-APIs/blob/v1.2.0-alpha.0/apis/local_keystores.yaml#L131-L132
+        # > Slashing protection data must only be returned for keys from
+        # > `request.pubkeys` for which a `deleted` or `not_active` status is
+        # > returned.
         if foundKeystore.status != $KeystoreStatus.error:
           responseSPDIR.data.add(validator)
 
