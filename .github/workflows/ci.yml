@@ -62,6 +62,9 @@ jobs:
           export PATH=".:${PATH}"
           choco install nasm --no-progress -y
           export PATH="/c/Program Files/NASM:${PATH}"
+          # The leanXMSS library is linked with llvm-mingw, whose Rust target
+          # is `gnullvm`
+          rustup target add --toolchain stable x86_64-pc-windows-gnullvm
           ;;
         esac
         [[ -z "$ncpu" || $ncpu -le 0 ]] && ncpu=1
