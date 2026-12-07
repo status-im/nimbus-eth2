@@ -135,7 +135,8 @@ proc servePayloadAttestations(
         if seen.containsOrIncl(uint64(duty.validator_index)):
           continue
         let validator = vc.getValidatorForDuties(
-            duty.pubkey, slot, slashingSafe = true).valueOr:
+            duty.pubkey, slot, slashingSafe = nonSlashableDutiesSafe(
+              vc.getConsensusFork(vc.forkAtEpoch(slot.epoch)))).valueOr:
           continue
         res.add(PayloadAttestationItem(
           validator_index: uint64(duty.validator_index),
