@@ -906,6 +906,10 @@ AllTests-mainnet
 + The committee count per slot follows the cap of the network                                OK
 + The committee count rotates through the configured counts                                  OK
 ```
+## PQ fork
+```diff
++ Pending deposit with the XMSS prefix is dropped                                            OK
+```
 ## PQ key seeds (ERC-8517)
 ```diff
 + Accounts of a devnet mnemonic                                                              OK
