@@ -814,7 +814,7 @@ proc validateBeaconBlock*(
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-get_max_payload_gas_limit
-proc get_max_payload_gas_limit(
+proc get_max_payload_gas_limit*(
     dag: ChainDAGRef, parentRef: BlockRef, parentBlockHash: Eth2Digest,
     bidGasLimit: uint64): uint64 =
   let
