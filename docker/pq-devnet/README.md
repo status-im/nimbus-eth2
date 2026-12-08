@@ -33,7 +33,9 @@ eth-beacon-genesis `d1a8253d` or later, whose leaves commit to secrets. The beac
 only and takes the rest of each tree from the precomputed states of
 `--vrf-state-url`, which `network.yaml` points at the states of the default
 mnemonic in the ethereum-package. Without them, or with an older genesis
-generator image, validators cannot propose; the startup log says which.
+generator image, validators cannot propose; the startup log says which. A
+download that fails is tried again, after 15 seconds and then after pauses
+that double up to 5 minutes, until it succeeds.
 
 `--xmss-cache-url` likewise points at precomputed XMSS trees of the default
 mnemonic, 14696 bytes per validator index: the top tree of a key and the
@@ -53,7 +55,9 @@ stops, and are read from it when the node starts again: a restart then takes
 no hashing. The file holds no secret and can be deleted; it has to be on
 storage that outlives the container for a restart to find it. Without it, a
 node that starts after slot 4096 builds the current bottom tree of every key
-before its validators do any duty, several seconds per key on all cores.
+before its validators do any duty, several seconds per key on all cores. A
+VRF tree of the file that does not lead to the VRF tree state of its key is
+hashed again, and the file is written anew.
 
 XMSS signatures are made in the threads of `--num-threads`: a signature
 takes about 100 ms, and a node with 625 validators makes some 40 per slot.
