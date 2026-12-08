@@ -766,7 +766,7 @@ proc initFullNode(
   ))
 
   node.network.registerProtocol(
-    BeaconSync, BeaconSync.NetworkState.init(node.dag))
+    BeaconSync, BeaconSync.NetworkState.init(node.dag, node.elManager))
 
   if node.dag.lcDataStore.serve:
     node.network.registerProtocol(
