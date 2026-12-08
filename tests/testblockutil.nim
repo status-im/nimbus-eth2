@@ -322,22 +322,7 @@ proc addTestEngineBlock*(
       when consensusFork >= ConsensusFork.Electra: electraAttestations else: attestations
 
     signed_execution_payload_bid =
-      when consensusFork >= ConsensusFork.Heze:
-        debugHezeComment "Heze inclusion_list_bits"
-        heze.SignedExecutionPayloadBid(
-          message: heze.ExecutionPayloadBid(
-            builder_index: BUILDER_INDEX_SELF_BUILD,
-            slot: state.data.slot,
-            block_hash: eps.executionPayload.block_hash,
-            parent_block_hash: eps.executionPayload.parent_hash,
-            parent_block_root: state.latest_block_root,
-            prev_randao: get_randao_mix(state.data, get_current_epoch(state.data)),
-            gas_limit: eps.executionPayload.gas_limit,
-            execution_requests_root: hash_tree_root(execution_requests),
-            value: 0.Gwei,
-            inclusion_list_bits: default(InclusionListBits)),
-          signature: ValidatorSig.infinity())
-      elif consensusFork >= ConsensusFork.Gloas:
+      when consensusFork >= ConsensusFork.Gloas:
         gloas.SignedExecutionPayloadBid(
           message: gloas.ExecutionPayloadBid(
             builder_index: BUILDER_INDEX_SELF_BUILD,

@@ -50,7 +50,6 @@ suite "Envelope Quarantine":
       not quarantine.hasOrphan(envelope)
 
   test "Pop orphan":
-    debugHezeComment "Heze has different SignedExecutionPayloadBid"
     let
       envelope = SignedExecutionPayloadEnvelope(
         message: ExecutionPayloadEnvelope(

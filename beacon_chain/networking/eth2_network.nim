@@ -911,10 +911,6 @@ template gossipMaxSize(cfg: RuntimeConfig, T: untyped): uint32 =
   elif T is gloas.SignedExecutionPayloadBid:
     static: doAssert MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE <= MAX_PAYLOAD_SIZE
     MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE.uint32
-  elif T is heze.SignedExecutionPayloadBid:
-    static:
-      doAssert MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE_HEZE <= MAX_PAYLOAD_SIZE
-    MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE_HEZE.uint32
   elif T is bellatrix.SignedBeaconBlock or T is capella.SignedBeaconBlock or
        T is deneb.SignedBeaconBlock or T is electra.SignedBeaconBlock or
        T is fulu.SignedBeaconBlock or T is fulu.DataColumnSidecar or

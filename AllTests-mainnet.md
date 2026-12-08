@@ -31,7 +31,6 @@ AllTests-mainnet
 ## Attestation pool gloas processing [Preset: mainnet]
 ```diff
 + EL-invalid payload only invalidates the FULL variant                                       OK
-+ Inclusion list satisfaction is not recorded before Heze                                    OK
 + Stored payload envelopes are replayed into fork choice on restart                          OK
 ```
 ## Backfill
@@ -476,6 +475,7 @@ AllTests-mainnet
 + Obtaining the fee recipient of a missing validator returns 404 [Beacon Node] [Preset: main OK
 + Obtaining the fee recipient of an unconfigured validator returns the suggested default [Be OK
 + Setting the fee recipient on a missing validator creates a record for it [Beacon Node] [Pr OK
++ Setting the zero fee recipient returns 400 [Beacon Node] [Preset: mainnet]                 OK
 ```
 ## FinalizedBlocks [Preset: mainnet]
 ```diff
@@ -1041,6 +1041,7 @@ AllTests-mainnet
 ## Serialization/deserialization [Beacon Node] [Preset: mainnet]
 ```diff
 + Deserialization test vectors                                                               OK
++ Different numbers of keystores and passwords are rejected [Beacon Node] [Preset: mainnet]  OK
 ```
 ## Shufflings
 ```diff
