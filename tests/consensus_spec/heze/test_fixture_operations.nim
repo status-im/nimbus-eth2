@@ -248,7 +248,7 @@ suite baseDescription & "Parent Execution Payload " & preset():
 suite baseDescription & "Execution Payload Bid " & preset():
   proc applyExecutionPayloadBid(
       preState: var heze.BeaconState,
-      signedBid: heze.SignedExecutionPayloadBid): Result[void, cstring] =
+      signedBid: gloas.SignedExecutionPayloadBid): Result[void, cstring] =
     var cache: StateCache
     let parent_slot = preState.latest_execution_payload_bid.slot
     doAssert (? process_execution_payload_bid(
@@ -256,7 +256,7 @@ suite baseDescription & "Execution Payload Bid " & preset():
     ok()
 
   for path in walkTests(OpExecutionPayloadBidDir):
-    runTest[heze.SignedExecutionPayloadBid, typeof applyExecutionPayloadBid](
+    runTest[gloas.SignedExecutionPayloadBid, typeof applyExecutionPayloadBid](
       OpExecutionPayloadBidDir, suiteName, "Execution Payload Bid",
       "execution_payload_bid", applyExecutionPayloadBid, path)
 

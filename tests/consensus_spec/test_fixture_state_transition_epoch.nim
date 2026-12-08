@@ -220,4 +220,5 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
       toHashSet(expectedDirs)
 
 withAll(ConsensusFork):
-  epochProcessingSuite(consensusFork)
+  when not consensusFork.hasStaleFixtures:
+    epochProcessingSuite(consensusFork)

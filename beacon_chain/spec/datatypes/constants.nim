@@ -60,9 +60,6 @@ const
   DOMAIN_PROPOSER_PREFERENCES* = DomainType([byte 0x0d, 0x00, 0x00, 0x00])
   DOMAIN_BUILDER_DEPOSIT* = DomainType([byte 0x0e, 0x00, 0x00, 0x00])
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/heze/beacon-chain.md#domains
-  DOMAIN_INCLUSION_LIST_COMMITTEE* = DomainType([byte 0x10, 0x00, 0x00, 0x00])
-
   # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.5/specs/phase0/fork-choice.md#configuration
   PROPOSER_SCORE_BOOST*: uint64 = 40
   REORG_PARENT_WEIGHT_THRESHOLD*: uint64 = 160
@@ -106,11 +103,3 @@ const
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/p2p-interface.md#configuration
   MAX_REQUEST_PAYLOADS* = 128'u64
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/heze/p2p-interface.md#configs
-  # An inclusion list for slot N constrains the block at slot N+1 and is used by
-  # that slot's proposer and attesters, so a list for slot N stays live through
-  # slot N+1. This is the spec lookback depth: at `current_slot`, lists from
-  # `[current_slot - MIN_SLOTS_FOR_INCLUSION_LISTS_REQUESTS, current_slot]` must
-  # remain available (serving `InclusionListsByIndices` uses the same bound).
-  MIN_SLOTS_FOR_INCLUSION_LISTS_REQUESTS* = 1'u64

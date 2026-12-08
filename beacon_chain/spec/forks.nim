@@ -210,10 +210,6 @@ type
   ForkySignedBuilderBid* =
     fulu_mev.SignedBuilderBid
 
-  ForkySignedExecutionPayloadBid* =
-    gloas.SignedExecutionPayloadBid |
-    heze.SignedExecutionPayloadBid
-
   ForkyBlockContents* =
     deneb.BlockContents |
     electra.BlockContents |
@@ -555,8 +551,7 @@ template kind*(
       heze.SigVerifiedBeaconBlockBody |
       heze.TrustedBeaconBlockBody |
       heze.SigVerifiedSignedBeaconBlock |
-      heze.TrustedSignedBeaconBlock |
-      heze.SignedExecutionPayloadBid]): ConsensusFork =
+      heze.TrustedSignedBeaconBlock]): ConsensusFork =
   ConsensusFork.Heze
 
 template BeaconState*(kind: static ConsensusFork): typedesc =
@@ -708,12 +703,6 @@ template KzgCommitments*(kind: static ConsensusFork): typedesc =
     gloas.KzgCommitments
   else:
     deneb.KzgCommitments
-
-template SignedExecutionPayloadBid*(kind: static ConsensusFork): typedesc =
-  when kind >= ConsensusFork.Heze:
-    heze.SignedExecutionPayloadBid
-  else:
-    gloas.SignedExecutionPayloadBid
 
 template BlindedBeaconBlock*(kind: static ConsensusFork): auto =
   when kind == ConsensusFork.Fulu:

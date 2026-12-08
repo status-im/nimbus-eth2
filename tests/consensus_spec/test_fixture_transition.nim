@@ -180,6 +180,7 @@ suite "EF - Heze - Transition " & preset():
     SszTestsDir/const_preset/"heze"/"transition"/"core"/"pyspec_tests"
 
   for kind, path in walkDir(TransitionDir, relative = true, checkDir = true):
+    if ConsensusFork.Heze.hasStaleFixtures: continue
     let transitionInfo = getTransitionInfo(TransitionDir / path)
     var cfg = defaultRuntimeConfig
     cfg.HEZE_FORK_EPOCH = transitionInfo.fork_epoch.Epoch

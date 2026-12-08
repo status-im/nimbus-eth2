@@ -11,7 +11,8 @@
 import ../../beacon_chain/spec/forks
 import os_ops
 from std/strutils import parseBiggestInt
-from ./fixtures_utils import SszTestsDir, loadForkedState, parseTest
+from ./fixtures_utils import
+  SszTestsDir, hasStaleFixtures, loadForkedState, parseTest
 from ../testutil import check, preset, suite, test
 from ../../beacon_chain/spec/state_transition import process_slots
 from ../helpers/debug_state import reportDiff
@@ -122,5 +123,6 @@ suite "EF - Heze - Sanity - Slots " & preset():
   const sanitySlotsDir = sanitySlotsDir("heze")
   for kind, path in walkDir(
       sanitySlotsDir, relative = true, checkDir = true):
+    if ConsensusFork.Heze.hasStaleFixtures: continue
     runTest(
       heze.BeaconState, sanitySlotsDir, "Heze", suiteName, path)

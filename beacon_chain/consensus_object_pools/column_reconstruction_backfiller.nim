@@ -322,7 +322,6 @@ proc processSlot(
   if columnFork == ConsensusFork.Fulu:
     await self.reconstructSlot(slot, blockRoot, have, fulu.DataColumnSidecar)
   else:
-    debugHezeComment "need to confirm Heze data columns stay identical to Gloas"
     await self.reconstructSlot(slot, blockRoot, have, gloas.DataColumnSidecar)
 
 proc reconcileHead(

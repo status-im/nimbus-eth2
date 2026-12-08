@@ -33,50 +33,12 @@ from ./capella import
 from ./deneb import Blobs
 from ./gloas import
   Builder, BuilderPendingPayment, BuilderPendingWithdrawal,
-  EpochParticipationFlags, ExecutionRequests, InactivityScores, KzgCommitments,
+  EpochParticipationFlags, ExecutionRequests, InactivityScores,
   PayloadAttestation, SignedBLSToExecutionChangeList
 
 export json_serialization, base
 
 type
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/heze/beacon-chain.md#inclusionlist
-  InclusionList* = object
-    slot*: Slot
-    validator_index*: uint64 # `ValidatorIndex` after validation
-    dependent_root*: Eth2Digest
-    transactions*: seq[gloas.Transaction]
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/heze/beacon-chain.md#signedinclusionlist
-  SignedInclusionList* = object
-    message*: InclusionList
-    signature*: ValidatorSig
-
-  InclusionListBits* = BitArray[INCLUSION_LIST_COMMITTEE_SIZE]
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/heze/beacon-chain.md#executionpayloadbid
-  ExecutionPayloadBid* {.sszActiveFields: [
-      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
-    parent_block_hash*: Eth2Digest
-    parent_block_root*: Eth2Digest
-    block_hash*: Eth2Digest
-    prev_randao*: Eth2Digest
-    fee_recipient*: ExecutionAddress
-    gas_limit*: uint64
-    builder_index*: uint64
-    slot*: Slot
-    value*: Gwei
-    execution_payment*: Gwei
-    blob_kzg_commitments*: KzgCommitments
-    execution_requests_root*: Eth2Digest
-    # [New in Heze:EIP7805]
-    inclusion_list_bits*: InclusionListBits
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/heze/beacon-chain.md#signedexecutionpayloadbid
-  SignedExecutionPayloadBid* = object
-    # [Modified in Heze:EIP7805]
-    message*: ExecutionPayloadBid
-    signature*: ValidatorSig
-
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/beacon-chain.md#beaconstate
   BeaconState* {.sszActiveFields: [
       1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
@@ -159,8 +121,7 @@ type
     builder_pending_withdrawals*: HashSeq[BuilderPendingWithdrawal]
 
     # Execution
-    # [Modified in Heze:EIP7805]
-    latest_execution_payload_bid*: ExecutionPayloadBid
+    latest_execution_payload_bid*: gloas.ExecutionPayloadBid
 
     payload_expected_withdrawals*: HashSeq[Withdrawal]
     ptc_window*:
@@ -253,7 +214,7 @@ type
     # Execution
     bls_to_execution_changes*: SignedBLSToExecutionChangeList
 
-    signed_execution_payload_bid*: SignedExecutionPayloadBid
+    signed_execution_payload_bid*: gloas.SignedExecutionPayloadBid
     payload_attestations*: seq[PayloadAttestation]
     parent_execution_requests*: gloas.ExecutionRequests
 
@@ -287,7 +248,7 @@ type
     # Execution
     bls_to_execution_changes*: SignedBLSToExecutionChangeList
 
-    signed_execution_payload_bid*: SignedExecutionPayloadBid
+    signed_execution_payload_bid*: gloas.SignedExecutionPayloadBid
     payload_attestations*: seq[PayloadAttestation]
     parent_execution_requests*: gloas.ExecutionRequests
 
@@ -309,7 +270,7 @@ type
     # Execution
     bls_to_execution_changes*: SignedBLSToExecutionChangeList
 
-    signed_execution_payload_bid*: SignedExecutionPayloadBid
+    signed_execution_payload_bid*: gloas.SignedExecutionPayloadBid
     payload_attestations*: seq[PayloadAttestation]
     parent_execution_requests*: gloas.ExecutionRequests
 
@@ -390,18 +351,6 @@ func shortLog*(v: SomeSignedBeaconBlock): auto =
   (
     blck: shortLog(v.message),
     signature: shortLog(v.signature)
-  )
-
-func shortLog*(v: ExecutionPayloadBid): auto =
-  (
-    parent_block_hash: shortLog(v.parent_block_hash),
-    parent_block_root: shortLog(v.parent_block_root),
-    block_hash: shortLog(v.block_hash),
-    fee_recipient: $v.fee_recipient,
-    gas_limit: v.gas_limit,
-    builder_index: v.builder_index,
-    slot: v.slot,
-    value: v.value,
   )
 
 template asSigned*(

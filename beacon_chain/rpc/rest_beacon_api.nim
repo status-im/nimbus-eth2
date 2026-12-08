@@ -1737,8 +1737,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
     if contentBody.isNone():
       return RestApiResponse.jsonError(Http400, EmptyRequestBodyError)
 
-    debugHezeComment "Heze has different ExecutionPayloadBid"
-    if consensusVersion.get() != ConsensusFork.Gloas:
+    if consensusVersion.get() < ConsensusFork.Gloas:
       return RestApiResponse.jsonError(Http400,
                                        SlotFromTheIncorrectForkError)
 
