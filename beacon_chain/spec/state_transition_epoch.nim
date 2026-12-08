@@ -1808,6 +1808,12 @@ func apply_pending_deposit(
   ## Applies ``deposit`` to the ``state``. Deposits carry no signature, so a
   ## deposit for a new validator is not verified.
   if validator_index.isSome:
+    # Anyone can make a regular deposit for the key derived from a BLS key.
+    # So a legacy deposit tops up a validator only with equal credentials.
+    if is_legacy_pubkey(deposit.pubkey) and
+        deposit.withdrawal_credentials !=
+          state.validators.item(validator_index.get).withdrawal_credentials:
+      return
     increase_balance(state, validator_index.get, deposit.amount)
     return
 
@@ -1854,8 +1860,8 @@ func process_pending_deposits*(
       is_validator_exited = validator.exit_epoch < FAR_FUTURE_EPOCH
       is_validator_withdrawn = validator.withdrawable_epoch < next_epoch
 
-    # [Modified in PQ]
-    if is_validator_withdrawn or is_legacy_pubkey(deposit.pubkey):
+    # A legacy deposit consumes churn like any other deposit
+    if is_validator_withdrawn:
       # Deposited balance will never become active. Increase balance but do
       # not consume churn
       apply_pending_deposit(cfg, state, deposit, index)
