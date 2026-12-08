@@ -33,11 +33,11 @@ template runSuite(
         template state: untyped {.inject, used.} = preState[]
         template cfg: untyped {.inject, used.} = defaultRuntimeConfig
         when consensusFork == ConsensusFork.Phase0:
-          var info {.inject.}: phase0.EpochInfo
-          init(info, preState[])
-          info.process_attestations(state, cache)
+          var epochInfo {.inject.}: phase0.EpochInfo
+          init(epochInfo, preState[])
+          epochInfo.process_attestations(state, cache)
         else:
-          var info {.inject.} = altair.EpochInfo.init(preState[])
+          var epochInfo {.inject.} = altair.EpochInfo.init(preState[])
 
         if transitionProc.isOk:
           let postState = parseTest(
@@ -64,7 +64,7 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
 
   runSuite(consensusFork, JustificationFinalizationDir,
       "Justification & Finalization"):
-    process_justification_and_finalization(state, info.balances)
+    process_justification_and_finalization(state, epochInfo.balances)
     Result[void, cstring].ok()
 
   runSuite(consensusFork, RegistryUpdatesDir, "Registry updates"):
@@ -72,13 +72,13 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
 
   runSuite(consensusFork, RewardsAndPenaltiesDir, "Rewards and penalties"):
     when consensusFork == ConsensusFork.Phase0:
-      process_rewards_and_penalties(state, info)
+      process_rewards_and_penalties(state, epochInfo)
     else:
-      process_rewards_and_penalties(cfg, state, info)
+      process_rewards_and_penalties(cfg, state, epochInfo)
     Result[void, cstring].ok()
 
   runSuite(consensusFork, SlashingsDir, "Slashings"):
-    process_slashings(state, info.balances.current_epoch)
+    process_slashings(state, epochInfo.balances.current_epoch)
     Result[void, cstring].ok()
 
   when consensusFork < ConsensusFork.Heze:
@@ -115,7 +115,7 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
       SyncCommitteeDir     = RootDir/"sync_committee_updates"
 
     runSuite(consensusFork, InactivityDir, "Inactivity"):
-      process_inactivity_updates(cfg, state, info)
+      process_inactivity_updates(cfg, state, epochInfo)
       Result[void, cstring].ok()
 
     runSuite(consensusFork, ParticipationFlagDir,
