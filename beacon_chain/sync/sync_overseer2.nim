@@ -1930,7 +1930,8 @@ proc doFuluRootSidecarsRequest(
 
   var
     records =
-      groupSidecars(request, columnsCount, columnSidecars.asSeq()).valueOr:
+      groupSidecars(
+        dag.cfg, request, columnsCount, columnSidecars.asSeq()).valueOr:
         debug "Response to data columns by root is incorrect",
           columns = slimLog(columnSidecars.asSeq()),
           columns_count = len(columnSidecars), reason = error
@@ -2840,7 +2841,8 @@ proc doFuluRangeSidecarsRequest(
 
   var
     grouped =
-      groupSidecars(request.data, pdata.intersectMap, data.asSeq()).valueOr:
+      groupSidecars(
+        dag.cfg, request.data, pdata.intersectMap, data.asSeq()).valueOr:
         peer.updateScore(PeerScoreBadResponse)
         debug "Received invalid data column sidecars range",
           reason = $error, columns_count = len(data),
