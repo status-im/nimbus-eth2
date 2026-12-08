@@ -1432,6 +1432,8 @@ proc process_execution_payload_bid_impl[S, B](
     cfg: RuntimeConfig, state: var S, signed_bid: B,
     cache: var StateCache,
     flags = default(UpdateFlags)): Result[Slot, cstring] =
+  # The overload for PQ states is declared further down
+  mixin can_process_execution_payload_bid
   template bid: untyped = signed_bid.message
   let
     builder_index = bid.builder_index
