@@ -237,19 +237,21 @@ func close(store: var SyncCommitteeStore) =
   store.keepFromStmt.disposeSafe()
 
 proc getSyncCommittee*(
-    db: LightClientDB, period: SyncCommitteePeriod): Opt[altair.SyncCommittee] =
+    db: LightClientDB, period: SyncCommitteePeriod,
+    output: var altair.SyncCommittee): Opt[void] =
   doAssert period.isSupportedBySQLite
   if distinctBase(db.syncCommittees.getStmt) == nil:
-    return Opt.none(altair.SyncCommittee)
+    return err()
   var syncCommittee: seq[byte]
   for res in db.syncCommittees.getStmt.exec(period.int64, syncCommittee):
     res.expect("SQL query OK")
     try:
-      return ok decodeSSZ(syncCommittee, altair.SyncCommittee)
+      readSszBytes(syncCommittee, output, updateRoot = false)
+      return ok()
     except SerializationError as exc:
       error "LC store corrupted", store = "syncCommittees",
         period, exc = exc.msg
-      return Opt.none(altair.SyncCommittee)
+      return err()
 
 func putSyncCommittee*(
     db: LightClientDB, period: SyncCommitteePeriod,
