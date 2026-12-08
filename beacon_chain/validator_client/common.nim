@@ -303,6 +303,10 @@ type
       ## looked at for the first local validators
     pqVrfTreeStates*: seq[byte]
       ## The file of `--vrf-state-url`, kept for validators added later
+    pqVrfRetryAt*: Moment
+    pqVrfRetryPause*: Duration
+      ## When to download the file of `--vrf-state-url` again, which failed,
+      ## and the pause before that
     pqLeavesAheadEpoch*: Opt[Epoch]
       ## Epoch the XMSS bottom trees were last built ahead of
     processingDelay*: Opt[Duration]

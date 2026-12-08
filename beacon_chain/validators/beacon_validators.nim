@@ -179,6 +179,72 @@ proc fetchXmssTreeCaches(node: BeaconNode): Future[XmssTreeCaches] {.
     res[pubkey] = cache
   res
 
+proc loadVrfTreeStates(
+    node: BeaconNode, vrfTreeStates: openArray[byte], logMissing: bool): int =
+  ## Complete the VRF trees of the local PQ validators in the registry that
+  ## lack their state, from ``vrfTreeStates``, the file of `--vrf-state-url`.
+  ## Returns the number of those still without one, which cannot propose.
+  var
+    states: seq[(AttachedValidator, VrfTreeState)]
+    missing = 0
+  withState(node.dag.headState):
+    when consensusFork == ConsensusFork.Pq:
+      for validator in node.attachedValidators[].validators.values:
+        if validator.index.isNone or not validator.needsVrfTreeState:
+          continue
+        let
+          vidx = validator.index.get
+          state = VrfTreeState.init(vrfTreeStates, distinctBase(vidx)).valueOr:
+            inc missing
+            if logMissing:
+              error "No VRF tree state for PQ validator, it cannot " &
+                "propose; see --vrf-state-url",
+                validator = shortLog(validator), index = vidx
+            continue
+        states.add (validator, state)
+
+      for validator in node.attachedValidators[].loadVrfTreeStates(states):
+        inc missing
+        error "VRF tree state is not that of the PQ validator",
+          validator = shortLog(validator), index = validator.index.get
+
+      for (validator, _) in states:
+        let vidx = validator.index.get
+        if validator.needsVrfTreeState or
+            distinctBase(vidx) >= forkyState.data.validators.lenu64:
+          continue
+        let vrfRoot = forkyState.data.validators.item(vidx).vrf_root
+        if validator.vrfRoot != Opt.some(vrfRoot):
+          # Its RANDAO reveals would not verify: every proposal is invalid
+          error "VRF root of PQ validator does not match its VRF tree",
+            validator = shortLog(validator), index = vidx,
+            vrf_root = shortLog(vrfRoot),
+            derived = shortLog(validator.vrfRoot.get(default(Eth2Digest)))
+  missing
+
+proc retryVrfTreeStates(node: BeaconNode) {.async: (raises: []).} =
+  ## Download the file of `--vrf-state-url` again, with growing pauses, until
+  ## it is had: the download at startup failed, and the local validators
+  ## without their VRF tree state cannot propose.
+  const
+    FirstPause = chronos.seconds(15)
+    LongestPause = chronos.minutes(5)
+  var pause = FirstPause
+  try:
+    while true:
+      await sleepAsync(pause)
+      let vrfTreeStates = await node.fetchVrfTreeStates()
+      if vrfTreeStates.len > 0:
+        let missing = node.loadVrfTreeStates(vrfTreeStates, logMissing = true)
+        if missing == 0:
+          info "Loaded VRF tree states of PQ validators, they can propose"
+        return
+      pause = min(pause * 2, LongestPause)
+      info "VRF tree states not available, PQ validators cannot propose; " &
+        "trying again", url = node.config.vrfStateUrl.get, pause
+  except CancelledError:
+    discard
+
 proc attachPqValidators*(
     node: BeaconNode, vrfTreeStates: seq[byte], xmssCaches: XmssTreeCaches) =
   ## Derive the PQ keys of local validators and find their indices in a PQ
@@ -208,22 +274,6 @@ proc attachPqValidators*(
           attached[].updated = true
           info "Attached PQ validator", validator = shortLog(attached[]),
             index = vidx, xmss_pubkey = shortLog(pqValidator.pubkey)
-          let vrfTreeState =
-            VrfTreeState.init(vrfTreeStates, distinctBase(vidx))
-          if vrfTreeState.isNone:
-            error "No VRF tree state for PQ validator, it cannot propose; " &
-              "see --vrf-state-url",
-              validator = shortLog(attached[]), index = vidx
-          elif not attached[].loadVrfTreeState(vrfTreeState.get):
-            error "VRF tree state is not that of the PQ validator",
-              validator = shortLog(attached[]), index = vidx,
-              state_root = shortLog(vrfTreeState.get.root)
-          elif attached[].vrfRoot != Opt.some(pqValidator.vrf_root):
-            # Its RANDAO reveals would not verify: every proposal is invalid
-            error "VRF root of PQ validator does not match its VRF tree",
-              validator = shortLog(attached[]), index = vidx,
-              vrf_root = shortLog(pqValidator.vrf_root),
-              derived = shortLog(attached[].vrfRoot.get(default(Eth2Digest)))
 
       var
         unregistered = 0
@@ -247,6 +297,12 @@ proc attachPqValidators*(
             "registry, they have no duties",
             validators = unregistered,
             total = node.attachedValidators[].count
+
+  let missing = node.loadVrfTreeStates(vrfTreeStates, logMissing = true)
+  if missing > 0 and vrfTreeStates.len == 0 and
+      node.config.vrfStateUrl.isSome:
+    # The download failed: a network that comes back later is not missed
+    asyncSpawn node.retryVrfTreeStates()
 
 proc addValidators*(node: BeaconNode) {.async: (raises: [CancelledError]).} =
   info "Loading validators", validatorsDir = node.config.validatorsDir(),
