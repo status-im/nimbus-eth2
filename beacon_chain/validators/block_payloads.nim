@@ -120,7 +120,7 @@ func toBidCandidate(
     payment = min(bid.message.execution_payment, max_execution_payment)
     value =
       if (bid.message.value > Gwei(high(uint64)) - payment):
-        bid.message.value
+        Gwei(high(uint64))
       else:
         bid.message.value + payment
   if value >= min_bid:
@@ -326,13 +326,11 @@ proc makeEngineBlock*(
     )
     sync_aggregate = node.syncCommitteeMsgPool[].produceSyncAggregate(head.bid, slot)
     signed_execution_payload_bid =
-      when consensusFork >= ConsensusFork.Heze:
-        debugHezeComment "Heze has different SignedExecutionPayloadBid"
-        default(heze.SignedExecutionPayloadBid)
-      elif consensusFork >= ConsensusFork.Gloas:
-        makeSignedExecutionPayloadBid(
-          eps.executionPayload, execution_requests, eps.kzg_commitments,
-          state.latest_block_root, slot)
+      when consensusFork >= ConsensusFork.Gloas:
+        builderBid.valueOr:
+          makeSignedExecutionPayloadBid(
+            eps.executionPayload, execution_requests, eps.kzg_commitments,
+            state.latest_block_root, slot)
       else:
         default(gloas.SignedExecutionPayloadBid)
     payload_attestations =
@@ -704,7 +702,7 @@ proc makeBuilderBlock*(
 
   const
     signed_execution_payload_bid =
-      default(consensusFork.SignedExecutionPayloadBid)
+      default(gloas.SignedExecutionPayloadBid)
     payload_attestations = newSeq[PayloadAttestation]()
 
   let

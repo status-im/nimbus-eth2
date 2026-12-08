@@ -30,7 +30,7 @@ proc runRewardsTest*(
     rewardsDir, identifier: string, T: typedesc[phase0.BeaconState]) =
   let
     testDir = rewardsDir / identifier
-    state = newClone(parseTest(testDir/"pre.ssz_snappy", SSZ, T))
+    state = parseTest(testDir/"pre.ssz_snappy", SSZ, ref T)
     sourceDeltas =
       parseTest(testDir/"source_deltas.ssz_snappy", SSZ, Deltas)
     targetDeltas =
@@ -103,7 +103,7 @@ proc runRewardsTest*[T:
 
   let
     testDir = rewardsDir / identifier
-    state = newClone(parseTest(testDir/"pre.ssz_snappy", SSZ, T))
+    state = parseTest(testDir/"pre.ssz_snappy", SSZ, ref T)
     flagDeltas = [
       parseTest(testDir/"source_deltas.ssz_snappy", SSZ, Deltas),
       parseTest(testDir/"target_deltas.ssz_snappy", SSZ, Deltas),

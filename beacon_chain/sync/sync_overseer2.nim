@@ -953,7 +953,8 @@ proc updatePeerStatus(overseer: SyncOverseerRef2, peer: Peer) =
         else:
           root
     missingFinalizedRoot =
-      if not(isNil(fentry)) and (DagEntryFlag.Pending in fentry.flags):
+      if not(isNil(fentry)) and (DagEntryFlag.Pending in fentry.flags) and
+        not(DagEntryFlag.Finalized in fentry.flags):
         # Missing parent situation
         Opt.some(fentry.blockId.root)
       else:
@@ -1320,6 +1321,13 @@ proc getForkedBlock(
 
   Opt.some(blck.asSigned())
 
+proc isKnownRoot(
+    overseer: SyncOverseerRef2,
+    root: Eth2Digest
+): bool =
+  let dag = overseer.consensusManager.dag
+  (dag.finalizedHead.blck.bid.root == root) or (dag.getBlockRef(root).isSome())
+
 proc getMissingBlocksRequest(
     overseer: SyncOverseerRef2,
     peerEntry: PeerEntryRef
@@ -1328,15 +1336,18 @@ proc getMissingBlocksRequest(
     duplicates: HashSet[Eth2Digest]
     res: seq[Eth2Digest]
 
+  let dag = overseer.consensusManager.dag
+
   while len(res) < peerEntry.maxBlocksPerRequest:
     if len(peerEntry.pendingRoots) == 0:
       break
     let blockRoot = peerEntry.pendingRoots.pop()
     if blockRoot notin duplicates:
-      if overseer.sdag.downloadAvailable(blockRoot, DagEntity.Blocks):
-        overseer.sdag.useDownload(blockRoot, DagEntity.Blocks)
-        duplicates.incl(blockRoot)
-        res.add(blockRoot)
+      if not(overseer.isKnownRoot(blockRoot)):
+        if overseer.sdag.downloadAvailable(blockRoot, DagEntity.Blocks):
+          overseer.sdag.useDownload(blockRoot, DagEntity.Blocks)
+          duplicates.incl(blockRoot)
+          res.add(blockRoot)
 
   let delim = len(res)
 
@@ -1344,16 +1355,18 @@ proc getMissingBlocksRequest(
     if len(res) >= peerEntry.maxBlocksPerRequest:
       break
     if item notin duplicates:
-      if overseer.sdag.downloadAvailable(item, DagEntity.Blocks):
-        overseer.sdag.useDownload(item, DagEntity.Blocks)
-        duplicates.incl(item)
-        res.add(item)
+      if not(overseer.isKnownRoot(item)):
+        if overseer.sdag.downloadAvailable(item, DagEntity.Blocks):
+          overseer.sdag.useDownload(item, DagEntity.Blocks)
+          duplicates.incl(item)
+          res.add(item)
 
-  debug "Missing block roots request prepared",
-    missing_peer_roots = shortLog(res.toOpenArray(0, delim - 1)),
-    missing_peer_roots_len = delim,
-    missing_global_roots = shortLog(res.toOpenArray(delim, len(res) - 1)),
-    missing_global_roots_len = len(res) - delim
+  if len(res) > 0:
+    debug "Missing block roots request prepared",
+      missing_peer_roots = shortLog(res.toOpenArray(0, delim - 1)),
+      missing_peer_roots_len = delim,
+      missing_global_roots = shortLog(res.toOpenArray(delim, len(res) - 1)),
+      missing_global_roots_len = len(res) - delim
 
   res
 
@@ -1607,8 +1620,6 @@ proc doPeerUpdateStatus(
     peer.updateScore(PeerScoreNoStatus)
     return false
 
-  peerEntry.setWorking()
-
   let
     newPeerHead = peer.getHeadBlockId()
     newPeerFinalizedCheckpoint = peer.getFinalizedCheckpoint()
@@ -1670,7 +1681,6 @@ proc doPeerUpdateMetadata(
     peer.updateScore(PeerScoreNoStatus)
     return false
 
-  peerEntry.setWorking()
   peer.resetColumnMap()
 
   let
@@ -1752,7 +1762,7 @@ proc doRootSyncStep(
     if roots.countIt(it in peerKnownRoots) > 0:
       # Apply a penalty to a peer only when the `block_root` is known.
       peer.updateScore(PeerScoreNoValues)
-    return false
+    return true
 
   debug "Blocks by root passed response validation",
     blocks = slimLog(blocks.asSeq()), blocks_count = len(blocks)
@@ -3293,10 +3303,6 @@ proc startPeer(
         break
 
       if overseer.finalizedDistance().get() < RootSyncEpochsActivationCount:
-        debug "Peer current root state",
-          local_head = dag.head.slot,
-          head_distance = overseer.syncDistance(peer)
-
         if not(await overseer.doRootSyncStep(peer, peerEntry)):
           break
         if not(overseer.pool.checkPeerScore(peer)):

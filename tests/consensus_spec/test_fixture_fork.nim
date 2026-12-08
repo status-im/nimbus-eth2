@@ -33,10 +33,10 @@ proc runTest(
       skip()
     else:
       let
-        preState = newClone(
-          parseTest(testDir/"pre.ssz_snappy", SSZ, BeaconStateAnte))
-        postState = newClone(
-          parseTest(testDir/"post.ssz_snappy", SSZ, BeaconStatePost))
+        preState =
+          parseTest(testDir/"pre.ssz_snappy", SSZ, ref BeaconStateAnte)
+        postState =
+          parseTest(testDir/"post.ssz_snappy", SSZ, ref BeaconStatePost)
 
       var
         cfg = defaultRuntimeConfig
@@ -117,5 +117,6 @@ suite "EF - Heze - Fork " & preset():
   const OpForkDir =
     SszTestsDir/const_preset/"heze"/"fork"/"fork"/"pyspec_tests"
   for kind, path in walkDir(OpForkDir, relative = true, checkDir = true):
+    if ConsensusFork.Heze.hasStaleFixtures: continue
     runTest(gloas.BeaconState, heze.BeaconState, "Heze", OpForkDir,
             suiteName, path)

@@ -60,6 +60,8 @@ const
     "Unable to decode voluntary exit object(s)"
   InvalidFeeRecipientRequestError* =
     "Bad request. Request was malformed and could not be processed"
+  ZeroFeeRecipientError* =
+    "Cannot specify the 0x00 fee recipient address"
   InvalidGasLimitRequestError* =
     "Bad request. Request was malformed and could not be processed"
   InvalidGraffitiRequestError* =
@@ -275,8 +277,6 @@ const
     "Requested block slot is unavailable"
   DataColumnsOutOfRange* =
     "Requested slot is outside of data columns window"
-  InclusionListsOutOfRange* =
-    "Requested slot is outside of inclusion lists window"
   InvalidBlsToExecutionChangeObjectError* =
     "Unable to decode BLS to execution change object(s)"
   BlsToExecutionChangeValidationError* =

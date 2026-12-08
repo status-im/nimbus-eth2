@@ -33,8 +33,6 @@ const
 
   MAX_SUPPORTED_REQUEST_BLOB_SIDECARS*: uint64 = 1152
 
-  MAX_SUPPORTED_REQUEST_INCLUSION_LIST*: uint64 = 16
-
 type TimeParams* = object
   SLOT_DURATION*: Duration
   PROPOSER_REORG_CUTOFF_BPS*: uint16
@@ -48,7 +46,6 @@ type TimeParams* = object
   CONTRIBUTION_DUE_BPS_GLOAS*: uint16
   PAYLOAD_DUE_BPS*: uint16
   PAYLOAD_ATTESTATION_DUE_BPS*: uint16
-  INCLUSION_LIST_DUE_BPS*: uint16
 
 const
   MIN_SLOT_DURATION* = seconds(1)
@@ -81,9 +78,7 @@ func isValid*(timeParams: TimeParams): bool =
   timeParams.CONTRIBUTION_DUE_BPS_GLOAS ==
     timeParams.AGGREGATE_DUE_BPS_GLOAS and
   timeParams.PAYLOAD_ATTESTATION_DUE_BPS in
-    timeParams.AGGREGATE_DUE_BPS_GLOAS ..< MAX_BPS and
-  timeParams.INCLUSION_LIST_DUE_BPS in
-    0'u16 ..< MAX_BPS
+    timeParams.AGGREGATE_DUE_BPS_GLOAS ..< MAX_BPS
 
 type
   Version* = distinct array[4, byte]
@@ -199,10 +194,7 @@ type
     CHURN_LIMIT_QUOTIENT_GLOAS*: uint64
     CONSOLIDATION_CHURN_LIMIT_QUOTIENT*: uint64
     MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS*: uint64
-
-    # Heze
-    MAX_REQUEST_INCLUSION_LIST*: uint64
-    MAX_TRANSACTIONS_BYTES_PER_INCLUSION_LIST*: uint64
+    MIN_TRANSACTION_GAS*: uint64 # todo: expose in API
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD*: uint64
@@ -337,9 +329,7 @@ when const_preset == "mainnet":
       # 5000 basis points, ~50% of SLOT_DURATION_MS
       PAYLOAD_DUE_BPS: 5000,
       # 7500 basis points, ~75% of SLOT_DURATION_MS
-      PAYLOAD_ATTESTATION_DUE_BPS: 7500,
-      # 6667 basis points, ~67% of SLOT_DURATION_MS
-      INCLUSION_LIST_DUE_BPS: 6667),
+      PAYLOAD_ATTESTATION_DUE_BPS: 7500),
 
     # 14 (estimate from Eth1 mainnet)
     SECONDS_PER_ETH1_BLOCK: 14,
@@ -433,6 +423,8 @@ when const_preset == "mainnet":
     CONSOLIDATION_CHURN_LIMIT_QUOTIENT: 65536'u64,
     # 2**8 * 10**9 (= 256,000,000,000)
     MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS: 256000000000'u64,
+    # 2**12 (=4096)
+    MIN_TRANSACTION_GAS: 4096'u64,
 
     # Fulu
     NUMBER_OF_CUSTODY_GROUPS: 128,
@@ -443,12 +435,6 @@ when const_preset == "mainnet":
     VALIDATOR_CUSTODY_REQUIREMENT: 8,
     BALANCE_PER_ADDITIONAL_CUSTODY_GROUP: 32000000000'u64,
     MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS: 4096,
-
-    # Heze
-    # 2**4 (= 16)
-    MAX_REQUEST_INCLUSION_LIST: 16,
-    # 2**13 (= 8192) bytes
-    MAX_TRANSACTIONS_BYTES_PER_INCLUSION_LIST: 8192,
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
@@ -556,9 +542,7 @@ elif const_preset == "gnosis":
       # 5000 basis points, ~50% of SLOT_DURATION_MS
       PAYLOAD_DUE_BPS: 5000,
       # 7500 basis points, ~75% of SLOT_DURATION_MS
-      PAYLOAD_ATTESTATION_DUE_BPS: 7500,
-      # 6667 basis points, ~67% of SLOT_DURATION_MS
-      INCLUSION_LIST_DUE_BPS: 6667),
+      PAYLOAD_ATTESTATION_DUE_BPS: 7500),
 
     # 14 (estimate from Eth1 mainnet)
     SECONDS_PER_ETH1_BLOCK: 5,
@@ -660,12 +644,8 @@ elif const_preset == "gnosis":
     CHURN_LIMIT_QUOTIENT_GLOAS: 32768'u64,
     CONSOLIDATION_CHURN_LIMIT_QUOTIENT: 65536'u64,
     MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS: 256000000000'u64,
-
-    # Heze
-    # 2**4 (= 16)
-    MAX_REQUEST_INCLUSION_LIST: 16,
-    # 2**13 (= 8192) bytes
-    MAX_TRANSACTIONS_BYTES_PER_INCLUSION_LIST: 8192,
+    # 2**12 (=4096)
+    MIN_TRANSACTION_GAS: 4096'u64,
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
@@ -769,9 +749,7 @@ elif const_preset == "minimal":
       # 5000 basis points, ~50% of SLOT_DURATION_MS
       PAYLOAD_DUE_BPS: 5000,
       # 7500 basis points, ~75% of SLOT_DURATION_MS
-      PAYLOAD_ATTESTATION_DUE_BPS: 7500,
-      # 6667 basis points, ~67% of SLOT_DURATION_MS
-      INCLUSION_LIST_DUE_BPS: 6667),
+      PAYLOAD_ATTESTATION_DUE_BPS: 7500),
 
     # 14 (estimate from Eth1 mainnet)
     SECONDS_PER_ETH1_BLOCK: 14,
@@ -859,14 +837,6 @@ elif const_preset == "minimal":
     # MAX_REQUEST_BLOCKS_DENEB * MAX_BLOBS_PER_BLOCK_ELECTRA
     MAX_REQUEST_BLOB_SIDECARS_ELECTRA: 1152,
 
-    # Gloas
-    # [customized] 2**4 (= 16)
-    CHURN_LIMIT_QUOTIENT_GLOAS: 16'u64,
-    # [customized] 2**5 (= 32)
-    CONSOLIDATION_CHURN_LIMIT_QUOTIENT: 32'u64,
-    # [customized] 2**7 * 10**9 (= 128,000,000,000)
-    MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS: 128000000000'u64,
-
     # Fulu
     NUMBER_OF_CUSTODY_GROUPS: 128,
     DATA_COLUMN_SIDECAR_SUBNET_COUNT: 128,
@@ -877,11 +847,15 @@ elif const_preset == "minimal":
     BALANCE_PER_ADDITIONAL_CUSTODY_GROUP: 32000000000'u64,
     MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS: 4096,
 
-    # Heze
-    # 2**4 (= 16)
-    MAX_REQUEST_INCLUSION_LIST: 16,
-    # 2**13 (= 8192) bytes
-    MAX_TRANSACTIONS_BYTES_PER_INCLUSION_LIST: 8192,
+    # Gloas
+    # [customized] 2**4 (= 16)
+    CHURN_LIMIT_QUOTIENT_GLOAS: 16'u64,
+    # [customized] 2**5 (= 32)
+    CONSOLIDATION_CHURN_LIMIT_QUOTIENT: 32'u64,
+    # [customized] 2**7 * 10**9 (= 128,000,000,000)
+    MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS: 128000000000'u64,
+    # 2**12 (=4096)
+    MIN_TRANSACTION_GAS: 4096'u64,
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
@@ -903,6 +877,14 @@ const SLOTS_PER_SYNC_COMMITTEE_PERIOD* =
 func safeMinEpochsForBlockRequests*(cfg: RuntimeConfig): uint64 =
   cfg.MIN_VALIDATOR_WITHDRAWABILITY_DELAY + cfg.CHURN_LIMIT_QUOTIENT div 2
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/configs/README.md#format
+func parse0xHex*(hex: string, N: static int): array[N, byte] {.
+    raises: [ValueError].} =
+  ## `0x` followed by exactly `N` hex bytes, as Ethereum specs use for hex
+  if not hex.startsWith("0x"):
+    raise newException(ValueError, "0x prefix expected")
+  hexToByteArrayStrict(hex, N)
+
 func parse[T: uint16 | uint64](
     _: typedesc[T], input: string): T {.raises: [ValueError].} =
   var res: BiggestUInt
@@ -920,15 +902,15 @@ func parse[T: uint16 | uint64](
   res.T
 
 template parse(T: type byte, input: string): T =
-  byte parse(uint64, input)
+  parse0xHex(input, 1)[0]
 
 func parse(T: type array[4, byte], input: string): T
            {.raises: [ValueError].} =
-  hexToByteArray(input, 4)
+  parse0xHex(input, 4)
 
 func parse(T: type Version, input: string): T
            {.raises: [ValueError].} =
-  Version hexToByteArray(input, 4)
+  Version parse0xHex(input, 4)
 
 template parse(T: type Epoch, input: string): T =
   Epoch parse(uint64, input)
@@ -937,7 +919,7 @@ template parse(T: type string, input: string): T =
   input.strip(chars = {'"', '\''})
 
 template parse(T: type Eth1Address, input: string): T =
-  Eth1Address.fromHex(input)
+  Eth1Address parse0xHex(input, 20)
 
 template parse(T: type Hash32, input: string): T =
   Hash32.fromHex(input)
@@ -947,7 +929,7 @@ template parse(T: type UInt256, input: string): T =
 
 func parse(T: type DomainType, input: string): T
            {.raises: [ValueError].} =
-  DomainType hexToByteArray(input, 4)
+  DomainType parse0xHex(input, 4)
 
 func cmpBlobParameters*(x, y: BlobParameters): int =
   # Don't care about ties and want reverse order.
@@ -1141,10 +1123,6 @@ proc readRuntimeConfig*(
   checkCompatibility MAX_REQUEST_BLOCKS_DENEB
   checkCompatibility MAX_REQUEST_PAYLOADS
 
-  checkCompatibility MAX_SUPPORTED_REQUEST_INCLUSION_LIST,
-                     "MAX_REQUEST_INCLUSION_LIST", `<=`
-  checkCompatibility MIN_SLOTS_FOR_INCLUSION_LISTS_REQUESTS
-
   # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/fork-choice.md#configuration
   # Isn't being used as a preset in the usual way: at any time, there's one correct value
   checkCompatibility PROPOSER_SCORE_BOOST
@@ -1261,9 +1239,6 @@ proc readRuntimeConfig*(
     checkParsedValue(
       "PAYLOAD_ATTESTATION_DUE_BPS", cfg.timeParams.PAYLOAD_ATTESTATION_DUE_BPS,
       cfg.timeParams.PAYLOAD_DUE_BPS ..< MAX_BPS, `in`)
-    checkParsedValue(
-      "INCLUSION_LIST_DUE_BPS", cfg.timeParams.INCLUSION_LIST_DUE_BPS,
-      0'u16 ..< MAX_BPS, `in`)
   doAssert cfg.timeParams.isValid
 
   # Requires initialized `cfg`
@@ -1271,10 +1246,6 @@ proc readRuntimeConfig*(
                      "SECONDS_PER_SLOT"
   checkCompatibility cfg.safeMinEpochsForBlockRequests(),
                      "MIN_EPOCHS_FOR_BLOCK_REQUESTS", `>=`
-  checkCompatibility MAX_REQUEST_BLOCKS_DENEB * cfg.MAX_BLOBS_PER_BLOCK,
-                     "MAX_REQUEST_BLOB_SIDECARS"
-  checkCompatibility cfg.MAX_BLOBS_PER_BLOCK,
-                     "MAX_BLOBS_PER_BLOCK_ELECTRA", `>=`
   checkCompatibility MAX_REQUEST_BLOCKS_DENEB * cfg.MAX_BLOBS_PER_BLOCK_ELECTRA,
                      "MAX_REQUEST_BLOB_SIDECARS_ELECTRA"
 
@@ -1302,6 +1273,9 @@ proc readRuntimeConfig*(
     checkParsedValue(
       "BLOB_SCHEDULE.MAX_BLOBS_PER_BLOCK", entry.MAX_BLOBS_PER_BLOCK,
       MAX_BLOB_COMMITMENTS_PER_BLOCK, `<=`)
+  checkParsedValue(
+    "MIN_TRANSACTION_GAS", cfg.MIN_TRANSACTION_GAS,
+    1'u64 .. uint64.high, `in`)
 
   var unknowns: seq[string]
   for name in values.keys:

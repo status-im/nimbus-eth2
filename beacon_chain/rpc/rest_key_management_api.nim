@@ -24,6 +24,7 @@ import ../rpc/rest_constants
 from std/sets import toHashSet
 from std/sequtils import mapIt
 from stew/byteutils import fromBytes
+from stew/objects import isZeroMemory
 
 export rest_constants, results
 
@@ -399,6 +400,8 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
           let dres = decodeBody(SetFeeRecipientRequest, contentBody.get())
           if dres.isErr():
             return keymanagerApiError(Http400, InvalidFeeRecipientRequestError)
+          if dres.get().ethaddress.isZeroMemory:
+            return keymanagerApiError(Http400, ZeroFeeRecipientError)
           dres.get()
 
       status = host.setFeeRecipient(pubkey, feeRecipientReq.ethaddress)

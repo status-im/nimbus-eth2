@@ -72,8 +72,8 @@ proc runTest[T, U](
       "[Invalid] "
 
   test prefix & baseDescription & opName & " - " & identifier:
-    let preState = newClone(
-      parseTest(testDir/"pre.ssz_snappy", SSZ, heze.BeaconState))
+    let preState =
+      parseTest(testDir/"pre.ssz_snappy", SSZ, ref heze.BeaconState)
     let done =
       when T is PayloadAttestation:
         applyProc(
@@ -85,8 +85,8 @@ proc runTest[T, U](
 
     if fileExists(testDir/"post.ssz_snappy"):
       let
-        postState = newClone(parseTest(
-          testDir/"post.ssz_snappy", SSZ, heze.BeaconState))
+        postState = parseTest(
+          testDir/"post.ssz_snappy", SSZ, ref heze.BeaconState)
         pass = preState[].hash_tree_root() == postState[].hash_tree_root()
 
       # TODO reportDiff doesn't understand at least one of HashArray or
@@ -248,7 +248,7 @@ suite baseDescription & "Parent Execution Payload " & preset():
 suite baseDescription & "Execution Payload Bid " & preset():
   proc applyExecutionPayloadBid(
       preState: var heze.BeaconState,
-      signedBid: heze.SignedExecutionPayloadBid): Result[void, cstring] =
+      signedBid: gloas.SignedExecutionPayloadBid): Result[void, cstring] =
     var cache: StateCache
     let parent_slot = preState.latest_execution_payload_bid.slot
     doAssert (? process_execution_payload_bid(
@@ -256,7 +256,7 @@ suite baseDescription & "Execution Payload Bid " & preset():
     ok()
 
   for path in walkTests(OpExecutionPayloadBidDir):
-    runTest[heze.SignedExecutionPayloadBid, typeof applyExecutionPayloadBid](
+    runTest[gloas.SignedExecutionPayloadBid, typeof applyExecutionPayloadBid](
       OpExecutionPayloadBidDir, suiteName, "Execution Payload Bid",
       "execution_payload_bid", applyExecutionPayloadBid, path)
 
@@ -356,14 +356,14 @@ suite baseDescription & "Withdrawals " & preset():
     test prefix & baseDescription & "Withdrawals - " & path:
       let
         testDir = OpWithdrawalsDir / "pyspec_tests" / path
-        preState = newClone(
-          parseTest(testDir/"pre.ssz_snappy", SSZ, heze.BeaconState))
+        preState =
+          parseTest(testDir/"pre.ssz_snappy", SSZ, ref heze.BeaconState)
         done = process_withdrawals(preState[])
 
       if fileExists(testDir/"post.ssz_snappy"):
         let
-          postState = newClone(parseTest(
-            testDir/"post.ssz_snappy", SSZ, heze.BeaconState))
+          postState = parseTest(
+            testDir/"post.ssz_snappy", SSZ, ref heze.BeaconState)
           pass = preState[].hash_tree_root() == postState[].hash_tree_root()
         if not pass:
           reportDiff(preState, postState)

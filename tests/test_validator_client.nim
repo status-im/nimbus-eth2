@@ -8,12 +8,14 @@
 {.push raises: [].}
 {.used.}
 
-import std/strutils
+import std/[strutils, tables]
 import httputils, stew/base10
 import chronos/apps/http/httpserver
 import chronos/unittest2/asynctests
 import ../beacon_chain/spec/eth2_apis/eth2_rest_serialization,
-       ../beacon_chain/validator_client/[api, common, scoring, fallback_service]
+       ../beacon_chain/validator_client/[api, common, scoring, fallback_service,
+                                         duties_service]
+import ../beacon_chain/validators/validator_pool
 
 const
   HostNames = [
@@ -1263,3 +1265,173 @@ suite "Validator Client test suite":
     check:
       parseRoles("roles=test").isErr()
       parseRoles("roles=attestation-data,fake").isErr()
+
+  proc attesterDutiesTestPubkey(index: ValidatorIndex): ValidatorPubKey =
+    # Keys are deserialized lazily, any distinct 48 bytes are good enough here.
+    var res: ValidatorPubKey
+    res.blob[0 .. 7] = uint64(index).toBytesBE()
+    res
+
+  proc attesterDutiesTestRoot(value: byte): Eth2Digest =
+    var res: Eth2Digest
+    res.data[0] = value
+    res
+
+  proc attesterDutiesTestClient(
+      server: HttpServerRef,
+      validatorsCount: int
+  ): Future[ValidatorClientRef] {.async.} =
+    let
+      uri = parseUri("http://" & $server.instance.localAddress)
+      node = BeaconNodeServerRef.init(uri, 0).tryGet()
+      vconf = ValidatorClientConf.load(
+        cmdLine = mapIt(["--beacon-node=" & $uri], it))
+      pool = (ref ValidatorPool)()
+
+    for i in 0 ..< validatorsCount:
+      let
+        index = ValidatorIndex(i)
+        pubkey = attesterDutiesTestPubkey(index)
+        validator = AttachedValidator(
+          kind: ValidatorKind.Local,
+          data: KeystoreData(kind: KeystoreKind.Local, pubkey: pubkey))
+      pool[].validators[pubkey] = validator
+      pool[].setValidatorIndex(validator, index)
+
+    node.status = RestBeaconNodeStatus.Synced
+    let vc = ValidatorClientRef(
+      config: vconf, beaconNodes: @[node], attachedValidators: pool,
+      timeParams: defaultRuntimeConfig.timeParams)
+    vc.fallbackService = await FallbackServiceRef.init(vc)
+    vc
+
+  proc attesterDutiesTestResponse(
+      request: HttpRequestRef,
+      dependentRoot: Eth2Digest
+  ): Future[tuple[count: int, response: HttpResponseRef]] {.async.} =
+    ## Answers with one duty for every validator index found in request.
+    let
+      body = await request.getBody()
+      indices = RestJson.decode(body, seq[ValidatorIndex])
+      epoch = Epoch(Base10.decode(
+        uint64, request.uri.path.rsplit('/', 1)[^1]).tryGet())
+    var data: seq[string]
+    for index in indices:
+      data.add(
+        "{\"pubkey\":\"0x" & attesterDutiesTestPubkey(index).toHex() & "\"," &
+        "\"validator_index\":\"" & $uint64(index) & "\"," &
+        "\"committee_index\":\"0\"," &
+        "\"committee_length\":\"1\"," &
+        "\"committees_at_slot\":\"1\"," &
+        "\"validator_committee_index\":\"0\"," &
+        "\"slot\":\"" & $uint64(epoch.start_slot()) & "\"}")
+    let
+      headers = HttpTable.init([("Content-Type", "application/json")])
+      response = await request.respond(
+        Http200,
+        "{\"dependent_root\":\"0x" & dependentRoot.data.toHex() & "\"," &
+        "\"execution_optimistic\":false," &
+        "\"data\":[" & data.join(",") & "]}", headers)
+    (len(indices), response)
+
+  asyncTest "pollForAttesterDuties() requests all validator index chunks":
+    const
+      ValidatorsCount = DutiesMaximumValidatorIds + 1
+      AttesterDutiesPath = "/eth/v1/validator/duties/attester/"
+    let
+      epoch = Epoch(1)
+      root = attesterDutiesTestRoot(1)
+    var requests: seq[int]
+
+    proc process(r: RequestFence): Future[HttpResponseRef] {.async.} =
+      if r.isOk():
+        let request = r.get()
+        if request.uri.path.startsWith(AttesterDutiesPath):
+          let res = await attesterDutiesTestResponse(request, root)
+          requests.add(res.count)
+          return res.response
+        else:
+          return await request.respond(Http404, "Page not found")
+      else:
+        return defaultResponse()
+
+    let server = createServer(initTAddress("127.0.0.1:0"), process, false)
+    server.start()
+    defer:
+      await server.stop()
+      await server.closeWait()
+
+    let
+      vc = await attesterDutiesTestClient(server, ValidatorsCount)
+      service = DutiesServiceRef(client: vc)
+
+    defer:
+      await vc.beaconNodes[0].client.closeWait()
+
+    check:
+      (await service.pollForAttesterDuties(epoch)) == ValidatorsCount
+      requests == @[DutiesMaximumValidatorIds, 1]
+      len(vc.attesters) == ValidatorsCount
+      vc.attesterDependentRoots.getOrDefault(epoch) == root
+
+    var missing = 0
+    for i in 0 ..< ValidatorsCount:
+      let pubkey = attesterDutiesTestPubkey(ValidatorIndex(i))
+      if epoch notin vc.attesters.getOrDefault(pubkey).duties:
+        inc(missing)
+    check missing == 0
+
+  asyncTest "pollForAttesterDuties() restarts when dependent_root changes":
+    const
+      ValidatorsCount = DutiesMaximumValidatorIds + 1
+      AttesterDutiesPath = "/eth/v1/validator/duties/attester/"
+    let
+      epoch = Epoch(1)
+      oldRoot = attesterDutiesTestRoot(1)
+      newRoot = attesterDutiesTestRoot(2)
+    var requests: seq[int]
+
+    proc process(r: RequestFence): Future[HttpResponseRef] {.async.} =
+      if r.isOk():
+        let request = r.get()
+        if request.uri.path.startsWith(AttesterDutiesPath):
+          # Only the very first response still uses the old `dependent_root`,
+          # as if a reorg happened between the first and the second chunk.
+          let
+            root = if len(requests) == 0: oldRoot else: newRoot
+            res = await attesterDutiesTestResponse(request, root)
+          requests.add(res.count)
+          return res.response
+        else:
+          return await request.respond(Http404, "Page not found")
+      else:
+        return defaultResponse()
+
+    let server = createServer(initTAddress("127.0.0.1:0"), process, false)
+    server.start()
+    defer:
+      await server.stop()
+      await server.closeWait()
+
+    let
+      vc = await attesterDutiesTestClient(server, ValidatorsCount)
+      service = DutiesServiceRef(client: vc)
+
+    defer:
+      await vc.beaconNodes[0].client.closeWait()
+
+    check:
+      (await service.pollForAttesterDuties(epoch)) == ValidatorsCount
+      # Both chunks are requested again after the `dependent_root` mismatch.
+      requests == @[DutiesMaximumValidatorIds, 1, DutiesMaximumValidatorIds, 1]
+      len(vc.attesters) == ValidatorsCount
+      vc.attesterDependentRoots.getOrDefault(epoch) == newRoot
+
+    var stale = 0
+    for i in 0 ..< ValidatorsCount:
+      let pubkey = attesterDutiesTestPubkey(ValidatorIndex(i))
+      let duties = vc.attesters.getOrDefault(pubkey).duties
+      if (epoch notin duties) or
+         (duties.getOrDefault(epoch).dependentRoot != newRoot):
+        inc(stale)
+    check stale == 0

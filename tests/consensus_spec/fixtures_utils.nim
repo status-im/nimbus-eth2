@@ -61,6 +61,9 @@ func forkForPathComponent*(forkPath: string): Opt[ConsensusFork] =
       return ok fork
   err()
 
+template hasStaleFixtures*(consensusFork: ConsensusFork): bool =
+  consensusFork == ConsensusFork.Heze
+
 # #######################
 # Mock RuntimeConfig
 
@@ -130,26 +133,41 @@ proc parseTest*(path: string, Format: typedesc[Json], T: typedesc): T =
       discard
     quit 1
 
+proc sszDecodeEntireInput(
+    input: openArray[byte],
+    decoded: var auto
+) {.raises: [IOError, SerializationError, UnconsumedInput].} =
+  let stream = unsafeMemoryInput(input)
+  var reader = init(SszReader, stream)
+  reader.readValue(decoded)
+
+  if stream.readable:
+    raise newException(UnconsumedInput, "Remaining bytes in the input")
+
+# Pass `ref T` for states and other large values to read them on the heap:
+# a by-value result that is stored through a `ref`, as by `newClone`,
+# takes a temporary of its full size on the stack under ORC
+# https://github.com/nim-lang/Nim/issues/26565
 proc sszDecodeEntireInput*(
     input: openArray[byte],
     Decoded: type
 ): Decoded {.raises: [IOError, SerializationError, UnconsumedInput].} =
-  let stream = unsafeMemoryInput(input)
-  var reader = init(SszReader, stream)
-  reader.readValue(result)
-
-  if stream.readable:
-    raise newException(UnconsumedInput, "Remaining bytes in the input")
+  when Decoded is ref:
+    result = Decoded()
+    sszDecodeEntireInput(input, result[])
+  else:
+    sszDecodeEntireInput(input, result)
 
 iterator walkTests*(dir: static string): string {.raises: [OSError].} =
    for kind, path in walkDir(
        dir/"pyspec_tests", relative = true, checkDir = true):
      yield path
 
-proc parseTest*(path: string, Format: typedesc[SSZ], T: typedesc): T =
+proc parseTest(path: string, Format: typedesc[SSZ], decoded: var auto) =
   try:
     # debugEcho "          [Debug] Loading file: \"", path, '\"'
-    sszDecodeEntireInput(snappy.decode(readFileBytes(path), MaxObjectSize), T)
+    sszDecodeEntireInput(
+      snappy.decode(readFileBytes(path), MaxObjectSize), decoded)
   except IOError as err:
     writeStackTrace()
     try:
@@ -175,11 +193,18 @@ proc parseTest*(path: string, Format: typedesc[SSZ], T: typedesc): T =
       discard
     quit 1
 
+proc parseTest*(path: string, Format: typedesc[SSZ], T: typedesc): T =
+  when T is ref:
+    result = T()
+    parseTest(path, Format, result[])
+  else:
+    parseTest(path, Format, result)
+
 proc loadForkedState*(
     path: string, consensusFork: ConsensusFork): ref ForkedHashedBeaconState =
   let state = (ref ForkedHashedBeaconState)(kind: consensusFork)
   withState(state[]):
-    forkyState.data = parseTest(path, SSZ, consensusFork.BeaconState)
+    parseTest(path, SSZ, forkyState.data)
     forkyState.root = hash_tree_root(forkyState.data)
   state
 

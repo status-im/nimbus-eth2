@@ -102,10 +102,10 @@ func getMaxAggregationBitsLength(fork: ConsensusFork): uint64 =
   withConsensusFork(fork):
     when consensusFork < ConsensusFork.Electra:
       MAX_VALIDATORS_PER_COMMITTEE
-    elif consensusFork <= ConsensusFork.Gloas:
+    elif consensusFork <= ConsensusFork.Heze:
       MAX_VALIDATORS_PER_COMMITTEE * MAX_COMMITTEES_PER_SLOT
     else:
-      raiseAssert "Unsupported fork!"
+      {.error: "getMaxAggregationBitsLength: unsupported fork!"}
 
 func getMaxSubCommitteeBitsLength(): uint64 =
   SYNC_SUBCOMMITTEE_SIZE
@@ -1696,6 +1696,25 @@ proc getValidators*(
     raise (ref ValidatorApiError)(
       msg: "Failed to get state's validators", data: failures)
 
+func checkAttestationData(
+    data: AttestationData,
+    slot: Slot
+): Result[void, string] =
+  ## Sanity check attestation data received from a beacon node before it
+  ## reaches slashing protection. A source/target pair that does not match the
+  ## requested slot would be recorded in the slashing protection database and
+  ## could block all later honest attestations (or trip its int64 asserts).
+  if data.slot != slot:
+    return err("Attestation data slot " & $data.slot &
+               " does not match requested slot " & $slot)
+  if data.target.epoch != slot.epoch():
+    return err("Attestation data target epoch " & $data.target.epoch &
+               " does not match slot epoch " & $slot.epoch())
+  if data.source.epoch > data.target.epoch:
+    return err("Attestation data source epoch " & $data.source.epoch &
+               " is greater than target epoch " & $data.target.epoch)
+  ok()
+
 proc produceAttestationData*(
     vc: ValidatorClientRef,
     slot: Slot,
@@ -1729,7 +1748,12 @@ proc produceAttestationData*(
             handleUnexpectedData()
             ApiResponse[ProduceAttestationDataResponse].err($res.error)
           else:
-            ApiResponse[ProduceAttestationDataResponse].ok(res.get())
+            let check = checkAttestationData(res.get().data, slot)
+            if check.isErr():
+              handleUnexpectedData(check.error)
+              ApiResponse[ProduceAttestationDataResponse].err(check.error)
+            else:
+              ApiResponse[ProduceAttestationDataResponse].ok(res.get())
         of 400:
           handle400()
           ApiResponse[ProduceAttestationDataResponse].err(ResponseInvalidError)
@@ -1773,7 +1797,12 @@ proc produceAttestationData*(
             handleUnexpectedData()
             ApiResponse[ProduceAttestationDataResponse].err($res.error)
           else:
-            ApiResponse[ProduceAttestationDataResponse].ok(res.get())
+            let check = checkAttestationData(res.get().data, slot)
+            if check.isErr():
+              handleUnexpectedData(check.error)
+              ApiResponse[ProduceAttestationDataResponse].err(check.error)
+            else:
+              ApiResponse[ProduceAttestationDataResponse].ok(res.get())
         of 400:
           handle400()
           ApiResponse[ProduceAttestationDataResponse].err(ResponseInvalidError)
@@ -1809,9 +1838,12 @@ proc produceAttestationData*(
         of 200:
           let res = decodeBytes(ProduceAttestationDataResponse, response.data,
                                 response.contentType)
-          if res.isOk(): return res.get().data
-
-          handleUnexpectedData()
+          if res.isOk():
+            let check = checkAttestationData(res.get().data, slot)
+            if check.isOk(): return res.get().data
+            handleUnexpectedData(check.error)
+          else:
+            handleUnexpectedData()
           false
         of 400:
           handle400()

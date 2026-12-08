@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2021-2024 Status Research & Development GmbH
+# Copyright (c) 2021-2026 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -38,7 +38,7 @@ proc runTest[T](suiteName, path: string, objType: typedesc[T]) =
         yaml.load(s, res)
         res
 
-      obj = newClone(parseTest(path/"object.ssz_snappy", SSZ, T))
+      obj = parseTest(path/"object.ssz_snappy", SSZ, ref T)
 
     var computedProof = newSeq[Eth2Digest](log2trunc(proof.leaf_index))
     build_proof(obj[], proof.leaf_index, computedProof).get
@@ -61,6 +61,8 @@ suite "EF - Light client - Single merkle proof" & preset():
     let fork = forkForPathComponent(path).valueOr:
       test "Light client - Single merkle proof - " & path:
         skip()
+      continue
+    if fork.hasStaleFixtures:
       continue
     for kind, path in walkDir(testsPath, relative = true, checkDir = true):
       let suitePath = testsPath/path

@@ -889,9 +889,6 @@ func chunkMaxSize[T](cfg: RuntimeConfig): uint32 =
       MAX_BLOBS_PER_BLOCK_ELECTRA: MAX_BLOB_COMMITMENTS_PER_BLOCK
     ).compute_max_data_column_sidecar_size() <= MAX_PAYLOAD_SIZE
     cfg.compute_max_data_column_sidecar_size().uint32
-  elif T is heze.SignedInclusionList:
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.14/specs/heze/p2p-interface.md#type-specific-ssz-bounds
-    MAX_SIGNED_INCLUSION_LIST_SIZE.uint32
   else:
     static: doAssert MAX_PAYLOAD_SIZE < high(uint32).uint64
     MAX_PAYLOAD_SIZE.uint32
@@ -914,13 +911,6 @@ template gossipMaxSize(cfg: RuntimeConfig, T: untyped): uint32 =
   elif T is gloas.SignedExecutionPayloadBid:
     static: doAssert MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE <= MAX_PAYLOAD_SIZE
     MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE.uint32
-  elif T is heze.SignedExecutionPayloadBid:
-    static:
-      doAssert MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE_HEZE <= MAX_PAYLOAD_SIZE
-    MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE_HEZE.uint32
-  elif T is heze.SignedInclusionList:
-    static: doAssert MAX_SIGNED_INCLUSION_LIST_SIZE <= MAX_PAYLOAD_SIZE
-    MAX_SIGNED_INCLUSION_LIST_SIZE.uint32
   elif T is bellatrix.SignedBeaconBlock or T is capella.SignedBeaconBlock or
        T is deneb.SignedBeaconBlock or T is electra.SignedBeaconBlock or
        T is fulu.SignedBeaconBlock or T is fulu.DataColumnSidecar or
@@ -3069,14 +3059,6 @@ proc broadcastPayloadAttestationMessage*(
     contextEpoch = msg.data.slot.epoch
     topic = getPayloadAttestationMessageTopic(
       node.forkDigestAtEpoch(contextEpoch))
-  node.broadcast(topic, msg)
-
-proc broadcastInclusionList*(
-    node: Eth2Node, msg: SignedInclusionList):
-    Future[SendResult] {.async: (raises: [CancelledError], raw: true).} =
-  let
-    contextEpoch = msg.message.slot.epoch
-    topic = getInclusionListTopic(node.forkDigestAtEpoch(contextEpoch))
   node.broadcast(topic, msg)
 
 proc broadcastExecutionPayloadEnvelope*(

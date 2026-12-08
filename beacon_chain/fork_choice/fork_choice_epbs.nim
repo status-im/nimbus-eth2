@@ -10,7 +10,7 @@
 import
   std/[enumerate, sets],
   ../consensus_object_pools/[blockchain_dag, spec_cache],
-  ./[fork_choice_focil, fork_choice_types, proto_array]
+  ./[fork_choice_types, proto_array]
 
 from ../spec/datatypes/gloas import
   ExecutionPayloadBid, PAYLOAD_TIMELY_THRESHOLD,
@@ -68,17 +68,10 @@ func payload_data_availability*(
   count > DATA_AVAILABILITY_TIMELY_THRESHOLD
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-should_extend_payload
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/heze/fork-choice.md#modified-should_extend_payload
 func should_extend_payload*(
-    self: var ForkChoiceBackend, cfg: RuntimeConfig,
-    root: Eth2Digest): bool =
+    self: var ForkChoiceBackend, root: Eth2Digest): bool =
   if root notin self.proto_array.fullBlockIndices:
     return false
-  # [New in Heze:EIP7805]
-  self.proto_array.slot(root).isErrOr:
-    if value.epoch >= cfg.HEZE_FORK_EPOCH and
-        not self.is_payload_inclusion_list_satisfied(root):
-      return false
   self.payload_timeliness(root, timely = true) and
     self.payload_data_availability(root, available = true)
 
@@ -105,7 +98,7 @@ proc should_build_on_full*(
     return true
   self.backend.should_build_on_full(head.root, full, wallSlot)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-is_bid_compatible_with_head
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-is_bid_compatible_with_head
 proc is_bid_compatible_with_head*(
     self: var ForkChoice, dag: ChainDAGRef,
     bid: gloas.ExecutionPayloadBid): bool =
@@ -113,11 +106,18 @@ proc is_bid_compatible_with_head*(
   let
     head = dag.head
     (headBlockHash, headParentHash) = dag.loadExecutionAndParentBlockHash(head)
+    builds_on_parent_block = (not head.parent.isNil) and
+      bid.parent_block_root == head.parent.root
     builds_on_parent_payload = headParentHash.isSome and
       bid.parent_block_hash == headParentHash.unsafeGet
 
-  if not head.parent.isNil and bid.parent_block_root == head.parent.root:
-    return builds_on_parent_payload
+  if builds_on_parent_block and builds_on_parent_payload:
+    let
+      bid_slot_ok = (head.slot + 1) == bid.slot
+      head_late = head.root notin self.backend.timely_attestation
+      proposer_equivocation = dag.is_proposer_equivocation(head.root)
+    return bid_slot_ok and (head_late or proposer_equivocation)
+
   if bid.parent_block_root != head.root:
     return false
   if self.should_build_on_full(
@@ -197,12 +197,13 @@ proc should_apply_proposer_boost*(
 
   true
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-on_payload_attestation_message
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/gloas/fork-choice.md#new-on_payload_attestation_message
 proc on_payload_attestation_message*(
     self: var ForkChoice,
     dag: ChainDAGRef,
     validator_index: uint64,
-    data: PayloadAttestationData): FcResult[void] =
+    data: PayloadAttestationData,
+    wallTime: BeaconTime): FcResult[void] =
   ## Run ``on_payload_attestation_message`` upon receiving a new ``ptc_message``
   ## from either within a block or directly on the wire.
   template beacon_block_root: untyped = data.beacon_block_root
@@ -227,7 +228,7 @@ proc on_payload_attestation_message*(
 
   # Check that the attestation is for the current slot. The signature is
   # verified upstream in `validatePayloadAttestationMessage` (gossip).
-  if slot != self.checkpoints.time.slotOrZero(dag.timeParams):
+  if slot != wallTime.slotOrZero(dag.timeParams):
     return err ForkChoiceError(kind: fcInvalidPayloadAttestation)
 
   let
@@ -259,8 +260,7 @@ proc on_payload_attestation_message*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-on_execution_payload_envelope
 func on_execution_payload*(
     self: var ForkChoice, cfg: RuntimeConfig, timeParams: TimeParams,
-    signedEnvelope: SignedExecutionPayloadEnvelope,
-    inclusion_list_satisfied = true): FcResult[void] =
+    signedEnvelope: SignedExecutionPayloadEnvelope): FcResult[void] =
   ## Run ``on_execution_payload_envelope`` upon receiving a new execution
   ## payload envelope.
   template envelope: untyped = signedEnvelope.message
@@ -274,12 +274,6 @@ func on_execution_payload*(
   if beacon_block_root notin self.backend.proto_array.indices:
     return err ForkChoiceError(kind: fcFinalizedNodeUnknown,
                                 blockRoot: beacon_block_root)
-
-  # [New in Heze:EIP7805]
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/heze/fork-choice.md#modified-on_execution_payload_envelope
-  if current_slot.epoch >= cfg.HEZE_FORK_EPOCH:
-    self.backend.record_payload_inclusion_list_satisfaction(
-      beacon_block_root, inclusion_list_satisfied)
 
   # Add execution payload envelope to the store
   self.backend.proto_array.onPayloadVerified(beacon_block_root)

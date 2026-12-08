@@ -109,7 +109,7 @@ proc new*(
     blocksChunkSize: blocksChunkSize,
     sidecarsChunkSize: sidecarsChunkSize,
     localPeerId: net.peerId(),
-    sdag: SyncDag.init(Peer, PeerId, cm.dag.cfg),
+    sdag: SyncDag.init(Peer, PeerId, cm.dag.cfg, cm.dag.genesisBlockRoot()),
   )
 
 proc now*(sm: typedesc[SyncMoment], slots: uint64): SyncMoment {.inline.} =

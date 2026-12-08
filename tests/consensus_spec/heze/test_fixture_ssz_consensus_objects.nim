@@ -59,7 +59,7 @@ proc checkSSZ(
    # Deserialize into a ref object to not fill Nim stack
    let encoded = snappy.decode(
      readFileBytes(dir/"serialized.ssz_snappy"), MaxObjectSize)
-   let deserialized = newClone(sszDecodeEntireInput(encoded, T))
+   let deserialized = sszDecodeEntireInput(encoded, ref T)
 
    # SignedBeaconBlocks usually not hashed because they're identified by
    # htr(BeaconBlock), so do it manually
@@ -81,7 +81,7 @@ proc checkSSZ(
   # Deserialize into a ref object to not fill Nim stack
   let encoded = snappy.decode(
     readFileBytes(dir/"serialized.ssz_snappy"), MaxObjectSize)
-  let deserialized = newClone(sszDecodeEntireInput(encoded, T))
+  let deserialized = sszDecodeEntireInput(encoded, ref T)
 
   check: expectedHash.root == "0x" & toLowerAscii($hash_tree_root(deserialized[]))
 
@@ -103,6 +103,12 @@ suite "EF - Heze - SSZ consensus objects " & preset():
   doAssert dirExists(SSZDir), "You need to run the \"download_test_vectors.sh\" script to retrieve the consensus spec test vectors."
   for pathKind, sszType in walkDir(SSZDir, relative = true, checkDir = true):
     doAssert pathKind == pcDir
+
+    if ConsensusFork.Heze.hasStaleFixtures and sszType in [
+        "BeaconBlock", "BeaconBlockBody", "BeaconState", "ExecutionPayloadBid",
+        "SignedBeaconBlock", "SignedExecutionPayloadBid",
+        "InclusionList", "SignedInclusionList"]:
+      continue
 
     test &"  Testing    {sszType}":
       let path = SSZDir/sszType
@@ -152,13 +158,12 @@ suite "EF - Heze - SSZ consensus objects " & preset():
           of "ExecutionPayloadEnvelope":
             checkSSZ(ExecutionPayloadEnvelope, path, hash)
           of "ExecutionPayloadBid":
-            checkSSZ(heze.ExecutionPayloadBid, path, hash)
+            checkSSZ(gloas.ExecutionPayloadBid, path, hash)
           of "ExecutionRequests":
             checkSSZ(gloas.ExecutionRequests, path, hash)
           of "Fork": checkSSZ(Fork, path, hash)
           of "ForkData": checkSSZ(ForkData, path, hash)
           of "HistoricalBatch": checkSSZ(HistoricalBatch, path, hash)
-          of "InclusionList": checkSSZ(heze.InclusionList, path, hash)
           of "HistoricalSummary": checkSSZ(HistoricalSummary, path, hash)
           of "IndexedAttestation":
             checkSSZ(gloas.IndexedAttestation, path, hash)
@@ -204,9 +209,7 @@ suite "EF - Heze - SSZ consensus objects " & preset():
           of "SignedExecutionPayloadEnvelope":
             checkSSZ(SignedExecutionPayloadEnvelope, path, hash)
           of "SignedExecutionPayloadBid":
-            checkSSZ(heze.SignedExecutionPayloadBid, path, hash)
-          of "SignedInclusionList":
-            checkSSZ(heze.SignedInclusionList, path, hash)
+            checkSSZ(gloas.SignedExecutionPayloadBid, path, hash)
           of "SignedProposerPreferences":
             checkSSZ(SignedProposerPreferences, path, hash)
           of "SignedVoluntaryExit": checkSSZ(SignedVoluntaryExit, path, hash)

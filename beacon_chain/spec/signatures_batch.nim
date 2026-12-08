@@ -204,16 +204,6 @@ func payload_attestation_signature_set*(
 
   SignatureSet.init(pubkey, signing_root, signature)
 
-# See also: verify_inclusion_list_signature
-func inclusion_list_signature_set*(
-    fork: Fork, genesis_validators_root: Eth2Digest,
-    msg: InclusionList,
-    pubkey: CookedPubKey, signature: CookedSig): SignatureSet =
-  let signing_root = compute_inclusion_list_signing_root(
-    fork, genesis_validators_root, msg)
-
-  SignatureSet.init(pubkey, signing_root, signature)
-
 # See also: verify_voluntary_exit_signature
 func voluntary_exit_signature_set*(
     fork: Fork, genesis_validators_root: Eth2Digest,
@@ -396,6 +386,12 @@ proc collectSignatureSets*(
   #   including peer or RPC
   #   have at most MAX_ATTESTER_SLASHINGS attester slashings.
   for slashing in signed_block.message.body.attester_slashings:
+    if slashing.attestation_1.attesting_indices.lenu64 >
+        MAX_VALIDATORS_PER_COMMITTEE * MAX_COMMITTEES_PER_SLOT or
+      slashing.attestation_2.attesting_indices.lenu64 >
+        MAX_VALIDATORS_PER_COMMITTEE * MAX_COMMITTEES_PER_SLOT:
+      return err("collectSignatureSets: too many attesting indices")
+
     # Attestation 1
     block:
       let

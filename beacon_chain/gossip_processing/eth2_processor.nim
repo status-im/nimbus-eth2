@@ -18,8 +18,8 @@ import
   ../consensus_object_pools/[
     attestation_pool, block_clearance, block_quarantine, blockchain_dag,
     column_quarantine, envelope_quarantine, execution_payload_pool,
-    inclusion_list_pool, payload_attestation_pool, light_client_pool,
-    sync_committee_msg_pool, validator_change_pool],
+    payload_attestation_pool, light_client_pool, sync_committee_msg_pool,
+    validator_change_pool],
   ../validators/validator_pool,
   ../beacon_clock,
   ./[gossip_validation, block_processor, batch_validation],
@@ -97,13 +97,6 @@ declareCounter beacon_payload_attestations_dropped,
   "Number of invalid payload attestations dropped by this node",
   labels = ["reason"]
 
-declareCounter beacon_inclusion_lists_received,
-  "Number of valid inclusion lists processed by this node"
-
-declareCounter beacon_inclusion_lists_dropped,
-  "Number of invalid inclusion lists dropped by this node",
-  labels = ["reason"]
-
 const delayBuckets = [2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0, Inf]
 
 declareHistogram beacon_attestation_delay,
@@ -159,7 +152,6 @@ type
     lightClientPool: ref LightClientPool
     executionPayloadBidPool*: ref ExecutionPayloadBidPool
     payloadAttestationPool*: ref PayloadAttestationPool
-    inclusionListPool*: ref InclusionListPool
     seenProposerPreferences*: SeenProposerPreferences
 
     doppelgangerDetection*: DoppelgangerProtection
@@ -209,7 +201,6 @@ proc new*(T: type Eth2Processor,
           lightClientPool: ref LightClientPool,
           executionPayloadBidPool: ref ExecutionPayloadBidPool,
           payloadAttestationPool: ref PayloadAttestationPool,
-          inclusionListPool: ref InclusionListPool,
           quarantine: ref Quarantine,
           fuluColumnQuarantine: ref FuluColumnQuarantine,
           gloasColumnQuarantine: ref GloasColumnQuarantine,
@@ -232,7 +223,6 @@ proc new*(T: type Eth2Processor,
     lightClientPool: lightClientPool,
     executionPayloadBidPool: executionPayloadBidPool,
     payloadAttestationPool: payloadAttestationPool,
-    inclusionListPool: inclusionListPool,
     quarantine: quarantine,
     fuluColumnQuarantine: fuluColumnQuarantine,
     gloasColumnQuarantine: gloasColumnQuarantine,
@@ -781,7 +771,7 @@ proc processSyncCommitteeMessage*(
 ): Future[Result[void, ValidationError]] {.async: (raises: [CancelledError]).} =
   let
     wallTime = self.getCurrentBeaconTime()
-    wallSlot = wallTime.slotOrZero(self.dag.timeParams)
+    (afterGenesis, wallSlot) = wallTime.toSlot(self.dag.timeParams)
     consensusFork =
       self.dag.cfg.consensusForkAtEpoch(syncCommitteeMsg.slot.epoch)
 
@@ -789,6 +779,10 @@ proc processSyncCommitteeMessage*(
     syncCommitteeMsg = shortLog(syncCommitteeMsg)
     subcommitteeIdx
     wallSlot
+
+  if not afterGenesis:
+    notice "Sync committee message before genesis"
+    return errIgnore("Sync committee message before genesis")
 
   # Potential under/overflows are fine; would just create odd metrics and logs
   let delay = wallTime -
@@ -830,13 +824,17 @@ proc processSignedContributionAndProof*(
 ): Future[Result[void, ValidationError]] {.async: (raises: [CancelledError]).} =
   let
     wallTime = self.getCurrentBeaconTime()
-    wallSlot = wallTime.slotOrZero(self.dag.timeParams)
+    (afterGenesis, wallSlot) = wallTime.toSlot(self.dag.timeParams)
 
   logScope:
     signature = shortLog(contributionAndProof.signature)
     aggregator_index = contributionAndProof.message.aggregator_index
     selection_proof = contributionAndProof.message.selection_proof
     wallSlot
+
+  if not afterGenesis:
+    notice "Contribution before genesis"
+    return errIgnore("Contribution before genesis")
 
   # Potential under/overflows are fine; would just create odd metrics and logs
   let
@@ -963,50 +961,12 @@ proc processPayloadAttestationMessage*(
   # Record the PTC vote in fork choice.
   self.attestationPool[].forkChoice.on_payload_attestation_message(
       self.dag, payload_attestation_message.validator_index,
-      payload_attestation_message.data).isOkOr:
+      payload_attestation_message.data, wallTime).isOkOr:
     debug "on_payload_attestation_message failed", error
 
   beacon_payload_attestations_received.inc()
 
   trace "Payload attestation validated"
-  return ok()
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.13/specs/heze/fork-choice.md#new-on_inclusion_list
-proc processSignedInclusionList*(
-    self: ref Eth2Processor, src: MsgSource,
-    signed_inclusion_list: SignedInclusionList
-): Future[ValidationRes] {.async: (raises: [CancelledError]).} =
-  template message: untyped = signed_inclusion_list.message
-
-  let wallTime = self.getCurrentBeaconTime()
-
-  logScope:
-    inclusionListSlot = message.slot
-    validatorIndex = message.validator_index
-
-  let v = await validateInclusionList(
-    self.dag, self.inclusionListPool, self.batchCrypto,
-    signed_inclusion_list, wallTime)
-  if v.isErr():
-    debug "Dropping inclusion list", reason = $v.error
-    beacon_inclusion_lists_dropped.inc(1, [$v.error[0]])
-    return err(v.error())
-
-  # `on_inclusion_list` marks the list timely when it arrived before the
-  # inclusion list deadline within its slot; only timely lists constrain the
-  # next proposer.
-  let
-    timeParams = self.dag.timeParams
-    is_timely =
-      wallTime - message.slot.start_beacon_time(timeParams) <
-        timeParams.inclusionListSlotOffset
-
-  discard self.inclusionListPool[].addInclusionList(
-    signed_inclusion_list, is_timely, wallTime)
-
-  beacon_inclusion_lists_received.inc()
-
-  trace "Inclusion list validated", is_timely
   ok()
 
 proc processProposerPreferences*(

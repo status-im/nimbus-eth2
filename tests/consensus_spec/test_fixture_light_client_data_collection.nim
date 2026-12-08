@@ -22,7 +22,7 @@ import
   ../../beacon_chain/consensus_object_pools/[block_clearance, block_quarantine],
   ../../beacon_chain/spec/forks,
   # Test utilities
-  ../testutil, ../testbcutil,
+  ../testutil, ../testbcutil, ../testdbutil,
   ./fixtures_utils, ./os_ops
 
 type
@@ -184,6 +184,7 @@ proc runTest(suiteName, path: string, consensusFork: static ConsensusFork) =
             dag.getLightClientFinalityUpdate()
           step.checks.latestOptimisticUpdate ==
             dag.getLightClientOptimisticUpdate()
+          dag.lcBackfillDataMatchesFinalized()
 
 suite "EF - Light client - Data collection" & preset():
   const presetPath = SszTestsDir/const_preset
