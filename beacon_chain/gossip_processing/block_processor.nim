@@ -22,7 +22,7 @@ from ../consensus_object_pools/blockchain_dag import
   forkAtEpoch, loadExecutionBlockHash,
   markExecutionValid, validatorKey, is_optimistic
 from ../beacon_clock import GetBeaconTimeFn, toFloatSeconds
-
+from ./gossip_validation import get_max_payload_gas_limit
 from ../consensus_object_pools/block_dag import
   BlockRef, OptimisticStatus, executionValid, root, shortLog, slot
 from ../consensus_object_pools/block_pools_types import

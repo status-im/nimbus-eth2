@@ -980,27 +980,6 @@ proc validateExecutionPayload*(
     return dag.checkedReject(
       "ExecutionPayload: payload's parent hash does not match the latest block hash")
 
-  let builderKey = withState(dag.headState):
-    when consensusFork >= ConsensusFork.Gloas:
-      if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
-        forkyState.data.validators.item(proposerIndex).pubkey
-      else:
-        if bid.builder_index >= forkyState.data.builders.lenu64:
-          return dag.checkedReject("ExecutionPayload: unknown builder")
-        forkyState.data.builders.item(bid.builder_index).pubkey
-    else:
-      return dag.checkedReject("ExecutionPayload: invalid fork")
-
-  # [REJECT] The envelope signature is valid
-  if not verify_execution_payload_envelope_signature(
-      dag.forkAtEpoch(envelope.slot.epoch),
-      dag.genesis_validators_root,
-      envelope.slot.epoch,
-      signed_execution_payload_envelope.message,
-      builderKey,
-      signed_execution_payload_envelope.signature):
-    return dag.checkedReject("ExecutionPayload: invalid envelope signature")
-
   let bsi = BlockSlotId.init(blckRef.bid, payload.slot_number)
 
   template isAtBlock(state: ForkedHashedBeaconState): bool =
@@ -1034,6 +1013,24 @@ proc validateExecutionPayload*(
           hash_tree_root(forkyState.data.payload_expected_withdrawals):
         return dag.checkedReject(
           "ExecutionPayload: payload's withdrawals do not match the expected withdrawals")
+
+      let builderKey =
+        if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
+          forkyState.data.validators.item(proposerIndex).pubkey
+        else:
+          if bid.builder_index >= forkyState.data.builders.lenu64:
+            return dag.checkedReject("ExecutionPayload: unknown builder")
+          forkyState.data.builders.item(bid.builder_index).pubkey
+
+      # [REJECT] The envelope signature is valid
+      if not verify_execution_payload_envelope_signature(
+          dag.forkAtEpoch(envelope.slot.epoch),
+          dag.genesis_validators_root,
+          envelope.slot.epoch,
+          signed_execution_payload_envelope.message,
+          builderKey,
+          signed_execution_payload_envelope.signature):
+        return dag.checkedReject("ExecutionPayload: invalid envelope signature")
     else:
       return dag.checkedReject("ExecutionPayload: invalid fork")
 
