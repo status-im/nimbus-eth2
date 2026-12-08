@@ -327,10 +327,9 @@ proc makeEngineBlock*(
     sync_aggregate = node.syncCommitteeMsgPool[].produceSyncAggregate(head.bid, slot)
     signed_execution_payload_bid =
       when consensusFork >= ConsensusFork.Gloas:
-        builderBid.valueOr:
-          makeSignedExecutionPayloadBid(
-            eps.executionPayload, execution_requests, eps.kzg_commitments,
-            state.latest_block_root, slot)
+        makeSignedExecutionPayloadBid(
+          eps.executionPayload, execution_requests, eps.kzg_commitments,
+          state.latest_block_root, slot)
       else:
         default(gloas.SignedExecutionPayloadBid)
     payload_attestations =
@@ -748,7 +747,7 @@ proc makeGloasBuilderBlock*(
     graffiti: GraffitiBytes,
     head: BlockRef,
     slot: Slot,
-    signed_execution_payload_bid: typeof(state).kind.SignedExecutionPayloadBid,
+    signed_execution_payload_bid: gloas.SignedExecutionPayloadBid,
     parent_execution_requests: typeof(state).kind.ExecutionRequests,
     verificationFlags: UpdateFlags,
 ): Result[
