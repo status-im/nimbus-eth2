@@ -181,9 +181,6 @@ func groupSidecars*(
     if checks.missingOrExcl(sidecarIdent):
       return err("Received data column outside the request")
 
-    # Enforce the spec's structural checks (index range, non-empty, blob limit,
-    # matching column/commitment/proof lengths) before anything else, so that
-    # oversized sidecars are rejected before they reach the quarantine.
     ? verify_data_column_sidecar(cfg, sidecar[])
     # TODO (cheatfate): Batch verification could improve performance here.
     ? verify_data_column_sidecar_inclusion_proof(sidecar[])
