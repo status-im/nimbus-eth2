@@ -8,6 +8,7 @@
 {.push raises: [], gcsafe.}
 {.used.}
 
+import std/[algorithm, sequtils]
 import unittest2
 import ../beacon_chain/sync/[sync_range, response_utils],
        ../beacon_chain/spec/[forks, column_map]
@@ -68,6 +69,32 @@ func createFuluDataColumnSidecar(
     discard res.kzg_commitments.add(default(KzgCommitment))
     discard res.kzg_proofs.add(default(KzgProof))
   newClone res
+
+func createValidFuluDataColumnSidecars(
+    slot: Slot,
+    map: ColumnMap,
+    blobsCount = 1
+): seq[ref fulu.DataColumnSidecar] =
+  ## Sidecars of one block carrying a valid commitments inclusion proof.
+  var body: fulu.BeaconBlockBody
+  for i in 0 ..< blobsCount:
+    var commitment: KzgCommitment
+    commitment.bytes[0] = byte(i + 1)
+    discard body.blob_kzg_commitments.add(commitment)
+
+  const helper_indices = get_helper_indices(KZG_COMMITMENTS_GINDEX)
+  var body_root: Eth2Digest
+  let proof =
+    body.hash_tree_root(helper_indices, body_root).expect("Valid gindex")
+
+  var res: seq[ref fulu.DataColumnSidecar]
+  for index in map:
+    let sidecar = createFuluDataColumnSidecar(slot, index, blobsCount)
+    sidecar[].kzg_commitments = body.blob_kzg_commitments
+    sidecar[].kzg_commitments_inclusion_proof = proof
+    sidecar[].signed_block_header.message.body_root = body_root
+    res.add(sidecar)
+  res
 
 func createGloasDataColumnSidecar(
     slot: Slot,
@@ -538,6 +565,27 @@ suite "Response utilities test suite":
           res.isErr() == true
           res.error == "Data column contains zero blobs"
 
+      block:
+        let
+          valid = createValidFuluDataColumnSidecars(Slot(99), columnMap, 3)
+          res = groupSidecars(
+            cfg, SyncRange.init(Slot(99)..Slot(99)), columnMap, valid)
+        check:
+          res.isOk() == true
+          len(res.get()) == len(valid)
+
+      block:
+        # A sibling with tampered commitments under the same header must not
+        # be accepted on the strength of the previously verified sidecar.
+        var tampered =
+          createValidFuluDataColumnSidecars(Slot(99), columnMap, 3)
+        tampered[^1][].kzg_commitments[0].bytes[0] = byte(0xFF)
+        let res = groupSidecars(
+          cfg, SyncRange.init(Slot(99)..Slot(99)), columnMap, tampered)
+        check:
+          res.isErr() == true
+          res.error == "DataColumnSidecar: Inclusion proof is invalid"
+
     test "groupSidecars(SyncRange, ColumnMap, gloas.DataColumnSidecar) " & testName & " test":
       let chain =
         createGloasDataColumnSidecarList(Slot(99)..Slot(131), columnMap)
@@ -652,6 +700,29 @@ suite "Response utilities test suite":
         check:
           res.isErr() == true
           res.error == "Data column contains too many blobs"
+
+      block:
+        let
+          valid = createValidFuluDataColumnSidecars(Slot(100), columnMap, 3)
+          ident = DataColumnsByRootIdentifier(
+            block_root: hash_tree_root(valid[0][].signed_block_header.message),
+            indices: List[ColumnIndex, Limit(NUMBER_OF_COLUMNS)](
+              valid.mapIt(it[].index)))
+        # Reverse to exercise the unordered (table based) path.
+        var reversed = valid
+        reversed.reverse()
+        let res = groupSidecars(cfg, [ident], len(valid), reversed)
+        check:
+          res.isOk() == true
+          len(res.get()) == len(valid)
+
+        var tampered =
+          createValidFuluDataColumnSidecars(Slot(100), columnMap, 3)
+        tampered[^1][].kzg_commitments[0].bytes[0] = byte(0xFF)
+        let res2 = groupSidecars(cfg, [ident], len(tampered), tampered)
+        check:
+          res2.isErr() == true
+          res2.error == "DataColumnSidecar: Inclusion proof is invalid"
 
     test "groupSidecars(DataColumnsByRootIdentifier, gloas.DataColumnSidecar) " & testName & " test":
       let
