@@ -78,6 +78,7 @@ func shortLog*(bid: BlockHid): string =
   $bid.slot & "@" & shortLog(bid.root) & ">" & shortLog(bid.parent_root)
 
 func groupSidecars*(
+    cfg: RuntimeConfig,
     srange: SyncRange,
     map: ColumnMap,
     columns: openArray[ref fulu.DataColumnSidecar]
@@ -105,6 +106,7 @@ func groupSidecars*(
         if uint64(grouped[^1].sidecar[].index) >= uint64(sidecar[].index):
           return err("Invalid order or duplicate data column sidecars found")
 
+    ? verify_data_column_sidecar(cfg, sidecar[])
     # TODO (cheatfate): Batch verification could improve performance here.
     ? verify_data_column_sidecar_inclusion_proof(sidecar[])
 
@@ -149,6 +151,7 @@ func groupSidecars*(
   ok(grouped)
 
 func groupSidecars*(
+    cfg: RuntimeConfig,
     idents: openArray[DataColumnsByRootIdentifier],
     columnsRequested: int,
     columns: openArray[ref fulu.DataColumnSidecar]
@@ -178,6 +181,10 @@ func groupSidecars*(
     if checks.missingOrExcl(sidecarIdent):
       return err("Received data column outside the request")
 
+    # Enforce the spec's structural checks (index range, non-empty, blob limit,
+    # matching column/commitment/proof lengths) before anything else, so that
+    # oversized sidecars are rejected before they reach the quarantine.
+    ? verify_data_column_sidecar(cfg, sidecar[])
     # TODO (cheatfate): Batch verification could improve performance here.
     ? verify_data_column_sidecar_inclusion_proof(sidecar[])
 
