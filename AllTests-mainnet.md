@@ -862,6 +862,12 @@ AllTests-mainnet
 ```diff
 + pre-1.1.0                                                                                  OK
 ```
+## PQ BLS withdrawal credentials
+```diff
++ Deposit with BLS credentials creates no validator                                          OK
++ Legacy deposit with BLS credentials creates no validator                                   OK
++ Top-up with BLS credentials adds the balance                                               OK
+```
 ## PQ REST encoding and decoding
 ```diff
 + Aggregate and proof                                                                        OK

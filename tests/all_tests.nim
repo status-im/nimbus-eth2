@@ -47,6 +47,7 @@ import # Unit test
   ./test_payload_attestation_pool,
   ./test_peer_pool,
   ./test_peerdas_helpers,
+  ./test_pq_bls_credentials,
   ./test_pq_fork,
   ./test_pq_rest,
   ./test_pq_keystore,
