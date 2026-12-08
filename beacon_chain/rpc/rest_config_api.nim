@@ -515,8 +515,6 @@ proc installConfigApiHandlers*(router: var RestRouter, node: BeaconNode) =
             Base10.toString(MAX_ATTESTER_SLASHING_SIZE),
           MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE:
             Base10.toString(MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE),
-          MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE_HEZE:
-            Base10.toString(MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE_HEZE),
         )
       )
     cachedDepositContract =

@@ -61,6 +61,9 @@ func forkForPathComponent*(forkPath: string): Opt[ConsensusFork] =
       return ok fork
   err()
 
+template hasStaleFixtures*(consensusFork: ConsensusFork): bool =
+  consensusFork == ConsensusFork.Heze
+
 # #######################
 # Mock RuntimeConfig
 

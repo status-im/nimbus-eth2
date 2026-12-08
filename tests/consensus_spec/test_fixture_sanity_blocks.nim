@@ -18,8 +18,8 @@ from std/sequtils import countIt
 from ../../beacon_chain/spec/presets import
   const_preset, defaultRuntimeConfig, readRuntimeConfig
 from ./fixtures_utils import
-  SSZ, SszTestsDir, hash_tree_root, loadBlock, loadForkedState, parseTest,
-  readSszBytes, toSszType
+  SSZ, SszTestsDir, hasStaleFixtures, hash_tree_root, loadBlock,
+  loadForkedState, parseTest, readSszBytes, toSszType
 
 proc runTest(
     consensusFork: static ConsensusFork,
@@ -101,4 +101,5 @@ template runForkBlockTests(consensusFork: static ConsensusFork) =
           RandomDir, suiteName, path)
 
 withAll(ConsensusFork):
-  runForkBlockTests(consensusFork)
+  when not consensusFork.hasStaleFixtures:
+    runForkBlockTests(consensusFork)

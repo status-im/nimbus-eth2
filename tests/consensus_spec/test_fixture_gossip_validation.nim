@@ -457,8 +457,7 @@ template bidAttestationPool(
 proc runGossipExecutionPayloadBid(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  debugHezeComment "Heze `SignedExecutionPayloadBid` adds `inclusion_list_bits`"
-  when consensusFork == ConsensusFork.Gloas:
+  when consensusFork >= ConsensusFork.Gloas:
     gossipTest(
         suiteName, path, consensusFork, gloas.SignedExecutionPayloadBid, (
           let
@@ -480,6 +479,8 @@ template gossipSuite(
         continue
       let fork = forkForPathComponent(path).valueOr:
         raiseAssert "Unknown test fork: " & testsPath
+      if fork.hasStaleFixtures:
+        continue
       withConsensusFork(fork):
         when consensusFork >= ConsensusFork.Fulu:
           for kind, path in walkDir(

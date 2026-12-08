@@ -104,6 +104,12 @@ suite "EF - Heze - SSZ consensus objects " & preset():
   for pathKind, sszType in walkDir(SSZDir, relative = true, checkDir = true):
     doAssert pathKind == pcDir
 
+    if ConsensusFork.Heze.hasStaleFixtures and sszType in [
+        "BeaconBlock", "BeaconBlockBody", "BeaconState", "ExecutionPayloadBid",
+        "SignedBeaconBlock", "SignedExecutionPayloadBid",
+        "InclusionList", "SignedInclusionList"]:
+      continue
+
     test &"  Testing    {sszType}":
       let path = SSZDir/sszType
       for pathKind, sszTestKind in walkDir(
@@ -152,13 +158,12 @@ suite "EF - Heze - SSZ consensus objects " & preset():
           of "ExecutionPayloadEnvelope":
             checkSSZ(ExecutionPayloadEnvelope, path, hash)
           of "ExecutionPayloadBid":
-            checkSSZ(heze.ExecutionPayloadBid, path, hash)
+            checkSSZ(gloas.ExecutionPayloadBid, path, hash)
           of "ExecutionRequests":
             checkSSZ(gloas.ExecutionRequests, path, hash)
           of "Fork": checkSSZ(Fork, path, hash)
           of "ForkData": checkSSZ(ForkData, path, hash)
           of "HistoricalBatch": checkSSZ(HistoricalBatch, path, hash)
-          of "InclusionList": checkSSZ(heze.InclusionList, path, hash)
           of "HistoricalSummary": checkSSZ(HistoricalSummary, path, hash)
           of "IndexedAttestation":
             checkSSZ(gloas.IndexedAttestation, path, hash)
@@ -204,9 +209,7 @@ suite "EF - Heze - SSZ consensus objects " & preset():
           of "SignedExecutionPayloadEnvelope":
             checkSSZ(SignedExecutionPayloadEnvelope, path, hash)
           of "SignedExecutionPayloadBid":
-            checkSSZ(heze.SignedExecutionPayloadBid, path, hash)
-          of "SignedInclusionList":
-            checkSSZ(heze.SignedInclusionList, path, hash)
+            checkSSZ(gloas.SignedExecutionPayloadBid, path, hash)
           of "SignedProposerPreferences":
             checkSSZ(SignedProposerPreferences, path, hash)
           of "SignedVoluntaryExit": checkSSZ(SignedVoluntaryExit, path, hash)
