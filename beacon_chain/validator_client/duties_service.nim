@@ -123,6 +123,63 @@ proc fetchPqXmssCaches(
     res[pubkey] = cache
   res
 
+proc loadPqVrfTreeStates(
+    vc: ValidatorClientRef, leaves: Table[Eth2Digest, ValidatorPubKey]) =
+  ## Complete the VRF trees of the local validators of ``leaves``, named by
+  ## leaf 1 of their tree, from the file of `--vrf-state-url`.
+  let
+    pool = vc.attachedValidators
+    records = findVrfTreeStates(vc.pqVrfTreeStates, leaves)
+  var states: seq[(AttachedValidator, VrfTreeState)]
+  for pubkey in leaves.values:
+    let validator = pool[].getValidator(pubkey).valueOr:
+      continue
+    if not validator.needsVrfTreeState:
+      continue
+    let state =
+      if pubkey in records:
+        VrfTreeState.init(vc.pqVrfTreeStates, records.getOrDefault(pubkey))
+      else:
+        Opt.none(VrfTreeState)
+    if state.isNone:
+      error "No VRF tree state for PQ validator, it cannot propose; " &
+            "see --vrf-state-url", validator = shortLog(validator)
+      continue
+    states.add (validator, state.get)
+  for validator in pool[].loadVrfTreeStates(states):
+    error "VRF tree state is not that of the PQ validator",
+          validator = shortLog(validator)
+
+proc scheduleVrfTreeStatesRetry(vc: ValidatorClientRef) =
+  vc.pqVrfRetryPause =
+    if vc.pqVrfRetryPause == ZeroDuration:
+      chronos.seconds(15)
+    else:
+      min(vc.pqVrfRetryPause * 2, chronos.minutes(5))
+  vc.pqVrfRetryAt = Moment.now() + vc.pqVrfRetryPause
+
+proc retryVrfTreeStates(
+    vc: ValidatorClientRef) {.async: (raises: [CancelledError]).} =
+  ## Download the file of `--vrf-state-url` again, with growing pauses, when
+  ## the download failed and local validators lack their VRF tree state,
+  ## without which they cannot propose.
+  if vc.config.vrfStateUrl.isNone or len(vc.pqVrfTreeStates) > 0 or
+      Moment.now() < vc.pqVrfRetryAt:
+    return
+  let missing = vc.attachedValidators[].pqVrfMissingLeaves()
+  if len(missing) == 0:
+    return
+  vc.pqVrfTreeStates = await fetchVrfTreeStates(vc.config.vrfStateUrl.get)
+  if len(vc.pqVrfTreeStates) == 0:
+    vc.scheduleVrfTreeStatesRetry()
+    info "VRF tree states not available, PQ validators cannot propose; " &
+         "trying again", url = vc.config.vrfStateUrl.get,
+         pause = vc.pqVrfRetryPause
+    return
+  vc.loadPqVrfTreeStates(missing)
+  if len(vc.attachedValidators[].pqVrfMissingLeaves()) == 0:
+    info "Loaded VRF tree states of PQ validators, they can propose"
+
 proc derivePqKeys(
     service: DutiesServiceRef
 ) {.async: (raises: [CancelledError]).} =
@@ -162,6 +219,8 @@ proc derivePqKeys(
     pool[].pqSeedSource = Opt.some seedSource
   pool[].assignPqAccountSeeds()
 
+  await vc.retryVrfTreeStates()
+
   let secondLeaves = pool[].pqVrfSecondLeaves()
   if len(secondLeaves) == 0:
     return
@@ -181,30 +240,16 @@ proc derivePqKeys(
   if not vc.pqArtifactsFetched:
     if vc.config.vrfStateUrl.isSome:
       vc.pqVrfTreeStates = await fetchVrfTreeStates(vc.config.vrfStateUrl.get)
+      if len(vc.pqVrfTreeStates) == 0:
+        # A network that comes back later is not missed
+        vc.scheduleVrfTreeStatesRetry()
     vc.pqArtifactsFetched = true
 
   let
     records = findVrfTreeStates(vc.pqVrfTreeStates, secondLeaves)
     xmssCaches = await vc.fetchPqXmssCaches(records)
   pool[].initPqKeys(xmssCaches)
-
-  for pubkey in secondLeaves.values:
-    let validator = pool[].getValidator(pubkey).valueOr:
-      continue
-    if validator.xmssPubkey.isNone:
-      continue
-    let vrfTreeState =
-      if pubkey in records:
-        VrfTreeState.init(vc.pqVrfTreeStates, records.getOrDefault(pubkey))
-      else:
-        Opt.none(VrfTreeState)
-    if vrfTreeState.isNone:
-      error "No VRF tree state for PQ validator, it cannot propose; " &
-            "see --vrf-state-url", validator = shortLog(validator)
-    elif not validator.loadVrfTreeState(vrfTreeState.get):
-      error "VRF tree state is not that of the PQ validator",
-            validator = shortLog(validator),
-            state_root = shortLog(vrfTreeState.get.root)
+  vc.loadPqVrfTreeStates(secondLeaves)
 
   info "Preparing XMSS bottom trees", validators = len(secondLeaves)
   pool.preparePqLeavesFrom(vc.currentSlot())

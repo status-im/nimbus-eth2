@@ -1217,10 +1217,20 @@ func vrfRoot*(v: AttachedValidator): Opt[Eth2Digest] =
   else:
     v.pqKeys.vrf.root
 
-proc loadVrfTreeState*(v: AttachedValidator, state: VrfTreeState): bool =
-  ## Complete the validator's VRF tree with its precomputed ``state``; `false`
-  ## when the state is that of another tree.
-  not v.pqKeys.isNil and v.pqKeys.vrf.load(state)
+func needsVrfTreeState*(v: AttachedValidator): bool =
+  ## Whether the VRF tree of the validator's PQ keys lacks its precomputed
+  ## state: the validator cannot propose before it is loaded.
+  not v.pqKeys.isNil and v.pqKeys.vrf.root.isNone
+
+proc pqVrfMissingLeaves*(
+    pool: ValidatorPool): Table[Eth2Digest, ValidatorPubKey] =
+  ## `pqVrfSecondLeaves` for the local validators whose PQ keys are derived
+  ## and whose VRF tree lacks its state.
+  var res: Table[Eth2Digest, ValidatorPubKey]
+  for validator in pool.validators.values:
+    if validator.needsVrfTreeState:
+      res[vrfLeaf(vrfSeed(validator), 1)] = validator.pubkey
+  res
 
 proc loadPqTreeCache*(pool: var ValidatorPool): XmssTreeCaches =
   ## The trees of the PQ keys of local validators that the node wrote to its
@@ -1296,6 +1306,46 @@ proc savePqTreeCache*(pool: var ValidatorPool) =
   info "Wrote trees of PQ validator keys",
     path = pool.pqTreeCachePath, validators = current.len,
     dur = Moment.now() - start
+
+proc loadVrfTreeStates*(
+    pool: var ValidatorPool,
+    states: openArray[(AttachedValidator, VrfTreeState)]
+): seq[AttachedValidator] =
+  ## Complete the VRF trees of validators with their precomputed states, and
+  ## return the validators whose state is not that of their tree. A state
+  ## that starts with leaf 1 of the validator's tree is that of the tree: when
+  ## it does not follow from the subtree roots held here, those roots are
+  ## wrong. They came from a tree cache; they are hashed again, about a second
+  ## per tree on all cores, and the cache is written anew.
+  var
+    res: seq[AttachedValidator]
+    rehash: seq[int]
+  for i, (validator, state) in states:
+    if validator.pqKeys.isNil or validator.pqKeys.vrf.load(state):
+      continue
+    if state.siblings[0] == vrfLeaf(vrfSeed(validator), 1):
+      rehash.add i
+    else:
+      res.add validator
+  if rehash.len == 0:
+    return res
+
+  warn "VRF trees of PQ validators do not match their VRF tree states, " &
+    "hashing them instead", count = rehash.len
+  let
+    seeds = rehash.mapIt(vrfSeed(states[it][0]))
+    hashed = vrfSubtreeRoots(seeds, VRF_SUBTREE_COUNT)
+  for k, i in rehash:
+    let (validator, state) = states[i]
+    # Hashed here when the batch failed
+    validator.pqKeys.vrf = VrfTree.init(seeds[k], hashed[k])
+    if not validator.pqKeys.vrf.load(state):
+      res.add validator
+    pool.pqTreeCacheOnDisk.withValue(validator.pubkey, onDisk):
+      # The roots on disk are those that were wrong
+      onDisk[].vrf = false
+  pool.savePqTreeCache()
+  res
 
 func pqTreeJobs(
     pool: ValidatorPool, leaf_indices: openArray[uint64]
