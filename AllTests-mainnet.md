@@ -1007,6 +1007,7 @@ AllTests-mainnet
 + Records are read back                                                                      OK
 + Trees of local validators are kept across restarts                                         OK
 + Trees of unexpected sizes are not written                                                  OK
++ VRF trees of a cache that do not follow their state are hashed again                       OK
 ```
 ## PQ validator client
 ```diff
