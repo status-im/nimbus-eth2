@@ -658,7 +658,7 @@ proc verifyPayload(
 proc verifyEnvelope(
     dag: ChainDAGRef,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
-    signedEnvelope: SignedExecutionPayloadEnvelope,
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
 ): bool =
   template bid: auto =
     signedBlock.message.body.signed_execution_payload_bid.message

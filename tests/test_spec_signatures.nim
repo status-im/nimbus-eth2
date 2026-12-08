@@ -210,7 +210,7 @@ suite "Message signatures":
 
   test "execution payload envelope signatures":
     let
-      msg0 = default(ExecutionPayloadEnvelope)
+      msg0 = default(gloas.ExecutionPayloadEnvelope)
       msg1 = (var v = msg0; v.slot = v.slot + 1; v)
       epoch0 = default(Epoch)
       epoch1 = epoch0 + 1

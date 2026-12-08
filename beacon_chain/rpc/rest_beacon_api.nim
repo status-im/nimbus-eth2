@@ -1777,7 +1777,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
     let (signedEnvelope, blobs, kzgProofs) =
       if blobDataIncluded:
         let dres = decodeBodyJsonOrSsz(
-          SignedExecutionPayloadEnvelopeContents, contentBody.get())
+          gloas.SignedExecutionPayloadEnvelopeContents, contentBody.get())
         if dres.isErr():
           return RestApiResponse.jsonError(dres.error())
         (
@@ -1786,7 +1786,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
         )
       else:
         let dres = decodeBodyJsonOrSsz(
-          SignedExecutionPayloadEnvelope, contentBody.get())
+          gloas.SignedExecutionPayloadEnvelope, contentBody.get())
         if dres.isErr():
           return RestApiResponse.jsonError(dres.error())
         (dres.unsafeGet(), default(deneb.Blobs), default(fulu.KzgProofs))

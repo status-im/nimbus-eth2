@@ -149,7 +149,7 @@ suite "EF - Gloas - SSZ consensus objects " & preset():
           of "ExecutionPayloadHeader":
             checkSSZ(deneb.ExecutionPayloadHeader, path, hash)
           of "ExecutionPayloadEnvelope":
-            checkSSZ(ExecutionPayloadEnvelope, path, hash)
+            checkSSZ(gloas.ExecutionPayloadEnvelope, path, hash)
           of "ExecutionPayloadBid":
             checkSSZ(gloas.ExecutionPayloadBid, path, hash)
           of "ExecutionRequests":
@@ -200,7 +200,7 @@ suite "EF - Gloas - SSZ consensus objects " & preset():
           of "SignedContributionAndProof":
             checkSSZ(SignedContributionAndProof, path, hash)
           of "SignedExecutionPayloadEnvelope":
-            checkSSZ(SignedExecutionPayloadEnvelope, path, hash)
+            checkSSZ(gloas.SignedExecutionPayloadEnvelope, path, hash)
           of "SignedExecutionPayloadBid":
             checkSSZ(gloas.SignedExecutionPayloadBid, path, hash)
           of "SignedProposerPreferences":

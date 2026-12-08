@@ -3080,7 +3080,7 @@ proc getExecutionPayloadEnvelope*(
     vc: ValidatorClientRef,
     slot: Slot,
     beacon_block_root: Eth2Digest
-): Future[Opt[ExecutionPayloadEnvelope]] {.
+): Future[Opt[gloas.ExecutionPayloadEnvelope]] {.
    async: (raises: [CancelledError, ValidatorApiError]).} =
   const
     RequestName = "getExecutionPayloadEnvelope"
@@ -3108,24 +3108,24 @@ proc getExecutionPayloadEnvelope*(
           if response.contentType.isSome() and
              response.contentType.get().mediaType == OctetStreamMediaType:
             try:
-              Result[ExecutionPayloadEnvelope, string].ok(
-                SSZ.decode(response.data, ExecutionPayloadEnvelope))
+              Result[gloas.ExecutionPayloadEnvelope, string].ok(
+                SSZ.decode(response.data, gloas.ExecutionPayloadEnvelope))
             except CatchableError as exc:
-              Result[ExecutionPayloadEnvelope, string].err(exc.msg)
+              Result[gloas.ExecutionPayloadEnvelope, string].err(exc.msg)
           else:
             let jsonRes = decodeBytes(
-              DataVersionEnclosedObject[ExecutionPayloadEnvelope],
+              DataVersionEnclosedObject[gloas.ExecutionPayloadEnvelope],
               response.data, response.contentType)
             if jsonRes.isOk():
-              Result[ExecutionPayloadEnvelope, string].ok(jsonRes.get().data)
+              Result[gloas.ExecutionPayloadEnvelope, string].ok(jsonRes.get().data)
             else:
-              Result[ExecutionPayloadEnvelope, string].err($jsonRes.error)
+              Result[gloas.ExecutionPayloadEnvelope, string].err($jsonRes.error)
         if res.isOk():
           return Opt.some(res.get())
         handleUnexpectedData()
         false
       of 404:
-        return Opt.none(ExecutionPayloadEnvelope)
+        return Opt.none(gloas.ExecutionPayloadEnvelope)
       of 400:
         handle400()
         false
@@ -3144,8 +3144,8 @@ proc getExecutionPayloadEnvelope*(
 
 proc publishExecutionPayloadEnvelope*(
     vc: ValidatorClientRef,
-    payload: SignedExecutionPayloadEnvelope |
-             SignedExecutionPayloadEnvelopeContents,
+    payload: gloas.SignedExecutionPayloadEnvelope |
+             gloas.SignedExecutionPayloadEnvelopeContents,
     consensusFork: ConsensusFork,
     strategy: ApiStrategyKind
 ): Future[bool] {.async: (raises: [CancelledError, ValidatorApiError]).} =

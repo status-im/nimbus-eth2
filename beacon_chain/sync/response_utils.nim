@@ -284,7 +284,7 @@ func validateBlocks*(
   template slot(record: GloasColumnSidecarResponseRecord): Slot =
     record.sidecar[].slot
 
-  template slot(e: SignedExecutionPayloadEnvelope): Slot =
+  template slot(e: gloas.SignedExecutionPayloadEnvelope): Slot =
     e.message.payload.slot_number
 
   for slot in srange:
@@ -311,14 +311,14 @@ func validateBlocks*(
       envelope =
         if bindex < len(items):
           if isNil(items[bindex].signedEnvelope):
-            Opt.none(ref SignedExecutionPayloadEnvelope)
+            Opt.none(ref gloas.SignedExecutionPayloadEnvelope)
           else:
             if items[bindex].signedEnvelope[].slot() == slot:
               Opt.some(items[bindex].signedEnvelope)
             else:
-              Opt.none(ref SignedExecutionPayloadEnvelope)
+              Opt.none(ref gloas.SignedExecutionPayloadEnvelope)
         else:
-          Opt.none(ref SignedExecutionPayloadEnvelope)
+          Opt.none(ref gloas.SignedExecutionPayloadEnvelope)
       sidecarsCount =
         block:
           var res = 0
@@ -419,7 +419,7 @@ func checkResponse*(
 
 func checkResponse*(
     roots: openArray[Eth2Digest],
-    envelopes: openArray[ref SignedExecutionPayloadEnvelope]
+    envelopes: openArray[ref gloas.SignedExecutionPayloadEnvelope]
 ): Result[void, cstring] =
   ## This procedure checks peer's getEnvelopesByRoot() response.
   if len(envelopes) == 0:
@@ -436,7 +436,7 @@ func checkResponse*(
 func combineResponse*(
     srange: SyncRange,
     blocks: openArray[ref ForkedSignedBeaconBlock],
-    envelopes: openArray[ref SignedExecutionPayloadEnvelope]
+    envelopes: openArray[ref gloas.SignedExecutionPayloadEnvelope]
 ): Result[seq[SyncResponseItem], string] =
   ## Important: This procedure assume that the block and envelope lists passed
   ## corresponding `checkResponse()` call. It means that list is ordered by
