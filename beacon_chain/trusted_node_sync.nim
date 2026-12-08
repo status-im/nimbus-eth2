@@ -423,7 +423,7 @@ proc doTrustedNodeSync*(
           client.getSignedExecutionPayloadEnvelope(BlockIdent.init(blockRoot)),
           smallRequestsTimeout):
           warn "Attempt to download execution payload envelope timed out"
-          Opt.none(SignedExecutionPayloadEnvelope)
+          Opt.none(gloas.SignedExecutionPayloadEnvelope)
         if envelope.isSome():
           db.putExecutionPayloadEnvelope(envelope.get())
           notice "Execution payload envelope saved to database",

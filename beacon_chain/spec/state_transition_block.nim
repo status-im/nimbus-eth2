@@ -1776,7 +1776,7 @@ proc verify_execution_payload_envelope*(
     timeParams: TimeParams,
     fork: Fork,
     state: gloas.HashedBeaconState | heze.HashedBeaconState,
-    signed_envelope: SignedExecutionPayloadEnvelope,
+    signed_envelope: gloas.SignedExecutionPayloadEnvelope,
     genesis_validators_root: Eth2Digest): Result[void, cstring] =
   template envelope: auto = signed_envelope.message
   template payload: auto = envelope.payload

@@ -850,7 +850,7 @@ suite "Response utilities test suite":
       check:
         checkResponse(
           SyncRange.init(Slot(100)..Slot(104)),
-          default(seq[ref SignedExecutionPayloadEnvelope])).isOk() == true
+          default(seq[ref gloas.SignedExecutionPayloadEnvelope])).isOk() == true
         checkResponse(
           SyncRange.init(Slot(100)..Slot(104)),
           [e1, e2, e3, e4, e5]).isOk() == true
@@ -947,7 +947,7 @@ suite "Response utilities test suite":
         checkResponse(roots, [e1]).isOk()
         checkResponse(roots, [e3]).isOk()
         checkResponse(roots, [e5]).isOk()
-        checkResponse(roots, default(seq[ref SignedExecutionPayloadEnvelope])).isOk()
+        checkResponse(roots, default(seq[ref gloas.SignedExecutionPayloadEnvelope])).isOk()
 
     block:
       let roots = [

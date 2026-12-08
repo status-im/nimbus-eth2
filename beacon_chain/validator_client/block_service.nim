@@ -453,7 +453,7 @@ proc revealPayloadEnvelope(
         return
 
   let
-    signed = SignedExecutionPayloadEnvelope(
+    signed = gloas.SignedExecutionPayloadEnvelope(
       message: envelope, signature: signature)
     accepted =
       try:
@@ -475,7 +475,7 @@ proc revealPayloadEnvelopeContents(
     blockRoot: Eth2Digest,
     fork: Fork,
     consensusFork: ConsensusFork,
-    envelope: ExecutionPayloadEnvelope,
+    envelope: gloas.ExecutionPayloadEnvelope,
     kzg_proofs: fulu.KzgProofs,
     blobs: deneb.Blobs,
     validator: AttachedValidator
@@ -487,8 +487,8 @@ proc revealPayloadEnvelopeContents(
           warn "Unable to sign execution payload envelope", reason = error
           return
 
-    contents = SignedExecutionPayloadEnvelopeContents(
-      signed_execution_payload_envelope: SignedExecutionPayloadEnvelope(
+    contents = gloas.SignedExecutionPayloadEnvelopeContents(
+      signed_execution_payload_envelope: gloas.SignedExecutionPayloadEnvelope(
         message: envelope, signature: signature),
       kzg_proofs: kzg_proofs,
       blobs: blobs)

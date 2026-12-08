@@ -29,7 +29,7 @@ const
 type
   OrphanCacheKey = (Eth2Digest, uint64, ValidatorSig)
   OrphanRecord = object
-    envelope: SignedExecutionPayloadEnvelope
+    envelope: gloas.SignedExecutionPayloadEnvelope
     trusted: bool
       ## It is set to true when there is source from gossip validated, by root
       ## and by range requests. When it is true, the queue from not-validated
@@ -58,7 +58,7 @@ type
       ## to the quarantine.
 
 template toOrphanCacheKey(
-    envelope: SignedExecutionPayloadEnvelope): OrphanCacheKey =
+    envelope: gloas.SignedExecutionPayloadEnvelope): OrphanCacheKey =
   (
     envelope.message.beacon_block_root,
     envelope.message.builder_index, envelope.signature,
@@ -121,12 +121,12 @@ func hasOrphan*(self: EnvelopeQuarantine, root: Eth2Digest): bool =
 
 func hasOrphan*(
     self: EnvelopeQuarantine,
-    envelope: SignedExecutionPayloadEnvelope): bool =
+    envelope: gloas.SignedExecutionPayloadEnvelope): bool =
   envelope.toOrphanCacheKey() in self.orphans
 
 func addOrphan(
     self: var EnvelopeQuarantine,
-    envelope: SignedExecutionPayloadEnvelope,
+    envelope: gloas.SignedExecutionPayloadEnvelope,
     trusted: bool) =
   let cacheKey = envelope.toOrphanCacheKey()
 
@@ -155,21 +155,21 @@ func addOrphan(
 func addOrphan*(
     self: var EnvelopeQuarantine,
     finalizedSlot: Slot,
-    envelope: SignedExecutionPayloadEnvelope) =
+    envelope: gloas.SignedExecutionPayloadEnvelope) =
   self.cleanupOrphans(finalizedSlot)
   self.addOrphan(envelope, true)
 
 func addUntrustedOrphan*(
     self: var EnvelopeQuarantine,
     finalizedSlot: Slot,
-    envelope: SignedExecutionPayloadEnvelope) =
+    envelope: gloas.SignedExecutionPayloadEnvelope) =
   self.cleanupOrphans(finalizedSlot)
   self.addOrphan(envelope, false)
 
 func popOrphan*(
     self: var EnvelopeQuarantine,
     blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
-): Opt[SignedExecutionPayloadEnvelope] =
+): Opt[gloas.SignedExecutionPayloadEnvelope] =
   ## Pop orphaned envelope from trusted source
   let builderIdx =
     blck.message.body.signed_execution_payload_bid.message.builder_index
@@ -179,23 +179,23 @@ func popOrphan*(
       self.orphans.pop(k).isErrOr:
         return Opt.some(value().envelope)
     break
-  Opt.none(SignedExecutionPayloadEnvelope)
+  Opt.none(gloas.SignedExecutionPayloadEnvelope)
 
 func popUntrustedOrphans*(
     self: var EnvelopeQuarantine,
     blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
-): seq[SignedExecutionPayloadEnvelope] =
+): seq[gloas.SignedExecutionPayloadEnvelope] =
   ## Pop orphaned envelope from untrusted source
   let builderIdx =
     blck.message.body.signed_execution_payload_bid.message.builder_index
 
   var
-    res: seq[SignedExecutionPayloadEnvelope]
+    res: seq[gloas.SignedExecutionPayloadEnvelope]
     toDel: seq[OrphanCacheKey]
 
   for k, v in self.peekOrphans(blck.root, builderIdx):
     if v.trusted:
-      return default(seq[SignedExecutionPayloadEnvelope])
+      return default(seq[gloas.SignedExecutionPayloadEnvelope])
     toDel.add(k)
     res.add(v.envelope)
 

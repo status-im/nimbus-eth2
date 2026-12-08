@@ -823,7 +823,7 @@ proc getPayloadAttestationSignature*(v: AttachedValidator, fork: Fork,
 proc getExecutionPayloadEnvelopeSignature*(v: AttachedValidator, fork: Fork,
                               genesis_validators_root: Eth2Digest,
                               slot: Slot,
-                              envelope: ExecutionPayloadEnvelope,
+                              envelope: gloas.ExecutionPayloadEnvelope,
                              ): Future[SignatureResult]
                              {.async: (raises: [CancelledError]).} =
   case v.kind

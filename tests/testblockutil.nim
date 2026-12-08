@@ -52,7 +52,7 @@ type
 
   EngineBlock*[BB: ForkySignedBeaconBlock] = object
     blck*: BB
-    envelope*: SignedExecutionPayloadEnvelope
+    envelope*: gloas.SignedExecutionPayloadEnvelope
     blobsBundle*: BlobsBundle
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.5/tests/core/pyspec/eth2spec/test/helpers/keys.py
@@ -373,7 +373,7 @@ proc addTestEngineBlock*(
           beacon_block_root: blck.root,
           parent_beacon_block_root: message.parent_root,
         )
-        SignedExecutionPayloadEnvelope(
+        gloas.SignedExecutionPayloadEnvelope(
           message: msg,
           signature: get_execution_payload_envelope_signature(
             state.data.fork,
@@ -384,7 +384,7 @@ proc addTestEngineBlock*(
           ).toValidatorSig(),
         )
       else:
-        default(SignedExecutionPayloadEnvelope)
+        default(gloas.SignedExecutionPayloadEnvelope)
 
   EngineBlock[consensusFork.SignedBeaconBlock](
     blck: blck,
