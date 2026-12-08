@@ -27,6 +27,8 @@
 ##   of the leanVM prover (`pq_stark.leanAggregate`).
 ## * `pq.duty_scheduled`, `pq.duty_completed`: the duties of the aggregators
 ##   and proposers among the validators of this node.
+## * `pq.aggregate_traffic`: the aggregate copies that gossip delivers, each
+##   second (`pq_traffic`).
 
 import
   std/[algorithm, tables],

@@ -9,10 +9,10 @@
 {.used.}
 
 import
-  std/[strutils, tables],
+  std/[sequtils, strutils, tables],
   unittest2,
   stew/byteutils,
-  ../beacon_chain/telemetry/pq_events
+  ../beacon_chain/telemetry/[pq_events, pq_traffic]
 
 func envOf(
     values: openArray[(string, string)]
@@ -438,3 +438,129 @@ proc exportTests() =
       check tel.pendingRecords == 0
 
 exportTests()
+
+proc trafficTests() =
+  suite "Telemetry aggregate traffic":
+    const
+      topic = "/eth2/abcdef01/beacon_aggregate_and_proof/ssz_snappy"
+      u0 = 1800000000000000000'u64
+      m0 = 5_000_000_000'u64
+      ms = 1_000_000'u64
+
+    func counts(bytes, copies: int): string =
+      """{"rx":{"payload_bytes":""" & $bytes & ""","message_copies":""" &
+        $copies & """},"tx":{"missing":"not_exposed"}}"""
+    const unobserved =
+      """{"rx":{"missing":"not_observed"},"tx":{"missing":"not_exposed"}}"""
+
+    func buckets(window: PqTrafficWindow): seq[string] =
+      var res: seq[string]
+      for bucket in window.data.get("buckets").items:
+        res.add bucket.toJson()
+      res
+
+    test "Ten buckets of 100 ms, duplicates counted, closed after a second":
+      let tel = testTelemetry(FakeTransport())
+      var
+        traffic: PqTraffic
+        lost = 0
+      traffic.start(TelTime(unixNs: u0, monoNs: m0))
+      traffic.observe(topic, m0)
+      traffic.count(topic, 100, m0 + 250 * ms)
+      traffic.count(topic, 100, m0 + 299 * ms)
+      traffic.count(topic, 7, m0 + 999 * ms)
+      traffic.count("/eth2/abcdef01/beacon_block/ssz_snappy", 9, m0)
+      check traffic.advance(tel, m0 + 999 * ms, lost).len == 0
+      let windows = traffic.advance(tel, m0 + 1000 * ms, lost)
+      check:
+        lost == 0
+        windows.len == 1
+        windows[0].time.unixNs == u0 + 1_000_000_000'u64
+        windows[0].time.monoNs == m0 + 1_000_000_000'u64
+        windows[0].data.get("topic").str == topic
+        windows[0].data.get("bucket_ns").str == "100000000"
+        windows[0].data.get("window_start").toJson() ==
+          """{"process_id":"""" & tel.processId &
+          """","unix_ns":"1800000000000000000","mono_ns":"5000000000"}"""
+        windows[0].data.get("rx_scope").get("copy_basis").str ==
+          "all_received_copies"
+        windows[0].data.get("rx_scope").get("payload_encoding").str ==
+          "compressed"
+        windows[0].data.get("tx_scope").get("copy_basis").str ==
+          "unavailable"
+        windows[0].data.get("tx_scope").get("payload_encoding").str ==
+          "unavailable"
+        windows[0].buckets == @[
+          counts(0, 0), counts(0, 0), counts(200, 2), counts(0, 0),
+          counts(0, 0), counts(0, 0), counts(0, 0), counts(0, 0),
+          counts(0, 0), counts(7, 1)]
+
+      # The next window starts exactly a second later, with nothing in it
+      let next = traffic.advance(tel, m0 + 2500 * ms, lost)
+      check:
+        next.len == 1
+        next[0].data.get("window_start").get("unix_ns").str ==
+          "1800000001000000000"
+        next[0].data.get("window_start").get("mono_ns").str == "6000000000"
+        next[0].buckets == newSeqWith(10, counts(0, 0))
+
+    test "Buckets before the topic was joined are not observed":
+      let tel = testTelemetry(FakeTransport())
+      var
+        traffic: PqTraffic
+        lost = 0
+      traffic.start(TelTime(unixNs: u0, monoNs: m0))
+      traffic.observe(topic, m0 + 350 * ms)
+      traffic.count(topic, 5, m0 + 420 * ms)
+      let windows = traffic.advance(tel, m0 + 1000 * ms, lost)
+      check:
+        windows.len == 1
+        windows[0].buckets == @[
+          unobserved, unobserved, unobserved, unobserved, counts(5, 1),
+          counts(0, 0), counts(0, 0), counts(0, 0), counts(0, 0),
+          counts(0, 0)]
+
+    test "A topic that is left gets its last window":
+      let tel = testTelemetry(FakeTransport())
+      var
+        traffic: PqTraffic
+        lost = 0
+      traffic.start(TelTime(unixNs: u0, monoNs: m0))
+      traffic.observe(topic, m0)
+      traffic.retire(topic)
+      traffic.count(topic, 3, m0 + 500 * ms)
+      check:
+        traffic.advance(tel, m0 + 1000 * ms, lost).len == 1
+        traffic.advance(tel, m0 + 2000 * ms, lost).len == 0
+
+      # Left and joined again within a window: counted all along
+      traffic.observe(topic, m0 + 2100 * ms)
+      traffic.retire(topic)
+      traffic.observe(topic, m0 + 2200 * ms)
+      check:
+        traffic.advance(tel, m0 + 3000 * ms, lost).len == 1
+        traffic.advance(tel, m0 + 4000 * ms, lost).len == 1
+
+    test "After a long hold-up the windows beyond the limit are lost":
+      let tel = testTelemetry(FakeTransport())
+      var
+        traffic: PqTraffic
+        lost = 0
+      traffic.start(TelTime(unixNs: u0, monoNs: m0))
+      traffic.observe(topic, m0)
+      traffic.count(topic, 11, m0 + 10 * ms)
+      let windows = traffic.advance(tel, m0 + 100_500 * ms, lost)
+      check:
+        windows.len == MaxCatchUpWindows
+        lost == 100 - MaxCatchUpWindows
+        windows[0].buckets[0] == counts(11, 1)
+        windows[^1].data.get("window_start").get("mono_ns").str ==
+          $(m0 + uint64(MaxCatchUpWindows - 1) * 1_000_000_000'u64)
+      # The windows go on from where the clock is
+      let next = traffic.advance(tel, m0 + 101_000 * ms, lost)
+      check:
+        next.len == 1
+        next[0].data.get("window_start").get("mono_ns").str ==
+          $(m0 + 100_000_000_000'u64)
+
+trafficTests()
