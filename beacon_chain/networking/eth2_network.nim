@@ -3257,10 +3257,14 @@ proc broadcastAggregateAndProof*(
 
 proc broadcastPqWoofAggregate*(
     node: Eth2Node, signedHeader: pq.SignedAggregateHeader,
-    proof: seq[byte]): Result[int, string] =
+    proof: seq[byte], info: GossipPublishInfo = nil): Result[int, string] =
   ## Disseminate an aggregate of this node over Waggle, on the topic of the
   ## fork digest of the epoch of its slot. Returns the chunk messages queued.
+  ## ``info`` is told of the topic and of the clocks around `Woof.publish`;
+  ## its `peers` are the messages queued.
   doAssert node.woofEnabled
+  if not info.isNil:
+    info.handoff = proveClock()
   let
     slot = signedHeader.message.aggregate.data.slot
     topic = getAggregateAndProofsTopic(node.forkDigestAtEpoch(slot.epoch))
@@ -3268,7 +3272,15 @@ proc broadcastPqWoofAggregate*(
       slot: slot.uint64,
       aggregatorIndex: signedHeader.message.aggregator_index,
       headerRoot: hash_tree_root(signedHeader.message))
-  node.woof.publish(topic, id, SSZ.encode(signedHeader), proof)
+    encoded = SSZ.encode(signedHeader)
+  if info.isNil:
+    return node.woof.publish(topic, id, encoded, proof)
+  info.topic = topic
+  info.invoked = proveClock()
+  let res = node.woof.publish(topic, id, encoded, proof)
+  info.returned = proveClock()
+  info.peers = res.get(0)
+  res
 
 proc broadcastBeaconBlock*(
     node: Eth2Node, blck: SomeForkySignedBeaconBlock,

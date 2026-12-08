@@ -2234,7 +2234,11 @@ proc installPqWoof(node: BeaconNode) =
     case event.kind
     of PqWoofEventKind.Completed:
       let res = node.processor.processPqWoofCompleted(
-        event.id.headerRoot, event.proof)
+        event.topic,
+        PqWoofRef(
+          slot: event.id.slot, aggregatorIndex: event.id.aggregatorIndex,
+          headerRoot: event.id.headerRoot),
+        event.proof)
       if res.isErr and res.error[0] == ValidationResult.Reject:
         # The aggregate is invalid; nobody is penalized for it, and it stops
         # spreading
@@ -2544,7 +2548,12 @@ proc recordTelemetryContexts(node: BeaconNode) =
      else: "unnamed"),
     node.dag.genesis_validators_root, genesisTime, slotNanos, fullVersionStr,
     node.config.pqStarkLogInvRate.int, node.config.pqProverThreads,
-    (if hasPq: starkProtocolVersion() else: 0'u32))
+    (if hasPq: starkProtocolVersion() else: 0'u32),
+    (if node.network.woofEnabled:
+       Opt.some PqWoofPolicy(
+         pushPhaseMs: node.network.woof.pushPhase.milliseconds.uint64,
+         requestDelayMs: node.network.woof.requestDelay.milliseconds.uint64)
+     else: Opt.none(PqWoofPolicy)))
   recordClContext(
     node.dag.genesis_validators_root, genesisTime, slotNanos, fullVersionStr,
     hasExecutionClient = true)

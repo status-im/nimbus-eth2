@@ -86,6 +86,7 @@ type
   PqWoof* = ref object
     waggle: Waggle
     woof: Woof
+    config: WoofConfig
     started: bool
 
 func penalize*(event: PqWoofEvent): bool =
@@ -195,9 +196,18 @@ proc init*(
       kind: kind, topic: event.topicId.toTopic, id: event.id.toPqAggregateId,
       peerId: event.peerId, proof: event.proof, reason: event.reason))
 
+  w.config = WoofConfig()
   w.woof = Woof.new(
     w.waggle, snappyCodec(), idValidator, headerValidator,
-    onEvent = woofEvent, rng = rng)
+    onEvent = woofEvent, config = w.config, rng = rng)
+
+func pushPhase*(w: PqWoof): Duration =
+  ## `PUSH_PHASE` of the WOOF of this node
+  w.config.pushPhase
+
+func requestDelay*(w: PqWoof): Duration =
+  ## `REQUEST_DELAY` of the WOOF of this node
+  w.config.requestDelay
 
 proc start*(w: PqWoof) {.async: (raises: [CancelledError]).} =
   ## Start the timers of WOOF; Waggle starts with the switch.

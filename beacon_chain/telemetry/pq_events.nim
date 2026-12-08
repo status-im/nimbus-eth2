@@ -16,13 +16,16 @@
 ## What this node records, and where:
 ##
 ## * `pq.aggregate_received`: when gossip hands over an aggregate, before it
-##   is decoded (`eth2_network.addValidator`).
+##   is decoded (`eth2_network.addValidator`); with WOOF (EIP-8529), when
+##   Waggle has every chunk of an aggregate and their proof matches its root,
+##   and the signed header is taken back (`Eth2Processor.processPqWoofCompleted`).
 ## * `pq.aggregate_processed`: when its validation ends
-##   (`Eth2Processor.processPqSignedAggregateAndProof`). Validation runs where
-##   the aggregate is received: there is no queue to be admitted to, and no
-##   batch.
+##   (`Eth2Processor.processPqSignedAggregateAndProof`, or
+##   `processPqWoofAggregate`). Validation runs where the aggregate is
+##   received: there is no queue to be admitted to, and no batch.
 ## * `pq.aggregate_publication`: around the call of the gossip library that
-##   publishes an aggregate of this node (`eth2_network.broadcast`).
+##   publishes an aggregate of this node (`eth2_network.broadcast`), or with
+##   WOOF around `Woof.publish` (`eth2_network.broadcastPqWoofAggregate`).
 ## * `pq.operation_admitted`, `pq.operation_completed`: one pair for each call
 ##   of the leanVM prover (`pq_stark.leanAggregate`).
 ## * `pq.duty_scheduled`, `pq.duty_completed`: the duties of the aggregators
@@ -31,7 +34,8 @@
 ##   second (`pq_traffic`).
 
 import
-  std/[algorithm, tables],
+  std/[algorithm, strutils, tables],
+  stew/byteutils,
   ../spec/[forks, pq_stark, validator],
   ./telemetry
 
@@ -42,25 +46,43 @@ const
   PqCodeValidation = "Eth2Processor.processPqSignedAggregateAndProof"
   PqCodePool = "PqAttestationPool.addAggregate"
   PqCodePublish = "eth2_network.broadcast: around PubSub.publish"
+  PqCodeWoofReceipt =
+    "Eth2Processor.processPqWoofCompleted: start, the WOOF Completed event"
+  PqCodeWoofPublish =
+    "eth2_network.broadcastPqWoofAggregate: around Woof.publish"
+  WoofIdentityRule* = "woof-aggregate-id-v1"
   PqCodeBackend = "pq_stark.leanAggregateThread: around leanvm_aggregate"
   ProverPool = "nimbus-leanvm-prover"
   MaxTrackedDuties = 4096
 
 type
+  PqWoofRef* = object
+    ## The `AggregateID` of an aggregate disseminated over Waggle (EIP-8529)
+    slot*: uint64
+    aggregatorIndex*: uint64
+    headerRoot*: Eth2Digest
+
+  PqWoofPolicy* = object
+    ## The effective dissemination settings of WOOF, in milliseconds
+    pushPhaseMs*: uint64
+    requestDelayMs*: uint64
+
   PqGossipReceipt* = object
-    ## An aggregate that gossip handed over
+    ## An aggregate that gossip, or Waggle when `woof` is set, handed over
     topic*: string
     gossipId*: seq[byte]
+    woof*: Opt[PqWoofRef]
     attempt*: string
     received*: TelTime
     compressedBytes*: int
     sszBytes*: int
 
   PqAggregateOrigin* = object
-    ## Where an aggregate of the pool came from: a gossip message, or a call
-    ## of the prover of this node
+    ## Where an aggregate of the pool came from: a gossip or Waggle message,
+    ## or a call of the prover of this node
     topic*: string
     gossipId*: seq[byte]
+    woof*: Opt[PqWoofRef]
     operation*: string
 
   PqCommitteeNote* {.pure.} = enum
@@ -115,11 +137,96 @@ func isSome*(duty: PqDutyRef): bool =
 # ----------------------------------------------------------------------------
 # Context
 
+func gossipsubTransport(): TelValue =
+  tmap(
+    ("identity_rule", tv(GossipIdRule)),
+    ("receipt", tmap(
+      ("code_location", tv(PqCodeReceipt)),
+      ("decompression", tv("before")),
+      ("deduplication", tv("before")))),
+    ("incomplete_receive", tmap(
+      ("coverage", tv("not_applicable")),
+      ("code_location",
+        tv("Not applicable: gossip hands over whole messages, " &
+          "nothing tracks an aggregate before that.")))),
+    ("publish", tmap(
+      ("code_location",
+        tv(PqCodePublish & ". handoff is taken before the SSZ and " &
+          "snappy encoding, invoked before the call and the result " &
+          "when it returns the number of peers that it started to " &
+          "send the message to. Zero is what it returns when no " &
+          "peer takes the topic, and also when it drops the " &
+          "message: such a return is recorded as accepted with the " &
+          "reason accepted_zero_recipients.")),
+      ("acceptance", tv("unknown")),
+      ("origin_dispatch",
+        tv("Not exposed: the gossip library has no hook where the " &
+          "queue of a peer takes a message. It hands the message " &
+          "to its peers inside the call, between invoked and the " &
+          "result.")))))
+
+func waggleTransport*(policy: PqWoofPolicy): TelValue =
+  ## WOOF in nim-libp2p tells the beacon node of an aggregate only through
+  ## its events: the instants inside it are not exposed.
+  tmap(
+    ("identity_rule", tv(WoofIdentityRule)),
+    ("receipt", tmap(
+      ("code_location",
+        tv(PqCodeWoofReceipt & ": every chunk is held, the proof they " &
+          "make matches proof_chunks_root, and the signed header that " &
+          "was validated when it arrived is taken back. The full proof " &
+          "verification follows.")),
+      ("decompression", tv("before")),
+      ("deduplication", tv("before")))),
+    ("incomplete_receive", tmap(
+      ("coverage", tv("not_exposed")),
+      ("code_location",
+        tv("Not exposed: nim-libp2p WOOF reports a reassembled proof " &
+          "that does not match its root (the Invalid event), but not an " &
+          "aggregate that it stops tracking incomplete, by pruning or " &
+          "eviction. Neither is recorded.")))),
+    ("publish", tmap(
+      ("code_location",
+        tv(PqCodeWoofPublish & ". handoff is taken before the SSZ " &
+          "encoding of the signed header, invoked right before the call " &
+          "and the result when it returns: Woof.publish takes the " &
+          "aggregate as one of this node, splits the proof into its 64 " &
+          "chunks and queues their pushes and announcements on the " &
+          "connections of the subscribers, then returns the number of " &
+          "messages queued. Zero is recorded as accepted with the reason " &
+          "accepted_zero_recipients.")),
+      ("acceptance", tv("origin_admission")),
+      ("origin_dispatch",
+        tv("Not exposed: Waggle queues the first messages to the peers " &
+          "inside Woof.publish, between invoked and the result, and has " &
+          "no hook where the queue of a peer takes one.")))),
+    ("reconstruction", tmap(
+      ("coverage", tv("not_exposed")),
+      ("code_location",
+        tv("Not exposed: nim-libp2p WOOF keeps the last chunk, forwards " &
+          "it, reassembles the proof and checks its root before it tells " &
+          "the beacon node, in one call.")),
+      ("condition",
+        tv("The validated signed header and all 64 validated proof " &
+          "chunks are held.")))),
+    ("piece_progress", tmap(
+      ("coverage", tv("not_exposed")),
+      ("code_location",
+        tv("Not exposed: nim-libp2p WOOF does not tell when it keeps a " &
+          "header or a chunk.")),
+      ("sampling_policy", tv("None: no tracker is sampled.")))),
+    ("dissemination_policy", tmap(
+      ("push_phase_ms", tv(policy.pushPhaseMs)),
+      ("request_delay_ms", tv(policy.requestDelayMs)))))
+
 proc recordPqContext*(
     network: string, genesisValidatorsRoot: Eth2Digest, genesisTime: uint64,
     slotNanos: uint64, clientCommit: string, logInvRate: int,
-    proverThreads: int, proverVersion: uint32) =
+    proverThreads: int, proverVersion: uint32,
+    woofPolicy = Opt.none(PqWoofPolicy)) =
   ## `pq.context`: what the other records of the process are read against.
+  ## With ``woofPolicy``, the aggregates of this node and those it receives
+  ## go over Waggle (EIP-8529) instead of GossipSub.
   if not pqTel():
     return
   let tel = telemetry()
@@ -137,33 +244,9 @@ proc recordPqContext*(
       ("hardware_ref", tv("deployment/" & tel.config.nodeId)),
       ("metrics_node_ref", tv(tel.config.nodeId)),
       ("schedule_ref", tv("pq.duty_scheduled")),
-      ("aggregate_transports", tmap(
-        ("gossipsub", tmap(
-          ("identity_rule", tv(GossipIdRule)),
-          ("receipt", tmap(
-            ("code_location", tv(PqCodeReceipt)),
-            ("decompression", tv("before")),
-            ("deduplication", tv("before")))),
-          ("incomplete_receive", tmap(
-            ("coverage", tv("not_applicable")),
-            ("code_location",
-              tv("Not applicable: gossip hands over whole messages, " &
-                "nothing tracks an aggregate before that.")))),
-          ("publish", tmap(
-            ("code_location",
-              tv(PqCodePublish & ". handoff is taken before the SSZ and " &
-                "snappy encoding, invoked before the call and the result " &
-                "when it returns the number of peers that it started to " &
-                "send the message to. Zero is what it returns when no " &
-                "peer takes the topic, and also when it drops the " &
-                "message: such a return is recorded as accepted with the " &
-                "reason accepted_zero_recipients.")),
-            ("acceptance", tv("unknown")),
-            ("origin_dispatch",
-              tv("Not exposed: the gossip library has no hook where the " &
-                "queue of a peer takes a message. It hands the message " &
-                "to its peers inside the call, between invoked and the " &
-                "result.")))))))),
+      ("aggregate_transports",
+        if woofPolicy.isSome: tmap(("waggle", waggleTransport(woofPolicy.get)))
+        else: tmap(("gossipsub", gossipsubTransport()))),
       ("instrumentation_revision", tv(TelemetryInstrumentationRevision)),
       ("hooks", tmap(
         ("validation_start",
@@ -211,6 +294,31 @@ func pqMessage*(topic: string, gossipId: openArray[byte]): TelValue =
     ("topic", tv(topic)), ("transport", tv("gossipsub")),
     ("gossip_message_id", hex(gossipId)))
 
+func pqWoofMessage*(topic: string, woof: PqWoofRef): TelValue =
+  ## The reference to an aggregate that Waggle carries: its topic and its
+  ## `AggregateID`, whose root is `hash_tree_root(AggregateHeader)`.
+  tmap(
+    ("topic", tv(topic)), ("transport", tv("waggle")),
+    ("slot", tv(woof.slot)), ("aggregator_index", tv(woof.aggregatorIndex)),
+    ("woof_header_root", hex(woof.headerRoot.data)))
+
+func message(receipt: PqGossipReceipt): TelValue =
+  if receipt.woof.isSome: pqWoofMessage(receipt.topic, receipt.woof.get)
+  else: pqMessage(receipt.topic, receipt.gossipId)
+
+func hasMessage*(origin: PqAggregateOrigin): bool =
+  ## Whether the aggregate came from a message of the network
+  origin.gossipId.len > 0 or origin.woof.isSome
+
+func message(origin: PqAggregateOrigin): TelValue =
+  if origin.woof.isSome: pqWoofMessage(origin.topic, origin.woof.get)
+  else: pqMessage(origin.topic, origin.gossipId)
+
+func woofTracking(woof: PqWoofRef): string =
+  ## WOOF tracks one aggregate for each `AggregateID` of a topic
+  "woof-" & $woof.slot & "-" & $woof.aggregatorIndex & "-" &
+    woof.headerRoot.data.toOpenArray(0, 7).toHex()
+
 func voteMetadata(
     aggregate: pq.Attestation, committee: PqCommitteeNote,
     committeeMembers: int): TelValue =
@@ -247,6 +355,17 @@ func sizesMetadata(sszBytes, compressedBytes, proofBytes: int): TelValue =
     ("compressed_payload_bytes", tv(compressedBytes)),
     ("proof_bytes", tv(proofBytes)))
 
+func woofSizesMetadata(proofBytes: int): TelValue =
+  ## Waggle carries a header and chunks, never a whole `SignedAggregateAndProof`
+  tmap(
+    ("ssz_bytes", missing("not_exposed")),
+    ("compressed_payload_bytes", missing("not_exposed")),
+    ("proof_bytes", tv(proofBytes)))
+
+func sizesMetadata(receipt: PqGossipReceipt, proofBytes: int): TelValue =
+  if receipt.woof.isSome: woofSizesMetadata(proofBytes)
+  else: sizesMetadata(receipt.sszBytes, receipt.compressedBytes, proofBytes)
+
 func notAdmitted(): TelValue =
   ## The admission of work that no queue stands before.
   tmap(("outcome", tv("not_applicable")))
@@ -267,6 +386,25 @@ proc recordPqAggregateReceived*(
     ("message", pqMessage(topic, gossipId)),
     ("attempt", tel.reference(receipt.attempt)),
     ("received", tel.point(received))))
+  pendingReceipt = Opt.some receipt
+
+proc recordPqWoofAggregateReceived*(
+    topic: string, woof: PqWoofRef, received: TelTime) =
+  ## `pq.aggregate_received` of an aggregate whose proof Waggle reassembled,
+  ## and remember the receipt for the validation that follows.
+  if not pqTel():
+    return
+  let
+    tel = telemetry()
+    receipt = PqGossipReceipt(
+      topic: topic, woof: Opt.some woof, attempt: tel.newId("aggregate"),
+      received: received)
+  tel.record(TelEvent.PqAggregateReceived, received, tmap(
+    ("message", pqWoofMessage(topic, woof)),
+    ("attempt", tel.reference(receipt.attempt)),
+    ("received", tel.point(received)),
+    ("tracking", tel.reference(woofTracking(woof))),
+    ("reconstruction_ready", missing("not_exposed"))))
   pendingReceipt = Opt.some receipt
 
 proc recordPqAggregateMalformed*() =
@@ -321,7 +459,8 @@ proc validationFinished*(attempt: var PqAggregateAttempt) =
 func origin*(attempt: PqAggregateAttempt): PqAggregateOrigin =
   if attempt.active:
     PqAggregateOrigin(
-      topic: attempt.receipt.topic, gossipId: attempt.receipt.gossipId)
+      topic: attempt.receipt.topic, gossipId: attempt.receipt.gossipId,
+      woof: attempt.receipt.woof)
   else:
     PqAggregateOrigin()
 
@@ -340,7 +479,7 @@ proc finish*(
     receipt = attempt.receipt
     verifyNanos = lastProofVerifyNanos()
   var data = tmap(
-    ("message", pqMessage(receipt.topic, receipt.gossipId)),
+    ("message", receipt.message),
     ("attempt", tel.reference(receipt.attempt)),
     ("receipt_attempt", tel.reference(receipt.attempt)),
     # Validation follows the receipt at once, where the aggregate was handed
@@ -360,8 +499,7 @@ proc finish*(
     ("metadata_status", tv("decoded")),
     ("vote", voteMetadata(
       aggregate, attempt.committee, attempt.committeeMembers)),
-    ("sizes", sizesMetadata(
-      receipt.sszBytes, receipt.compressedBytes, proofBytes)),
+    ("sizes", sizesMetadata(receipt, proofBytes)),
     ("closed", tel.closure(closed)))
   if attempt.started.isSet and verifyNanos > 0:
     data.add "proof_verify_ns", ns(verifyNanos)
@@ -494,8 +632,8 @@ proc recordPqProposalDutyCompleted*(
   for operation in selection.operations:
     operations.add tel.reference(operation)
   for origin in selection.reused:
-    if origin.gossipId.len > 0:
-      reused.add pqMessage(origin.topic, origin.gossipId)
+    if origin.hasMessage:
+      reused.add origin.message
     elif origin.operation.len > 0:
       operations.add tel.reference(origin.operation)
   for (slot, count) in selection.claimsBySlot:
@@ -555,6 +693,70 @@ proc recordPqAggregatePublication*(
       closed, if returned.isSet: "resolved" else: "interrupted")))
   if returned.isSet:
     data.add "recipient_count", tv(peers)
+  if handoff.isSet:
+    data.add "handoff", tel.point(handoff)
+  if operation.len > 0:
+    data.add "operation", tel.reference(operation)
+  if duty.isSome and duty.isScheduled:
+    data.add "duty", tel.reference(duty.id)
+    data.add "duty_revision", tv(0)
+  tel.record(TelEvent.PqAggregatePublication, closed, data)
+  publication
+
+func woofPublicationResult*(
+    tel: Telemetry, invoked, returned: TelTime,
+    res: Result[int, string]): TelValue =
+  ## What `Woof.publish` answered: the number of messages that it queued, or
+  ## why it did not take the aggregate.
+  if not invoked.isSet:
+    return tel.publicationResult(invoked, returned, 0)
+  if not returned.isSet:
+    return tmap(("outcome", tv("unknown")))
+  if res.isOk:
+    return tel.publicationResult(invoked, returned, res.get)
+  let error = res.error
+  if "already tracked" in error or "is held" in error:
+    tmap(
+      ("outcome", tv("duplicate_suppressed")), ("stage", tv("network")),
+      ("at", tel.point(returned)), ("reason", tv("duplicate")))
+  else:
+    tmap(
+      ("outcome", tv("failed")), ("stage", tv("network")),
+      ("at", tel.point(returned)),
+      ("reason", tv(
+        if "limit" in error: "queue_full"
+        elif "length" in error: "encode_error"
+        else: "other")))
+
+proc recordPqWoofAggregatePublication*(
+    aggregate: pq.Attestation, topic: string, woof: PqWoofRef,
+    proofBytes: int, handoff, invoked, returned: TelTime,
+    res: Result[int, string], committeeMembers: int, operation: string,
+    duty: PqDutyRef): string =
+  ## `pq.aggregate_publication` of an aggregate of this node that WOOF was
+  ## asked to disseminate over Waggle. Returns the identifier of the
+  ## publication.
+  if not pqTel() or not invoked.isSet:
+    return ""
+  let
+    tel = telemetry()
+    publication = tel.newId("publication")
+    closed = tel.now()
+  var data = tmap(
+    ("message", pqWoofMessage(topic, woof)),
+    ("publication", tel.reference(publication)),
+    ("invoked", tel.point(invoked)),
+    ("origin_dispatch", missing("not_exposed")),
+    ("result", tel.woofPublicationResult(invoked, returned, res)),
+    ("metadata_status", tv("decoded")),
+    ("vote", voteMetadata(
+      aggregate,
+      if committeeMembers > 0: PqCommitteeNote.Known
+      else: PqCommitteeNote.NotChecked,
+      committeeMembers)),
+    ("sizes", woofSizesMetadata(proofBytes)),
+    ("closed", tel.closure(
+      closed, if returned.isSet: "resolved" else: "interrupted")))
   if handoff.isSet:
     data.add "handoff", tel.point(handoff)
   if operation.len > 0:

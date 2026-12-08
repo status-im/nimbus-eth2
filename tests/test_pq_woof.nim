@@ -18,7 +18,8 @@ import
     digest, eth2_merkleization, eth2_ssz_serialization, network, signatures,
     xmss],
   ../beacon_chain/spec/datatypes/pq,
-  ../beacon_chain/gossip_processing/eth2_processor
+  ../beacon_chain/gossip_processing/eth2_processor,
+  ../beacon_chain/telemetry/pq_events
 
 from libp2p/protocols/pubsub/errors import ValidationResult
 
@@ -168,7 +169,11 @@ suite "PQ WOOF (EIP-8529): processor":
 
   test "Completed aggregates without a held header are ignored":
     let res = (ref Eth2Processor)().processPqWoofCompleted(
-      eth2digest(@[byte 1]), testProof(10))
+      getAggregateAndProofsTopic(ForkDigest([byte 1, 2, 3, 4])),
+      PqWoofRef(
+        slot: testSlot.uint64, aggregatorIndex: 1,
+        headerRoot: eth2digest(@[byte 1])),
+      testProof(10))
     check:
       res.isErr
       res.error[0] == ValidationResult.Ignore

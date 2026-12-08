@@ -1014,16 +1014,34 @@ proc routePqWoofAggregate*(
     slot = aggregate.data.slot
     delay = sendTime - slot.aggregate_deadline(
       router[].dag.timeParams, ConsensusFork.Pq)
-    res = router[].network.broadcastPqWoofAggregate(signedHeader, proof)
+    info = if pqTel(): GossipPublishInfo() else: nil
+    res = router[].network.broadcastPqWoofAggregate(signedHeader, proof, info)
 
-  if not publication.isNil:
-    publication.invoked = if pqTel(): telemetry().now() else: TelTime()
-    publication.accepted = res.isOk and res.get > 0
-    publication.recipients =
-      if res.isOk:
-        router[].network.woof.subscribers(getAggregateAndProofsTopic(
-          router[].network.forkDigestAtEpoch(slot.epoch))).len
-      else: 0
+  if not info.isNil:
+    let
+      tel = telemetry()
+      invoked = tel.at(info.invoked)
+      returned = tel.at(info.returned)
+      id = recordPqWoofAggregatePublication(
+        aggregate, info.topic,
+        PqWoofRef(
+          slot: slot.uint64,
+          aggregatorIndex: signedHeader.message.aggregator_index,
+          headerRoot: hash_tree_root(signedHeader.message)),
+        proof.len, tel.at(info.handoff), invoked, returned, res,
+        (if publication.isNil: 0 else: publication.committeeMembers),
+        (if publication.isNil: "" else: publication.operation),
+        (if publication.isNil: PqDutyRef() else: publication.duty))
+    if not publication.isNil:
+      publication.publication = id
+      publication.invoked = invoked
+      # As with gossip, an aggregate that WOOF took counts as published even
+      # when no peer subscribes: `publishedReason` tells them apart
+      publication.accepted = id.len > 0 and res.isOk
+      publication.recipients =
+        if res.isOk and res.get > 0:
+          router[].network.woof.subscribers(info.topic).len
+        else: 0
 
   if res.isOk():
     beacon_aggregates_sent.inc()

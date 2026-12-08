@@ -293,6 +293,83 @@ proc recordTests() =
 
 recordTests()
 
+proc woofRecordTests() =
+  suite "Telemetry records of WOOF (EIP-8529)":
+    let tel = Telemetry.new(
+      TelemetryConfig(families: {TelFamily.Pq}, nodeId: "node-a"),
+      TelTransport())
+
+    test "The reference to an aggregate of Waggle":
+      var root: Eth2Digest
+      root.data[0] = 0xab
+      root.data[31] = 0x01
+      check pqWoofMessage(
+          "/eth2/abcdef01/beacon_aggregate_and_proof/ssz_snappy",
+          PqWoofRef(slot: 1000, aggregatorIndex: 42, headerRoot: root)
+        ).toJson() ==
+          """{"topic":"/eth2/abcdef01/beacon_aggregate_and_proof/""" &
+          """ssz_snappy","transport":"waggle","slot":1000,""" &
+          """"aggregator_index":42,"woof_header_root":"0xab""" &
+          "00".repeat(30) & """01"}"""
+
+    test "What Woof.publish answered":
+      let
+        invoked = tel.now()
+        returned = tel.now()
+        accepted = tel.woofPublicationResult(
+          invoked, returned, Result[int, string].ok(128))
+        noPeers = tel.woofPublicationResult(
+          invoked, returned, Result[int, string].ok(0))
+        tracked = tel.woofPublicationResult(
+          invoked, returned,
+          Result[int, string].err("Aggregate is already tracked"))
+        held = tel.woofPublicationResult(
+          invoked, returned, Result[int, string].err(
+            "Another aggregate of the aggregator for the slot is held"))
+        full = tel.woofPublicationResult(
+          invoked, returned,
+          Result[int, string].err("WOOF aggregate limit reached"))
+        unsubscribed = tel.woofPublicationResult(
+          invoked, returned,
+          Result[int, string].err("Not subscribed to the WOOF topic"))
+        interrupted = tel.woofPublicationResult(
+          invoked, TelTime(), Result[int, string].ok(1))
+      check:
+        accepted.get("outcome").str == "accepted"
+        accepted.get("stage").str == "network"
+        accepted.get("reason").str == "none"
+        accepted.get("at").get("unix_ns").str == $returned.unixNs
+        noPeers.get("reason").str == "accepted_zero_recipients"
+        tracked.get("outcome").str == "duplicate_suppressed"
+        tracked.get("reason").str == "duplicate"
+        held.get("outcome").str == "duplicate_suppressed"
+        full.get("outcome").str == "failed"
+        full.get("reason").str == "queue_full"
+        unsubscribed.get("outcome").str == "failed"
+        unsubscribed.get("reason").str == "other"
+        interrupted.toJson() == """{"outcome":"unknown"}"""
+        errorType(
+          TelEvent.PqAggregatePublication, tmap(("result", full))).isSome()
+        errorType(
+          TelEvent.PqAggregatePublication, tmap(("result", tracked))).isNone()
+
+    test "The Waggle transport of the context":
+      let waggle = waggleTransport(
+        PqWoofPolicy(pushPhaseMs: 0, requestDelayMs: 100))
+      check:
+        waggle.get("identity_rule").str == "woof-aggregate-id-v1"
+        waggle.get("receipt").get("decompression").str == "before"
+        waggle.get("publish").get("acceptance").str == "origin_admission"
+        waggle.get("incomplete_receive").get("coverage").str == "not_exposed"
+        waggle.get("reconstruction").get("coverage").str == "not_exposed"
+        waggle.get("piece_progress").get("coverage").str == "not_exposed"
+        # No format without observed progress
+        "\"format\"" notin waggle.get("piece_progress").toJson()
+        waggle.get("dissemination_policy").toJson() ==
+          """{"push_phase_ms":0,"request_delay_ms":100}"""
+
+woofRecordTests()
+
 type FakeTransport = ref object
   accept: bool
   requests: seq[tuple[id: uint64, records: int, bytes: int]]

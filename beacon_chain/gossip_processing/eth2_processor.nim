@@ -1129,7 +1129,7 @@ template processPqAggregateImpl(
           aggregateOrigin = attempt.origin
           inserted = self.pqAttestationPool[].addAggregate(
             aggregate, proofSeq,
-            (if aggregateOrigin.gossipId.len > 0: aggregateOrigin
+            (if aggregateOrigin.hasMessage: aggregateOrigin
              else: origin))
         # The pool keeps the aggregate with the most attesters of its
         # committee
@@ -1228,15 +1228,20 @@ proc checkPqWoofHeader*(
   ok header.proof_chunks_root
 
 proc processPqWoofCompleted*(
-    self: ref Eth2Processor, headerRoot: Eth2Digest, proof: seq[byte]
+    self: ref Eth2Processor, topic: string, id: PqWoofRef, proof: seq[byte]
 ): ValidationRes =
-  ## Every chunk of an aggregate received over Waggle is held, and the proof
-  ## they make matches its `proof_chunks_root`
-  let signedHeader = self.pqWoofHeaders.getOrDefault(headerRoot)
+  ## Every chunk of the aggregate ``id`` received over Waggle on ``topic`` is
+  ## held, and the proof they make matches its `proof_chunks_root`
+  let
+    received = if pqTel(): telemetry().now() else: TelTime()
+    signedHeader = self.pqWoofHeaders.getOrDefault(id.headerRoot)
   if signedHeader.message.aggregate.aggregation_bits.len == 0:
     return errIgnore("AggregateHeader: header no longer held")
   # WOOF completes an aggregate once
-  self.pqWoofHeaders.del headerRoot
+  self.pqWoofHeaders.del id.headerRoot
+  # The complete receipt: the signed aggregate is whole, before the checks
+  # of its proof that `processPqWoofAggregate` makes
+  recordPqWoofAggregateReceived(topic, id, received)
   self.processPqWoofAggregate(
     MsgSource.gossip, signedHeader, proof, checkSignature = false)
 
