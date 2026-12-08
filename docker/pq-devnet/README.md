@@ -176,9 +176,22 @@ transport `gossipsub` and the message identifier of the gossip library, under
 the rule that the `aggregate_transports` of `pq.context` declares. The node
 has no other transport for aggregates.
 
-What is not recorded: `pq.aggregate_traffic` (the gossip library has no
-per-peer payload hook), the `origin_dispatch` of a publication, which is
-`not_exposed` for the same reason, `pq.aggregate_receive_incomplete` (gossip
+`pq.aggregate_traffic` counts the aggregate copies that gossip delivers, in
+ten buckets of 100 ms, one record for each second and aggregate topic that
+the node has joined. Received copies are counted where the gossip library
+hands its observers a decoded RPC message, duplicates included, with the
+length of the snappy-compressed payload. Sent copies are `not_exposed`: the
+gossip library has no hook where the queue of a peer takes a message. The
+windows follow the monotonic clock from the start of the observer and are
+labelled in UTC with the wall clock at that start plus the monotonic time
+since. A window is recorded once it has closed; the one open at shutdown is
+not. After the event loop was held up for more than 60 seconds, the windows
+beyond those are counted in
+`pq_measurement_observation_losses_total{event="pq.aggregate_traffic",reason="capacity"}`.
+
+What is not recorded: the `origin_dispatch` of a publication, which is
+`not_exposed` (the gossip library has no hook where the queue of a peer takes
+a message), `pq.aggregate_receive_incomplete` (gossip
 hands over whole messages), `pq.validation_batch` (aggregates are validated
 one at a time), receipts of blocks and envelopes that come over
 request/response or the REST API, and anything in the validator client, which
