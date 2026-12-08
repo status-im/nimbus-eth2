@@ -23,7 +23,8 @@ import
   ../beacon_chain/spec/datatypes/base,
   ../beacon_chain/spec/eth2_apis/[rest_keymanager_calls, rest_keymanager_types],
   ../beacon_chain/validators/
-    [keystore_management, slashing_protection_common, validator_pool],
+    [keystore_management, slashing_protection_common, slashing_protection_v2,
+     validator_pool],
   ../beacon_chain/networking/network_metadata,
   ../beacon_chain/rpc/rest_key_management_api,
   ../beacon_chain/[conf, filepath, beacon_node, nimbus_beacon_node, process_state],
@@ -995,11 +996,19 @@ proc runTests(keymanager: KeymanagerToTest) {.async.} =
 
         check:
           importResponse.status == 200
-          keymanager.validatorPool[].slashingProtection.registerBlock(
-            ValidatorIndex(0), pubkey, Slot(1), Eth2Digest()).isOk()
+          keymanager.validatorPool[].slashingProtection.db_v2.registerBlock(
+            pubkey, Slot(1), ZERO_HASH).isOk()
 
-        # A read-only keystore directory makes the removal of the key fail.
+        # A read-only keystore directory makes the removal of the key fail,
+        # unless the user bypasses file permissions, as root does.
         setFilePermissions(keystoreDir, {fpUserRead, fpUserExec})
+        let probeFile = keystoreDir / "write-probe"
+        if io2.writeFile(probeFile, "").isOk():
+          discard io2.removeFile(probeFile)
+          setFilePermissions(
+            keystoreDir, {fpUserRead, fpUserWrite, fpUserExec})
+          skip()
+          return
         let
           response1 = await client.deleteKeysPlain(
             DeleteKeystoresBody(pubkeys: @[pubkey]),
