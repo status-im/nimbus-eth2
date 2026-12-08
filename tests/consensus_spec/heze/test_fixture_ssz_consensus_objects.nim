@@ -137,6 +137,10 @@ suite "EF - Heze - SSZ consensus objects " & preset():
           of "BuilderExitRequest":
             checkSSZ(gloas.BuilderExitRequest, path, hash)
           of "BuilderPendingPayment": checkSSZ(BuilderPendingPayment, path, hash)
+          of "BuilderPQRegistration":
+            checkSSZ(heze.BuilderPQRegistration, path, hash)
+          of "BuilderPQRegistrationRequest":
+            checkSSZ(heze.BuilderPQRegistrationRequest, path, hash)
           of "BuilderPendingWithdrawal":
             checkSSZ(BuilderPendingWithdrawal, path, hash)
           of "Checkpoint": checkSSZ(Checkpoint, path, hash)
@@ -225,6 +229,10 @@ suite "EF - Heze - SSZ consensus objects " & preset():
           of "Withdrawal": checkSSZ(Withdrawal, path, hash)
           of "WithdrawalRequest": checkSSZ(WithdrawalRequest, path, hash)
           of "Validator": checkSSZ(Validator, path, hash)
+          of "ValidatorPQRegistration":
+            checkSSZ(heze.ValidatorPQRegistration, path, hash)
+          of "ValidatorPQRegistrationRequest":
+            checkSSZ(heze.ValidatorPQRegistrationRequest, path, hash)
           of "VoluntaryExit": checkSSZ(VoluntaryExit, path, hash)
           of "PartialDataColumnGroupID":
             checkSSZ(gloas.PartialDataColumnGroupID, path, hash)

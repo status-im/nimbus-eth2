@@ -15,7 +15,7 @@ import
   ../validator_bucket_sort
 
 from std/algorithm import fill, isSorted, sort
-from std/sequtils import anyIt, mapIt
+from std/sequtils import anyIt, filterIt, mapIt
 from ./deposit_sig_cache import verify_deposit_signature_cached
 from ./helpers import is_builder_withdrawal_credential
 
@@ -252,7 +252,25 @@ func initiate_validator_exit*(
   ok(ExitQueueInfo(
     exit_queue_epoch: exit_queue_epoch, exit_queue_churn: exit_queue_churn))
 
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#new-remove_validator_pq_registration
+func remove_validator_pq_registration*(
+    state: var heze.BeaconState, validator_index: ValidatorIndex) =
+  template registrations: untyped = state.validator_pq_registrations
+  if registrations.asSeq.anyIt(it.validator_index == validator_index.uint64):
+    registrations = typeof(registrations).init(
+      registrations.asSeq.filterIt(
+        it.validator_index != validator_index.uint64))
+
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#new-remove_builder_pq_registration
+func remove_builder_pq_registration(
+    state: var heze.BeaconState, builder_pubkey: ValidatorPubKey) =
+  template registrations: untyped = state.builder_pq_registrations
+  if registrations.asSeq.anyIt(it.builder_pubkey == builder_pubkey):
+    registrations = typeof(registrations).init(
+      registrations.asSeq.filterIt(it.builder_pubkey != builder_pubkey))
+
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-initiate_builder_exit
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-initiate_builder_exit
 func initiate_builder_exit*(
     cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState),
     builder_index: BuilderIndex) =
@@ -262,6 +280,10 @@ func initiate_builder_exit*(
   let builder = addr state.builders.mitem(builder_index)
   builder.withdrawable_epoch =
     get_current_epoch(state) + cfg.MIN_BUILDER_WITHDRAWABILITY_DELAY
+
+  # [New in Heze:EIP8483]
+  when state is heze.BeaconState:
+    remove_builder_pq_registration(state, builder.pubkey)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-settle_builder_payment
 func settle_builder_payment*(
@@ -421,6 +443,7 @@ func compute_consolidation_epoch_and_update_churn*(
   state.earliest_consolidation_epoch
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.6/specs/electra/beacon-chain.md#modified-initiate_validator_exit
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-initiate_validator_exit
 func initiate_validator_exit*(
     cfg: RuntimeConfig,
     state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
@@ -445,6 +468,10 @@ func initiate_validator_exit*(
   if validator.withdrawable_epoch < validator.exit_epoch:
     return err("Invalid large withdrawable epoch")
   state.validators.mitem(index) = validator
+
+  # [New in Heze:EIP8483]
+  when state is heze.BeaconState:
+    remove_validator_pq_registration(state, index)
 
   # The Electra initiate_validator_exit() isn't accidentally quadratic; ignore
   ok(static(default(ExitQueueInfo)))
@@ -3069,7 +3096,7 @@ func upgrade_to_next*(
   initialize_ptc_window(post, cache)
   # result = post
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/fork.md#upgrading-the-state
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/fork.md#upgrading-the-state
 # upgrade_to_heze
 func upgrade_to_next*(
     cfg: RuntimeConfig, pre: gloas.BeaconState, _: var StateCache):
@@ -3144,6 +3171,10 @@ func upgrade_to_next*(
     latest_execution_payload_bid: pre.latest_execution_payload_bid,
     payload_expected_withdrawals: pre.payload_expected_withdrawals,
     ptc_window: pre.ptc_window
+
+    # [New in Heze:EIP8483]
+    # validator_pq_registrations and builder_pq_registrations are default()
+    # values; omit.
   )
 
 func latest_block_root*(state: ForkyBeaconState, state_root: Eth2Digest):
