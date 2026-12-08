@@ -88,7 +88,7 @@ RestJson.useDefaultSerializationFor(
   EventBeaconBlockObject,
   EventBeaconBlockGossipObject,
   EventBeaconBlockGossipPeerObject,
-  ExecutionPayloadEnvelope,
+  gloas.ExecutionPayloadEnvelope,
   EventExecutionPayloadObject,
   EventExecutionPayloadGossipObject,
   EventExecutionPayloadAvailableObject,
@@ -220,8 +220,8 @@ RestJson.useDefaultSerializationFor(
   SignedBLSToExecutionChange,
   SignedBeaconBlockHeader,
   SignedContributionAndProof,
-  SignedExecutionPayloadEnvelope,
-  SignedExecutionPayloadEnvelopeContents,
+  gloas.SignedExecutionPayloadEnvelope,
+  gloas.SignedExecutionPayloadEnvelopeContents,
   SignedProposerPreferences,
   SignedValidatorRegistrationV1,
   SignedVoluntaryExit,
@@ -352,8 +352,6 @@ RestJson.useDefaultSerializationFor(
   heze.BeaconBlockBody,
   heze.BeaconState,
   heze.BlockContents,
-  heze.ExecutionPayloadBid,
-  heze.SignedExecutionPayloadBid,
   phase0.AggregateAndProof,
   phase0.Attestation,
   phase0.AttesterSlashing,
@@ -1192,6 +1190,9 @@ proc readValue*(
     r.raiseUnexpectedValue("Missing or empty `keystores` value")
   if len(passwords) == 0:
     r.raiseUnexpectedValue("Missing or empty `passwords` value")
+  if len(passwords) != len(strKeystores):
+    r.raiseUnexpectedValue(
+      "Number of `passwords` does not match number of `keystores`")
 
   let keystores = block:
     var res: seq[Keystore]

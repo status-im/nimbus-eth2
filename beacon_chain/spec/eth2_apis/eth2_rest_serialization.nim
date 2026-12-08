@@ -80,8 +80,8 @@ type
     SignedBuilderRequestAuth |
     gloas.SignedBeaconBlock |
     heze.SignedBeaconBlock |
-    SignedExecutionPayloadEnvelope |
-    SignedExecutionPayloadEnvelopeContents
+    gloas.SignedExecutionPayloadEnvelope |
+    gloas.SignedExecutionPayloadEnvelopeContents
 
   EncodeArrays* =
     seq[phase0.Attestation] |

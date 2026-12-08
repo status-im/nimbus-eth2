@@ -12,13 +12,11 @@ import
   chronicles,
   yaml,
   ../../beacon_chain/spec/[state_transition, forks],
-  ./os_ops
+  ./fixtures_utils, ./os_ops
 
 from std/sequtils import countIt
 from std/streams import close, openFileStream
 from ../testutil import preset, suite, test
-from ./fixtures_utils import
-  SszTestsDir, loadBlock, loadForkedState, parseTest
 
 type
   TransitionInfo = object
@@ -182,6 +180,7 @@ suite "EF - Heze - Transition " & preset():
     SszTestsDir/const_preset/"heze"/"transition"/"core"/"pyspec_tests"
 
   for kind, path in walkDir(TransitionDir, relative = true, checkDir = true):
+    if ConsensusFork.Heze.hasStaleFixtures: continue
     let transitionInfo = getTransitionInfo(TransitionDir / path)
     var cfg = defaultRuntimeConfig
     cfg.HEZE_FORK_EPOCH = transitionInfo.fork_epoch.Epoch

@@ -34,8 +34,6 @@ The pools present in this folder are:
   Handle voluntary exits and forced exits (attester slashings and proposer slashings) as well as BLS-to-execution changes, for block production; attester slashings also feed fork choice via equivocation processing.
 - execution_payload_pool:
   Execution payload bids (Gloas+) with their payload availability status, used for fork choice and proposer preferences.
-- inclusion_list_pool:
-  Inclusion lists (Heze) and whether they arrived timely.
 - light_client_pool:
   Light client finality / optimistic updates for serving light clients.
 - column_reconstruction_backfiller:

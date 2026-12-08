@@ -18,7 +18,7 @@ type
 
   GloasSyncResponseRecord*[T: ForkedSignedBeaconBlocks] = object
     signedBlock*: T
-    signedEnvelope*: ref SignedExecutionPayloadEnvelope
+    signedEnvelope*: ref gloas.SignedExecutionPayloadEnvelope
 
   SyncResponseItem* = GloasSyncResponseRecord[ref ForkedSignedBeaconBlock]
 
@@ -54,7 +54,7 @@ func toBlockId*[T: ForkedSignedBeaconBlocks](
   else:
     r.signedBlock[].toBlockId()
 
-func privLog(a: ref SignedExecutionPayloadEnvelope): string =
+func privLog(a: ref gloas.SignedExecutionPayloadEnvelope): string =
   if isNil(a): "(0)" else: "(X)"
 
 func shortLog*[T: ForkedSignedBeaconBlocks](
@@ -74,7 +74,7 @@ func shortLog*[T: ForkedSignedBeaconBlocks](
 func init*(
     t: typedesc[GloasSyncResponseRecord],
     blck: ref ForkedSignedBeaconBlock,
-    payload: ref SignedExecutionPayloadEnvelope
+    payload: ref gloas.SignedExecutionPayloadEnvelope
 ): GloasSyncResponseRecord[ref ForkedSignedBeaconBlock] =
   GloasSyncResponseRecord[ref ForkedSignedBeaconBlock](
     signedBlock: blck,
@@ -84,7 +84,7 @@ func init*(
 func init*(
     t: typedesc[GloasSyncResponseRecord],
     blck: ForkedSignedBeaconBlock,
-    payload: ref SignedExecutionPayloadEnvelope
+    payload: ref gloas.SignedExecutionPayloadEnvelope
 ): GloasSyncResponseRecord[ForkedSignedBeaconBlock] =
   GloasSyncResponseRecord[ForkedSignedBeaconBlock](
     signedBlock: blck,
@@ -94,7 +94,7 @@ func init*(
 func init*(
     t: typedesc[SyncResponseItem],
     blck: ref ForkedSignedBeaconBlock,
-    payload: ref SignedExecutionPayloadEnvelope
+    payload: ref gloas.SignedExecutionPayloadEnvelope
 ): SyncResponseItem =
   GloasSyncResponseRecord.init(blck, payload)
 
@@ -114,7 +114,7 @@ func toResponse*(
 
 func toResponse*(
     blocks: openArray[ForkedSignedBeaconBlock],
-    envelopes: openArray[ref SignedExecutionPayloadEnvelope]
+    envelopes: openArray[ref gloas.SignedExecutionPayloadEnvelope]
 ): seq[GloasSyncResponseRecord[ForkedSignedBeaconBlock]] =
   var res: seq[GloasSyncResponseRecord[ForkedSignedBeaconBlock]]
   let envelopesTable =

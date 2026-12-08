@@ -1227,9 +1227,11 @@ proc apply_parent_execution_payload*(
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/validator.md#signed-execution-payload-bid
-proc can_process_execution_payload_bid_impl[S, B](
-    cfg: RuntimeConfig, state: S, signed_bid: B, proposal_slot: Slot,
-    flags: UpdateFlags): Result[void, cstring] =
+# `proposal_slot` only for spec tests of unreachable combos
+proc can_process_execution_payload_bid*(
+    cfg: RuntimeConfig, state: gloas.BeaconState | heze.BeaconState,
+    signed_bid: gloas.SignedExecutionPayloadBid, proposal_slot: Slot,
+    flags = default(UpdateFlags)): Result[void, cstring] =
   # To obtain signed_execution_payload_bid, a block proposer building a block
   # on top of a state MUST take the following actions in order to construct the
   # signed_execution_payload_bid field in BeaconBlockBody:
@@ -1289,28 +1291,14 @@ proc can_process_execution_payload_bid_impl[S, B](
 
   ok()
 
-# `proposal_slot` only for spec tests of unreachable combos
-template can_process_execution_payload_bid*(
-    cfg: RuntimeConfig, state: gloas.BeaconState | heze.BeaconState,
-    signed_bid: gloas.SignedExecutionPayloadBid,
-    proposal_slot: Slot, flags = default(UpdateFlags)): Result[void, cstring] =
-  cfg.can_process_execution_payload_bid_impl(
-    state, signed_bid, proposal_slot, flags)
-
-template can_process_execution_payload_bid*(
-    cfg: RuntimeConfig, state: heze.BeaconState,
-    signed_bid: heze.SignedExecutionPayloadBid,
-    proposal_slot: Slot, flags = default(UpdateFlags)): Result[void, cstring] =
-  cfg.can_process_execution_payload_bid_impl(
-    state, signed_bid, proposal_slot, flags)
-
 # copy of datatypes/gloas.nim
 type SomeGloasBeaconBlock =
   gloas.BeaconBlock | gloas.SigVerifiedBeaconBlock | gloas.TrustedBeaconBlock
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.13/specs/gloas/beacon-chain.md#new-process_execution_payload_bid
-proc process_execution_payload_bid_impl[S, B](
-    cfg: RuntimeConfig, state: var S, signed_bid: B,
+proc process_execution_payload_bid*(
+    cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState),
+    signed_bid: gloas.SignedExecutionPayloadBid,
     cache: var StateCache): Result[Slot, cstring] =
   template bid: untyped = signed_bid.message
   let
@@ -1342,18 +1330,6 @@ proc process_execution_payload_bid_impl[S, B](
   state.latest_execution_payload_bid = bid
 
   ok(parent_slot)
-
-proc process_execution_payload_bid*(
-    cfg: RuntimeConfig, state: var gloas.BeaconState,
-    signed_bid: gloas.SignedExecutionPayloadBid,
-    cache: var StateCache): Result[Slot, cstring] =
-  cfg.process_execution_payload_bid_impl(state, signed_bid, cache)
-
-proc process_execution_payload_bid*(
-    cfg: RuntimeConfig, state: var heze.BeaconState,
-    signed_bid: heze.SignedExecutionPayloadBid,
-    cache: var StateCache): Result[Slot, cstring] =
-  cfg.process_execution_payload_bid_impl(state, signed_bid, cache)
 
 # copy of datatypes/heze.nim
 type SomeHezeBeaconBlock =
@@ -1800,7 +1776,7 @@ proc verify_execution_payload_envelope*(
     timeParams: TimeParams,
     fork: Fork,
     state: gloas.HashedBeaconState | heze.HashedBeaconState,
-    signed_envelope: SignedExecutionPayloadEnvelope,
+    signed_envelope: gloas.SignedExecutionPayloadEnvelope,
     genesis_validators_root: Eth2Digest): Result[void, cstring] =
   template envelope: auto = signed_envelope.message
   template payload: auto = envelope.payload

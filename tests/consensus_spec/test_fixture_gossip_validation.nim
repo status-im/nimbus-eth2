@@ -210,7 +210,7 @@ template gossipTest(
       if blck.payload.len > 0:
         dag.db.putExecutionPayloadEnvelope(parseTest(
           path/blck.payload & ".ssz_snappy", SSZ,
-          SignedExecutionPayloadEnvelope))
+          gloas.SignedExecutionPayloadEnvelope))
     when MsgType is SingleAttestation | electra.SignedAggregateAndProof |
         gloas.SignedAggregateAndProof:
       let attPool {.inject.} = newClone(AttestationPool.init(dag, quarantine))
@@ -232,7 +232,7 @@ template gossipTest(
           continue
         if msg.name.startsWith("execution_payload_envelope_"):
           dag.db.putExecutionPayloadEnvelope(parseTest(
-            path/msg.name & ".ssz_snappy", SSZ, SignedExecutionPayloadEnvelope))
+            path/msg.name & ".ssz_snappy", SSZ, gloas.SignedExecutionPayloadEnvelope))
           continue
       let
         message {.inject.} =
@@ -351,7 +351,7 @@ proc runGossipExecutionPayloadEnvelope(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
   gossipTest(
-      suiteName, path, consensusFork, SignedExecutionPayloadEnvelope,
+      suiteName, path, consensusFork, gloas.SignedExecutionPayloadEnvelope,
       dag.validateExecutionPayload(
         quarantine, envQuarantine, message, wallTime)):
     dag.db.putExecutionPayloadEnvelope(message)
@@ -447,7 +447,7 @@ template bidAttestationPool(
       check pool.forkChoice.on_execution_payload(
         dag.cfg, dag.timeParams, parseTest(
           path/blck.payload & ".ssz_snappy", SSZ,
-          SignedExecutionPayloadEnvelope)).isOk
+          gloas.SignedExecutionPayloadEnvelope)).isOk
     if blck.late:
       let signedBlock = loadBlock(
         path/blck.name & ".ssz_snappy", consensusFork)
@@ -457,8 +457,7 @@ template bidAttestationPool(
 proc runGossipExecutionPayloadBid(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  debugHezeComment "Heze `SignedExecutionPayloadBid` adds `inclusion_list_bits`"
-  when consensusFork == ConsensusFork.Gloas:
+  when consensusFork >= ConsensusFork.Gloas:
     gossipTest(
         suiteName, path, consensusFork, gloas.SignedExecutionPayloadBid, (
           let
@@ -480,6 +479,8 @@ template gossipSuite(
         continue
       let fork = forkForPathComponent(path).valueOr:
         raiseAssert "Unknown test fork: " & testsPath
+      if fork.hasStaleFixtures:
+        continue
       withConsensusFork(fork):
         when consensusFork >= ConsensusFork.Fulu:
           for kind, path in walkDir(

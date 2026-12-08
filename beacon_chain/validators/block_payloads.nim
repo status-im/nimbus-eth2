@@ -323,10 +323,7 @@ proc makeEngineBlock*(
     )
     sync_aggregate = node.syncCommitteeMsgPool[].produceSyncAggregate(head.bid, slot)
     signed_execution_payload_bid =
-      when consensusFork >= ConsensusFork.Heze:
-        debugHezeComment "Heze has different SignedExecutionPayloadBid"
-        default(heze.SignedExecutionPayloadBid)
-      elif consensusFork >= ConsensusFork.Gloas:
+      when consensusFork >= ConsensusFork.Gloas:
         builderBid.valueOr:
           makeSignedExecutionPayloadBid(
             eps.executionPayload, execution_requests, eps.kzg_commitments,
@@ -701,7 +698,7 @@ proc makeBuilderBlock*(
 
   const
     signed_execution_payload_bid =
-      default(consensusFork.SignedExecutionPayloadBid)
+      default(gloas.SignedExecutionPayloadBid)
     payload_attestations = newSeq[PayloadAttestation]()
 
   let
