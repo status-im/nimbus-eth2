@@ -239,6 +239,27 @@ proc writeRecords(path: string, records: openArray[PqTreeCacheRecord]) =
 proc testPath(): string =
   getTempDir() / "nimbus_pq_tree_cache_test_" & $getCurrentProcessId() & ".bin"
 
+func vrfTreeStateOf(subtreeRoots: seq[byte], secondLeaf: Eth2Digest):
+    VrfTreeState =
+  ## The state of the VRF tree of ``subtreeRoots``, which starts with
+  ## ``secondLeaf``, with zero siblings above its populated part. The siblings
+  ## below that, other than leaf 1, are not looked at.
+  var level = newSeq[Eth2Digest](VRF_SUBTREE_ROOTS_SIZE div 32)
+  for k in 0 ..< level.len:
+    level[k].data[0 ..< 32] = subtreeRoots.toOpenArray(32 * k, 32 * k + 31)
+  while level.len > 1:
+    var next = newSeq[Eth2Digest](level.len div 2)
+    for i in 0 ..< next.len:
+      next[i] = hashPair(level[2 * i], level[2 * i + 1])
+    level = next
+  var res: VrfTreeState
+  res.siblings[0] = secondLeaf
+  var node = level[0]
+  for depth in VRF_POPULATED_DEPTH ..< VRF_TREE_DEPTH:
+    node = hashPair(node, res.siblings[depth])
+  res.root = node
+  res
+
 suite "PQ attestation timing":
   # The clock is the wall clock: a genesis whole seconds ago puts now in the
   # first second of a slot, or in its sixth
@@ -414,3 +435,72 @@ suite "PQ tree cache":
           first.getValidator(MockPubKeys[ValidatorIndex(0)]).expect(
             "validator").xmssPubkey
       third.bottomTrees(0).len == 0
+
+  test "VRF trees of a cache that do not follow their state are hashed again":
+    proc newPool(): ValidatorPool =
+      var pool = ValidatorPool.init(nil, false)
+      for i in 0 ..< 2:
+        discard pool.addValidator(
+          KeystoreData(
+            kind: KeystoreKind.Local,
+            pubkey: MockPubKeys[ValidatorIndex(i)],
+            privateKey: MockPrivKeys[ValidatorIndex(i)]),
+          default(Eth1Address), 0'u64)
+      pool.pqTreeCachePath = path
+      pool
+
+    proc validator(pool: ValidatorPool, index: int): AttachedValidator =
+      pool.getValidator(MockPubKeys[ValidatorIndex(index)]).expect("validator")
+
+    # The trees as hashed, and the state of each
+    var first = newPool()
+    first.initPqKeys(default(XmssTreeCaches))
+    first.savePqTreeCache()
+    var
+      roots: array[2, seq[byte]]
+      states: array[2, VrfTreeState]
+    for leaf, pubkey in first.pqVrfMissingLeaves():
+      let i = if pubkey == MockPubKeys[ValidatorIndex(0)]: 0 else: 1
+      roots[i] = first.validator(i).pqKeys.vrf.subtreeRoots
+      states[i] = vrfTreeStateOf(roots[i], leaf)
+    check:
+      first.loadVrfTreeStates(
+        [(first.validator(0), states[0]),
+         (first.validator(1), states[1])]).len == 0
+      first.pqVrfMissingLeaves().len == 0
+      first.validator(0).vrfRoot == Opt.some(states[0].root)
+
+    # A cache whose VRF roots of the first validator are wrong, with a digest
+    # that matches them
+    var records = readPqTreeCache(path)
+    check records.len == 2
+    for record in records.mitems:
+      if record.pubkey == MockPubKeys[ValidatorIndex(0)]:
+        record.vrfSubtreeRoots[100] = record.vrfSubtreeRoots[100] xor 1
+    writeRecords(path, records)
+
+    var second = newPool()
+    second.initPqKeys(second.loadPqTreeCache())
+    check:
+      second.validator(0).pqKeys.vrf.subtreeRoots != roots[0]
+      second.validator(1).pqKeys.vrf.subtreeRoots == roots[1]
+      second.pqVrfMissingLeaves().len == 2
+      # A state that is not that of the tree, as its leaf 1 shows, is not
+      # taken as a sign of wrong roots: nothing is hashed
+      second.loadVrfTreeStates([(second.validator(0), states[1])]) ==
+        @[second.validator(0)]
+      second.validator(0).pqKeys.vrf.subtreeRoots != roots[0]
+
+    # The state of the tree finds the roots wrong: they are hashed again and
+    # the cache is written anew
+    check:
+      second.loadVrfTreeStates(
+        [(second.validator(0), states[0]),
+         (second.validator(1), states[1])]).len == 0
+      second.validator(0).pqKeys.vrf.subtreeRoots == roots[0]
+      second.validator(0).vrfRoot == Opt.some(states[0].root)
+      second.validator(1).vrfRoot == Opt.some(states[1].root)
+      second.pqVrfMissingLeaves().len == 0
+    for record in readPqTreeCache(path):
+      let i = if record.pubkey == MockPubKeys[ValidatorIndex(0)]: 0 else: 1
+      check record.vrfSubtreeRoots == roots[i]
