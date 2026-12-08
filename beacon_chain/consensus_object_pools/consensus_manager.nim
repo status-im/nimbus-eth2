@@ -678,11 +678,16 @@ proc updateExecutionHead*(
     warn "updateHeadWithExecution: attempting to recover from invalid payload",
       attempts, head, nextHead
 
+    let sameHead = nextHead.blck == head.blck and nextHead.full == head.full
     head = nextHead
 
     # Store the new head in the chain DAG - this may cause epochs to be
     # justified and finalized
     self[].updateHead(head.blck)
+
+    if sameHead:
+      warn "No other head to try after invalid payload", attempts, head
+      break
 
     attempts += 1
 
