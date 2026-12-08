@@ -30,7 +30,7 @@ import
     sync_protocol, light_client_protocol, sync_overseer2, validator_custody],
   ./validators/[keystore_management, beacon_validators],
   ./validators/pq_tree_cache,
-  ./telemetry/[telemetry_transport, pq_events, cl_events],
+  ./telemetry/[telemetry_transport, pq_events, pq_traffic, cl_events],
   ./[
     beacon_node, beacon_node_light_client, buildinfo, deposits, era_db,
     nimbus_binary_common, nimbus_rest_common, process_state, statusbar,
@@ -1322,6 +1322,7 @@ proc addPqMessageHandlers(
     getAggregateAndProofsTopic(forkDigest),
     getAggregateProofTopicParams(node.dag.timeParams, validatorsCount),
     enableTopicMetrics = true)
+  observePqAggregateTopic(getAggregateAndProofsTopic(forkDigest))
   for i in node.lastColumnCustodyIndices:
     node.network.subscribe(
       getDataColumnSidecarTopic(forkDigest, i), basicParams())
@@ -1370,6 +1371,7 @@ proc removePqMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
   node.network.unsubscribe(getProposerSlashingsTopic(forkDigest))
   node.network.unsubscribe(getAttesterSlashingsTopic(forkDigest))
   node.network.unsubscribe(getAggregateAndProofsTopic(forkDigest))
+  retirePqAggregateTopic(getAggregateAndProofsTopic(forkDigest))
   for subnet_id in SubnetId:
     node.network.unsubscribe(getAttestationTopic(forkDigest, subnet_id))
   node.consensusManager[].actionTracker.subscribedSubnets.reset()
@@ -2417,7 +2419,9 @@ proc stop(node: BeaconNode) =
     warn "Couldn't stop network", msg = exc.msg
 
   if not telemetry().isNil:
-    # What is queued gets a last call, within a few seconds
+    # The traffic windows that have closed are recorded, then what is queued
+    # gets a last call, within a few seconds
+    stopPqTraffic()
     telemetry().stop()
 
   waitFor node.metricsServer.stopMetricsServer()
@@ -2459,6 +2463,8 @@ proc recordTelemetryContexts(node: BeaconNode) =
   recordClContext(
     node.dag.genesis_validators_root, genesisTime, slotNanos, fullVersionStr,
     hasExecutionClient = true)
+  if pqTel():
+    node.network.observePqAggregateTraffic()
 
 type StopFuture = Future[void].Raising([CancelledError])
 

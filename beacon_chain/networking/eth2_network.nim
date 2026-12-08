@@ -28,7 +28,7 @@ import
   ../[version, conf, beacon_clock, conf_light_client],
   ../spec/[eth2_ssz_serialization, network, helpers, forks, peerdas_helpers, column_map],
   ../validators/keystore_management,
-  ../telemetry/[pq_events, cl_events],
+  ../telemetry/[pq_events, pq_traffic, cl_events],
   ./[eth2_discovery, eth2_protocol_dsl, eth2_agents,
      libp2p_json_serialization, peer_pool, peer_scores]
 
@@ -2125,6 +2125,15 @@ proc startListening*(node: Eth2Node) {.async.} =
 
 proc peerPingerHeartbeat(node: Eth2Node): Future[void] {.async: (raises: [CancelledError]).}
 proc peerTrimmerHeartbeat(node: Eth2Node): Future[void] {.async: (raises: [CancelledError]).}
+
+proc observePqAggregateTraffic*(node: Eth2Node) =
+  ## Count the aggregate copies that gossip delivers, for
+  ## `pq.aggregate_traffic`: each message of a decoded RPC message, before
+  ## the gossip library drops those it has seen and validates the others.
+  node.pubsub.addObserver(PubSubObserver(
+    onRecv: proc(peer: PubSubPeer, msgs: var RPCMsg) {.gcsafe, raises: [].} =
+      for msg in msgs.messages:
+        notePqAggregateCopy(msg.topic, msg.data.len)))
 
 proc start*(node: Eth2Node) {.async: (raises: [CancelledError]).} =
   proc onPeerCountChanged() =

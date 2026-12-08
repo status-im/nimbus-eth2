@@ -1351,6 +1351,13 @@ AllTests-mainnet
 + iterator test                                                                              OK
 + split() test                                                                               OK
 ```
+## Telemetry aggregate traffic
+```diff
++ A topic that is left gets its last window                                                  OK
++ After a long hold-up the windows beyond the limit are lost                                 OK
++ Buckets before the topic was joined are not observed                                       OK
++ Ten buckets of 100 ms, duplicates counted, closed after a second                           OK
+```
 ## Telemetry configuration
 ```diff
 + Defaults                                                                                   OK

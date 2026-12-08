@@ -43,7 +43,11 @@ const
   TelemetryScopeVersion* = "0.12.0"
     ## The registry of the event contract that the records follow
   TelemetryInstrumentationRevision* =
-    "nimbus-eth2 telemetry 3, registry " & TelemetryScopeVersion
+    "nimbus-eth2 telemetry 4, registry " & TelemetryScopeVersion &
+    ". pq.aggregate_traffic: the window boundaries are monotonic times " &
+    "from the start of the traffic observer, labelled in UTC as the wall " &
+    "clock at that start plus the monotonic time since, an offset that " &
+    "stays the same for the life of the process"
   GossipIdRule* =
     "ethereum-altair:sha256(domain4||topic_len_le_u64||topic||" &
     "uncompressed_ssz)[0..20]"
@@ -84,6 +88,7 @@ type
     PqOperationCompleted = "pq.operation_completed"
     PqDutyScheduled = "pq.duty_scheduled"
     PqDutyCompleted = "pq.duty_completed"
+    PqAggregateTraffic = "pq.aggregate_traffic"
     ClContext = "eth.cl.context"
     ClObjectPublication = "eth.cl.object_publication"
     ClObjectReceived = "eth.cl.object_received"
@@ -180,6 +185,10 @@ declareCounter pq_measurement_export_rejected,
 declareCounter pq_measurement_summary_evictions,
   "Entries of the state kept for measurement events that were dropped " &
   "before their event was recorded", labels = ["event"]
+declareCounter pq_measurement_observation_losses,
+  "Observations lost before a record could be made of them: for " &
+  "pq.aggregate_traffic, one-second windows of one topic that were not " &
+  "recorded", labels = ["event", "reason"]
 declareGauge pq_measurement_queue_records,
   "Measurement event records waiting to be exported"
 
@@ -710,6 +719,9 @@ proc new*(
       for reason in TelDropReason:
         pq_measurement_dropped.inc(0, [$event, $reason])
   pq_measurement_dropped.inc(0, ["unknown", $TelDropReason.ExportRejected])
+  if TelFamily.Pq in config.families:
+    pq_measurement_observation_losses.inc(
+      0, [$TelEvent.PqAggregateTraffic, "capacity"])
   pq_measurement_export_errors.inc(0)
   pq_measurement_export_rejected.inc(0)
   pq_measurement_queue_records.set(0)
@@ -747,3 +759,9 @@ proc evicted*(tel: Telemetry, event: TelEvent, count = 1) =
   ## Account for state of ``event`` that was dropped before the event could
   ## be recorded.
   pq_measurement_summary_evictions.inc(count.int64, [$event])
+
+proc observationsLost*(
+    tel: Telemetry, event: TelEvent, reason: string, count = 1) =
+  ## Account for observations of ``event`` that were lost before a record
+  ## could be made of them.
+  pq_measurement_observation_losses.inc(count.int64, [$event, reason])
