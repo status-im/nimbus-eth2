@@ -541,6 +541,10 @@ func makePqSelfBuildBid*(
       execution_requests_root: hash_tree_root(execution_requests)),
     signature: default(XMSSSignature))
 
+const PQ_BLOCK_PROPAGATION_TIME = 500.milliseconds
+  ## What a block is given to reach the other nodes, and to have its aggregate
+  ## proof checked there, before the attestation deadline
+
 proc getPqExecutionPayload*(
     node: BeaconNode, head: BlockRef, state: pq.HashedBeaconState,
     validator_index: ValidatorIndex, validator_pubkey: ValidatorPubKey,
@@ -577,8 +581,17 @@ proc getPqExecutionPayload*(
       timestamp, get_randao_mix(state.data, slot.epoch), feeRecipient,
       withdrawals, beaconHead.blck.bid.root, slot,
       node.consensusManager[].getGasLimit(validator_pubkey))
+    # An execution client under load may take more than the usual deadline to
+    # hand over a payload. Without it there is no block, while a block that
+    # leaves before the attestation deadline, with time to spread and to have
+    # its aggregate proof checked, still gets the votes of the slot
+    payloadCutoff = node.beaconClock.fromNow(
+      slot.start_beacon_time(node.dag.timeParams) +
+      node.dag.timeParams.attestationSlotOffsetGloas -
+      PQ_BLOCK_PROPAGATION_TIME).durationOrZero
     eps = (await node.elManager.getPayload(
-        gloas.ExecutionPayloadForSigning, fcState, attributes)).valueOr:
+        gloas.ExecutionPayloadForSigning, fcState, attributes,
+        max(GETPAYLOAD_DEADLINE, payloadCutoff))).valueOr:
       return Opt.none((gloas.ExecutionPayloadForSigning, pq.ExecutionRequests))
     requests = decodePqPayloadRequests(eps).valueOr:
       warn "Cannot decode payload requests from engine", slot, err = error

@@ -53,6 +53,13 @@ const
   # https://github.com/ethereum/execution-apis/blob/v1.0.0-beta.4/src/engine/shanghai.md#request-2
   GETPAYLOAD_TIMEOUT = 1.seconds
 
+  # `getPayloadFromSingleEL` may introduce additional latency
+  getPayloadProcessingOverhead = 500.milliseconds
+
+  GETPAYLOAD_DEADLINE* = GETPAYLOAD_TIMEOUT + getPayloadProcessingOverhead
+    ## How long `getPayload` waits for the execution clients unless told
+    ## otherwise
+
   # https://github.com/ethereum/execution-apis/blob/74feb592ce7b3a33fd8f6866d9464f8028c8a5e3/src/engine/osaka.md#request-1
   # https://github.com/ethereum/execution-apis/blob/74feb592ce7b3a33fd8f6866d9464f8028c8a5e3/src/engine/osaka.md#request-2
   GETBLOBS_TIMEOUT = 1.seconds
@@ -527,16 +534,15 @@ proc getPayload*(
     PayloadType: type ForkyExecutionPayloadForSigning,
     state: ForkchoiceStateV1,
     payloadAttributes: PayloadAttributesV3 | PayloadAttributesV4,
+    timeout = GETPAYLOAD_DEADLINE,
 ): Future[Opt[PayloadType]] {.async: (raises: [CancelledError]).} =
   if m.elConnections.len == 0:
     notice "No engine configured, using empty payload"
     return Opt.none(PayloadType)
 
-  let params = PayloadParams.init(state, payloadAttributes)
-
-  # `getPayloadFromSingleEL` may introduce additional latency
-  const extraProcessingOverhead = 500.milliseconds
-  let deadline = sleepAsync(GETPAYLOAD_TIMEOUT + extraProcessingOverhead)
+  let
+    params = PayloadParams.init(state, payloadAttributes)
+    deadline = sleepAsync(timeout)
 
   let requests = m.elConnections.mapIt(
     it.getPayload(EngineApiResponseType(PayloadType), params, payloadAttributes, true)
