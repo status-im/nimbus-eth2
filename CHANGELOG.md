@@ -1,3 +1,48 @@
+2026-12-09 v26.12.0
+===================
+
+The Nimbus consensus client `v26.11.2` or `v26.12.0` releases are `high-urgency` for Hoodi due to scheduling its Glamsterdam fork activation and `medium-urgency` for other networks. `v26.12.0` fixes a regression from `v26.10.2` to `v26.11.2` such that Nimbus validator clients could not simultaneously connect to Nimbus and non-Nimbus beacon nodes. Specifically and only for that mixed-beacon node setup, `v26.12.0` is `high-urgency`; it's otherwise a `low-urgency` update over `v26.11.2`.
+
+### Improvements
+
+- Cache local builder API signatures in validator client:
+  https://github.com/status-im/nimbus-eth2/pull/9585
+
+- Collect light client data backfill for finalized epochs:
+  https://github.com/status-im/nimbus-eth2/pull/9553
+
+- Ensure when no tests are selected, REST tests fail appropriately:
+  https://github.com/status-im/nimbus-eth2/pull/9571
+
+### Fixes
+
+- Fix regression to enable Nimbus validator client to work simultaneously with Nimbus and non-Nimbus beacon nodes:
+  https://github.com/status-im/nimbus-eth2/pull/9538
+
+- Keep BLS to execution change seen records for gossip validation:
+  https://github.com/status-im/nimbus-eth2/pull/9511
+
+- Avoid syncer requesting blocks a node already has:
+  https://github.com/status-im/nimbus-eth2/pull/9569
+
+- Avoid syncer requesting the genesis block:
+  https://github.com/status-im/nimbus-eth2/pull/9545
+
+- Return version in getSignedExecutionPayloadEnvelope beacon REST API response:
+  https://github.com/status-im/nimbus-eth2/pull/9527
+
+- Ensure numbers of passwords and keystores match for keymanager API:
+  https://github.com/status-im/nimbus-eth2/pull/9524
+
+- Disallow zero fee recipients in keymanager API:
+  https://github.com/status-im/nimbus-eth2/pull/9523
+
+- Coalesce out-of-bounds disconnect reasons for metrics:
+  https://github.com/status-im/nimbus-eth2/pull/9576
+
+- Reuse `block_sim` cached genesis state:
+  https://github.com/status-im/nimbus-eth2/pull/9562
+
 2026-11-30 v26.11.2
 ===================
 
