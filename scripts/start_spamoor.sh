@@ -34,8 +34,9 @@ SPAMOOR_RPC_ENDPOINTS=""
 
 if [[ "${RUN_GETH}" == "1" ]]; then
   for GETH_NODE_IDX in $(seq 0 $GETH_LAST_NODE_IDX); do
-    # GETH_NODE_IDX == 0 has not been used.
-    if [[ "${GETH_NODE_IDX}" != "0" ]]; then
+    # Skip Geth node 0 when another EL is configured.
+    if [[ "${GETH_NODE_IDX}" != "0" ||
+          ( "${GETH_LAST_NODE_IDX}" == "0" && "${RUN_NIMBUS_ETH1}" != "1" ) ]]; then
       SPAMOOR_RPC_ENDPOINTS+="--rpchost http://127.0.0.1:${GETH_RPC_PORTS[GETH_NODE_IDX]} "
     fi
   done
