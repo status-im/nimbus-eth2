@@ -60,18 +60,39 @@ func eraFileName*(
   &"{cfg.name()}-{era.uint64:05}-{shortLog(eraRoot)}.era"
 
 func fromEraFile*(
-  _: type Era, cfg:RuntimeConfig, name: string
-): Opt[Era] =
+    _: type Era, cfg: RuntimeConfig, name: string): Opt[Era] =
   ## Parse an Era number from an era file name.
   ## Era files follow the naming convention: {network}-{era:05d}-{root}.era
   ## Returns none if the file name doesn't match the expected format.
-  let parts = name.split("-")
-  if parts.len == 3 and parts[0] == cfg.name() and name.endsWith(".era") and parts[1].len == 5:
-    try:
-      Opt.some Era(parseInt(parts[1]))
-    except ValueError:
-      Opt.none Era
-  else:
+  ##
+  ## The network name (`CONFIG_NAME`) may itself contain `-`, so the network
+  ## prefix and `.era` suffix are stripped before splitting `{era}-{root}`.
+  const suffix = ".era"
+  let prefix = cfg.name() & "-"
+  if not (name.startsWith(prefix) and name.endsWith(suffix)) or
+      name.len <= prefix.len + suffix.len:
+    return Opt.none Era
+
+  let
+    inner = name[prefix.len ..< name.len - suffix.len]
+    sep = inner.find('-')
+  if sep < 0:
+    return Opt.none Era
+
+  let
+    eraStr = inner[0 ..< sep]
+    root = inner[sep + 1 .. ^1]
+
+  # `eraFileName` zero-fills to five digits; larger eras use more digits but
+  # never have a leading zero
+  if eraStr.len < 5 or (eraStr.len > 5 and eraStr[0] == '0') or
+      not eraStr.allCharsInSet(Digits) or
+      root.len == 0 or '-' in root:
+    return Opt.none Era
+
+  try:
+    Opt.some Era(parseBiggestUInt(eraStr))
+  except ValueError:
     Opt.none Era
 
 proc toCompressedBytes(item: auto): seq[byte] =
