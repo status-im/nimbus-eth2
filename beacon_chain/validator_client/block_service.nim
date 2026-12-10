@@ -551,10 +551,14 @@ proc publishBlockV4(
           slot, fork, genesisRoot, vindex, validator,
           forkyContents.`block`, response.builderUrl)).valueOr:
           return
-        await vc.revealPayloadEnvelopeContents(
-          slot, blockRoot, fork, consensusFork,
-          forkyContents.execution_payload_envelope,
-          forkyContents.kzg_proofs, forkyContents.blobs, validator)
+        when consensusFork >= ConsensusFork.Heze:
+          debugHezeComment "stub: reveal Heze payload envelope contents"
+          discard blockRoot
+        else:
+          await vc.revealPayloadEnvelopeContents(
+            slot, blockRoot, fork, consensusFork,
+            forkyContents.execution_payload_envelope,
+            forkyContents.kzg_proofs, forkyContents.blobs, validator)
       else:
         warn "produceBlockV4 returned a pre-Gloas block"
   of false:

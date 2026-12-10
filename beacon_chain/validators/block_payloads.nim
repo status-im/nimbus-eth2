@@ -71,13 +71,13 @@ type
     Result[EngineBlock[BB, FB], string]
   BuilderBlockResult[BBB: ForkyBlindedBeaconBlock] = Result[BuilderBlock[BBB], string]
 
-  EngineBid*[EPS: ForkyExecutionPayloadForSigning] = object
-    eps*: EPS
+  EngineBid*[consensusFork: static ConsensusFork] = object
+    eps*: consensusFork.ExecutionPayloadForSigning
     # [Modified in Gloas:EIP8282]
-    execution_requests*: EPS.kind.ExecutionRequests
+    execution_requests*: consensusFork.ExecutionRequests
 
   Bids[consensusFork: static ConsensusFork] = object
-    engineBid*: Opt[EngineBid[consensusFork.ExecutionPayloadForSigning]]
+    engineBid*: Opt[EngineBid[consensusFork]]
     builderBid*: Opt[consensusFork.BuilderBid]
 
   BoostFactorKind {.pure.} = enum
@@ -212,12 +212,14 @@ template validateRequestType(request_type_and_payload, prev_type): untyped =
       return err("Execution layer request types duplicated")
   prev_type.ok request_type
 
-func decodePayloadRequests[
-    EPS: fulu.ExecutionPayloadForSigning | gloas.ExecutionPayloadForSigning](
-    eps: EPS): Result[EPS.kind.ExecutionRequests, string] =
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/validator.md#execution-requests
+func decodePayloadRequests(
+    consensusFork: static ConsensusFork,
+    eps: fulu.ExecutionPayloadForSigning | gloas.ExecutionPayloadForSigning
+): Result[consensusFork.ExecutionRequests, string] =
   try:
     var
-      execution_requests_buffer: EPS.kind.ExecutionRequests
+      execution_requests_buffer: consensusFork.ExecutionRequests
       prev_type: Opt[byte]
 
     # TODO why aren't these decoded already?
@@ -239,16 +241,32 @@ func decodePayloadRequests[
           request_payload, typeof(execution_requests_buffer.consolidations))
       # [New in Gloas:EIP8282]
       of BUILDER_DEPOSIT_REQUEST_TYPE:
-        when EPS.kind >= ConsensusFork.Gloas:
+        when consensusFork >= ConsensusFork.Gloas:
           execution_requests_buffer.builder_deposits = SSZ.decode(
             request_payload, typeof(execution_requests_buffer.builder_deposits))
         else:
           return err("Execution layer invalid request type")
       # [New in Gloas:EIP8282]
       of BUILDER_EXIT_REQUEST_TYPE:
-        when EPS.kind >= ConsensusFork.Gloas:
+        when consensusFork >= ConsensusFork.Gloas:
           execution_requests_buffer.builder_exits = SSZ.decode(
             request_payload, typeof(execution_requests_buffer.builder_exits))
+        else:
+          return err("Execution layer invalid request type")
+      # [New in Heze:EIP8483]
+      of VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE:
+        when consensusFork >= ConsensusFork.Heze:
+          execution_requests_buffer.validator_pq_registrations = SSZ.decode(
+            request_payload,
+            typeof(execution_requests_buffer.validator_pq_registrations))
+        else:
+          return err("Execution layer invalid request type")
+      # [New in Heze:EIP8483]
+      of BUILDER_PQ_REGISTRATION_REQUEST_TYPE:
+        when consensusFork >= ConsensusFork.Heze:
+          execution_requests_buffer.builder_pq_registrations = SSZ.decode(
+            request_payload,
+            typeof(execution_requests_buffer.builder_pq_registrations))
         else:
           return err("Execution layer invalid request type")
       else:
@@ -260,12 +278,13 @@ func decodePayloadRequests[
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/builder.md#constructing-the-signedexecutionpayloadenvelope
 func makeExecutionPayloadEnvelope*(
+    consensusFork: static ConsensusFork,
     eps: gloas.ExecutionPayloadForSigning,
-    execution_requests: gloas.ExecutionRequests,
+    execution_requests: consensusFork.ExecutionRequests,
     beacon_block_root: Eth2Digest,
     parent_block_root: Eth2Digest
-): gloas.ExecutionPayloadEnvelope =
-  gloas.ExecutionPayloadEnvelope(
+): consensusFork.ExecutionPayloadEnvelope =
+  consensusFork.ExecutionPayloadEnvelope(
     payload: eps.executionPayload,
     execution_requests: execution_requests,
     builder_index: BUILDER_INDEX_SELF_BUILD,
@@ -275,7 +294,7 @@ func makeExecutionPayloadEnvelope*(
 
 func makeSignedExecutionPayloadBid(
     executionPayload: gloas.ExecutionPayload,
-    execution_requests: gloas.ExecutionRequests,
+    execution_requests: gloas.ExecutionRequests | heze.ExecutionRequests,
     blob_kzg_commitments: gloas.KzgCommitments,
     parentBlockRoot: Eth2Digest,
     slot: Slot,
@@ -381,9 +400,7 @@ proc getExecutionPayload*(
     validator_index: ValidatorIndex,
     validator_pubkey: ValidatorPubKey,
     should_extend_payload: bool,
-): Future[Opt[EngineBid[consensusFork.ExecutionPayloadForSigning]]] {.
-    async: (raises: [CancelledError])
-.} =
+): Future[Opt[EngineBid[consensusFork]]] {.async: (raises: [CancelledError]).} =
   # https://github.com/ethereum/consensus-specs/blob/v1.3.0/specs/bellatrix/validator.md#executionpayload
 
   template forkyState(): untyped =
@@ -453,12 +470,12 @@ proc getExecutionPayload*(
       if not proposalState[].is_merge_transition_complete():
         # Pre-merge, an all-zeroes execution payload is used and there are no
         # requests, so default is fine here
-        return Opt.some(static(default(EngineBid[PayloadType])))
-      return Opt.none(EngineBid[PayloadType])
+        return Opt.some(static(default(EngineBid[consensusFork])))
+      return Opt.none(EngineBid[consensusFork])
 
-    requests = decodePayloadRequests(eps).valueOr:
+    requests = decodePayloadRequests(consensusFork, eps).valueOr:
       warn "Cannot decode payload requests from engine", slot, err = error
-      return Opt.none(EngineBid[PayloadType])
+      return Opt.none(EngineBid[consensusFork])
 
   # TODO errors are logged in elmanager but unlike most other things, we want
   #      success log here for getting the payload since they are so rare - it
@@ -466,7 +483,7 @@ proc getExecutionPayload*(
   info "Received engine payload",
     slot, value = shortLog(eps.blockValue), payload = shortLog(eps.executionPayload)
 
-  ok EngineBid[PayloadType](eps: eps, execution_requests: requests)
+  ok EngineBid[consensusFork](eps: eps, execution_requests: requests)
 
 proc getSignedBuilderBid(
     payloadBuilderClient: RestClientRef,
@@ -1003,6 +1020,38 @@ proc selectBestBidFromRequests*(
 
   node.selectBestBid(engineBlockValue, candidates)
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/validator.md#parent-execution-requests
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/validator.md#parent-execution-requests
+proc getParentExecutionRequests*(
+    node: BeaconNode, consensusFork: static ConsensusFork, parentId: BlockId
+): Opt[consensusFork.ExecutionRequests] =
+  static: doAssert consensusFork >= ConsensusFork.Gloas
+  let parentEpoch = parentId.slot.epoch()
+  if parentEpoch < node.dag.cfg.GLOAS_FORK_EPOCH:
+    # For parent in pre-Gloas, we should extend the payload with empty
+    # execution requests.
+    return ok(default(consensusFork.ExecutionRequests))
+
+  when consensusFork >= ConsensusFork.Heze:
+    if parentEpoch >= node.dag.cfg.HEZE_FORK_EPOCH:
+      let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
+        ConsensusFork.Heze, parentId.root)
+      ok(envelope.message.execution_requests)
+    else:
+      let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
+        ConsensusFork.Gloas, parentId.root)
+      template requests: untyped = envelope.message.execution_requests
+      ok(heze.ExecutionRequests(
+        deposits: requests.deposits,
+        withdrawals: requests.withdrawals,
+        consolidations: requests.consolidations,
+        builder_deposits: requests.builder_deposits,
+        builder_exits: requests.builder_exits))
+  else:
+    let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
+      consensusFork, parentId.root)
+    ok(envelope.message.execution_requests)
+
 proc makeBlockAndMaybeEnvelopeForHeadAndSlot*(
     node: BeaconNode,
     consensusFork: static ConsensusFork,
@@ -1017,7 +1066,7 @@ proc makeBlockAndMaybeEnvelopeForHeadAndSlot*(
       tuple[
         blck: consensusFork.BeaconBlock,
         payloadAvailable: bool,
-        envelope: gloas.ExecutionPayloadEnvelope,
+        envelope: consensusFork.ExecutionPayloadEnvelope,
         kzg_proofs: fulu.KzgProofs,
         blobs: deneb.Blobs,
         executionValue, consensusValue: UInt256,
@@ -1049,14 +1098,9 @@ proc makeBlockAndMaybeEnvelopeForHeadAndSlot*(
       if shouldExtendPayload:
         let
           parentId = state[].latest_block_id
-          parentRequests =
-            if parentId.slot.epoch() >= node.dag.cfg.GLOAS_FORK_EPOCH:
-              let envelope = node.dag.db.getExecutionPayloadEnvelope(
-                  parentId.root).valueOr:
-                return err("Proposal parent payload is missing")
-              envelope.message.execution_requests
-            else:
-              default(consensusFork.ExecutionRequests)
+          parentRequests = node.getParentExecutionRequests(
+              consensusFork, parentId).valueOr:
+            return err("Proposal parent payload is missing")
         apply_parent_execution_payload(
           node.dag.cfg,
           state[].forky(consensusFork).data,
@@ -1133,7 +1177,7 @@ proc makeBlockAndMaybeEnvelopeForHeadAndSlot*(
     return ok((
       blck: engineBlock.blck,
       payloadAvailable: false,
-      envelope: default(gloas.ExecutionPayloadEnvelope),
+      envelope: default(consensusFork.ExecutionPayloadEnvelope),
       kzg_proofs: default(fulu.KzgProofs),
       blobs: default(deneb.Blobs),
       executionValue:
@@ -1143,6 +1187,7 @@ proc makeBlockAndMaybeEnvelopeForHeadAndSlot*(
     ))
 
   let envelope = makeExecutionPayloadEnvelope(
+    consensusFork,
     engineBid.eps,
     engineBid.execution_requests,
     hash_tree_root(engineBlock.blck),
