@@ -551,7 +551,11 @@ template kind*(
       heze.SigVerifiedBeaconBlockBody |
       heze.TrustedBeaconBlockBody |
       heze.SigVerifiedSignedBeaconBlock |
-      heze.TrustedSignedBeaconBlock]): ConsensusFork =
+      heze.TrustedSignedBeaconBlock |
+      heze.SignedExecutionPayloadEnvelope |
+      heze.TrustedSignedExecutionPayloadEnvelope |
+      heze.ExecutionPayloadEnvelope |
+      heze.TrustedExecutionPayloadEnvelope]): ConsensusFork =
   ConsensusFork.Heze
 
 template BeaconState*(kind: static ConsensusFork): typedesc =

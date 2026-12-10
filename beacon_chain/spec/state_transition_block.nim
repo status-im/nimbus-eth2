@@ -1869,8 +1869,10 @@ proc verify_execution_payload_envelope*(
     timeParams: TimeParams,
     fork: Fork,
     state: gloas.HashedBeaconState | heze.HashedBeaconState,
-    signed_envelope: gloas.SignedExecutionPayloadEnvelope,
+    signed_envelope: gloas.SignedExecutionPayloadEnvelope |
+                     heze.SignedExecutionPayloadEnvelope,
     genesis_validators_root: Eth2Digest): Result[void, cstring] =
+  static: doAssert typeof(signed_envelope).kind == typeof(state).kind
   template envelope: auto = signed_envelope.message
   template payload: auto = envelope.payload
   template bid: auto = state.data.latest_execution_payload_bid
