@@ -14,13 +14,13 @@ import
   ../sszdump
 
 from std/deques import Deque, addLast, contains, initDeque, items, len, shrink
-from std/sequtils import anyIt, filterIt, findIt, toSeq
+from std/sequtils import allIt, anyIt, filterIt, findIt, toSeq
 from ../consensus_object_pools/consensus_manager import
   ConsensusManager, to, updateHead, updateExecutionHead, checkExpectedEnvelope
 from ../consensus_object_pools/blockchain_dag import
   genesis_validators_root, getBlockRef, getForkedBlock, getProposer,
-  get_max_payload_gas_limit, forkAtEpoch, loadExecutionBlockHash,
-  markExecutionValid, validatorKey, is_optimistic
+  get_max_payload_gas_limit, forkAtEpoch, is_optimistic, loadExecutionBlockHash, 
+  loadStateCache, markExecutionValid, updateState, validatorKey
 from ../beacon_clock import GetBeaconTimeFn, toFloatSeconds
 from ../consensus_object_pools/block_dag import
   BlockRef, OptimisticStatus, executionValid, root, shortLog, slot
@@ -664,17 +664,16 @@ proc verifyEnvelope(
   ## Simplified version of the execution_payload gossip topic.
   ## ref: https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-execution_payload
 
-  const consensusFork = typeof(signedBlock).kind
-  when consensusFork < ConsensusFork.Gloas:
-    return false
-  when consensusFork != typeof(state).kind:
-    return false
+  const consensusFork = typeof(state).kind
 
   template bid: auto =
     signedBlock.message.body.signed_execution_payload_bid.message
   template envelope: auto = signedEnvelope.message
   template payload: auto = envelope.payload
   template reqs: auto = envelope.execution_requests
+
+  let blckRef = dag.getBlockRef(envelope.beacon_block_root).valueOr:
+    return false
 
   if not (
     # [IGNORE] The envelope's block root has been seen (via gossip or non-gossip
@@ -698,10 +697,10 @@ proc verifyEnvelope(
     envelope.builder_index == bid.builder_index and
 
     # [REJECT] The payload's previous randao matches the bid's previous randao
-    envelope.prev_randao == bid.prev_randao and
+    payload.prev_randao == bid.prev_randao and
 
     # [REJECT] The payload's gas limit matches the bid's gas limit
-    envelope.gas_limit == bid.gas_limit and
+    payload.gas_limit == bid.gas_limit and
 
     # [REJECT] The payload's block hash matches the bid's block hash
     payload.block_hash == bid.block_hash and
@@ -721,7 +720,7 @@ proc verifyEnvelope(
     reqs.builder_exits.lenu64 <= MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD and
 
     # [REJECT] The number of withdrawals is within the limit
-    payload.withdrawals.lenu64 <= MAX_WITHDRAWALS_PER_PAYLOAD
+    payload.withdrawals.lenu64 <= MAX_WITHDRAWALS_PER_PAYLOAD and
 
     # [REJECT] The number of transactions is within the limit implied by the
     # parent payload's gas limit
@@ -1337,15 +1336,38 @@ proc enqueuePayload*(self: ref BlockProcessor, blck: gloas.SignedBeaconBlock) =
     envelope = block:
       let dag = self.consensusManager.dag
       self.envelopeQuarantine[].popOrphan(blck).valueOr:
-        debugGloasComment("may need updateState, and passing the StateCache down")
+        debugGloasComment("passing the StateCache down")
+        let bsi = blck.toBlockId().atSlot()
+
+        template isAtBlock(state: ForkedHashedBeaconState): bool =
+          state.matches_block_slot(bsi.bid.root, bsi.slot)
+
         let
+          state =
+            if dag.clearanceState.isAtBlock:
+              addr dag.clearanceState
+            elif dag.headState.isAtBlock:
+              addr dag.headState
+            elif dag.epochRefState.isAtBlock:
+              addr dag.epochRefState
+            else:
+              var cache: StateCache
+              dag.loadStateCache(cache, bsi.bid, bsi.slot.epoch())
+              if not dag.updateState(dag.clearanceState, bsi, false, cache, {}):
+                return
+              addr dag.clearanceState
           orphans = self.envelopeQuarantine[].popUntrustedOrphans(blck)
-          index = orphans.findIt:
-            debugGloasComment(
-              "There is only one valid envelope, " &
-              "so batch verifying is not optimized for this scenario; " &
-              "TODO: non-blocking; penalize and disconnect from dishonest peers")
-            verifyEnvelope(dag, blck, it)
+          index =
+            withState(state[]):
+              when consensusFork >= ConsensusFork.Gloas:
+                orphans.findIt:
+                  debugGloasComment(
+                    "There is only one valid envelope, " &
+                    "so batch verifying is not optimized for this scenario; " &
+                    "TODO: non-blocking; penalize and disconnect from dishonest peers")
+                  verifyEnvelope(dag, forkyState.data, blck, it)
+              else:
+                return
 
         if index > -1:
           orphans[index]
