@@ -2045,19 +2045,26 @@ proc validateExecutionPayloadBid*(
       # payload
       let
         executionParent =
-          dag.executionParent(parentBlck, bid.parent_block_hash).valueOr:
-            return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
+          dag.executionParent(parentBlck, bid.parent_block_hash)
         parentPayload =
-          dag.db.getExecutionPayloadEnvelope(executionParent.root)
-      if parentPayload.isNone and
-          executionParent.slot.epoch() >= dag.cfg.GLOAS_FORK_EPOCH:
+          if executionParent.isSome:
+            dag.db.getExecutionPayloadEnvelope(executionParent.get.root)
+          else:
+            Opt.none(TrustedSignedExecutionPayloadEnvelope)
+      if executionParent.isNone:
+        # The parent builds on this payload, but the payload's block is at
+        # or before the finalized head or the checkpoint
+        if payloadAvailability != PayloadAvailability.Withheld:
+          return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
+      elif parentPayload.isNone and
+          executionParent.get.slot.epoch() >= dag.cfg.GLOAS_FORK_EPOCH:
         return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
 
       let builder = addr forkyState.data.builders.item(bid.builder_index)
 
       # [IGNORE] The parent's payload does not try to exit the builder
       if parentPayload.isSome and
-          executionParent.root == bid.parent_block_root and
+          executionParent.get.root == bid.parent_block_root and
           parentPayload.get().message.execution_requests.builder_exits.anyIt(
             it.pubkey == builder[].pubkey and
             it.source_address == builder[].execution_address):

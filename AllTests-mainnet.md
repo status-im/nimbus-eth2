@@ -540,6 +540,7 @@ AllTests-mainnet
 ```
 ## Gloas block validity
 ```diff
++ Execution parent across a long run of payload-absent blocks                                OK
 + Execution valid                                                                            OK
 + Execution valid after checkpoint sync                                                      OK
 ```

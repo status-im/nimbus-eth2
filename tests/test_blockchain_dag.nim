@@ -2445,6 +2445,64 @@ suite "Gloas block validity":
           bRef == res.get()
           not bRef.executionValid
 
+  test "Execution parent across a long run of payload-absent blocks":
+    let state = assignClone(dag.clearanceState)
+    const
+      fullCount = 4
+      emptyCount = 20
+      currentFork = ConsensusFork.Gloas
+
+    process_slots(
+      cfg, state[], cfg.GLOAS_FORK_EPOCH.start_slot,
+      cache, info, {}).expect("gloas fork")
+
+    # Blocks with a payload
+    for i in 0 ..< fullCount:
+      process_slots(
+        cfg, state[], state[].slot + 1,
+        cache, info, {}).expect("next slot")
+
+      let
+        b = addTestEngineBlock(
+          cfg, currentFork, state[].gloasData, cache)
+        res = dag.addHeadBlockWithParent(
+          verifier, b.blck, dag.head,
+          OptimisticStatus.missing, nilGloasCallback)
+      check res.isOk()
+      dag.updateHead(res.get(), quarantine, @[])
+      check dag.addHeadExecutionPayload(
+        b.blck, b.envelope, OptimisticStatus.valid).isOk()
+      dag.updateHeadExecutionPayload(true, false)
+
+    # Blocks without a payload, all building on the same payload
+    let
+      payloadParent = dag.head.parent
+      olderPayloadHash =
+        dag.loadExecutionBlockHash(payloadParent.parent).get()
+    var parentHash: Eth2Digest
+    for i in 0 ..< emptyCount:
+      assign(state[], dag.headState)
+      process_slots(
+        cfg, state[], state[].slot + 1,
+        cache, info, {}).expect("next slot")
+
+      let
+        b = addTestEngineBlock(
+          cfg, currentFork, state[].gloasData, cache,
+          should_extend_payload = false)
+        res = dag.addHeadBlockWithParent(
+          verifier, b.blck, dag.head,
+          OptimisticStatus.missing, nilGloasCallback)
+      check res.isOk()
+      dag.updateHead(res.get(), quarantine, @[])
+      parentHash = b.envelope.message.payload.parent_hash
+
+    check:
+      Opt.some(payloadParent) == dag.head.executionParent
+      Opt.some(payloadParent) == dag.executionParent(dag.head, parentHash)
+      # An older payload in the same chain is not the execution parent
+      dag.executionParent(dag.head, olderPayloadHash).isNone()
+
   test "Execution valid after checkpoint sync":
     let state = assignClone(dag.clearanceState)
     const currentFork = ConsensusFork.Gloas
