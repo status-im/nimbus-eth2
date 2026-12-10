@@ -101,5 +101,7 @@ template runForkBlockTests(consensusFork: static ConsensusFork) =
           RandomDir, suiteName, path)
 
 withAll(ConsensusFork):
-  when not consensusFork.hasStaleFixtures:
+  # The tests of the PQ feature fork are run by `pq/all_pq_fixtures`
+  when consensusFork != ConsensusFork.Pq and
+      not consensusFork.hasStaleFixtures:
     runForkBlockTests(consensusFork)
