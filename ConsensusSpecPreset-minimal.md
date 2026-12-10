@@ -3292,8 +3292,6 @@ ConsensusSpecPreset-minimal
 +   Testing    Eth1Block                                                                     OK
 +   Testing    Eth1Data                                                                      OK
 +   Testing    ExecutionPayload                                                              OK
-+   Testing    ExecutionPayloadEnvelope                                                      OK
-+   Testing    ExecutionRequests                                                             OK
 +   Testing    Fork                                                                          OK
 +   Testing    ForkData                                                                      OK
 +   Testing    HistoricalSummary                                                             OK
@@ -3305,7 +3303,6 @@ ConsensusSpecPreset-minimal
 +   Testing    LightClientOptimisticUpdate                                                   OK
 +   Testing    LightClientUpdate                                                             OK
 +   Testing    MatrixEntry                                                                   OK
-+   Testing    NewPayloadRequest                                                             OK
 +   Testing    PartialDataColumnGroupID                                                      OK
 +   Testing    PartialDataColumnPartsMetadata                                                OK
 +   Testing    PartialDataColumnSidecar                                                      OK
@@ -3322,7 +3319,6 @@ ConsensusSpecPreset-minimal
 +   Testing    SignedBLSToExecutionChange                                                    OK
 +   Testing    SignedBeaconBlockHeader                                                       OK
 +   Testing    SignedContributionAndProof                                                    OK
-+   Testing    SignedExecutionPayloadEnvelope                                                OK
 +   Testing    SignedProposerPreferences                                                     OK
 +   Testing    SignedVoluntaryExit                                                           OK
 +   Testing    SigningData                                                                   OK

@@ -25,6 +25,7 @@ from ../../beacon_chain/spec/datatypes/deneb import ExecutionPayload
 from ../../beacon_chain/spec/datatypes/electra import ExecutionRequests
 from ../../beacon_chain/spec/datatypes/gloas import
   ExecutionPayload, ExecutionRequests
+from ../../beacon_chain/spec/datatypes/heze import ExecutionRequests
 
 export
   eth2_merkleization, eth2_ssz_serialization, helpers
@@ -48,6 +49,13 @@ type
     versioned_hashes*: VersionedHashes
     parent_beacon_block_root*: Eth2Digest
     execution_requests*: gloas.ExecutionRequests
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/beacon-chain.md#newpayloadrequest
+  HezeNewPayloadRequest* {.sszActiveFields: [1, 1, 1, 1].} = object
+    execution_payload*: gloas.ExecutionPayload
+    versioned_hashes*: VersionedHashes
+    parent_beacon_block_root*: Eth2Digest
+    execution_requests*: heze.ExecutionRequests
 
 # Process current EF test format
 # ---------------------------------------------

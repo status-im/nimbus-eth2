@@ -107,7 +107,10 @@ suite "EF - Heze - SSZ consensus objects " & preset():
     if ConsensusFork.Heze.hasStaleFixtures and sszType in [
         "BeaconBlock", "BeaconBlockBody", "BeaconState", "ExecutionPayloadBid",
         "SignedBeaconBlock", "SignedExecutionPayloadBid",
-        "InclusionList", "SignedInclusionList"]:
+        "InclusionList", "SignedInclusionList",
+        # EIP-8483
+        "ExecutionPayloadEnvelope", "ExecutionRequests", "NewPayloadRequest",
+        "SignedExecutionPayloadEnvelope"]:
       continue
 
     test &"  Testing    {sszType}":
@@ -160,11 +163,11 @@ suite "EF - Heze - SSZ consensus objects " & preset():
           of "ExecutionPayloadHeader":
             checkSSZ(deneb.ExecutionPayloadHeader, path, hash)
           of "ExecutionPayloadEnvelope":
-            checkSSZ(gloas.ExecutionPayloadEnvelope, path, hash)
+            checkSSZ(heze.ExecutionPayloadEnvelope, path, hash)
           of "ExecutionPayloadBid":
             checkSSZ(gloas.ExecutionPayloadBid, path, hash)
           of "ExecutionRequests":
-            checkSSZ(gloas.ExecutionRequests, path, hash)
+            checkSSZ(heze.ExecutionRequests, path, hash)
           of "Fork": checkSSZ(Fork, path, hash)
           of "ForkData": checkSSZ(ForkData, path, hash)
           of "HistoricalBatch": checkSSZ(HistoricalBatch, path, hash)
@@ -191,7 +194,7 @@ suite "EF - Heze - SSZ consensus objects " & preset():
             checkSSZ(PayloadAttestationData, path, hash)
           of "PayloadAttestationMessage":
             checkSSZ(PayloadAttestationMessage, path, hash)
-          of "NewPayloadRequest": checkSSZ(GloasNewPayloadRequest, path, hash)
+          of "NewPayloadRequest": checkSSZ(HezeNewPayloadRequest, path, hash)
           of "PendingAttestation": checkSSZ(PendingAttestation, path, hash)
           of "PendingConsolidation": checkSSZ(PendingConsolidation, path, hash)
           of "PendingDeposit": checkSSZ(PendingDeposit, path, hash)
@@ -211,7 +214,7 @@ suite "EF - Heze - SSZ consensus objects " & preset():
           of "SignedContributionAndProof":
             checkSSZ(SignedContributionAndProof, path, hash)
           of "SignedExecutionPayloadEnvelope":
-            checkSSZ(gloas.SignedExecutionPayloadEnvelope, path, hash)
+            checkSSZ(heze.SignedExecutionPayloadEnvelope, path, hash)
           of "SignedExecutionPayloadBid":
             checkSSZ(gloas.SignedExecutionPayloadBid, path, hash)
           of "SignedProposerPreferences":
