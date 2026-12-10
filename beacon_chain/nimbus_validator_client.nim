@@ -239,6 +239,10 @@ proc initClock(
 proc shutdownSlashingProtection(vc: ValidatorClientRef) =
   info "Closing slashing protection", path = vc.config.validatorsDir()
   vc.attachedValidators[].slashingProtection.close()
+  # Opened with the first PQ keys, see `derivePqKeys`
+  vc.attachedValidators[].xmssLeafRecord.close()
+  # Trees built since they were last written
+  vc.attachedValidators[].savePqTreeCache()
 
 proc runVCSlotLoop(
     vc: ValidatorClientRef) {.async: (raises: [CancelledError]).} =

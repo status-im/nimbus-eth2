@@ -687,6 +687,65 @@ type
         defaultValue: 10
         name: "local-block-value-boost" .}: uint8
 
+      pqProverThreads* {.
+        hidden
+        desc: "Number of threads of the prover of PQ signature aggregates; " &
+              "0 uses one per physical core"
+        defaultValue: 0
+        name: "pq-prover-threads" .}: int
+
+      vrfStateUrl* {.
+        hidden
+        desc: "URL or path of a file of precomputed VRF tree states of the " &
+              "PQ validators, 1028 bytes per validator index; without it, " &
+              "local validators cannot propose"
+        name: "vrf-state-url" .}: Option[string]
+
+      xmssCacheUrl* {.
+        hidden
+        desc: "URL or path of a file of precomputed XMSS tree caches of the " &
+              "PQ validators, 14696 bytes per validator index; by default, " &
+              "the `.xmss` file beside the `.vrf` file of --vrf-state-url. " &
+              "Without it, the trees of local validators are hashed at startup"
+        name: "xmss-cache-url" .}: Option[string]
+
+      telemetryEvents* {.
+        hidden
+        desc: "Families of measurement events to export as OTLP logs: " &
+              "`pq`, `cl` or `pq,cl`. The OTEL_EXPORTER_OTLP_LOGS_* " &
+              "variables of the environment set the receiver, and " &
+              "eth.node.id in OTEL_RESOURCE_ATTRIBUTES names the node"
+        name: "telemetry-events" .}: Option[string]
+
+      pqSeedMnemonicFile* {.
+        hidden
+        desc: "File with the mnemonic that the post-quantum keys of local " &
+              "validators derive from (ERC-8517): the validator whose BLS " &
+              "key is at index i of the mnemonic uses account i. Without " &
+              "it, the keys derive from the BLS keys of the validators"
+        name: "pq-seed-mnemonic-file" .}: Option[InputFile]
+
+      pqSeedAccountMin* {.
+        hidden
+        desc: "First account of the mnemonic of --pq-seed-mnemonic-file " &
+              "that a local validator may have"
+        defaultValue: 0
+        name: "pq-seed-account-min" .}: uint64
+
+      pqSeedAccountMax* {.
+        hidden
+        desc: "Account of the mnemonic of --pq-seed-mnemonic-file after " &
+              "the last one that a local validator may have; 0 looks " &
+              "through the 131072 accounts from the first one"
+        defaultValue: 0
+        name: "pq-seed-account-max" .}: uint64
+
+      pqStarkLogInvRate* {.
+        hidden
+        desc: "Base-2 logarithm of the inverse rate of PQ aggregate proofs"
+        defaultValue: 2
+        name: "pq-stark-log-inv-rate" .}: uint8
+
       historyMode* {.
         desc: "Retention strategy for historical data (prune/archive/column-archive)"
         defaultValue: HistoryMode.Prune
@@ -1147,6 +1206,51 @@ type
       desc: "Wait until every attestation is signed and send all of them in one call (DVT, BETA)"
       defaultValue: false
       name: "batch-attestations".}: bool
+
+    numThreads* {.
+      defaultValue: 0,
+      desc: "Number of threads that make the XMSS signatures of PQ " &
+            "validators (\"0\" = use as many threads as there are CPU " &
+            "cores available)"
+      name: "num-threads" .}: int
+
+    vrfStateUrl* {.
+      hidden
+      desc: "URL or path of a file of precomputed VRF tree states of the " &
+            "PQ validators, 1028 bytes per key; without it, the validators " &
+            "cannot propose"
+      name: "vrf-state-url" .}: Option[string]
+
+    xmssCacheUrl* {.
+      hidden
+      desc: "URL or path of a file of precomputed XMSS tree caches of the " &
+            "PQ validators, 14696 bytes per key; by default, the `.xmss` " &
+            "file beside the `.vrf` file of --vrf-state-url. Without it, " &
+            "the trees of the validators are hashed at startup"
+      name: "xmss-cache-url" .}: Option[string]
+
+    pqSeedMnemonicFile* {.
+      hidden
+      desc: "File with the mnemonic that the post-quantum keys of the " &
+            "validators derive from (ERC-8517): the validator whose BLS " &
+            "key is at index i of the mnemonic uses account i. Without " &
+            "it, the keys derive from the BLS keys of the validators"
+      name: "pq-seed-mnemonic-file" .}: Option[InputFile]
+
+    pqSeedAccountMin* {.
+      hidden
+      desc: "First account of the mnemonic of --pq-seed-mnemonic-file " &
+            "that a validator may have"
+      defaultValue: 0
+      name: "pq-seed-account-min" .}: uint64
+
+    pqSeedAccountMax* {.
+      hidden
+      desc: "Account of the mnemonic of --pq-seed-mnemonic-file after the " &
+            "last one that a validator may have; 0 looks through the " &
+            "131072 accounts from the first one"
+      defaultValue: 0
+      name: "pq-seed-account-max" .}: uint64
 
     logFile* {.
       obsolete: "Logging to file has been deprecated since v1.5.3, see https://nimbus.guide/logging.html#logging-to-a-file"

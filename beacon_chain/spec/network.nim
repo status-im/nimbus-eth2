@@ -134,6 +134,18 @@ func compute_subnet_for_attestation*(
     (committees_since_epoch_start + committee_index.asUInt64) mod
     ATTESTATION_SUBNET_COUNT)
 
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#modified-compute_subnet_for_attestation
+func compute_subnet_for_attestation_pq*(
+    committees_per_slot: uint64, slot: Slot,
+    committee_index: CommitteeIndex): SubnetId =
+  let
+    slots_since_epoch_start = slot.since_epoch_start()
+    committees_since_epoch_start =
+      committees_per_slot * slots_since_epoch_start
+  SubnetId(
+    (committees_since_epoch_start + committee_index.asUInt64) mod
+      ATTESTATION_SUBNET_COUNT_PQ)
+
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.2/specs/phase0/validator.md#broadcast-attestation
 func getAttestationTopic*(forkDigest: ForkDigest,
                           subnetId: SubnetId): string =
@@ -237,6 +249,7 @@ func getTargetGossipState*(epoch: Epoch, cfg: RuntimeConfig, isBehind: bool):
   epochs.add cfg.ELECTRA_FORK_EPOCH
   epochs.add cfg.FULU_FORK_EPOCH
   epochs.add cfg.GLOAS_FORK_EPOCH
+  epochs.add cfg.PQ_FORK_EPOCH
 
   # Fusaka, Glamsterdam, and further forks' BPOs epochs interleave with fork
   # epochs; ensure they're treated uniformly.

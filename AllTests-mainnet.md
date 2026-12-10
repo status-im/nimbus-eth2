@@ -89,6 +89,10 @@ AllTests-mainnet
 + sanity check phase0 getState rollback [Preset: mainnet]                                    OK
 + sanity check phase0 states [Preset: mainnet]                                               OK
 + sanity check phase0 states, reusing buffers [Preset: mainnet]                              OK
+  sanity check pq and cross-fork getState rollback [Preset: mainnet]                         Skip
+  sanity check pq blocks [Preset: mainnet]                                                   Skip
+  sanity check pq states [Preset: mainnet]                                                   Skip
+  sanity check pq states, reusing buffers [Preset: mainnet]                                  Skip
 + sanity check state diff roundtrip [Preset: mainnet]                                        OK
 ```
 ## Beacon chain file test suite
@@ -658,6 +662,7 @@ AllTests-mainnet
 + Altair at genesis                                                                          OK
 + Empty epochs after genesis                                                                 OK
 + Init from checkpoint                                                                       OK
++ Light client Req/Resp is not served once PQ is scheduled                                   OK
 + Light client sync                                                                          OK
 + Pre-Altair                                                                                 OK
 + Restart with backfill import                                                               OK
@@ -856,6 +861,137 @@ AllTests-mainnet
 ```diff
 + pre-1.1.0                                                                                  OK
 ```
+## PQ REST encoding and decoding
+```diff
++ Aggregate and proof                                                                        OK
++ Block header with an XMSS signature                                                        OK
++ Envelope with and without blob data                                                        OK
++ PQ duties                                                                                  OK
++ PQ validator                                                                               OK
++ Payload attestations one after another                                                     OK
++ Produced block                                                                             OK
++ Proposer preferences one after another                                                     OK
++ Signed block                                                                               OK
++ Single attestations                                                                        OK
++ VRF proof as RANDAO reveal                                                                 OK
++ ValidatorIdent of an XMSS public key                                                       OK
+```
+## PQ SSZ
+```diff
+  Genesis state from ethpandaops/eth-beacon-genesis                                          Skip
+```
+## PQ STARK backends
+```diff
++ Prove, verify and merge: leanvm                                                            OK
++ Prove, verify and merge: reference                                                         OK
+```
+## PQ VRF tree
+```diff
++ VRF proofs reveal the secret their leaf commits to                                         OK
++ VRF seed, leaf and root match ethpandaops genesis                                          OK
++ VRF tree rejects the state of another tree                                                 OK
++ VRF tree states are read by validator index                                                OK
++ VRF trees hashed in a batch are the same trees                                             OK
+```
+## PQ attestation leaves
+```diff
++ Indexed attestation with a target epoch without a leaf is invalid                          OK
++ Target epochs from 2^64 - 2^15 have no leaf                                                OK
+```
+## PQ attestation timing
+```diff
++ Attestations to a block after the deadline are not held back                               OK
++ Attestations to a block are held back for a sixth of the deadline                          OK
++ Attestations to a block before PQ are held back as they were                               OK
+```
+## PQ committees
+```diff
++ A genesis has to fit every configured committee count                                      OK
++ The committee count per slot follows the cap of the network                                OK
++ The committee count rotates through the configured counts                                  OK
+```
+## PQ fork
+```diff
++ Pending deposit with the XMSS prefix is dropped                                            OK
+```
+## PQ key seeds (ERC-8517)
+```diff
++ Accounts of a devnet mnemonic                                                              OK
++ Largest chain ID and account                                                               OK
++ Master node                                                                                OK
++ Roles and networks have keys of their own                                                  OK
++ Validator accounts                                                                         OK
++ Values out of range are refused                                                            OK
+```
+## PQ keystore (ERC-8519)
+```diff
++ Decryption key cache                                                                       OK
++ Key derivation parameters out of range are refused                                         OK
++ Key layout of ERC-2335 is refused                                                          OK
++ Local name of a validator without a BLS key                                                OK
++ Malformed keystores are not parsed                                                         OK
++ Other key derivation parameters are those of the keystore                                  OK
++ PBKDF2 test vector                                                                         OK
++ Password is normalised                                                                     OK
++ Public key of the test vectors is that of their seed                                       OK
++ Public key with a prefix or in upper case, and an unknown path                             OK
++ Readers of ERC-2335 keystores refuse the format                                            OK
++ Scrypt test vector                                                                         OK
++ Unknown scheme and other versions are refused                                              OK
++ Version of a keystore file                                                                 OK
++ Wrong password and modified ciphertext are refused                                         OK
+```
+## PQ keystore directories
+```diff
++ Keystore and its password are loaded                                                       OK
++ Keystore directories are listed                                                            OK
++ Keystore of an unknown scheme is refused                                                   OK
++ Keystore that names another Merkle root is not signed with                                 OK
++ Keystore that names another public parameter is refused                                    OK
++ Keystore with another password is not loaded                                               OK
++ Keystore without its password is not loaded                                                OK
++ Validator signs with the keys of the seed in its keystore                                  OK
++ Validators with a BLS key are told apart                                                   OK
+```
+## PQ leanXMSS
+```diff
++ Key derivation matches ethpandaops genesis                                                 OK
++ Key loads from its tree cache                                                              OK
++ Public parameter is the second half of the public key                                      OK
++ Sign and verify                                                                            OK
++ Signing in a thread gives the same signatures                                              OK
++ Tree cache of another key is refused                                                       OK
++ Trees built in the background are those built in place                                     OK
+```
+## PQ legacy keys
+```diff
++ Keys of validators that did not register are derived with keccak256                        OK
+```
+## PQ state transition
+```diff
+  Genesis aggregation window and slot processing                                             Skip
+```
+## PQ tree cache
+```diff
++ A damaged record ends the reading                                                          OK
++ A file that is not finished leaves the previous one                                        OK
++ Records are read back                                                                      OK
++ Trees of local validators are kept across restarts                                         OK
++ Trees of unexpected sizes are not written                                                  OK
++ VRF trees of a cache that do not follow their state are hashed again                       OK
+```
+## PQ validator client
+```diff
++ Consensus fork of a fork version                                                           OK
++ Duties of local validators by XMSS public key                                              OK
++ Fork configuration of a PQ network                                                         OK
++ Fork configuration of a beacon node that does not know PQ                                  OK
++ Fork configuration with PQ before the fork it builds on                                    OK
++ Fork configuration with later forks scheduled and PQ not                                   OK
++ Runs of XMSS tree cache records                                                            OK
++ VRF tree state records of local keys                                                       OK
++ XMSS tree cache source                                                                     OK
+```
 ## Partial Column Quarantine
 ```diff
 + Assemble multiple columns for the same block independently                                 OK
@@ -988,6 +1124,7 @@ AllTests-mainnet
 + RestErrorMessage parser tests                                                              OK
 + RestErrorMessage writer tests                                                              OK
 + VCRuntimeConfig getSpec BLOB_SCHEDULE and GAS_LIMIT_SCHEDULE arrays                        OK
++ VCRuntimeConfig getSpec X_COMMITTEE_COUNTS array                                           OK
 + Validator pubkey hack                                                                      OK
 + decodeString hex prefix                                                                    OK
 + remote signing example AGGREGATE_AND_PROOF (DEPRECATED)                                    OK
@@ -1035,6 +1172,7 @@ AllTests-mainnet
 ```
 ## Runtime network configuration
 ```diff
++ committee counts to rotate through                                                         OK
 + custom networking values                                                                   OK
 + networking guardrails reject invalid values                                                OK
 ```
@@ -1174,6 +1312,7 @@ AllTests-mainnet
 + [SyncQueue#Backward] Smoke [single peer] test                                              OK
 + [SyncQueue#Backward] Unviable block [3 peers] test                                         OK
 + [SyncQueue#Backward] block completeness test                                               OK
++ [SyncQueue#Backward] column completeness empty range test                                  OK
 + [SyncQueue#Backward] column completeness request limit test                                OK
 + [SyncQueue#Backward] data column completeness test                                         OK
 + [SyncQueue#Backward] data column max distance test                                         OK
@@ -1193,6 +1332,7 @@ AllTests-mainnet
 + [SyncQueue#Forward] Smoke [single peer] test                                               OK
 + [SyncQueue#Forward] Unviable block [3 peers] test                                          OK
 + [SyncQueue#Forward] block completeness test                                                OK
++ [SyncQueue#Forward] column completeness empty range test                                   OK
 + [SyncQueue#Forward] column completeness request limit test                                 OK
 + [SyncQueue#Forward] data column completeness test                                          OK
 + [SyncQueue#Forward] data column max distance test                                          OK
@@ -1210,6 +1350,37 @@ AllTests-mainnet
 + init() test                                                                                OK
 + iterator test                                                                              OK
 + split() test                                                                               OK
+```
+## Telemetry aggregate traffic
+```diff
++ A topic that is left gets its last window                                                  OK
++ After a long hold-up the windows beyond the limit are lost                                 OK
++ Buckets before the topic was joined are not observed                                       OK
++ Ten buckets of 100 ms, duplicates counted, closed after a second                           OK
+```
+## Telemetry configuration
+```diff
++ Defaults                                                                                   OK
++ Endpoints                                                                                  OK
++ Event families                                                                             OK
++ Settings that cannot be followed are errors                                                OK
++ Transport settings and resource                                                            OK
+```
+## Telemetry export
+```diff
++ A context is announced again when its request is lost                                      OK
++ A record that is too large is dropped whole                                                OK
++ Records are numbered and sent in requests                                                  OK
++ Records wait for a transport that is busy, up to a number                                  OK
++ Stopping gives up what is left                                                             OK
++ The process has an identity of its own                                                     OK
+```
+## Telemetry records
+```diff
++ Failures have an error type                                                                OK
++ OTLP encoding                                                                              OK
++ Values as JSON                                                                             OK
++ Wire version and the reference to an aggregate                                             OK
 ```
 ## Type helpers
 ```diff
@@ -1247,6 +1418,7 @@ AllTests-mainnet
 ```
 ## Validator pool
 ```diff
++ Doppelganger detection holds back duties that are not slashable at PQ                      OK
 + Doppelganger for genesis validator                                                         OK
 + Doppelganger for validator that activates in same epoch as check                           OK
 + Dynamic validator set: queryValidatorsSource() test                                        OK
@@ -1412,6 +1584,7 @@ AllTests-mainnet
 + should register sync committee duties                                                      OK
 + should subscribe to all subnets when flag is enabled                                       OK
 + should track PTC duties in slot bitmaps                                                    OK
++ should update an epoch that shares its dependent root                                      OK
 + should use runtime stability subnet parameters                                             OK
 ```
 ## toPeerAddr port handling
