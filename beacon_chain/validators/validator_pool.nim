@@ -823,7 +823,8 @@ proc getPayloadAttestationSignature*(v: AttachedValidator, fork: Fork,
 proc getExecutionPayloadEnvelopeSignature*(v: AttachedValidator, fork: Fork,
                               genesis_validators_root: Eth2Digest,
                               slot: Slot,
-                              envelope: gloas.ExecutionPayloadEnvelope,
+                              envelope: gloas.ExecutionPayloadEnvelope |
+                                        heze.ExecutionPayloadEnvelope,
                              ): Future[SignatureResult]
                              {.async: (raises: [CancelledError]).} =
   case v.kind
@@ -833,8 +834,13 @@ proc getExecutionPayloadEnvelopeSignature*(v: AttachedValidator, fork: Fork,
         fork, genesis_validators_root, slot.epoch, envelope,
         v.data.privateKey).toValidatorSig())
   of ValidatorKind.Remote:
-    await v.signData(
-      Web3SignerRequest.init(fork, genesis_validators_root, envelope))
+    when typeof(envelope).kind >= ConsensusFork.Heze:
+      debugHezeComment "remote signing of Heze execution payload envelopes"
+      SignatureResult.err(
+        "Remote signing of Heze execution payload envelopes not supported")
+    else:
+      await v.signData(
+        Web3SignerRequest.init(fork, genesis_validators_root, envelope))
 
 proc getProposerPreferencesSignature*(v: AttachedValidator, fork: Fork,
                               genesis_validators_root: Eth2Digest,
