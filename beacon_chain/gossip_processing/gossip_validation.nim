@@ -928,13 +928,6 @@ proc validateExecutionPayload*(
     return dag.checkedReject(
       "ExecutionPayload: payload's block hash does not match the bid's block hash")
 
-  # [REJECT] The envelope's execution requests root matches the bid's execution
-  # requests root
-  if not (hash_tree_root(envelope.execution_requests) ==
-      bid.execution_requests_root):
-    return dag.checkedReject(
-      "ExecutionPayload: envelope's execution requests root does not match the bid's")
-
   # [REJECT] The execution request counts are within their limits
   template reqs: untyped = envelope.execution_requests
   if reqs.deposits.lenu64 > MAX_DEPOSIT_REQUESTS_PER_PAYLOAD:
@@ -949,6 +942,13 @@ proc validateExecutionPayload*(
       "ExecutionPayload: too many builder deposit requests")
   if reqs.builder_exits.lenu64 > MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD:
     return dag.checkedReject("ExecutionPayload: too many builder exit requests")
+
+  # [REJECT] The envelope's execution requests root matches the bid's execution
+  # requests root
+  if not (hash_tree_root(envelope.execution_requests) ==
+      bid.execution_requests_root):
+    return dag.checkedReject(
+      "ExecutionPayload: envelope's execution requests root does not match the bid's")
 
   # [REJECT] The number of withdrawals is within the limit
   if payload.withdrawals.lenu64 > MAX_WITHDRAWALS_PER_PAYLOAD:
