@@ -225,13 +225,12 @@ proc runLightClient*(
   let latestHeader = db.getLatestFinalizedHeader()
   withForkyHeader(latestHeader):
     when lcDataFork > LightClientDataFork.None:
-      let
-        period = forkyHeader.beacon.slot.sync_committee_period
-        syncCommittee = db.getSyncCommittee(period)
-      if syncCommittee.isErr:
+      let period = forkyHeader.beacon.slot.sync_committee_period
+      var syncCommittee: SyncCommittee
+      if db.getSyncCommittee(period, syncCommittee).isErr:
         error "LC store lacks sync committee", finalized_header = forkyHeader
       else:
-        lightClient.resetToFinalizedHeader(latestHeader, syncCommittee.get)
+        lightClient.resetToFinalizedHeader(latestHeader, syncCommittee)
 
   # Full blocks gossip is required to portably drive an EL client:
   # - EL clients may not sync when only driven with `forkChoiceUpdated`,
