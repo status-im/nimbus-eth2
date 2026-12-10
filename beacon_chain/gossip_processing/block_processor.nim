@@ -659,7 +659,7 @@ proc verifyPayload(
 proc verifyEnvelope(
     dag: ChainDAGRef,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
-    signedEnvelope: SignedExecutionPayloadEnvelope,
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
 ): bool =
   template bid: auto =
     signedBlock.message.body.signed_execution_payload_bid.message
@@ -676,10 +676,7 @@ proc verifyEnvelope(
     hash_tree_root(reqs) == bid.execution_requests_root and
 
     reqs.deposits.lenu64 <= MAX_DEPOSIT_REQUESTS_PER_PAYLOAD and
-    reqs.withdrawals.lenu64 <= MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD and
-    reqs.consolidations.lenu64 <= MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD and
-    reqs.builder_deposits.lenu64 <= MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD and
-    reqs.builder_exits.lenu64 <= MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD and
+    verify_execution_requests_limits(reqs).isOk and
     envelope.payload.withdrawals.lenu64 <= MAX_WITHDRAWALS_PER_PAYLOAD
   ):
     return false
@@ -1288,7 +1285,7 @@ proc addPayload*(
 proc addPayload*(
     self: ref BlockProcessor,
     signedBlock: heze.SignedBeaconBlock,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
+    signedEnvelope: heze.SignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
     maybeFinalized = false,
 ): Future[Result[void, VerifierError]] {.async: (raises: [CancelledError]).} =

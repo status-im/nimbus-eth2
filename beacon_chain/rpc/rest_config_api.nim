@@ -455,6 +455,10 @@ proc installConfigApiHandlers*(router: var RestRouter, node: BeaconNode) =
             to0xHex([byte(BUILDER_DEPOSIT_REQUEST_TYPE)]),
           BUILDER_EXIT_REQUEST_TYPE:
             to0xHex([byte(BUILDER_EXIT_REQUEST_TYPE)]),
+          VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE:
+            to0xHex([byte(VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE)]),
+          BUILDER_PQ_REGISTRATION_REQUEST_TYPE:
+            to0xHex([byte(BUILDER_PQ_REGISTRATION_REQUEST_TYPE)]),
           MIN_ACTIVATION_BALANCE:
             Base10.toString(uint64(MIN_ACTIVATION_BALANCE)),
           MAX_EFFECTIVE_BALANCE_ELECTRA:
@@ -515,6 +519,14 @@ proc installConfigApiHandlers*(router: var RestRouter, node: BeaconNode) =
             Base10.toString(MAX_ATTESTER_SLASHING_SIZE),
           MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE:
             Base10.toString(MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE),
+
+          # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#presets
+          MAX_VALIDATOR_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD:
+            Base10.toString(
+              uint64(MAX_VALIDATOR_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD)),
+          MAX_BUILDER_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD:
+            Base10.toString(
+              uint64(MAX_BUILDER_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD)),
         )
       )
     cachedDepositContract =

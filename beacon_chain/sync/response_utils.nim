@@ -78,6 +78,7 @@ func shortLog*(bid: BlockHid): string =
   $bid.slot & "@" & shortLog(bid.root) & ">" & shortLog(bid.parent_root)
 
 func groupSidecars*(
+    cfg: RuntimeConfig,
     srange: SyncRange,
     map: ColumnMap,
     columns: openArray[ref fulu.DataColumnSidecar]
@@ -105,6 +106,7 @@ func groupSidecars*(
         if uint64(grouped[^1].sidecar[].index) >= uint64(sidecar[].index):
           return err("Invalid order or duplicate data column sidecars found")
 
+    ? verify_data_column_sidecar(cfg, sidecar[])
     # TODO (cheatfate): Batch verification could improve performance here.
     ? verify_data_column_sidecar_inclusion_proof(sidecar[])
 
@@ -149,6 +151,7 @@ func groupSidecars*(
   ok(grouped)
 
 func groupSidecars*(
+    cfg: RuntimeConfig,
     idents: openArray[DataColumnsByRootIdentifier],
     columnsRequested: int,
     columns: openArray[ref fulu.DataColumnSidecar]
@@ -178,6 +181,7 @@ func groupSidecars*(
     if checks.missingOrExcl(sidecarIdent):
       return err("Received data column outside the request")
 
+    ? verify_data_column_sidecar(cfg, sidecar[])
     # TODO (cheatfate): Batch verification could improve performance here.
     ? verify_data_column_sidecar_inclusion_proof(sidecar[])
 
@@ -284,7 +288,7 @@ func validateBlocks*(
   template slot(record: GloasColumnSidecarResponseRecord): Slot =
     record.sidecar[].slot
 
-  template slot(e: SignedExecutionPayloadEnvelope): Slot =
+  template slot(e: gloas.SignedExecutionPayloadEnvelope): Slot =
     e.message.payload.slot_number
 
   for slot in srange:
@@ -311,14 +315,14 @@ func validateBlocks*(
       envelope =
         if bindex < len(items):
           if isNil(items[bindex].signedEnvelope):
-            Opt.none(ref SignedExecutionPayloadEnvelope)
+            Opt.none(ref gloas.SignedExecutionPayloadEnvelope)
           else:
             if items[bindex].signedEnvelope[].slot() == slot:
               Opt.some(items[bindex].signedEnvelope)
             else:
-              Opt.none(ref SignedExecutionPayloadEnvelope)
+              Opt.none(ref gloas.SignedExecutionPayloadEnvelope)
         else:
-          Opt.none(ref SignedExecutionPayloadEnvelope)
+          Opt.none(ref gloas.SignedExecutionPayloadEnvelope)
       sidecarsCount =
         block:
           var res = 0
@@ -419,7 +423,7 @@ func checkResponse*(
 
 func checkResponse*(
     roots: openArray[Eth2Digest],
-    envelopes: openArray[ref SignedExecutionPayloadEnvelope]
+    envelopes: openArray[ref gloas.SignedExecutionPayloadEnvelope]
 ): Result[void, cstring] =
   ## This procedure checks peer's getEnvelopesByRoot() response.
   if len(envelopes) == 0:
@@ -436,7 +440,7 @@ func checkResponse*(
 func combineResponse*(
     srange: SyncRange,
     blocks: openArray[ref ForkedSignedBeaconBlock],
-    envelopes: openArray[ref SignedExecutionPayloadEnvelope]
+    envelopes: openArray[ref gloas.SignedExecutionPayloadEnvelope]
 ): Result[seq[SyncResponseItem], string] =
   ## Important: This procedure assume that the block and envelope lists passed
   ## corresponding `checkResponse()` call. It means that list is ordered by

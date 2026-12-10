@@ -23,7 +23,8 @@ import
   ../beacon_chain/spec/datatypes/base,
   ../beacon_chain/spec/eth2_apis/[rest_keymanager_calls, rest_keymanager_types],
   ../beacon_chain/validators/
-    [keystore_management, slashing_protection_common, validator_pool],
+    [keystore_management, slashing_protection_common, slashing_protection_v2,
+     validator_pool],
   ../beacon_chain/networking/network_metadata,
   ../beacon_chain/rpc/rest_key_management_api,
   ../beacon_chain/[conf, filepath, beacon_node, nimbus_beacon_node, process_state],
@@ -990,6 +991,65 @@ proc runTests(keymanager: KeymanagerToTest) {.async.} =
         responseJson["data"][0]["status"].getStr() == "not_found"
         responseJson["data"][0]["message"].getStr() == ""
 
+    asyncTest "No slashing protection data for a key that failed to be " &
+              "deleted" & testFlavour:
+      when defined(posix):
+        let
+          privateKey = ValidatorPrivKey.fromHex(newPrivateKeys[0]).tryGet()
+          pubkey = privateKey.toPubKey().toPubKey()
+          store = createKeystore(kdfPbkdf2, rng[], privateKey,
+            KeystorePass.init password, salt = salt, iv = iv,
+            description = "Test keystore",
+            path = validateKeyPath("m/12381/60/0/0").expect("Valid Keypath"))
+          importResponse = await client.importKeystoresPlain(
+            KeystoresAndSlashingProtection(
+              keystores: @[store], passwords: @[password]),
+            extraHeaders = @[("Authorization", "Bearer " & correctTokenValue)])
+          keystoreDir = keymanager.validatorsDir / ("0x" & pubkey.toHex())
+
+        check:
+          importResponse.status == 200
+          keymanager.validatorPool[].slashingProtection.db_v2.registerBlock(
+            pubkey, Slot(1), ZERO_HASH).isOk()
+
+        # A read-only keystore directory makes the removal of the key fail,
+        # unless the user bypasses file permissions, as root does.
+        setFilePermissions(keystoreDir, {fpUserRead, fpUserExec})
+        let probeFile = keystoreDir / "write-probe"
+        if io2.writeFile(probeFile, "").isOk():
+          discard io2.removeFile(probeFile)
+          setFilePermissions(
+            keystoreDir, {fpUserRead, fpUserWrite, fpUserExec})
+          skip()
+          return
+        let
+          response1 = await client.deleteKeysPlain(
+            DeleteKeystoresBody(pubkeys: @[pubkey]),
+            extraHeaders = @[("Authorization", "Bearer " & correctTokenValue)])
+          responseJson1 = Json.decode(response1.data, JsonNode)
+          spdir1 = Json.decode(
+            responseJson1["slashing_protection"].getStr(), JsonNode)
+        setFilePermissions(keystoreDir, {fpUserRead, fpUserWrite, fpUserExec})
+
+        check:
+          response1.status == 200
+          responseJson1["data"][0]["status"].getStr() == "error"
+          spdir1["data"].len == 0
+
+        let
+          response2 = await client.deleteKeysPlain(
+            DeleteKeystoresBody(pubkeys: @[pubkey]),
+            extraHeaders = @[("Authorization", "Bearer " & correctTokenValue)])
+          responseJson2 = Json.decode(response2.data, JsonNode)
+          spdir2 = Json.decode(
+            responseJson2["slashing_protection"].getStr(), JsonNode)
+
+        check:
+          response2.status == 200
+          responseJson2["data"][0]["status"].getStr() == "deleted"
+          spdir2["data"].len == 1
+          spdir2["data"][0]["pubkey"].getStr() == "0x" & pubkey.toHex()
+
     asyncTest "Missing Authorization header" & testFlavour:
       let
         response = await client.deleteKeysPlain(deleteKeysBody)
@@ -1218,6 +1278,17 @@ proc runTests(keymanager: KeymanagerToTest) {.async.} =
       check:
         resultFromApi == defaultFeeRecipient
 
+    asyncTest "Deleting the unset fee recipient of a managed validator returns 204" & testFlavour:
+      let
+        pubkey = ValidatorPubKey.fromHex(oldPublicKeys[0]).expect("valid key")
+        response = await client.deleteFeeRecipientPlain(
+          pubkey,
+          EmptyBody(),
+          extraHeaders = @[("Authorization", "Bearer " & correctTokenValue)])
+
+      check:
+        response.status == 204
+
     asyncTest "Configuring the fee recipient" & testFlavour:
       let
         pubkey = ValidatorPubKey.fromHex(oldPublicKeys[1]).expect("valid key")
@@ -1425,6 +1496,17 @@ proc runTests(keymanager: KeymanagerToTest) {.async.} =
 
       check:
         resultFromApi == defaultGasLimit
+
+    asyncTest "Deleting the unset gas limit of a managed validator returns 204" & testFlavour:
+      let
+        pubkey = ValidatorPubKey.fromHex(oldPublicKeys[0]).expect("valid key")
+        response = await client.deleteGasLimitPlain(
+          pubkey,
+          EmptyBody(),
+          extraHeaders = @[("Authorization", "Bearer " & correctTokenValue)])
+
+      check:
+        response.status == 204
 
     asyncTest "Configuring the gas limit" & testFlavour:
       let
@@ -1662,6 +1744,17 @@ proc runTests(keymanager: KeymanagerToTest) {.async.} =
       check:
         res.isOk()
         res.get().data.pubkey == pubkey
+
+    asyncTest "Deleting the unset graffiti of a managed validator returns " &
+              "204" & testFlavour:
+      let
+        pubkey = ValidatorPubKey.fromHex(oldPublicKeys[0]).expect("valid key")
+        response = await client.deleteGraffitiPlain(
+          pubkey,
+          extraHeaders = @[("Authorization", "Bearer " & correctTokenValue)])
+
+      check:
+        response.status == 204
 
     asyncTest "Configuring the graffiti" & testFlavour:
       let

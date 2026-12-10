@@ -1003,7 +1003,7 @@ proc delDataColumnSidecars*(
   deleted
 
 proc putExecutionPayloadEnvelope*(
-    db: BeaconChainDB, value: SignedExecutionPayloadEnvelope) =
+    db: BeaconChainDB, value: gloas.SignedExecutionPayloadEnvelope) =
   template key: untyped = value.message.beacon_block_root
   db.envelopes.putSZSSZ(key.data, value)
 
@@ -1265,11 +1265,12 @@ proc getSidecar*(
     sidecar: var (fulu.DataColumnSidecar | gloas.DataColumnSidecar)): bool =
   db.getDataColumnSidecar(root, index, sidecar)
 
-proc getExecutionPayloadEnvelope*(db: BeaconChainDB, root: Eth2Digest):
-    Opt[TrustedSignedExecutionPayloadEnvelope] =
+proc getExecutionPayloadEnvelope*(
+    db: BeaconChainDB, consensusFork: static ConsensusFork, root: Eth2Digest
+): Opt[consensusFork.TrustedSignedExecutionPayloadEnvelope] =
   if db.envelopes == nil:
-    return Opt.none(TrustedSignedExecutionPayloadEnvelope)
-  result.ok(TrustedSignedExecutionPayloadEnvelope())
+    return Opt.none(consensusFork.TrustedSignedExecutionPayloadEnvelope)
+  result.ok(default(consensusFork.TrustedSignedExecutionPayloadEnvelope))
   if db.envelopes.getSZSSZ(root.data, result.get) != GetResult.found:
     result.err()
 

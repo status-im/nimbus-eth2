@@ -33,6 +33,7 @@ const
   OpBlsToExecutionChangeDir   = OpDir/"bls_to_execution_change"
   OpBuilderDepositRequestDir  = OpDir/"builder_deposit_request"
   OpBuilderExitRequestDir     = OpDir/"builder_exit_request"
+  OpBuilderPQRegRequestDir    = OpDir/"builder_pq_registration_request"
   OpConsolidationRequestDir   = OpDir/"consolidation_request"
   OpDepositRequestDir         = OpDir/"deposit_request"
   OpWithdrawalRequestDir      = OpDir/"withdrawal_request"
@@ -43,6 +44,7 @@ const
   OpSyncAggregateDir          = OpDir/"sync_aggregate"
   OpVoluntaryExitDir          = OpDir/"voluntary_exit"
   OpVoluntaryExitChurnDir     = OpDir/"voluntary_exit_churn"
+  OpValidatorPQRegRequestDir  = OpDir/"validator_pq_registration_request"
   OpWithdrawalsDir            = OpDir/"withdrawals"
 
   baseDescription = "EF - Heze - Operations - "
@@ -50,11 +52,11 @@ const
 const testDirs = toHashSet([
   OpAttestationsDir, OpAttSlashingDir, OpBlockHeaderDir,
   OpBlsToExecutionChangeDir, OpBuilderDepositRequestDir, OpBuilderExitRequestDir,
-  OpConsolidationRequestDir, OpDepositRequestDir,
+  OpBuilderPQRegRequestDir, OpConsolidationRequestDir, OpDepositRequestDir,
   OpWithdrawalRequestDir, OpParentExecutionPayloadDir,
   OpExecutionPayloadBidDir, OpPayloadAttestationDir, OpProposerSlashingDir,
   OpSyncAggregateDir, OpVoluntaryExitDir, OpVoluntaryExitChurnDir,
-  OpWithdrawalsDir
+  OpValidatorPQRegRequestDir, OpWithdrawalsDir
 ])
 
 doAssert toHashSet(
@@ -232,13 +234,44 @@ suite baseDescription & "Builder Exit Request " & preset():
       OpBuilderExitRequestDir, suiteName, "Builder Exit Request",
       "builder_exit_request", applyBuilderExitRequest, path)
 
+suite baseDescription & "Builder PQ Registration Request " & preset():
+  func applyBuilderPQRegistrationRequest(
+      preState: var heze.BeaconState,
+      request: heze.BuilderPQRegistrationRequest): Result[void, cstring] =
+    process_builder_pq_registration_request(
+      preState, sortValidatorBuckets(preState.builders.asSeq)[], request)
+    ok()
+
+  for path in walkTests(OpBuilderPQRegRequestDir):
+    runTest[heze.BuilderPQRegistrationRequest,
+            typeof applyBuilderPQRegistrationRequest](
+      OpBuilderPQRegRequestDir, suiteName, "Builder PQ Registration Request",
+      "builder_pq_registration_request", applyBuilderPQRegistrationRequest,
+      path)
+
+suite baseDescription & "Validator PQ Registration Request " & preset():
+  func applyValidatorPQRegistrationRequest(
+      preState: var heze.BeaconState,
+      request: heze.ValidatorPQRegistrationRequest): Result[void, cstring] =
+    process_validator_pq_registration_request(
+      preState, sortValidatorBuckets(preState.validators.asSeq)[], request)
+    ok()
+
+  for path in walkTests(OpValidatorPQRegRequestDir):
+    runTest[heze.ValidatorPQRegistrationRequest,
+            typeof applyValidatorPQRegistrationRequest](
+      OpValidatorPQRegRequestDir, suiteName,
+      "Validator PQ Registration Request",
+      "validator_pq_registration_request",
+      applyValidatorPQRegistrationRequest, path)
+
 suite baseDescription & "Parent Execution Payload " & preset():
   proc applyParentExecPayload(
       preState: var heze.BeaconState,
       blck: heze.BeaconBlock): Result[void, cstring] =
     var cache: StateCache
     process_parent_execution_payload(
-      defaultRuntimeConfig, preState, blck, {}, cache)
+      genesisTestRuntimeConfig(ConsensusFork.Heze), preState, blck, {}, cache)
 
   for path in walkTests(OpParentExecutionPayloadDir):
     runTest[heze.BeaconBlock, typeof applyParentExecPayload](

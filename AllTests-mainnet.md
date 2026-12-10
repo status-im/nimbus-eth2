@@ -280,12 +280,28 @@ AllTests-mainnet
 + ImportRemoteKeys should not be blocked by fee recipient setting [Beacon Node] [Preset: mai OK
 + ImportRemoteKeys should not be blocked by gas limit setting [Beacon Node] [Preset: mainnet OK
 ```
+## Committee aggregates [Preset: mainnet]
+```diff
++ Attestations that don't match the shuffling are left alone                                 OK
++ Attesters are added up when that's cheaper                                                 OK
++ Committee sums are computed once, for the committees in use                                OK
++ Keys that cancel out or repeat                                                             OK
++ Subtracting non-participants matches adding up the attesters                               OK
+```
+## Committee aggregates in the DAG [Preset: mainnet]
+```diff
++ Blocks verify against the sums                                                             OK
++ Each fork gets its own sums                                                                OK
++ Gossip aggregates verify against the sums                                                  OK
++ Sums only apply to the shuffling they belong to                                            OK
+```
 ## DeleteKeys requests [Beacon Node] [Preset: mainnet]
 ```diff
 + Deleting not existing key [Beacon Node] [Preset: mainnet]                                  OK
 + Invalid Authorization Header [Beacon Node] [Preset: mainnet]                               OK
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
++ No slashing protection data for a key that failed to be deleted [Beacon Node] [Preset: mai OK
 ```
 ## DeleteRemoteKeys requests [Beacon Node] [Preset: mainnet]
 ```diff
@@ -468,6 +484,7 @@ AllTests-mainnet
 ```diff
 + Configuring the fee recipient [Beacon Node] [Preset: mainnet]                              OK
 + Configuring the fee recipient for dynamic validator [Beacon Node] [Preset: mainnet]        OK
++ Deleting the unset fee recipient of a managed validator returns 204 [Beacon Node] [Preset: OK
 + Invalid Authorization Header [Beacon Node] [Preset: mainnet]                               OK
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
@@ -505,6 +522,7 @@ AllTests-mainnet
 ```diff
 + Configuring the gas limit [Beacon Node] [Preset: mainnet]                                  OK
 + Configuring the gas limit for dynamic validator [Beacon Node] [Preset: mainnet]            OK
++ Deleting the unset gas limit of a managed validator returns 204 [Beacon Node] [Preset: mai OK
 + Invalid Authorization Header [Beacon Node] [Preset: mainnet]                               OK
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
@@ -587,6 +605,7 @@ AllTests-mainnet
 ## Graffiti management [Beacon Node] [Preset: mainnet]
 ```diff
 + Configuring the graffiti [Beacon Node] [Preset: mainnet]                                   OK
++ Deleting the unset graffiti of a managed validator returns 204 [Beacon Node] [Preset: main OK
 + Invalid Authorization Header [Beacon Node] [Preset: mainnet]                               OK
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
@@ -969,6 +988,12 @@ AllTests-mainnet
 + put/iterate/remove test [fulu DataColumnSidecar]                                           OK
 + put/iterate/remove test [gloas DataColumnSidecar]                                          OK
 ```
+## REST API utilities
+```diff
++ selectBlobs ignores repeated versioned hashes in the request                               OK
++ selectBlobs orders blobs by first occurrence in the block                                  OK
++ selectBlobs returns one blob per requested versioned hash                                  OK
+```
 ## REST encoding and decoding
 ```diff
 + Blob                                                                                       OK
@@ -1221,9 +1246,11 @@ AllTests-mainnet
 + /eth/v1/validator/sync_committee_selections serialization/deserialization test             OK
 + bestSuccess() API hard timeout test                                                        OK
 + bestSuccess() API soft timeout test                                                        OK
++ checkAggregationBitsLength() test                                                          OK
 + firstSuccessParallel() API timeout test                                                    OK
 + getAggregatedAttestationDataScore() default test                                           OK
 + getAggregatedAttestationDataScore() test vectors                                           OK
++ getAggregatedAttestationV2() aggregation_bits length test                                  OK
 + getAttestationDataScore() test vectors                                                     OK
 + getLiveness() response deserialization test                                                OK
 + getProduceBlockResponseV3Score() default test                                              OK

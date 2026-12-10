@@ -726,14 +726,17 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
                 blck: ForkedBeaconBlock.init(contents.blck))
 
         if contents.payloadAvailable and not payloadIncluded:
-          node.producedPayloadContents = Opt.some(
-            gloas.SignedExecutionPayloadEnvelopeContents(
-              signed_execution_payload_envelope:
-                gloas.SignedExecutionPayloadEnvelope(
-                  message: contents.envelope,
-                  signature: ValidatorSig.infinity()),
-              kzg_proofs: contents.kzg_proofs,
-              blobs: contents.blobs))
+          when consensusFork >= ConsensusFork.Heze:
+            debugHezeComment "stub: cache produced Heze payload envelope"
+          else:
+            node.producedPayloadContents = Opt.some(
+              gloas.SignedExecutionPayloadEnvelopeContents(
+                signed_execution_payload_envelope:
+                  gloas.SignedExecutionPayloadEnvelope(
+                    message: contents.envelope,
+                    signature: ValidatorSig.infinity()),
+                kzg_proofs: contents.kzg_proofs,
+                blobs: contents.blobs))
 
         let response = ProduceBlockResponseV4(
           data: data,

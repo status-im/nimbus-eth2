@@ -52,9 +52,10 @@ func genDenebKzgCommitments(count: int): deneb.KzgCommitments =
 
 func createFuluDataColumnSidecar(
     slot: Slot,
-    index: ColumnIndex
+    index: ColumnIndex,
+    blobsCount = 1
 ): ref fulu.DataColumnSidecar =
-  newClone fulu.DataColumnSidecar(
+  var res = fulu.DataColumnSidecar(
     index: index,
     signed_block_header: SignedBeaconBlockHeader(
       message: BeaconBlockHeader(
@@ -62,6 +63,11 @@ func createFuluDataColumnSidecar(
       )
     )
   )
+  for i in 0 ..< blobsCount:
+    discard res.column.add(default(KzgCell))
+    discard res.kzg_commitments.add(default(KzgCommitment))
+    discard res.kzg_proofs.add(default(KzgProof))
+  newClone res
 
 func createGloasDataColumnSidecar(
     slot: Slot,
@@ -348,6 +354,7 @@ func compareResponseItem(a, b: openArray[SyncResponseItem]): bool =
   true
 
 suite "Response utilities test suite":
+  const cfg = defaultRuntimeConfig
 
   test "checkResponse(SyncRange, ForkedSignedBeaconBlock) test":
     let
@@ -476,7 +483,7 @@ suite "Response utilities test suite":
 
       block:
         let res = groupSidecars(
-          SyncRange.init(Slot(100)..Slot(131)),
+          cfg, SyncRange.init(Slot(100)..Slot(131)),
           columnMap, chain)
         check:
           res.isErr() == true
@@ -490,7 +497,7 @@ suite "Response utilities test suite":
         chain[0].index = ColumnIndex(127)
 
         let res = groupSidecars(
-          SyncRange.init(Slot(99)..Slot(131)),
+          cfg, SyncRange.init(Slot(99)..Slot(131)),
           columnMap, chain)
         check:
           res.isErr() == true
@@ -498,11 +505,38 @@ suite "Response utilities test suite":
 
       block:
         let res = groupSidecars(
-          SyncRange.init(Slot(99)..Slot(131)),
+          cfg, SyncRange.init(Slot(99)..Slot(131)),
           columnMap, chain)
         check:
           res.isErr() == true
           res.error == "DataColumnSidecar: Inclusion proof is invalid"
+
+      block:
+        let
+          maxBlobs = int(cfg.get_blob_parameters(
+            Slot(99).epoch()).MAX_BLOBS_PER_BLOCK)
+        var bad = chain
+        bad[0] = createFuluDataColumnSidecar(
+          chain[0][].signed_block_header.message.slot, chain[0][].index,
+          blobsCount = maxBlobs + 1)
+        let res = groupSidecars(
+          cfg, SyncRange.init(Slot(99)..Slot(131)),
+          columnMap, bad)
+        check:
+          res.isErr() == true
+          res.error == "Data column contains too many blobs"
+
+      block:
+        var bad = chain
+        bad[0] = createFuluDataColumnSidecar(
+          chain[0][].signed_block_header.message.slot, chain[0][].index,
+          blobsCount = 0)
+        let res = groupSidecars(
+          cfg, SyncRange.init(Slot(99)..Slot(131)),
+          columnMap, bad)
+        check:
+          res.isErr() == true
+          res.error == "Data column contains zero blobs"
 
     test "groupSidecars(SyncRange, ColumnMap, gloas.DataColumnSidecar) " & testName & " test":
       let chain =
@@ -563,7 +597,7 @@ suite "Response utilities test suite":
         let
           idents = [s0.ident, s1.ident, s2.ident]
           sidecars = s0.list.asSeq() & s1.list.asSeq() & s2.list.asSeq()
-          res = groupSidecars(idents, len(sidecars) - 1, sidecars)
+          res = groupSidecars(cfg, idents, len(sidecars) - 1, sidecars)
         check:
           res.isErr() == true
           res.error == "Number of data columns received is greater than number of requested"
@@ -572,7 +606,7 @@ suite "Response utilities test suite":
         let
           idents = [s0.ident, s1.ident]
           sidecars = s2.list.asSeq()
-          res = groupSidecars(idents, len(sidecars), sidecars)
+          res = groupSidecars(cfg, idents, len(sidecars), sidecars)
         check:
           res.isErr() == true
           res.error == "Received data column outside the request"
@@ -581,7 +615,7 @@ suite "Response utilities test suite":
         let
           idents = [s0.ident, s1.ident, s2.ident]
           sidecars = s0.list.asSeq() & s1.list.asSeq() & s2.list.asSeq()
-          res = groupSidecars(idents, len(sidecars), sidecars)
+          res = groupSidecars(cfg, idents, len(sidecars), sidecars)
         check:
           res.isErr() == true
           res.error == "DataColumnSidecar: Inclusion proof is invalid"
@@ -590,7 +624,7 @@ suite "Response utilities test suite":
         let
           idents = [s0.ident, s1.ident, s2.ident]
           sidecars = s1.list.asSeq() & s2.list.asSeq()
-          res = groupSidecars(idents, len(sidecars), sidecars)
+          res = groupSidecars(cfg, idents, len(sidecars), sidecars)
         check:
           res.isErr() == true
           res.error == "DataColumnSidecar: Inclusion proof is invalid"
@@ -599,10 +633,25 @@ suite "Response utilities test suite":
         let
           idents = [s0.ident, s1.ident, s2.ident]
           sidecars = s2.list.asSeq()
-          res = groupSidecars(idents, len(sidecars), sidecars)
+          res = groupSidecars(cfg, idents, len(sidecars), sidecars)
         check:
           res.isErr() == true
           res.error == "DataColumnSidecar: Inclusion proof is invalid"
+
+      block:
+        let
+          maxBlobs = int(cfg.get_blob_parameters(
+            Slot(100).epoch()).MAX_BLOBS_PER_BLOCK)
+          sidecar = createFuluDataColumnSidecar(
+            Slot(100), ColumnIndex(13), blobsCount = maxBlobs + 1)
+          ident = DataColumnsByRootIdentifier(
+            block_root: hash_tree_root(sidecar[].signed_block_header.message),
+            indices: List[ColumnIndex, Limit(NUMBER_OF_COLUMNS)](
+              @[sidecar[].index]))
+          res = groupSidecars(cfg, [ident], 1, [sidecar])
+        check:
+          res.isErr() == true
+          res.error == "Data column contains too many blobs"
 
     test "groupSidecars(DataColumnsByRootIdentifier, gloas.DataColumnSidecar) " & testName & " test":
       let
@@ -850,7 +899,7 @@ suite "Response utilities test suite":
       check:
         checkResponse(
           SyncRange.init(Slot(100)..Slot(104)),
-          default(seq[ref SignedExecutionPayloadEnvelope])).isOk() == true
+          default(seq[ref gloas.SignedExecutionPayloadEnvelope])).isOk() == true
         checkResponse(
           SyncRange.init(Slot(100)..Slot(104)),
           [e1, e2, e3, e4, e5]).isOk() == true
@@ -947,7 +996,7 @@ suite "Response utilities test suite":
         checkResponse(roots, [e1]).isOk()
         checkResponse(roots, [e3]).isOk()
         checkResponse(roots, [e5]).isOk()
-        checkResponse(roots, default(seq[ref SignedExecutionPayloadEnvelope])).isOk()
+        checkResponse(roots, default(seq[ref gloas.SignedExecutionPayloadEnvelope])).isOk()
 
     block:
       let roots = [

@@ -703,6 +703,11 @@ func process_consolidation_request*(
   discard state.pending_consolidations.add(PendingConsolidation(
     source_index: source_index.uint64, target_index: target_index.uint64))
 
+  # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-initiate_validator_consolidation
+  # [New in Heze:EIP8483]
+  when typeof(state).kind >= ConsensusFork.Heze:
+    remove_validator_pq_registration(state, source_index)
+
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.2/specs/gloas/beacon-chain.md#payload-attestations
 proc process_payload_attestation*(
     cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState),
@@ -1163,24 +1168,118 @@ func process_builder_exit_request*(
 
   initiate_builder_exit(cfg, state, builder_index)
 
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#new-process_validator_pq_registration_request
+func process_validator_pq_registration_request*(
+    state: var heze.BeaconState,
+    bucketSortedValidators: BucketSortedValidators,
+    request: heze.ValidatorPQRegistrationRequest) =
+  let
+    validator_index = findValidatorIndex(
+        state.validators.asSeq, bucketSortedValidators,
+        request.validator_pubkey).valueOr:
+      return
+    validator = state.validators.item(validator_index)
+
+  # Verify the validator has not initiated an exit
+  if validator.exit_epoch != FAR_FUTURE_EPOCH:
+    return
+
+  # Verify the validator has compounding withdrawal credentials
+  if not has_compounding_withdrawal_credential(
+      typeof(state).kind, validator):
+    return
+
+  # Verify the request comes from the validator's withdrawal address
+  if validator.withdrawal_credentials.data.toOpenArray(12, 31) !=
+      request.source_address.data:
+    return
+
+  # Verify the first 32 bytes of the PQ data are not already registered
+  for registration in state.validator_pq_registrations:
+    if registration.pq_data.data.toOpenArray(0, 31) ==
+        request.pq_data.data.toOpenArray(0, 31):
+      return
+
+  # Overwrite an existing registration for this validator
+  for i in 0 ..< state.validator_pq_registrations.len:
+    if state.validator_pq_registrations.item(i).validator_index ==
+        validator_index.uint64:
+      state.validator_pq_registrations.mitem(i).pq_data = request.pq_data
+      return
+
+  discard state.validator_pq_registrations.add(heze.ValidatorPQRegistration(
+    validator_index: validator_index.uint64, pq_data: request.pq_data))
+
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#new-process_builder_pq_registration_request
+func process_builder_pq_registration_request*(
+    state: var heze.BeaconState,
+    bucket_sorted_builders: BucketSortedValidators,
+    request: heze.BuilderPQRegistrationRequest) =
+  let
+    builder_index = findValidatorIndex(
+        state.builders.asSeq, bucket_sorted_builders,
+        request.builder_pubkey).valueOr:
+      return
+    builder = state.builders.item(builder_index)
+
+  # Verify the builder has not initiated an exit
+  if builder.withdrawable_epoch != FAR_FUTURE_EPOCH:
+    return
+
+  # Verify the request comes from the builder's execution address
+  if builder.execution_address != request.source_address:
+    return
+
+  # Verify the PQ data is not already registered
+  for registration in state.builder_pq_registrations:
+    if registration.pq_data == request.pq_data:
+      return
+
+  # Overwrite an existing registration for this builder
+  for i in 0 ..< state.builder_pq_registrations.len:
+    if state.builder_pq_registrations.item(i).builder_pubkey ==
+        request.builder_pubkey:
+      state.builder_pq_registrations.mitem(i).pq_data = request.pq_data
+      return
+
+  discard state.builder_pq_registrations.add(heze.BuilderPQRegistration(
+    builder_pubkey: request.builder_pubkey, pq_data: request.pq_data))
+
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.3/specs/gloas/beacon-chain.md#new-apply_parent_execution_payload
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-apply_parent_execution_payload
 proc apply_parent_execution_payload*(
     cfg: RuntimeConfig,
     state: var (gloas.BeaconState | heze.BeaconState),
-    requests: gloas.ExecutionRequests,
+    requests: gloas.ExecutionRequests | heze.ExecutionRequests,
     cache: var StateCache): Result[void, cstring] =
+  static: doAssert requests is typeof(state).kind.ExecutionRequests
+
   template parent_bid(): auto = state.latest_execution_payload_bid
   template parent_slot(): auto = parent_bid.slot
   template parent_epoch(): auto = parent_slot.epoch()
 
+  # [New in Heze:EIP8483]
+  template validator_pq_registrations_len(): int =
+    when requests isnot gloas.ExecutionRequests:
+      requests.validator_pq_registrations.len
+    else:
+      0
+  template builder_pq_registrations_len(): int =
+    when requests isnot gloas.ExecutionRequests:
+      requests.builder_pq_registrations.len
+    else:
+      0
+
   let
     bsv =
-      if requests.withdrawals.len + requests.consolidations.len > 0:
+      if requests.withdrawals.len + requests.consolidations.len +
+          validator_pq_registrations_len > 0:
         sortValidatorBuckets(state.validators.asSeq)
       else:
         nil
     bsb =
-      if requests.builder_deposits.len + requests.builder_exits.len > 0:
+      if requests.builder_deposits.len + requests.builder_exits.len +
+          builder_pq_registrations_len > 0:
         sortValidatorBuckets(state.builders.asSeq)
       else:
         nil
@@ -1218,6 +1317,14 @@ proc apply_parent_execution_payload*(
   # [New in Gloas:EIP8282]
   for op in requests.builder_exits:
     process_builder_exit_request(cfg, state, bsb[], op)
+
+  when requests isnot gloas.ExecutionRequests:
+    # [New in Heze:EIP8483]
+    for op in requests.validator_pq_registrations:
+      process_validator_pq_registration_request(state, bsv[], op)
+    # [New in Heze:EIP8483]
+    for op in requests.builder_pq_registrations:
+      process_builder_pq_registration_request(state, bsb[], op)
 
   # Update parent payload availability and latest block hash
   state.execution_payload_availability[
@@ -1336,6 +1443,7 @@ type SomeHezeBeaconBlock =
   heze.BeaconBlock | heze.SigVerifiedBeaconBlock | heze.TrustedBeaconBlock
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-process_parent_execution_payload
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-process_parent_execution_payload
 proc process_parent_execution_payload*(
     cfg: RuntimeConfig,
     state: var (gloas.BeaconState | heze.BeaconState),
@@ -1348,26 +1456,34 @@ proc process_parent_execution_payload*(
 
   # If the parent block was empty, no execution requests are expected
   if bid.parent_block_hash != parent_bid.block_hash:
-    if not (requests == static(default(gloas.ExecutionRequests))):
+    if not (requests == static(default(typeof(requests)))):
       return err("process_parent_execution_payload: execution requests not empty")
     return ok()
 
-  if requests.withdrawals.lenu64 > MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD:
-    return err("process_parent_execution_payload: too many withdrawal requests")
-  if requests.consolidations.lenu64 > MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD:
-    return err(
-      "process_parent_execution_payload: too many consolidation requests")
-  # [New in Gloas:EIP8282]
-  if requests.builder_deposits.lenu64 > MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD:
-    return err(
-      "process_parent_execution_payload: too many builder deposit requests")
-  # [New in Gloas:EIP8282]
-  if requests.builder_exits.lenu64 > MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD:
-    return err(
-      "process_parent_execution_payload: too many builder exit requests")
+  ? verify_execution_requests_limits(requests)
 
+  when typeof(state).kind >= ConsensusFork.Heze:
+    # [New in Heze:EIP8483]
+    let requests_root =
+      if parent_bid.slot.epoch < cfg.HEZE_FORK_EPOCH:
+        # Parent was FULL before the fork -- its bid commits to the Gloas type
+        if requests.validator_pq_registrations.len != 0 or
+            requests.builder_pq_registrations.len != 0:
+          return err("process_parent_execution_payload: PQ registration requests in pre-fork parent payload")
+        hash_tree_root(gloas.ExecutionRequests(
+          deposits: requests.deposits,
+          withdrawals: requests.withdrawals,
+          consolidations: requests.consolidations,
+          builder_deposits: requests.builder_deposits,
+          builder_exits: requests.builder_exits))
+      else:
+        hash_tree_root(requests)
+  else:
+    let requests_root = hash_tree_root(requests)
+
+  # [Modified in Heze:EIP8483]
   # Parent was FULL -- verify the bid commitment and apply the payload
-  if not (hash_tree_root(requests) == parent_bid.execution_requests_root):
+  if not (requests_root == parent_bid.execution_requests_root):
     return err("process_parent_execution_payload: execution requests root mismatch")
 
   if skipApplyParentExecutionPayload notin flags:
@@ -1776,8 +1892,10 @@ proc verify_execution_payload_envelope*(
     timeParams: TimeParams,
     fork: Fork,
     state: gloas.HashedBeaconState | heze.HashedBeaconState,
-    signed_envelope: SignedExecutionPayloadEnvelope,
+    signed_envelope: gloas.SignedExecutionPayloadEnvelope |
+                     heze.SignedExecutionPayloadEnvelope,
     genesis_validators_root: Eth2Digest): Result[void, cstring] =
+  static: doAssert typeof(signed_envelope).kind == typeof(state).kind
   template envelope: auto = signed_envelope.message
   template payload: auto = envelope.payload
   template bid: auto = state.data.latest_execution_payload_bid

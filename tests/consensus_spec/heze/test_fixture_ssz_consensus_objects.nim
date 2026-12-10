@@ -107,7 +107,10 @@ suite "EF - Heze - SSZ consensus objects " & preset():
     if ConsensusFork.Heze.hasStaleFixtures and sszType in [
         "BeaconBlock", "BeaconBlockBody", "BeaconState", "ExecutionPayloadBid",
         "SignedBeaconBlock", "SignedExecutionPayloadBid",
-        "InclusionList", "SignedInclusionList"]:
+        "InclusionList", "SignedInclusionList",
+        # EIP-8483
+        "ExecutionPayloadEnvelope", "ExecutionRequests", "NewPayloadRequest",
+        "SignedExecutionPayloadEnvelope"]:
       continue
 
     test &"  Testing    {sszType}":
@@ -137,6 +140,10 @@ suite "EF - Heze - SSZ consensus objects " & preset():
           of "BuilderExitRequest":
             checkSSZ(gloas.BuilderExitRequest, path, hash)
           of "BuilderPendingPayment": checkSSZ(BuilderPendingPayment, path, hash)
+          of "BuilderPQRegistration":
+            checkSSZ(heze.BuilderPQRegistration, path, hash)
+          of "BuilderPQRegistrationRequest":
+            checkSSZ(heze.BuilderPQRegistrationRequest, path, hash)
           of "BuilderPendingWithdrawal":
             checkSSZ(BuilderPendingWithdrawal, path, hash)
           of "Checkpoint": checkSSZ(Checkpoint, path, hash)
@@ -156,11 +163,11 @@ suite "EF - Heze - SSZ consensus objects " & preset():
           of "ExecutionPayloadHeader":
             checkSSZ(deneb.ExecutionPayloadHeader, path, hash)
           of "ExecutionPayloadEnvelope":
-            checkSSZ(ExecutionPayloadEnvelope, path, hash)
+            checkSSZ(heze.ExecutionPayloadEnvelope, path, hash)
           of "ExecutionPayloadBid":
             checkSSZ(gloas.ExecutionPayloadBid, path, hash)
           of "ExecutionRequests":
-            checkSSZ(gloas.ExecutionRequests, path, hash)
+            checkSSZ(heze.ExecutionRequests, path, hash)
           of "Fork": checkSSZ(Fork, path, hash)
           of "ForkData": checkSSZ(ForkData, path, hash)
           of "HistoricalBatch": checkSSZ(HistoricalBatch, path, hash)
@@ -187,7 +194,7 @@ suite "EF - Heze - SSZ consensus objects " & preset():
             checkSSZ(PayloadAttestationData, path, hash)
           of "PayloadAttestationMessage":
             checkSSZ(PayloadAttestationMessage, path, hash)
-          of "NewPayloadRequest": checkSSZ(GloasNewPayloadRequest, path, hash)
+          of "NewPayloadRequest": checkSSZ(HezeNewPayloadRequest, path, hash)
           of "PendingAttestation": checkSSZ(PendingAttestation, path, hash)
           of "PendingConsolidation": checkSSZ(PendingConsolidation, path, hash)
           of "PendingDeposit": checkSSZ(PendingDeposit, path, hash)
@@ -207,7 +214,7 @@ suite "EF - Heze - SSZ consensus objects " & preset():
           of "SignedContributionAndProof":
             checkSSZ(SignedContributionAndProof, path, hash)
           of "SignedExecutionPayloadEnvelope":
-            checkSSZ(SignedExecutionPayloadEnvelope, path, hash)
+            checkSSZ(heze.SignedExecutionPayloadEnvelope, path, hash)
           of "SignedExecutionPayloadBid":
             checkSSZ(gloas.SignedExecutionPayloadBid, path, hash)
           of "SignedProposerPreferences":
@@ -225,6 +232,10 @@ suite "EF - Heze - SSZ consensus objects " & preset():
           of "Withdrawal": checkSSZ(Withdrawal, path, hash)
           of "WithdrawalRequest": checkSSZ(WithdrawalRequest, path, hash)
           of "Validator": checkSSZ(Validator, path, hash)
+          of "ValidatorPQRegistration":
+            checkSSZ(heze.ValidatorPQRegistration, path, hash)
+          of "ValidatorPQRegistrationRequest":
+            checkSSZ(heze.ValidatorPQRegistrationRequest, path, hash)
           of "VoluntaryExit": checkSSZ(VoluntaryExit, path, hash)
           of "PartialDataColumnGroupID":
             checkSSZ(gloas.PartialDataColumnGroupID, path, hash)

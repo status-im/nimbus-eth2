@@ -42,6 +42,12 @@ const
 template graffiti*(input: string): GraffitiBytes =
   GraffitiBytes.init(input)
 
+template SignedEnvelopeFor(BB: typedesc): typedesc =
+  when BB.kind >= ConsensusFork.Heze:
+    heze.SignedExecutionPayloadEnvelope
+  else:
+    gloas.SignedExecutionPayloadEnvelope
+
 type
   BlobsBundle* = object
     # TODO the fulu BlobsBundle uses an ugly hack to get deneb compatibility
@@ -52,7 +58,7 @@ type
 
   EngineBlock*[BB: ForkySignedBeaconBlock] = object
     blck*: BB
-    envelope*: SignedExecutionPayloadEnvelope
+    envelope*: SignedEnvelopeFor(BB)
     blobsBundle*: BlobsBundle
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.5/tests/core/pyspec/eth2spec/test/helpers/keys.py
@@ -366,14 +372,14 @@ proc addTestEngineBlock*(
 
     envelope =
       when consensusFork >= ConsensusFork.Gloas:
-        let msg = gloas.ExecutionPayloadEnvelope(
+        let msg = consensusFork.ExecutionPayloadEnvelope(
           payload: eps.executionPayload,
           execution_requests: execution_requests,
           builder_index: BUILDER_INDEX_SELF_BUILD,
           beacon_block_root: blck.root,
           parent_beacon_block_root: message.parent_root,
         )
-        SignedExecutionPayloadEnvelope(
+        consensusFork.SignedExecutionPayloadEnvelope(
           message: msg,
           signature: get_execution_payload_envelope_signature(
             state.data.fork,
@@ -384,7 +390,7 @@ proc addTestEngineBlock*(
           ).toValidatorSig(),
         )
       else:
-        default(SignedExecutionPayloadEnvelope)
+        default(gloas.SignedExecutionPayloadEnvelope)
 
   EngineBlock[consensusFork.SignedBeaconBlock](
     blck: blck,

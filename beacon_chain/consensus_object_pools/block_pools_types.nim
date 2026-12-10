@@ -83,7 +83,7 @@ type
   OnFinalizedCallback* =
     proc(dag: ChainDAGRef, data: FinalizationInfoObject) {.gcsafe, raises: [].}
   OnExecutionPayloadCallback* =
-    proc(data: SignedExecutionPayloadEnvelope) {.gcsafe, raises: [].}
+    proc(data: gloas.SignedExecutionPayloadEnvelope) {.gcsafe, raises: [].}
   OnExecutionPayloadBidCallback* =
     proc(data: gloas.SignedExecutionPayloadBid) {.gcsafe, raises: [].}
   OnPayloadAttestationMessageCallback* =
@@ -323,17 +323,6 @@ type
     ## of the code.
     epoch*: Epoch
     bid*: BlockId
-
-  ShufflingRef* = ref object
-    ## Attestation committee shuffling that determines when validators have
-    ## duties - determined with one epoch of look-ahead - the dependent root is
-    ## the block root that is the last to affect the shuffling outcome.
-    epoch*: Epoch
-    attester_dependent_root*: Eth2Digest
-      ## Root of the block that determined the shuffling - this is the last
-      ## block that was applied in (epoch - 2).
-
-    shuffled_active_validator_indices*: seq[ValidatorIndex]
 
   ForkChoiceBalance* = distinct Gwei
 
@@ -665,7 +654,7 @@ func init*(
 
 func init*(
     T: typedesc[EventExecutionPayloadObject],
-    v: SignedExecutionPayloadEnvelope,
+    v: gloas.SignedExecutionPayloadEnvelope,
     optimistic: bool,
 ): EventExecutionPayloadObject =
   EventExecutionPayloadObject(
@@ -678,7 +667,7 @@ func init*(
 
 func init*(
     T: typedesc[EventExecutionPayloadGossipObject],
-    v: SignedExecutionPayloadEnvelope,
+    v: gloas.SignedExecutionPayloadEnvelope,
 ): EventExecutionPayloadGossipObject =
   EventExecutionPayloadGossipObject(
     slot: v.message.slot,
@@ -689,7 +678,7 @@ func init*(
 
 func init*(
     T: typedesc[EventExecutionPayloadAvailableObject],
-    v: SignedExecutionPayloadEnvelope,
+    v: gloas.SignedExecutionPayloadEnvelope,
 ): EventExecutionPayloadAvailableObject =
   EventExecutionPayloadAvailableObject(
     slot: v.message.slot,

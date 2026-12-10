@@ -520,16 +520,16 @@ proc initFullNode(
     node.eventBus.fastConfirmationQueue.emit(data)
   proc onPayloadAttributes(data: EventPayloadAttributesObject) =
     node.eventBus.payloadAttributesQueue.emit(data)
-  proc onEnvelopeAdded(data: SignedExecutionPayloadEnvelope) =
+  proc onEnvelopeAdded(data: gloas.SignedExecutionPayloadEnvelope) =
     let optimistic = node.dag.is_optimistic(BlockId(
       root: data.message.beacon_block_root,
       slot: data.message.slot))
     node.eventBus.execPayloadAddedQueue.emit(
       EventExecutionPayloadObject.init(data, optimistic))
-  proc onEnvelopeGossipAdded(data: SignedExecutionPayloadEnvelope) =
+  proc onEnvelopeGossipAdded(data: gloas.SignedExecutionPayloadEnvelope) =
     node.eventBus.execPayloadGossipAddedQueue.emit(
       EventExecutionPayloadGossipObject.init(data))
-  proc onEnvelopeAvailable(data: SignedExecutionPayloadEnvelope) =
+  proc onEnvelopeAvailable(data: gloas.SignedExecutionPayloadEnvelope) =
     node.eventBus.execPayloadAvlQueue.emit(
       EventExecutionPayloadAvailableObject.init(data))
   proc onExecutionPayloadBidAdded(data: gloas.SignedExecutionPayloadBid) =
@@ -2007,7 +2007,7 @@ proc installMessageValidators(node: BeaconNode) =
           when consensusFork >= ConsensusFork.Gloas:
             node.network.addValidator(
               getExecutionPayloadTopic(digest), proc (
-                signedEnvelope: SignedExecutionPayloadEnvelope,
+                signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
                 src: PeerId,
               ): ValidationResult =
                 if node.shouldSyncViaLightClient(node.currentSlot):
