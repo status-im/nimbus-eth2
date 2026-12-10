@@ -92,6 +92,10 @@ const
   BUILDER_DEPOSIT_REQUEST_TYPE* = 0x03'u8
   BUILDER_EXIT_REQUEST_TYPE* = 0x04'u8
 
+  # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#execution-layer-triggered-requests
+  VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE* = 0x05'u8
+  BUILDER_PQ_REGISTRATION_REQUEST_TYPE* = 0x06'u8
+
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#misc
   BUILDER_INDEX_SELF_BUILD* = high(uint64)
   BUILDER_PAYMENT_THRESHOLD_NUMERATOR* = 6'u64

@@ -142,6 +142,137 @@ func aggregateAttesters(
 
   ok(finish(attestersAgg))
 
+func committeeAggregate(
+    shufflingRef: ShufflingRef, committee: uint64, members: Slice[int],
+    validatorKeys: openArray[ImmutableValidatorData2]): Opt[CookedPubKey] =
+  template shuffled: untyped = shufflingRef.shuffled_active_validator_indices
+  if shufflingRef.committee_aggregates[committee.int].isNone():
+    var sum {.noinit.}: AggregatePublicKey
+    sum.init(? validatorKeys.load(shuffled[members.a]))
+    for i in members.a + 1 .. members.b:
+      sum.aggregate(? validatorKeys.load(shuffled[i]))
+    shufflingRef.committee_aggregates[committee.int] = Opt.some(finish(sum))
+
+  shufflingRef.committee_aggregates[committee.int]
+
+func subtractNonParticipants*(
+    shufflingRef: ShufflingRef,
+    slot: Slot,
+    committee_bits: AttestationCommitteeBits,
+    aggregation_bits: electra.AggregationBits | gloas.AggregationBits,
+    validatorKeys: openArray[ImmutableValidatorData2]): Opt[CookedPubKey] =
+  ## Return the sum of the attesters' public keys by removing non-participants
+  ## from the sums of the selected committees.
+  ##
+  ## Returns `none` if adding up the attesters is cheaper, or if the attestation
+  ## doesn't match the shuffling. Attestations in blocks get here before
+  ## `check_attestation`, so it's up to the caller to handle them like any other
+  ## attestation that doesn't take this path.
+  if shufflingRef == nil or shufflingRef.epoch != slot.epoch:
+    return Opt.none(CookedPubKey)
+
+  template shuffled: untyped = shufflingRef.shuffled_active_validator_indices
+  template sums: untyped = shufflingRef.committee_aggregates
+
+  let
+    active_validators = shuffled.lenu64
+    committees_per_slot = get_committee_count_per_slot(active_validators)
+    committee_count = committees_per_slot * SLOTS_PER_EPOCH
+    first_committee = (slot mod SLOTS_PER_EPOCH) * committees_per_slot
+
+  if sums.len == 0:
+    sums.setLen(committee_count.int)
+  elif sums.lenu64 != committee_count:
+    return Opt.none(CookedPubKey)
+
+  var num_committees, num_members = 0
+  for index in get_committee_indices(committee_bits):
+    if index.uint64 >= committees_per_slot:
+      return Opt.none(CookedPubKey)
+    num_committees += 1
+    num_members += compute_committee_len(
+      active_validators, first_committee + index.uint64, committee_count).int
+
+  if aggregation_bits.len != num_members:
+    return Opt.none(CookedPubKey)
+
+  let
+    num_attesters = aggregation_bits.countOnes()
+    num_missed = num_members - num_attesters
+  if num_committees + num_missed >= num_attesters:
+    return Opt.none(CookedPubKey)
+
+  var
+    committeesAgg {.noinit.}: AggregatePublicKey
+    inited = false
+    missed = newSeqOfCap[CookedPubKey](num_missed)
+    committee_offset = 0
+  for index in get_committee_indices(committee_bits):
+    let
+      committee = first_committee + index.uint64
+      slice = compute_committee_slice(
+        active_validators, committee, committee_count)
+      key = ? shufflingRef.committeeAggregate(committee, slice, validatorKeys)
+
+    if inited:
+      committeesAgg.aggregate(key)
+    else:
+      committeesAgg.init(key)
+      inited = true
+
+    for i in slice:
+      if not aggregation_bits[committee_offset + i - slice.a]:
+        missed.add(? validatorKeys.load(shuffled[i]))
+    committee_offset += slice.len
+
+  Opt.some(finish(committeesAgg).subtractAll(missed))
+
+func aggregateAttesters(
+    state: ForkyHashedBeaconState,
+    attestation: phase0.Attestation | electra.Attestation | gloas.Attestation,
+    validatorKeys: openArray[ImmutableValidatorData2],
+    cache: var StateCache): Result[CookedPubKey, cstring] =
+  when attestation isnot phase0.Attestation:
+    let
+      epoch = attestation.data.slot.epoch
+      shufflingRef = cache.shufflings.getOrDefault(epoch)
+
+    # The shuffling and its sums are shared between states, so make sure that
+    # they belong to this one - the rest of `cache` doesn't come into it
+    if shufflingRef != nil and shufflingRef.attester_dependent_root ==
+        state.dependent_root(epoch.get_previous_epoch):
+      shufflingRef.subtractNonParticipants(
+          attestation.data.slot, attestation.committee_bits,
+          attestation.aggregation_bits, validatorKeys).isErrOr:
+        return ok(value)
+
+  aggregateAttesters(
+    state.data.get_attesting_indices(attestation, cache), validatorKeys)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/altair/beacon-chain.md#sync-aggregate-processing
+proc aggregateSyncCommittee(
+    sync_committee: SyncCommittee,
+    validatorIndices: openArray[ValidatorIndex],
+    bits: BitArray[SYNC_COMMITTEE_SIZE],
+    validatorKeys: openArray[ImmutableValidatorData2],
+): Result[CookedPubKey, cstring] =
+  let
+    num_attesters = bits.countOnes()
+    num_missed = SYNC_COMMITTEE_SIZE - num_attesters
+
+  if 1 + num_missed < num_attesters:
+    let full = sync_committee.aggregate_pubkey.loadWithCache()
+    if full.isSome():
+      var missed = newSeqOfCap[CookedPubKey](num_missed)
+      for i in 0 ..< SYNC_COMMITTEE_SIZE:
+        if not bits[i]:
+          let key = validatorKeys.load(validatorIndices[i]).valueOr:
+            return err("aggregateSyncCommittee: invalid attesting index")
+          missed.add key
+      return ok(full.get().subtractAll(missed))
+
+  aggregateAttesters(validatorIndices, bits, validatorKeys)
+
 # Public API
 # ------------------------------------------------------
 
@@ -426,9 +557,7 @@ proc collectSignatureSets*(
   #   have at most MAX_ATTESTATIONS attestations.
   for attestation in signed_block.message.body.attestations:
     let
-      attesting_indices =
-        forkyState.data.get_attesting_indices(attestation, cache)
-      key = ?aggregateAttesters(attesting_indices, validatorKeys)
+      key = ?forkyState.aggregateAttesters(attestation, validatorKeys, cache)
       sig = attestation.signature.load().valueOr:
         return err("Invalid attestation signature")
 
@@ -475,8 +604,8 @@ proc collectSignatureSets*(
         previous_slot = max(forkyState.data.slot, Slot(1)) - 1
         beacon_block_root = get_block_root_at_slot(forkyState.data, previous_slot)
         pubkey =
-          ?aggregateAttesters(
-            current_sync_committee,
+          ?aggregateSyncCommittee(
+            forkyState.data.current_sync_committee, current_sync_committee,
             signed_block.message.body.sync_aggregate.sync_committee_bits, validatorKeys,
           )
         sig = signed_block.message.body.sync_aggregate.sync_committee_signature.load().valueOr:

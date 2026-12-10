@@ -1701,17 +1701,16 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
         recover_blobs_from_data_columns(
           collectDataColumns(fulu.DataColumnSidecar))
 
-    let final_data = block:
-      var res: Blobs
+    let final_data =
       if vhFilter.len == 0:
-        res = data
+        data
       else:
+        var blobHashes: seq[VersionedHash]
         for blb in data:
           let blb_comm = blobToKzgCommitment(KzgBlob(bytes: blb)).valueOr:
             return RestApiResponse.jsonError(Http500, InvalidAcceptError)
-          if kzg_commitment_to_versioned_hash(blb_comm) in vhFilter:
-            discard res.add blb
-      res
+          blobHashes.add kzg_commitment_to_versioned_hash(blb_comm)
+        selectBlobs(data.asSeq, blobHashes, vhFilter)
 
     if contentType == sszMediaType:
       RestApiResponse.sszResponse(
@@ -1878,23 +1877,28 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
         if res.isErr():
           return RestApiResponse.jsonError(Http406, ContentNotAcceptableError)
         res.get()
-      consensusFork = node.dag.cfg.consensusForkAtEpoch(bid.slot.epoch)
 
-    if contentType == sszMediaType:
-      let envelope = node.dag.db.getExecutionPayloadEnvelope(bid.root).valueOr:
-        return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
-      RestApiResponse.sszResponse(
-        envelope.asSigned(), consensusFork, node.hasRestAllowedOrigin)
-    elif contentType == jsonMediaType:
-      let envelope = node.dag.db.getExecutionPayloadEnvelope(bid.root).valueOr:
-        return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
-      RestApiResponse.jsonResponseFinalizedWVersion(
-        envelope.asSigned(),
-        Opt.some(node.dag.is_optimistic(bid)),
-        node.dag.isFinalized(bid),
-        consensusFork, node.hasRestAllowedOrigin)
-    else:
-      RestApiResponse.jsonError(Http500, InvalidAcceptError)
+    withConsensusFork(node.dag.cfg.consensusForkAtEpoch(bid.slot.epoch)):
+      when consensusFork >= ConsensusFork.Gloas:
+        if contentType == sszMediaType:
+          let envelope = node.dag.db.getExecutionPayloadEnvelope(
+              consensusFork, bid.root).valueOr:
+            return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
+          RestApiResponse.sszResponse(
+            envelope.asSigned(), consensusFork, node.hasRestAllowedOrigin)
+        elif contentType == jsonMediaType:
+          let envelope = node.dag.db.getExecutionPayloadEnvelope(
+              consensusFork, bid.root).valueOr:
+            return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
+          RestApiResponse.jsonResponseFinalizedWVersion(
+            envelope.asSigned(),
+            Opt.some(node.dag.is_optimistic(bid)),
+            node.dag.isFinalized(bid),
+            consensusFork, node.hasRestAllowedOrigin)
+        else:
+          RestApiResponse.jsonError(Http500, InvalidAcceptError)
+      else:
+        RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
 
   # https://github.com/ethereum/beacon-APIs/blob/e20dfabd6/apis/beacon/pool/payload_attestations.yaml
   router.api2(MethodGet, "/eth/v1/beacon/pool/payload_attestations") do (

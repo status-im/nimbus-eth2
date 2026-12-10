@@ -87,6 +87,30 @@ type
     # [New in Heze:EIP8483]
     builder_pq_registrations*: BuilderPQRegistrationRequests
 
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/beacon-chain.md#executionpayloadenvelope
+  ExecutionPayloadEnvelope* {.sszActiveFields: [1, 1, 1, 1, 1].} = object
+    payload*: gloas.ExecutionPayload
+    execution_requests*: ExecutionRequests
+    builder_index*: uint64
+    beacon_block_root*: Eth2Digest
+    parent_beacon_block_root*: Eth2Digest
+
+  TrustedExecutionPayloadEnvelope* {.sszActiveFields: [1, 1, 1, 1, 1].} = object
+    payload*: gloas.ExecutionPayload
+    execution_requests*: ExecutionRequests
+    builder_index*: uint64
+    beacon_block_root*: Eth2Digest
+    parent_beacon_block_root*: Eth2Digest
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/beacon-chain.md#signedexecutionpayloadenvelope
+  SignedExecutionPayloadEnvelope* = object
+    message*: ExecutionPayloadEnvelope
+    signature*: ValidatorSig
+
+  TrustedSignedExecutionPayloadEnvelope* = object
+    message*: TrustedExecutionPayloadEnvelope
+    signature*: TrustedSig
+
   # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#beaconstate
   BeaconState* {.sszActiveFields: [
       1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
@@ -269,7 +293,7 @@ type
 
     signed_execution_payload_bid*: gloas.SignedExecutionPayloadBid
     payload_attestations*: seq[PayloadAttestation]
-    parent_execution_requests*: gloas.ExecutionRequests
+    parent_execution_requests*: ExecutionRequests
 
   SigVerifiedBeaconBlockBody* {.sszActiveFields: [
       1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1].} = object
@@ -303,7 +327,7 @@ type
 
     signed_execution_payload_bid*: gloas.SignedExecutionPayloadBid
     payload_attestations*: seq[PayloadAttestation]
-    parent_execution_requests*: gloas.ExecutionRequests
+    parent_execution_requests*: ExecutionRequests
 
   TrustedBeaconBlockBody* {.sszActiveFields: [
       1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1].} = object
@@ -325,7 +349,7 @@ type
 
     signed_execution_payload_bid*: gloas.SignedExecutionPayloadBid
     payload_attestations*: seq[PayloadAttestation]
-    parent_execution_requests*: gloas.ExecutionRequests
+    parent_execution_requests*: ExecutionRequests
 
   # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/phase0/beacon-chain.md#signedbeaconblock
   SignedBeaconBlock* = object
@@ -410,6 +434,10 @@ template asSigned*(
     x: SigVerifiedSignedBeaconBlock |
        TrustedSignedBeaconBlock): SignedBeaconBlock =
   isomorphicCast[SignedBeaconBlock](x)
+
+template asSigned*(
+    x: TrustedSignedExecutionPayloadEnvelope): SignedExecutionPayloadEnvelope =
+  isomorphicCast[SignedExecutionPayloadEnvelope](x)
 
 template asSigVerified*(
     x: SignedBeaconBlock |

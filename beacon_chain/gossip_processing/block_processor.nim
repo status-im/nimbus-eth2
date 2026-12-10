@@ -1320,7 +1320,7 @@ proc addPayload*(
 proc addPayload*(
     self: ref BlockProcessor,
     signedBlock: heze.SignedBeaconBlock,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
+    signedEnvelope: heze.SignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
     maybeFinalized = false,
 ): Future[Result[void, VerifierError]] {.async: (raises: [CancelledError]).} =

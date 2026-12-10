@@ -1265,11 +1265,12 @@ proc getSidecar*(
     sidecar: var (fulu.DataColumnSidecar | gloas.DataColumnSidecar)): bool =
   db.getDataColumnSidecar(root, index, sidecar)
 
-proc getExecutionPayloadEnvelope*(db: BeaconChainDB, root: Eth2Digest):
-    Opt[gloas.TrustedSignedExecutionPayloadEnvelope] =
+proc getExecutionPayloadEnvelope*(
+    db: BeaconChainDB, consensusFork: static ConsensusFork, root: Eth2Digest
+): Opt[consensusFork.TrustedSignedExecutionPayloadEnvelope] =
   if db.envelopes == nil:
-    return Opt.none(gloas.TrustedSignedExecutionPayloadEnvelope)
-  result.ok(gloas.TrustedSignedExecutionPayloadEnvelope())
+    return Opt.none(consensusFork.TrustedSignedExecutionPayloadEnvelope)
+  result.ok(default(consensusFork.TrustedSignedExecutionPayloadEnvelope))
   if db.envelopes.getSZSSZ(root.data, result.get) != GetResult.found:
     result.err()
 

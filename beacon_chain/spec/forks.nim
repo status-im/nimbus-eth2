@@ -551,7 +551,11 @@ template kind*(
       heze.SigVerifiedBeaconBlockBody |
       heze.TrustedBeaconBlockBody |
       heze.SigVerifiedSignedBeaconBlock |
-      heze.TrustedSignedBeaconBlock]): ConsensusFork =
+      heze.TrustedSignedBeaconBlock |
+      heze.SignedExecutionPayloadEnvelope |
+      heze.TrustedSignedExecutionPayloadEnvelope |
+      heze.ExecutionPayloadEnvelope |
+      heze.TrustedExecutionPayloadEnvelope]): ConsensusFork =
   ConsensusFork.Heze
 
 template BeaconState*(kind: static ConsensusFork): typedesc =
@@ -693,10 +697,38 @@ template ExecutionPayloadForSigning*(kind: static ConsensusFork): typedesc =
     {.error: "ExecutionPayloadForSigning unsupported in " & $kind.}
 
 template ExecutionRequests*(kind: static ConsensusFork): typedesc =
-  when kind >= ConsensusFork.Gloas:
+  when kind >= ConsensusFork.Heze:
+    heze.ExecutionRequests
+  elif kind >= ConsensusFork.Gloas:
     gloas.ExecutionRequests
   else:
     electra.ExecutionRequests
+
+template ExecutionPayloadEnvelope*(kind: static ConsensusFork): typedesc =
+  when kind >= ConsensusFork.Heze:
+    heze.ExecutionPayloadEnvelope
+  elif kind >= ConsensusFork.Gloas:
+    gloas.ExecutionPayloadEnvelope
+  else:
+    {.error: "ExecutionPayloadEnvelope unsupported in " & $kind.}
+
+template SignedExecutionPayloadEnvelope*(
+    kind: static ConsensusFork): typedesc =
+  when kind >= ConsensusFork.Heze:
+    heze.SignedExecutionPayloadEnvelope
+  elif kind >= ConsensusFork.Gloas:
+    gloas.SignedExecutionPayloadEnvelope
+  else:
+    {.error: "SignedExecutionPayloadEnvelope unsupported in " & $kind.}
+
+template TrustedSignedExecutionPayloadEnvelope*(
+    kind: static ConsensusFork): typedesc =
+  when kind >= ConsensusFork.Heze:
+    heze.TrustedSignedExecutionPayloadEnvelope
+  elif kind >= ConsensusFork.Gloas:
+    gloas.TrustedSignedExecutionPayloadEnvelope
+  else:
+    {.error: "TrustedSignedExecutionPayloadEnvelope unsupported in " & $kind.}
 
 template KzgCommitments*(kind: static ConsensusFork): typedesc =
   when kind >= ConsensusFork.Gloas:

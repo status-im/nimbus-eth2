@@ -765,12 +765,23 @@ func loadStateCache*(
 
   template load(e: Epoch) =
     block:
-      let epoch = e
-      if epoch notin cache.shuffled_active_validator_indices:
+      let
+        epoch = e
+        missingShuffled = epoch notin cache.shuffled_active_validator_indices
+        # `process_slots` may already have added the shuffled indices to the
+        # cache without the shared `ShufflingRef`
+        missingShuffling = epoch notin cache.shufflings
+
+      if missingShuffled or missingShuffling:
         let shufflingRef = dag.findShufflingRef(bid, epoch)
         if shufflingRef.isSome():
-          cache.shuffled_active_validator_indices[epoch] =
-            shufflingRef[][].shuffled_active_validator_indices
+          if missingShuffled:
+            cache.shuffled_active_validator_indices[epoch] =
+              shufflingRef[][].shuffled_active_validator_indices
+          if missingShuffling:
+            cache.shufflings[epoch] = shufflingRef[]
+
+      if missingShuffled:
         let epochRef = dag.findEpochRef(bid, epoch)
         if epochRef.isSome():
           let start_slot = epoch.start_slot()

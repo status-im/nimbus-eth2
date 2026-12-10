@@ -152,6 +152,7 @@ suite "Light client" & preset():
       headSlot = (periodEpoch + 2).start_slot + 5
     let
       capellaStartSlot = cfg.CAPELLA_FORK_EPOCH.start_slot
+      electraStartSlot = cfg.ELECTRA_FORK_EPOCH.start_slot
       gloasStartSlot = cfg.GLOAS_FORK_EPOCH.start_slot
 
     # Same-slot competitor, imported after the canonical block
@@ -175,6 +176,12 @@ suite "Light client" & preset():
     # Empty Deneb start slot after a Capella block in the same window
     dag.advanceToSlot(
       (cfg.DENEB_FORK_EPOCH - 1).start_slot + 1, verifier, quarantine[])
+
+    # Better update with the same finalized checkpoint
+    dag.advanceToSlot(electraStartSlot - 4, verifier, quarantine[])
+    dag.advanceToSlot(
+      electraStartSlot - 3, verifier, quarantine[], syncCommitteeRatio = 1.0)
+    dag.advanceToSlot(electraStartSlot, verifier, quarantine[])
 
     # Block data cache miss for the last block before the Gloas start
     dag.advanceToSlot(gloasStartSlot, verifier, quarantine[])
@@ -264,6 +271,28 @@ suite "Light client" & preset():
           res.isOk
           forkyStore.finalized_header == forkyUpdate.finalized_header
           forkyStore.optimistic_header == forkyUpdate.attested_header
+
+    # Prune old periods, then widen retention and compute data on demand
+    let prunedDag = ChainDAGRef.init(
+      cfg, dag.db, validatorMonitor, {},
+      lcDataConfig = LightClientDataConfig(
+        serve: true, importMode: LightClientDataImportMode.OnDemand,
+        maxPeriods: some(1'u64)))
+    prunedDag.advanceToSlot(
+      prunedDag.head.slot + SLOTS_PER_EPOCH, verifier, quarantine[])
+    let
+      onDemandDag = ChainDAGRef.init(
+        cfg, dag.db, validatorMonitor, {},
+        lcDataConfig = LightClientDataConfig(
+          serve: true, importMode: LightClientDataImportMode.OnDemand))
+      onDemandBootstrap = onDemandDag.getLightClientBootstrap(
+        trusted_block_root)
+    check onDemandBootstrap.kind > LightClientDataFork.None
+    withForkyBootstrap(onDemandBootstrap):
+      when lcDataFork > LightClientDataFork.None:
+        let storeRes = newClone(initialize_light_client_store(
+          trusted_block_root, forkyBootstrap, cfg))
+        check storeRes[].isOk
 
   test "Empty epochs after genesis":
     # Set up finalized checkpoint as genesis block root @ non-0 epoch

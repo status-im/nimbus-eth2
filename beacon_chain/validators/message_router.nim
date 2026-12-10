@@ -754,11 +754,16 @@ proc validateAndPublishEnvelope*(
 proc routeExecutionPayloadEnvelope*(
     router: ref MessageRouter,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
+                    heze.SignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
 ): Future[Result[void, cstring]] {.async: (raises: [CancelledError]).} =
-  (await router.validateAndPublishEnvelope(signedEnvelope)).isOkOr:
-    return err(error())
+  static: doAssert typeof(signedEnvelope).kind == typeof(signedBlock).kind
+  when typeof(signedEnvelope).kind >= ConsensusFork.Heze:
+    debugHezeComment "stub: heze envelope gossip validation and broadcast"
+  else:
+    (await router.validateAndPublishEnvelope(signedEnvelope)).isOkOr:
+      return err(error())
 
   # Publish sidecars
   let finalSidecars = await publishSidecars(router, signedBlock, sidecarsOpt)

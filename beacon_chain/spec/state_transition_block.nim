@@ -705,7 +705,7 @@ func process_consolidation_request*(
 
   # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-initiate_validator_consolidation
   # [New in Heze:EIP8483]
-  when state is heze.BeaconState:
+  when typeof(state).kind >= ConsensusFork.Heze:
     remove_validator_pq_registration(state, source_index)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.2/specs/gloas/beacon-chain.md#payload-attestations
@@ -1252,18 +1252,20 @@ proc apply_parent_execution_payload*(
     state: var (gloas.BeaconState | heze.BeaconState),
     requests: gloas.ExecutionRequests | heze.ExecutionRequests,
     cache: var StateCache): Result[void, cstring] =
+  static: doAssert requests is typeof(state).kind.ExecutionRequests
+
   template parent_bid(): auto = state.latest_execution_payload_bid
   template parent_slot(): auto = parent_bid.slot
   template parent_epoch(): auto = parent_slot.epoch()
 
   # [New in Heze:EIP8483]
   template validator_pq_registrations_len(): int =
-    when requests is heze.ExecutionRequests:
+    when requests isnot gloas.ExecutionRequests:
       requests.validator_pq_registrations.len
     else:
       0
   template builder_pq_registrations_len(): int =
-    when requests is heze.ExecutionRequests:
+    when requests isnot gloas.ExecutionRequests:
       requests.builder_pq_registrations.len
     else:
       0
@@ -1316,7 +1318,7 @@ proc apply_parent_execution_payload*(
   for op in requests.builder_exits:
     process_builder_exit_request(cfg, state, bsb[], op)
 
-  when requests is heze.ExecutionRequests:
+  when requests isnot gloas.ExecutionRequests:
     # [New in Heze:EIP8483]
     for op in requests.validator_pq_registrations:
       process_validator_pq_registration_request(state, bsv[], op)
@@ -1441,6 +1443,7 @@ type SomeHezeBeaconBlock =
   heze.BeaconBlock | heze.SigVerifiedBeaconBlock | heze.TrustedBeaconBlock
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-process_parent_execution_payload
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-process_parent_execution_payload
 proc process_parent_execution_payload*(
     cfg: RuntimeConfig,
     state: var (gloas.BeaconState | heze.BeaconState),
@@ -1453,14 +1456,34 @@ proc process_parent_execution_payload*(
 
   # If the parent block was empty, no execution requests are expected
   if bid.parent_block_hash != parent_bid.block_hash:
-    if not (requests == static(default(gloas.ExecutionRequests))):
+    if not (requests == static(default(typeof(requests)))):
       return err("process_parent_execution_payload: execution requests not empty")
     return ok()
 
   ? verify_execution_requests_limits(requests)
 
+  when typeof(state).kind >= ConsensusFork.Heze:
+    # [New in Heze:EIP8483]
+    let requests_root =
+      if parent_bid.slot.epoch < cfg.HEZE_FORK_EPOCH:
+        # Parent was FULL before the fork -- its bid commits to the Gloas type
+        if requests.validator_pq_registrations.len != 0 or
+            requests.builder_pq_registrations.len != 0:
+          return err("process_parent_execution_payload: PQ registration requests in pre-fork parent payload")
+        hash_tree_root(gloas.ExecutionRequests(
+          deposits: requests.deposits,
+          withdrawals: requests.withdrawals,
+          consolidations: requests.consolidations,
+          builder_deposits: requests.builder_deposits,
+          builder_exits: requests.builder_exits))
+      else:
+        hash_tree_root(requests)
+  else:
+    let requests_root = hash_tree_root(requests)
+
+  # [Modified in Heze:EIP8483]
   # Parent was FULL -- verify the bid commitment and apply the payload
-  if not (hash_tree_root(requests) == parent_bid.execution_requests_root):
+  if not (requests_root == parent_bid.execution_requests_root):
     return err("process_parent_execution_payload: execution requests root mismatch")
 
   if skipApplyParentExecutionPayload notin flags:
@@ -1869,8 +1892,10 @@ proc verify_execution_payload_envelope*(
     timeParams: TimeParams,
     fork: Fork,
     state: gloas.HashedBeaconState | heze.HashedBeaconState,
-    signed_envelope: gloas.SignedExecutionPayloadEnvelope,
+    signed_envelope: gloas.SignedExecutionPayloadEnvelope |
+                     heze.SignedExecutionPayloadEnvelope,
     genesis_validators_root: Eth2Digest): Result[void, cstring] =
+  static: doAssert typeof(signed_envelope).kind == typeof(state).kind
   template envelope: auto = signed_envelope.message
   template payload: auto = envelope.payload
   template bid: auto = state.data.latest_execution_payload_bid
