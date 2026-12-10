@@ -348,6 +348,39 @@ RestJson.useDefaultSerializationFor(
   gloas_mev.SignedBuilderRequestAuth,
   gloas_mev.BuilderPreferences,
   gloas_mev.BuilderPreferencesRequest,
+  pq.AggregateAndProof,
+  pq.Attestation,
+  pq.AttesterSlashing,
+  pq.BeaconBlock,
+  pq.BeaconBlockBody,
+  pq.BeaconState,
+  pq.BlockContents,
+  pq.ExecutionRequests,
+  pq.IndexedAttestation,
+  pq.SignedAggregateAndProof,
+  pq.SignedExecutionPayloadBid,
+  BuilderPreregistration,
+  BuilderPreregistrationRequest,
+  PqBuilder,
+  PqExecutionPayloadEnvelope,
+  PqPayloadAttestationMessage,
+  PqProducedBlockContents,
+  PqProposerSlashing,
+  PqSignedBeaconBlockHeader,
+  PqSignedExecutionPayloadEnvelope,
+  PqSignedExecutionPayloadEnvelopeContents,
+  PqSignedProposerPreferences,
+  PqSingleAttestation,
+  PqValidator,
+  RestPqAggregate,
+  RestPqAttesterDuty,
+  RestPqProposerDuty,
+  RestPqPtcDuty,
+  RestPqValidator,
+  RestPqValidatorIdentity,
+  ValidatorPreregistration,
+  ValidatorPreregistrationRequest,
+  VoluntaryExitRequest,
   heze.BeaconBlock,
   heze.BeaconBlockBody,
   heze.BeaconState,
@@ -786,6 +819,8 @@ proc readValue*(r: var RestJsonReader, value: var ForkedHashedBeaconState) {.rea
       toValue(fuluData)
     of ConsensusFork.Gloas:
       toValue(gloasData)
+    of ConsensusFork.Pq:
+      toValue(pqData)
     of ConsensusFork.Heze:
       toValue(hezeData)
   except SerializationError:
@@ -1299,7 +1334,7 @@ proc readValue*(
     # https://ethereum.github.io/beacon-APIs/#/Config/getSpec
     let fieldValue =
       case toLowerAscii(fieldName)
-      of "blob_schedule", "gas_limit_schedule":
+      of "blob_schedule", "gas_limit_schedule", "x_committee_counts":
         string(r.readValue(JsonString))
       else:
         r.readValue(string)
@@ -1453,6 +1488,23 @@ proc writeValue*(w: var RestJsonWriter, value: ValidatorIdent) {.writer.} =
     w.writeValue(value.index)
   of ValidatorQueryKind.Key:
     w.writeValue(value.key)
+  of ValidatorQueryKind.XmssKey:
+    w.writeValue(value.xmssKey)
+
+proc writeValue*(
+    w: var RestJsonWriter, value: RestBlockSignature) {.writer.} =
+  w.writeValue(to0xHex(distinctBase(value)))
+
+proc readValue*(
+    r: var RestJsonReader, value: var RestBlockSignature) {.reader.} =
+  let bytes =
+    try:
+      hexToSeqByte(r.readValue(string))
+    except ValueError:
+      r.raiseUnexpectedValue("Hex-encoded block signature expected")
+  if bytes.len notin [RawSigSize, XMSS_SIGNATURE_SIZE]:
+    r.raiseUnexpectedValue("BLS or XMSS block signature expected")
+  value = RestBlockSignature(bytes)
 
 proc readValue*(r: var RestJsonReader, value: var ValidatorIdent) {.reader.} =
   value = ValidatorIdent.parse(r.readValue(string)).valueOr:

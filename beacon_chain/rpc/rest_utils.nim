@@ -20,6 +20,18 @@ export
   results, eth2_rest_serialization, blockchain_dag, rest_types,
   rest_constants, rest_common, route
 
+proc consensusVersionOrPq*(
+    node: BeaconNode, headerVersion: string): Opt[ConsensusFork] =
+  ## The fork that the `Eth-Consensus-Version` header of a request names. A
+  ## request without the header is taken to be of the PQ fork while that is
+  ## the fork at the wall clock, as other PQ beacon nodes do.
+  let res = ConsensusFork.init(headerVersion)
+  if res.isNone and headerVersion.len == 0 and
+      node.dag.cfg.consensusForkAtEpoch(node.currentSlot.epoch) ==
+        ConsensusFork.Pq:
+    return Opt.some ConsensusFork.Pq
+  res
+
 proc getSyncedHead*(
        node: BeaconNode,
        slot: Slot
@@ -204,7 +216,7 @@ func syncCommitteeParticipants*(forkedState: ForkedHashedBeaconState,
                                 epoch: Epoch
                                ): Result[seq[ValidatorPubKey], cstring] =
   withState(forkedState):
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork.hasSyncCommittees:
       let
         epochPeriod = sync_committee_period(epoch)
         curPeriod = sync_committee_period(forkyState.data.slot)
@@ -222,7 +234,10 @@ func keysToIndices*(cacheTable: var Table[ValidatorPubKey, ValidatorIndex],
                     keys: openArray[ValidatorPubKey]
                    ): seq[Opt[ValidatorIndex]] =
   var indices = newSeq[Opt[ValidatorIndex]](len(keys))
-  let totalValidatorsInState = forkedState.validators.lenu64
+  if forkedState.kind == ConsensusFork.Pq:
+    # PQ validators have XMSS keys, so no BLS key matches
+    return indices
+  let totalValidatorsInState = forkedState.validatorsLen
   var keyset =
     block:
       var res: Table[ValidatorPubKey, int]

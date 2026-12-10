@@ -18,12 +18,16 @@ import
   ../consensus_object_pools/[
     attestation_pool, block_clearance, block_quarantine, blockchain_dag,
     column_quarantine, envelope_quarantine, execution_payload_pool,
-    payload_attestation_pool, light_client_pool, sync_committee_msg_pool,
-    validator_change_pool],
+    payload_attestation_pool, pq_attestation_pool, light_client_pool,
+    sync_committee_msg_pool, validator_change_pool],
   ../validators/validator_pool,
+  ../telemetry/[pq_events, cl_events],
   ../beacon_clock,
   ./[gossip_validation, block_processor, batch_validation],
   ../nimbus_binary_common
+
+from std/strutils import contains
+from ../spec/network import is_future_slot
 
 export
   results, taskpools, block_clearance, blockchain_dag, attestation_pool,
@@ -152,6 +156,7 @@ type
     lightClientPool: ref LightClientPool
     executionPayloadBidPool*: ref ExecutionPayloadBidPool
     payloadAttestationPool*: ref PayloadAttestationPool
+    pqAttestationPool*: ref PqAttestationPool
     seenProposerPreferences*: SeenProposerPreferences
 
     doppelgangerDetection*: DoppelgangerProtection
@@ -180,6 +185,11 @@ type
 
     # Application-provided current time provider (to facilitate testing)
     getCurrentBeaconTime*: GetBeaconTimeFn
+
+    # Headers of the aggregates received over Waggle (EIP-8529) that passed
+    # their checks, by `hash_tree_root` of the `AggregateHeader`, until the
+    # proof of the aggregate is complete
+    pqWoofHeaders*: Table[Eth2Digest, pq.SignedAggregateHeader]
 
   ValidationRes* = Result[void, ValidationError]
 
@@ -275,6 +285,11 @@ proc processSignedBeaconBlock*(
     wallSlot,
     delay
 
+  var attempt = beginClAttempt(
+    ClObjectKind.BeaconBlock, src == MsgSource.gossip)
+  template blockObject: TelValue = clBlockObject(
+    signedBlock.message.slot, signedBlock.root,
+    signedBlock.message.proposer_index)
   self.dag.validateBeaconBlock(
       self.quarantine, self.envelopeQuarantine, signedBlock,
       wallTime, {}).isOkOr:
@@ -283,7 +298,15 @@ proc processSignedBeaconBlock*(
     self.blockProcessor[].dumpInvalidBlock(signedBlock)
 
     beacon_blocks_dropped.inc(1, [$error[0]])
+    if attempt.active:
+      attempt.validated()
+      let (outcome, reason) =
+        clOutcome(error[0] == ValidationResult.Ignore, error[1])
+      attempt.finish(blockObject, signedBlock.root, outcome, reason)
     return err(error)
+  if attempt.active:
+    attempt.validated()
+    attempt.finish(blockObject, signedBlock.root, "accepted", "none")
 
   # Block passed validation - enqueue it for processing. The block processing
   # queue is effectively unbounded as we use a freestanding task to enqueue
@@ -326,7 +349,7 @@ proc processSignedBeaconBlock*(
 
 proc processExecutionPayloadEnvelope*(
     self: var Eth2Processor, src: MsgSource,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope): ValidationRes =
+    signedEnvelope: AnySignedExecutionPayloadEnvelope): ValidationRes =
   let
     wallTime = self.getCurrentBeaconTime()
     (afterGenesis, wallSlot) = wallTime.toSlot(self.dag.timeParams)
@@ -345,15 +368,34 @@ proc processExecutionPayloadEnvelope*(
 
   debug "Envelope received", delay
 
+  var attempt = beginClAttempt(ClObjectKind.Envelope, src == MsgSource.gossip)
+  template envelopeObject: TelValue = clEnvelopeObject(
+    signedEnvelope.message.slot, signedEnvelope.message.beacon_block_root,
+    signedEnvelope.message.builder_index.uint64,
+    signedEnvelope.message.payload.block_hash)
   self.dag.validateExecutionPayload(
       self.quarantine, self.envelopeQuarantine, signedEnvelope,
       wallTime).isOkOr:
     debug "Dropping envelope", err = error
     execution_payload_envelopes_dropped.inc(1, [$error[0]])
+    if attempt.active:
+      attempt.validated()
+      let (outcome, reason) =
+        clOutcome(error[0] == ValidationResult.Ignore, error[1])
+      attempt.finish(
+        envelopeObject, signedEnvelope.message.beacon_block_root, outcome,
+        reason)
     return err(error)
+  if attempt.active:
+    attempt.validated()
+    attempt.finish(
+      envelopeObject, signedEnvelope.message.beacon_block_root, "accepted",
+      "none")
 
-  if not isNil(self.dag.onEnvelopeGossipAdded):
-    self.dag.onEnvelopeGossipAdded(signedEnvelope)
+  # TODO PQ: `execution_payload_gossip` events for PQ envelopes
+  when signedEnvelope is SignedExecutionPayloadEnvelope:
+    if not isNil(self.dag.onEnvelopeGossipAdded):
+      self.dag.onEnvelopeGossipAdded(signedEnvelope)
 
   trace "Envelope validated"
   self.envelopeQuarantine[].addOrphan(
@@ -679,7 +721,8 @@ proc checkKnownValidatorSlashing(
     self: var Eth2Processor,
     msg:
       ProposerSlashing | phase0.AttesterSlashing |
-      electra.AttesterSlashing | gloas.AttesterSlashing) =
+      electra.AttesterSlashing | gloas.AttesterSlashing |
+      PqProposerSlashing | pq.AttesterSlashing) =
   for idx in getValidatorIndices(msg):
     let i = ValidatorIndex.init(idx).valueOr:
       continue
@@ -689,7 +732,8 @@ proc checkKnownValidatorSlashing(
 proc processAttesterSlashing*(
     self: var Eth2Processor, src: MsgSource,
     attesterSlashing:
-      electra.AttesterSlashing | gloas.AttesterSlashing): ValidationRes =
+      electra.AttesterSlashing | gloas.AttesterSlashing |
+      pq.AttesterSlashing): ValidationRes =
   logScope:
     attesterSlashing = shortLog(attesterSlashing)
 
@@ -715,7 +759,8 @@ proc processAttesterSlashing*(
 
 proc processProposerSlashing*(
     self: var Eth2Processor, src: MsgSource,
-    proposerSlashing: ProposerSlashing): Result[void, ValidationError] =
+    proposerSlashing: ProposerSlashing | PqProposerSlashing
+): Result[void, ValidationError] =
   logScope:
     proposerSlashing = shortLog(proposerSlashing)
 
@@ -901,7 +946,8 @@ proc processLightClientOptimisticUpdate*(
   v
 
 proc processExecutionPayloadBid*(
-    self: var Eth2Processor, signedBid: gloas.SignedExecutionPayloadBid
+    self: var Eth2Processor,
+    signedBid: gloas.SignedExecutionPayloadBid | pq.SignedExecutionPayloadBid
 ): ValidationRes =
   let wallTime = self.getCurrentBeaconTime()
 
@@ -922,8 +968,10 @@ proc processExecutionPayloadBid*(
     self.executionPayloadBidPool[].addBid(
       signedBid, payloadAvailability, wallTime)
 
-    if not isNil(self.dag.onExecutionPayloadBidAdded):
-      self.dag.onExecutionPayloadBidAdded(signedBid)
+    when signedBid is gloas.SignedExecutionPayloadBid:
+      # The event stream has no bids of the PQ fork
+      if not isNil(self.dag.onExecutionPayloadBidAdded):
+        self.dag.onExecutionPayloadBidAdded(signedBid)
 
     beacon_execution_payload_bids_received.inc()
 
@@ -985,4 +1033,260 @@ proc processProposerPreferences*(
     self.dag.onProposerPreferencesAdded(signed_preferences)
 
   trace "Proposer preferences validated"
+  ok()
+
+# PQ
+# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md
+
+proc processPqAttestation*(
+    self: ref Eth2Processor, src: MsgSource,
+    attestation: PqSingleAttestation, subnet_id: SubnetId,
+    checkSignature, checkValidator: bool): ValidationRes =
+  let wallTime = self.getCurrentBeaconTime()
+  logScope:
+    attestation = shortLog(attestation)
+    subnet_id
+
+  let v = self.attestationPool.validatePqAttestation(
+      self.envelopeQuarantine, attestation, wallTime, subnet_id,
+      checkSignature).valueOr:
+    debug "Dropping attestation", reason = $error
+    beacon_attestations_dropped.inc(1, [$error[0]])
+    return err(error)
+
+  if checkValidator and (v.attester_index in self.validatorPool[]):
+    warn "A validator client has attempted to send an attestation from " &
+      "validator that is also managed by the beacon node",
+      validator_index = v.attester_index
+    return errReject(
+      "An attestation could not be sent from a validator that is " &
+        "also managed by the beacon node")
+
+  trace "SingleAttestation validated"
+  self.pqAttestationPool[].addSingleAttestation(attestation, v.committee)
+  self.attestationPool[].addForkChoiceVotes(
+    attestation.data.slot, [v.attester_index],
+    attestation.data.beacon_block_root,
+    CommitteeIndex(attestation.data.index), wallTime)
+  beacon_attestations_received.inc()
+  ok()
+
+template processPqAggregateImpl(
+    self: ref Eth2Processor, src: MsgSource, pqAggregate: pq.Attestation,
+    pqAggregatorIndex: uint64, proofLen: int, proofSeq: untyped,
+    origin: PqAggregateOrigin, validate: untyped): ValidationRes =
+  ## The processing of a PQ aggregate, whether its proof came whole in a
+  ## `SignedAggregateAndProof` or in chunks over Waggle (EIP-8529).
+  ## ``validate`` sees ``wallTime`` and ``attempt``, and gives the attesters
+  ## and the committee.
+  block:
+    let wallTime {.inject.} = self.getCurrentBeaconTime()
+    template aggregate: untyped = pqAggregate
+    let aggregatorIndex = pqAggregatorIndex
+    logScope:
+      aggregate = shortLog(pqAggregate)
+      aggregator_index = aggregatorIndex
+
+    # [IGNORE] A valid aggregate with a superset of aggregation bits has not
+    # already been seen. The aggregators of a committee take turns, and most
+    # aggregates of the later ones are of this kind: they are dropped before
+    # their proof, which is costly to verify, is looked at.
+    var attempt {.inject.} = beginPqAggregateAttempt(src == MsgSource.gossip)
+    if self.pqAttestationPool[].isAggregateSeen(aggregate):
+      debug "Dropping aggregate", reason = "already seen its attesters"
+      beacon_aggregates_dropped.inc(1, [$ValidationResult.Ignore])
+      attempt.finish(
+        aggregate, proofLen, "ignored", "precheck", "already_covered",
+        "not_applicable")
+      ValidationRes.err((ValidationResult.Ignore,
+        cstring"AggregateAndProof: already seen aggregate for this data"))
+    else:
+      attempt.validationStarted()
+      let res = validate
+      if res.isErr:
+        let error = res.error
+        debug "Dropping aggregate", reason = $error
+        beacon_aggregates_dropped.inc(1, [$error[0]])
+        attempt.validationFinished()
+        if error[0] == ValidationResult.Reject:
+          attempt.finish(
+            aggregate, proofLen, "rejected", "validation", "invalid",
+            "not_applicable")
+        else:
+          attempt.finish(
+            aggregate, proofLen, "ignored", "validation",
+            (if attempt.committee == PqCommitteeNote.MissingState:
+               "missing_state"
+             elif "already" in $error[1]: "duplicate"
+             else: "other"),
+            "not_applicable")
+        ValidationRes.err(error)
+      else:
+        attempt.validationFinished()
+        trace "Aggregate validated"
+        let
+          v = res.get
+          aggregateOrigin = attempt.origin
+          inserted = self.pqAttestationPool[].addAggregate(
+            aggregate, proofSeq,
+            (if aggregateOrigin.hasMessage: aggregateOrigin
+             else: origin))
+        # The pool keeps the aggregate with the most attesters of its
+        # committee
+        attempt.finish(
+          aggregate, proofLen, "accepted", "validation", "none",
+          if inserted: "inserted" else: "not_inserted")
+        self.attestationPool[].addForkChoiceVotes(
+          aggregate.data.slot, v.attesting_indices,
+          aggregate.data.beacon_block_root,
+          CommitteeIndex(aggregate.data.index), wallTime)
+        beacon_aggregates_received.inc()
+        ValidationRes.ok()
+
+proc processPqSignedAggregateAndProof*(
+    self: ref Eth2Processor, src: MsgSource,
+    signedAggregateAndProof: pq.SignedAggregateAndProof,
+    origin = PqAggregateOrigin()): ValidationRes =
+  ## ``origin`` names the call of the prover behind an aggregate of this
+  ## node, for the measurement events.
+  template message: untyped = signedAggregateAndProof.message
+  self.processPqAggregateImpl(
+    src, message.aggregate, message.aggregator_index, message.proof.len,
+    message.proof.asSeq, origin,
+    self.attestationPool.validatePqAggregate(
+      self.envelopeQuarantine, signedAggregateAndProof, wallTime, attempt))
+
+proc processPqWoofAggregate*(
+    self: ref Eth2Processor, src: MsgSource,
+    signedHeader: pq.SignedAggregateHeader, proof: seq[byte],
+    checkSignature: bool, origin = PqAggregateOrigin()): ValidationRes =
+  ## An aggregate of EIP-8529: its header, and its proof reassembled from the
+  ## chunks that `proof_chunks_root` commits to. The signature of a header
+  ## that `checkPqWoofHeader` accepted is not checked again.
+  template message: untyped = signedHeader.message
+  self.processPqAggregateImpl(
+    src, message.aggregate, message.aggregator_index, proof.len, proof,
+    origin,
+    self.attestationPool.validatePqWoofAggregate(
+      self.envelopeQuarantine, signedHeader, proof, wallTime, attempt,
+      checkSignature))
+
+# https://github.com/ethereum/EIPs/pull/12792 (EIP-8529), Validation: the
+# checks of an `AggregateID` that need consensus state, other than the topic
+proc checkPqWoofAggregateId*(
+    self: ref Eth2Processor, slot: Slot, aggregatorIndex: uint64
+): ValidationRes =
+  let wallTime = self.getCurrentBeaconTime()
+  # [IGNORE] Not from a future slot, and the tracking window has not ended:
+  # it closes `MAXIMUM_GOSSIP_CLOCK_DISPARITY` after the end of slot
+  # `slot + MIN_ATTESTATION_INCLUSION_DELAY_PQ`
+  if self.dag.cfg.is_future_slot(slot, wallTime):
+    return errIgnore("AggregateID: slot in the future")
+  if (slot + MIN_ATTESTATION_INCLUSION_DELAY_PQ + 1).start_beacon_time(
+      self.dag.timeParams) + self.dag.cfg.gossipClockDisparityDuration <
+        wallTime:
+    return errIgnore("AggregateID: tracking window has ended")
+  if slot.epoch < self.dag.cfg.PQ_FORK_EPOCH:
+    return errIgnore("AggregateID: slot before the PQ fork")
+
+  # [REJECT] The aggregator is in the aggregation committee of one of the
+  # committees of the slot
+  let isAggregator = self.dag.isAggregatorOfSlot(slot, aggregatorIndex).valueOr:
+    return errIgnore("AggregateID: no state for the aggregators")
+  if not isAggregator:
+    return errReject("AggregateID: not an aggregator of the slot")
+  ok()
+
+# https://github.com/ethereum/EIPs/pull/12792 (EIP-8529), Validation: the
+# checks of the `SignedAggregateHeader` that comes with the first chunk of an
+# aggregate. Returns its `proof_chunks_root`.
+proc checkPqWoofHeader*(
+    self: ref Eth2Processor, slot: Slot, aggregatorIndex: uint64,
+    headerRoot: Eth2Digest, data: openArray[byte]
+): Result[Eth2Digest, ValidationError] =
+  if data.lenu64 > MAX_SIGNED_AGGREGATE_HEADER_SIZE:
+    return errReject("AggregateHeader: too large")
+  let signedHeader =
+    try:
+      SSZ.decode(data, pq.SignedAggregateHeader)
+    except SerializationError:
+      return errReject("AggregateHeader: cannot decode")
+  template header: untyped = signedHeader.message
+
+  # [REJECT] The header is the one the `AggregateID` names
+  if hash_tree_root(header) != headerRoot:
+    return errReject("AggregateHeader: root does not match the AggregateID")
+  if header.aggregate.data.slot != slot or
+      header.aggregator_index != aggregatorIndex:
+    return errReject(
+      "AggregateHeader: slot or aggregator does not match the AggregateID")
+
+  ? self.attestationPool.validatePqAggregateHeader(
+    self.envelopeQuarantine, signedHeader, self.getCurrentBeaconTime())
+
+  self.pqWoofHeaders[headerRoot] = signedHeader
+  ok header.proof_chunks_root
+
+proc processPqWoofCompleted*(
+    self: ref Eth2Processor, topic: string, id: PqWoofRef, proof: seq[byte]
+): ValidationRes =
+  ## Every chunk of the aggregate ``id`` received over Waggle on ``topic`` is
+  ## held, and the proof they make matches its `proof_chunks_root`
+  let
+    received = if pqTel(): telemetry().now() else: TelTime()
+    signedHeader = self.pqWoofHeaders.getOrDefault(id.headerRoot)
+  if signedHeader.message.aggregate.aggregation_bits.len == 0:
+    return errIgnore("AggregateHeader: header no longer held")
+  # WOOF completes an aggregate once
+  self.pqWoofHeaders.del id.headerRoot
+  # The complete receipt: the signed aggregate is whole, before the checks
+  # of its proof that `processPqWoofAggregate` makes
+  recordPqWoofAggregateReceived(topic, id, received)
+  self.processPqWoofAggregate(
+    MsgSource.gossip, signedHeader, proof, checkSignature = false)
+
+proc prunePqWoofHeaders*(self: ref Eth2Processor, minSlot: Slot) =
+  ## Forget the headers of the aggregates of slots before ``minSlot``
+  var stale: seq[Eth2Digest]
+  for root, signedHeader in self.pqWoofHeaders:
+    if signedHeader.message.aggregate.data.slot < minSlot:
+      stale.add root
+  for root in stale:
+    self.pqWoofHeaders.del root
+
+proc processPqPayloadAttestationMessage*(
+    self: ref Eth2Processor, message: PqPayloadAttestationMessage
+): ValidationRes =
+  let wallTime = self.getCurrentBeaconTime()
+  validatePqPayloadAttestationMessage(
+      self.dag, self.quarantine, self.payloadAttestationPool, message,
+      wallTime).isOkOr:
+    debug "Dropping payload attestation", reason = $error
+    beacon_payload_attestations_dropped.inc(1, [$error[0]])
+    return err(error)
+
+  # The pool only tracks which messages were seen; PQ blocks do not include
+  # payload attestations, so the BLS-typed record carries no signature.
+  discard self.payloadAttestationPool[].addPayloadAttestation(
+    PayloadAttestationMessage(
+      validator_index: message.validator_index, data: message.data),
+    wallTime)
+
+  # [Modified in PQ] Votes reach fork choice only from the wire
+  self.attestationPool[].forkChoice.on_payload_attestation_message(
+      self.dag, message.validator_index, message.data, wallTime).isOkOr:
+    debug "on_payload_attestation_message failed", error
+
+  beacon_payload_attestations_received.inc()
+  ok()
+
+proc processPqProposerPreferences*(
+    self: ref Eth2Processor, src: MsgSource,
+    signed_preferences: PqSignedProposerPreferences): ValidationRes =
+  let wallTime = self.getCurrentBeaconTime()
+  validatePqProposerPreferences(
+      self.dag, self.seenProposerPreferences, signed_preferences,
+      wallTime).isOkOr:
+    debug "Dropping proposer preferences", reason = $error
+    return err(error)
   ok()

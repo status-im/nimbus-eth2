@@ -217,6 +217,16 @@ proc installConfigApiHandlers*(router: var RestRouter, node: BeaconNode) =
             "0x" & $cfg.GLOAS_FORK_VERSION,
           GLOAS_FORK_EPOCH:
             Base10.toString(uint64(cfg.GLOAS_FORK_EPOCH)),
+          PQ_FORK_VERSION:
+            "0x" & $cfg.PQ_FORK_VERSION,
+          PQ_FORK_EPOCH:
+            Base10.toString(uint64(cfg.PQ_FORK_EPOCH)),
+          UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY:
+            Base10.toString(cfg.UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY),
+          X_MAX_COMMITTEE_COUNT_PER_SLOT:
+            Base10.toString(cfg.X_MAX_COMMITTEE_COUNT_PER_SLOT),
+          X_COMMITTEE_COUNTS:
+            cfg.X_COMMITTEE_COUNTS.mapIt(Base10.toString(it)),
 
           SECONDS_PER_SLOT:
             Base10.toString(uint64(cfg.timeParams.SLOT_DURATION.seconds)),
@@ -254,6 +264,12 @@ proc installConfigApiHandlers*(router: var RestRouter, node: BeaconNode) =
             Base10.toString(cfg.timeParams.PAYLOAD_DUE_BPS),
           PAYLOAD_ATTESTATION_DUE_BPS:
             Base10.toString(cfg.timeParams.PAYLOAD_ATTESTATION_DUE_BPS),
+          AGGREGATION_CUTOFF_BPS:
+            Base10.toString(cfg.timeParams.AGGREGATION_CUTOFF_BPS),
+          AGGREGATE_DUE_BPS_PQ:
+            Base10.toString(cfg.timeParams.AGGREGATE_DUE_BPS_PQ),
+          AGGREGATOR_DELAY_BPS:
+            Base10.toString(cfg.timeParams.AGGREGATOR_DELAY_BPS),
 
           INACTIVITY_SCORE_BIAS:
             Base10.toString(cfg.INACTIVITY_SCORE_BIAS),
@@ -304,6 +320,8 @@ proc installConfigApiHandlers*(router: var RestRouter, node: BeaconNode) =
             Base10.toString(cfg.SUBNETS_PER_NODE),
           ATTESTATION_SUBNET_COUNT:
             Base10.toString(ATTESTATION_SUBNET_COUNT),
+          ATTESTATION_SUBNET_COUNT_PQ:
+            Base10.toString(ATTESTATION_SUBNET_COUNT_PQ),
           ATTESTATION_SUBNET_EXTRA_BITS:
             Base10.toString(ATTESTATION_SUBNET_EXTRA_BITS),
           ATTESTATION_SUBNET_PREFIX_BITS:
