@@ -1246,9 +1246,11 @@ AllTests-mainnet
 + /eth/v1/validator/sync_committee_selections serialization/deserialization test             OK
 + bestSuccess() API hard timeout test                                                        OK
 + bestSuccess() API soft timeout test                                                        OK
++ checkAggregationBitsLength() test                                                          OK
 + firstSuccessParallel() API timeout test                                                    OK
 + getAggregatedAttestationDataScore() default test                                           OK
 + getAggregatedAttestationDataScore() test vectors                                           OK
++ getAggregatedAttestationV2() aggregation_bits length test                                  OK
 + getAttestationDataScore() test vectors                                                     OK
 + getLiveness() response deserialization test                                                OK
 + getProduceBlockResponseV3Score() default test                                              OK
