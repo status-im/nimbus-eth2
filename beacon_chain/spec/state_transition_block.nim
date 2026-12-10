@@ -705,7 +705,7 @@ func process_consolidation_request*(
 
   # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-initiate_validator_consolidation
   # [New in Heze:EIP8483]
-  when state is heze.BeaconState:
+  when typeof(state).kind >= ConsensusFork.Heze:
     remove_validator_pq_registration(state, source_index)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.2/specs/gloas/beacon-chain.md#payload-attestations
@@ -1258,12 +1258,12 @@ proc apply_parent_execution_payload*(
 
   # [New in Heze:EIP8483]
   template validator_pq_registrations_len(): int =
-    when requests is heze.ExecutionRequests:
+    when requests isnot gloas.ExecutionRequests:
       requests.validator_pq_registrations.len
     else:
       0
   template builder_pq_registrations_len(): int =
-    when requests is heze.ExecutionRequests:
+    when requests isnot gloas.ExecutionRequests:
       requests.builder_pq_registrations.len
     else:
       0
@@ -1316,7 +1316,7 @@ proc apply_parent_execution_payload*(
   for op in requests.builder_exits:
     process_builder_exit_request(cfg, state, bsb[], op)
 
-  when requests is heze.ExecutionRequests:
+  when requests isnot gloas.ExecutionRequests:
     # [New in Heze:EIP8483]
     for op in requests.validator_pq_registrations:
       process_validator_pq_registration_request(state, bsv[], op)

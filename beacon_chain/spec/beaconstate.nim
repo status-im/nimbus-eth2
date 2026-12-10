@@ -282,7 +282,7 @@ func initiate_builder_exit*(
     get_current_epoch(state) + cfg.MIN_BUILDER_WITHDRAWABILITY_DELAY
 
   # [New in Heze:EIP8483]
-  when state is heze.BeaconState:
+  when typeof(state).kind >= ConsensusFork.Heze:
     remove_builder_pq_registration(state, builder.pubkey)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-settle_builder_payment
@@ -470,7 +470,7 @@ func initiate_validator_exit*(
   state.validators.mitem(index) = validator
 
   # [New in Heze:EIP8483]
-  when state is heze.BeaconState:
+  when typeof(state).kind >= ConsensusFork.Heze:
     remove_validator_pq_registration(state, index)
 
   # The Electra initiate_validator_exit() isn't accidentally quadratic; ignore
