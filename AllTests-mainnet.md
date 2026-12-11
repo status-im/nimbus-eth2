@@ -356,6 +356,7 @@ AllTests-mainnet
 ```diff
 + EIP-7594: Batch Verify DataColumnSidecar KZG Proofs (fulu)                                 OK
 + EIP-7594: Batch Verify DataColumnSidecar KZG Proofs (gloas)                                OK
++ EIP-7594: Validators custody requirement                                                   OK
 + EIP-7594: Verify DataColumnSidecar KZG Proofs (fulu, single)                               OK
 + EIP-7594: Verify DataColumnSidecar KZG Proofs (gloas, single)                              OK
 + KZG: Recover Cells And Kzg Proofs Parallel - invalid                                       OK
@@ -1271,6 +1272,15 @@ AllTests-mainnet
 + addValidatorChangeMessage/getProposerSlashingMessage                                       OK
 + addValidatorChangeMessage/getVoluntaryExitMessage                                          OK
 + pre-pre-fork voluntary exit                                                                OK
+```
+## Validator custody
+```diff
++ Custody does not decrease                                                                  OK
++ Custody follows deposits as they are processed                                             OK
++ Custody follows the head state of its validators                                           OK
++ Custody is restored after a restart                                                        OK
++ Custody of a node that is not in sync                                                      OK
++ Supernode custody ignores validators                                                       OK
 ```
 ## Validator pool
 ```diff

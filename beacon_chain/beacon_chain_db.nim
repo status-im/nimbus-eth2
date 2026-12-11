@@ -209,6 +209,8 @@ type
       ## compressed EIP-4881 `DepositTreeSnapshot`.
     kHeadBlocks
       ## List of pointers to all head blocks in the fork choice. v26.7.0+
+    kValidatorsCustodyRequirement
+      ## Highest validator custody requirement
 
   BeaconBlockSummary* = object
     ## Cache of beacon block summaries - during startup when we construct the
@@ -1135,6 +1137,9 @@ proc putHeadBlocks*(db: BeaconChainDB, keys: seq[Eth2Digest]) =
   doAssert keys.len > 0
   db.keyValues.putSSZ(subkey(kHeadBlocks), keys)
 
+proc putValidatorsCustodyRequirement*(db: BeaconChainDB, value: uint64) =
+  db.keyValues.putSSZ(subkey(kValidatorsCustodyRequirement), value)
+
 proc putTailBlock*(db: BeaconChainDB, key: Eth2Digest) =
   db.keyValues.putRaw(subkey(kTailBlock), key)
 
@@ -1445,6 +1450,13 @@ proc getHeadBlock*(db: BeaconChainDB): Opt[Eth2Digest] =
 proc getHeadBlocks*(db: BeaconChainDB): seq[Eth2Digest] =
   if db.keyValues.getSSZ(subkey(kHeadBlocks), result) != GetResult.found:
     result.reset()
+
+proc getValidatorsCustodyRequirement*(db: BeaconChainDB): Opt[uint64] =
+  var res: uint64
+  if db.keyValues.getSSZ(subkey(kValidatorsCustodyRequirement), res) !=
+      GetResult.found:
+    return Opt.none(uint64)
+  Opt.some(res)
 
 proc getTailBlock(db: BeaconChainDBV0): Opt[Eth2Digest] =
   db.backend.getRaw(subkey(kTailBlock), Eth2Digest)
