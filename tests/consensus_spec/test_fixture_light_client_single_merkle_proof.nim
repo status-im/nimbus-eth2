@@ -62,8 +62,6 @@ suite "EF - Light client - Single merkle proof" & preset():
       test "Light client - Single merkle proof - " & path:
         skip()
       continue
-    if fork.hasStaleFixtures:
-      continue
     for kind, path in walkDir(testsPath, relative = true, checkDir = true):
       let suitePath = testsPath/path
       if kind != pcDir or not dirExists(suitePath):

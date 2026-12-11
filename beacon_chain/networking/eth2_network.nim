@@ -897,20 +897,11 @@ template gossipMaxSize(cfg: RuntimeConfig, T: untyped): uint32 =
   when isFixedSize(T):
     static: doAssert fixedPortionSize(T).uint64 <= MAX_PAYLOAD_SIZE
     fixedPortionSize(T).uint32
-  elif T is gloas.SignedAggregateAndProof:
-    static: doAssert MAX_SIGNED_AGGREGATE_AND_PROOF_SIZE <= MAX_PAYLOAD_SIZE
-    MAX_SIGNED_AGGREGATE_AND_PROOF_SIZE.uint32
-  elif T is gloas.AttesterSlashing:
-    static: doAssert MAX_ATTESTER_SLASHING_SIZE <= MAX_PAYLOAD_SIZE
-    MAX_ATTESTER_SLASHING_SIZE.uint32
   elif T is gloas.DataColumnSidecar:
     static: doAssert RuntimeConfig(
       MAX_BLOBS_PER_BLOCK_ELECTRA: MAX_BLOB_COMMITMENTS_PER_BLOCK
     ).compute_max_data_column_sidecar_size() <= MAX_PAYLOAD_SIZE
     cfg.compute_max_data_column_sidecar_size().uint32
-  elif T is gloas.SignedExecutionPayloadBid:
-    static: doAssert MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE <= MAX_PAYLOAD_SIZE
-    MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE.uint32
   elif T is bellatrix.SignedBeaconBlock or T is capella.SignedBeaconBlock or
        T is deneb.SignedBeaconBlock or T is electra.SignedBeaconBlock or
        T is fulu.SignedBeaconBlock or T is fulu.DataColumnSidecar or
@@ -925,7 +916,8 @@ template gossipMaxSize(cfg: RuntimeConfig, T: untyped): uint32 =
        T is phase0.SignedAggregateAndProof or T is phase0.SignedBeaconBlock or
        T is electra.SignedAggregateAndProof or T is electra.Attestation or
        T is electra.AttesterSlashing or T is altair.SignedBeaconBlock or
-       T is SomeForkyLightClientObject:
+       T is SomeForkyLightClientObject or T is gloas.SignedExecutionPayloadBid or
+       T is gloas.SignedAggregateAndProof or T is gloas.AttesterSlashing:
     MAX_PAYLOAD_SIZE.uint32
   else:
     {.fatal: "unknown type " & name(T).}
