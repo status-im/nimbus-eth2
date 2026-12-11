@@ -19,7 +19,7 @@ from ../consensus_object_pools/consensus_manager import
   ConsensusManager, to, updateHead, updateExecutionHead, checkExpectedEnvelope
 from ../consensus_object_pools/blockchain_dag import
   genesis_validators_root, getBlockRef, getForkedBlock, getProposer,
-  get_max_payload_gas_limit, forkAtEpoch, is_optimistic, loadExecutionBlockHash, 
+  get_max_payload_gas_limit, forkAtEpoch, is_optimistic, loadExecutionBlockHash,
   loadStateCache, markExecutionValid, updateState, validatorKey
 from ../beacon_clock import GetBeaconTimeFn, toFloatSeconds
 from ../consensus_object_pools/block_dag import
