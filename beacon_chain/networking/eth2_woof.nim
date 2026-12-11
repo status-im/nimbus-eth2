@@ -196,7 +196,11 @@ proc init*(
       kind: kind, topic: event.topicId.toTopic, id: event.id.toPqAggregateId,
       peerId: event.peerId, proof: event.proof, reason: event.reason))
 
-  w.config = WoofConfig()
+  # WOOF with pushes (ethereum/network-specs#2): PUSH_PHASE 250 ms and
+  # REQUEST_DELAY 100 ms. `WoofConfig()` holds the EIP defaults, 0/0, which are
+  # announce and pull, the parameters of the -wap network.
+  w.config = WoofConfig(
+    pushPhase: 250.milliseconds, requestDelay: 100.milliseconds)
   w.woof = Woof.new(
     w.waggle, snappyCodec(), idValidator, headerValidator,
     onEvent = woofEvent, config = w.config, rng = rng)
