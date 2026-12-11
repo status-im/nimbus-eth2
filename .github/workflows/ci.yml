@@ -13,6 +13,7 @@ on:
       - stable
       - testing
       - unstable
+      - test-stack-regression
   pull_request:
     paths-ignore: ['media/**', 'docs/**', '**/*.md']
     branches-ignore:
@@ -93,7 +94,7 @@ jobs:
     uses: status-im/nimbus-common-workflow/.github/workflows/common.yml@a7b20ad8dbee60830223c2f2a86eaf5e1aa696ba  # main
     with:
       targets: '[{"linux-amd64": ["ubuntu-22.04"]}]'
-      nim-versions: '["version-2-2"]'
+      nim-versions: '["araq-revert-26870"]'
       concurrency-suffix: upstream
       install-command: *install
       test-command: *test
@@ -112,7 +113,7 @@ jobs:
     uses: status-im/nimbus-common-workflow/.github/workflows/common.yml@a7b20ad8dbee60830223c2f2a86eaf5e1aa696ba  # main
     with:
       targets: '["linux-amd64"]'
-      nim-versions: '["version-2-2"]'
+      nim-versions: '["araq-revert-26870"]'
       concurrency-suffix: asan-${{ matrix.tests }}
       install-command: *install
       test-command: |
