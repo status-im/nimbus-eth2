@@ -776,3 +776,50 @@ suite "Slashing Protection DB" & preset():
       # the MAX(SourceEpoch) and MAX(TargetEpoch)
       # on 2 different attestations
       # given all the other constraints?
+
+  test "Import keeps protection when a source epoch exceeds a target epoch":
+    sqlite3db_delete(TestDir, TestDbName)
+    let db = SlashingProtectionDB.init(ZERO_HASH, TestDir, TestDbName)
+    defer:
+      db.close()
+      sqlite3db_delete(TestDir, TestDbName)
+
+    # The import parses the key, so it must be a valid BLS public key
+    let pubkey = ValidatorPubKey.fromHex(
+      "0xa99a76ed7796f7be22d5b7e85deeb7c5677e88e511e0b337618f8c4eb61349b4" &
+      "bf2d153f649f7b53359fe8b94a38e44c").expect("valid public key")
+
+    # The maximum source epoch, 300, is after the maximum target epoch, 250
+    let spdir = SPDIR(
+      metadata: SPDIR_Meta(
+        interchange_format_version: "5",
+        genesis_validators_root: Eth2Digest0x(ZERO_HASH)),
+      data: @[SPDIR_Validator(
+        pubkey: PubKey0x(pubkey.blob),
+        signed_attestations: @[
+          SPDIR_SignedAttestation(
+            source_epoch: EpochString(Epoch 100),
+            target_epoch: EpochString(Epoch 200)),
+          SPDIR_SignedAttestation(
+            source_epoch: EpochString(Epoch 300),
+            target_epoch: EpochString(Epoch 250))])])
+
+    check:
+      db.inclSPDIR(spdir) == siPartial
+      # Surrounded by (100, 200) of the file
+      db.checkSlashableAttestation(
+        ValidatorIndex(100),
+        pubkey,
+        Epoch 101, Epoch 199
+      ).isErr()
+      # Source before the largest source of the file
+      db.checkSlashableAttestation(
+        ValidatorIndex(100),
+        pubkey,
+        Epoch 299, Epoch 302
+      ).isErr()
+      db.checkSlashableAttestation(
+        ValidatorIndex(100),
+        pubkey,
+        Epoch 300, Epoch 302
+      ).isOk()
