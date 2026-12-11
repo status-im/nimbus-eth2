@@ -213,7 +213,7 @@ template validateRequestType(request_type_and_payload, prev_type): untyped =
   prev_type.ok request_type
 
 # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/validator.md#execution-requests
-func decodePayloadRequests(
+func decodePayloadRequests*(
     consensusFork: static ConsensusFork,
     eps: fulu.ExecutionPayloadForSigning | gloas.ExecutionPayloadForSigning
 ): Result[consensusFork.ExecutionRequests, string] =
@@ -1095,7 +1095,8 @@ proc makeBlockAndMaybeEnvelopeForHeadAndSlot*(
 
     # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/validator.md#parent-execution-requests
     parentExecutionRequests =
-      if shouldExtendPayload:
+      if shouldExtendPayload and not state[].forky(consensusFork).data
+          .latest_execution_payload_bid.block_hash.isZero():
         let
           parentId = state[].latest_block_id
           parentRequests = node.getParentExecutionRequests(
