@@ -3299,7 +3299,7 @@ ConsensusSpecPreset-minimal
 ```diff
 + EF - Heze - Fork - after_fork_deactivate_validators_from_gloas_to_heze [Preset: minimal]   OK
 + EF - Heze - Fork - after_fork_deactivate_validators_wo_block_from_gloas_to_heze [Preset: m OK
-  EF - Heze - Fork - fork_base_state [Preset: minimal]                                       Skip
++ EF - Heze - Fork - fork_base_state [Preset: minimal]                                       OK
 + EF - Heze - Fork - fork_many_next_epoch [Preset: minimal]                                  OK
 + EF - Heze - Fork - fork_next_epoch [Preset: minimal]                                       OK
 + EF - Heze - Fork - fork_next_epoch_with_block [Preset: minimal]                            OK
