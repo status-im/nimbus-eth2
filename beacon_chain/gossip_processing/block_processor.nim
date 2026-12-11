@@ -671,6 +671,9 @@ proc verifyEnvelope(
 ): bool =
   ## Simplified version of the execution_payload gossip topic.
   ## ref: https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-execution_payload
+  ##
+  ## This probably needs refactoring once
+  ## https://github.com/ethereum/consensus-specs/pull/5819 is merged
 
   const consensusFork = typeof(state).kind
 
