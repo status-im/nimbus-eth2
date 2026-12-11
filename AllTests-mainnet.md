@@ -467,6 +467,14 @@ AllTests-mainnet
 + Pruning removes old bids                                                                   OK
 + Track seen bids                                                                            OK
 ```
+## Execution requests
+```diff
++ Heze execution requests are encoded for the engine API                                     OK
++ Heze execution requests roundtrip through the engine API                                   OK
++ Heze requests hash commits to PQ registration requests                                     OK
++ Malformed Heze execution requests are rejected                                             OK
++ PQ registration requests are rejected before Heze                                          OK
+```
 ## Fast confirmation [Preset: mainnet]
 ```diff
 + Assign shufflings [Preset: mainnet]                                                        OK

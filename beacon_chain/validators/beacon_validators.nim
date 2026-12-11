@@ -432,7 +432,8 @@ proc proposeBlockAux(
       when fork >= ConsensusFork.Gloas:
         # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/validator.md#executionpayload
         # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/validator.md#parent-execution-requests
-        if shouldExtendPayload:
+        if shouldExtendPayload and not state[].forky(fork).data
+            .latest_execution_payload_bid.block_hash.isZero():
           let
             parentId = state[].latest_block_id
             # When proposal should extend the head payload, the envelope must
