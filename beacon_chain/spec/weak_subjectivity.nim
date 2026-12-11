@@ -14,6 +14,8 @@ import
 const SAFETY_DECAY* = 10'u64
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/weak-subjectivity.md#compute_weak_subjectivity_period
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/electra/weak-subjectivity.md#modified-compute_weak_subjectivity_period
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/weak-subjectivity.md#modified-compute_weak_subjectivity_period
 func compute_weak_subjectivity_period(
     cfg: RuntimeConfig, state: ForkyBeaconState): uint64 =
   ## Returns the weak subjectivity period for the current ``state``.
@@ -27,27 +29,40 @@ func compute_weak_subjectivity_period(
   var
     cache: StateCache
     ws_period = cfg.MIN_VALIDATOR_WITHDRAWABILITY_DELAY
-  let
-    N = get_active_validator_indices_len(state, get_current_epoch(state))
-    t = (get_total_active_balance(state, cache) div N).toEther()
-  const T = MAX_EFFECTIVE_BALANCE.Gwei.toEther()
-  let delta = cfg.get_validator_churn_limit(state, cache)
-  const
-    Delta = MAX_DEPOSITS * SLOTS_PER_EPOCH
-    D = SAFETY_DECAY
 
-  if T * (200 + 3 * D) < t * (200 + 12 * D):
+  when typeof(state).kind >= ConsensusFork.Electra:
     let
-      epochs_for_validator_set_churn =
-        N * (t * (200 + 12 * D) - T * (200 + 3 * D)) div
-          (600 * delta * (2 * t + T))
-      epochs_for_balance_top_ups =
-        N * (200 + 3 * D) div (600 * Delta)
-    ws_period += max(epochs_for_validator_set_churn, epochs_for_balance_top_ups)
+      total_active_balance = get_total_active_balance(state, cache).distinctBase
+      churn =
+        when typeof(state).kind >= ConsensusFork.Gloas:
+          2 * get_exit_churn_limit(cfg, state, cache).distinctBase div 3 +
+            get_activation_churn_limit(cfg, state, cache).distinctBase div 3 +
+            get_consolidation_churn_limit(cfg, state, cache).distinctBase
+        else:
+          get_balance_churn_limit(cfg, state, cache).distinctBase
+    ws_period + SAFETY_DECAY * total_active_balance div (2 * churn * 100)
   else:
-    ws_period += 3 * N * D * t div (200 * Delta * (T - t))
+    let
+      N = get_active_validator_indices_len(state, get_current_epoch(state))
+      t = (get_total_active_balance(state, cache) div N).toEther()
+    const T = MAX_EFFECTIVE_BALANCE.Gwei.toEther()
+    let delta = cfg.get_validator_churn_limit(state, cache)
+    const
+      Delta = MAX_DEPOSITS * SLOTS_PER_EPOCH
+      D = SAFETY_DECAY
 
-  ws_period
+    if T * (200 + 3 * D) < t * (200 + 12 * D):
+      let
+        epochs_for_validator_set_churn =
+          N * (t * (200 + 12 * D) - T * (200 + 3 * D)) div
+            (600 * delta * (2 * t + T))
+        epochs_for_balance_top_ups =
+          N * (200 + 3 * D) div (600 * Delta)
+      ws_period += max(epochs_for_validator_set_churn, epochs_for_balance_top_ups)
+    else:
+      ws_period += 3 * N * D * t div (200 * Delta * (T - t))
+
+    ws_period
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.9/specs/phase0/weak-subjectivity.md#is_within_weak_subjectivity_period
 func is_within_weak_subjectivity_period*(cfg: RuntimeConfig, current_slot: Slot,
