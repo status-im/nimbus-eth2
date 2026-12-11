@@ -316,8 +316,10 @@ proc getForkedBlock*(db: BeaconChainDB, root: Eth2Digest):
   # When we only have a digest, we don't know which fork it's from so we try
   # them one by one - this should be used sparingly
   static: doAssert high(ConsensusFork) == ConsensusFork.Heze
-  debugHezeComment "use Heze getBlock"
-  if   (let blck = db.getBlock(root, gloas.TrustedSignedBeaconBlock);
+  if   (let blck = db.getBlock(root, heze.TrustedSignedBeaconBlock);
+      blck.isSome()):
+    ok(ForkedTrustedSignedBeaconBlock.init(blck.get()))
+  elif (let blck = db.getBlock(root, gloas.TrustedSignedBeaconBlock);
       blck.isSome()):
     ok(ForkedTrustedSignedBeaconBlock.init(blck.get()))
   elif (let blck = db.getBlock(root, fulu.TrustedSignedBeaconBlock);

@@ -69,9 +69,6 @@ func forkForPathComponent*(forkPath: string): Opt[ConsensusFork] =
       return ok fork
   err()
 
-template hasStaleFixtures*(consensusFork: ConsensusFork): bool =
-  consensusFork == ConsensusFork.Heze
-
 # #######################
 # Mock RuntimeConfig
 
@@ -128,6 +125,11 @@ proc relativeTestPathComponent*(path: string, suitePath = SszTestsDir): string =
   except Exception as exc:
     raiseAssert "relativePath failed unexpectedly: " & $exc.msg
 
+proc isValidEncoding*(dir: string): bool =
+  ## `ssz_limit` `over_limit` cases, which MUST fail to decode, are the only
+  ## `ssz_static` cases without a `roots.yaml`
+  fileExists(dir/"roots.yaml")
+
 proc parseTest*(path: string, Format: typedesc[Json], T: typedesc): T =
   try:
     # debugEcho "          [Debug] Loading file: \"", path, '\"'
@@ -161,7 +163,7 @@ proc sszDecodeEntireInput*(
     Decoded: type
 ): Decoded {.raises: [IOError, SerializationError, UnconsumedInput].} =
   when Decoded is ref:
-    result = Decoded()
+    new result
     sszDecodeEntireInput(input, result[])
   else:
     sszDecodeEntireInput(input, result)
