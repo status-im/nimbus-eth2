@@ -139,7 +139,7 @@ The following options are available:
      --payload-builder-url     Payload builder URL.
                                Repeat --payload-builder-url=<url> to add multiple builder URLs.
      --builder-min-bid         Minimum builder bid value in Gwei [=0].
-     --builder-max-execution-payment  Maximum execution payment value in Gwei [=18446744073709551615].
+     --builder-max-execution-payment  Maximum execution payment value in Gwei [=0].
      --builder-boost-factor    Percentage multiplier to apply to the builder's payload value when choosing
                                between a builder payload bid and payload from the paired execution node.
                                [=100].
