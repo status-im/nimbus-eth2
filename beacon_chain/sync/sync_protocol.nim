@@ -87,9 +87,35 @@ proc readChunkPayload*(
       return neterr InvalidContextBytes
 
   withConsensusFork(contextFork):
-    when consensusFork >= ConsensusFork.Gloas:
+    when consensusFork == ConsensusFork.Gloas:
       let res = await readChunkPayload(
         conn, peer, gloas.SignedExecutionPayloadEnvelope)
+      if res.isOk:
+        let contextSlot = res.get.message.slot
+        ? peer.checkContextSlot(consensusFork, contextSlot)
+        return ok newClone(res.get)
+      else:
+        return err(res.error)
+    else:
+      return neterr InvalidContextBytes
+
+proc readChunkPayload*(
+    conn: Connection, peer: Peer,
+    MsgType: type (ref heze.SignedExecutionPayloadEnvelope)):
+    Future[NetRes[MsgType]] {.async: (raises: [CancelledError]).} =
+  var contextBytes: ForkDigest
+  try:
+    await conn.readExactly(addr contextBytes, sizeof contextBytes)
+  except CatchableError:
+    return neterr UnexpectedEOF
+  let contextFork =
+    peer.network.forkDigests[].consensusForkForDigest(contextBytes).valueOr:
+      return neterr InvalidContextBytes
+
+  withConsensusFork(contextFork):
+    when consensusFork >= ConsensusFork.Heze:
+      let res = await readChunkPayload(
+        conn, peer, heze.SignedExecutionPayloadEnvelope)
       if res.isOk:
         let contextSlot = res.get.message.slot
         ? peer.checkContextSlot(consensusFork, contextSlot)
@@ -709,6 +735,33 @@ proc dataColumnSidecarsByRangeGloas*(
     SSZ.encode((startSlot, reqCount, reqColumns)),
     List[ref gloas.DataColumnSidecar, Limit MAX_REQUEST_DATA_COLUMN_SIDECARS],
     Limit maxResponseItems, RESP_TIMEOUT_DUR)
+
+# Heze client stubs for `execution_payload_envelopes_by_range/1` and
+# `execution_payload_envelopes_by_root/1`.
+const
+  executionPayloadEnvelopesByRangeProtocolId =
+    "/eth2/beacon_chain/req/execution_payload_envelopes_by_range/1/ssz_snappy"
+  executionPayloadEnvelopesByRootProtocolId =
+    "/eth2/beacon_chain/req/execution_payload_envelopes_by_root/1/ssz_snappy"
+
+proc executionPayloadEnvelopesByRangeHeze*(
+    peer: Peer, startSlot: Slot, reqCount: uint64):
+    Future[NetRes[List[ref heze.SignedExecutionPayloadEnvelope, Limit MAX_REQUEST_BLOCKS_DENEB]]]
+    {.async: (raises: [CancelledError], raw: true).} =
+  makeEth2Request(
+    peer, executionPayloadEnvelopesByRangeProtocolId,
+    SSZ.encode((startSlot, reqCount)),
+    List[ref heze.SignedExecutionPayloadEnvelope, Limit MAX_REQUEST_BLOCKS_DENEB],
+    RESP_TIMEOUT_DUR)
+
+proc executionPayloadEnvelopesByRootHeze*(
+    peer: Peer, blockRoots: BlockRootsList):
+    Future[NetRes[List[ref heze.SignedExecutionPayloadEnvelope, Limit MAX_REQUEST_PAYLOADS]]]
+    {.async: (raises: [CancelledError], raw: true).} =
+  makeEth2Request(
+    peer, executionPayloadEnvelopesByRootProtocolId, SSZ.encode(blockRoots),
+    List[ref heze.SignedExecutionPayloadEnvelope, Limit MAX_REQUEST_PAYLOADS],
+    RESP_TIMEOUT_DUR)
 
 func init*(T: type BeaconSync.NetworkState, dag: ChainDAGRef): T =
   T(
