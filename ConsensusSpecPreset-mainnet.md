@@ -6954,6 +6954,25 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - heze - Finality - finality_rule_3 [Preset: mainnet]                         OK
 + [Valid]   EF - heze - Finality - finality_rule_4 [Preset: mainnet]                         OK
 ```
+## EF - heze - Random  [Preset: mainnet]
+```diff
++ [Valid]   EF - heze - Random - randomized_0 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_1 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_10 [Preset: mainnet]                             OK
++ [Valid]   EF - heze - Random - randomized_11 [Preset: mainnet]                             OK
++ [Valid]   EF - heze - Random - randomized_12 [Preset: mainnet]                             OK
++ [Valid]   EF - heze - Random - randomized_13 [Preset: mainnet]                             OK
++ [Valid]   EF - heze - Random - randomized_14 [Preset: mainnet]                             OK
++ [Valid]   EF - heze - Random - randomized_15 [Preset: mainnet]                             OK
++ [Valid]   EF - heze - Random - randomized_2 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_3 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_4 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_5 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_6 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_7 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_8 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_9 [Preset: mainnet]                              OK
+```
 ## EF - heze - Rewards  [Preset: mainnet]
 ```diff
 + EF - heze - Rewards - all_balances_too_low_for_reward [Preset: mainnet]                    OK

@@ -7463,6 +7463,25 @@ ConsensusSpecPreset-minimal
 + [Valid]   EF - heze - Finality - finality_rule_3 [Preset: minimal]                         OK
 + [Valid]   EF - heze - Finality - finality_rule_4 [Preset: minimal]                         OK
 ```
+## EF - heze - Random  [Preset: minimal]
+```diff
++ [Valid]   EF - heze - Random - randomized_0 [Preset: minimal]                              OK
++ [Valid]   EF - heze - Random - randomized_1 [Preset: minimal]                              OK
++ [Valid]   EF - heze - Random - randomized_10 [Preset: minimal]                             OK
++ [Valid]   EF - heze - Random - randomized_11 [Preset: minimal]                             OK
++ [Valid]   EF - heze - Random - randomized_12 [Preset: minimal]                             OK
++ [Valid]   EF - heze - Random - randomized_13 [Preset: minimal]                             OK
++ [Valid]   EF - heze - Random - randomized_14 [Preset: minimal]                             OK
++ [Valid]   EF - heze - Random - randomized_15 [Preset: minimal]                             OK
++ [Valid]   EF - heze - Random - randomized_2 [Preset: minimal]                              OK
++ [Valid]   EF - heze - Random - randomized_3 [Preset: minimal]                              OK
++ [Valid]   EF - heze - Random - randomized_4 [Preset: minimal]                              OK
++ [Valid]   EF - heze - Random - randomized_5 [Preset: minimal]                              OK
++ [Valid]   EF - heze - Random - randomized_6 [Preset: minimal]                              OK
++ [Valid]   EF - heze - Random - randomized_7 [Preset: minimal]                              OK
++ [Valid]   EF - heze - Random - randomized_8 [Preset: minimal]                              OK
++ [Valid]   EF - heze - Random - randomized_9 [Preset: minimal]                              OK
+```
 ## EF - heze - Rewards  [Preset: minimal]
 ```diff
 + EF - heze - Rewards - all_balances_too_low_for_reward [Preset: minimal]                    OK
