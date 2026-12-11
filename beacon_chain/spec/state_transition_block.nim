@@ -1168,7 +1168,7 @@ func process_builder_exit_request*(
 
   initiate_builder_exit(cfg, state, builder_index)
 
-# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#new-process_validator_pq_registration_request
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#new-process_validator_pq_registration_request
 func process_validator_pq_registration_request*(
     state: var heze.BeaconState,
     bucketSortedValidators: BucketSortedValidators,
@@ -1184,9 +1184,8 @@ func process_validator_pq_registration_request*(
   if validator.exit_epoch != FAR_FUTURE_EPOCH:
     return
 
-  # Verify the validator has compounding withdrawal credentials
-  if not has_compounding_withdrawal_credential(
-      typeof(state).kind, validator):
+  # Verify the validator has execution withdrawal credentials
+  if not has_execution_withdrawal_credential(typeof(state).kind, validator):
     return
 
   # Verify the request comes from the validator's withdrawal address
@@ -1194,10 +1193,12 @@ func process_validator_pq_registration_request*(
       request.source_address.data:
     return
 
-  # Verify the first 32 bytes of the PQ data are not already registered
+  # Verify the first 36 bytes of the PQ data are not already registered
   for registration in state.validator_pq_registrations:
-    if registration.pq_data.data.toOpenArray(0, 31) ==
-        request.pq_data.data.toOpenArray(0, 31):
+    if registration.validator_index == validator_index.uint64:
+      continue
+    if registration.pq_data.data.toOpenArray(0, 35) ==
+        request.pq_data.data.toOpenArray(0, 35):
       return
 
   # Overwrite an existing registration for this validator
@@ -1210,7 +1211,7 @@ func process_validator_pq_registration_request*(
   discard state.validator_pq_registrations.add(heze.ValidatorPQRegistration(
     validator_index: validator_index.uint64, pq_data: request.pq_data))
 
-# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#new-process_builder_pq_registration_request
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#new-process_builder_pq_registration_request
 func process_builder_pq_registration_request*(
     state: var heze.BeaconState,
     bucket_sorted_builders: BucketSortedValidators,

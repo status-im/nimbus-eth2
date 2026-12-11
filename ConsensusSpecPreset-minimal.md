@@ -28,6 +28,7 @@ ConsensusSpecPreset-minimal
 + [Invalid] EF - Altair - Operations - Attestation - invalid_attestation_signature           OK
 + [Invalid] EF - Altair - Operations - Attestation - invalid_bad_source_root                 OK
 + [Invalid] EF - Altair - Operations - Attestation - invalid_before_inclusion_delay          OK
++ [Invalid] EF - Altair - Operations - Attestation - invalid_cancelling_participants_infinit OK
 + [Invalid] EF - Altair - Operations - Attestation - invalid_correct_attestation_included_af OK
 + [Invalid] EF - Altair - Operations - Attestation - invalid_current_source_root             OK
 + [Invalid] EF - Altair - Operations - Attestation - invalid_empty_participants_seemingly_va OK
@@ -167,6 +168,7 @@ ConsensusSpecPreset-minimal
 ```diff
 + [Invalid] EF - Altair - Operations - Sync Aggregate - invalid_signature_bad_domain         OK
 + [Invalid] EF - Altair - Operations - Sync Aggregate - invalid_signature_extra_participant  OK
++ [Invalid] EF - Altair - Operations - Sync Aggregate - invalid_signature_infinite_signature OK
 + [Invalid] EF - Altair - Operations - Sync Aggregate - invalid_signature_infinite_signature OK
 + [Invalid] EF - Altair - Operations - Sync Aggregate - invalid_signature_infinite_signature OK
 + [Invalid] EF - Altair - Operations - Sync Aggregate - invalid_signature_missing_participan OK
@@ -316,6 +318,7 @@ ConsensusSpecPreset-minimal
 + [Invalid] EF - Bellatrix - Operations - Attestation - invalid_attestation_signature        OK
 + [Invalid] EF - Bellatrix - Operations - Attestation - invalid_bad_source_root              OK
 + [Invalid] EF - Bellatrix - Operations - Attestation - invalid_before_inclusion_delay       OK
++ [Invalid] EF - Bellatrix - Operations - Attestation - invalid_cancelling_participants_infi OK
 + [Invalid] EF - Bellatrix - Operations - Attestation - invalid_correct_attestation_included OK
 + [Invalid] EF - Bellatrix - Operations - Attestation - invalid_current_source_root          OK
 + [Invalid] EF - Bellatrix - Operations - Attestation - invalid_empty_participants_seemingly OK
@@ -487,6 +490,7 @@ ConsensusSpecPreset-minimal
 + [Invalid] EF - Bellatrix - Operations - Sync Aggregate - invalid_signature_extra_participa OK
 + [Invalid] EF - Bellatrix - Operations - Sync Aggregate - invalid_signature_infinite_signat OK
 + [Invalid] EF - Bellatrix - Operations - Sync Aggregate - invalid_signature_infinite_signat OK
++ [Invalid] EF - Bellatrix - Operations - Sync Aggregate - invalid_signature_infinite_signat OK
 + [Invalid] EF - Bellatrix - Operations - Sync Aggregate - invalid_signature_missing_partici OK
 + [Invalid] EF - Bellatrix - Operations - Sync Aggregate - invalid_signature_no_participants OK
 + [Invalid] EF - Bellatrix - Operations - Sync Aggregate - invalid_signature_past_block      OK
@@ -637,6 +641,7 @@ ConsensusSpecPreset-minimal
 + [Invalid] EF - Capella - Operations - Attestation - invalid_attestation_signature          OK
 + [Invalid] EF - Capella - Operations - Attestation - invalid_bad_source_root                OK
 + [Invalid] EF - Capella - Operations - Attestation - invalid_before_inclusion_delay         OK
++ [Invalid] EF - Capella - Operations - Attestation - invalid_cancelling_participants_infini OK
 + [Invalid] EF - Capella - Operations - Attestation - invalid_correct_attestation_included_a OK
 + [Invalid] EF - Capella - Operations - Attestation - invalid_current_source_root            OK
 + [Invalid] EF - Capella - Operations - Attestation - invalid_empty_participants_seemingly_v OK
@@ -824,6 +829,7 @@ ConsensusSpecPreset-minimal
 ```diff
 + [Invalid] EF - Capella - Operations - Sync Aggregate - invalid_signature_bad_domain        OK
 + [Invalid] EF - Capella - Operations - Sync Aggregate - invalid_signature_extra_participant OK
++ [Invalid] EF - Capella - Operations - Sync Aggregate - invalid_signature_infinite_signatur OK
 + [Invalid] EF - Capella - Operations - Sync Aggregate - invalid_signature_infinite_signatur OK
 + [Invalid] EF - Capella - Operations - Sync Aggregate - invalid_signature_infinite_signatur OK
 + [Invalid] EF - Capella - Operations - Sync Aggregate - invalid_signature_missing_participa OK
@@ -1043,6 +1049,7 @@ ConsensusSpecPreset-minimal
 + [Invalid] EF - Deneb - Operations - Attestation - invalid_attestation_signature            OK
 + [Invalid] EF - Deneb - Operations - Attestation - invalid_bad_source_root                  OK
 + [Invalid] EF - Deneb - Operations - Attestation - invalid_before_inclusion_delay           OK
++ [Invalid] EF - Deneb - Operations - Attestation - invalid_cancelling_participants_infinite OK
 + [Invalid] EF - Deneb - Operations - Attestation - invalid_correct_attestation_included_aft OK
 + [Invalid] EF - Deneb - Operations - Attestation - invalid_current_source_root              OK
 + [Invalid] EF - Deneb - Operations - Attestation - invalid_empty_participants_seemingly_val OK
@@ -1243,6 +1250,7 @@ ConsensusSpecPreset-minimal
 ```diff
 + [Invalid] EF - Deneb - Operations - Sync Aggregate - invalid_signature_bad_domain          OK
 + [Invalid] EF - Deneb - Operations - Sync Aggregate - invalid_signature_extra_participant   OK
++ [Invalid] EF - Deneb - Operations - Sync Aggregate - invalid_signature_infinite_signature_ OK
 + [Invalid] EF - Deneb - Operations - Sync Aggregate - invalid_signature_infinite_signature_ OK
 + [Invalid] EF - Deneb - Operations - Sync Aggregate - invalid_signature_infinite_signature_ OK
 + [Invalid] EF - Deneb - Operations - Sync Aggregate - invalid_signature_missing_participant OK
@@ -1476,6 +1484,7 @@ ConsensusSpecPreset-minimal
 + [Invalid] EF - Electra - Operations - Attestation - invalid_attestation_signature          OK
 + [Invalid] EF - Electra - Operations - Attestation - invalid_bad_source_root                OK
 + [Invalid] EF - Electra - Operations - Attestation - invalid_before_inclusion_delay         OK
++ [Invalid] EF - Electra - Operations - Attestation - invalid_cancelling_participants_infini OK
 + [Invalid] EF - Electra - Operations - Attestation - invalid_committee_index                OK
 + [Invalid] EF - Electra - Operations - Attestation - invalid_correct_attestation_included_a OK
 + [Invalid] EF - Electra - Operations - Attestation - invalid_current_source_root            OK
@@ -1740,6 +1749,7 @@ ConsensusSpecPreset-minimal
 ```diff
 + [Invalid] EF - Electra - Operations - Sync Aggregate - invalid_signature_bad_domain        OK
 + [Invalid] EF - Electra - Operations - Sync Aggregate - invalid_signature_extra_participant OK
++ [Invalid] EF - Electra - Operations - Sync Aggregate - invalid_signature_infinite_signatur OK
 + [Invalid] EF - Electra - Operations - Sync Aggregate - invalid_signature_infinite_signatur OK
 + [Invalid] EF - Electra - Operations - Sync Aggregate - invalid_signature_infinite_signatur OK
 + [Invalid] EF - Electra - Operations - Sync Aggregate - invalid_signature_missing_participa OK
@@ -2052,6 +2062,7 @@ ConsensusSpecPreset-minimal
 + [Invalid] EF - Fulu - Operations - Attestation - invalid_attestation_signature             OK
 + [Invalid] EF - Fulu - Operations - Attestation - invalid_bad_source_root                   OK
 + [Invalid] EF - Fulu - Operations - Attestation - invalid_before_inclusion_delay            OK
++ [Invalid] EF - Fulu - Operations - Attestation - invalid_cancelling_participants_infinite_ OK
 + [Invalid] EF - Fulu - Operations - Attestation - invalid_committee_index                   OK
 + [Invalid] EF - Fulu - Operations - Attestation - invalid_correct_attestation_included_afte OK
 + [Invalid] EF - Fulu - Operations - Attestation - invalid_current_source_root               OK
@@ -2289,6 +2300,7 @@ ConsensusSpecPreset-minimal
 ```diff
 + [Invalid] EF - Fulu - Operations - Sync Aggregate - invalid_signature_bad_domain           OK
 + [Invalid] EF - Fulu - Operations - Sync Aggregate - invalid_signature_extra_participant    OK
++ [Invalid] EF - Fulu - Operations - Sync Aggregate - invalid_signature_infinite_signature_w OK
 + [Invalid] EF - Fulu - Operations - Sync Aggregate - invalid_signature_infinite_signature_w OK
 + [Invalid] EF - Fulu - Operations - Sync Aggregate - invalid_signature_infinite_signature_w OK
 + [Invalid] EF - Fulu - Operations - Sync Aggregate - invalid_signature_missing_participant  OK
@@ -2625,6 +2637,7 @@ ConsensusSpecPreset-minimal
 + [Invalid] EF - Gloas - Operations - Attestation - invalid_attestation_signature            OK
 + [Invalid] EF - Gloas - Operations - Attestation - invalid_bad_source_root                  OK
 + [Invalid] EF - Gloas - Operations - Attestation - invalid_before_inclusion_delay           OK
++ [Invalid] EF - Gloas - Operations - Attestation - invalid_cancelling_participants_infinite OK
 + [Invalid] EF - Gloas - Operations - Attestation - invalid_committee_index                  OK
 + [Invalid] EF - Gloas - Operations - Attestation - invalid_correct_attestation_included_aft OK
 + [Invalid] EF - Gloas - Operations - Attestation - invalid_current_source_root              OK
@@ -2707,7 +2720,6 @@ ConsensusSpecPreset-minimal
 + [Invalid] EF - Gloas - Operations - Attester Slashing - invalid_no_double_or_surround      OK
 + [Invalid] EF - Gloas - Operations - Attester Slashing - invalid_participants_already_slash OK
 + [Invalid] EF - Gloas - Operations - Attester Slashing - invalid_same_data                  OK
-+ [Invalid] EF - Gloas - Operations - Attester Slashing - invalid_too_many_attesting_indices OK
 + [Invalid] EF - Gloas - Operations - Attester Slashing - invalid_unsorted_att_1             OK
 + [Invalid] EF - Gloas - Operations - Attester Slashing - invalid_unsorted_att_2             OK
 + [Valid]   EF - Gloas - Operations - Attester Slashing - already_exited_long_ago            OK
@@ -2871,10 +2883,6 @@ ConsensusSpecPreset-minimal
 ```
 ## EF - Gloas - Operations - Parent Execution Payload  [Preset: minimal]
 ```diff
-+ [Invalid] EF - Gloas - Operations - Parent Execution Payload - invalid_too_many_builder_de OK
-+ [Invalid] EF - Gloas - Operations - Parent Execution Payload - invalid_too_many_builder_ex OK
-+ [Invalid] EF - Gloas - Operations - Parent Execution Payload - invalid_too_many_consolidat OK
-+ [Invalid] EF - Gloas - Operations - Parent Execution Payload - invalid_too_many_withdrawal OK
 + [Invalid] EF - Gloas - Operations - Parent Execution Payload - process_parent_execution_pa OK
 + [Valid]   EF - Gloas - Operations - Parent Execution Payload - deposit_requests_greater_th OK
 + [Valid]   EF - Gloas - Operations - Parent Execution Payload - max_builder_deposit_request OK
@@ -2956,6 +2964,7 @@ ConsensusSpecPreset-minimal
 ```diff
 + [Invalid] EF - Gloas - Operations - Sync Aggregate - invalid_signature_bad_domain          OK
 + [Invalid] EF - Gloas - Operations - Sync Aggregate - invalid_signature_extra_participant   OK
++ [Invalid] EF - Gloas - Operations - Sync Aggregate - invalid_signature_infinite_signature_ OK
 + [Invalid] EF - Gloas - Operations - Sync Aggregate - invalid_signature_infinite_signature_ OK
 + [Invalid] EF - Gloas - Operations - Sync Aggregate - invalid_signature_infinite_signature_ OK
 + [Invalid] EF - Gloas - Operations - Sync Aggregate - invalid_signature_missing_participant OK
@@ -3127,28 +3136,40 @@ ConsensusSpecPreset-minimal
 ## EF - Gloas - SSZ consensus objects  [Preset: minimal]
 ```diff
 +   Testing    AggregateAndProof                                                             OK
++   Testing    AggregationBits                                                               OK
 +   Testing    Attestation                                                                   OK
 +   Testing    AttestationData                                                               OK
++   Testing    Attestations                                                                  OK
 +   Testing    AttesterSlashing                                                              OK
++   Testing    AttesterSlashings                                                             OK
++   Testing    AttestingIndices                                                              OK
 +   Testing    BLSToExecutionChange                                                          OK
++   Testing    BLSToExecutionChanges                                                         OK
 +   Testing    BeaconBlock                                                                   OK
 +   Testing    BeaconBlockBody                                                               OK
 +   Testing    BeaconBlockHeader                                                             OK
 +   Testing    BeaconState                                                                   OK
++   Testing    BlobKZGCommitments                                                            OK
 +   Testing    Builder                                                                       OK
 +   Testing    BuilderDepositRequest                                                         OK
++   Testing    BuilderDepositRequests                                                        OK
 +   Testing    BuilderExitRequest                                                            OK
++   Testing    BuilderExitRequests                                                           OK
 +   Testing    BuilderPendingPayment                                                         OK
 +   Testing    BuilderPendingWithdrawal                                                      OK
++   Testing    CellsBitList                                                                  OK
 +   Testing    Checkpoint                                                                    OK
 +   Testing    ConsolidationRequest                                                          OK
++   Testing    ConsolidationRequests                                                         OK
 +   Testing    ContributionAndProof                                                          OK
++   Testing    DataColumn                                                                    OK
 +   Testing    DataColumnSidecar                                                             OK
 +   Testing    DataColumnsByRootIdentifier                                                   OK
 +   Testing    Deposit                                                                       OK
 +   Testing    DepositData                                                                   OK
 +   Testing    DepositMessage                                                                OK
 +   Testing    DepositRequest                                                                OK
++   Testing    Deposits                                                                      OK
 +   Testing    Eth1Block                                                                     OK
 +   Testing    Eth1Data                                                                      OK
 +   Testing    ExecutionPayload                                                              OK
@@ -3160,6 +3181,7 @@ ConsensusSpecPreset-minimal
 +   Testing    HistoricalSummary                                                             OK
 +   Testing    IndexedAttestation                                                            OK
 +   Testing    IndexedPayloadAttestation                                                     OK
++   Testing    KZGProofs                                                                     OK
 +   Testing    LightClientBootstrap                                                          OK
 +   Testing    LightClientFinalityUpdate                                                     OK
 +   Testing    LightClientHeader                                                             OK
@@ -3173,12 +3195,14 @@ ConsensusSpecPreset-minimal
 +   Testing    PayloadAttestation                                                            OK
 +   Testing    PayloadAttestationData                                                        OK
 +   Testing    PayloadAttestationMessage                                                     OK
++   Testing    PayloadAttestations                                                           OK
 +   Testing    PendingConsolidation                                                          OK
 +   Testing    PendingDeposit                                                                OK
 +   Testing    PendingPartialWithdrawal                                                      OK
 +   Testing    PowBlock                                                                      OK
 +   Testing    ProposerPreferences                                                           OK
 +   Testing    ProposerSlashing                                                              OK
++   Testing    ProposerSlashings                                                             OK
 +   Testing    SignedAggregateAndProof                                                       OK
 +   Testing    SignedBLSToExecutionChange                                                    OK
 +   Testing    SignedBeaconBlock                                                             OK
@@ -3195,10 +3219,14 @@ ConsensusSpecPreset-minimal
 +   Testing    SyncCommittee                                                                 OK
 +   Testing    SyncCommitteeContribution                                                     OK
 +   Testing    SyncCommitteeMessage                                                          OK
++   Testing    Transactions                                                                  OK
 +   Testing    Validator                                                                     OK
 +   Testing    VoluntaryExit                                                                 OK
++   Testing    VoluntaryExits                                                                OK
 +   Testing    Withdrawal                                                                    OK
 +   Testing    WithdrawalRequest                                                             OK
++   Testing    WithdrawalRequests                                                            OK
++   Testing    Withdrawals                                                                   OK
 ```
 ## EF - Gloas - Sanity - Slots  [Preset: minimal]
 ```diff
@@ -3267,58 +3295,652 @@ ConsensusSpecPreset-minimal
 + test_process_light_client_update_at_period_boundary                                        OK
 + test_process_light_client_update_not_timeout                                               OK
 ```
+## EF - Heze - Fork  [Preset: minimal]
+```diff
++ EF - Heze - Fork - after_fork_deactivate_validators_from_gloas_to_heze [Preset: minimal]   OK
++ EF - Heze - Fork - after_fork_deactivate_validators_wo_block_from_gloas_to_heze [Preset: m OK
+  EF - Heze - Fork - fork_base_state [Preset: minimal]                                       Skip
++ EF - Heze - Fork - fork_many_next_epoch [Preset: minimal]                                  OK
++ EF - Heze - Fork - fork_next_epoch [Preset: minimal]                                       OK
++ EF - Heze - Fork - fork_next_epoch_with_block [Preset: minimal]                            OK
++ EF - Heze - Fork - fork_random_large_validator_set [Preset: minimal]                       OK
++ EF - Heze - Fork - fork_random_low_balances [Preset: minimal]                              OK
++ EF - Heze - Fork - fork_random_misc_balances [Preset: minimal]                             OK
++ EF - Heze - Fork - fork_unset_deposit_requests_start_index [Preset: minimal]               OK
+```
+## EF - Heze - Operations - Attestation  [Preset: minimal]
+```diff
++ [Invalid] EF - Heze - Operations - Attestation - invalid_after_max_inclusion_slot          OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_attestation_data_index_not_zero   OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_attestation_data_index_too_high   OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_attestation_signature             OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_bad_source_root                   OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_before_inclusion_delay            OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_cancelling_participants_infinite_ OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_committee_index                   OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_correct_attestation_included_afte OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_current_source_root               OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_empty_participants_seemingly_vali OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_empty_participants_zeroes_sig     OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_future_target_epoch               OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_incorrect_head_and_target_include OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_incorrect_head_included_after_max OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_incorrect_target_included_after_m OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_index                             OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_mismatched_target_and_slot        OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_new_source_epoch                  OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_nonset_bits_for_one_committee     OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_nonset_committee_bits             OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_nonset_multiple_committee_bits    OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_old_source_epoch                  OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_old_target_epoch                  OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_previous_source_root              OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_same_slot_attestation_index_one   OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_same_slot_attestation_index_one_h OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_same_slot_attestation_index_one_t OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_source_root_is_target_root        OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_too_few_aggregation_bits          OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_too_many_aggregation_bits         OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_too_many_committee_bits           OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_wrong_index_for_committee_signatu OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_wrong_index_for_slot_0            OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_wrong_index_for_slot_1            OK
++ [Valid]   EF - Heze - Operations - Attestation - at_max_inclusion_slot                     OK
++ [Valid]   EF - Heze - Operations - Attestation - builder_payment_weight_accumulates        OK
++ [Valid]   EF - Heze - Operations - Attestation - builder_payment_weight_no_double_counting OK
++ [Valid]   EF - Heze - Operations - Attestation - builder_payment_weight_no_increment_for_z OK
++ [Valid]   EF - Heze - Operations - Attestation - builder_payment_weight_tracking           OK
++ [Valid]   EF - Heze - Operations - Attestation - builder_payment_weight_tracking_previous_ OK
++ [Valid]   EF - Heze - Operations - Attestation - correct_attestation_included_at_max_inclu OK
++ [Valid]   EF - Heze - Operations - Attestation - correct_attestation_included_at_min_inclu OK
++ [Valid]   EF - Heze - Operations - Attestation - correct_attestation_included_at_one_epoch OK
++ [Valid]   EF - Heze - Operations - Attestation - correct_attestation_included_at_sqrt_epoc OK
++ [Valid]   EF - Heze - Operations - Attestation - incorrect_head_and_target_included_at_epo OK
++ [Valid]   EF - Heze - Operations - Attestation - incorrect_head_and_target_included_at_sqr OK
++ [Valid]   EF - Heze - Operations - Attestation - incorrect_head_and_target_min_inclusion_d OK
++ [Valid]   EF - Heze - Operations - Attestation - incorrect_head_included_at_max_inclusion_ OK
++ [Valid]   EF - Heze - Operations - Attestation - incorrect_head_included_at_min_inclusion_ OK
++ [Valid]   EF - Heze - Operations - Attestation - incorrect_head_included_at_sqrt_epoch_del OK
++ [Valid]   EF - Heze - Operations - Attestation - incorrect_target_included_at_epoch_delay  OK
++ [Valid]   EF - Heze - Operations - Attestation - incorrect_target_included_at_min_inclusio OK
++ [Valid]   EF - Heze - Operations - Attestation - incorrect_target_included_at_sqrt_epoch_d OK
++ [Valid]   EF - Heze - Operations - Attestation - matching_payload_gets_head_flag           OK
++ [Valid]   EF - Heze - Operations - Attestation - mismatched_payload_no_head_flag           OK
++ [Valid]   EF - Heze - Operations - Attestation - multi_proposer_index_iterations           OK
++ [Valid]   EF - Heze - Operations - Attestation - multiple_committees                       OK
++ [Valid]   EF - Heze - Operations - Attestation - old_attested_block_gets_head_flag         OK
++ [Valid]   EF - Heze - Operations - Attestation - one_basic_attestation                     OK
++ [Valid]   EF - Heze - Operations - Attestation - one_committee_with_gap                    OK
++ [Valid]   EF - Heze - Operations - Attestation - previous_epoch                            OK
++ [Valid]   EF - Heze - Operations - Attestation - same_slot_attestation_ignores_payload_ava OK
++ [Valid]   EF - Heze - Operations - Attestation - valid_attestation_data_index_one_previous OK
++ [Valid]   EF - Heze - Operations - Attestation - valid_attestation_data_index_one_previous OK
++ [Valid]   EF - Heze - Operations - Attestation - valid_attestation_data_index_zero_previou OK
++ [Valid]   EF - Heze - Operations - Attestation - valid_same_slot_attestation_index_zero    OK
+```
+## EF - Heze - Operations - Attester Slashing  [Preset: minimal]
+```diff
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_all_empty_indices           OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_att1_bad_extra_index        OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_att1_bad_replaced_index     OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_att1_duplicate_index_double OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_att1_duplicate_index_normal OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_att1_empty_indices          OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_att1_high_index             OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_att2_bad_extra_index        OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_att2_bad_replaced_index     OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_att2_duplicate_index_double OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_att2_duplicate_index_normal OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_att2_empty_indices          OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_att2_high_index             OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_incorrect_sig_1             OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_incorrect_sig_1_and_2       OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_incorrect_sig_2             OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_no_double_or_surround       OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_participants_already_slashe OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_same_data                   OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_unsorted_att_1              OK
++ [Invalid] EF - Heze - Operations - Attester Slashing - invalid_unsorted_att_2              OK
++ [Valid]   EF - Heze - Operations - Attester Slashing - already_exited_long_ago             OK
++ [Valid]   EF - Heze - Operations - Attester Slashing - already_exited_recent               OK
++ [Valid]   EF - Heze - Operations - Attester Slashing - attestation_from_future             OK
++ [Valid]   EF - Heze - Operations - Attester Slashing - basic_double                        OK
++ [Valid]   EF - Heze - Operations - Attester Slashing - basic_surround                      OK
++ [Valid]   EF - Heze - Operations - Attester Slashing - low_balances                        OK
++ [Valid]   EF - Heze - Operations - Attester Slashing - misc_balances                       OK
++ [Valid]   EF - Heze - Operations - Attester Slashing - proposer_index_slashed              OK
++ [Valid]   EF - Heze - Operations - Attester Slashing - with_effective_balance_disparity    OK
+```
+## EF - Heze - Operations - BLS to execution change  [Preset: minimal]
+```diff
++ [Invalid] EF - Heze - Operations - BLS to execution change - invalid_already_0x01          OK
++ [Invalid] EF - Heze - Operations - BLS to execution change - invalid_bad_signature         OK
++ [Invalid] EF - Heze - Operations - BLS to execution change - invalid_current_fork_version  OK
++ [Invalid] EF - Heze - Operations - BLS to execution change - invalid_genesis_validators_ro OK
++ [Invalid] EF - Heze - Operations - BLS to execution change - invalid_incorrect_from_bls_pu OK
++ [Invalid] EF - Heze - Operations - BLS to execution change - invalid_previous_fork_version OK
++ [Invalid] EF - Heze - Operations - BLS to execution change - invalid_val_index_out_of_rang OK
++ [Valid]   EF - Heze - Operations - BLS to execution change - genesis_fork_version          OK
++ [Valid]   EF - Heze - Operations - BLS to execution change - success                       OK
++ [Valid]   EF - Heze - Operations - BLS to execution change - success_exited                OK
++ [Valid]   EF - Heze - Operations - BLS to execution change - success_in_activation_queue   OK
++ [Valid]   EF - Heze - Operations - BLS to execution change - success_in_exit_queue         OK
++ [Valid]   EF - Heze - Operations - BLS to execution change - success_not_activated         OK
++ [Valid]   EF - Heze - Operations - BLS to execution change - success_withdrawable          OK
+```
+## EF - Heze - Operations - Block Header  [Preset: minimal]
+```diff
++ [Invalid] EF - Heze - Operations - Block Header - invalid_multiple_blocks_single_slot      OK
++ [Invalid] EF - Heze - Operations - Block Header - invalid_parent_root                      OK
++ [Invalid] EF - Heze - Operations - Block Header - invalid_proposer_index                   OK
++ [Invalid] EF - Heze - Operations - Block Header - invalid_proposer_slashed                 OK
++ [Invalid] EF - Heze - Operations - Block Header - invalid_slot_block_header                OK
++ [Valid]   EF - Heze - Operations - Block Header - basic_block_header                       OK
+```
+## EF - Heze - Operations - Builder Deposit Request  [Preset: minimal]
+```diff
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Heze - Operations - Builder Deposit Request - process_builder_deposit_reque OK
+```
+## EF - Heze - Operations - Builder Exit Request  [Preset: minimal]
+```diff
++ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__al OK
++ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__in OK
++ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__no OK
++ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__pe OK
++ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__pe OK
++ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__re OK
++ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__su OK
++ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__sw OK
++ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__un OK
++ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__wr OK
+```
+## EF - Heze - Operations - Builder PQ Registration Request  [Preset: minimal]
+```diff
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
+```
+## EF - Heze - Operations - Consolidation Request  [Preset: minimal]
+```diff
++ [Valid]   EF - Heze - Operations - Consolidation Request - basic_consolidation_in_current_ OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - basic_consolidation_in_new_cons OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - basic_consolidation_source_has_ OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - basic_consolidation_target_has_ OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - basic_consolidation_with_compou OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - basic_consolidation_with_excess OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - basic_consolidation_with_insuff OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - basic_consolidation_with_preexi OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - basic_switch_to_compounding     OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - consolidation_balance_larger_th OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - consolidation_balance_through_t OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - consolidation_churn_limit_balan OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_exceed_pending_consol OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_exited_source         OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_exited_target         OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_inactive_source       OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_inactive_target       OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_no_source_execution_w OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_not_enough_consolidat OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_same_source_target    OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_source_address        OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_source_has_pending_wi OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_source_not_active_lon OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_source_pubkey_is_targ OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_source_with_bls_crede OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_target_with_bls_crede OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_target_with_eth1_cred OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_unknown_source_pubkey OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_unknown_target_pubkey OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - process_consolidation_request__ OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - process_consolidation_request__ OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - switch_to_compounding_exited_so OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - switch_to_compounding_inactive_ OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - switch_to_compounding_not_autho OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - switch_to_compounding_source_bl OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - switch_to_compounding_source_co OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - switch_to_compounding_unknown_s OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - switch_to_compounding_with_exce OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - switch_to_compounding_with_pend OK
+```
+## EF - Heze - Operations - Deposit Request  [Preset: minimal]
+```diff
++ [Valid]   EF - Heze - Operations - Deposit Request - process_deposit_request__builder_cred OK
++ [Valid]   EF - Heze - Operations - Deposit Request - process_deposit_request__builder_pubk OK
++ [Valid]   EF - Heze - Operations - Deposit Request - process_deposit_request__builder_pubk OK
++ [Valid]   EF - Heze - Operations - Deposit Request - process_deposit_request_eth1_credenti OK
++ [Valid]   EF - Heze - Operations - Deposit Request - process_deposit_request_extra_gwei    OK
++ [Valid]   EF - Heze - Operations - Deposit Request - process_deposit_request_greater_than_ OK
++ [Valid]   EF - Heze - Operations - Deposit Request - process_deposit_request_invalid_sig   OK
++ [Valid]   EF - Heze - Operations - Deposit Request - process_deposit_request_max_effective OK
++ [Valid]   EF - Heze - Operations - Deposit Request - process_deposit_request_min_activatio OK
++ [Valid]   EF - Heze - Operations - Deposit Request - process_deposit_request_pending_depos OK
++ [Valid]   EF - Heze - Operations - Deposit Request - process_deposit_request_top_up_invali OK
++ [Valid]   EF - Heze - Operations - Deposit Request - process_deposit_request_top_up_max_ef OK
++ [Valid]   EF - Heze - Operations - Deposit Request - process_deposit_request_top_up_min_ac OK
++ [Valid]   EF - Heze - Operations - Deposit Request - process_deposit_request_top_up_still_ OK
++ [Valid]   EF - Heze - Operations - Deposit Request - process_deposit_request_undefined_cre OK
+```
+## EF - Heze - Operations - Execution Payload Bid  [Preset: minimal]
+```diff
++ [Invalid] EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_b OK
++ [Invalid] EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_b OK
++ [Invalid] EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_i OK
++ [Invalid] EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_i OK
++ [Invalid] EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_i OK
++ [Invalid] EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_i OK
++ [Invalid] EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_i OK
++ [Invalid] EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_i OK
++ [Invalid] EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_i OK
++ [Invalid] EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_n OK
++ [Invalid] EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_s OK
++ [Invalid] EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_w OK
++ [Invalid] EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_w OK
++ [Invalid] EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_w OK
++ [Invalid] EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_w OK
++ [Valid]   EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_b OK
++ [Valid]   EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_s OK
++ [Valid]   EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_s OK
++ [Valid]   EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_v OK
++ [Valid]   EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_v OK
+```
+## EF - Heze - Operations - Parent Execution Payload  [Preset: minimal]
+```diff
++ [Invalid] EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - deposit_requests_greater_tha OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - max_builder_deposit_requests OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - max_builder_exit_requests    OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - max_consolidation_requests   OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - max_withdrawal_requests      OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
+```
+## EF - Heze - Operations - Payload Attestation  [Preset: minimal]
+```diff
++ [Invalid] EF - Heze - Operations - Payload Attestation - process_payload_attestation_cross OK
++ [Invalid] EF - Heze - Operations - Payload Attestation - process_payload_attestation_futur OK
++ [Invalid] EF - Heze - Operations - Payload Attestation - process_payload_attestation_inval OK
++ [Invalid] EF - Heze - Operations - Payload Attestation - process_payload_attestation_inval OK
++ [Invalid] EF - Heze - Operations - Payload Attestation - process_payload_attestation_no_at OK
++ [Invalid] EF - Heze - Operations - Payload Attestation - process_payload_attestation_too_o OK
++ [Valid]   EF - Heze - Operations - Payload Attestation - process_payload_attestation_parti OK
++ [Valid]   EF - Heze - Operations - Payload Attestation - process_payload_attestation_paylo OK
++ [Valid]   EF - Heze - Operations - Payload Attestation - process_payload_attestation_paylo OK
++ [Valid]   EF - Heze - Operations - Payload Attestation - process_payload_attestation_sampl OK
++ [Valid]   EF - Heze - Operations - Payload Attestation - process_payload_attestation_uses_ OK
+```
+## EF - Heze - Operations - Proposer Slashing  [Preset: minimal]
+```diff
++ [Invalid] EF - Heze - Operations - Proposer Slashing - invalid_different_proposer_indices  OK
++ [Invalid] EF - Heze - Operations - Proposer Slashing - invalid_headers_are_same_sigs_are_d OK
++ [Invalid] EF - Heze - Operations - Proposer Slashing - invalid_headers_are_same_sigs_are_s OK
++ [Invalid] EF - Heze - Operations - Proposer Slashing - invalid_incorrect_proposer_index    OK
++ [Invalid] EF - Heze - Operations - Proposer Slashing - invalid_incorrect_sig_1             OK
++ [Invalid] EF - Heze - Operations - Proposer Slashing - invalid_incorrect_sig_1_and_2       OK
++ [Invalid] EF - Heze - Operations - Proposer Slashing - invalid_incorrect_sig_1_and_2_swap  OK
++ [Invalid] EF - Heze - Operations - Proposer Slashing - invalid_incorrect_sig_2             OK
++ [Invalid] EF - Heze - Operations - Proposer Slashing - invalid_proposer_is_not_activated   OK
++ [Invalid] EF - Heze - Operations - Proposer Slashing - invalid_proposer_is_slashed         OK
++ [Invalid] EF - Heze - Operations - Proposer Slashing - invalid_proposer_is_withdrawn       OK
++ [Invalid] EF - Heze - Operations - Proposer Slashing - invalid_proposer_withdrawable_curre OK
++ [Invalid] EF - Heze - Operations - Proposer Slashing - invalid_slots_of_different_epochs   OK
++ [Invalid] EF - Heze - Operations - Proposer Slashing - invalid_slots_same_epoch_different_ OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - basic                               OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - block_header_from_future            OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - block_header_from_past              OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - builder_payment_deletion_current_ep OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - builder_payment_deletion_current_ep OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - builder_payment_deletion_current_ep OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - builder_payment_deletion_previous_e OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - builder_payment_deletion_previous_e OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - builder_payment_deletion_previous_e OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - builder_payment_deletion_too_late   OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - builder_payment_empty_current_epoch OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - builder_payment_empty_old_epoch     OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - builder_payment_empty_previous_epoc OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - builder_payment_not_deleted_foreign OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - header_slot_at_epoch_end            OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - header_slot_at_epoch_start          OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - headers_differ_multiple_roots       OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - headers_differ_only_body_root       OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - headers_differ_only_state_root      OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - proposer_activated_current_epoch    OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - proposer_index_last                 OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - proposer_index_zero                 OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - proposer_withdrawable_next_epoch    OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - self_slashing_future_slot           OK
++ [Valid]   EF - Heze - Operations - Proposer Slashing - slashed_and_proposer_index_the_same OK
+```
+## EF - Heze - Operations - Sync Aggregate  [Preset: minimal]
+```diff
++ [Invalid] EF - Heze - Operations - Sync Aggregate - invalid_signature_bad_domain           OK
++ [Invalid] EF - Heze - Operations - Sync Aggregate - invalid_signature_extra_participant    OK
++ [Invalid] EF - Heze - Operations - Sync Aggregate - invalid_signature_infinite_signature_w OK
++ [Invalid] EF - Heze - Operations - Sync Aggregate - invalid_signature_infinite_signature_w OK
++ [Invalid] EF - Heze - Operations - Sync Aggregate - invalid_signature_infinite_signature_w OK
++ [Invalid] EF - Heze - Operations - Sync Aggregate - invalid_signature_missing_participant  OK
++ [Invalid] EF - Heze - Operations - Sync Aggregate - invalid_signature_no_participants      OK
++ [Invalid] EF - Heze - Operations - Sync Aggregate - invalid_signature_past_block           OK
++ [Invalid] EF - Heze - Operations - Sync Aggregate - invalid_signature_previous_committee   OK
++ [Valid]   EF - Heze - Operations - Sync Aggregate - proposer_in_committee_with_participati OK
++ [Valid]   EF - Heze - Operations - Sync Aggregate - proposer_in_committee_without_particip OK
++ [Valid]   EF - Heze - Operations - Sync Aggregate - random_all_but_one_participating_witho OK
++ [Valid]   EF - Heze - Operations - Sync Aggregate - random_high_participation_without_dupl OK
++ [Valid]   EF - Heze - Operations - Sync Aggregate - random_low_participation_without_dupli OK
++ [Valid]   EF - Heze - Operations - Sync Aggregate - random_misc_balances_and_half_particip OK
++ [Valid]   EF - Heze - Operations - Sync Aggregate - random_only_one_participant_without_du OK
++ [Valid]   EF - Heze - Operations - Sync Aggregate - random_with_exits_without_duplicates   OK
++ [Valid]   EF - Heze - Operations - Sync Aggregate - sync_committee_rewards_empty_participa OK
++ [Valid]   EF - Heze - Operations - Sync Aggregate - sync_committee_rewards_nonduplicate_co OK
++ [Valid]   EF - Heze - Operations - Sync Aggregate - sync_committee_rewards_not_full_partic OK
++ [Valid]   EF - Heze - Operations - Sync Aggregate - sync_committee_with_nonparticipating_e OK
++ [Valid]   EF - Heze - Operations - Sync Aggregate - sync_committee_with_nonparticipating_w OK
++ [Valid]   EF - Heze - Operations - Sync Aggregate - sync_committee_with_participating_exit OK
++ [Valid]   EF - Heze - Operations - Sync Aggregate - sync_committee_with_participating_with OK
++ [Valid]   EF - Heze - Operations - Sync Aggregate - valid_signature_future_committee       OK
+```
+## EF - Heze - Operations - Validator PQ Registration Request  [Preset: minimal]
+```diff
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
+```
+## EF - Heze - Operations - Voluntary Exit  [Preset: minimal]
+```diff
++ [Invalid] EF - Heze - Operations - Voluntary Exit - invalid_incorrect_signature            OK
++ [Invalid] EF - Heze - Operations - Voluntary Exit - invalid_validator_already_exited       OK
++ [Invalid] EF - Heze - Operations - Voluntary Exit - invalid_validator_exit_in_future       OK
++ [Invalid] EF - Heze - Operations - Voluntary Exit - invalid_validator_has_pending_withdraw OK
++ [Invalid] EF - Heze - Operations - Voluntary Exit - invalid_validator_incorrect_validator_ OK
++ [Invalid] EF - Heze - Operations - Voluntary Exit - invalid_validator_not_active           OK
++ [Invalid] EF - Heze - Operations - Voluntary Exit - invalid_validator_not_active_long_enou OK
++ [Invalid] EF - Heze - Operations - Voluntary Exit - invalid_voluntary_exit_with_current_fo OK
++ [Invalid] EF - Heze - Operations - Voluntary Exit - invalid_voluntary_exit_with_current_fo OK
++ [Invalid] EF - Heze - Operations - Voluntary Exit - invalid_voluntary_exit_with_genesis_fo OK
++ [Invalid] EF - Heze - Operations - Voluntary Exit - invalid_voluntary_exit_with_genesis_fo OK
++ [Invalid] EF - Heze - Operations - Voluntary Exit - voluntary_exit__invalid__builder_index OK
++ [Invalid] EF - Heze - Operations - Voluntary Exit - voluntary_exit_with_previous_fork_vers OK
++ [Invalid] EF - Heze - Operations - Voluntary Exit - voluntary_exit_with_previous_fork_vers OK
++ [Valid]   EF - Heze - Operations - Voluntary Exit - basic                                  OK
++ [Valid]   EF - Heze - Operations - Voluntary Exit - default_exit_epoch_subsequent_exit     OK
++ [Valid]   EF - Heze - Operations - Voluntary Exit - min_balance_exit                       OK
++ [Valid]   EF - Heze - Operations - Voluntary Exit - min_balance_exits_above_churn          OK
++ [Valid]   EF - Heze - Operations - Voluntary Exit - min_balance_exits_up_to_churn          OK
++ [Valid]   EF - Heze - Operations - Voluntary Exit - success_exit_queue__min_churn          OK
++ [Valid]   EF - Heze - Operations - Voluntary Exit - success_exit_queue__scaled_churn       OK
++ [Valid]   EF - Heze - Operations - Voluntary Exit - voluntary_exit_with_pending_deposit    OK
++ [Valid]   EF - Heze - Operations - Voluntary Exit Churn - exit_churn__equal_to_activation_ OK
++ [Valid]   EF - Heze - Operations - Voluntary Exit Churn - exit_churn__greater_than_activat OK
++ [Valid]   EF - Heze - Operations - Voluntary Exit Churn - exit_churn__less_than_activation OK
+```
+## EF - Heze - Operations - Withdrawal Request  [Preset: minimal]
+```diff
++ [Valid]   EF - Heze - Operations - Withdrawal Request - activation_epoch_less_than_shard_c OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - basic_partial_withdrawal_request   OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - basic_partial_withdrawal_request_h OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - basic_partial_withdrawal_request_l OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - basic_withdrawal_request           OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - basic_withdrawal_request_with_comp OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - basic_withdrawal_request_with_firs OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - basic_withdrawal_request_with_full OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - full_exit_request_has_partial_with OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - incorrect_inactive_validator       OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - incorrect_source_address           OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - incorrect_withdrawal_credential_pr OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - insufficient_balance               OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - insufficient_effective_balance     OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - no_compounding_credentials         OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - no_excess_balance                  OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - on_withdrawal_request_initiated_ex OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - partial_withdrawal_activation_epoc OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - partial_withdrawal_incorrect_sourc OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - partial_withdrawal_incorrect_withd OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - partial_withdrawal_on_exit_initiat OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - partial_withdrawal_queue_full      OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - partial_withdrawal_request_with_hi OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - partial_withdrawal_request_with_hi OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - partial_withdrawal_request_with_lo OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - partial_withdrawal_request_with_pe OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - partial_withdrawal_request_with_pe OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - pending_withdrawals_consume_all_ex OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - unknown_pubkey                     OK
+```
+## EF - Heze - Operations - Withdrawals  [Preset: minimal]
+```diff
++ [Valid]   EF - Heze - Operations - Withdrawals - all_builder_withdrawals_zero_balance      OK
++ [Valid]   EF - Heze - Operations - Withdrawals - builder_and_pending_leave_room_for_sweep  OK
++ [Valid]   EF - Heze - Operations - Withdrawals - builder_max_minus_one_plus_one_regular    OK
++ [Valid]   EF - Heze - Operations - Withdrawals - builder_payments_exceed_limit_blocks_othe OK
++ [Valid]   EF - Heze - Operations - Withdrawals - builder_sweep_after_pending_withdrawal    OK
++ [Valid]   EF - Heze - Operations - Withdrawals - builder_sweep_index_wrap_around           OK
++ [Valid]   EF - Heze - Operations - Withdrawals - builder_sweep_not_withdrawable_skipped    OK
++ [Valid]   EF - Heze - Operations - Withdrawals - builder_sweep_withdrawals_limit           OK
++ [Valid]   EF - Heze - Operations - Withdrawals - builder_sweep_zero_balance_skipped        OK
++ [Valid]   EF - Heze - Operations - Withdrawals - builder_uses_fee_recipient_address        OK
++ [Valid]   EF - Heze - Operations - Withdrawals - builder_withdrawal_insufficient_balance   OK
++ [Valid]   EF - Heze - Operations - Withdrawals - builder_withdrawal_insufficient_balance_r OK
++ [Valid]   EF - Heze - Operations - Withdrawals - builder_withdrawals_processed_order       OK
++ [Valid]   EF - Heze - Operations - Withdrawals - builder_zero_withdrawal_amount            OK
++ [Valid]   EF - Heze - Operations - Withdrawals - compounding_validator_partial_withdrawal  OK
++ [Valid]   EF - Heze - Operations - Withdrawals - duplicate_builder_index_in_pending_withdr OK
++ [Valid]   EF - Heze - Operations - Withdrawals - early_return_empty_parent_block           OK
++ [Valid]   EF - Heze - Operations - Withdrawals - empty_parent_preserves_populated_expected OK
++ [Valid]   EF - Heze - Operations - Withdrawals - full_builder_payload_reserves_sweep_slot  OK
++ [Valid]   EF - Heze - Operations - Withdrawals - full_pending_withdrawals_but_first_skippe OK
++ [Valid]   EF - Heze - Operations - Withdrawals - full_pending_withdrawals_but_first_skippe OK
++ [Valid]   EF - Heze - Operations - Withdrawals - full_pending_withdrawals_but_first_skippe OK
++ [Valid]   EF - Heze - Operations - Withdrawals - maximum_withdrawals_per_payload_limit     OK
++ [Valid]   EF - Heze - Operations - Withdrawals - multiple_builder_sweep_withdrawals        OK
++ [Valid]   EF - Heze - Operations - Withdrawals - multiple_builder_withdrawals              OK
++ [Valid]   EF - Heze - Operations - Withdrawals - no_builders_max_pending_with_sweep_spillo OK
++ [Valid]   EF - Heze - Operations - Withdrawals - no_builders_no_pending_max_sweep_withdraw OK
++ [Valid]   EF - Heze - Operations - Withdrawals - partially_withdrawable_validator_compound OK
++ [Valid]   EF - Heze - Operations - Withdrawals - partially_withdrawable_validator_compound OK
++ [Valid]   EF - Heze - Operations - Withdrawals - partially_withdrawable_validator_compound OK
++ [Valid]   EF - Heze - Operations - Withdrawals - partially_withdrawable_validator_compound OK
++ [Valid]   EF - Heze - Operations - Withdrawals - partially_withdrawable_validator_compound OK
++ [Valid]   EF - Heze - Operations - Withdrawals - partially_withdrawable_validator_compound OK
++ [Valid]   EF - Heze - Operations - Withdrawals - partially_withdrawable_validator_legacy_e OK
++ [Valid]   EF - Heze - Operations - Withdrawals - partially_withdrawable_validator_legacy_m OK
++ [Valid]   EF - Heze - Operations - Withdrawals - partially_withdrawable_validator_legacy_m OK
++ [Valid]   EF - Heze - Operations - Withdrawals - pending_withdrawals_at_max                OK
++ [Valid]   EF - Heze - Operations - Withdrawals - pending_withdrawals_at_max_mixed_with_swe OK
++ [Valid]   EF - Heze - Operations - Withdrawals - pending_withdrawals_exiting_validator     OK
++ [Valid]   EF - Heze - Operations - Withdrawals - pending_withdrawals_low_effective_balance OK
++ [Valid]   EF - Heze - Operations - Withdrawals - pending_withdrawals_mixed_with_sweep_and_ OK
++ [Valid]   EF - Heze - Operations - Withdrawals - pending_withdrawals_next_epoch            OK
++ [Valid]   EF - Heze - Operations - Withdrawals - pending_withdrawals_no_excess_balance     OK
++ [Valid]   EF - Heze - Operations - Withdrawals - pending_withdrawals_one_skipped_one_effec OK
++ [Valid]   EF - Heze - Operations - Withdrawals - pending_withdrawals_processing            OK
++ [Valid]   EF - Heze - Operations - Withdrawals - pending_withdrawals_processing_exceeds_li OK
++ [Valid]   EF - Heze - Operations - Withdrawals - pending_withdrawals_two_partial_withdrawa OK
++ [Valid]   EF - Heze - Operations - Withdrawals - pending_withdrawals_two_partial_withdrawa OK
++ [Valid]   EF - Heze - Operations - Withdrawals - pending_withdrawals_with_effective_sweep_ OK
++ [Valid]   EF - Heze - Operations - Withdrawals - pending_withdrawals_with_ineffective_swee OK
++ [Valid]   EF - Heze - Operations - Withdrawals - pending_withdrawals_with_ineffective_swee OK
++ [Valid]   EF - Heze - Operations - Withdrawals - pending_withdrawals_with_sweep_different_ OK
++ [Valid]   EF - Heze - Operations - Withdrawals - random_0                                  OK
++ [Valid]   EF - Heze - Operations - Withdrawals - random_partial_withdrawals_1              OK
++ [Valid]   EF - Heze - Operations - Withdrawals - random_partial_withdrawals_2              OK
++ [Valid]   EF - Heze - Operations - Withdrawals - random_partial_withdrawals_3              OK
++ [Valid]   EF - Heze - Operations - Withdrawals - random_partial_withdrawals_4              OK
++ [Valid]   EF - Heze - Operations - Withdrawals - random_partial_withdrawals_5              OK
++ [Valid]   EF - Heze - Operations - Withdrawals - single_builder_sweep_withdrawal           OK
++ [Valid]   EF - Heze - Operations - Withdrawals - single_builder_withdrawal                 OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_excess_balance_but_no_max_effecti OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_excess_balance_but_no_max_effecti OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_max_partial_withdrawable          OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_max_plus_one_withdrawable         OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_mixed_fully_and_partial_withdrawa OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_mixed_fully_and_partial_withdrawa OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_no_excess_balance                 OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_no_excess_balance_compounding     OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_no_max_effective_balance          OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_no_max_effective_balance_compound OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_one_full_withdrawal               OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_one_partial_withdrawable_active_a OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_one_partial_withdrawable_exited   OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_one_partial_withdrawable_exited_a OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_one_partial_withdrawable_in_exit_ OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_one_partial_withdrawable_not_yet_ OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_one_partial_withdrawal            OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_two_partial_withdrawable          OK
++ [Valid]   EF - Heze - Operations - Withdrawals - success_zero_expected_withdrawals         OK
++ [Valid]   EF - Heze - Operations - Withdrawals - withdrawable_epoch_but_0_balance          OK
++ [Valid]   EF - Heze - Operations - Withdrawals - withdrawable_epoch_but_0_effective_balanc OK
++ [Valid]   EF - Heze - Operations - Withdrawals - zero_hash_genesis_skips_withdrawals       OK
+```
 ## EF - Heze - SSZ consensus objects  [Preset: minimal]
 ```diff
 +   Testing    AggregateAndProof                                                             OK
++   Testing    AggregationBits                                                               OK
 +   Testing    Attestation                                                                   OK
 +   Testing    AttestationData                                                               OK
++   Testing    Attestations                                                                  OK
 +   Testing    AttesterSlashing                                                              OK
++   Testing    AttesterSlashings                                                             OK
++   Testing    AttestingIndices                                                              OK
 +   Testing    BLSToExecutionChange                                                          OK
++   Testing    BLSToExecutionChanges                                                         OK
++   Testing    BeaconBlock                                                                   OK
++   Testing    BeaconBlockBody                                                               OK
 +   Testing    BeaconBlockHeader                                                             OK
++   Testing    BeaconState                                                                   OK
++   Testing    BlobKZGCommitments                                                            OK
 +   Testing    Builder                                                                       OK
 +   Testing    BuilderDepositRequest                                                         OK
++   Testing    BuilderDepositRequests                                                        OK
 +   Testing    BuilderExitRequest                                                            OK
++   Testing    BuilderExitRequests                                                           OK
++   Testing    BuilderPQRegistration                                                         OK
++   Testing    BuilderPQRegistrationRequest                                                  OK
++   Testing    BuilderPQRegistrationRequests                                                 OK
 +   Testing    BuilderPendingPayment                                                         OK
 +   Testing    BuilderPendingWithdrawal                                                      OK
++   Testing    CellsBitList                                                                  OK
 +   Testing    Checkpoint                                                                    OK
 +   Testing    ConsolidationRequest                                                          OK
++   Testing    ConsolidationRequests                                                         OK
 +   Testing    ContributionAndProof                                                          OK
++   Testing    DataColumn                                                                    OK
 +   Testing    DataColumnSidecar                                                             OK
 +   Testing    DataColumnsByRootIdentifier                                                   OK
 +   Testing    Deposit                                                                       OK
 +   Testing    DepositData                                                                   OK
 +   Testing    DepositMessage                                                                OK
 +   Testing    DepositRequest                                                                OK
++   Testing    Deposits                                                                      OK
 +   Testing    Eth1Block                                                                     OK
 +   Testing    Eth1Data                                                                      OK
 +   Testing    ExecutionPayload                                                              OK
++   Testing    ExecutionPayloadBid                                                           OK
++   Testing    ExecutionPayloadEnvelope                                                      OK
++   Testing    ExecutionRequests                                                             OK
 +   Testing    Fork                                                                          OK
 +   Testing    ForkData                                                                      OK
 +   Testing    HistoricalSummary                                                             OK
 +   Testing    IndexedAttestation                                                            OK
 +   Testing    IndexedPayloadAttestation                                                     OK
++   Testing    KZGProofs                                                                     OK
 +   Testing    LightClientBootstrap                                                          OK
 +   Testing    LightClientFinalityUpdate                                                     OK
 +   Testing    LightClientHeader                                                             OK
 +   Testing    LightClientOptimisticUpdate                                                   OK
 +   Testing    LightClientUpdate                                                             OK
 +   Testing    MatrixEntry                                                                   OK
++   Testing    NewPayloadRequest                                                             OK
 +   Testing    PartialDataColumnGroupID                                                      OK
 +   Testing    PartialDataColumnPartsMetadata                                                OK
 +   Testing    PartialDataColumnSidecar                                                      OK
 +   Testing    PayloadAttestation                                                            OK
 +   Testing    PayloadAttestationData                                                        OK
 +   Testing    PayloadAttestationMessage                                                     OK
++   Testing    PayloadAttestations                                                           OK
 +   Testing    PendingConsolidation                                                          OK
 +   Testing    PendingDeposit                                                                OK
 +   Testing    PendingPartialWithdrawal                                                      OK
 +   Testing    PowBlock                                                                      OK
 +   Testing    ProposerPreferences                                                           OK
 +   Testing    ProposerSlashing                                                              OK
++   Testing    ProposerSlashings                                                             OK
 +   Testing    SignedAggregateAndProof                                                       OK
 +   Testing    SignedBLSToExecutionChange                                                    OK
++   Testing    SignedBeaconBlock                                                             OK
 +   Testing    SignedBeaconBlockHeader                                                       OK
 +   Testing    SignedContributionAndProof                                                    OK
++   Testing    SignedExecutionPayloadBid                                                     OK
++   Testing    SignedExecutionPayloadEnvelope                                                OK
 +   Testing    SignedProposerPreferences                                                     OK
 +   Testing    SignedVoluntaryExit                                                           OK
 +   Testing    SigningData                                                                   OK
@@ -3328,23 +3950,93 @@ ConsensusSpecPreset-minimal
 +   Testing    SyncCommittee                                                                 OK
 +   Testing    SyncCommitteeContribution                                                     OK
 +   Testing    SyncCommitteeMessage                                                          OK
++   Testing    Transactions                                                                  OK
 +   Testing    Validator                                                                     OK
++   Testing    ValidatorPQRegistration                                                       OK
++   Testing    ValidatorPQRegistrationRequest                                                OK
++   Testing    ValidatorPQRegistrationRequests                                               OK
 +   Testing    VoluntaryExit                                                                 OK
++   Testing    VoluntaryExits                                                                OK
 +   Testing    Withdrawal                                                                    OK
 +   Testing    WithdrawalRequest                                                             OK
++   Testing    WithdrawalRequests                                                            OK
++   Testing    Withdrawals                                                                   OK
+```
+## EF - Heze - Sanity - Slots  [Preset: minimal]
+```diff
++ EF - Heze - Slots - balance_change_affects_proposer [Preset: minimal]                      OK
++ EF - Heze - Slots - double_empty_epoch [Preset: minimal]                                   OK
++ EF - Heze - Slots - effective_decrease_balance_updates_lookahead [Preset: minimal]         OK
++ EF - Heze - Slots - empty_epoch [Preset: minimal]                                          OK
++ EF - Heze - Slots - execution_payload_availability_reset_from_set [Preset: minimal]        OK
++ EF - Heze - Slots - execution_payload_availability_reset_from_unset [Preset: minimal]      OK
++ EF - Heze - Slots - historical_accumulator [Preset: minimal]                               OK
++ EF - Heze - Slots - multiple_pending_deposits_same_pubkey [Preset: minimal]                OK
++ EF - Heze - Slots - multiple_pending_deposits_same_pubkey_above_upward_threshold [Preset:  OK
++ EF - Heze - Slots - multiple_pending_deposits_same_pubkey_below_upward_threshold [Preset:  OK
++ EF - Heze - Slots - multiple_pending_deposits_same_pubkey_compounding [Preset: minimal]    OK
++ EF - Heze - Slots - multiple_pending_deposits_same_pubkey_different_signature [Preset: min OK
++ EF - Heze - Slots - over_epoch_boundary [Preset: minimal]                                  OK
++ EF - Heze - Slots - pending_consolidation [Preset: minimal]                                OK
++ EF - Heze - Slots - pending_deposit_extra_gwei [Preset: minimal]                           OK
++ EF - Heze - Slots - slots_1 [Preset: minimal]                                              OK
++ EF - Heze - Slots - slots_2 [Preset: minimal]                                              OK
+```
+## EF - Heze - Transition  [Preset: minimal]
+```diff
++ EF - Heze - Transition - higher_churn_limit_to_lower [Preset: minimal]                     OK
++ EF - Heze - Transition - non_empty_historical_roots [Preset: minimal]                      OK
++ EF - Heze - Transition - normal_transition [Preset: minimal]                               OK
++ EF - Heze - Transition - simple_transition [Preset: minimal]                               OK
++ EF - Heze - Transition - transition_attestation_from_previous_fork_with_new_range [Preset: OK
++ EF - Heze - Transition - transition_full_last_pre_fork_payload [Preset: minimal]           OK
++ EF - Heze - Transition - transition_full_last_pre_fork_payload_with_pq_registration [Prese OK
++ EF - Heze - Transition - transition_missing_first_post_block [Preset: minimal]             OK
++ EF - Heze - Transition - transition_missing_last_pre_fork_block [Preset: minimal]          OK
++ EF - Heze - Transition - transition_only_blocks_post_fork [Preset: minimal]                OK
++ EF - Heze - Transition - transition_randomized_state [Preset: minimal]                     OK
++ EF - Heze - Transition - transition_with_activation_at_fork_epoch [Preset: minimal]        OK
++ EF - Heze - Transition - transition_with_attester_slashing_right_after_fork [Preset: minim OK
++ EF - Heze - Transition - transition_with_attester_slashing_right_before_fork [Preset: mini OK
++ EF - Heze - Transition - transition_with_btec_right_after_fork [Preset: minimal]           OK
++ EF - Heze - Transition - transition_with_btec_right_before_fork [Preset: minimal]          OK
++ EF - Heze - Transition - transition_with_consolidation_request_right_after_fork [Preset: m OK
++ EF - Heze - Transition - transition_with_deposit_request_right_after_fork [Preset: minimal OK
++ EF - Heze - Transition - transition_with_finality [Preset: minimal]                        OK
++ EF - Heze - Transition - transition_with_full_withdrawal_request_right_after_fork [Preset: OK
++ EF - Heze - Transition - transition_with_leaking_at_fork [Preset: minimal]                 OK
++ EF - Heze - Transition - transition_with_leaking_pre_fork [Preset: minimal]                OK
++ EF - Heze - Transition - transition_with_no_attestations_until_after_fork [Preset: minimal OK
++ EF - Heze - Transition - transition_with_non_empty_activation_queue [Preset: minimal]      OK
++ EF - Heze - Transition - transition_with_one_fourth_exiting_validators_exit_at_fork [Prese OK
++ EF - Heze - Transition - transition_with_one_fourth_exiting_validators_exit_post_fork [Pre OK
++ EF - Heze - Transition - transition_with_one_fourth_slashed_active_validators_pre_fork [Pr OK
++ EF - Heze - Transition - transition_with_proposer_slashing_right_after_fork [Preset: minim OK
++ EF - Heze - Transition - transition_with_proposer_slashing_right_before_fork [Preset: mini OK
++ EF - Heze - Transition - transition_with_random_half_participation [Preset: minimal]       OK
++ EF - Heze - Transition - transition_with_random_three_quarters_participation [Preset: mini OK
++ EF - Heze - Transition - transition_with_voluntary_exit_right_after_fork [Preset: minimal] OK
++ EF - Heze - Transition - transition_with_voluntary_exit_right_before_fork [Preset: minimal OK
 ```
 ## EF - Light client - Data collection [Preset: minimal]
 ```diff
 + Light client - Data collection - minimal/altair/light_client/data_collection/pyspec_tests/ OK
++ Light client - Data collection - minimal/altair/light_client/data_collection/pyspec_tests/ OK
 + Light client - Data collection - minimal/bellatrix/light_client/data_collection/pyspec_tes OK
 + Light client - Data collection - minimal/bellatrix/light_client/data_collection/pyspec_tes OK
 + Light client - Data collection - minimal/bellatrix/light_client/data_collection/pyspec_tes OK
++ Light client - Data collection - minimal/bellatrix/light_client/data_collection/pyspec_tes OK
++ Light client - Data collection - minimal/capella/light_client/data_collection/pyspec_tests OK
 + Light client - Data collection - minimal/capella/light_client/data_collection/pyspec_tests OK
 + Light client - Data collection - minimal/capella/light_client/data_collection/pyspec_tests OK
 + Light client - Data collection - minimal/capella/light_client/data_collection/pyspec_tests OK
 + Light client - Data collection - minimal/deneb/light_client/data_collection/pyspec_tests/l OK
++ Light client - Data collection - minimal/deneb/light_client/data_collection/pyspec_tests/l OK
++ Light client - Data collection - minimal/electra/light_client/data_collection/pyspec_tests OK
 + Light client - Data collection - minimal/electra/light_client/data_collection/pyspec_tests OK
 + Light client - Data collection - minimal/fulu/light_client/data_collection/pyspec_tests/li OK
++ Light client - Data collection - minimal/fulu/light_client/data_collection/pyspec_tests/li OK
++ Light client - Data collection - minimal/gloas/light_client/data_collection/pyspec_tests/l OK
 + Light client - Data collection - minimal/gloas/light_client/data_collection/pyspec_tests/l OK
 ```
 ## EF - Light client - Single merkle proof [Preset: minimal]
@@ -3375,6 +4067,7 @@ ConsensusSpecPreset-minimal
 + Light client - Single merkle proof - minimal/gloas/light_client/single_merkle_proof/Beacon OK
 + Light client - Single merkle proof - minimal/gloas/light_client/single_merkle_proof/Beacon OK
 + Light client - Single merkle proof - minimal/gloas/light_client/single_merkle_proof/Beacon OK
++ Light client - Single merkle proof - minimal/heze/light_client/single_merkle_proof/BeaconB OK
 ```
 ## EF - Light client - Sync [Preset: minimal]
 ```diff
@@ -3382,6 +4075,7 @@ ConsensusSpecPreset-minimal
 + Light client - Sync - minimal/altair/light_client/sync/pyspec_tests/capella_store_with_leg OK
 + Light client - Sync - minimal/altair/light_client/sync/pyspec_tests/deneb_store_with_legac OK
 + Light client - Sync - minimal/altair/light_client/sync/pyspec_tests/electra_store_with_leg OK
++ Light client - Sync - minimal/altair/light_client/sync/pyspec_tests/empty_epochs_after_gen OK
 + Light client - Sync - minimal/altair/light_client/sync/pyspec_tests/gloas_store_with_legac OK
 + Light client - Sync - minimal/altair/light_client/sync/pyspec_tests/light_client_sync      OK
 + Light client - Sync - minimal/altair/light_client/sync/pyspec_tests/light_client_sync_no_f OK
@@ -3393,6 +4087,7 @@ ConsensusSpecPreset-minimal
 + Light client - Sync - minimal/bellatrix/light_client/sync/pyspec_tests/capella_store_with_ OK
 + Light client - Sync - minimal/bellatrix/light_client/sync/pyspec_tests/deneb_store_with_le OK
 + Light client - Sync - minimal/bellatrix/light_client/sync/pyspec_tests/electra_store_with_ OK
++ Light client - Sync - minimal/bellatrix/light_client/sync/pyspec_tests/empty_epochs_after_ OK
 + Light client - Sync - minimal/bellatrix/light_client/sync/pyspec_tests/gloas_store_with_le OK
 + Light client - Sync - minimal/bellatrix/light_client/sync/pyspec_tests/light_client_sync   OK
 + Light client - Sync - minimal/bellatrix/light_client/sync/pyspec_tests/light_client_sync_n OK
@@ -3403,6 +4098,7 @@ ConsensusSpecPreset-minimal
 + Light client - Sync - minimal/capella/light_client/sync/pyspec_tests/deneb_gloas_fork      OK
 + Light client - Sync - minimal/capella/light_client/sync/pyspec_tests/deneb_store_with_lega OK
 + Light client - Sync - minimal/capella/light_client/sync/pyspec_tests/electra_store_with_le OK
++ Light client - Sync - minimal/capella/light_client/sync/pyspec_tests/empty_epochs_after_ge OK
 + Light client - Sync - minimal/capella/light_client/sync/pyspec_tests/gloas_store_with_lega OK
 + Light client - Sync - minimal/capella/light_client/sync/pyspec_tests/light_client_sync     OK
 + Light client - Sync - minimal/capella/light_client/sync/pyspec_tests/light_client_sync_no_ OK
@@ -3411,22 +4107,26 @@ ConsensusSpecPreset-minimal
 + Light client - Sync - minimal/deneb/light_client/sync/pyspec_tests/electra_fork            OK
 + Light client - Sync - minimal/deneb/light_client/sync/pyspec_tests/electra_gloas_fork      OK
 + Light client - Sync - minimal/deneb/light_client/sync/pyspec_tests/electra_store_with_lega OK
++ Light client - Sync - minimal/deneb/light_client/sync/pyspec_tests/empty_epochs_after_gene OK
 + Light client - Sync - minimal/deneb/light_client/sync/pyspec_tests/gloas_store_with_legacy OK
 + Light client - Sync - minimal/deneb/light_client/sync/pyspec_tests/light_client_sync       OK
 + Light client - Sync - minimal/deneb/light_client/sync/pyspec_tests/light_client_sync_no_fo OK
 + Light client - Sync - minimal/deneb/light_client/sync/pyspec_tests/supply_sync_committee_f OK
 + Light client - Sync - minimal/electra/light_client/sync/pyspec_tests/advance_finality_with OK
++ Light client - Sync - minimal/electra/light_client/sync/pyspec_tests/empty_epochs_after_ge OK
 + Light client - Sync - minimal/electra/light_client/sync/pyspec_tests/gloas_store_with_lega OK
 + Light client - Sync - minimal/electra/light_client/sync/pyspec_tests/light_client_sync     OK
 + Light client - Sync - minimal/electra/light_client/sync/pyspec_tests/light_client_sync_no_ OK
 + Light client - Sync - minimal/electra/light_client/sync/pyspec_tests/supply_sync_committee OK
 + Light client - Sync - minimal/fulu/light_client/sync/pyspec_tests/advance_finality_without OK
++ Light client - Sync - minimal/fulu/light_client/sync/pyspec_tests/empty_epochs_after_genes OK
 + Light client - Sync - minimal/fulu/light_client/sync/pyspec_tests/gloas_fork               OK
 + Light client - Sync - minimal/fulu/light_client/sync/pyspec_tests/gloas_store_with_legacy_ OK
 + Light client - Sync - minimal/fulu/light_client/sync/pyspec_tests/light_client_sync        OK
 + Light client - Sync - minimal/fulu/light_client/sync/pyspec_tests/light_client_sync_no_for OK
 + Light client - Sync - minimal/fulu/light_client/sync/pyspec_tests/supply_sync_committee_fr OK
 + Light client - Sync - minimal/gloas/light_client/sync/pyspec_tests/advance_finality_withou OK
++ Light client - Sync - minimal/gloas/light_client/sync/pyspec_tests/empty_epochs_after_gene OK
 + Light client - Sync - minimal/gloas/light_client/sync/pyspec_tests/light_client_sync       OK
 + Light client - Sync - minimal/gloas/light_client/sync/pyspec_tests/light_client_sync_no_fo OK
 + Light client - Sync - minimal/gloas/light_client/sync/pyspec_tests/supply_sync_committee_f OK
@@ -3482,6 +4182,18 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_attester_slashing__reject_unsorted_indices_1                                OK
 + gloas - gossip_attester_slashing__reject_unsorted_indices_2                                OK
 + gloas - gossip_attester_slashing__valid                                                    OK
++ heze - gossip_attester_slashing__ignore_already_seen                                       OK
++ heze - gossip_attester_slashing__ignore_empty_attesting_indices_1                          OK
++ heze - gossip_attester_slashing__ignore_empty_attesting_indices_2                          OK
++ heze - gossip_attester_slashing__reject_attesting_index_out_of_range_1                     OK
++ heze - gossip_attester_slashing__reject_attesting_index_out_of_range_2                     OK
++ heze - gossip_attester_slashing__reject_invalid_attestation_1                              OK
++ heze - gossip_attester_slashing__reject_invalid_attestation_2                              OK
++ heze - gossip_attester_slashing__reject_no_slashable_validators                            OK
++ heze - gossip_attester_slashing__reject_not_slashable_data                                 OK
++ heze - gossip_attester_slashing__reject_unsorted_indices_1                                 OK
++ heze - gossip_attester_slashing__reject_unsorted_indices_2                                 OK
++ heze - gossip_attester_slashing__valid                                                     OK
 ```
 ## EF - Networking - Gossip - BLS To Execution Change [Preset: minimal]
 ```diff
@@ -3497,6 +4209,12 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_bls_to_execution_change__reject_pubkey_mismatch                             OK
 + gloas - gossip_bls_to_execution_change__reject_validator_index_out_of_range                OK
 + gloas - gossip_bls_to_execution_change__valid                                              OK
++ heze - gossip_bls_to_execution_change__ignore_already_seen                                 OK
++ heze - gossip_bls_to_execution_change__reject_bad_signature                                OK
++ heze - gossip_bls_to_execution_change__reject_not_bls_credentials                          OK
++ heze - gossip_bls_to_execution_change__reject_pubkey_mismatch                              OK
++ heze - gossip_bls_to_execution_change__reject_validator_index_out_of_range                 OK
++ heze - gossip_bls_to_execution_change__valid                                               OK
 ```
 ## EF - Networking - Gossip - Beacon Aggregate And Proof [Preset: minimal]
 ```diff
@@ -3511,6 +4229,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregate                    OK
 + fulu - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregator                   OK
 + fulu - gossip_beacon_aggregate_and_proof__ignore_block_not_seen                            OK
++ fulu - gossip_beacon_aggregate_and_proof__ignore_far_future_slot                           OK
   fulu - gossip_beacon_aggregate_and_proof__ignore_finalized_not_ancestor                    Skip
 + fulu - gossip_beacon_aggregate_and_proof__ignore_same_data_root_without_superset           OK
 + fulu - gossip_beacon_aggregate_and_proof__ignores_first_slot_after_epoch_window_closes     OK
@@ -3545,6 +4264,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregate                   OK
 + gloas - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregator                  OK
 + gloas - gossip_beacon_aggregate_and_proof__ignore_block_not_seen                           OK
++ gloas - gossip_beacon_aggregate_and_proof__ignore_far_future_slot                          OK
   gloas - gossip_beacon_aggregate_and_proof__ignore_finalized_not_ancestor                   Skip
 + gloas - gossip_beacon_aggregate_and_proof__ignore_payload_envelope_unseen                  OK
 + gloas - gossip_beacon_aggregate_and_proof__ignore_payload_pending_el_validation            OK
@@ -3574,6 +4294,47 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_aggregate_and_proof__valid_payload_validated                         OK
 + gloas - gossip_beacon_aggregate_and_proof__valid_two_aggregators_same_data                 OK
 + gloas - gossip_beacon_aggregate_and_proof__valid_within_clock_disparity                    OK
++ heze - gossip_beacon_aggregate_and_proof__accept_same_data_for_disjoint_committees         OK
++ heze - gossip_beacon_aggregate_and_proof__accepts_at_slot_start                            OK
++ heze - gossip_beacon_aggregate_and_proof__accepts_first_slot_when_epoch_window_closes      OK
++ heze - gossip_beacon_aggregate_and_proof__accepts_first_slot_when_epoch_window_opens       OK
++ heze - gossip_beacon_aggregate_and_proof__accepts_last_slot_at_slot_start                  OK
++ heze - gossip_beacon_aggregate_and_proof__accepts_last_slot_one_millisecond_before_slot_st OK
++ heze - gossip_beacon_aggregate_and_proof__accepts_last_slot_when_epoch_window_closes       OK
++ heze - gossip_beacon_aggregate_and_proof__accepts_one_millisecond_before_slot_start        OK
++ heze - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregate                    OK
++ heze - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregator                   OK
++ heze - gossip_beacon_aggregate_and_proof__ignore_block_not_seen                            OK
++ heze - gossip_beacon_aggregate_and_proof__ignore_far_future_slot                           OK
+  heze - gossip_beacon_aggregate_and_proof__ignore_finalized_not_ancestor                    Skip
++ heze - gossip_beacon_aggregate_and_proof__ignore_payload_envelope_unseen                   OK
+  heze - gossip_beacon_aggregate_and_proof__ignore_payload_pending_el_validation             Skip
++ heze - gossip_beacon_aggregate_and_proof__ignore_payload_status_without_envelope           OK
++ heze - gossip_beacon_aggregate_and_proof__ignore_same_data_root_without_superset           OK
++ heze - gossip_beacon_aggregate_and_proof__ignores_first_slot_after_epoch_window_closes     OK
++ heze - gossip_beacon_aggregate_and_proof__ignores_first_slot_before_epoch_window_opens     OK
++ heze - gossip_beacon_aggregate_and_proof__ignores_last_slot_after_epoch_window_closes      OK
++ heze - gossip_beacon_aggregate_and_proof__reject_aggregation_bits_size_mismatch            OK
++ heze - gossip_beacon_aggregate_and_proof__reject_aggregation_bits_size_mismatch_after_seen OK
++ heze - gossip_beacon_aggregate_and_proof__reject_aggregator_index_out_of_range             OK
++ heze - gossip_beacon_aggregate_and_proof__reject_aggregator_not_in_committee               OK
++ heze - gossip_beacon_aggregate_and_proof__reject_block_failed_validation                   OK
++ heze - gossip_beacon_aggregate_and_proof__reject_committee_index_out_of_range              OK
++ heze - gossip_beacon_aggregate_and_proof__reject_data_index_too_high                       OK
++ heze - gossip_beacon_aggregate_and_proof__reject_epoch_mismatch                            OK
++ heze - gossip_beacon_aggregate_and_proof__reject_invalid_aggregate_signature               OK
++ heze - gossip_beacon_aggregate_and_proof__reject_invalid_aggregator_signature              OK
++ heze - gossip_beacon_aggregate_and_proof__reject_invalid_selection_proof                   OK
++ heze - gossip_beacon_aggregate_and_proof__reject_multiple_committees                       OK
++ heze - gossip_beacon_aggregate_and_proof__reject_no_participants                           OK
+  heze - gossip_beacon_aggregate_and_proof__reject_payload_failed_el_validation              Skip
++ heze - gossip_beacon_aggregate_and_proof__reject_same_slot_with_payload                    OK
++ heze - gossip_beacon_aggregate_and_proof__reject_target_not_ancestor                       OK
++ heze - gossip_beacon_aggregate_and_proof__reject_zero_committees                           OK
++ heze - gossip_beacon_aggregate_and_proof__valid                                            OK
+  heze - gossip_beacon_aggregate_and_proof__valid_payload_validated                          Skip
++ heze - gossip_beacon_aggregate_and_proof__valid_two_aggregators_same_data                  OK
++ heze - gossip_beacon_aggregate_and_proof__valid_within_clock_disparity                     OK
 ```
 ## EF - Networking - Gossip - Beacon Attestation [Preset: minimal]
 ```diff
@@ -3630,10 +4391,41 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_attestation__valid_payload_validated                                 OK
 + gloas - gossip_beacon_attestation__valid_same_slot_index_zero                              OK
 + gloas - gossip_beacon_attestation__valid_within_clock_disparity                            OK
++ heze - gossip_beacon_attestation__accepts_at_slot_start                                    OK
++ heze - gossip_beacon_attestation__accepts_first_slot_when_epoch_window_closes              OK
++ heze - gossip_beacon_attestation__accepts_first_slot_when_epoch_window_opens               OK
++ heze - gossip_beacon_attestation__accepts_last_slot_at_slot_start                          OK
++ heze - gossip_beacon_attestation__accepts_last_slot_one_millisecond_before_slot_start      OK
++ heze - gossip_beacon_attestation__accepts_last_slot_when_epoch_window_closes               OK
++ heze - gossip_beacon_attestation__accepts_one_millisecond_before_slot_start                OK
++ heze - gossip_beacon_attestation__ignore_already_seen                                      OK
++ heze - gossip_beacon_attestation__ignore_block_not_seen                                    OK
+  heze - gossip_beacon_attestation__ignore_finalized_not_ancestor                            Skip
++ heze - gossip_beacon_attestation__ignore_payload_envelope_unseen                           OK
+  heze - gossip_beacon_attestation__ignore_payload_pending_el_validation                     Skip
++ heze - gossip_beacon_attestation__ignore_payload_status_without_envelope                   OK
++ heze - gossip_beacon_attestation__ignores_first_slot_after_epoch_window_closes             OK
++ heze - gossip_beacon_attestation__ignores_first_slot_before_epoch_window_opens             OK
++ heze - gossip_beacon_attestation__ignores_last_slot_after_epoch_window_closes              OK
++ heze - gossip_beacon_attestation__reject_attester_not_in_committee                         OK
++ heze - gossip_beacon_attestation__reject_block_failed_validation                           OK
++ heze - gossip_beacon_attestation__reject_committee_index_out_of_range                      OK
++ heze - gossip_beacon_attestation__reject_data_index_too_high                               OK
++ heze - gossip_beacon_attestation__reject_epoch_mismatch                                    OK
++ heze - gossip_beacon_attestation__reject_invalid_signature                                 OK
+  heze - gossip_beacon_attestation__reject_payload_failed_el_validation                      Skip
++ heze - gossip_beacon_attestation__reject_same_slot_with_payload                            OK
++ heze - gossip_beacon_attestation__reject_target_not_ancestor                               OK
++ heze - gossip_beacon_attestation__reject_wrong_subnet                                      OK
++ heze - gossip_beacon_attestation__valid                                                    OK
+  heze - gossip_beacon_attestation__valid_payload_validated                                  Skip
++ heze - gossip_beacon_attestation__valid_same_slot_index_zero                               OK
++ heze - gossip_beacon_attestation__valid_within_clock_disparity                             OK
 ```
 ## EF - Networking - Gossip - Beacon Block [Preset: minimal]
 ```diff
 + fulu - gossip_beacon_block__ignore_already_seen_proposer_slot                              OK
++ fulu - gossip_beacon_block__ignore_far_future_slot                                         OK
 + fulu - gossip_beacon_block__ignore_future_slot                                             OK
 + fulu - gossip_beacon_block__ignore_parent_consensus_failed_execution_known                 OK
 + fulu - gossip_beacon_block__ignore_parent_execution_verified_invalid                       OK
@@ -3657,31 +4449,21 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_beacon_block__valid_with_blob_kzg_commitments                                OK
 + fulu - gossip_beacon_block__valid_within_clock_disparity                                   OK
 + gloas - gossip_beacon_block__ignore_already_seen_proposer_slot                             OK
++ gloas - gossip_beacon_block__ignore_far_future_slot                                        OK
 + gloas - gossip_beacon_block__ignore_future_slot                                            OK
 + gloas - gossip_beacon_block__ignore_parent_not_seen                                        OK
 + gloas - gossip_beacon_block__ignore_parent_payload_not_verified                            OK
 + gloas - gossip_beacon_block__ignore_slot_not_greater_than_finalized                        OK
 + gloas - gossip_beacon_block__reject_bid_not_on_parent_execution_head                       OK
 + gloas - gossip_beacon_block__reject_bid_parent_root_mismatch                               OK
-+ gloas - gossip_beacon_block__reject_contains_deposits                                      OK
   gloas - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                      Skip
 + gloas - gossip_beacon_block__reject_invalid_proposer_index                                 OK
 + gloas - gossip_beacon_block__reject_invalid_proposer_signature                             OK
 + gloas - gossip_beacon_block__reject_next_epoch_blob_limit_at_epoch_end                     OK
 + gloas - gossip_beacon_block__reject_parent_failed_validation                               OK
 + gloas - gossip_beacon_block__reject_slot_not_higher_than_parent                            OK
-+ gloas - gossip_beacon_block__reject_too_many_attestations                                  OK
-+ gloas - gossip_beacon_block__reject_too_many_attester_slashings                            OK
 + gloas - gossip_beacon_block__reject_too_many_blob_commitments                              OK
-+ gloas - gossip_beacon_block__reject_too_many_bls_to_execution_changes                      OK
 + gloas - gossip_beacon_block__reject_too_many_kzg_commitments                               OK
-+ gloas - gossip_beacon_block__reject_too_many_parent_builder_deposit_requests               OK
-+ gloas - gossip_beacon_block__reject_too_many_parent_builder_exit_requests                  OK
-+ gloas - gossip_beacon_block__reject_too_many_parent_consolidation_requests                 OK
-+ gloas - gossip_beacon_block__reject_too_many_parent_withdrawal_requests                    OK
-+ gloas - gossip_beacon_block__reject_too_many_payload_attestations                          OK
-+ gloas - gossip_beacon_block__reject_too_many_proposer_slashings                            OK
-+ gloas - gossip_beacon_block__reject_too_many_voluntary_exits                               OK
 + gloas - gossip_beacon_block__reject_wrong_proposer_index                                   OK
 + gloas - gossip_beacon_block__valid_at_blob_parameters_limit                                OK
 + gloas - gossip_beacon_block__valid_block                                                   OK
@@ -3702,6 +4484,41 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_block__valid_previous_epoch_blob_limit_plus_one_at_epoch_start       OK
 + gloas - gossip_beacon_block__valid_with_blob_kzg_commitments                               OK
 + gloas - gossip_beacon_block__valid_within_clock_disparity                                  OK
++ heze - gossip_beacon_block__ignore_already_seen_proposer_slot                              OK
++ heze - gossip_beacon_block__ignore_far_future_slot                                         OK
++ heze - gossip_beacon_block__ignore_future_slot                                             OK
++ heze - gossip_beacon_block__ignore_parent_not_seen                                         OK
++ heze - gossip_beacon_block__ignore_parent_payload_not_verified                             OK
++ heze - gossip_beacon_block__ignore_slot_not_greater_than_finalized                         OK
++ heze - gossip_beacon_block__reject_bid_not_on_parent_execution_head                        OK
++ heze - gossip_beacon_block__reject_bid_parent_root_mismatch                                OK
+  heze - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                       Skip
++ heze - gossip_beacon_block__reject_invalid_proposer_index                                  OK
++ heze - gossip_beacon_block__reject_invalid_proposer_signature                              OK
++ heze - gossip_beacon_block__reject_next_epoch_blob_limit_at_epoch_end                      OK
++ heze - gossip_beacon_block__reject_parent_failed_validation                                OK
++ heze - gossip_beacon_block__reject_slot_not_higher_than_parent                             OK
++ heze - gossip_beacon_block__reject_too_many_blob_commitments                               OK
++ heze - gossip_beacon_block__reject_too_many_kzg_commitments                                OK
++ heze - gossip_beacon_block__reject_wrong_proposer_index                                    OK
++ heze - gossip_beacon_block__valid_at_blob_parameters_limit                                 OK
++ heze - gossip_beacon_block__valid_block                                                    OK
++ heze - gossip_beacon_block__valid_execution_enabled                                        OK
++ heze - gossip_beacon_block__valid_max_attestations                                         OK
++ heze - gossip_beacon_block__valid_max_attester_slashings                                   OK
++ heze - gossip_beacon_block__valid_max_bls_to_execution_changes                             OK
++ heze - gossip_beacon_block__valid_max_parent_builder_deposit_requests                      OK
++ heze - gossip_beacon_block__valid_max_parent_builder_exit_requests                         OK
++ heze - gossip_beacon_block__valid_max_parent_consolidation_requests                        OK
++ heze - gossip_beacon_block__valid_max_parent_withdrawal_requests                           OK
++ heze - gossip_beacon_block__valid_max_payload_attestations                                 OK
++ heze - gossip_beacon_block__valid_max_proposer_slashings                                   OK
++ heze - gossip_beacon_block__valid_max_voluntary_exits                                      OK
++ heze - gossip_beacon_block__valid_parent_empty                                             OK
+  heze - gossip_beacon_block__valid_parent_full                                              Skip
++ heze - gossip_beacon_block__valid_previous_epoch_blob_limit_plus_one_at_epoch_start        OK
++ heze - gossip_beacon_block__valid_with_blob_kzg_commitments                                OK
++ heze - gossip_beacon_block__valid_within_clock_disparity                                   OK
 ```
 ## EF - Networking - Gossip - Data Column Sidecar [Preset: minimal]
 ```diff
@@ -3713,6 +4530,8 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_data_column_sidecar__reject_invalid_inclusion_proof                          OK
 + fulu - gossip_data_column_sidecar__reject_invalid_kzg_proofs                               OK
 + fulu - gossip_data_column_sidecar__reject_invalid_proposer_signature                       OK
++ fulu - gossip_data_column_sidecar__reject_malformed_cell                                   OK
++ fulu - gossip_data_column_sidecar__reject_malformed_kzg_proof                              OK
   fulu - gossip_data_column_sidecar__reject_non_ancestor_finalized_checkpoint                Skip
 + fulu - gossip_data_column_sidecar__reject_parent_failed_validation                         OK
 + fulu - gossip_data_column_sidecar__reject_proposer_index_out_of_range                      OK
@@ -3728,10 +4547,24 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_data_column_sidecar__reject_block_failed_validation                         OK
 + gloas - gossip_data_column_sidecar__reject_invalid_kzg_proofs                              OK
 + gloas - gossip_data_column_sidecar__reject_invalid_sidecar                                 OK
++ gloas - gossip_data_column_sidecar__reject_malformed_cell                                  OK
++ gloas - gossip_data_column_sidecar__reject_malformed_kzg_proof                             OK
 + gloas - gossip_data_column_sidecar__reject_slot_mismatch                                   OK
 + gloas - gossip_data_column_sidecar__reject_wrong_subnet                                    OK
 + gloas - gossip_data_column_sidecar__valid                                                  OK
 + gloas - gossip_data_column_sidecar__valid_slot_within_clock_disparity                      OK
++ heze - gossip_data_column_sidecar__ignore_already_seen                                     OK
++ heze - gossip_data_column_sidecar__ignore_block_unseen                                     OK
++ heze - gossip_data_column_sidecar__ignore_future_slot                                      OK
++ heze - gossip_data_column_sidecar__reject_block_failed_validation                          OK
++ heze - gossip_data_column_sidecar__reject_invalid_kzg_proofs                               OK
++ heze - gossip_data_column_sidecar__reject_invalid_sidecar                                  OK
++ heze - gossip_data_column_sidecar__reject_malformed_cell                                   OK
++ heze - gossip_data_column_sidecar__reject_malformed_kzg_proof                              OK
++ heze - gossip_data_column_sidecar__reject_slot_mismatch                                    OK
++ heze - gossip_data_column_sidecar__reject_wrong_subnet                                     OK
++ heze - gossip_data_column_sidecar__valid                                                   OK
++ heze - gossip_data_column_sidecar__valid_slot_within_clock_disparity                       OK
 ```
 ## EF - Networking - Gossip - Execution Payload Bid [Preset: minimal]
 ```diff
@@ -3803,14 +4636,9 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_execution_payload_envelope__reject_parent_hash_mismatch                     OK
 + gloas - gossip_execution_payload_envelope__reject_prev_randao_mismatch                     OK
 + gloas - gossip_execution_payload_envelope__reject_slot_mismatch                            OK
-+ gloas - gossip_execution_payload_envelope__reject_too_many_builder_deposit_requests        OK
-+ gloas - gossip_execution_payload_envelope__reject_too_many_builder_exit_requests           OK
-+ gloas - gossip_execution_payload_envelope__reject_too_many_consolidation_requests          OK
 + gloas - gossip_execution_payload_envelope__reject_too_many_transactions                    OK
 + gloas - gossip_execution_payload_envelope__reject_too_many_transactions_parent_gas_limit   OK
 + gloas - gossip_execution_payload_envelope__reject_too_many_transactions_withheld_parent    OK
-+ gloas - gossip_execution_payload_envelope__reject_too_many_withdrawal_requests             OK
-+ gloas - gossip_execution_payload_envelope__reject_too_many_withdrawals                     OK
 + gloas - gossip_execution_payload_envelope__reject_withdrawals_mismatch                     OK
 + gloas - gossip_execution_payload_envelope__valid                                           OK
 + gloas - gossip_execution_payload_envelope__valid_max_builder_deposit_requests              OK
@@ -3837,6 +4665,19 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_payload_attestation_message__valid                                          OK
 + gloas - gossip_payload_attestation_message__valid_slot_at_lower_disparity                  OK
 + gloas - gossip_payload_attestation_message__valid_slot_at_upper_disparity                  OK
++ heze - gossip_payload_attestation_message__ignore_block_not_at_assigned_slot               OK
++ heze - gossip_payload_attestation_message__ignore_block_unseen                             OK
++ heze - gossip_payload_attestation_message__ignore_duplicate                                OK
++ heze - gossip_payload_attestation_message__ignore_not_current_slot                         OK
++ heze - gossip_payload_attestation_message__ignore_slot_outside_lower_disparity             OK
++ heze - gossip_payload_attestation_message__ignore_slot_outside_upper_disparity             OK
++ heze - gossip_payload_attestation_message__reject_block_failed_validation                  OK
++ heze - gossip_payload_attestation_message__reject_invalid_signature                        OK
++ heze - gossip_payload_attestation_message__reject_validator_index_out_of_range             OK
++ heze - gossip_payload_attestation_message__reject_validator_not_in_ptc                     OK
++ heze - gossip_payload_attestation_message__valid                                           OK
++ heze - gossip_payload_attestation_message__valid_slot_at_lower_disparity                   OK
++ heze - gossip_payload_attestation_message__valid_slot_at_upper_disparity                   OK
 ```
 ## EF - Networking - Gossip - Proposer Preferences [Preset: minimal]
 ```diff
@@ -3844,6 +4685,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_proposer_preferences__ignore_dependent_block_state_unavailable              OK
 + gloas - gossip_proposer_preferences__ignore_dependent_block_unseen                         OK
 + gloas - gossip_proposer_preferences__ignore_duplicate                                      OK
++ gloas - gossip_proposer_preferences__ignore_far_future_slot                                OK
 + gloas - gossip_proposer_preferences__ignore_outside_lookahead_disparity                    OK
 + gloas - gossip_proposer_preferences__ignore_outside_slot_start_disparity                   OK
   gloas - gossip_proposer_preferences__ignore_pre_gloas_epoch                                Skip
@@ -3866,6 +4708,31 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_proposer_preferences__valid_dependent_block_on_fork                         OK
 + gloas - gossip_proposer_preferences__valid_genesis_dependent_root_at_lookahead_epoch       OK
 + gloas - gossip_proposer_preferences__valid_genesis_dependent_root_in_genesis_epoch         OK
++ heze - gossip_proposer_preferences__ignore_dependent_block_not_possible                    OK
++ heze - gossip_proposer_preferences__ignore_dependent_block_state_unavailable               OK
++ heze - gossip_proposer_preferences__ignore_dependent_block_unseen                          OK
++ heze - gossip_proposer_preferences__ignore_duplicate                                       OK
++ heze - gossip_proposer_preferences__ignore_far_future_slot                                 OK
++ heze - gossip_proposer_preferences__ignore_outside_lookahead_disparity                     OK
++ heze - gossip_proposer_preferences__ignore_outside_slot_start_disparity                    OK
++ heze - gossip_proposer_preferences__ignore_slot_after_lookahead                            OK
++ heze - gossip_proposer_preferences__ignore_slot_before_lookahead                           OK
++ heze - gossip_proposer_preferences__ignore_slot_from_past_epoch                            OK
++ heze - gossip_proposer_preferences__reject_dependent_block_at_lookahead_epoch_start        OK
++ heze - gossip_proposer_preferences__reject_invalid_signature                               OK
++ heze - gossip_proposer_preferences__reject_non_genesis_dependent_root_at_lookahead_epoch   OK
++ heze - gossip_proposer_preferences__reject_non_genesis_dependent_root_in_genesis_epoch     OK
++ heze - gossip_proposer_preferences__reject_wrong_proposer                                  OK
++ heze - gossip_proposer_preferences__valid                                                  OK
++ heze - gossip_proposer_preferences__valid_at_first_lookahead_slot                          OK
++ heze - gossip_proposer_preferences__valid_at_last_lookahead_slot                           OK
++ heze - gossip_proposer_preferences__valid_at_lookahead_disparity_edge                      OK
++ heze - gossip_proposer_preferences__valid_at_slot_start_disparity_edge                     OK
++ heze - gossip_proposer_preferences__valid_dependent_block_across_empty_epochs              OK
++ heze - gossip_proposer_preferences__valid_dependent_block_is_head                          OK
++ heze - gossip_proposer_preferences__valid_dependent_block_on_fork                          OK
++ heze - gossip_proposer_preferences__valid_genesis_dependent_root_at_lookahead_epoch        OK
++ heze - gossip_proposer_preferences__valid_genesis_dependent_root_in_genesis_epoch          OK
 ```
 ## EF - Networking - Gossip - Proposer Slashing [Preset: minimal]
 ```diff
@@ -3887,6 +4754,15 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_proposer_slashing__reject_proposer_not_slashable                            OK
 + gloas - gossip_proposer_slashing__reject_slots_not_matching                                OK
 + gloas - gossip_proposer_slashing__valid                                                    OK
++ heze - gossip_proposer_slashing__ignore_already_seen                                       OK
++ heze - gossip_proposer_slashing__reject_headers_identical                                  OK
++ heze - gossip_proposer_slashing__reject_invalid_signature_1                                OK
++ heze - gossip_proposer_slashing__reject_invalid_signature_2                                OK
++ heze - gossip_proposer_slashing__reject_proposer_index_out_of_range                        OK
++ heze - gossip_proposer_slashing__reject_proposer_indices_not_matching                      OK
++ heze - gossip_proposer_slashing__reject_proposer_not_slashable                             OK
++ heze - gossip_proposer_slashing__reject_slots_not_matching                                 OK
++ heze - gossip_proposer_slashing__valid                                                     OK
 ```
 ## EF - Networking - Gossip - Sync Committee Contribution And Proof [Preset: minimal]
 ```diff
@@ -3920,10 +4796,26 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_sync_committee_contribution_and_proof__valid                                OK
 + gloas - gossip_sync_committee_contribution_and_proof__valid_at_period_boundary             OK
 + gloas - gossip_sync_committee_contribution_and_proof__valid_non_superset_contribution      OK
++ heze - gossip_sync_committee_contribution_and_proof__ignore_duplicate_aggregator           OK
++ heze - gossip_sync_committee_contribution_and_proof__ignore_future_slot                    OK
++ heze - gossip_sync_committee_contribution_and_proof__ignore_past_slot                      OK
++ heze - gossip_sync_committee_contribution_and_proof__ignore_superset_contribution          OK
++ heze - gossip_sync_committee_contribution_and_proof__missed_period_boundary_slot           OK
++ heze - gossip_sync_committee_contribution_and_proof__reject_aggregator_index_out_of_range  OK
++ heze - gossip_sync_committee_contribution_and_proof__reject_aggregator_not_in_subcommittee OK
++ heze - gossip_sync_committee_contribution_and_proof__reject_invalid_aggregate_signature    OK
++ heze - gossip_sync_committee_contribution_and_proof__reject_invalid_aggregator_signature   OK
++ heze - gossip_sync_committee_contribution_and_proof__reject_invalid_selection_proof        OK
++ heze - gossip_sync_committee_contribution_and_proof__reject_invalid_subcommittee_index     OK
++ heze - gossip_sync_committee_contribution_and_proof__reject_no_participants                OK
++ heze - gossip_sync_committee_contribution_and_proof__valid                                 OK
++ heze - gossip_sync_committee_contribution_and_proof__valid_at_period_boundary              OK
++ heze - gossip_sync_committee_contribution_and_proof__valid_non_superset_contribution       OK
 ```
 ## EF - Networking - Gossip - Sync Committee Message [Preset: minimal]
 ```diff
 + fulu - gossip_sync_committee_message__ignore_duplicate                                     OK
++ fulu - gossip_sync_committee_message__ignore_far_future_slot                               OK
 + fulu - gossip_sync_committee_message__ignore_future_slot                                   OK
 + fulu - gossip_sync_committee_message__ignore_past_slot                                     OK
 + fulu - gossip_sync_committee_message__missed_period_boundary_slot                          OK
@@ -3932,6 +4824,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_sync_committee_message__reject_wrong_subnet                                  OK
 + fulu - gossip_sync_committee_message__valid                                                OK
 + gloas - gossip_sync_committee_message__ignore_duplicate                                    OK
++ gloas - gossip_sync_committee_message__ignore_far_future_slot                              OK
 + gloas - gossip_sync_committee_message__ignore_future_slot                                  OK
 + gloas - gossip_sync_committee_message__ignore_past_slot                                    OK
 + gloas - gossip_sync_committee_message__missed_period_boundary_slot                         OK
@@ -3939,6 +4832,15 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_sync_committee_message__reject_validator_index_out_of_range                 OK
 + gloas - gossip_sync_committee_message__reject_wrong_subnet                                 OK
 + gloas - gossip_sync_committee_message__valid                                               OK
++ heze - gossip_sync_committee_message__ignore_duplicate                                     OK
++ heze - gossip_sync_committee_message__ignore_far_future_slot                               OK
++ heze - gossip_sync_committee_message__ignore_future_slot                                   OK
++ heze - gossip_sync_committee_message__ignore_past_slot                                     OK
++ heze - gossip_sync_committee_message__missed_period_boundary_slot                          OK
++ heze - gossip_sync_committee_message__reject_invalid_signature                             OK
++ heze - gossip_sync_committee_message__reject_validator_index_out_of_range                  OK
++ heze - gossip_sync_committee_message__reject_wrong_subnet                                  OK
++ heze - gossip_sync_committee_message__valid                                                OK
 ```
 ## EF - Networking - Gossip - Voluntary Exit [Preset: minimal]
 ```diff
@@ -3972,9 +4874,25 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_voluntary_exit__valid_at_clock_disparity                                    OK
 + gloas - gossip_voluntary_exit__valid_capella_signature                                     OK
 + gloas - gossip_voluntary_exit__valid_previous_epoch                                        OK
++ heze - gossip_voluntary_exit__ignore_already_initiated_exit                                OK
++ heze - gossip_voluntary_exit__ignore_already_seen                                          OK
++ heze - gossip_voluntary_exit__ignore_before_clock_disparity                                OK
++ heze - gossip_voluntary_exit__ignore_epoch_in_future                                       OK
++ heze - gossip_voluntary_exit__ignore_far_future_epoch                                      OK
++ heze - gossip_voluntary_exit__ignore_pending_partial_withdrawal                            OK
++ heze - gossip_voluntary_exit__reject_deneb_signature                                       OK
++ heze - gossip_voluntary_exit__reject_invalid_signature                                     OK
++ heze - gossip_voluntary_exit__reject_not_active_long_enough                                OK
++ heze - gossip_voluntary_exit__reject_validator_index_out_of_range                          OK
++ heze - gossip_voluntary_exit__reject_validator_not_active                                  OK
++ heze - gossip_voluntary_exit__valid                                                        OK
++ heze - gossip_voluntary_exit__valid_at_clock_disparity                                     OK
++ heze - gossip_voluntary_exit__valid_capella_signature                                      OK
++ heze - gossip_voluntary_exit__valid_previous_epoch                                         OK
 ```
 ## EF - Phase 0 - Operations - Attestation  [Preset: minimal]
 ```diff
++ [Invalid] EF - Phase 0 - Operations - EF - Phase 0 - Operations - Attestation  [Preset: mi OK
 + [Invalid] EF - Phase 0 - Operations - EF - Phase 0 - Operations - Attestation  [Preset: mi OK
 + [Invalid] EF - Phase 0 - Operations - EF - Phase 0 - Operations - Attestation  [Preset: mi OK
 + [Invalid] EF - Phase 0 - Operations - EF - Phase 0 - Operations - Attestation  [Preset: mi OK
@@ -6227,7 +7145,6 @@ ConsensusSpecPreset-minimal
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_incorrect_proposer_index_sig_from_expecte OK
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_incorrect_proposer_index_sig_from_propose OK
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_incorrect_state_root [Preset: minimal]    OK
-+ [Invalid] EF - gloas - Sanity - Blocks - invalid_old_style_deposit_rejected [Preset: minim OK
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_parent_from_same_slot [Preset: minimal]   OK
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_payload_attestation_invalid_signature [Pr OK
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_payload_attestation_too_old_slot [Preset: OK
@@ -6236,13 +7153,6 @@ ConsensusSpecPreset-minimal
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_proposer_and_attester_slashings_same_vali OK
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_same_slot_block_transition [Preset: minim OK
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_similar_proposer_slashings_same_block [Pr OK
-+ [Invalid] EF - gloas - Sanity - Blocks - invalid_too_many_attestations [Preset: minimal]   OK
-+ [Invalid] EF - gloas - Sanity - Blocks - invalid_too_many_attester_slashings [Preset: mini OK
-+ [Invalid] EF - gloas - Sanity - Blocks - invalid_too_many_bls_to_execution_changes [Preset OK
-+ [Invalid] EF - gloas - Sanity - Blocks - invalid_too_many_deposits [Preset: minimal]       OK
-+ [Invalid] EF - gloas - Sanity - Blocks - invalid_too_many_payload_attestations [Preset: mi OK
-+ [Invalid] EF - gloas - Sanity - Blocks - invalid_too_many_proposer_slashings [Preset: mini OK
-+ [Invalid] EF - gloas - Sanity - Blocks - invalid_too_many_voluntary_exits [Preset: minimal OK
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_two_bls_changes_of_different_addresses_sa OK
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_withdrawal_fail_second_block_payload_isnt OK
 + [Invalid] EF - gloas - Sanity - Blocks - process_parent_execution_payload__wrong_execution OK
@@ -6315,6 +7225,370 @@ ConsensusSpecPreset-minimal
 + [Valid]   EF - gloas - Sanity - Blocks - sync_committee_committee_genesis__half [Preset: m OK
 + [Valid]   EF - gloas - Sanity - Blocks - voluntary_exit [Preset: minimal]                  OK
 + [Valid]   EF - gloas - Sanity - Blocks - withdrawal_success_two_blocks [Preset: minimal]   OK
+```
+## EF - heze - Epoch Processing - Builder pending payments [Preset: minimal]
+```diff
++ Builder pending payments - process_builder_pending_payments_above_quorum [Preset: minimal] OK
++ Builder pending payments - process_builder_pending_payments_below_quorum [Preset: minimal] OK
++ Builder pending payments - process_builder_pending_payments_empty_queue [Preset: minimal]  OK
++ Builder pending payments - process_builder_pending_payments_equal_quorum [Preset: minimal] OK
++ Builder pending payments - process_builder_pending_payments_mixed_weights [Preset: minimal OK
++ Builder pending payments - process_builder_pending_payments_multiple_above_quorum [Preset: OK
++ Builder pending payments - process_builder_pending_payments_queue_rotation [Preset: minima OK
+```
+## EF - heze - Epoch Processing - Effective balance updates [Preset: minimal]
+```diff
++ Effective balance updates - effective_balance_hysteresis [Preset: minimal]                 OK
++ Effective balance updates - effective_balance_hysteresis_with_compounding_credentials [Pre OK
+```
+## EF - heze - Epoch Processing - Historical summaries update [Preset: minimal]
+```diff
++ Historical summaries update - historical_summaries_accumulator [Preset: minimal]           OK
+```
+## EF - heze - Epoch Processing - Inactivity [Preset: minimal]
+```diff
++ Inactivity - all_zero_inactivity_scores_empty_participation [Preset: minimal]              OK
++ Inactivity - all_zero_inactivity_scores_empty_participation_leaking [Preset: minimal]      OK
++ Inactivity - all_zero_inactivity_scores_full_participation [Preset: minimal]               OK
++ Inactivity - all_zero_inactivity_scores_full_participation_leaking [Preset: minimal]       OK
++ Inactivity - all_zero_inactivity_scores_random_participation [Preset: minimal]             OK
++ Inactivity - all_zero_inactivity_scores_random_participation_leaking [Preset: minimal]     OK
++ Inactivity - genesis [Preset: minimal]                                                     OK
++ Inactivity - genesis_random_scores [Preset: minimal]                                       OK
++ Inactivity - random_inactivity_scores_empty_participation [Preset: minimal]                OK
++ Inactivity - random_inactivity_scores_empty_participation_leaking [Preset: minimal]        OK
++ Inactivity - random_inactivity_scores_full_participation [Preset: minimal]                 OK
++ Inactivity - random_inactivity_scores_full_participation_leaking [Preset: minimal]         OK
++ Inactivity - random_inactivity_scores_random_participation [Preset: minimal]               OK
++ Inactivity - random_inactivity_scores_random_participation_leaking [Preset: minimal]       OK
++ Inactivity - randomized_state [Preset: minimal]                                            OK
++ Inactivity - randomized_state_leaking [Preset: minimal]                                    OK
++ Inactivity - some_exited_full_random_leaking [Preset: minimal]                             OK
++ Inactivity - some_slashed_full_random [Preset: minimal]                                    OK
++ Inactivity - some_slashed_full_random_leaking [Preset: minimal]                            OK
++ Inactivity - some_slashed_zero_scores_full_participation [Preset: minimal]                 OK
++ Inactivity - some_slashed_zero_scores_full_participation_leaking [Preset: minimal]         OK
+```
+## EF - heze - Epoch Processing - Justification & Finalization [Preset: minimal]
+```diff
++ Justification & Finalization - 123_ok_support [Preset: minimal]                            OK
++ Justification & Finalization - 123_poor_support [Preset: minimal]                          OK
++ Justification & Finalization - 12_ok_support [Preset: minimal]                             OK
++ Justification & Finalization - 12_ok_support_messed_target [Preset: minimal]               OK
++ Justification & Finalization - 12_poor_support [Preset: minimal]                           OK
++ Justification & Finalization - 234_ok_support [Preset: minimal]                            OK
++ Justification & Finalization - 234_poor_support [Preset: minimal]                          OK
++ Justification & Finalization - 23_ok_support [Preset: minimal]                             OK
++ Justification & Finalization - 23_poor_support [Preset: minimal]                           OK
++ Justification & Finalization - balance_threshold_with_exited_validators [Preset: minimal]  OK
+```
+## EF - heze - Epoch Processing - PTC window [Preset: minimal]
+```diff
++ PTC window - process_ptc_window__shifts_all_epochs [Preset: minimal]                       OK
+```
+## EF - heze - Epoch Processing - Participation flag updates [Preset: minimal]
+```diff
++ Participation flag updates - all_zeroed [Preset: minimal]                                  OK
++ Participation flag updates - current_epoch_zeroed [Preset: minimal]                        OK
++ Participation flag updates - current_filled [Preset: minimal]                              OK
++ Participation flag updates - filled [Preset: minimal]                                      OK
++ Participation flag updates - large_random [Preset: minimal]                                OK
++ Participation flag updates - previous_epoch_zeroed [Preset: minimal]                       OK
++ Participation flag updates - previous_filled [Preset: minimal]                             OK
++ Participation flag updates - random_0 [Preset: minimal]                                    OK
++ Participation flag updates - random_1 [Preset: minimal]                                    OK
++ Participation flag updates - random_2 [Preset: minimal]                                    OK
++ Participation flag updates - random_genesis [Preset: minimal]                              OK
++ Participation flag updates - slightly_larger_random [Preset: minimal]                      OK
+```
+## EF - heze - Epoch Processing - Pending consolidations [Preset: minimal]
+```diff
++ Pending consolidations - all_consolidation_cases_together [Preset: minimal]                OK
++ Pending consolidations - basic_pending_consolidation [Preset: minimal]                     OK
++ Pending consolidations - consolidation_not_yet_withdrawable_validator [Preset: minimal]    OK
++ Pending consolidations - pending_consolidation_balance_computation_compounding [Preset: mi OK
++ Pending consolidations - pending_consolidation_balance_computation_eth1 [Preset: minimal]  OK
++ Pending consolidations - pending_consolidation_compounding_creds [Preset: minimal]         OK
++ Pending consolidations - pending_consolidation_future_epoch [Preset: minimal]              OK
++ Pending consolidations - pending_consolidation_source_balance_greater_than_max_effective [ OK
++ Pending consolidations - pending_consolidation_source_balance_greater_than_max_effective_c OK
++ Pending consolidations - pending_consolidation_source_balance_less_than_max_effective [Pre OK
++ Pending consolidations - pending_consolidation_source_balance_less_than_max_effective_comp OK
++ Pending consolidations - pending_consolidation_with_pending_deposit [Preset: minimal]      OK
++ Pending consolidations - skip_consolidation_when_source_slashed [Preset: minimal]          OK
+```
+## EF - heze - Epoch Processing - Pending deposits [Preset: minimal]
+```diff
++ Pending deposits - apply_pending_deposit_compounding_withdrawal_credentials_max [Preset: m OK
++ Pending deposits - apply_pending_deposit_compounding_withdrawal_credentials_over_max [Pres OK
++ Pending deposits - apply_pending_deposit_compounding_withdrawal_credentials_over_max_next_ OK
++ Pending deposits - apply_pending_deposit_compounding_withdrawal_credentials_under_max [Pre OK
++ Pending deposits - apply_pending_deposit_correct_sig_but_forked_state [Preset: minimal]    OK
++ Pending deposits - apply_pending_deposit_effective_deposit_with_genesis_fork_version [Pres OK
++ Pending deposits - apply_pending_deposit_eth1_withdrawal_credentials [Preset: minimal]     OK
++ Pending deposits - apply_pending_deposit_incorrect_sig_new_deposit [Preset: minimal]       OK
++ Pending deposits - apply_pending_deposit_incorrect_sig_top_up [Preset: minimal]            OK
++ Pending deposits - apply_pending_deposit_incorrect_withdrawal_credentials_top_up [Preset:  OK
++ Pending deposits - apply_pending_deposit_ineffective_deposit_with_bad_fork_version [Preset OK
++ Pending deposits - apply_pending_deposit_key_validate_invalid_decompression [Preset: minim OK
++ Pending deposits - apply_pending_deposit_key_validate_invalid_identity [Preset: minimal]   OK
++ Pending deposits - apply_pending_deposit_key_validate_invalid_not_on_curve [Preset: minima OK
++ Pending deposits - apply_pending_deposit_key_validate_invalid_subgroup [Preset: minimal]   OK
++ Pending deposits - apply_pending_deposit_min_activation [Preset: minimal]                  OK
++ Pending deposits - apply_pending_deposit_non_versioned_withdrawal_credentials [Preset: min OK
++ Pending deposits - apply_pending_deposit_non_versioned_withdrawal_credentials_over_min_act OK
++ Pending deposits - apply_pending_deposit_over_min_activation [Preset: minimal]             OK
++ Pending deposits - apply_pending_deposit_over_min_activation_next_increment [Preset: minim OK
++ Pending deposits - apply_pending_deposit_success_top_up_to_withdrawn_validator [Preset: mi OK
++ Pending deposits - apply_pending_deposit_top_up__less_effective_balance [Preset: minimal]  OK
++ Pending deposits - apply_pending_deposit_top_up__max_effective_balance_compounding [Preset OK
++ Pending deposits - apply_pending_deposit_top_up__min_activation_balance [Preset: minimal]  OK
++ Pending deposits - apply_pending_deposit_top_up__min_activation_balance_compounding [Prese OK
++ Pending deposits - apply_pending_deposit_under_min_activation [Preset: minimal]            OK
++ Pending deposits - apply_pending_deposit_with_previous_fork_version [Preset: minimal]      OK
++ Pending deposits - bls_withdrawal_credentials_followed_by_eth1_deposit [Preset: minimal]   OK
++ Pending deposits - bls_withdrawal_credentials_queued_before_heze [Preset: minimal]         OK
++ Pending deposits - bls_withdrawal_credentials_top_up_invalid_signature [Preset: minimal]   OK
++ Pending deposits - bls_withdrawal_credentials_top_up_valid_signature [Preset: minimal]     OK
++ Pending deposits - ineffective_deposit_with_current_fork_version [Preset: minimal]         OK
++ Pending deposits - new_bls_withdrawal_credentials_invalid_signature [Preset: minimal]      OK
++ Pending deposits - new_bls_withdrawal_credentials_valid_signature [Preset: minimal]        OK
++ Pending deposits - process_pending_deposits__builder_deposit_domain [Preset: minimal]      OK
++ Pending deposits - process_pending_deposits__existing_validator_valid_non_builder_topup [P OK
++ Pending deposits - process_pending_deposits__invalid_builder_topup_with_existing_validator OK
++ Pending deposits - process_pending_deposits__pending_validator_invalid_non_builder_topup [ OK
++ Pending deposits - process_pending_deposits_balance_above_churn [Preset: minimal]          OK
++ Pending deposits - process_pending_deposits_balance_equal_churn [Preset: minimal]          OK
++ Pending deposits - process_pending_deposits_limit_is_reached [Preset: minimal]             OK
++ Pending deposits - process_pending_deposits_mixture_of_skipped_and_above_churn [Preset: mi OK
++ Pending deposits - process_pending_deposits_multiple_for_new_validator [Preset: minimal]   OK
++ Pending deposits - process_pending_deposits_multiple_pending_deposits_above_churn [Preset: OK
++ Pending deposits - process_pending_deposits_multiple_pending_deposits_below_churn [Preset: OK
++ Pending deposits - process_pending_deposits_multiple_pending_one_skipped [Preset: minimal] OK
++ Pending deposits - process_pending_deposits_multiple_skipped_deposits_exiting_validators [ OK
++ Pending deposits - process_pending_deposits_not_finalized [Preset: minimal]                OK
++ Pending deposits - process_pending_deposits_preexisting_churn [Preset: minimal]            OK
++ Pending deposits - process_pending_deposits_scaled_churn [Preset: minimal]                 OK
++ Pending deposits - process_pending_deposits_skipped_deposit_exiting_validator [Preset: min OK
++ Pending deposits - process_pending_deposits_withdrawable_validator [Preset: minimal]       OK
++ Pending deposits - process_pending_deposits_withdrawable_validator_not_churned [Preset: mi OK
+```
+## EF - heze - Epoch Processing - Pending deposits churn [Preset: minimal]
+```diff
++ Pending deposits churn - activation_churn__equal_to_cap [Preset: minimal]                  OK
++ Pending deposits churn - activation_churn__greater_than_cap [Preset: minimal]              OK
++ Pending deposits churn - activation_churn__less_than_cap [Preset: minimal]                 OK
++ Pending deposits churn - deposit_above_activation_churn_not_processed [Preset: minimal]    OK
+```
+## EF - heze - Epoch Processing - Proposer lookahead [Preset: minimal]
+```diff
++ Proposer lookahead - proposer_lookahead_does_not_contain_exited_validators [Preset: minima OK
++ Proposer lookahead - proposer_lookahead_does_not_contain_slashed_validators [Preset: minim OK
++ Proposer lookahead - proposer_lookahead_full_with_many_slashed_validators [Preset: minimal OK
++ Proposer lookahead - proposer_lookahead_in_state_matches_computed_lookahead [Preset: minim OK
+```
+## EF - heze - Epoch Processing - RANDAO mixes reset [Preset: minimal]
+```diff
++ RANDAO mixes reset - updated_randao_mixes [Preset: minimal]                                OK
+```
+## EF - heze - Epoch Processing - Registry updates [Preset: minimal]
+```diff
++ Registry updates - activation_churn_limit__equal_to_activation_limit [Preset: minimal]     OK
++ Registry updates - activation_churn_limit__greater_than_activation_limit [Preset: minimal] OK
++ Registry updates - activation_churn_limit__less_than_activation_limit [Preset: minimal]    OK
++ Registry updates - activation_queue_activation_and_ejection__1 [Preset: minimal]           OK
++ Registry updates - activation_queue_activation_and_ejection__churn_limit [Preset: minimal] OK
++ Registry updates - activation_queue_activation_and_ejection__exceed_churn_limit [Preset: m OK
++ Registry updates - activation_queue_activation_and_ejection__exceed_scaled_churn_limit [Pr OK
++ Registry updates - activation_queue_activation_and_ejection__scaled_churn_limit [Preset: m OK
++ Registry updates - activation_queue_efficiency_min [Preset: minimal]                       OK
++ Registry updates - activation_queue_efficiency_scaled [Preset: minimal]                    OK
++ Registry updates - activation_queue_eligibility__greater_than_min_activation_balance [Pres OK
++ Registry updates - activation_queue_eligibility__less_than_min_activation_balance [Preset: OK
++ Registry updates - activation_queue_eligibility__min_activation_balance [Preset: minimal]  OK
++ Registry updates - activation_queue_eligibility__min_activation_balance_compounding_creds  OK
++ Registry updates - activation_queue_eligibility__min_activation_balance_eth1_creds [Preset OK
++ Registry updates - activation_queue_no_activation_no_finality [Preset: minimal]            OK
++ Registry updates - activation_queue_sorting [Preset: minimal]                              OK
++ Registry updates - activation_queue_to_activated_if_finalized [Preset: minimal]            OK
++ Registry updates - add_to_activation_queue [Preset: minimal]                               OK
++ Registry updates - ejection [Preset: minimal]                                              OK
++ Registry updates - ejection_past_churn_limit_min [Preset: minimal]                         OK
++ Registry updates - ejection_past_churn_limit_scaled [Preset: minimal]                      OK
++ Registry updates - invalid_large_withdrawable_epoch [Preset: minimal]                      OK
+```
+## EF - heze - Epoch Processing - Rewards and penalties [Preset: minimal]
+```diff
++ Rewards and penalties - almost_empty_attestations [Preset: minimal]                        OK
++ Rewards and penalties - almost_empty_attestations_with_leak [Preset: minimal]              OK
++ Rewards and penalties - almost_full_attestations [Preset: minimal]                         OK
++ Rewards and penalties - almost_full_attestations_with_leak [Preset: minimal]               OK
++ Rewards and penalties - attestations_some_slashed [Preset: minimal]                        OK
++ Rewards and penalties - duplicate_attestation [Preset: minimal]                            OK
++ Rewards and penalties - full_attestation_participation [Preset: minimal]                   OK
++ Rewards and penalties - full_attestation_participation_with_leak [Preset: minimal]         OK
++ Rewards and penalties - full_attestations_default_balances_except_a_validator_with_one_gwe OK
++ Rewards and penalties - full_attestations_misc_balances [Preset: minimal]                  OK
++ Rewards and penalties - genesis_epoch_full_attestations_no_rewards [Preset: minimal]       OK
++ Rewards and penalties - genesis_epoch_no_attestations_no_penalties [Preset: minimal]       OK
++ Rewards and penalties - no_attestations_all_penalties [Preset: minimal]                    OK
++ Rewards and penalties - random_fill_attestations [Preset: minimal]                         OK
++ Rewards and penalties - random_fill_attestations_with_leak [Preset: minimal]               OK
+```
+## EF - heze - Epoch Processing - Slashings [Preset: minimal]
+```diff
++ Slashings - low_penalty [Preset: minimal]                                                  OK
++ Slashings - max_penalties [Preset: minimal]                                                OK
++ Slashings - minimal_penalty [Preset: minimal]                                              OK
++ Slashings - scaled_penalties [Preset: minimal]                                             OK
++ Slashings - slashings_with_random_state [Preset: minimal]                                  OK
+```
+## EF - heze - Epoch Processing - Slashings reset [Preset: minimal]
+```diff
++ Slashings reset - flush_slashings [Preset: minimal]                                        OK
+```
+## EF - heze - Epoch Processing - Sync committee updates [Preset: minimal]
+```diff
++ Sync committee updates - sync_committees_no_progress_not_at_period_boundary [Preset: minim OK
++ Sync committee updates - sync_committees_progress_genesis [Preset: minimal]                OK
++ Sync committee updates - sync_committees_progress_misc_balances_genesis [Preset: minimal]  OK
++ Sync committee updates - sync_committees_progress_misc_balances_not_genesis [Preset: minim OK
++ Sync committee updates - sync_committees_progress_not_genesis [Preset: minimal]            OK
+```
+## EF - heze - Finality  [Preset: minimal]
+```diff
++ [Valid]   EF - heze - Finality - finality_no_updates_at_genesis [Preset: minimal]          OK
++ [Valid]   EF - heze - Finality - finality_rule_1 [Preset: minimal]                         OK
++ [Valid]   EF - heze - Finality - finality_rule_2 [Preset: minimal]                         OK
++ [Valid]   EF - heze - Finality - finality_rule_3 [Preset: minimal]                         OK
++ [Valid]   EF - heze - Finality - finality_rule_4 [Preset: minimal]                         OK
+```
+## EF - heze - Rewards  [Preset: minimal]
+```diff
++ EF - heze - Rewards - all_balances_too_low_for_reward [Preset: minimal]                    OK
++ EF - heze - Rewards - empty [Preset: minimal]                                              OK
++ EF - heze - Rewards - empty_leak [Preset: minimal]                                         OK
++ EF - heze - Rewards - full_all_correct [Preset: minimal]                                   OK
++ EF - heze - Rewards - full_but_partial_participation [Preset: minimal]                     OK
++ EF - heze - Rewards - full_but_partial_participation_leak [Preset: minimal]                OK
++ EF - heze - Rewards - full_leak [Preset: minimal]                                          OK
++ EF - heze - Rewards - full_random_0 [Preset: minimal]                                      OK
++ EF - heze - Rewards - full_random_1 [Preset: minimal]                                      OK
++ EF - heze - Rewards - full_random_2 [Preset: minimal]                                      OK
++ EF - heze - Rewards - full_random_3 [Preset: minimal]                                      OK
++ EF - heze - Rewards - full_random_4 [Preset: minimal]                                      OK
++ EF - heze - Rewards - full_random_leak [Preset: minimal]                                   OK
++ EF - heze - Rewards - full_random_low_balances_0 [Preset: minimal]                         OK
++ EF - heze - Rewards - full_random_low_balances_1 [Preset: minimal]                         OK
++ EF - heze - Rewards - full_random_misc_balances [Preset: minimal]                          OK
++ EF - heze - Rewards - full_random_seven_epoch_leak [Preset: minimal]                       OK
++ EF - heze - Rewards - full_random_ten_epoch_leak [Preset: minimal]                         OK
++ EF - heze - Rewards - full_random_without_leak_0 [Preset: minimal]                         OK
++ EF - heze - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]        OK
++ EF - heze - Rewards - half_full [Preset: minimal]                                          OK
++ EF - heze - Rewards - half_full_leak [Preset: minimal]                                     OK
++ EF - heze - Rewards - quarter_full [Preset: minimal]                                       OK
++ EF - heze - Rewards - quarter_full_leak [Preset: minimal]                                  OK
++ EF - heze - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal]     OK
++ EF - heze - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: minimal OK
++ EF - heze - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: minima OK
++ EF - heze - Rewards - some_very_low_effective_balances_that_did_not_attest_leak [Preset: m OK
++ EF - heze - Rewards - with_exited_validators [Preset: minimal]                             OK
++ EF - heze - Rewards - with_exited_validators_leak [Preset: minimal]                        OK
++ EF - heze - Rewards - with_not_yet_activated_validators [Preset: minimal]                  OK
++ EF - heze - Rewards - with_not_yet_activated_validators_leak [Preset: minimal]             OK
++ EF - heze - Rewards - with_slashed_validators [Preset: minimal]                            OK
++ EF - heze - Rewards - with_slashed_validators_leak [Preset: minimal]                       OK
+```
+## EF - heze - Sanity - Blocks  [Preset: minimal]
+```diff
++ [Invalid] EF - heze - Sanity - Blocks - invalid_all_zeroed_sig [Preset: minimal]           OK
++ [Invalid] EF - heze - Sanity - Blocks - invalid_duplicate_bls_changes_same_block [Preset:  OK
++ [Invalid] EF - heze - Sanity - Blocks - invalid_duplicate_proposer_slashings_same_block [P OK
++ [Invalid] EF - heze - Sanity - Blocks - invalid_duplicate_validator_exit_same_block [Prese OK
++ [Invalid] EF - heze - Sanity - Blocks - invalid_incorrect_block_sig [Preset: minimal]      OK
++ [Invalid] EF - heze - Sanity - Blocks - invalid_incorrect_proposer_index_sig_from_expected OK
++ [Invalid] EF - heze - Sanity - Blocks - invalid_incorrect_proposer_index_sig_from_proposer OK
++ [Invalid] EF - heze - Sanity - Blocks - invalid_incorrect_state_root [Preset: minimal]     OK
++ [Invalid] EF - heze - Sanity - Blocks - invalid_parent_from_same_slot [Preset: minimal]    OK
++ [Invalid] EF - heze - Sanity - Blocks - invalid_payload_attestation_invalid_signature [Pre OK
++ [Invalid] EF - heze - Sanity - Blocks - invalid_payload_attestation_too_old_slot [Preset:  OK
++ [Invalid] EF - heze - Sanity - Blocks - invalid_payload_attestation_wrong_beacon_block_roo OK
++ [Invalid] EF - heze - Sanity - Blocks - invalid_prev_slot_block_transition [Preset: minima OK
++ [Invalid] EF - heze - Sanity - Blocks - invalid_proposer_and_attester_slashings_same_valid OK
++ [Invalid] EF - heze - Sanity - Blocks - invalid_same_slot_block_transition [Preset: minima OK
++ [Invalid] EF - heze - Sanity - Blocks - invalid_similar_proposer_slashings_same_block [Pre OK
++ [Invalid] EF - heze - Sanity - Blocks - invalid_two_bls_changes_of_different_addresses_sam OK
++ [Invalid] EF - heze - Sanity - Blocks - invalid_withdrawal_fail_second_block_payload_isnt_ OK
++ [Invalid] EF - heze - Sanity - Blocks - process_parent_execution_payload__wrong_execution_ OK
++ [Invalid] EF - heze - Sanity - Blocks - slash_and_exit_same_index [Preset: minimal]        OK
++ [Invalid] EF - heze - Sanity - Blocks - voluntary_exit_fails_after_parent_payload_withdraw OK
++ [Valid]   EF - heze - Sanity - Blocks - activate_and_partial_withdrawal_max_effective_bala OK
++ [Valid]   EF - heze - Sanity - Blocks - activate_and_partial_withdrawal_overdeposit [Prese OK
++ [Valid]   EF - heze - Sanity - Blocks - attestation [Preset: minimal]                      OK
++ [Valid]   EF - heze - Sanity - Blocks - attestations_after_missed_slot_use_applied_parent_ OK
++ [Valid]   EF - heze - Sanity - Blocks - attester_slashing [Preset: minimal]                OK
++ [Valid]   EF - heze - Sanity - Blocks - balance_driven_status_transitions [Preset: minimal OK
++ [Valid]   EF - heze - Sanity - Blocks - bls_change [Preset: minimal]                       OK
++ [Valid]   EF - heze - Sanity - Blocks - bls_to_execution_change_and_parent_payload_pq_regi OK
++ [Valid]   EF - heze - Sanity - Blocks - builder_payment_after_missed_epochs [Preset: minim OK
++ [Valid]   EF - heze - Sanity - Blocks - builder_payment_removed_when_proposer_slashes_itse OK
++ [Valid]   EF - heze - Sanity - Blocks - builder_payment_weight_no_double_counting_target_e OK
++ [Valid]   EF - heze - Sanity - Blocks - duplicate_attestation_same_block [Preset: minimal] OK
++ [Valid]   EF - heze - Sanity - Blocks - empty_block_transition [Preset: minimal]           OK
++ [Valid]   EF - heze - Sanity - Blocks - empty_block_transition_large_validator_set [Preset OK
++ [Valid]   EF - heze - Sanity - Blocks - empty_epoch_transition [Preset: minimal]           OK
++ [Valid]   EF - heze - Sanity - Blocks - empty_epoch_transition_large_validator_set [Preset OK
++ [Valid]   EF - heze - Sanity - Blocks - empty_epoch_transition_not_finalizing [Preset: min OK
++ [Valid]   EF - heze - Sanity - Blocks - epoch_boundary_empty_parent_gap_1_epoch [Preset: m OK
++ [Valid]   EF - heze - Sanity - Blocks - epoch_boundary_empty_parent_gap_2_epochs [Preset:  OK
++ [Valid]   EF - heze - Sanity - Blocks - epoch_boundary_empty_parent_gap_5_epochs [Preset:  OK
++ [Valid]   EF - heze - Sanity - Blocks - epoch_boundary_full_parent_all_requests_gap_5_epoc OK
++ [Valid]   EF - heze - Sanity - Blocks - epoch_boundary_full_parent_gap_1_epoch [Preset: mi OK
++ [Valid]   EF - heze - Sanity - Blocks - epoch_boundary_full_parent_gap_2_epochs [Preset: m OK
++ [Valid]   EF - heze - Sanity - Blocks - epoch_boundary_full_parent_gap_5_epochs [Preset: m OK
++ [Valid]   EF - heze - Sanity - Blocks - exit_and_bls_change [Preset: minimal]              OK
++ [Valid]   EF - heze - Sanity - Blocks - full_random_operations_0 [Preset: minimal]         OK
++ [Valid]   EF - heze - Sanity - Blocks - full_random_operations_1 [Preset: minimal]         OK
++ [Valid]   EF - heze - Sanity - Blocks - full_random_operations_2 [Preset: minimal]         OK
++ [Valid]   EF - heze - Sanity - Blocks - full_random_operations_3 [Preset: minimal]         OK
++ [Valid]   EF - heze - Sanity - Blocks - high_proposer_index [Preset: minimal]              OK
++ [Valid]   EF - heze - Sanity - Blocks - historical_batch [Preset: minimal]                 OK
++ [Valid]   EF - heze - Sanity - Blocks - inactivity_scores_full_participation_leaking [Pres OK
++ [Valid]   EF - heze - Sanity - Blocks - inactivity_scores_leaking [Preset: minimal]        OK
++ [Valid]   EF - heze - Sanity - Blocks - many_partial_withdrawals_in_epoch_transition [Pres OK
++ [Valid]   EF - heze - Sanity - Blocks - max_attestations [Preset: minimal]                 OK
++ [Valid]   EF - heze - Sanity - Blocks - max_attester_slashings [Preset: minimal]           OK
++ [Valid]   EF - heze - Sanity - Blocks - max_bls_to_execution_changes [Preset: minimal]     OK
++ [Valid]   EF - heze - Sanity - Blocks - max_payload_attestations [Preset: minimal]         OK
++ [Valid]   EF - heze - Sanity - Blocks - max_proposer_slashings [Preset: minimal]           OK
++ [Valid]   EF - heze - Sanity - Blocks - max_voluntary_exits [Preset: minimal]              OK
++ [Valid]   EF - heze - Sanity - Blocks - missed_payload_next_block_with_withdrawals_satisfy OK
++ [Valid]   EF - heze - Sanity - Blocks - missed_payload_next_block_with_withdrawals_unsatis OK
++ [Valid]   EF - heze - Sanity - Blocks - missed_payload_next_block_without_withdrawals_sati OK
++ [Valid]   EF - heze - Sanity - Blocks - missed_payload_next_block_without_withdrawals_unsa OK
++ [Valid]   EF - heze - Sanity - Blocks - missed_payload_recovery_resumes_with_remaining_wit OK
++ [Valid]   EF - heze - Sanity - Blocks - missed_payload_recovery_resumes_without_remaining_ OK
++ [Valid]   EF - heze - Sanity - Blocks - multiple_different_proposer_slashings_same_block [ OK
++ [Valid]   EF - heze - Sanity - Blocks - multiple_different_validator_exits_same_block [Pre OK
++ [Valid]   EF - heze - Sanity - Blocks - partial_withdrawal_in_epoch_transition [Preset: mi OK
++ [Valid]   EF - heze - Sanity - Blocks - proposer_after_inactive_index [Preset: minimal]    OK
++ [Valid]   EF - heze - Sanity - Blocks - proposer_and_attester_slashings_partial_overlap [P OK
++ [Valid]   EF - heze - Sanity - Blocks - proposer_self_slashing [Preset: minimal]           OK
++ [Valid]   EF - heze - Sanity - Blocks - proposer_slashing [Preset: minimal]                OK
++ [Valid]   EF - heze - Sanity - Blocks - proposer_slashing_and_voluntary_exits_remove_pq_re OK
++ [Valid]   EF - heze - Sanity - Blocks - skipped_slots [Preset: minimal]                    OK
++ [Valid]   EF - heze - Sanity - Blocks - slash_and_exit_diff_index [Preset: minimal]        OK
++ [Valid]   EF - heze - Sanity - Blocks - switch_to_compounding_across_epoch_boundary [Prese OK
++ [Valid]   EF - heze - Sanity - Blocks - sync_committee_committee__empty [Preset: minimal]  OK
++ [Valid]   EF - heze - Sanity - Blocks - sync_committee_committee__full [Preset: minimal]   OK
++ [Valid]   EF - heze - Sanity - Blocks - sync_committee_committee__half [Preset: minimal]   OK
++ [Valid]   EF - heze - Sanity - Blocks - sync_committee_committee_genesis__empty [Preset: m OK
++ [Valid]   EF - heze - Sanity - Blocks - sync_committee_committee_genesis__full [Preset: mi OK
++ [Valid]   EF - heze - Sanity - Blocks - sync_committee_committee_genesis__half [Preset: mi OK
++ [Valid]   EF - heze - Sanity - Blocks - voluntary_exit [Preset: minimal]                   OK
++ [Valid]   EF - heze - Sanity - Blocks - voluntary_exit_after_parent_payload_pq_registratio OK
++ [Valid]   EF - heze - Sanity - Blocks - withdrawal_success_two_blocks [Preset: minimal]    OK
 ```
 ## EF - phase0 - Epoch Processing - Effective balance updates [Preset: minimal]
 ```diff

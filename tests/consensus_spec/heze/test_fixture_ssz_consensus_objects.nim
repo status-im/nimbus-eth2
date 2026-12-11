@@ -104,15 +104,6 @@ suite "EF - Heze - SSZ consensus objects " & preset():
   for pathKind, sszType in walkDir(SSZDir, relative = true, checkDir = true):
     doAssert pathKind == pcDir
 
-    if ConsensusFork.Heze.hasStaleFixtures and sszType in [
-        "BeaconBlock", "BeaconBlockBody", "BeaconState", "ExecutionPayloadBid",
-        "SignedBeaconBlock", "SignedExecutionPayloadBid",
-        "InclusionList", "SignedInclusionList",
-        # EIP-8483
-        "ExecutionPayloadEnvelope", "ExecutionRequests", "NewPayloadRequest",
-        "SignedExecutionPayloadEnvelope"]:
-      continue
-
     test &"  Testing    {sszType}":
       let path = SSZDir/sszType
       for pathKind, sszTestKind in walkDir(
@@ -122,50 +113,71 @@ suite "EF - Heze - SSZ consensus objects " & preset():
         for pathKind, sszTestCase in walkDir(
             path, relative = true, checkDir = true):
           let path = SSZDir/sszType/sszTestKind/sszTestCase
+          if not isValidEncoding(path):
+            continue
           let hash = loadExpectedHashTreeRoot(path)
 
           case sszType:
           of "AggregateAndProof": checkSSZ(gloas.AggregateAndProof, path, hash)
+          of "AggregationBits": checkSSZ(gloas.AggregationBits, path, hash)
           of "Attestation": checkSSZ(gloas.Attestation, path, hash)
           of "AttestationData": checkSSZ(AttestationData, path, hash)
+          of "Attestations": checkSSZ(seq[gloas.Attestation], path, hash)
           of "AttesterSlashing": checkSSZ(gloas.AttesterSlashing, path, hash)
+          of "AttesterSlashings":
+            checkSSZ(seq[gloas.AttesterSlashing], path, hash)
+          of "AttestingIndices": checkSSZ(gloas.AttestingIndices, path, hash)
           of "BeaconBlock": checkSSZ(heze.BeaconBlock, path, hash)
           of "BeaconBlockBody": checkSSZ(heze.BeaconBlockBody, path, hash)
           of "BeaconBlockHeader": checkSSZ(BeaconBlockHeader, path, hash)
           of "BeaconState": checkSSZ(heze.BeaconState, path, hash)
+          of "BlobKZGCommitments": checkSSZ(gloas.KzgCommitments, path, hash)
           of "BLSToExecutionChange": checkSSZ(BLSToExecutionChange, path, hash)
+          of "BLSToExecutionChanges":
+            checkSSZ(gloas.SignedBLSToExecutionChangeList, path, hash)
           of "Builder": checkSSZ(Builder, path, hash)
           of "BuilderDepositRequest":
             checkSSZ(gloas.BuilderDepositRequest, path, hash)
+          of "BuilderDepositRequests":
+            checkSSZ(gloas.BuilderDepositRequests, path, hash)
           of "BuilderExitRequest":
             checkSSZ(gloas.BuilderExitRequest, path, hash)
+          of "BuilderExitRequests":
+            checkSSZ(gloas.BuilderExitRequests, path, hash)
           of "BuilderPendingPayment": checkSSZ(BuilderPendingPayment, path, hash)
+          of "BuilderPendingWithdrawal":
+            checkSSZ(BuilderPendingWithdrawal, path, hash)
           of "BuilderPQRegistration":
             checkSSZ(heze.BuilderPQRegistration, path, hash)
           of "BuilderPQRegistrationRequest":
             checkSSZ(heze.BuilderPQRegistrationRequest, path, hash)
-          of "BuilderPendingWithdrawal":
-            checkSSZ(BuilderPendingWithdrawal, path, hash)
+          of "BuilderPQRegistrationRequests":
+            checkSSZ(seq[heze.BuilderPQRegistrationRequest], path, hash)
+          of "CellsBitList": checkSSZ(gloas.CellsPresentBits, path, hash)
           of "Checkpoint": checkSSZ(Checkpoint, path, hash)
           of "ConsolidationRequest": checkSSZ(ConsolidationRequest, path, hash)
+          of "ConsolidationRequests":
+            checkSSZ(gloas.ConsolidationRequests, path, hash)
           of "ContributionAndProof": checkSSZ(ContributionAndProof, path, hash)
-          of "DataColumnSidecar": checkSSZ(gloas.DataColumnSidecar, path, hash)
+          of "DataColumn": checkSSZ(seq[KzgCell], path, hash)
           of "DataColumnsByRootIdentifier":
             checkSSZ(DataColumnsByRootIdentifier, path, hash)
+          of "DataColumnSidecar": checkSSZ(gloas.DataColumnSidecar, path, hash)
           of "Deposit": checkSSZ(Deposit, path, hash)
           of "DepositData": checkSSZ(DepositData, path, hash)
           of "DepositMessage": checkSSZ(DepositMessage, path, hash)
           of "DepositRequest": checkSSZ(DepositRequest, path, hash)
+          of "Deposits": checkSSZ(seq[Deposit], path, hash)
           of "Eth1Block": checkSSZ(Eth1Block, path, hash)
           of "Eth1Data": checkSSZ(Eth1Data, path, hash)
           of "ExecutionPayload":
             checkSSZ(gloas.ExecutionPayload, path, hash)
-          of "ExecutionPayloadHeader":
-            checkSSZ(deneb.ExecutionPayloadHeader, path, hash)
-          of "ExecutionPayloadEnvelope":
-            checkSSZ(heze.ExecutionPayloadEnvelope, path, hash)
           of "ExecutionPayloadBid":
             checkSSZ(gloas.ExecutionPayloadBid, path, hash)
+          of "ExecutionPayloadEnvelope":
+            checkSSZ(heze.ExecutionPayloadEnvelope, path, hash)
+          of "ExecutionPayloadHeader":
+            checkSSZ(deneb.ExecutionPayloadHeader, path, hash)
           of "ExecutionRequests":
             checkSSZ(heze.ExecutionRequests, path, hash)
           of "Fork": checkSSZ(Fork, path, hash)
@@ -176,25 +188,34 @@ suite "EF - Heze - SSZ consensus objects " & preset():
             checkSSZ(gloas.IndexedAttestation, path, hash)
           of "IndexedPayloadAttestation":
             checkSSZ(IndexedPayloadAttestation, path, hash)
+          of "KZGProofs": checkSSZ(gloas.KzgProofs, path, hash)
           of "LightClientBootstrap":
             checkSSZ(gloas.LightClientBootstrap, path, hash)
-          of "LightClientHeader":
-            checkSSZ(gloas.LightClientHeader, path, hash)
-          of "LightClientUpdate":
-            checkSSZ(gloas.LightClientUpdate, path, hash)
           of "LightClientFinalityUpdate":
             checkSSZ(gloas.LightClientFinalityUpdate, path, hash)
+          of "LightClientHeader":
+            checkSSZ(gloas.LightClientHeader, path, hash)
           of "LightClientOptimisticUpdate":
             checkSSZ(gloas.LightClientOptimisticUpdate, path, hash)
+          of "LightClientUpdate":
+            checkSSZ(gloas.LightClientUpdate, path, hash)
           of "MatrixEntry":
             checkSSZ(MatrixEntry, path, hash)
+          of "NewPayloadRequest": checkSSZ(HezeNewPayloadRequest, path, hash)
+          of "PartialDataColumnGroupID":
+            checkSSZ(gloas.PartialDataColumnGroupID, path, hash)
+          of "PartialDataColumnPartsMetadata":
+            checkSSZ(gloas.PartialDataColumnPartsMetadata, path, hash)
+          of "PartialDataColumnSidecar":
+            checkSSZ(gloas.PartialDataColumnSidecar, path, hash)
           of "PayloadAttestation":
             checkSSZ(PayloadAttestation, path, hash)
           of "PayloadAttestationData":
             checkSSZ(PayloadAttestationData, path, hash)
           of "PayloadAttestationMessage":
             checkSSZ(PayloadAttestationMessage, path, hash)
-          of "NewPayloadRequest": checkSSZ(HezeNewPayloadRequest, path, hash)
+          of "PayloadAttestations":
+            checkSSZ(seq[PayloadAttestation], path, hash)
           of "PendingAttestation": checkSSZ(PendingAttestation, path, hash)
           of "PendingConsolidation": checkSSZ(PendingConsolidation, path, hash)
           of "PendingDeposit": checkSSZ(PendingDeposit, path, hash)
@@ -203,6 +224,7 @@ suite "EF - Heze - SSZ consensus objects " & preset():
           of "PowBlock": checkSSZ(PowBlock, path, hash)
           of "ProposerPreferences": checkSSZ(ProposerPreferences, path, hash)
           of "ProposerSlashing": checkSSZ(ProposerSlashing, path, hash)
+          of "ProposerSlashings": checkSSZ(seq[ProposerSlashing], path, hash)
           of "SignedAggregateAndProof":
             checkSSZ(gloas.SignedAggregateAndProof, path, hash)
           of "SignedBeaconBlock":
@@ -213,10 +235,10 @@ suite "EF - Heze - SSZ consensus objects " & preset():
             checkSSZ(SignedBLSToExecutionChange, path, hash)
           of "SignedContributionAndProof":
             checkSSZ(SignedContributionAndProof, path, hash)
-          of "SignedExecutionPayloadEnvelope":
-            checkSSZ(heze.SignedExecutionPayloadEnvelope, path, hash)
           of "SignedExecutionPayloadBid":
             checkSSZ(gloas.SignedExecutionPayloadBid, path, hash)
+          of "SignedExecutionPayloadEnvelope":
+            checkSSZ(heze.SignedExecutionPayloadEnvelope, path, hash)
           of "SignedProposerPreferences":
             checkSSZ(SignedProposerPreferences, path, hash)
           of "SignedVoluntaryExit": checkSSZ(SignedVoluntaryExit, path, hash)
@@ -229,19 +251,20 @@ suite "EF - Heze - SSZ consensus objects " & preset():
           of "SyncCommitteeContribution":
             checkSSZ(SyncCommitteeContribution, path, hash)
           of "SyncCommitteeMessage": checkSSZ(SyncCommitteeMessage, path, hash)
-          of "Withdrawal": checkSSZ(Withdrawal, path, hash)
-          of "WithdrawalRequest": checkSSZ(WithdrawalRequest, path, hash)
+          of "Transactions": checkSSZ(seq[gloas.Transaction], path, hash)
           of "Validator": checkSSZ(Validator, path, hash)
           of "ValidatorPQRegistration":
             checkSSZ(heze.ValidatorPQRegistration, path, hash)
           of "ValidatorPQRegistrationRequest":
             checkSSZ(heze.ValidatorPQRegistrationRequest, path, hash)
+          of "ValidatorPQRegistrationRequests":
+            checkSSZ(seq[heze.ValidatorPQRegistrationRequest], path, hash)
           of "VoluntaryExit": checkSSZ(VoluntaryExit, path, hash)
-          of "PartialDataColumnGroupID":
-            checkSSZ(gloas.PartialDataColumnGroupID, path, hash)
-          of "PartialDataColumnSidecar":
-            checkSSZ(gloas.PartialDataColumnSidecar, path, hash)
-          of "PartialDataColumnPartsMetadata":
-            checkSSZ(gloas.PartialDataColumnPartsMetadata, path, hash)
+          of "VoluntaryExits": checkSSZ(seq[SignedVoluntaryExit], path, hash)
+          of "Withdrawal": checkSSZ(Withdrawal, path, hash)
+          of "WithdrawalRequest": checkSSZ(WithdrawalRequest, path, hash)
+          of "WithdrawalRequests":
+            checkSSZ(gloas.WithdrawalRequests, path, hash)
+          of "Withdrawals": checkSSZ(seq[Withdrawal], path, hash)
           else:
             raise newException(ValueError, "Unsupported test: " & sszType)

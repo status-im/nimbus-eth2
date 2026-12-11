@@ -84,6 +84,15 @@ const SKIP = [
   # Parent state is not advanced to the bid's slot
   "gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch"]
 
+const HEZE_SKIP = [
+  "gossip_beacon_aggregate_and_proof__ignore_payload_pending_el_validation",
+  "gossip_beacon_aggregate_and_proof__reject_payload_failed_el_validation",
+  "gossip_beacon_aggregate_and_proof__valid_payload_validated",
+  "gossip_beacon_attestation__ignore_payload_pending_el_validation",
+  "gossip_beacon_attestation__reject_payload_failed_el_validation",
+  "gossip_beacon_attestation__valid_payload_validated",
+  "gossip_beacon_block__valid_parent_full"]
+
 func toValidationResult(expected: string): ValidationResult =
   case expected
   of "valid": ValidationResult.Accept
@@ -164,7 +173,9 @@ template gossipTest(
     consensusFork: static ConsensusFork, MsgType: typedesc,
     setup, validate, accept: untyped) =
   asyncTest $consensusFork & " - " & os_ops.splitPath(path).tail:
-    if os_ops.splitPath(path).tail in SKIP:
+    if os_ops.splitPath(path).tail in SKIP or (
+        consensusFork >= ConsensusFork.Heze and
+        os_ops.splitPath(path).tail in HEZE_SKIP):
       skip()
       return
     let
@@ -469,7 +480,8 @@ proc runGossipExecutionPayloadBid(
       bidPool[].addBid(message, res.get(), wallTime)
 
 template gossipSuite(
-    topic: static[string], handler: static[string], runner: untyped) =
+    topic: static[string], handler: static[string], runner: untyped,
+    usesEnvelopes: static bool = false) =
   const name = "EF - Networking - Gossip - " & topic & preset()
   suite name:
     const presetPath = SszTestsDir/const_preset
@@ -479,10 +491,10 @@ template gossipSuite(
         continue
       let fork = forkForPathComponent(path).valueOr:
         raiseAssert "Unknown test fork: " & testsPath
-      if fork.hasStaleFixtures:
-        continue
       withConsensusFork(fork):
-        when consensusFork >= ConsensusFork.Fulu:
+        when usesEnvelopes and consensusFork >= ConsensusFork.Heze:
+          debugHezeComment "Heze execution payload envelope gossip and storage"
+        elif consensusFork >= ConsensusFork.Fulu:
           for kind, path in walkDir(
               testsPath, relative = true, checkDir = true):
             if kind != pcDir:
@@ -510,7 +522,7 @@ gossipSuite(
   runGossipPayloadAttestationMessage)
 gossipSuite(
   "Execution Payload Envelope", "gossip_execution_payload_envelope",
-  runGossipExecutionPayloadEnvelope)
+  runGossipExecutionPayloadEnvelope, usesEnvelopes = true)
 gossipSuite(
   "Proposer Preferences", "gossip_proposer_preferences",
   runGossipProposerPreferences)
@@ -527,4 +539,4 @@ gossipSuite(
   "Beacon Block", "gossip_beacon_block", runGossipBeaconBlock)
 gossipSuite(
   "Execution Payload Bid", "gossip_execution_payload_bid",
-  runGossipExecutionPayloadBid)
+  runGossipExecutionPayloadBid, usesEnvelopes = true)

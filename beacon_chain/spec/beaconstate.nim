@@ -15,7 +15,7 @@ import
   ../validator_bucket_sort
 
 from std/algorithm import fill, isSorted, sort
-from std/sequtils import anyIt, filterIt, mapIt
+from std/sequtils import anyIt, mapIt
 from ./deposit_sig_cache import verify_deposit_signature_cached
 from ./helpers import is_builder_withdrawal_credential
 
@@ -252,22 +252,32 @@ func initiate_validator_exit*(
   ok(ExitQueueInfo(
     exit_queue_epoch: exit_queue_epoch, exit_queue_churn: exit_queue_churn))
 
-# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#new-remove_validator_pq_registration
+func del[T](x: var HashSeq[T], i: int) =
+  ## Move the last item into slot `i`, then drop the last slot, in place
+  let last = x.high
+  if i != last:
+    x[i] = x.item(last)
+  clearCaches(x, last.int64)
+  x.data.setLen(last)
+  x.resizeHashes()
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#new-remove_validator_pq_registration
 func remove_validator_pq_registration*(
     state: var heze.BeaconState, validator_index: ValidatorIndex) =
   template registrations: untyped = state.validator_pq_registrations
-  if registrations.asSeq.anyIt(it.validator_index == validator_index.uint64):
-    registrations = typeof(registrations).init(
-      registrations.asSeq.filterIt(
-        it.validator_index != validator_index.uint64))
+  for i, registration in registrations:
+    if registration.validator_index == validator_index.uint64:
+      registrations.del(i)
+      return
 
-# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#new-remove_builder_pq_registration
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#new-remove_builder_pq_registration
 func remove_builder_pq_registration(
     state: var heze.BeaconState, builder_pubkey: ValidatorPubKey) =
   template registrations: untyped = state.builder_pq_registrations
-  if registrations.asSeq.anyIt(it.builder_pubkey == builder_pubkey):
-    registrations = typeof(registrations).init(
-      registrations.asSeq.filterIt(it.builder_pubkey != builder_pubkey))
+  for i, registration in registrations:
+    if registration.builder_pubkey == builder_pubkey:
+      registrations.del(i)
+      return
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-initiate_builder_exit
 # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-initiate_builder_exit
