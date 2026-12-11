@@ -718,7 +718,7 @@ proc routePayloadAttestationMessage*(
 
 proc validateAndPublishEnvelope*(
     router: ref MessageRouter,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope
+    signedEnvelope: ForkySignedExecutionPayloadEnvelope
 ): Future[Result[void, cstring]] {.async: (raises: [CancelledError]).} =
   if router[].dag.cfg.is_future_slot(
       signedEnvelope.message.slot, router[].getCurrentBeaconTime()):
@@ -759,11 +759,8 @@ proc routeExecutionPayloadEnvelope*(
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
 ): Future[Result[void, cstring]] {.async: (raises: [CancelledError]).} =
   static: doAssert typeof(signedEnvelope).kind == typeof(signedBlock).kind
-  when typeof(signedEnvelope).kind >= ConsensusFork.Heze:
-    debugHezeComment "stub: heze envelope gossip validation and broadcast"
-  else:
-    (await router.validateAndPublishEnvelope(signedEnvelope)).isOkOr:
-      return err(error())
+  (await router.validateAndPublishEnvelope(signedEnvelope)).isOkOr:
+    return err(error())
 
   # Publish sidecars
   let finalSidecars = await publishSidecars(router, signedBlock, sidecarsOpt)
