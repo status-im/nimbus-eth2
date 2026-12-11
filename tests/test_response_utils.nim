@@ -709,9 +709,7 @@ suite "Response utilities test suite":
             indices: List[ColumnIndex, Limit(NUMBER_OF_COLUMNS)](
               valid.mapIt(it[].index)))
         # Reverse to exercise the unordered (table based) path.
-        var reversed = valid
-        reversed.reverse()
-        let res = groupSidecars(cfg, [ident], len(valid), reversed)
+        let res = groupSidecars(cfg, [ident], len(valid), valid.reversed)
         check:
           res.isOk() == true
           len(res.get()) == len(valid)
