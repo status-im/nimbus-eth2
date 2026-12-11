@@ -298,8 +298,9 @@ proc storeSidecars(
           sidecars[0][].signed_block_header.message.slot
       self.onDataColumnsStored(slot)
 
-proc enqueuePayload*(self: ref BlockProcessor, blck: gloas.SignedBeaconBlock)
-proc enqueuePayload*(self: ref BlockProcessor, blck: heze.SignedBeaconBlock)
+proc enqueuePayload*(
+    self: ref BlockProcessor,
+    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock)
 
 proc storeBackfillBlock(
     self: ref BlockProcessor,
@@ -1204,8 +1205,9 @@ proc storePayload(
 
 proc addPayload*(
     self: ref BlockProcessor,
-    signedBlock: gloas.SignedBeaconBlock,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
+                    heze.SignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
     maybeFinalized = false,
 ): Future[Result[void, PayloadVerifierError]] {.async: (raises: [CancelledError]).} =
@@ -1271,17 +1273,9 @@ proc addPayload*(
 
   res.mapConvert(void)
 
-proc addPayload*(
+proc enqueuePayload*(
     self: ref BlockProcessor,
-    signedBlock: heze.SignedBeaconBlock,
-    signedEnvelope: heze.SignedExecutionPayloadEnvelope,
-    sidecarsOpt: Opt[gloas.DataColumnSidecars],
-    maybeFinalized = false,
-): Future[Result[void, VerifierError]] {.async: (raises: [CancelledError]).} =
-  debugHezeComment "stub: heze addPayload not yet implemented"
-  ok()
-
-proc enqueuePayload*(self: ref BlockProcessor, blck: gloas.SignedBeaconBlock) =
+    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock) =
   ## Enqueue payload processing by block that is a valid block.
 
   template bid(): auto = blck.message.body.signed_execution_payload_bid
@@ -1323,9 +1317,6 @@ proc enqueuePayload*(self: ref BlockProcessor, blck: gloas.SignedBeaconBlock) =
 
   discard self.addPayload(blck, envelope, sidecarsOpt)
 
-proc enqueuePayload*(self: ref BlockProcessor, blck: heze.SignedBeaconBlock) =
-  debugHezeComment "stub: heze enqueuePayload not yet implemented"
-
 proc enqueuePayload*(self: ref BlockProcessor, blockRoot: Eth2Digest) =
   ## Enqueue payload processing by block root. If it is not a valid block, the
   ## enqueue request will be discarded silently.
@@ -1334,26 +1325,21 @@ proc enqueuePayload*(self: ref BlockProcessor, blockRoot: Eth2Digest) =
     dag = self.consensusManager.dag
     blockRef = dag.getBlockRef(blockRoot).valueOr:
       return
-    blck =
-      block:
-        let forkedBlock = dag.getForkedBlock(blockRef.bid).valueOr:
-          # We have checked that the block exists in the chain. There might be
-          # issues in reading the database or data in the memory is broken.
-          # Since no result is returned, we log for investigation.
-          debug "Enqueue payload from envelope. Block is missing in DB",
-            bid = shortLog(blockRef.bid)
-          return
-        withBlck(forkedBlock):
-          debugHezeComment "..."
-          when consensusFork == ConsensusFork.Gloas:
-            forkyBlck.asSigned()
-          else:
-            # Incorrect fork which shouldn't be happening.
-            debug "Enqueue payload from envelope. Block is in incorrect fork",
-              bid = shortLog(blockRef.bid)
-            return
+    forkedBlock = dag.getForkedBlock(blockRef.bid).valueOr:
+      # We have checked that the block exists in the chain. There might be
+      # issues in reading the database or data in the memory is broken.
+      # Since no result is returned, we log for investigation.
+      debug "Enqueue payload from envelope. Block is missing in DB",
+        bid = shortLog(blockRef.bid)
+      return
 
-  self.enqueuePayload(blck)
+  withBlck(forkedBlock):
+    when consensusFork >= ConsensusFork.Gloas:
+      self.enqueuePayload(forkyBlck.asSigned())
+    else:
+      # Incorrect fork which shouldn't be happening.
+      debug "Enqueue payload from envelope. Block is in incorrect fork",
+        bid = shortLog(blockRef.bid)
 
 proc enqueueSidecars*(
     self: ref BlockProcessor, blockRoot: Eth2Digest,
