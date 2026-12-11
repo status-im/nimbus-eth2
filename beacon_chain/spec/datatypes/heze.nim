@@ -454,6 +454,16 @@ template asTrusted*(
   isomorphicCast[TrustedSignedBeaconBlock](x)
 
 # Helpers to frequently used values
+template slot*(v: ExecutionPayloadEnvelope): Slot = v.payload.slot_number
+
+func shortLog*(v: ExecutionPayloadEnvelope): auto =
+  (
+    beacon_block_root: shortLog(v.beacon_block_root),
+    parent_beacon_block_root: shortLog(v.parent_beacon_block_root),
+    builder_index: v.builder_index,
+    payload: gloas.shortLog(v.payload),
+  )
+
 template builder_index*(v: BeaconBlock | TrustedBeaconBlock): uint64 =
   if v.body.signed_execution_payload_bid.message.builder_index ==
       BUILDER_INDEX_SELF_BUILD:

@@ -402,6 +402,14 @@ type
 
   NoEnvelope* = typeof(())
 
+  ForkyExecutionPayloadEnvelope* =
+    gloas.ExecutionPayloadEnvelope |
+    heze.ExecutionPayloadEnvelope
+
+  ForkySignedExecutionPayloadEnvelope* =
+    gloas.SignedExecutionPayloadEnvelope |
+    heze.SignedExecutionPayloadEnvelope
+
 const noEnvelope* = default(NoEnvelope)
 
 template kind*(
