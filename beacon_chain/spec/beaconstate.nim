@@ -2498,8 +2498,9 @@ func initialize_ptc_window(
         inc i
 
 # upgrade_to_altair
-func upgrade_to_next*(cfg: RuntimeConfig, pre: phase0.BeaconState, _: var StateCache):
-    altair.BeaconState =
+func upgrade_to_next*(
+    cfg: RuntimeConfig, pre: phase0.BeaconState,
+    post: var altair.BeaconState, _: var StateCache) =
   var
     empty_participation: altair.EpochParticipationFlags
     inactivity_scores = HashList[uint64, Limit VALIDATOR_REGISTRY_LIMIT]()
@@ -2509,7 +2510,6 @@ func upgrade_to_next*(cfg: RuntimeConfig, pre: phase0.BeaconState, _: var StateC
   doAssert inactivity_scores.data.setLen(pre.validators.len)
   inactivity_scores.resetCache()
 
-  template post: untyped = result
   post = altair.BeaconState(
     genesis_time: pre.genesis_time,
     genesis_validators_root: pre.genesis_validators_root,
@@ -2561,14 +2561,13 @@ func upgrade_to_next*(cfg: RuntimeConfig, pre: phase0.BeaconState, _: var StateC
   post.current_sync_committee = get_next_sync_committee(post)
   post.next_sync_committee = get_next_sync_committee(post)
 
-  # result = post
-
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.1/specs/bellatrix/fork.md#upgrading-the-state
 # upgrade_to_bellatrix
-func upgrade_to_next*(cfg: RuntimeConfig, pre: altair.BeaconState, _: var StateCache):
-    bellatrix.BeaconState =
+func upgrade_to_next*(
+    cfg: RuntimeConfig, pre: altair.BeaconState,
+    post: var bellatrix.BeaconState, _: var StateCache) =
   let epoch = get_current_epoch(pre)
-  bellatrix.BeaconState(
+  post = bellatrix.BeaconState(
     # Versioning
     genesis_time: pre.genesis_time,
     genesis_validators_root: pre.genesis_validators_root,
@@ -2623,8 +2622,9 @@ func upgrade_to_next*(cfg: RuntimeConfig, pre: altair.BeaconState, _: var StateC
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.1/specs/capella/fork.md#upgrading-the-state
 # upgrade_to_capella
-func upgrade_to_next*(cfg: RuntimeConfig, pre: bellatrix.BeaconState, _: var StateCache):
-    capella.BeaconState =
+func upgrade_to_next*(
+    cfg: RuntimeConfig, pre: bellatrix.BeaconState,
+    post: var capella.BeaconState, _: var StateCache) =
   let
     epoch = get_current_epoch(pre)
     latest_execution_payload_header = capella.ExecutionPayloadHeader(
@@ -2645,7 +2645,7 @@ func upgrade_to_next*(cfg: RuntimeConfig, pre: bellatrix.BeaconState, _: var Sta
       withdrawals_root: Eth2Digest()  # [New in Capella]
     )
 
-  capella.BeaconState(
+  post = capella.BeaconState(
     # Versioning
     genesis_time: pre.genesis_time,
     genesis_validators_root: pre.genesis_validators_root,
@@ -2707,8 +2707,9 @@ func upgrade_to_next*(cfg: RuntimeConfig, pre: bellatrix.BeaconState, _: var Sta
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.3/specs/deneb/fork.md#upgrading-the-state
 # upgrade_to_deneb
-func upgrade_to_next*(cfg: RuntimeConfig, pre: capella.BeaconState, _: var StateCache):
-    deneb.BeaconState =
+func upgrade_to_next*(
+    cfg: RuntimeConfig, pre: capella.BeaconState,
+    post: var deneb.BeaconState, _: var StateCache) =
   let
     epoch = get_current_epoch(pre)
     latest_execution_payload_header = deneb.ExecutionPayloadHeader(
@@ -2731,7 +2732,7 @@ func upgrade_to_next*(cfg: RuntimeConfig, pre: capella.BeaconState, _: var State
       excess_blob_gas: 0 # [New in Deneb]
     )
 
-  deneb.BeaconState(
+  post = deneb.BeaconState(
     # Versioning
     genesis_time: pre.genesis_time,
     genesis_validators_root: pre.genesis_validators_root,
@@ -2794,8 +2795,8 @@ func upgrade_to_next*(cfg: RuntimeConfig, pre: capella.BeaconState, _: var State
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/electra/fork.md#upgrading-the-state
 # upgrade_to_electra
 func upgrade_to_next*(
-    cfg: RuntimeConfig, pre: deneb.BeaconState, cache: var StateCache):
-    electra.BeaconState =
+    cfg: RuntimeConfig, pre: deneb.BeaconState,
+    post: var electra.BeaconState, cache: var StateCache) =
   let epoch = get_current_epoch(pre)
 
   var earliest_exit_epoch =
@@ -2806,7 +2807,6 @@ func upgrade_to_next*(
         earliest_exit_epoch = v.exit_epoch
   earliest_exit_epoch += 1
 
-  template post: untyped = result
   post = electra.BeaconState(
     # Versioning
     genesis_time: pre.genesis_time,
@@ -2915,16 +2915,14 @@ func upgrade_to_next*(
     if has_compounding_withdrawal_credential(type(post).kind, validator):
       queue_excess_active_balance(post, index.uint64)
 
-  # result = post
-
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.6/specs/fulu/fork.md#upgrading-the-state
 # upgrade_to_fulu
 func upgrade_to_next*(
-    cfg: RuntimeConfig, pre: electra.BeaconState, cache: var StateCache):
-    fulu.BeaconState =
+    cfg: RuntimeConfig, pre: electra.BeaconState,
+    post: var fulu.BeaconState, cache: var StateCache) =
   let epoch = get_current_epoch(pre)
 
-  fulu.BeaconState(
+  post = fulu.BeaconState(
     # Versioning
     genesis_time: pre.genesis_time,
     genesis_validators_root: pre.genesis_validators_root,
@@ -3001,8 +2999,8 @@ func upgrade_to_next*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/fork.md#upgrading-the-state
 # upgrade_to_gloas
 func upgrade_to_next*(
-    cfg: RuntimeConfig, pre: fulu.BeaconState, cache: var StateCache):
-    gloas.BeaconState =
+    cfg: RuntimeConfig, pre: fulu.BeaconState,
+    post: var gloas.BeaconState, cache: var StateCache) =
   let epoch = get_current_epoch(pre)
 
   const full_execution_payload_availability = block:
@@ -3011,7 +3009,6 @@ func upgrade_to_next*(
       setBit(res, i)
     res
 
-  template post: untyped = result
   post = gloas.BeaconState(
     # Versioning
     genesis_time: pre.genesis_time,
@@ -3104,16 +3101,15 @@ func upgrade_to_next*(
 
   onboard_builders_from_pending_deposits(cfg, post)
   initialize_ptc_window(post, cache)
-  # result = post
 
 # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/fork.md#upgrading-the-state
 # upgrade_to_heze
 func upgrade_to_next*(
-    cfg: RuntimeConfig, pre: gloas.BeaconState, _: var StateCache):
-    heze.BeaconState =
+    cfg: RuntimeConfig, pre: gloas.BeaconState,
+    post: var heze.BeaconState, _: var StateCache) =
   let epoch = get_current_epoch(pre)
 
-  heze.BeaconState(
+  post = heze.BeaconState(
     # Versioning
     genesis_time: pre.genesis_time,
     genesis_validators_root: pre.genesis_validators_root,

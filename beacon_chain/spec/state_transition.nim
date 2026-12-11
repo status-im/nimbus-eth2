@@ -195,8 +195,9 @@ func maybeUpgradeState*(
         when consensusFork < high(ConsensusFork):
           const nextFork = succ(consensusFork)
           let newState = (ref ForkedHashedBeaconState)(kind: nextFork)
-          newState[].forky(nextFork).data =
-            upgrade_to_next(cfg, state.forky(consensusFork).data, cache)
+          upgrade_to_next(
+            cfg, state.forky(consensusFork).data,
+            newState[].forky(nextFork).data, cache)
           state = move(newState[])
 
     withState(state):

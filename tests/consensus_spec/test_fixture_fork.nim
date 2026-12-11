@@ -44,7 +44,10 @@ proc runTest(
       when BeaconStateAnte is phase0.BeaconState:
         cfg.ALTAIR_FORK_EPOCH = preState[].slot.epoch
 
-      let upgradedState = newClone(upgrade_to_next(cfg, preState[], cache))
+      let upgradedState = block:
+        let res = (ref BeaconStatePost)()
+        upgrade_to_next(cfg, preState[], res[], cache)
+        res
       check: upgradedState[].hash_tree_root() == postState[].hash_tree_root()
       reportDiff(upgradedState, postState)
 
