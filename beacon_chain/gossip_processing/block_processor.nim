@@ -26,7 +26,8 @@ from ../consensus_object_pools/block_dag import
   BlockRef, OptimisticStatus, executionValid, root, shortLog, slot
 from ../consensus_object_pools/block_pools_types import
   ChainDAGRef, EpochRef, OnBlockAdded, PayloadVerifierError,
-  VerifierError, timeParams
+  VerifierError, timeParams,
+  EventExecutionPayloadGossipObject, init
 from ../consensus_object_pools/block_quarantine import
   addMissing, addSidecarless, addOrphan, addUnviable, clearProcessing, contains,
   get, pop, remove, startProcessing, clearProcessing, UnviableKind
@@ -243,7 +244,7 @@ from ../consensus_object_pools/block_clearance import
   addHeadExecutionPayload, checkHeadBlock, verifyBlockProposer
 
 proc verifySidecars(
-    signedBlock: gloas.SignedBeaconBlock,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
 ): Result[void, PayloadVerifierError] =
   sidecarsOpt.isErrOr:
@@ -357,7 +358,8 @@ from ../consensus_object_pools/spec_cache import get_attesting_indices
 proc newExecutionPayload*(
     elManager: ELManager,
     blck: SomeForkyBeaconBlock,
-    envelope: NoEnvelope | gloas.ExecutionPayloadEnvelope,
+    envelope: NoEnvelope | gloas.ExecutionPayloadEnvelope |
+              heze.ExecutionPayloadEnvelope,
     deadline: DeadlineFuture,
     retry: bool,
 ): Future[Opt[PayloadExecutionStatus]] {.async: (raises: [CancelledError]).} =
@@ -392,8 +394,10 @@ proc getExecutionValidity(
     elManager: ELManager,
     blck: bellatrix.SignedBeaconBlock | capella.SignedBeaconBlock |
           deneb.SignedBeaconBlock | electra.SignedBeaconBlock |
-          fulu.SignedBeaconBlock | gloas.SignedBeaconBlock,
-    envelope: NoEnvelope | gloas.SignedExecutionPayloadEnvelope,
+          fulu.SignedBeaconBlock | gloas.SignedBeaconBlock |
+          heze.SignedBeaconBlock,
+    envelope: NoEnvelope | gloas.SignedExecutionPayloadEnvelope |
+              heze.SignedExecutionPayloadEnvelope,
     deadline: DeadlineFuture,
     retry: bool,
 ): Future[Opt[OptimisticStatus]] {.async: (raises: [CancelledError]).} =
@@ -580,7 +584,8 @@ proc verifyPayloadOnCL(
                  deneb.SignedBeaconBlock | electra.SignedBeaconBlock |
                  fulu.SignedBeaconBlock | gloas.SignedBeaconBlock |
                  heze.SignedBeaconBlock,
-    signedEnvelope: NoEnvelope | gloas.SignedExecutionPayloadEnvelope):
+    signedEnvelope: NoEnvelope | gloas.SignedExecutionPayloadEnvelope |
+                    heze.SignedExecutionPayloadEnvelope):
     Result[void, string] =
   const consensusFork = typeof(signedBlock).kind
   # When the execution layer is not available to verify the payload, we do the
@@ -646,7 +651,8 @@ proc verifyPayload(
 proc verifyPayload(
     self: ref BlockProcessor,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
+                    heze.SignedExecutionPayloadEnvelope,
 ): Result[OptimisticStatus, PayloadVerifierError] =
   verifyPayloadOnCL(signedBlock, signedEnvelope).isOkOr:
     debug "Execution payload validation failed",
@@ -658,7 +664,8 @@ proc verifyPayload(
 proc verifyEnvelope(
     dag: ChainDAGRef,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
+                    heze.SignedExecutionPayloadEnvelope,
 ): bool =
   template bid: auto =
     signedBlock.message.body.signed_execution_payload_bid.message
@@ -1086,8 +1093,9 @@ proc addBlock*(
 
 proc storeBackfillPayload(
     self: var BlockProcessor,
-    signedBlock: gloas.SignedBeaconBlock,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
+                    heze.SignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
 ): Result[void, PayloadVerifierError] =
   self.envelopeQuarantine[].remove(signedEnvelope.message.beacon_block_root)
@@ -1100,8 +1108,9 @@ proc storeBackfillPayload(
 
 proc storePayload(
     self: ref BlockProcessor,
-    signedBlock: gloas.SignedBeaconBlock,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
+                    heze.SignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
     maybeFinalized: bool,
 ): Future[Result[BlockRef, PayloadVerifierError]] {.async: (raises: [CancelledError]).} =
@@ -1152,9 +1161,10 @@ proc storePayload(
     dag, signedBlock, signedEnvelope, optimisticStatus)
 
   # Notify fork choice so it materializes the block's FULL node.
-  self.consensusManager.attestationPool[].forkChoice.on_execution_payload(
-      dag.cfg, dag.timeParams, signedEnvelope).isOkOr:
-    warn "on_execution_payload failed", error,
+  let fcRes = self.consensusManager.attestationPool[].forkChoice
+    .on_execution_payload(dag.cfg, dag.timeParams, signedEnvelope)
+  if fcRes.isErr():
+    warn "on_execution_payload failed", error = fcRes.error(),
       blck = shortLog(signedBlock.root), slot = signedBlock.message.slot
 
   # Trigger fork choice to select the head and head payload status, then update
@@ -1184,7 +1194,7 @@ proc storePayload(
   # payload and blobs for a block are available and ready for payload
   # attestation
   if not isNil(dag.onEnvelopeAvailable):
-    dag.onEnvelopeAvailable(signedEnvelope)
+    dag.onEnvelopeAvailable(EventExecutionPayloadGossipObject.init(signedEnvelope))
 
   # Both the envelope and its data columns are now persisted, wake
   # up any PTC member waiting to send its payload attestation
