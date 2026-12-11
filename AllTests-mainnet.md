@@ -431,6 +431,14 @@ AllTests-mainnet
 + Has orphan                                                                                 OK
 + Pop orphan                                                                                 OK
 ```
+## Era file names
+```diff
++ Era file names of other networks are rejected                                              OK
++ EraFile.eras finds era files of a hyphenated network                                       OK
++ Hyphenated network name                                                                    OK
++ Malformed era file names are rejected                                                      OK
++ eraFileName round-trips through fromEraFile                                                OK
+```
 ## Eth2 specific discovery tests
 ```diff
 + Attestation subnet query                                                                   OK
