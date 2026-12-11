@@ -3138,7 +3138,7 @@ ConsensusSpecPreset-mainnet
 ```diff
 + EF - Heze - Fork - after_fork_deactivate_validators_from_gloas_to_heze [Preset: mainnet]   OK
 + EF - Heze - Fork - after_fork_deactivate_validators_wo_block_from_gloas_to_heze [Preset: m OK
-  EF - Heze - Fork - fork_base_state [Preset: mainnet]                                       Skip
++ EF - Heze - Fork - fork_base_state [Preset: mainnet]                                       OK
 + EF - Heze - Fork - fork_many_next_epoch [Preset: mainnet]                                  OK
 + EF - Heze - Fork - fork_next_epoch [Preset: mainnet]                                       OK
 + EF - Heze - Fork - fork_next_epoch_with_block [Preset: mainnet]                            OK
