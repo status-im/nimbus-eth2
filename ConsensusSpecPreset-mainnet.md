@@ -4002,7 +4002,7 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_beacon_aggregate_and_proof__ignore_far_future_slot                           OK
   heze - gossip_beacon_aggregate_and_proof__ignore_finalized_not_ancestor                    Skip
 + heze - gossip_beacon_aggregate_and_proof__ignore_payload_envelope_unseen                   OK
-  heze - gossip_beacon_aggregate_and_proof__ignore_payload_pending_el_validation             Skip
++ heze - gossip_beacon_aggregate_and_proof__ignore_payload_pending_el_validation             OK
 + heze - gossip_beacon_aggregate_and_proof__ignore_payload_status_without_envelope           OK
 + heze - gossip_beacon_aggregate_and_proof__ignore_same_data_root_without_superset           OK
 + heze - gossip_beacon_aggregate_and_proof__ignores_first_slot_after_epoch_window_closes     OK
@@ -4022,12 +4022,12 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_beacon_aggregate_and_proof__reject_multiple_committees                       OK
 + heze - gossip_beacon_aggregate_and_proof__reject_no_participants                           OK
 + heze - gossip_beacon_aggregate_and_proof__reject_not_aggregator                            OK
-  heze - gossip_beacon_aggregate_and_proof__reject_payload_failed_el_validation              Skip
++ heze - gossip_beacon_aggregate_and_proof__reject_payload_failed_el_validation              OK
 + heze - gossip_beacon_aggregate_and_proof__reject_same_slot_with_payload                    OK
 + heze - gossip_beacon_aggregate_and_proof__reject_target_not_ancestor                       OK
 + heze - gossip_beacon_aggregate_and_proof__reject_zero_committees                           OK
 + heze - gossip_beacon_aggregate_and_proof__valid                                            OK
-  heze - gossip_beacon_aggregate_and_proof__valid_payload_validated                          Skip
++ heze - gossip_beacon_aggregate_and_proof__valid_payload_validated                          OK
 + heze - gossip_beacon_aggregate_and_proof__valid_two_aggregators_same_data                  OK
 + heze - gossip_beacon_aggregate_and_proof__valid_within_clock_disparity                     OK
 ```
@@ -4097,7 +4097,7 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_beacon_attestation__ignore_block_not_seen                                    OK
   heze - gossip_beacon_attestation__ignore_finalized_not_ancestor                            Skip
 + heze - gossip_beacon_attestation__ignore_payload_envelope_unseen                           OK
-  heze - gossip_beacon_attestation__ignore_payload_pending_el_validation                     Skip
++ heze - gossip_beacon_attestation__ignore_payload_pending_el_validation                     OK
 + heze - gossip_beacon_attestation__ignore_payload_status_without_envelope                   OK
 + heze - gossip_beacon_attestation__ignores_first_slot_after_epoch_window_closes             OK
 + heze - gossip_beacon_attestation__ignores_first_slot_before_epoch_window_opens             OK
@@ -4108,12 +4108,12 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_beacon_attestation__reject_data_index_too_high                               OK
 + heze - gossip_beacon_attestation__reject_epoch_mismatch                                    OK
 + heze - gossip_beacon_attestation__reject_invalid_signature                                 OK
-  heze - gossip_beacon_attestation__reject_payload_failed_el_validation                      Skip
++ heze - gossip_beacon_attestation__reject_payload_failed_el_validation                      OK
 + heze - gossip_beacon_attestation__reject_same_slot_with_payload                            OK
 + heze - gossip_beacon_attestation__reject_target_not_ancestor                               OK
 + heze - gossip_beacon_attestation__reject_wrong_subnet                                      OK
 + heze - gossip_beacon_attestation__valid                                                    OK
-  heze - gossip_beacon_attestation__valid_payload_validated                                  Skip
++ heze - gossip_beacon_attestation__valid_payload_validated                                  OK
 + heze - gossip_beacon_attestation__valid_same_slot_index_zero                               OK
 + heze - gossip_beacon_attestation__valid_within_clock_disparity                             OK
 ```
@@ -4210,7 +4210,7 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_beacon_block__valid_max_proposer_slashings                                   OK
 + heze - gossip_beacon_block__valid_max_voluntary_exits                                      OK
 + heze - gossip_beacon_block__valid_parent_empty                                             OK
-  heze - gossip_beacon_block__valid_parent_full                                              Skip
++ heze - gossip_beacon_block__valid_parent_full                                              OK
 + heze - gossip_beacon_block__valid_previous_epoch_blob_limit_plus_one_at_epoch_start        OK
 + heze - gossip_beacon_block__valid_with_blob_kzg_commitments                                OK
 + heze - gossip_beacon_block__valid_within_clock_disparity                                   OK
@@ -4312,6 +4312,55 @@ ConsensusSpecPreset-mainnet
   gloas - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch           Skip
 + gloas - gossip_execution_payload_bid__valid_slot_at_upper_disparity                        OK
 + gloas - gossip_execution_payload_bid__valid_zero_value_first_bid                           OK
++ heze - gossip_execution_payload_bid__ignore_before_payload_attestation_due                 OK
++ heze - gossip_execution_payload_bid__ignore_builder_bid_limit_excludes_pending_balance     OK
++ heze - gossip_execution_payload_bid__ignore_builder_bid_limit_reached                      OK
++ heze - gossip_execution_payload_bid__ignore_builder_cannot_cover                           OK
++ heze - gossip_execution_payload_bid__ignore_builder_exit_in_parent_payload                 OK
++ heze - gossip_execution_payload_bid__ignore_builder_exit_with_pending_balance              OK
++ heze - gossip_execution_payload_bid__ignore_equal_value                                    OK
++ heze - gossip_execution_payload_bid__ignore_fee_recipient_mismatch                         OK
++ heze - gossip_execution_payload_bid__ignore_gas_limit_decrease_exceeding_limit_off_by_one  OK
++ heze - gossip_execution_payload_bid__ignore_gas_limit_incompatible                         OK
++ heze - gossip_execution_payload_bid__ignore_gas_limit_increase_exceeding_limit_off_by_one  OK
++ heze - gossip_execution_payload_bid__ignore_not_highest_value                              OK
++ heze - gossip_execution_payload_bid__ignore_on_head_parent_for_head_slot                   OK
++ heze - gossip_execution_payload_bid__ignore_on_head_parent_timely_head                     OK
+  heze - gossip_execution_payload_bid__ignore_parent_block_hash_unknown                      Skip
++ heze - gossip_execution_payload_bid__ignore_parent_block_unknown                           OK
++ heze - gossip_execution_payload_bid__ignore_parent_state_unavailable                       OK
++ heze - gossip_execution_payload_bid__ignore_preferences_not_seen                           OK
++ heze - gossip_execution_payload_bid__ignore_slot_outside_lower_disparity                   OK
++ heze - gossip_execution_payload_bid__ignore_slot_outside_upper_disparity                   OK
++ heze - gossip_execution_payload_bid__ignore_slot_past_parent_lookahead                     OK
++ heze - gossip_execution_payload_bid__ignore_slot_too_far_future                            OK
++ heze - gossip_execution_payload_bid__reject_block_hash_equals_parent_block_hash            OK
++ heze - gossip_execution_payload_bid__reject_builder_index_out_of_range                     OK
++ heze - gossip_execution_payload_bid__reject_builder_not_active                             OK
++ heze - gossip_execution_payload_bid__reject_builder_not_payload_version                    OK
++ heze - gossip_execution_payload_bid__reject_execution_payment_nonzero                      OK
++ heze - gossip_execution_payload_bid__reject_incorrect_prev_randao                          OK
++ heze - gossip_execution_payload_bid__reject_invalid_signature                              OK
++ heze - gossip_execution_payload_bid__reject_slot_not_higher_than_parent                    OK
++ heze - gossip_execution_payload_bid__reject_too_many_blobs                                 OK
++ heze - gossip_execution_payload_bid__valid                                                 OK
++ heze - gossip_execution_payload_bid__valid_at_payload_attestation_due                      OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_after_empty_parent                    OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_decrease_exceeding_limit              OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_decrease_within_limit                 OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_increase_exceeding_limit              OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_increase_within_limit                 OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_parent_under_step                     OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_target_equals_parent                  OK
++ heze - gossip_execution_payload_bid__valid_higher_value                                    OK
++ heze - gossip_execution_payload_bid__valid_max_blobs                                       OK
++ heze - gossip_execution_payload_bid__valid_on_head_parent_proposer_equivocation            OK
++ heze - gossip_execution_payload_bid__valid_on_head_parent_uses_parent_randao               OK
++ heze - gossip_execution_payload_bid__valid_parent_exit_unknown_pubkey                      OK
++ heze - gossip_execution_payload_bid__valid_parent_exit_wrong_source_address                OK
+  heze - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch            Skip
++ heze - gossip_execution_payload_bid__valid_slot_at_upper_disparity                         OK
++ heze - gossip_execution_payload_bid__valid_zero_value_first_bid                            OK
 ```
 ## EF - Networking - Gossip - Execution Payload Envelope [Preset: mainnet]
 ```diff
@@ -4344,6 +4393,35 @@ ConsensusSpecPreset-mainnet
 + gloas - gossip_execution_payload_envelope__valid_max_transactions_withheld_parent          OK
 + gloas - gossip_execution_payload_envelope__valid_max_withdrawal_requests                   OK
 + gloas - gossip_execution_payload_envelope__valid_max_withdrawals                           OK
++ heze - gossip_execution_payload_envelope__ignore_block_unseen                              OK
++ heze - gossip_execution_payload_envelope__ignore_duplicate                                 OK
++ heze - gossip_execution_payload_envelope__ignore_pre_finalized                             OK
++ heze - gossip_execution_payload_envelope__reject_block_failed_validation                   OK
++ heze - gossip_execution_payload_envelope__reject_block_hash_mismatch                       OK
++ heze - gossip_execution_payload_envelope__reject_builder_index_mismatch                    OK
++ heze - gossip_execution_payload_envelope__reject_empty_transaction                         OK
++ heze - gossip_execution_payload_envelope__reject_execution_requests_root_mismatch          OK
++ heze - gossip_execution_payload_envelope__reject_gas_limit_mismatch                        OK
++ heze - gossip_execution_payload_envelope__reject_incorrect_timestamp                       OK
++ heze - gossip_execution_payload_envelope__reject_invalid_block_hash                        OK
++ heze - gossip_execution_payload_envelope__reject_invalid_signature                         OK
++ heze - gossip_execution_payload_envelope__reject_parent_beacon_block_root_mismatch         OK
++ heze - gossip_execution_payload_envelope__reject_parent_hash_mismatch                      OK
++ heze - gossip_execution_payload_envelope__reject_prev_randao_mismatch                      OK
++ heze - gossip_execution_payload_envelope__reject_slot_mismatch                             OK
++ heze - gossip_execution_payload_envelope__reject_too_many_transactions                     OK
++ heze - gossip_execution_payload_envelope__reject_too_many_transactions_parent_gas_limit    OK
++ heze - gossip_execution_payload_envelope__reject_too_many_transactions_withheld_parent     OK
++ heze - gossip_execution_payload_envelope__reject_withdrawals_mismatch                      OK
++ heze - gossip_execution_payload_envelope__valid                                            OK
++ heze - gossip_execution_payload_envelope__valid_max_builder_deposit_requests               OK
++ heze - gossip_execution_payload_envelope__valid_max_builder_exit_requests                  OK
++ heze - gossip_execution_payload_envelope__valid_max_consolidation_requests                 OK
++ heze - gossip_execution_payload_envelope__valid_max_transactions                           OK
++ heze - gossip_execution_payload_envelope__valid_max_transactions_parent_gas_limit          OK
++ heze - gossip_execution_payload_envelope__valid_max_transactions_withheld_parent           OK
++ heze - gossip_execution_payload_envelope__valid_max_withdrawal_requests                    OK
++ heze - gossip_execution_payload_envelope__valid_max_withdrawals                            OK
 ```
 ## EF - Networking - Gossip - Payload Attestation Message [Preset: mainnet]
 ```diff
@@ -6953,6 +7031,25 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - heze - Finality - finality_rule_2 [Preset: mainnet]                         OK
 + [Valid]   EF - heze - Finality - finality_rule_3 [Preset: mainnet]                         OK
 + [Valid]   EF - heze - Finality - finality_rule_4 [Preset: mainnet]                         OK
+```
+## EF - heze - Random  [Preset: mainnet]
+```diff
++ [Valid]   EF - heze - Random - randomized_0 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_1 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_10 [Preset: mainnet]                             OK
++ [Valid]   EF - heze - Random - randomized_11 [Preset: mainnet]                             OK
++ [Valid]   EF - heze - Random - randomized_12 [Preset: mainnet]                             OK
++ [Valid]   EF - heze - Random - randomized_13 [Preset: mainnet]                             OK
++ [Valid]   EF - heze - Random - randomized_14 [Preset: mainnet]                             OK
++ [Valid]   EF - heze - Random - randomized_15 [Preset: mainnet]                             OK
++ [Valid]   EF - heze - Random - randomized_2 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_3 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_4 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_5 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_6 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_7 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_8 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_9 [Preset: mainnet]                              OK
 ```
 ## EF - heze - Rewards  [Preset: mainnet]
 ```diff

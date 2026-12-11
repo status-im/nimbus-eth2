@@ -84,15 +84,6 @@ const SKIP = [
   # Parent state is not advanced to the bid's slot
   "gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch"]
 
-const HEZE_SKIP = [
-  "gossip_beacon_aggregate_and_proof__ignore_payload_pending_el_validation",
-  "gossip_beacon_aggregate_and_proof__reject_payload_failed_el_validation",
-  "gossip_beacon_aggregate_and_proof__valid_payload_validated",
-  "gossip_beacon_attestation__ignore_payload_pending_el_validation",
-  "gossip_beacon_attestation__reject_payload_failed_el_validation",
-  "gossip_beacon_attestation__valid_payload_validated",
-  "gossip_beacon_block__valid_parent_full"]
-
 func toValidationResult(expected: string): ValidationResult =
   case expected
   of "valid": ValidationResult.Accept
@@ -173,9 +164,7 @@ template gossipTest(
     consensusFork: static ConsensusFork, MsgType: typedesc,
     setup, validate, accept: untyped) =
   asyncTest $consensusFork & " - " & os_ops.splitPath(path).tail:
-    if os_ops.splitPath(path).tail in SKIP or (
-        consensusFork >= ConsensusFork.Heze and
-        os_ops.splitPath(path).tail in HEZE_SKIP):
+    if os_ops.splitPath(path).tail in SKIP:
       skip()
       return
     let
@@ -217,11 +206,12 @@ template gossipTest(
           envQuarantine[].addUnviable(signedBlock.root)
         else:
           dag.updateHead(headRef, quarantine[], @[])
-    for blck in meta.blocks:
-      if blck.payload.len > 0:
-        dag.db.putExecutionPayloadEnvelope(parseTest(
-          path/blck.payload & ".ssz_snappy", SSZ,
-          gloas.SignedExecutionPayloadEnvelope))
+    when consensusFork >= ConsensusFork.Gloas:
+      for blck in meta.blocks:
+        if blck.payload.len > 0:
+          dag.db.putExecutionPayloadEnvelope(parseTest(
+            path/blck.payload & ".ssz_snappy", SSZ,
+            consensusFork.SignedExecutionPayloadEnvelope))
     when MsgType is SingleAttestation | electra.SignedAggregateAndProof |
         gloas.SignedAggregateAndProof:
       let attPool {.inject.} = newClone(AttestationPool.init(dag, quarantine))
@@ -243,7 +233,8 @@ template gossipTest(
           continue
         if msg.name.startsWith("execution_payload_envelope_"):
           dag.db.putExecutionPayloadEnvelope(parseTest(
-            path/msg.name & ".ssz_snappy", SSZ, gloas.SignedExecutionPayloadEnvelope))
+            path/msg.name & ".ssz_snappy", SSZ,
+            consensusFork.SignedExecutionPayloadEnvelope))
           continue
       let
         message {.inject.} =
@@ -361,11 +352,13 @@ proc runGossipPayloadAttestationMessage(
 proc runGossipExecutionPayloadEnvelope(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  gossipTest(
-      suiteName, path, consensusFork, gloas.SignedExecutionPayloadEnvelope,
-      dag.validateExecutionPayload(
-        quarantine, envQuarantine, message, wallTime)):
-    dag.db.putExecutionPayloadEnvelope(message)
+  when consensusFork >= ConsensusFork.Gloas:
+    gossipTest(
+        suiteName, path, consensusFork,
+        consensusFork.SignedExecutionPayloadEnvelope,
+        dag.validateExecutionPayload(
+          quarantine, envQuarantine, message, wallTime)):
+      dag.db.putExecutionPayloadEnvelope(message)
 
 proc runGossipBeaconAttestation(
     suiteName: static string, path: string,
@@ -458,7 +451,7 @@ template bidAttestationPool(
       check pool.forkChoice.on_execution_payload(
         dag.cfg, dag.timeParams, parseTest(
           path/blck.payload & ".ssz_snappy", SSZ,
-          gloas.SignedExecutionPayloadEnvelope)).isOk
+          consensusFork.SignedExecutionPayloadEnvelope)).isOk
     if blck.late:
       let signedBlock = loadBlock(
         path/blck.name & ".ssz_snappy", consensusFork)
@@ -480,8 +473,7 @@ proc runGossipExecutionPayloadBid(
       bidPool[].addBid(message, res.get(), wallTime)
 
 template gossipSuite(
-    topic: static[string], handler: static[string], runner: untyped,
-    usesEnvelopes: static bool = false) =
+    topic: static[string], handler: static[string], runner: untyped) =
   const name = "EF - Networking - Gossip - " & topic & preset()
   suite name:
     const presetPath = SszTestsDir/const_preset
@@ -492,9 +484,7 @@ template gossipSuite(
       let fork = forkForPathComponent(path).valueOr:
         raiseAssert "Unknown test fork: " & testsPath
       withConsensusFork(fork):
-        when usesEnvelopes and consensusFork >= ConsensusFork.Heze:
-          debugHezeComment "Heze execution payload envelope gossip and storage"
-        elif consensusFork >= ConsensusFork.Fulu:
+        when consensusFork >= ConsensusFork.Fulu:
           for kind, path in walkDir(
               testsPath, relative = true, checkDir = true):
             if kind != pcDir:
@@ -522,7 +512,7 @@ gossipSuite(
   runGossipPayloadAttestationMessage)
 gossipSuite(
   "Execution Payload Envelope", "gossip_execution_payload_envelope",
-  runGossipExecutionPayloadEnvelope, usesEnvelopes = true)
+  runGossipExecutionPayloadEnvelope)
 gossipSuite(
   "Proposer Preferences", "gossip_proposer_preferences",
   runGossipProposerPreferences)
@@ -539,4 +529,4 @@ gossipSuite(
   "Beacon Block", "gossip_beacon_block", runGossipBeaconBlock)
 gossipSuite(
   "Execution Payload Bid", "gossip_execution_payload_bid",
-  runGossipExecutionPayloadBid, usesEnvelopes = true)
+  runGossipExecutionPayloadBid)

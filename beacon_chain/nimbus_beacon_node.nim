@@ -2005,13 +2005,17 @@ proc installMessageValidators(node: BeaconNode) =
           when consensusFork >= ConsensusFork.Gloas:
             node.network.addValidator(
               getExecutionPayloadTopic(digest), proc (
-                signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
+                signedEnvelope: consensusFork.SignedExecutionPayloadEnvelope,
                 src: PeerId,
               ): ValidationResult =
                 if node.shouldSyncViaLightClient(node.currentSlot):
-                  toValidationResult(
-                    node.lightBlockProcessor.processExecutionPayloadEnvelope(
-                      signedEnvelope))
+                  when consensusFork >= ConsensusFork.Heze:
+                    debugHezeComment "stub: heze envelopes while syncing via light client"
+                    ValidationResult.Ignore
+                  else:
+                    toValidationResult(
+                      node.lightBlockProcessor.processExecutionPayloadEnvelope(
+                        signedEnvelope))
                 else:
                   toValidationResult(
                     node.processor[].processExecutionPayloadEnvelope(
