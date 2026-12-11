@@ -3330,3 +3330,22 @@ proc is_proposer_equivocation*(dag: ChainDAGRef, root: Eth2Digest): bool =
     if dag.getProposer(other, other.slot) == Opt.some(proposer):
       inc count
   count > 1
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-get_max_payload_gas_limit
+proc get_max_payload_gas_limit*(
+    dag: ChainDAGRef, parentRef: BlockRef, parentBlockHash: Eth2Digest,
+    bidGasLimit: uint64): uint64 =
+  let
+    executionParent = dag.executionParent(
+        parentRef, parentBlockHash).valueOr:
+      return bidGasLimit
+    executionParentBlock = dag.getForkedBlock(executionParent.bid).valueOr:
+      return bidGasLimit
+    parentGasLimit =
+      withBlck(executionParentBlock):
+        when consensusFork >= ConsensusFork.Gloas:
+          forkyBlck.message.body.signed_execution_payload_bid.message.gas_limit
+        else:
+          return bidGasLimit
+    q = parentGasLimit div 1024
+  parentGasLimit + (if q > 1: q - 1 else: 0)
