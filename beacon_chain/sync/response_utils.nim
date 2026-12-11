@@ -7,7 +7,7 @@
 
 {.push raises: [].}
 
-import std/[sequtils, strutils],
+import std/[sequtils, strutils, tables],
        results,
        ../spec/[helpers, forks, peerdas_helpers, column_map],
        ../consensus_object_pools/column_quarantine,
@@ -77,6 +77,10 @@ func shortLog*(eid: EnvelopeHid): string =
 func shortLog*(bid: BlockHid): string =
   $bid.slot & "@" & shortLog(bid.root) & ">" & shortLog(bid.parent_root)
 
+func sameInclusionProof(a, b: fulu.DataColumnSidecar): bool =
+  a.kzg_commitments_inclusion_proof == b.kzg_commitments_inclusion_proof and
+    a.kzg_commitments == b.kzg_commitments
+
 func groupSidecars*(
     cfg: RuntimeConfig,
     srange: SyncRange,
@@ -107,8 +111,14 @@ func groupSidecars*(
           return err("Invalid order or duplicate data column sidecars found")
 
     ? verify_data_column_sidecar(cfg, sidecar[])
-    # TODO (cheatfate): Batch verification could improve performance here.
-    ? verify_data_column_sidecar_inclusion_proof(sidecar[])
+
+    # Sidecars of the same block are contiguous (enforced above), so the
+    # previous record is the only candidate sibling.
+    let sameAsPrevious =
+      len(grouped) != 0 and grouped[^1].block_root == block_root and
+      sameInclusionProof(grouped[^1].sidecar[], sidecar[])
+    if not sameAsPrevious:
+      ? verify_data_column_sidecar_inclusion_proof(sidecar[])
 
     grouped.add(
       FuluColumnSidecarResponseRecord(
@@ -171,6 +181,7 @@ func groupSidecars*(
                 block_root: rident.block_root, index: rindex))
         res
     grouped: seq[FuluColumnSidecarResponseRecord]
+    verifiedByRoot: Table[Eth2Digest, ref fulu.DataColumnSidecar]
 
   for sidecar in columns:
     let
@@ -182,8 +193,14 @@ func groupSidecars*(
       return err("Received data column outside the request")
 
     ? verify_data_column_sidecar(cfg, sidecar[])
-    # TODO (cheatfate): Batch verification could improve performance here.
-    ? verify_data_column_sidecar_inclusion_proof(sidecar[])
+
+    # By-root responses carry no ordering guarantee, so remember the first
+    # verified sidecar of every block root.
+    let verified = verifiedByRoot.getOrDefault(block_root)
+    if isNil(verified) or not sameInclusionProof(verified[], sidecar[]):
+      ? verify_data_column_sidecar_inclusion_proof(sidecar[])
+      if isNil(verified):
+        verifiedByRoot[block_root] = sidecar
 
     grouped.add(
       FuluColumnSidecarResponseRecord(
