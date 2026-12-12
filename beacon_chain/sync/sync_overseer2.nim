@@ -7,7 +7,7 @@
 {.push raises: [].}
 
 import std/[sequtils, strutils, sets]
-import chronos, chronicles, results
+import chronos, chronicles, results, eth/p2p/discoveryv5/random2
 import
   ../spec/eth2_apis/rest_types,
   ../spec/[helpers, forks, network, column_map],
@@ -1348,6 +1348,15 @@ proc getMissingBlocksRequest(
           overseer.sdag.useDownload(blockRoot, DagEntity.Blocks)
           duplicates.incl(blockRoot)
           res.add(blockRoot)
+        else:
+          debug "Block root filtered", block_root = shortLog(blockRoot),
+            reason = "download_limit"
+      else:
+        debug "Block root filtered", block_root = shortLog(blockRoot),
+          reason = "known"
+    else:
+      debug "Block root filtered", block_root = shortLog(blockRoot),
+        reason = "duplicate"
 
   let delim = len(res)
 
@@ -1360,6 +1369,15 @@ proc getMissingBlocksRequest(
           overseer.sdag.useDownload(item, DagEntity.Blocks)
           duplicates.incl(item)
           res.add(item)
+        else:
+          debug "Block root filtered", block_root = shortLog(item),
+            reason = "download_limit"
+      else:
+        debug "Block root filtered", block_root = shortLog(item),
+          reason = "known"
+    else:
+      debug "Block root filtered", block_root = shortLog(item),
+        reason = "duplicate"
 
   if len(res) > 0:
     debug "Missing block roots request prepared",
@@ -1554,7 +1572,7 @@ proc doPeerPause(
     let
       currentTime = overseer.beaconClock.now()
       currentSlot = overseer.beaconClock.currentSlot()
-      timeToSlot =
+      timeToSleep =
         if overseer.syncDistance(peer) == 0:
           let
             next = currentSlot + 1
@@ -1563,28 +1581,34 @@ proc doPeerPause(
           if nanos <= 0:
             ZeroDuration
           else:
-            nanoseconds(nanos)
+            overseer.rng[].rand(seconds(nanoseconds(nanos)) - 1).seconds +
+              1.seconds
         else:
           1.seconds
 
-    debug "Peer is entering sleeping state", sleep_time = timeToSlot
+    debug "Peer is entering sleeping state", sleep_time = timeToSleep
     # Without this check peer.getFuture() could return absolutely new Future,
     # which will never be finished, because peer is already disconnected.
     if peer.connectionState != ConnectionState.Connected:
-      await sleepAsync(timeToSlot)
+      await sleepAsync(timeToSleep)
       return false
     else:
+      overseer.wakeupEvent.clear()
       let
         peerFut = peer.getFuture().join()
-        timeFut = sleepAsync(timeToSlot)
+        timeFut = sleepAsync(timeToSleep)
+        wakeFut = overseer.wakeupEvent.wait()
       try:
-        discard await race(timeFut, peerFut)
+        discard await race(timeFut, peerFut, wakeFut)
         if peerFut.finished():
-          await cancelAndWait(timeFut)
+          await cancelAndWait(timeFut, wakeFut)
           return false
-        await cancelAndWait(peerFut)
+        elif timeFut.finished():
+          await cancelAndWait(peerFut, wakeFut)
+        elif wakeFut.finished():
+          await cancelAndWait(peerFut, timeFut)
       except CancelledError as exc:
-        await cancelAndWait(timeFut, peerFut)
+        await cancelAndWait(timeFut, peerFut, wakeFut)
         raise exc
   true
 
@@ -3795,17 +3819,26 @@ proc finalMonitoringLoop(
   debug "Finalization monitoring stopped"
 
 proc addMissingBlocksRoot(overseer: SyncOverseerRef2, root: Eth2Digest) =
+  proc update(entry: SyncDagEntryRef) =
+    entry.flags.incl(DagEntryFlag.Pending)
+    entry.restoreDownload(DagEntity.Blocks)
   let bid = BlockId(root: root, slot: GENESIS_SLOT)
-  overseer.sdag.mgetOrPut(bid).flags.incl(DagEntryFlag.Pending)
+  overseer.sdag.mgetOrPut(bid).update()
   overseer.missingRoots.incl(bid.root)
 
 proc addMissingSidecarsRoot(overseer: SyncOverseerRef2, bid: BlockId) =
-  overseer.sdag.mgetOrPut(bid).flags.incl(DagEntryFlag.MissingSidecars)
+  proc update(entry: SyncDagEntryRef) =
+    entry.flags.incl(DagEntryFlag.MissingSidecars)
+    entry.restoreDownload(DagEntity.Sidecars)
+  overseer.sdag.mgetOrPut(bid).update()
   overseer.missingSidecars.incl(bid.root)
 
 proc addMissingEnvelopeRoot(overseer: SyncOverseerRef2, root: Eth2Digest) =
+  proc update(entry: SyncDagEntryRef) =
+    entry.flags.incl(DagEntryFlag.MissingEnvelope)
+    entry.restoreDownload(DagEntity.Envelopes)
   let bid = BlockId(root: root, slot: GENESIS_SLOT)
-  overseer.sdag.mgetOrPut(bid).flags.incl(DagEntryFlag.MissingEnvelope)
+  overseer.sdag.mgetOrPut(bid).update()
   overseer.missingEnvelopes.incl(bid.root)
 
 proc missingBlocksMonitoringLoop(
@@ -3824,8 +3857,9 @@ proc missingBlocksMonitoringLoop(
         overseer.addMissingBlocksRoot(record.root)
         roots.add(record.root)
       if len(roots) > 0:
-        debug "Missing block roots inserted into queue",
+        debug "Missing block roots added to the queue",
           block_roots = shortLog(roots), block_roots_length = len(roots)
+        overseer.wakeupEvent.fire()
       overseer.blockQuarantine[].missingEvent.clear()
   except CancelledError:
     discard
@@ -3848,8 +3882,9 @@ proc missingSidecarsMonitoringLoop(
         overseer.addMissingSidecarsRoot(bid)
         roots.add(bid.root)
       if len(roots) > 0:
-        debug "Missing sidecar block roots inserted into queue",
+        debug "Missing sidecar block roots added to the queue",
           block_roots = shortLog(roots), block_roots_length = len(roots)
+        overseer.wakeupEvent.fire()
       overseer.blockQuarantine[].sidecarlessEvent.clear()
   except CancelledError:
     discard
@@ -3873,8 +3908,9 @@ proc missingEnvelopesMonitoringLoop(
         overseer.addMissingEnvelopeRoot(record.root)
         roots.add(record.root)
       if len(roots) > 0:
-        debug "Missing envelope block roots inserted into queue",
+        debug "Missing envelope block roots added to the queue",
           block_roots = shortLog(roots), block_roots_length = len(roots)
+        overseer.wakeupEvent.fire()
       overseer.gloasEnvelopeQuarantine[].missingEvent.clear()
   except CancelledError:
     discard

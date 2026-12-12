@@ -34,6 +34,7 @@ type
     slots*: uint64
 
   SyncOverseer2* = object
+    rng*: ref HmacDrbgContext
     network*: Eth2Node
     consensusManager*: ref ConsensusManager
     config*: BeaconNodeConf
@@ -68,11 +69,13 @@ type
     statusMessages*: array[2, string]
     sdag*: SyncDag[Peer, PeerId]
     eraBid*: Opt[BlockId]
+    wakeupEvent*: AsyncEvent
 
   SyncOverseerRef2* = ref SyncOverseer2
 
 proc new*(
     t: typedesc[SyncOverseerRef2],
+    rng: ref HmacDrbgContext,
     net: Eth2Node,
     cm: ref ConsensusManager,
     configuration: BeaconNodeConf,
@@ -91,6 +94,7 @@ proc new*(
     sidecarsChunkSize = int(SLOTS_PER_EPOCH)
 ): SyncOverseerRef2 =
   SyncOverseerRef2(
+    rng: rng,
     network: net,
     consensusManager: cm,
     config: configuration,
@@ -109,6 +113,7 @@ proc new*(
     blocksChunkSize: blocksChunkSize,
     sidecarsChunkSize: sidecarsChunkSize,
     localPeerId: net.peerId(),
+    wakeupEvent: newAsyncEvent(),
     sdag: SyncDag.init(Peer, PeerId, cm.dag.cfg, cm.dag.genesisBlockRoot()),
   )
 
