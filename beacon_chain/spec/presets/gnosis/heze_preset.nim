@@ -8,11 +8,11 @@
 {.push raises: [], gcsafe.}
 
 # Mainnet preset - Heze (Gnosis version not available yet; EF mainnet for now)
-# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/presets/mainnet/heze.yaml
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/presets/mainnet/heze.yaml
 const
   # Execution
   # ---------------------------------------------------------------
-  # 2**10 (= 1,024) validator PQ registration requests
+  # 2**10 (= 1,024)
   MAX_VALIDATOR_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD* = 1024
-  # 2**10 (= 1,024) builder PQ registration requests
+  # 2**10 (= 1,024)
   MAX_BUILDER_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD* = 1024
