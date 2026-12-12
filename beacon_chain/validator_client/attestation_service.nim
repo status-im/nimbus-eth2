@@ -158,7 +158,7 @@ proc serveAttestations(
 
   let res =
     try:
-      await vc.submitPoolAttestations2Ssz(
+      await vc.submitPoolAttestationsV2(
         signed, consensusFork, vc.getMode()[FnKind.submitPoolAttestations])
     except ValidatorApiError as exc:
       warn "Unable to publish attestations",
@@ -169,6 +169,12 @@ proc serveAttestations(
       raise exc
 
   if res:
+    if len(signed) > 0:
+      let delay = vc.getDelay(
+        slot.attestation_deadline(vc.timeParams, consensusFork)).toFloatSeconds()
+      beacon_attestations_sent.inc(len(signed).int64)
+      for _ in signed:
+        beacon_attestation_sent_delay.observe(delay)
     (len(registered), len(signed), len(registered) - len(signed))
   else:
     (len(registered), 0, len(registered))
