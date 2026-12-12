@@ -108,6 +108,7 @@ AllTests-mainnet
 + get_beacon_proposer_index                                                                  OK
 + latest_block_root                                                                          OK
 + process_slots                                                                              OK
++ slash_validator returns the reward that the proposer receives                              OK
 ```
 ## Beacon time
 ```diff
