@@ -1579,10 +1579,14 @@ proc doPeerPause(
             nanos =
               (next.start_beacon_time(timeParams) - currentTime).nanoseconds
           if nanos <= 0:
-            ZeroDuration
+            1.seconds
           else:
-            overseer.rng[].rand(seconds(nanoseconds(nanos)) - 1).seconds +
+            let randomSeconds =
+              overseer.rng[].rand(seconds(nanoseconds(nanos)))
+            if randomSeconds == 0:
               1.seconds
+            else:
+              randomSeconds.seconds
         else:
           1.seconds
 
