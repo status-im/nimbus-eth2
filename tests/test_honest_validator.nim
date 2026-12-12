@@ -201,6 +201,19 @@ suite "Honest validator":
       for j in (SYNC_COMMITTEE_SUBNET_COUNT + 1'u64) .. 7'u64:
         check: nearSyncCommitteePeriod((EPOCHS_PER_SYNC_COMMITTEE_PERIOD * i - j).Epoch).isNone
 
+  test "includesNextSyncCommittee":
+    for i in 1'u64 .. 20'u64:
+      let periodStart = (EPOCHS_PER_SYNC_COMMITTEE_PERIOD * i).Epoch
+      # Before the period, its committee is the next one of the state.
+      for j in 1'u64 .. SYNC_COMMITTEE_SUBNET_COUNT:
+        check: includesNextSyncCommittee(
+          periodStart - j, (periodStart - j).start_slot)
+      # At its first epoch, only while the state has not reached it.
+      check:
+        includesNextSyncCommittee(periodStart, periodStart.start_slot - 1)
+        not includesNextSyncCommittee(periodStart, periodStart.start_slot)
+        not includesNextSyncCommittee(periodStart + 1, periodStart.start_slot)
+
   test "Liveness failsafe conditions":
     var x: array[Limit SLOTS_PER_HISTORICAL_ROOT, Eth2Digest]
     const MAX_MISSING_CONTIGUOUS = 3

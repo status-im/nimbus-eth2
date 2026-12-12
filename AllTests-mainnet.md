@@ -635,6 +635,7 @@ AllTests-mainnet
 + Mainnet attestation topics                                                                 OK
 + Payload failsafe conditions                                                                OK
 + Stability subnets                                                                          OK
++ includesNextSyncCommittee                                                                  OK
 + isNearSyncCommitteePeriod                                                                  OK
 + is_aggregator                                                                              OK
 + nextForkEpochAtEpoch with BPOs                                                             OK
