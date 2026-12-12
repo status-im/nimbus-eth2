@@ -481,7 +481,6 @@ proc proposeBlockAux(
   let
     engineBid =
       when fork == ConsensusFork.Heze:
-        debugHezeComment "stub: heze block proposals"
         await node.getExecutionPayload(
           fork, head, state, validator_index, validator.pubkey,
           shouldExtendPayload,
