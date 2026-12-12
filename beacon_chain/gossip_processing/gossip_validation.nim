@@ -1122,8 +1122,8 @@ proc validateAttestation*(
     let
       fork = pool.dag.forkAtEpoch(attestation.data.slot.epoch)
       pubkey = pool.dag.validatorKey(validator_index).valueOr:
-        # can't happen, in theory, because we checked the aggregator index above
-        return errIgnore("SingleAttestation: cannot find validator pubkey")
+        # an index without a known pubkey is not a committee member
+        return pool.checkedReject("SingleAttestation: cannot find validator pubkey")
 
     sigchecked = true
     if checkSignature:
