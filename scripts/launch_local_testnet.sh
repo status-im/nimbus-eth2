@@ -701,7 +701,7 @@ fi
 # "pkill" command.
 cleanup() {
   echo "Current port usage:"
-  lsof -i -P | grep LISTEN
+  lsof -i -P | grep LISTEN || true
 
   echo "Cleaning up"
 
@@ -843,8 +843,6 @@ if [[ "${RUN_NIMBUS_ETH1}" == "1" ]]; then
   fi
 
   source "./scripts/start_nimbus_el_nodes.sh"
-
-  CLEANUP_DIRS+=("${NIMBUS_ETH1_DATA_DIRS[@]}")
 
   MAIN_WEB3_URL="http://127.0.0.1:${NIMBUS_ETH1_RPC_PORTS[0]}"
   get_execution_genesis_block "$MAIN_WEB3_URL" > "$EXECUTION_GENESIS_BLOCK_JSON.nimbus"
