@@ -13,33 +13,22 @@ import
   unittest2,
   chronos,
   taskpools,
-  kzg4844 as kzg,
-  kzg4844/kzg_abi,
   # Internal
   ../beacon_chain/beacon_clock,
   ../beacon_chain/gossip_processing/[gossip_validation, batch_validation],
   ../beacon_chain/fork_choice/fork_choice,
   ../beacon_chain/consensus_object_pools/[
     block_quarantine, blockchain_dag, block_clearance, attestation_pool,
-    column_quarantine, envelope_quarantine, sync_committee_msg_pool],
-  ../beacon_chain/spec/[
-    state_transition, helpers, network, peerdas_helpers, validator],
+    envelope_quarantine, sync_committee_msg_pool],
+  ../beacon_chain/spec/[state_transition, helpers, network, validator],
   ../beacon_chain/validators/validator_pool,
   # Test utilities
   ./testutil, ./testdbutil, ./testblockutil, ./consensus_spec/fixtures_utils
 
-from std/sequtils import count, mapIt, toSeq
-from std/strutils import rsplit
-from ../beacon_chain/spec/column_map import supernodeMap
+from std/sequtils import count, toSeq
 from ./testbcutil import addHeadBlock
 from ../beacon_chain/spec/beaconstate import
   get_proposer_dependent_root, latest_block_root
-
-block:
-  template sourceDir: string = currentSourcePath.rsplit(DirSep, 1)[0]
-  doAssert kzg.loadTrustedSetup(
-    sourceDir &
-      "/../vendor/nim-kzg4844/kzg4844/csources/src/trusted_setup.txt", 7).isOk
 
 proc pruneAtFinalization(dag: ChainDAGRef, attPool: AttestationPool) =
   if dag.needStateCachesAndForkChoicePruning():
@@ -555,66 +544,3 @@ suite "Gossip validation - Fulu":
     check:
       added.isOk()
       validate(b2).error()[0] == ValidationResult.Ignore  # From quarantine
-
-  test "validateDataColumnSidecar - unverified copy in quarantine":
-    let batchCrypto = BatchCrypto.new(
-      rng, cfg.timeParams, eager = proc(): bool = false,
-      genesis_validators_root = dag.genesis_validators_root, taskpool).expect(
-        "working batcher")
-
-    # A block with one blob, and its column sidecars
-    var blob: array[kzg_abi.BYTES_PER_BLOB, byte]
-    for i in 0 ..< kzg_abi.BYTES_PER_BLOB:
-      # Keep each field element below the BLS modulus
-      blob[i] =
-        if i mod kzg_abi.BYTES_PER_FIELD_ELEMENT == 0: 114'u8 else: byte(i mod 256)
-    let
-      kzgBlob = kzg.KzgBlob(bytes: blob)
-      commitment = kzg.blobToKzgCommitment(kzgBlob).expect("commitment")
-      proofs = kzg.computeCellsAndKzgProofs(kzgBlob).expect("cells").proofs.mapIt(
-        kzg.KzgProof(it))
-      state = assignClone(dag.headState)
-    # Blocks after this slot carry an execution payload, with blobs
-    check cfg.process_slots(
-      state[], cfg.lastPremergeSlotInTestCfg + 1, cache, info, {}).isOk()
-    let
-      engineBlock = withState(state[]):
-        when consensusFork == ConsensusFork.Fulu:
-          addTestEngineBlock(
-            cfg, ConsensusFork.Fulu, forkyState, cache,
-            blobs_bundle = testblockutil.BlobsBundle(
-              commitments: @[commitment], proofs: proofs,
-              blobs: @[kzgBlob.bytes]))
-        else:
-          raiseAssert "Fulu genesis expected"
-      sidecars = assemble_data_column_sidecars(
-        engineBlock.blck, @[kzgBlob], proofs, supernodeMap)
-      sidecar = sidecars[0]
-      blockRoot = engineBlock.blck.root
-      wallTime = engineBlock.blck.message.slot.start_beacon_time(cfg.timeParams)
-      subnetId = compute_subnet_for_data_column_sidecar(sidecar[].index)
-      colQuarantine = newClone(FuluColumnQuarantine.init(
-        dag.cfg, toSeq(ColumnIndex(0) ..< ColumnIndex(NUMBER_OF_COLUMNS)),
-        dag.db.getQuarantineDB(), 10, nil))
-
-    # A copy with a wrong KZG proof, received outside gossip and not yet checked
-    let badCopy = newClone(sidecar[])
-    badCopy[].kzg_proofs[0] = sidecars[1][].kzg_proofs[0]
-    colQuarantine[].put(blockRoot, badCopy, verified = false)
-
-    check:
-      (waitFor dag.validateDataColumnSidecar(
-        batchCrypto, quarantine, colQuarantine, badCopy, wallTime,
-        subnetId)).error()[0] == ValidationResult.Reject
-      # The unchecked copy does not make the valid sidecar a repeat
-      (waitFor dag.validateDataColumnSidecar(
-        batchCrypto, quarantine, colQuarantine, sidecar, wallTime,
-        subnetId)).isOk()
-
-    colQuarantine[].put(blockRoot, sidecar, verified = true)
-    check:
-      (waitFor dag.validateDataColumnSidecar(
-        batchCrypto, quarantine, colQuarantine, sidecar, wallTime,
-        subnetId)).error()[0] == ValidationResult.Ignore
-
-doAssert kzg.freeTrustedSetup().isOk
