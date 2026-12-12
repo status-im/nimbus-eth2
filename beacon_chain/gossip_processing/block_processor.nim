@@ -22,6 +22,7 @@ from ../consensus_object_pools/blockchain_dag import
   forkAtEpoch, loadExecutionBlockHash,
   markExecutionValid, validatorKey, is_optimistic
 from ../beacon_clock import GetBeaconTimeFn, toFloatSeconds
+from ./gossip_validation import get_max_payload_gas_limit
 from ../consensus_object_pools/block_dag import
   BlockRef, OptimisticStatus, executionValid, root, shortLog, slot
 from ../consensus_object_pools/block_pools_types import
@@ -1214,9 +1215,29 @@ proc addPayload*(
   if signedBlock.message.slot <= self.consensusManager.dag.finalizedHead.slot:
     return self[].storeBackfillPayload(signedBlock, signedEnvelope, sidecarsOpt)
 
-  if signedEnvelope.message.compute_execution_block_hash() !=
-      signedBlock.message.body.signed_execution_payload_bid.message.block_hash:
-    debug "Envelope payload does not match bid's block hash",
+  template bid: untyped =
+    signedBlock.message.body.signed_execution_payload_bid.message
+  template payload: untyped = signedEnvelope.message.payload
+
+  let
+    dag = self.consensusManager.dag
+    blckRef = dag.getBlockRef(signedBlock.root)
+    maxGasLimit =
+      if blckRef.isSome:
+        dag.get_max_payload_gas_limit(
+          blckRef.get.parent, bid.parent_block_hash, bid.gas_limit)
+      else:
+        bid.gas_limit
+  if payload.block_hash != bid.block_hash or
+      payload.transactions.lenu64 >
+        maxGasLimit div dag.cfg.MIN_TRANSACTION_GAS or
+      payload.transactions.anyIt(it.len == 0):
+    debug "Envelope payload does not match bid",
+      blockRoot = shortLog(signedBlock.root)
+    return err(PayloadVerifierError.Invalid)
+
+  if signedEnvelope.message.compute_execution_block_hash() != bid.block_hash:
+    debug "Envelope payload block hash does not match bid",
       blockRoot = shortLog(signedBlock.root)
     return err(PayloadVerifierError.Invalid)
 

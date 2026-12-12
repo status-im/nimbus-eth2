@@ -803,7 +803,7 @@ proc validateBeaconBlock*(
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-get_max_payload_gas_limit
-proc get_max_payload_gas_limit(
+proc get_max_payload_gas_limit*(
     dag: ChainDAGRef, parentRef: BlockRef, parentBlockHash: Eth2Digest,
     bidGasLimit: uint64): uint64 =
   let
@@ -917,19 +917,19 @@ proc validateExecutionPayload*(
     return dag.checkedReject(
       "ExecutionPayload: payload's block hash does not match the bid's block hash")
 
-  # [REJECT] The envelope's execution requests root matches the bid's execution
-  # requests root
-  if not (hash_tree_root(envelope.execution_requests) ==
-      bid.execution_requests_root):
-    return dag.checkedReject(
-      "ExecutionPayload: envelope's execution requests root does not match the bid's")
-
   # [REJECT] The execution request counts are within their limits
   template reqs: untyped = envelope.execution_requests
   if reqs.deposits.lenu64 > MAX_DEPOSIT_REQUESTS_PER_PAYLOAD:
     return dag.checkedReject("ExecutionPayload: too many deposit requests")
   verify_execution_requests_limits(reqs).isOkOr:
     return dag.checkedReject(error)
+
+  # [REJECT] The envelope's execution requests root matches the bid's execution
+  # requests root
+  if not (hash_tree_root(envelope.execution_requests) ==
+      bid.execution_requests_root):
+    return dag.checkedReject(
+      "ExecutionPayload: envelope's execution requests root does not match the bid's")
 
   # [REJECT] The number of withdrawals is within the limit
   if payload.withdrawals.lenu64 > MAX_WITHDRAWALS_PER_PAYLOAD:
@@ -960,27 +960,6 @@ proc validateExecutionPayload*(
   if payload.parent_hash != bid.parent_block_hash:
     return dag.checkedReject(
       "ExecutionPayload: payload's parent hash does not match the latest block hash")
-
-  let builderKey = withState(dag.headState):
-    when consensusFork >= ConsensusFork.Gloas:
-      if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
-        forkyState.data.validators.item(proposerIndex).pubkey
-      else:
-        if bid.builder_index >= forkyState.data.builders.lenu64:
-          return dag.checkedReject("ExecutionPayload: unknown builder")
-        forkyState.data.builders.item(bid.builder_index).pubkey
-    else:
-      return dag.checkedReject("ExecutionPayload: invalid fork")
-
-  # [REJECT] The envelope signature is valid
-  if not verify_execution_payload_envelope_signature(
-      dag.forkAtEpoch(envelope.slot.epoch),
-      dag.genesis_validators_root,
-      envelope.slot.epoch,
-      signed_execution_payload_envelope.message,
-      builderKey,
-      signed_execution_payload_envelope.signature):
-    return dag.checkedReject("ExecutionPayload: invalid envelope signature")
 
   let bsi = BlockSlotId.init(blckRef.bid, payload.slot_number)
 
@@ -1015,6 +994,24 @@ proc validateExecutionPayload*(
           hash_tree_root(forkyState.data.payload_expected_withdrawals):
         return dag.checkedReject(
           "ExecutionPayload: payload's withdrawals do not match the expected withdrawals")
+
+      let builderKey =
+        if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
+          forkyState.data.validators.item(proposerIndex).pubkey
+        else:
+          if bid.builder_index >= forkyState.data.builders.lenu64:
+            return dag.checkedReject("ExecutionPayload: unknown builder")
+          forkyState.data.builders.item(bid.builder_index).pubkey
+
+      # [REJECT] The envelope signature is valid
+      if not verify_execution_payload_envelope_signature(
+          dag.forkAtEpoch(envelope.slot.epoch),
+          dag.genesis_validators_root,
+          envelope.slot.epoch,
+          signed_execution_payload_envelope.message,
+          builderKey,
+          signed_execution_payload_envelope.signature):
+        return dag.checkedReject("ExecutionPayload: invalid envelope signature")
     else:
       return dag.checkedReject("ExecutionPayload: invalid fork")
 
