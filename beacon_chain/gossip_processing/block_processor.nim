@@ -19,10 +19,9 @@ from ../consensus_object_pools/consensus_manager import
   ConsensusManager, to, updateHead, updateExecutionHead, checkExpectedEnvelope
 from ../consensus_object_pools/blockchain_dag import
   genesis_validators_root, getBlockRef, getForkedBlock, getProposer,
-  forkAtEpoch, loadExecutionBlockHash,
+  forkAtEpoch, get_max_payload_gas_limit, loadExecutionBlockHash,
   markExecutionValid, validatorKey, is_optimistic
 from ../beacon_clock import GetBeaconTimeFn, toFloatSeconds
-from ./gossip_validation import get_max_payload_gas_limit
 from ../consensus_object_pools/block_dag import
   BlockRef, OptimisticStatus, executionValid, root, shortLog, slot
 from ../consensus_object_pools/block_pools_types import
@@ -1209,13 +1208,16 @@ proc addPayload*(
 
   let
     dag = self.consensusManager.dag
-    blckRef = dag.getBlockRef(signedBlock.root)
-    maxGasLimit =
-      if blckRef.isSome:
-        dag.get_max_payload_gas_limit(
-          blckRef.get.parent, bid.parent_block_hash, bid.gas_limit)
-      else:
-        bid.gas_limit
+    blckRef = dag.getBlockRef(signedBlock.root).valueOr:
+      # Same handling as a `MissingParent` from `storePayload` below
+      self.envelopeQuarantine[].addOrphan(
+        dag.finalizedHead.slot, signedEnvelope)
+      if sidecarsOpt.isSome():
+        self.gloasColumnQuarantine[].put(
+          signedBlock.root, sidecarsOpt.get(), verified = false)
+      return err(PayloadVerifierError.MissingParent)
+    maxGasLimit = dag.get_max_payload_gas_limit(
+      blckRef.parent, bid.parent_block_hash, bid.gas_limit)
   if payload.block_hash != bid.block_hash or
       payload.transactions.lenu64 >
         maxGasLimit div dag.cfg.MIN_TRANSACTION_GAS or

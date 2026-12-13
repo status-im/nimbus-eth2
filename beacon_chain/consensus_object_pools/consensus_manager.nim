@@ -649,6 +649,9 @@ proc updateExecutionHead*(
     attempts = 0
     wallTime = getBeaconTimeFn()
     head = self.attestationPool[].getBeaconHead(self.dag.head)
+    lightClientInvalid =
+      self.lightClientHeadStatus == OptimisticStatus.invalidated
+  head.full = self.dag.headPayloadFull
 
   while not (await self.forkchoiceUpdated(
       head, wallTime.slotOrZero(self.dag.timeParams), deadline, retry)):
@@ -666,6 +669,12 @@ proc updateExecutionHead*(
       # We will try again soon .. hopefully with a new head
       warn "Deadline expired while looking for valid payload", attempts, head
       break
+
+    # A failed light client head says nothing about the fork choice
+    # head, which the next iteration reports instead
+    let lightClientFailed = not lightClientInvalid and
+      self.lightClientHeadStatus == OptimisticStatus.invalidated
+    lightClientInvalid = lightClientInvalid or lightClientFailed
 
     # Select new head for next attempt
     wallTime = getBeaconTimeFn()
@@ -685,7 +694,7 @@ proc updateExecutionHead*(
     # justified and finalized
     self[].updateHead(head.blck)
 
-    if sameHead:
+    if sameHead and not lightClientFailed:
       warn "No other head to try after invalid payload", attempts, head
       break
 
