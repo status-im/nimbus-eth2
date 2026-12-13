@@ -680,8 +680,24 @@ proc verifyEnvelope(
   ):
     return false
 
+  let
+    blckRef = dag.getBlockRef(signedBlock.root).valueOr:
+      return false
+    maxGasLimit = dag.get_max_payload_gas_limit(
+      blckRef.parent, bid.parent_block_hash, bid.gas_limit)
+  if envelope.payload.transactions.lenu64 >
+        maxGasLimit div dag.cfg.MIN_TRANSACTION_GAS or
+      envelope.payload.transactions.anyIt(it.len == 0):
+    return false
+
+  let state =
+    if dag.clearanceState.matches_block_slot(
+        signedBlock.root, signedBlock.message.slot):
+      addr dag.clearanceState
+    else:
+      addr dag.headState
   let builderKey =
-    withState(dag.headState):
+    withState(state[]):
       when consensusFork >= ConsensusFork.Gloas:
         if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
           forkyState.data.validators.item(
