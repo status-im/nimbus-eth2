@@ -664,7 +664,7 @@ proc verifyPayload(
 
 proc verifyEnvelope(
     dag: ChainDAGRef,
-    state: var (gloas.BeaconState | heze.BeaconState),
+    state: gloas.BeaconState | heze.BeaconState,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
     signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
                     heze.SignedExecutionPayloadEnvelope,
@@ -674,8 +674,6 @@ proc verifyEnvelope(
   ##
   ## This probably needs refactoring once
   ## https://github.com/ethereum/consensus-specs/pull/5819 is merged
-
-  const consensusFork = typeof(state).kind
 
   template bid: auto =
     signedBlock.message.body.signed_execution_payload_bid.message
@@ -687,9 +685,6 @@ proc verifyEnvelope(
     return false
 
   if not (
-    # [IGNORE] The envelope's block root has been seen (via gossip or non-gossip
-    # sources) (MAY be queued until block is retrieved)
-    #
     # [REJECT] The envelope's block passes validation
     envelope.beacon_block_root == signedBlock.root and
 
@@ -716,11 +711,12 @@ proc verifyEnvelope(
     # [REJECT] The payload's block hash matches the bid's block hash
     payload.block_hash == bid.block_hash and
 
-    # [REJECT] The payload builds on the execution head of the block's post-state
+    # [REJECT] The payload builds on the execution head of the block's
+    # post-state
     payload.parent_hash == bid.parent_block_hash and
 
-    # [REJECT] The envelope's execution requests root matches the bid's execution
-    # requests root
+    # [REJECT] The envelope's execution requests root matches the bid's
+    # execution requests root
     hash_tree_root(reqs) == bid.execution_requests_root and
 
     # [REJECT] The execution request counts are within their limits
