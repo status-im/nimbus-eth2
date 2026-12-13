@@ -60,8 +60,6 @@ fi
 for preset in mainnet minimal; do
   for nim in beacon_chain/spec/presets/"${preset}"/*_preset.nim; do
     fork="$(basename "${nim}" _preset.nim)"
-    # debugHezeComment, undo when beta.6 released
-    if [[ "${fork}" == "heze" ]]; then continue; fi
     yaml="presets/${preset}/${fork}.yaml"
     if curl -fsSL --retry 3 "https://raw.githubusercontent.com/${SPEC_REPO}/v${SPEC_VERSION}/${yaml}" -o "${tmp}/yaml"; then
       compare "${nim}" "# $(capitalize "${preset}") preset - $(capitalize "${fork}")"
@@ -81,8 +79,6 @@ fi
 
 for nim in beacon_chain/spec/presets/gnosis/*_preset.nim; do
   fork="$(basename "${nim}" _preset.nim)"
-  # debugHezeComment, undo when beta.6 released
-  if [[ "${fork}" == "heze" ]]; then continue; fi
   yaml="consensus/preset/gnosis/${fork}.yaml"
   if curl -fsSL --retry 3 "https://raw.githubusercontent.com/${GNOSIS_REPO}/${GNOSIS_VERSION}/${yaml}" -o "${tmp}/yaml" 2>/dev/null; then
     compare "${nim}" "# Gnosis preset - $(capitalize "${fork}")"

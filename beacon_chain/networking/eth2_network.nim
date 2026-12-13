@@ -2567,6 +2567,9 @@ proc createEth2Node*(
 
   let
     params = GossipSubParams.init(
+      # Preserve the pre-v2.5 queue and validation limits.
+      maxOutboundQueueBytes = int.high,
+      maxConcurrentValidations = int.high,
       pruneBackoff = chronos.minutes(1),
       unsubscribeBackoff = chronos.seconds(10),
       floodPublish = true,
