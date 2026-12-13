@@ -30,11 +30,8 @@ func verify_deposit_signature_cached*(
     depositSigValidity[key] = ok
     ok
 
-const MaxBuilderDepositSigsPerBlock = 16
-
 proc cacheBuilderDepositSigs*[N: static Limit](
     genesis_fork_version: Version, deposits: List[DepositRequest, N]) =
-  var verified = 0
   for d in deposits:
     if not is_builder_withdrawal_credential(d.withdrawal_credentials):
       continue
@@ -46,10 +43,7 @@ proc cacheBuilderDepositSigs*[N: static Limit](
         signature: d.signature)
       key = depositSigKey(dd)
     if key notin depositSigValidity:
-      if verified >= MaxBuilderDepositSigsPerBlock:
-        break
       depositSigValidity[key] = verify_deposit_signature(genesis_fork_version, dd)
-      inc verified
 
 proc clearBuilderDepositSigCache*() =
   reset(depositSigValidity)
