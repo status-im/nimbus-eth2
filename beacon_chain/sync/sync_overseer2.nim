@@ -1552,6 +1552,7 @@ proc doPeerPause(
     loopTime: chronos.Moment
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   let
+    rng = overseer.network.rng
     dag = overseer.consensusManager.dag
     timeParams = dag.cfg.timeParams
     peerHead = peer.getHeadBlockId()
@@ -1570,23 +1571,14 @@ proc doPeerPause(
 
   if not(peerEntry.isWorking()):
     let
-      currentTime = overseer.beaconClock.now()
-      currentSlot = overseer.beaconClock.currentSlot()
+      slotDuration = overseer.beaconClock.timeParams.SLOT_DURATION.seconds
       timeToSleep =
         if overseer.syncDistance(peer) == 0:
-          let
-            next = currentSlot + 1
-            nanos =
-              (next.start_beacon_time(timeParams) - currentTime).nanoseconds
-          if nanos <= 0:
+          let randomSeconds = rng[].rand(slotDuration)
+          if randomSeconds == 0:
             1.seconds
           else:
-            let randomSeconds =
-              overseer.rng[].rand(seconds(nanoseconds(nanos)))
-            if randomSeconds == 0:
-              1.seconds
-            else:
-              randomSeconds.seconds
+            randomSeconds.seconds
         else:
           1.seconds
 

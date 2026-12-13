@@ -34,7 +34,6 @@ type
     slots*: uint64
 
   SyncOverseer2* = object
-    rng*: ref HmacDrbgContext
     network*: Eth2Node
     consensusManager*: ref ConsensusManager
     config*: BeaconNodeConf
@@ -75,7 +74,6 @@ type
 
 proc new*(
     t: typedesc[SyncOverseerRef2],
-    rng: ref HmacDrbgContext,
     net: Eth2Node,
     cm: ref ConsensusManager,
     configuration: BeaconNodeConf,
@@ -94,7 +92,6 @@ proc new*(
     sidecarsChunkSize = int(SLOTS_PER_EPOCH)
 ): SyncOverseerRef2 =
   SyncOverseerRef2(
-    rng: rng,
     network: net,
     consensusManager: cm,
     config: configuration,
