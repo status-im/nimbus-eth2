@@ -721,10 +721,7 @@ proc verifyEnvelope(
 
     # [REJECT] The execution request counts are within their limits
     reqs.deposits.lenu64 <= MAX_DEPOSIT_REQUESTS_PER_PAYLOAD and
-    reqs.withdrawals.lenu64 <= MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD and
-    reqs.consolidations.lenu64 <= MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD and
-    reqs.builder_deposits.lenu64 <= MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD and
-    reqs.builder_exits.lenu64 <= MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD and
+    verify_execution_requests_limits(reqs).isOk and
 
     # [REJECT] The number of withdrawals is within the limit
     payload.withdrawals.lenu64 <= MAX_WITHDRAWALS_PER_PAYLOAD and
@@ -739,7 +736,7 @@ proc verifyEnvelope(
     payload.transactions.asSeq().allIt(it.len() > 0) and
 
     # [REJECT] The payload's block hash is computed correctly
-    payload.block_hash != envelope.compute_execution_block_hash() and
+    payload.block_hash == envelope.compute_execution_block_hash() and
 
     # [REJECT] The payload's timestamp is correct with respect to the slot
     payload.timestamp == dag.timeParams.compute_timestamp_at_slot(
