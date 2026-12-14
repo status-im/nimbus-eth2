@@ -229,6 +229,7 @@ AllTests-mainnet
 + a reorg whose run is entirely post-finalized resets it                                     OK
 + an advancing retention floor lifts runBottom                                               OK
 + fresh backfill descends from head to the retention floor                                   OK
++ unstored blocks below the backfill point stall the advertised slot                         OK
 ```
 ## ColumnMap test suite
 ```diff
