@@ -1019,14 +1019,14 @@ proc putFullExecutionPayloadEnvelope*(
   db.envelopes.putSZSSZ(key.data, value)
 
 proc putBlindedExecutionPayloadEnvelope(
-    db: BeaconChainDB, value: SignedBlindedExecutionPayloadEnvelope) =
+    db: BeaconChainDB, value: ForkySignedBlindedExecutionPayloadEnvelope) =
   if db.blindedEnvelopes == nil:
     return
   template key: untyped = value.message.beacon_block_root
   db.blindedEnvelopes.putSZSSZ(key.data, value)
 
 proc putExecutionPayloadEnvelope*(
-    db: BeaconChainDB, value: SignedBlindedExecutionPayloadEnvelope) =
+    db: BeaconChainDB, value: ForkySignedBlindedExecutionPayloadEnvelope) =
   db.putBlindedExecutionPayloadEnvelope(value)
 
 proc putExecutionPayloadEnvelope*(
@@ -1317,22 +1317,22 @@ proc getFullExecutionPayloadEnvelope(
     result.err()
 
 proc getBlindedExecutionPayloadEnvelope(
-    db: BeaconChainDB, root: Eth2Digest):
-    Opt[TrustedSignedBlindedExecutionPayloadEnvelope] =
+    db: BeaconChainDB, consensusFork: static ConsensusFork, root: Eth2Digest):
+    Opt[consensusFork.TrustedSignedBlindedExecutionPayloadEnvelope] =
   if db.blindedEnvelopes == nil:
-    return Opt.none(TrustedSignedBlindedExecutionPayloadEnvelope)
-  result.ok(TrustedSignedBlindedExecutionPayloadEnvelope())
+    return Opt.none(consensusFork.TrustedSignedBlindedExecutionPayloadEnvelope)
+  result.ok(default(consensusFork.TrustedSignedBlindedExecutionPayloadEnvelope))
   if db.blindedEnvelopes.getSZSSZ(root.data, result.get) != GetResult.found:
     result.err()
 
 proc getExecutionPayloadEnvelope*(
     db: BeaconChainDB, consensusFork: static ConsensusFork, root: Eth2Digest):
-    Opt[consensusFork.TrustedSignedExecutionPayloadEnvelope] =
-  db.getBlindedExecutionPayloadEnvelope(root).isErrOr:
+    Opt[consensusFork.TrustedSignedBlindedExecutionPayloadEnvelope] =
+  db.getBlindedExecutionPayloadEnvelope(consensusFork, root).isErrOr:
     return Opt.some(value())
   db.getFullExecutionPayloadEnvelope(consensusFork, root).isErrOr:
     return Opt.some(value().toTrustedSignedBlindedExecutionPayloadEnvelope())
-  Opt.none(TrustedSignedBlindedExecutionPayloadEnvelope)
+  Opt.none(consensusFork.TrustedSignedBlindedExecutionPayloadEnvelope)
 
 proc getBlockSZ*[X: ForkyTrustedSignedBeaconBlock](
     db: BeaconChainDB, key: Eth2Digest,

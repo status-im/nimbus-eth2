@@ -483,8 +483,9 @@ p2pProtocol BeaconSync(version = 1,
         if payloads[k].get().block_hash != blockHashes[k]:
           continue
 
+        debugHezeComment("fork")
         let blindedEnvelope = dag.db.getExecutionPayloadEnvelope(
-            blocks[i].root).valueOr:
+            ConsensusFork.Gloas, blocks[i].root).valueOr:
           continue
 
         # TODO extract from libp2pProtocol
@@ -545,8 +546,9 @@ p2pProtocol BeaconSync(version = 1,
       if payloads[i].get().block_hash != blockHashes[i]:
         continue
 
+      debugHezeComment("fork")
       let blindedEnvelope = dag.db.getExecutionPayloadEnvelope(
-          blockRef.root).valueOr:
+          ConsensusFork.Gloas, blockRef.root).valueOr:
         continue
 
       # TODO extract from libp2pProtocol
