@@ -613,20 +613,9 @@ template validateBeaconBlockPerFork(
 
   # [REJECT] The counts of `block.body.parent_execution_requests` are within
   # their respective limits.
-  template parent_execution_requests: untyped =
-    blck.body.parent_execution_requests
-  if parent_execution_requests.withdrawals.lenu64 >
-      MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("BeaconBlock: too many withdrawal requests")
-  if parent_execution_requests.consolidations.lenu64 >
-      MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("BeaconBlock: too many consolidation requests")
-  if parent_execution_requests.builder_deposits.lenu64 >
-      MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("BeaconBlock: too many builder deposit requests")
-  if parent_execution_requests.builder_exits.lenu64 >
-      MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("BeaconBlock: too many builder exit requests")
+  verify_execution_requests_limits(
+      blck.body.parent_execution_requests).isOkOr:
+    return dag.checkedReject(error)
 
   # [REJECT] The counts of the block body operations are within their
   # respective limits.
@@ -836,7 +825,7 @@ proc get_max_payload_gas_limit(
 proc validateExecutionPayload*(
     dag: ChainDAGRef, quarantine: ref Quarantine,
     envelopeQuarantine: ref EnvelopeQuarantine,
-    signed_execution_payload_envelope: SignedExecutionPayloadEnvelope,
+    signed_execution_payload_envelope: ForkySignedExecutionPayloadEnvelope,
     wallTime: BeaconTime): Result[void, ValidationError] =
   template envelope: untyped = signed_execution_payload_envelope.message
   template payload: auto = envelope.payload
@@ -939,16 +928,8 @@ proc validateExecutionPayload*(
   template reqs: untyped = envelope.execution_requests
   if reqs.deposits.lenu64 > MAX_DEPOSIT_REQUESTS_PER_PAYLOAD:
     return dag.checkedReject("ExecutionPayload: too many deposit requests")
-  if reqs.withdrawals.lenu64 > MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("ExecutionPayload: too many withdrawal requests")
-  if reqs.consolidations.lenu64 > MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject(
-      "ExecutionPayload: too many consolidation requests")
-  if reqs.builder_deposits.lenu64 > MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject(
-      "ExecutionPayload: too many builder deposit requests")
-  if reqs.builder_exits.lenu64 > MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("ExecutionPayload: too many builder exit requests")
+  verify_execution_requests_limits(reqs).isOkOr:
+    return dag.checkedReject(error)
 
   # [REJECT] The number of withdrawals is within the limit
   if payload.withdrawals.lenu64 > MAX_WITHDRAWALS_PER_PAYLOAD:
@@ -1141,8 +1122,8 @@ proc validateAttestation*(
     let
       fork = pool.dag.forkAtEpoch(attestation.data.slot.epoch)
       pubkey = pool.dag.validatorKey(validator_index).valueOr:
-        # can't happen, in theory, because we checked the aggregator index above
-        return errIgnore("SingleAttestation: cannot find validator pubkey")
+        # an index without a known pubkey is not a committee member
+        return pool.checkedReject("SingleAttestation: cannot find validator pubkey")
 
     sigchecked = true
     if checkSignature:
@@ -1387,7 +1368,7 @@ proc validateAggregate*(
 
   if checkSignature:
     let (aggregatorFut, slotFut, aggregateFut) = batchCrypto.scheduleAggregateChecks(
-      fork, signedAggregateAndProof, sig, pool.dag, attesting_indices
+      fork, signedAggregateAndProof, sig, pool.dag, shufflingRef, attesting_indices
     ).valueOr:
       return pool.checkedReject(error)
 
@@ -2063,48 +2044,37 @@ proc validateExecutionPayloadBid*(
       # [IGNORE] The bid's parent block hash is the hash of a known execution
       # payload
       let
-        executionParent =
+        executionParentOpt =
           dag.executionParent(parentBlck, bid.parent_block_hash)
-        parentPayload =
-          if executionParent.isSome:
-            dag.db.getExecutionPayloadEnvelope(executionParent.get.root)
-          else:
-            Opt.none(TrustedSignedExecutionPayloadEnvelope)
-      if executionParent.isNone:
+        builder = addr forkyState.data.builders.item(bid.builder_index)
+
+      if executionParentOpt.isNone:
         # The parent builds on this payload, but the payload's block is at
         # or before the finalized head or the checkpoint
         if payloadAvailability != PayloadAvailability.Withheld:
           return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
-      elif parentPayload.isNone and
-          executionParent.get.slot.epoch() >= dag.cfg.GLOAS_FORK_EPOCH:
-        return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
+      else:
+        let executionParent = executionParentOpt.get
+        withConsensusFork(
+            dag.cfg.consensusForkAtEpoch(executionParent.slot.epoch())):
+          when consensusFork >= ConsensusFork.Gloas:
+            let parentPayload = dag.db.getExecutionPayloadEnvelope(
+                consensusFork, executionParent.root).valueOr:
+              return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
 
-      let builder = addr forkyState.data.builders.item(bid.builder_index)
+            # [IGNORE] The parent's payload does not try to exit the builder
+            if executionParent.root == bid.parent_block_root and
+                parentPayload.message.execution_requests.builder_exits.anyIt(
+                  it.pubkey == builder[].pubkey and
+                  it.source_address == builder[].execution_address):
+              return errIgnore("ExecutionPayloadBid: builder may exit")
 
-      # [IGNORE] The parent's payload does not try to exit the builder
-      if parentPayload.isSome and
-          executionParent.get.root == bid.parent_block_root and
-          parentPayload.get().message.execution_requests.builder_exits.anyIt(
-            it.pubkey == builder[].pubkey and
-            it.source_address == builder[].execution_address):
-        return errIgnore("ExecutionPayloadBid: builder may exit")
-
-      # [IGNORE] The bid's gas limit is compatible with the proposer's target
-      # gas limit
-      if parentPayload.isSome and not is_gas_limit_target_compatible(
-          parentPayload.get().message.payload.gas_limit, bid.gas_limit,
-          seenPref.target_gas_limit):
-        return errIgnore("ExecutionPayloadBid: bid's gas limit is not compatible with the proposer's target")
-
-      # Blocked on the bid type here being `heze.SignedExecutionPayloadBid`,
-      # which is what carries `inclusion_list_bits`.
-      debugHezeComment """
-- _[IGNORE]_ `bid.inclusion_list_bits` is inclusive of the node's view of
-inclusion lists for the slot preceding the bid's slot -- i.e.
-`is_inclusion_list_bits_inclusive(get_inclusion_list_store(), state, Slot(bid.slot - 1), bid.inclusion_list_bits, only_timely=True)`
-returns `True`, where `state` is the head state corresponding to processing
-the block up to the current slot as determined by the fork choice.
-"""
+            # [IGNORE] The bid's gas limit is compatible with the proposer's
+            # target gas limit
+            if not is_gas_limit_target_compatible(
+                parentPayload.message.payload.gas_limit, bid.gas_limit,
+                seenPref.target_gas_limit):
+              return errIgnore("ExecutionPayloadBid: bid's gas limit is not compatible with the proposer's target")
 
       # [REJECT] The bid signature is valid
       if not verify_execution_payload_bid_signature(

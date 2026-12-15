@@ -210,10 +210,6 @@ type
   ForkySignedBuilderBid* =
     fulu_mev.SignedBuilderBid
 
-  ForkySignedExecutionPayloadBid* =
-    gloas.SignedExecutionPayloadBid |
-    heze.SignedExecutionPayloadBid
-
   ForkyBlockContents* =
     deneb.BlockContents |
     electra.BlockContents |
@@ -406,6 +402,14 @@ type
 
   NoEnvelope* = typeof(())
 
+  ForkyExecutionPayloadEnvelope* =
+    gloas.ExecutionPayloadEnvelope |
+    heze.ExecutionPayloadEnvelope
+
+  ForkySignedExecutionPayloadEnvelope* =
+    gloas.SignedExecutionPayloadEnvelope |
+    heze.SignedExecutionPayloadEnvelope
+
 const noEnvelope* = default(NoEnvelope)
 
 template kind*(
@@ -556,7 +560,10 @@ template kind*(
       heze.TrustedBeaconBlockBody |
       heze.SigVerifiedSignedBeaconBlock |
       heze.TrustedSignedBeaconBlock |
-      heze.SignedExecutionPayloadBid]): ConsensusFork =
+      heze.SignedExecutionPayloadEnvelope |
+      heze.TrustedSignedExecutionPayloadEnvelope |
+      heze.ExecutionPayloadEnvelope |
+      heze.TrustedExecutionPayloadEnvelope]): ConsensusFork =
   ConsensusFork.Heze
 
 template BeaconState*(kind: static ConsensusFork): typedesc =
@@ -698,22 +705,44 @@ template ExecutionPayloadForSigning*(kind: static ConsensusFork): typedesc =
     {.error: "ExecutionPayloadForSigning unsupported in " & $kind.}
 
 template ExecutionRequests*(kind: static ConsensusFork): typedesc =
-  when kind >= ConsensusFork.Gloas:
+  when kind >= ConsensusFork.Heze:
+    heze.ExecutionRequests
+  elif kind >= ConsensusFork.Gloas:
     gloas.ExecutionRequests
   else:
     electra.ExecutionRequests
+
+template ExecutionPayloadEnvelope*(kind: static ConsensusFork): typedesc =
+  when kind >= ConsensusFork.Heze:
+    heze.ExecutionPayloadEnvelope
+  elif kind >= ConsensusFork.Gloas:
+    gloas.ExecutionPayloadEnvelope
+  else:
+    {.error: "ExecutionPayloadEnvelope unsupported in " & $kind.}
+
+template SignedExecutionPayloadEnvelope*(
+    kind: static ConsensusFork): typedesc =
+  when kind >= ConsensusFork.Heze:
+    heze.SignedExecutionPayloadEnvelope
+  elif kind >= ConsensusFork.Gloas:
+    gloas.SignedExecutionPayloadEnvelope
+  else:
+    {.error: "SignedExecutionPayloadEnvelope unsupported in " & $kind.}
+
+template TrustedSignedExecutionPayloadEnvelope*(
+    kind: static ConsensusFork): typedesc =
+  when kind >= ConsensusFork.Heze:
+    heze.TrustedSignedExecutionPayloadEnvelope
+  elif kind >= ConsensusFork.Gloas:
+    gloas.TrustedSignedExecutionPayloadEnvelope
+  else:
+    {.error: "TrustedSignedExecutionPayloadEnvelope unsupported in " & $kind.}
 
 template KzgCommitments*(kind: static ConsensusFork): typedesc =
   when kind >= ConsensusFork.Gloas:
     gloas.KzgCommitments
   else:
     deneb.KzgCommitments
-
-template SignedExecutionPayloadBid*(kind: static ConsensusFork): typedesc =
-  when kind >= ConsensusFork.Heze:
-    heze.SignedExecutionPayloadBid
-  else:
-    gloas.SignedExecutionPayloadBid
 
 template BlindedBeaconBlock*(kind: static ConsensusFork): auto =
   when kind == ConsensusFork.Fulu:

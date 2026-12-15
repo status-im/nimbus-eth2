@@ -757,9 +757,9 @@ suite "Block processor" & preset():
 
     # All envelopes missing
     check:
-      dag.db.getExecutionPayloadEnvelope(b1.root).isNone
-      dag.db.getExecutionPayloadEnvelope(b2.root).isNone
-      dag.db.getExecutionPayloadEnvelope(b3.root).isNone
+      dag.db.getExecutionPayloadEnvelope(ConsensusFork.Gloas, b1.root).isNone
+      dag.db.getExecutionPayloadEnvelope(ConsensusFork.Gloas, b2.root).isNone
+      dag.db.getExecutionPayloadEnvelope(ConsensusFork.Gloas, b3.root).isNone
 
     # Simulate node restart: reinitialize DAG from the same DB.
     # All in-memory state caches are dropped, forcing updateState to

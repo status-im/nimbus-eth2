@@ -96,7 +96,7 @@ func createGloasChain(slots: Slice[Slot]): seq[SyncResponseItem] =
     let blck = newClone ForkedSignedBeaconBlock(kind: ConsensusFork.Gloas)
     blck[].gloasData.message.slot = slot
     let envelope = newClone gloas.SignedExecutionPayloadEnvelope(
-      message: ExecutionPayloadEnvelope(payload: gloas.ExecutionPayload(
+      message: gloas.ExecutionPayloadEnvelope(payload: gloas.ExecutionPayload(
         slot_number: slot)))
     res.add(SyncResponseItem.init(blck, envelope))
   res
@@ -2923,7 +2923,7 @@ suite "SyncManager test suite":
     check:
       getShortMap(request, default(seq[ref ForkedSignedBeaconBlock])) ==
         "................................"
-      getShortMap(request, default(seq[ref SignedExecutionPayloadEnvelope])) ==
+      getShortMap(request, default(seq[ref gloas.SignedExecutionPayloadEnvelope])) ==
         "................................"
       getShortMap(request, blocks) ==
         "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"

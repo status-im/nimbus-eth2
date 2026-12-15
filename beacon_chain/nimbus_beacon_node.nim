@@ -520,16 +520,14 @@ proc initFullNode(
     node.eventBus.fastConfirmationQueue.emit(data)
   proc onPayloadAttributes(data: EventPayloadAttributesObject) =
     node.eventBus.payloadAttributesQueue.emit(data)
-  proc onEnvelopeAdded(data: SignedExecutionPayloadEnvelope) =
+  proc onEnvelopeAdded(data: EventExecutionPayloadGossipObject) =
     let optimistic = node.dag.is_optimistic(BlockId(
-      root: data.message.beacon_block_root,
-      slot: data.message.slot))
+      root: data.block_root, slot: data.slot))
     node.eventBus.execPayloadAddedQueue.emit(
       EventExecutionPayloadObject.init(data, optimistic))
-  proc onEnvelopeGossipAdded(data: SignedExecutionPayloadEnvelope) =
-    node.eventBus.execPayloadGossipAddedQueue.emit(
-      EventExecutionPayloadGossipObject.init(data))
-  proc onEnvelopeAvailable(data: SignedExecutionPayloadEnvelope) =
+  proc onEnvelopeGossipAdded(data: EventExecutionPayloadGossipObject) =
+    node.eventBus.execPayloadGossipAddedQueue.emit(data)
+  proc onEnvelopeAvailable(data: EventExecutionPayloadGossipObject) =
     node.eventBus.execPayloadAvlQueue.emit(
       EventExecutionPayloadAvailableObject.init(data))
   proc onExecutionPayloadBidAdded(data: gloas.SignedExecutionPayloadBid) =
@@ -1250,13 +1248,6 @@ proc addGloasMessageHandlers(
     getProposerPreferencesTopic(forkDigest),
     getProposerPreferencesTopicParams(node.dag.timeParams))
 
-proc addHezeMessageHandlers(
-    node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
-  node.addGloasMessageHandlers(forkDigest, slot)
-  node.network.subscribe(
-    getInclusionListTopic(forkDigest),
-    getInclusionListTopicParams(node.dag.timeParams))
-
 proc removeAltairMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
   node.removePhase0MessageHandlers(forkDigest)
 
@@ -1289,10 +1280,6 @@ proc removeGloasMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
   node.network.unsubscribe(getExecutionPayloadBidTopic(forkDigest))
   node.network.unsubscribe(getPayloadAttestationMessageTopic(forkDigest))
   node.network.unsubscribe(getProposerPreferencesTopic(forkDigest))
-
-proc removeHezeMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
-  node.removeGloasMessageHandlers(forkDigest)
-  node.network.unsubscribe(getInclusionListTopic(forkDigest))
 
 proc updateSyncCommitteeTopics(node: BeaconNode, slot: Slot) =
   template lastSyncUpdate: untyped =
@@ -1465,7 +1452,7 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     removeCapellaMessageHandlers,  # electra (capella handlers, different forkDigest)
     removeFuluMessageHandlers,
     removeGloasMessageHandlers,
-    removeHezeMessageHandlers
+    removeGloasMessageHandlers     # heze (gloas handlers, different forkDigest)
   ]
 
   for gossipEpoch in oldGossipEpochs:
@@ -1482,7 +1469,7 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     addCapellaMessageHandlers,  # electra (capella handlers, different forkDigest)
     addFuluMessageHandlers,
     addGloasMessageHandlers,
-    addHezeMessageHandlers
+    addGloasMessageHandlers     # heze (gloas handlers, different forkDigest)
   ]
 
   for gossipEpoch in newGossipEpochs:
@@ -2018,13 +2005,17 @@ proc installMessageValidators(node: BeaconNode) =
           when consensusFork >= ConsensusFork.Gloas:
             node.network.addValidator(
               getExecutionPayloadTopic(digest), proc (
-                signedEnvelope: SignedExecutionPayloadEnvelope,
+                signedEnvelope: consensusFork.SignedExecutionPayloadEnvelope,
                 src: PeerId,
               ): ValidationResult =
                 if node.shouldSyncViaLightClient(node.currentSlot):
-                  toValidationResult(
-                    node.lightBlockProcessor.processExecutionPayloadEnvelope(
-                      signedEnvelope))
+                  when consensusFork >= ConsensusFork.Heze:
+                    debugHezeComment "stub: heze envelopes while syncing via light client"
+                    ValidationResult.Ignore
+                  else:
+                    toValidationResult(
+                      node.lightBlockProcessor.processExecutionPayloadEnvelope(
+                        signedEnvelope))
                 else:
                   toValidationResult(
                     node.processor[].processExecutionPayloadEnvelope(

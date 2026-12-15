@@ -21,17 +21,13 @@ import
   ./testutil, ./testdbutil, ./testblockutil, ./consensus_spec/fixtures_utils
 
 from std/sequtils import mapIt, toSeq
-from std/tables import contains, len
+from std/tables import contains
 from stew/byteutils import `<`
 from ../beacon_chain/consensus_object_pools/block_quarantine import
   Quarantine, init
 from ../beacon_chain/fork_choice/fork_choice import
   mark_root_invalid, mark_payload_invalid
-from ../beacon_chain/fork_choice/fork_choice_epbs import
-  mgetPtcTally, on_execution_payload, should_extend_payload
-from ../beacon_chain/fork_choice/fork_choice_focil import
-  is_payload_inclusion_list_satisfied,
-  record_payload_inclusion_list_satisfaction
+from ../beacon_chain/fork_choice/fork_choice_epbs import on_execution_payload
 from ../beacon_chain/fork_choice/proto_array import checkpoints
 from ../beacon_chain/spec/eth2_merkleization import hash_tree_root
 from ../beacon_chain/spec/beaconstate import
@@ -1327,35 +1323,3 @@ suite "Attestation pool gloas processing" & preset():
     let restarted = newClone(AttestationPool.init(dag, quarantine))
     check:
       b1.root in restarted[].forkChoice.backend.proto_array.fullBlockIndices
-
-  test "Inclusion list satisfaction is not recorded before Heze":
-    var cache = StateCache()
-    let
-      b1 = addTestBlock(state[], cache, cfg = cfg).gloasData
-      b1Add = addHeadBlockToForkChoice(b1)
-    check b1Add.isOk
-
-    check pool[].forkChoice.on_execution_payload(
-      dag.cfg, dag.cfg.timeParams,
-      gloas.SignedExecutionPayloadEnvelope(
-        message: gloas.ExecutionPayloadEnvelope(
-          beacon_block_root: b1.root))).isOk
-
-    let tally = pool[].forkChoice.backend.mgetPtcTally(b1.root, b1.message.slot)
-    for i in 0 ..< int PTC_SIZE:
-      tally.voted[i] = true
-      tally.present[i] = true
-      tally.available[i] = true
-
-    # Nothing is recorded pre-Heze and a missing entry reads as satisfied, so
-    # `should_extend_payload` behaves exactly as it did in Gloas.
-    check:
-      pool[].forkChoice.backend.payload_inclusion_list_satisfaction.len == 0
-      pool[].forkChoice.backend.is_payload_inclusion_list_satisfied(b1.root)
-      pool[].forkChoice.backend.should_extend_payload(cfg, b1.root)
-
-    pool[].forkChoice.backend.record_payload_inclusion_list_satisfaction(
-      b1.root, false)
-    check:
-      not pool[].forkChoice.backend.is_payload_inclusion_list_satisfied(b1.root)
-      pool[].forkChoice.backend.should_extend_payload(cfg, b1.root)

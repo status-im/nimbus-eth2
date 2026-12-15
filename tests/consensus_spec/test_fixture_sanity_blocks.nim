@@ -18,8 +18,8 @@ from std/sequtils import countIt
 from ../../beacon_chain/spec/presets import
   const_preset, defaultRuntimeConfig, readRuntimeConfig
 from ./fixtures_utils import
-  SSZ, SszTestsDir, hash_tree_root, loadBlock, loadForkedState, parseTest,
-  readSszBytes, toSszType
+  SSZ, SszTestsDir, hash_tree_root, loadBlock,
+  loadForkedState, parseTest, readSszBytes, toSszType
 
 proc runTest(
     consensusFork: static ConsensusFork,
@@ -92,13 +92,11 @@ template runForkBlockTests(consensusFork: static ConsensusFork) =
         "EF - " & forkName & " - Finality",
         FinalityDir, suiteName, path)
 
-  when consensusFork != ConsensusFork.Heze:
-    debugHezeComment "no random tests for Heze yet"
-    suite "EF - " & forkName & " - Random " & preset():
-      for kind, path in walkDir(RandomDir, relative = true, checkDir = true):
-        consensusFork.runTest(
-          "EF - " & forkName & " - Random",
-          RandomDir, suiteName, path)
+  suite "EF - " & forkName & " - Random " & preset():
+    for kind, path in walkDir(RandomDir, relative = true, checkDir = true):
+      consensusFork.runTest(
+        "EF - " & forkName & " - Random",
+        RandomDir, suiteName, path)
 
 withAll(ConsensusFork):
   runForkBlockTests(consensusFork)

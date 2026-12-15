@@ -252,7 +252,35 @@ func initiate_validator_exit*(
   ok(ExitQueueInfo(
     exit_queue_epoch: exit_queue_epoch, exit_queue_churn: exit_queue_churn))
 
+func del[T](x: var HashSeq[T], i: int) =
+  ## Move the last item into slot `i`, then drop the last slot, in place
+  let last = x.high
+  if i != last:
+    x[i] = x.item(last)
+  clearCaches(x, last.int64)
+  x.data.setLen(last)
+  x.resizeHashes()
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#new-remove_validator_pq_registration
+func remove_validator_pq_registration*(
+    state: var heze.BeaconState, validator_index: ValidatorIndex) =
+  template registrations: untyped = state.validator_pq_registrations
+  for i, registration in registrations:
+    if registration.validator_index == validator_index.uint64:
+      registrations.del(i)
+      return
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#new-remove_builder_pq_registration
+func remove_builder_pq_registration(
+    state: var heze.BeaconState, builder_pubkey: ValidatorPubKey) =
+  template registrations: untyped = state.builder_pq_registrations
+  for i, registration in registrations:
+    if registration.builder_pubkey == builder_pubkey:
+      registrations.del(i)
+      return
+
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-initiate_builder_exit
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-initiate_builder_exit
 func initiate_builder_exit*(
     cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState),
     builder_index: BuilderIndex) =
@@ -262,6 +290,10 @@ func initiate_builder_exit*(
   let builder = addr state.builders.mitem(builder_index)
   builder.withdrawable_epoch =
     get_current_epoch(state) + cfg.MIN_BUILDER_WITHDRAWABILITY_DELAY
+
+  # [New in Heze:EIP8483]
+  when typeof(state).kind >= ConsensusFork.Heze:
+    remove_builder_pq_registration(state, builder.pubkey)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-settle_builder_payment
 func settle_builder_payment*(
@@ -421,6 +453,7 @@ func compute_consolidation_epoch_and_update_churn*(
   state.earliest_consolidation_epoch
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.6/specs/electra/beacon-chain.md#modified-initiate_validator_exit
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-initiate_validator_exit
 func initiate_validator_exit*(
     cfg: RuntimeConfig,
     state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
@@ -445,6 +478,10 @@ func initiate_validator_exit*(
   if validator.withdrawable_epoch < validator.exit_epoch:
     return err("Invalid large withdrawable epoch")
   state.validators.mitem(index) = validator
+
+  # [New in Heze:EIP8483]
+  when typeof(state).kind >= ConsensusFork.Heze:
+    remove_validator_pq_registration(state, index)
 
   # The Electra initiate_validator_exit() isn't accidentally quadratic; ignore
   ok(static(default(ExitQueueInfo)))
@@ -659,7 +696,7 @@ func get_initial_beacon_block*(state: heze.HashedBeaconState):
     slot: state.data.slot,
     state_root: state.root,
     body: heze.TrustedBeaconBlockBody(
-      signed_execution_payload_bid: heze.SignedExecutionPayloadBid(
+      signed_execution_payload_bid: gloas.SignedExecutionPayloadBid(
         message: state.data.latest_execution_payload_bid)))
   heze.TrustedSignedBeaconBlock(
     message: message, root: hash_tree_root(message))
@@ -3069,7 +3106,7 @@ func upgrade_to_next*(
   initialize_ptc_window(post, cache)
   # result = post
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/fork.md#upgrading-the-state
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/fork.md#upgrading-the-state
 # upgrade_to_heze
 func upgrade_to_next*(
     cfg: RuntimeConfig, pre: gloas.BeaconState, _: var StateCache):
@@ -3141,28 +3178,13 @@ func upgrade_to_next*(
     builder_pending_payments: pre.builder_pending_payments,
     builder_pending_withdrawals: pre.builder_pending_withdrawals,
     latest_block_hash: pre.latest_block_hash,
-    # [Modified in Heze:EIP7805]
-    latest_execution_payload_bid: heze.ExecutionPayloadBid(
-      parent_block_hash: pre.latest_execution_payload_bid.parent_block_hash,
-      parent_block_root: pre.latest_execution_payload_bid.parent_block_root,
-      block_hash: pre.latest_execution_payload_bid.block_hash,
-      prev_randao: pre.latest_execution_payload_bid.prev_randao,
-      fee_recipient: pre.latest_execution_payload_bid.fee_recipient,
-      gas_limit: pre.latest_execution_payload_bid.gas_limit,
-      builder_index: pre.latest_execution_payload_bid.builder_index,
-      slot: pre.latest_execution_payload_bid.slot,
-      value: pre.latest_execution_payload_bid.value,
-      execution_payment: pre.latest_execution_payload_bid.execution_payment,
-      blob_kzg_commitments:
-        pre.latest_execution_payload_bid.blob_kzg_commitments,
-      execution_requests_root:
-        pre.latest_execution_payload_bid.execution_requests_root,
-      # [New in Heze:EIP7805]
-      inclusion_list_bits:
-        static(default(BitArray[INCLUSION_LIST_COMMITTEE_SIZE])),
-    ),
+    latest_execution_payload_bid: pre.latest_execution_payload_bid,
     payload_expected_withdrawals: pre.payload_expected_withdrawals,
     ptc_window: pre.ptc_window
+
+    # [New in Heze:EIP8483]
+    # validator_pq_registrations and builder_pq_registrations are default()
+    # values; omit.
   )
 
 func latest_block_root*(state: ForkyBeaconState, state_root: Eth2Digest):

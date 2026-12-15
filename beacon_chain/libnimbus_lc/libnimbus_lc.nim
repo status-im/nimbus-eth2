@@ -1047,7 +1047,7 @@ type
     gasLimit: uint64
     gasUsed: uint64
     timestamp: uint64
-    extraData: seq[byte]
+    extraData: ExtraData
     baseFeePerGas: UInt256
     transactionsRoot: Eth2Digest
     withdrawalsRoot: Eth2Digest
@@ -1136,6 +1136,9 @@ proc ETHExecutionBlockHeaderCreateFromJson(
     doAssert sizeof(uint64) == sizeof(data.gasUsed)
   if data.nonce.isNone:
     return nil
+  if data.extraData.len > 32:
+    return nil
+
   let blockHeader = eth_types.Header(
     parentHash: data.parentHash.asEth2Digest.to(Hash32),
     ommersHash: data.sha3Uncles.asEth2Digest.to(Hash32),
@@ -1149,7 +1152,7 @@ proc ETHExecutionBlockHeaderCreateFromJson(
     gasLimit: distinctBase(data.gasLimit),
     gasUsed: distinctBase(data.gasUsed),
     timestamp: EthTime(distinctBase(data.timestamp)),
-    extraData: distinctBase(data.extraData),
+    extraData: toExtraData(data.extraData.data),
     mixHash: Bytes32 data.mixHash,
     nonce: distinctBase(data.nonce.get).to(Bytes8),
     baseFeePerGas: data.baseFeePerGas,

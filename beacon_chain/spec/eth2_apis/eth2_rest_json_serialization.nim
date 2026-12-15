@@ -88,7 +88,7 @@ RestJson.useDefaultSerializationFor(
   EventBeaconBlockObject,
   EventBeaconBlockGossipObject,
   EventBeaconBlockGossipPeerObject,
-  ExecutionPayloadEnvelope,
+  gloas.ExecutionPayloadEnvelope,
   EventExecutionPayloadObject,
   EventExecutionPayloadGossipObject,
   EventExecutionPayloadAvailableObject,
@@ -220,8 +220,8 @@ RestJson.useDefaultSerializationFor(
   SignedBLSToExecutionChange,
   SignedBeaconBlockHeader,
   SignedContributionAndProof,
-  SignedExecutionPayloadEnvelope,
-  SignedExecutionPayloadEnvelopeContents,
+  gloas.SignedExecutionPayloadEnvelope,
+  gloas.SignedExecutionPayloadEnvelopeContents,
   SignedProposerPreferences,
   SignedValidatorRegistrationV1,
   SignedVoluntaryExit,
@@ -352,8 +352,13 @@ RestJson.useDefaultSerializationFor(
   heze.BeaconBlockBody,
   heze.BeaconState,
   heze.BlockContents,
-  heze.ExecutionPayloadBid,
-  heze.SignedExecutionPayloadBid,
+  heze.BuilderPQRegistration,
+  heze.BuilderPQRegistrationRequest,
+  heze.ExecutionPayloadEnvelope,
+  heze.ExecutionRequests,
+  heze.SignedExecutionPayloadEnvelope,
+  heze.ValidatorPQRegistration,
+  heze.ValidatorPQRegistrationRequest,
   phase0.AggregateAndProof,
   phase0.Attestation,
   phase0.AttesterSlashing,
@@ -604,7 +609,8 @@ proc writeValue*(w: var RestJsonWriter, value: HashedValidatorPubKey) {.writer.}
   w.writeValue(value.pubkey)
 
 proc readValue*(
-    r: var RestJsonReader, value: var (Eth2Digest | BloomLogs | Eth1Address | Blob)
+    r: var RestJsonReader,
+    value: var (Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes36 | heze.Bytes72)
 ) {.reader.} =
   try:
     hexToByteArray(r.readValue(string), value.data)
@@ -612,7 +618,8 @@ proc readValue*(
     r.raiseUnexpectedValue(&"{$type(value)} should be a valid hex string")
 
 proc writeValue*(
-    w: var RestJsonWriter, value: Eth2Digest | BloomLogs | Eth1Address | Blob
+    w: var RestJsonWriter,
+    value: Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes36 | heze.Bytes72
 ) {.writer.} =
   w.write0xHex(value.data)
 
@@ -1192,6 +1199,9 @@ proc readValue*(
     r.raiseUnexpectedValue("Missing or empty `keystores` value")
   if len(passwords) == 0:
     r.raiseUnexpectedValue("Missing or empty `passwords` value")
+  if len(passwords) != len(strKeystores):
+    r.raiseUnexpectedValue(
+      "Number of `passwords` does not match number of `keystores`")
 
   let keystores = block:
     var res: seq[Keystore]

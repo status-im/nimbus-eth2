@@ -24,6 +24,7 @@ import ../rpc/rest_constants
 from std/sets import toHashSet
 from std/sequtils import mapIt
 from stew/byteutils import fromBytes
+from stew/objects import isZeroMemory
 
 export rest_constants, results
 
@@ -281,10 +282,15 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
     for validator in nodeSPDIR.data:
       keysAndDeleteStatus.withValue(validator.pubkey.PubKeyBytes,
                                     foundKeystore) do:
-        responseSPDIR.data.add(validator)
+        # https://github.com/ethereum/keymanager-APIs/blob/v1.2.0-alpha.0/apis/local_keystores.yaml#L131-L132
+        # > Slashing protection data must only be returned for keys from
+        # > `request.pubkeys` for which a `deleted` or `not_active` status is
+        # > returned.
+        if foundKeystore.status != $KeystoreStatus.error:
+          responseSPDIR.data.add(validator)
 
-        if foundKeystore.status == $KeystoreStatus.notFound:
-          foundKeystore.status = $KeystoreStatus.notActive
+          if foundKeystore.status == $KeystoreStatus.notFound:
+            foundKeystore.status = $KeystoreStatus.notActive
 
     for index, key in keys:
       response.data.add(
@@ -399,6 +405,8 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
           let dres = decodeBody(SetFeeRecipientRequest, contentBody.get())
           if dres.isErr():
             return keymanagerApiError(Http400, InvalidFeeRecipientRequestError)
+          if dres.get().ethaddress.isZeroMemory:
+            return keymanagerApiError(Http400, ZeroFeeRecipientError)
           dres.get()
 
       status = host.setFeeRecipient(pubkey, feeRecipientReq.ethaddress)
@@ -421,8 +429,6 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
 
     if not(host.checkValidatorKeystoreDir(pubkey)):
       return keymanagerApiError(Http404, ValidatorNotFoundError)
-    if not(host.checkConfigFile(ConfigFileKind.FeeRecipientFile, pubkey)):
-      return keymanagerApiError(Http404, PathNotFoundError)
 
     let res = host.removeFeeRecipientFile(pubkey)
     if res.isOk:
@@ -495,8 +501,6 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
 
     if not(host.checkValidatorKeystoreDir(pubkey)):
       return keymanagerApiError(Http404, ValidatorNotFoundError)
-    if not(host.checkConfigFile(ConfigFileKind.GasLimitFile, pubkey)):
-      return keymanagerApiError(Http404, PathNotFoundError)
 
     let res = host.removeGasLimitFile(pubkey)
     if res.isOk:
@@ -772,8 +776,6 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
 
     if not(host.checkValidatorKeystoreDir(pubkey)):
       return keymanagerApiError(Http404, ValidatorNotFoundError)
-    if not(host.checkConfigFile(ConfigFileKind.GraffitiFile, pubkey)):
-      return keymanagerApiError(Http404, PathNotFoundError)
 
     let res = host.removeGraffitiFile(pubkey)
     if res.isOk:

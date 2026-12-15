@@ -34,7 +34,7 @@ from stew/staticfor import staticFor
 from ./datatypes/capella import
   BeaconState, HistoricalSummary, Withdrawal, WithdrawalIndex
 
-export extras, phase0, altair
+export extras, phase0, altair, chronicles
 
 # Logging utilities
 # --------------------------------------------------------

@@ -10,7 +10,7 @@
 import
   std/sequtils,
   chronicles,
-  ../beacon_chain/beacon_chain_db,
+  ../beacon_chain/[beacon_chain_db, beacon_chain_db_light_client],
   ../beacon_chain/consensus_object_pools/[attestation_pool, blockchain_dag],
   ../beacon_chain/spec/[forks, state_transition],
   eth/db/[kvstore, kvstore_sqlite3],
@@ -117,3 +117,90 @@ func lcDataMatchesHeads*(dag: ChainDAGRef): bool =
       HashSet[BlockId]()
   expected.len == dag.lcDataStore.cache.data.len and
   expected.allIt(it in dag.lcDataStore.cache.data)
+
+proc lcBackfillDataMatchesFinalized*(
+    dag: ChainDAGRef, startEpoch = dag.cfg.ALTAIR_FORK_EPOCH): bool =
+  let
+    db = dag.lcDataStore.db
+    altairEpoch = dag.cfg.ALTAIR_FORK_EPOCH
+    finalizedEpoch = dag.finalizedHead.slot.epoch
+  for epoch in GENESIS_EPOCH .. dag.head.slot.epoch:
+    if db.hasBackfillData(epoch):
+      if epoch notin altairEpoch .. finalizedEpoch:
+        return false
+    elif epoch in startEpoch .. finalizedEpoch:
+      return false
+  for epoch in altairEpoch .. finalizedEpoch:
+    if not db.hasBackfillData(epoch):
+      continue
+    let
+      firstSlot =
+        if epoch > altairEpoch:
+          (epoch - 1).start_slot + 1
+        else:
+          epoch.start_slot
+      checkpoint = dag.getBlockIdAtSlot(epoch.start_slot).valueOr:
+        return false
+      contextEpoch =
+        if checkpoint.bid.slot >= firstSlot:
+          checkpoint.bid.slot.epoch
+        else:
+          epoch
+      contextLcDataFork = lcDataForkAtConsensusFork(
+        dag.cfg.consensusForkAtEpoch(contextEpoch))
+    var data: ForkedLightClientEpochData
+    data.toLightClientBackfillData = db.getBackfillData(epoch)
+    if data.kind != contextLcDataFork:
+      return false
+    withForkyEpochData(data):
+      when lcDataFork > LightClientDataFork.None:
+        if forkyEpochData.epoch != epoch:
+          return false
+        var finalityBid: Opt[BlockId]
+        if firstSlot > GENESIS_SLOT:
+          let parent = dag.getBlockIdAtSlot(firstSlot - 1).valueOr:
+            return false
+          if forkyEpochData.parent_block_header.hash_tree_root() !=
+              parent.bid.root:
+            return false
+          if epoch > altairEpoch and parent.isProposed:
+            finalityBid.ok parent.bid
+        elif forkyEpochData.parent_block_header != default(BeaconBlockHeader):
+          return false
+        var expected: typeof(forkyEpochData.block_data)
+        for slot in firstSlot .. epoch.start_slot:
+          let bsi = dag.getBlockIdAtSlot(slot).valueOr:
+            return false
+          if not bsi.isProposed:
+            continue
+          if slot < epoch.start_slot and finalityBid.isNone:
+            finalityBid.ok bsi.bid
+          let blck = dag.getForkedBlock(bsi.bid).valueOr:
+            return false
+          withBlck(blck):
+            when consensusFork >= ConsensusFork.Altair and
+                lcDataForkAtConsensusFork(consensusFork) <= lcDataFork:
+              expected[SLOTS_PER_EPOCH - 1 - (epoch.start_slot - slot)] =
+                forkyBlck.toLightClientBlockData(lcDataFork)
+            else:
+              return false
+        if forkyEpochData.block_data != expected:
+          return false
+        if finalityBid.isSome:
+          let blck = dag.getForkedBlock(finalityBid.get).valueOr:
+            return false
+          withBlck(blck):
+            when consensusFork >= ConsensusFork.Altair and
+                lcDataForkAtConsensusFork(consensusFork) <= lcDataFork:
+              const gindex =
+                lcDataForkAtConsensusFork(consensusFork).finalized_root_gindex
+              if not is_valid_normalized_merkle_branch(
+                  forkyEpochData.finalized_root, forkyEpochData.finality_branch,
+                  gindex, forkyBlck.message.state_root):
+                return false
+            else:
+              return false
+        elif not forkyEpochData.finalized_root.isZero or
+            not forkyEpochData.finality_branch.allIt(it.isZero):
+          return false
+  true

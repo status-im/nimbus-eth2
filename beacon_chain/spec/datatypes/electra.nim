@@ -782,9 +782,9 @@ func normalize_merkle_branch*[N](
     res[num_extra ..< depth] = branch
   else:
     const num_extra = branch.len - depth
-    for node in branch[0 ..< num_extra]:
+    for node in branch.toOpenArray(0, num_extra - 1):
       doAssert node.isZero, "Truncation of Merkle branch cannot lose info"
-    res[0 ..< depth] = branch[num_extra ..< branch.len]
+    res[0 ..< depth] = branch.toOpenArray(num_extra, branch.high)
   res
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/electra/light-client/sync-protocol.md#is_valid_normalized_merkle_branch
@@ -800,7 +800,8 @@ func is_valid_normalized_merkle_branch*[N](
   for i in 0 ..< num_extra:
     if not branch[i].isZero:
       return false
-  is_valid_merkle_branch(leaf, branch[num_extra .. ^1], depth, index, root)
+  is_valid_merkle_branch(
+    leaf, branch.toOpenArray(num_extra, branch.high), depth, index, root)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/electra/light-client/fork.md#upgrading-light-client-data
 func upgrade_lc_header_to_electra*(

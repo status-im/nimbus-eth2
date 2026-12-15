@@ -11,7 +11,8 @@
 import ../../beacon_chain/spec/forks
 import os_ops
 from std/strutils import parseBiggestInt
-from ./fixtures_utils import SszTestsDir, loadForkedState, parseTest
+from ./fixtures_utils import
+  SszTestsDir, loadForkedState, parseTest
 from ../testutil import check, preset, suite, test
 from ../../beacon_chain/spec/state_transition import process_slots
 from ../helpers/debug_state import reportDiff

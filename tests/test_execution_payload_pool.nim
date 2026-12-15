@@ -23,7 +23,6 @@ func makeBid(
     parentBlockRoot: Eth2Digest,
     parentBlockHash: Eth2Digest,
     value: Gwei): gloas.SignedExecutionPayloadBid =
-  debugHezeComment "Heze has different SignedExecutionPayloadBid"
   gloas.SignedExecutionPayloadBid(
     message: gloas.ExecutionPayloadBid(
       slot: slot,

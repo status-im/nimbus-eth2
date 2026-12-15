@@ -291,6 +291,9 @@ proc getTestRules(conf: RestTesterConf): Result[seq[JsonNode], cstring] =
     if conf.checkTopic(item):
       res.add(item)
 
+  if len(res) == 0:
+    return err("No test rules matched the topic filters")
+
   notice "Rules file loaded", total_rules_count = len(elems),
                               rules_count = len(res)
   ok(res)
@@ -618,7 +621,7 @@ proc getResponseHeadersExpect(rule: JsonNode): Result[HeadersExpect, cstring] =
               of JString:
                 vres.add(jelem.str)
               of JInt:
-                vres.add(Base10.toString(uint64(jvalue.num)))
+                vres.add(Base10.toString(uint64(jelem.num)))
               else:
                 return err("`response.header` element has incorrect value")
           of JString:
@@ -1149,7 +1152,8 @@ proc run(conf: RestTesterConf): int =
     block:
       let res = conf.getTestRules()
       if res.isErr():
-        fatal "Incomplete/incorrect rules file", file = conf.rulesFilename
+        fatal "Unable to load test rules", file = conf.rulesFilename,
+              error_msg = $res.error()
         return 1
       res.get()
 

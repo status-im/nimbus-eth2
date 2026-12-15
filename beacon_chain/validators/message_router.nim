@@ -718,7 +718,7 @@ proc routePayloadAttestationMessage*(
 
 proc validateAndPublishEnvelope*(
     router: ref MessageRouter,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope
+    signedEnvelope: ForkySignedExecutionPayloadEnvelope
 ): Future[Result[void, cstring]] {.async: (raises: [CancelledError]).} =
   if router[].dag.cfg.is_future_slot(
       signedEnvelope.message.slot, router[].getCurrentBeaconTime()):
@@ -754,9 +754,11 @@ proc validateAndPublishEnvelope*(
 proc routeExecutionPayloadEnvelope*(
     router: ref MessageRouter,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
+                    heze.SignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
 ): Future[Result[void, cstring]] {.async: (raises: [CancelledError]).} =
+  static: doAssert typeof(signedEnvelope).kind == typeof(signedBlock).kind
   (await router.validateAndPublishEnvelope(signedEnvelope)).isOkOr:
     return err(error())
 

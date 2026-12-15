@@ -26,6 +26,7 @@ ConsensusSpecPreset-mainnet
 + [Invalid] EF - Altair - Operations - Attestation - invalid_attestation_signature           OK
 + [Invalid] EF - Altair - Operations - Attestation - invalid_bad_source_root                 OK
 + [Invalid] EF - Altair - Operations - Attestation - invalid_before_inclusion_delay          OK
++ [Invalid] EF - Altair - Operations - Attestation - invalid_cancelling_participants_infinit OK
 + [Invalid] EF - Altair - Operations - Attestation - invalid_correct_attestation_included_af OK
 + [Invalid] EF - Altair - Operations - Attestation - invalid_current_source_root             OK
 + [Invalid] EF - Altair - Operations - Attestation - invalid_empty_participants_seemingly_va OK
@@ -165,6 +166,7 @@ ConsensusSpecPreset-mainnet
 ```diff
 + [Invalid] EF - Altair - Operations - Sync Aggregate - invalid_signature_bad_domain         OK
 + [Invalid] EF - Altair - Operations - Sync Aggregate - invalid_signature_extra_participant  OK
++ [Invalid] EF - Altair - Operations - Sync Aggregate - invalid_signature_infinite_signature OK
 + [Invalid] EF - Altair - Operations - Sync Aggregate - invalid_signature_infinite_signature OK
 + [Invalid] EF - Altair - Operations - Sync Aggregate - invalid_signature_infinite_signature OK
 + [Invalid] EF - Altair - Operations - Sync Aggregate - invalid_signature_missing_participan OK
@@ -309,6 +311,7 @@ ConsensusSpecPreset-mainnet
 + [Invalid] EF - Bellatrix - Operations - Attestation - invalid_attestation_signature        OK
 + [Invalid] EF - Bellatrix - Operations - Attestation - invalid_bad_source_root              OK
 + [Invalid] EF - Bellatrix - Operations - Attestation - invalid_before_inclusion_delay       OK
++ [Invalid] EF - Bellatrix - Operations - Attestation - invalid_cancelling_participants_infi OK
 + [Invalid] EF - Bellatrix - Operations - Attestation - invalid_correct_attestation_included OK
 + [Invalid] EF - Bellatrix - Operations - Attestation - invalid_current_source_root          OK
 + [Invalid] EF - Bellatrix - Operations - Attestation - invalid_empty_participants_seemingly OK
@@ -480,6 +483,7 @@ ConsensusSpecPreset-mainnet
 + [Invalid] EF - Bellatrix - Operations - Sync Aggregate - invalid_signature_extra_participa OK
 + [Invalid] EF - Bellatrix - Operations - Sync Aggregate - invalid_signature_infinite_signat OK
 + [Invalid] EF - Bellatrix - Operations - Sync Aggregate - invalid_signature_infinite_signat OK
++ [Invalid] EF - Bellatrix - Operations - Sync Aggregate - invalid_signature_infinite_signat OK
 + [Invalid] EF - Bellatrix - Operations - Sync Aggregate - invalid_signature_missing_partici OK
 + [Invalid] EF - Bellatrix - Operations - Sync Aggregate - invalid_signature_no_participants OK
 + [Invalid] EF - Bellatrix - Operations - Sync Aggregate - invalid_signature_past_block      OK
@@ -625,6 +629,7 @@ ConsensusSpecPreset-mainnet
 + [Invalid] EF - Capella - Operations - Attestation - invalid_attestation_signature          OK
 + [Invalid] EF - Capella - Operations - Attestation - invalid_bad_source_root                OK
 + [Invalid] EF - Capella - Operations - Attestation - invalid_before_inclusion_delay         OK
++ [Invalid] EF - Capella - Operations - Attestation - invalid_cancelling_participants_infini OK
 + [Invalid] EF - Capella - Operations - Attestation - invalid_correct_attestation_included_a OK
 + [Invalid] EF - Capella - Operations - Attestation - invalid_current_source_root            OK
 + [Invalid] EF - Capella - Operations - Attestation - invalid_empty_participants_seemingly_v OK
@@ -813,6 +818,7 @@ ConsensusSpecPreset-mainnet
 ```diff
 + [Invalid] EF - Capella - Operations - Sync Aggregate - invalid_signature_bad_domain        OK
 + [Invalid] EF - Capella - Operations - Sync Aggregate - invalid_signature_extra_participant OK
++ [Invalid] EF - Capella - Operations - Sync Aggregate - invalid_signature_infinite_signatur OK
 + [Invalid] EF - Capella - Operations - Sync Aggregate - invalid_signature_infinite_signatur OK
 + [Invalid] EF - Capella - Operations - Sync Aggregate - invalid_signature_infinite_signatur OK
 + [Invalid] EF - Capella - Operations - Sync Aggregate - invalid_signature_missing_participa OK
@@ -1026,6 +1032,7 @@ ConsensusSpecPreset-mainnet
 + [Invalid] EF - Deneb - Operations - Attestation - invalid_attestation_signature            OK
 + [Invalid] EF - Deneb - Operations - Attestation - invalid_bad_source_root                  OK
 + [Invalid] EF - Deneb - Operations - Attestation - invalid_before_inclusion_delay           OK
++ [Invalid] EF - Deneb - Operations - Attestation - invalid_cancelling_participants_infinite OK
 + [Invalid] EF - Deneb - Operations - Attestation - invalid_correct_attestation_included_aft OK
 + [Invalid] EF - Deneb - Operations - Attestation - invalid_current_source_root              OK
 + [Invalid] EF - Deneb - Operations - Attestation - invalid_empty_participants_seemingly_val OK
@@ -1226,6 +1233,7 @@ ConsensusSpecPreset-mainnet
 ```diff
 + [Invalid] EF - Deneb - Operations - Sync Aggregate - invalid_signature_bad_domain          OK
 + [Invalid] EF - Deneb - Operations - Sync Aggregate - invalid_signature_extra_participant   OK
++ [Invalid] EF - Deneb - Operations - Sync Aggregate - invalid_signature_infinite_signature_ OK
 + [Invalid] EF - Deneb - Operations - Sync Aggregate - invalid_signature_infinite_signature_ OK
 + [Invalid] EF - Deneb - Operations - Sync Aggregate - invalid_signature_infinite_signature_ OK
 + [Invalid] EF - Deneb - Operations - Sync Aggregate - invalid_signature_missing_participant OK
@@ -1452,6 +1460,7 @@ ConsensusSpecPreset-mainnet
 + [Invalid] EF - Electra - Operations - Attestation - invalid_attestation_signature          OK
 + [Invalid] EF - Electra - Operations - Attestation - invalid_bad_source_root                OK
 + [Invalid] EF - Electra - Operations - Attestation - invalid_before_inclusion_delay         OK
++ [Invalid] EF - Electra - Operations - Attestation - invalid_cancelling_participants_infini OK
 + [Invalid] EF - Electra - Operations - Attestation - invalid_committee_index                OK
 + [Invalid] EF - Electra - Operations - Attestation - invalid_correct_attestation_included_a OK
 + [Invalid] EF - Electra - Operations - Attestation - invalid_current_source_root            OK
@@ -1685,6 +1694,7 @@ ConsensusSpecPreset-mainnet
 ```diff
 + [Invalid] EF - Electra - Operations - Sync Aggregate - invalid_signature_bad_domain        OK
 + [Invalid] EF - Electra - Operations - Sync Aggregate - invalid_signature_extra_participant OK
++ [Invalid] EF - Electra - Operations - Sync Aggregate - invalid_signature_infinite_signatur OK
 + [Invalid] EF - Electra - Operations - Sync Aggregate - invalid_signature_infinite_signatur OK
 + [Invalid] EF - Electra - Operations - Sync Aggregate - invalid_signature_infinite_signatur OK
 + [Invalid] EF - Electra - Operations - Sync Aggregate - invalid_signature_missing_participa OK
@@ -1984,6 +1994,7 @@ ConsensusSpecPreset-mainnet
 + [Invalid] EF - Fulu - Operations - Attestation - invalid_attestation_signature             OK
 + [Invalid] EF - Fulu - Operations - Attestation - invalid_bad_source_root                   OK
 + [Invalid] EF - Fulu - Operations - Attestation - invalid_before_inclusion_delay            OK
++ [Invalid] EF - Fulu - Operations - Attestation - invalid_cancelling_participants_infinite_ OK
 + [Invalid] EF - Fulu - Operations - Attestation - invalid_committee_index                   OK
 + [Invalid] EF - Fulu - Operations - Attestation - invalid_correct_attestation_included_afte OK
 + [Invalid] EF - Fulu - Operations - Attestation - invalid_current_source_root               OK
@@ -2190,6 +2201,7 @@ ConsensusSpecPreset-mainnet
 ```diff
 + [Invalid] EF - Fulu - Operations - Sync Aggregate - invalid_signature_bad_domain           OK
 + [Invalid] EF - Fulu - Operations - Sync Aggregate - invalid_signature_extra_participant    OK
++ [Invalid] EF - Fulu - Operations - Sync Aggregate - invalid_signature_infinite_signature_w OK
 + [Invalid] EF - Fulu - Operations - Sync Aggregate - invalid_signature_infinite_signature_w OK
 + [Invalid] EF - Fulu - Operations - Sync Aggregate - invalid_signature_infinite_signature_w OK
 + [Invalid] EF - Fulu - Operations - Sync Aggregate - invalid_signature_missing_participant  OK
@@ -2513,6 +2525,7 @@ ConsensusSpecPreset-mainnet
 + [Invalid] EF - Gloas - Operations - Attestation - invalid_attestation_signature            OK
 + [Invalid] EF - Gloas - Operations - Attestation - invalid_bad_source_root                  OK
 + [Invalid] EF - Gloas - Operations - Attestation - invalid_before_inclusion_delay           OK
++ [Invalid] EF - Gloas - Operations - Attestation - invalid_cancelling_participants_infinite OK
 + [Invalid] EF - Gloas - Operations - Attestation - invalid_committee_index                  OK
 + [Invalid] EF - Gloas - Operations - Attestation - invalid_correct_attestation_included_aft OK
 + [Invalid] EF - Gloas - Operations - Attestation - invalid_current_source_root              OK
@@ -2726,10 +2739,6 @@ ConsensusSpecPreset-mainnet
 ```
 ## EF - Gloas - Operations - Parent Execution Payload  [Preset: mainnet]
 ```diff
-+ [Invalid] EF - Gloas - Operations - Parent Execution Payload - invalid_too_many_builder_de OK
-+ [Invalid] EF - Gloas - Operations - Parent Execution Payload - invalid_too_many_builder_ex OK
-+ [Invalid] EF - Gloas - Operations - Parent Execution Payload - invalid_too_many_consolidat OK
-+ [Invalid] EF - Gloas - Operations - Parent Execution Payload - invalid_too_many_withdrawal OK
 + [Invalid] EF - Gloas - Operations - Parent Execution Payload - process_parent_execution_pa OK
 + [Valid]   EF - Gloas - Operations - Parent Execution Payload - deposit_requests_greater_th OK
 + [Valid]   EF - Gloas - Operations - Parent Execution Payload - max_builder_deposit_request OK
@@ -2809,6 +2818,7 @@ ConsensusSpecPreset-mainnet
 ```diff
 + [Invalid] EF - Gloas - Operations - Sync Aggregate - invalid_signature_bad_domain          OK
 + [Invalid] EF - Gloas - Operations - Sync Aggregate - invalid_signature_extra_participant   OK
++ [Invalid] EF - Gloas - Operations - Sync Aggregate - invalid_signature_infinite_signature_ OK
 + [Invalid] EF - Gloas - Operations - Sync Aggregate - invalid_signature_infinite_signature_ OK
 + [Invalid] EF - Gloas - Operations - Sync Aggregate - invalid_signature_infinite_signature_ OK
 + [Invalid] EF - Gloas - Operations - Sync Aggregate - invalid_signature_missing_participant OK
@@ -2973,28 +2983,40 @@ ConsensusSpecPreset-mainnet
 ## EF - Gloas - SSZ consensus objects  [Preset: mainnet]
 ```diff
 +   Testing    AggregateAndProof                                                             OK
++   Testing    AggregationBits                                                               OK
 +   Testing    Attestation                                                                   OK
 +   Testing    AttestationData                                                               OK
++   Testing    Attestations                                                                  OK
 +   Testing    AttesterSlashing                                                              OK
++   Testing    AttesterSlashings                                                             OK
++   Testing    AttestingIndices                                                              OK
 +   Testing    BLSToExecutionChange                                                          OK
++   Testing    BLSToExecutionChanges                                                         OK
 +   Testing    BeaconBlock                                                                   OK
 +   Testing    BeaconBlockBody                                                               OK
 +   Testing    BeaconBlockHeader                                                             OK
 +   Testing    BeaconState                                                                   OK
++   Testing    BlobKZGCommitments                                                            OK
 +   Testing    Builder                                                                       OK
 +   Testing    BuilderDepositRequest                                                         OK
++   Testing    BuilderDepositRequests                                                        OK
 +   Testing    BuilderExitRequest                                                            OK
++   Testing    BuilderExitRequests                                                           OK
 +   Testing    BuilderPendingPayment                                                         OK
 +   Testing    BuilderPendingWithdrawal                                                      OK
++   Testing    CellsBitList                                                                  OK
 +   Testing    Checkpoint                                                                    OK
 +   Testing    ConsolidationRequest                                                          OK
++   Testing    ConsolidationRequests                                                         OK
 +   Testing    ContributionAndProof                                                          OK
++   Testing    DataColumn                                                                    OK
 +   Testing    DataColumnSidecar                                                             OK
 +   Testing    DataColumnsByRootIdentifier                                                   OK
 +   Testing    Deposit                                                                       OK
 +   Testing    DepositData                                                                   OK
 +   Testing    DepositMessage                                                                OK
 +   Testing    DepositRequest                                                                OK
++   Testing    Deposits                                                                      OK
 +   Testing    Eth1Block                                                                     OK
 +   Testing    Eth1Data                                                                      OK
 +   Testing    ExecutionPayload                                                              OK
@@ -3006,6 +3028,7 @@ ConsensusSpecPreset-mainnet
 +   Testing    HistoricalSummary                                                             OK
 +   Testing    IndexedAttestation                                                            OK
 +   Testing    IndexedPayloadAttestation                                                     OK
++   Testing    KZGProofs                                                                     OK
 +   Testing    LightClientBootstrap                                                          OK
 +   Testing    LightClientFinalityUpdate                                                     OK
 +   Testing    LightClientHeader                                                             OK
@@ -3019,12 +3042,14 @@ ConsensusSpecPreset-mainnet
 +   Testing    PayloadAttestation                                                            OK
 +   Testing    PayloadAttestationData                                                        OK
 +   Testing    PayloadAttestationMessage                                                     OK
++   Testing    PayloadAttestations                                                           OK
 +   Testing    PendingConsolidation                                                          OK
 +   Testing    PendingDeposit                                                                OK
 +   Testing    PendingPartialWithdrawal                                                      OK
 +   Testing    PowBlock                                                                      OK
 +   Testing    ProposerPreferences                                                           OK
 +   Testing    ProposerSlashing                                                              OK
++   Testing    ProposerSlashings                                                             OK
 +   Testing    SignedAggregateAndProof                                                       OK
 +   Testing    SignedBLSToExecutionChange                                                    OK
 +   Testing    SignedBeaconBlock                                                             OK
@@ -3041,10 +3066,14 @@ ConsensusSpecPreset-mainnet
 +   Testing    SyncCommittee                                                                 OK
 +   Testing    SyncCommitteeContribution                                                     OK
 +   Testing    SyncCommitteeMessage                                                          OK
++   Testing    Transactions                                                                  OK
 +   Testing    Validator                                                                     OK
 +   Testing    VoluntaryExit                                                                 OK
++   Testing    VoluntaryExits                                                                OK
 +   Testing    Withdrawal                                                                    OK
 +   Testing    WithdrawalRequest                                                             OK
++   Testing    WithdrawalRequests                                                            OK
++   Testing    Withdrawals                                                                   OK
 ```
 ## EF - Gloas - Sanity - Slots  [Preset: mainnet]
 ```diff
@@ -3109,7 +3138,7 @@ ConsensusSpecPreset-mainnet
 ```diff
 + EF - Heze - Fork - after_fork_deactivate_validators_from_gloas_to_heze [Preset: mainnet]   OK
 + EF - Heze - Fork - after_fork_deactivate_validators_wo_block_from_gloas_to_heze [Preset: m OK
-  EF - Heze - Fork - fork_base_state [Preset: mainnet]                                       Skip
++ EF - Heze - Fork - fork_base_state [Preset: mainnet]                                       OK
 + EF - Heze - Fork - fork_many_next_epoch [Preset: mainnet]                                  OK
 + EF - Heze - Fork - fork_next_epoch [Preset: mainnet]                                       OK
 + EF - Heze - Fork - fork_next_epoch_with_block [Preset: mainnet]                            OK
@@ -3125,6 +3154,7 @@ ConsensusSpecPreset-mainnet
 + [Invalid] EF - Heze - Operations - Attestation - invalid_attestation_signature             OK
 + [Invalid] EF - Heze - Operations - Attestation - invalid_bad_source_root                   OK
 + [Invalid] EF - Heze - Operations - Attestation - invalid_before_inclusion_delay            OK
++ [Invalid] EF - Heze - Operations - Attestation - invalid_cancelling_participants_infinite_ OK
 + [Invalid] EF - Heze - Operations - Attestation - invalid_committee_index                   OK
 + [Invalid] EF - Heze - Operations - Attestation - invalid_correct_attestation_included_afte OK
 + [Invalid] EF - Heze - Operations - Attestation - invalid_current_source_root               OK
@@ -3275,16 +3305,32 @@ ConsensusSpecPreset-mainnet
 ```diff
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__al OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__in OK
++ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__no OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__pe OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__pe OK
++ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__re OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__su OK
++ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__sw OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__un OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__wr OK
+```
+## EF - Heze - Operations - Builder PQ Registration Request  [Preset: mainnet]
+```diff
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
 ```
 ## EF - Heze - Operations - Consolidation Request  [Preset: mainnet]
 ```diff
 + [Valid]   EF - Heze - Operations - Consolidation Request - basic_switch_to_compounding     OK
 + [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_not_enough_consolidat OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - process_consolidation_request__ OK
 + [Valid]   EF - Heze - Operations - Consolidation Request - switch_to_compounding_exited_so OK
 + [Valid]   EF - Heze - Operations - Consolidation Request - switch_to_compounding_inactive_ OK
 + [Valid]   EF - Heze - Operations - Consolidation Request - switch_to_compounding_not_autho OK
@@ -3334,20 +3380,22 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_s OK
 + [Valid]   EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_v OK
 + [Valid]   EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_v OK
-+ [Valid]   EF - Heze - Operations - Execution Payload Bid - process_execution_payload_bid_v OK
 ```
 ## EF - Heze - Operations - Parent Execution Payload  [Preset: mainnet]
 ```diff
-+ [Invalid] EF - Heze - Operations - Parent Execution Payload - invalid_too_many_builder_dep OK
-+ [Invalid] EF - Heze - Operations - Parent Execution Payload - invalid_too_many_builder_exi OK
-+ [Invalid] EF - Heze - Operations - Parent Execution Payload - invalid_too_many_consolidati OK
-+ [Invalid] EF - Heze - Operations - Parent Execution Payload - invalid_too_many_withdrawal_ OK
 + [Invalid] EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - deposit_requests_greater_tha OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - max_builder_deposit_requests OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - max_builder_exit_requests    OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - max_consolidation_requests   OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - max_withdrawal_requests      OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
@@ -3423,6 +3471,7 @@ ConsensusSpecPreset-mainnet
 + [Invalid] EF - Heze - Operations - Sync Aggregate - invalid_signature_extra_participant    OK
 + [Invalid] EF - Heze - Operations - Sync Aggregate - invalid_signature_infinite_signature_w OK
 + [Invalid] EF - Heze - Operations - Sync Aggregate - invalid_signature_infinite_signature_w OK
++ [Invalid] EF - Heze - Operations - Sync Aggregate - invalid_signature_infinite_signature_w OK
 + [Invalid] EF - Heze - Operations - Sync Aggregate - invalid_signature_missing_participant  OK
 + [Invalid] EF - Heze - Operations - Sync Aggregate - invalid_signature_no_participants      OK
 + [Invalid] EF - Heze - Operations - Sync Aggregate - invalid_signature_past_block           OK
@@ -3445,6 +3494,27 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Heze - Operations - Sync Aggregate - sync_committee_with_nonparticipating_w OK
 + [Valid]   EF - Heze - Operations - Sync Aggregate - sync_committee_with_participating_exit OK
 + [Valid]   EF - Heze - Operations - Sync Aggregate - sync_committee_with_participating_with OK
+```
+## EF - Heze - Operations - Validator PQ Registration Request  [Preset: mainnet]
+```diff
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
 ```
 ## EF - Heze - Operations - Voluntary Exit  [Preset: mainnet]
 ```diff
@@ -3496,6 +3566,9 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Heze - Operations - Withdrawal Request - partial_withdrawal_incorrect_withd OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - partial_withdrawal_on_exit_initiat OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - pending_withdrawals_consume_all_ex OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - unknown_pubkey                     OK
 ```
 ## EF - Heze - Operations - Withdrawals  [Preset: mainnet]
@@ -3585,28 +3658,43 @@ ConsensusSpecPreset-mainnet
 ## EF - Heze - SSZ consensus objects  [Preset: mainnet]
 ```diff
 +   Testing    AggregateAndProof                                                             OK
++   Testing    AggregationBits                                                               OK
 +   Testing    Attestation                                                                   OK
 +   Testing    AttestationData                                                               OK
++   Testing    Attestations                                                                  OK
 +   Testing    AttesterSlashing                                                              OK
++   Testing    AttesterSlashings                                                             OK
++   Testing    AttestingIndices                                                              OK
 +   Testing    BLSToExecutionChange                                                          OK
++   Testing    BLSToExecutionChanges                                                         OK
 +   Testing    BeaconBlock                                                                   OK
 +   Testing    BeaconBlockBody                                                               OK
 +   Testing    BeaconBlockHeader                                                             OK
 +   Testing    BeaconState                                                                   OK
++   Testing    BlobKZGCommitments                                                            OK
 +   Testing    Builder                                                                       OK
 +   Testing    BuilderDepositRequest                                                         OK
++   Testing    BuilderDepositRequests                                                        OK
 +   Testing    BuilderExitRequest                                                            OK
++   Testing    BuilderExitRequests                                                           OK
++   Testing    BuilderPQRegistration                                                         OK
++   Testing    BuilderPQRegistrationRequest                                                  OK
++   Testing    BuilderPQRegistrationRequests                                                 OK
 +   Testing    BuilderPendingPayment                                                         OK
 +   Testing    BuilderPendingWithdrawal                                                      OK
++   Testing    CellsBitList                                                                  OK
 +   Testing    Checkpoint                                                                    OK
 +   Testing    ConsolidationRequest                                                          OK
++   Testing    ConsolidationRequests                                                         OK
 +   Testing    ContributionAndProof                                                          OK
++   Testing    DataColumn                                                                    OK
 +   Testing    DataColumnSidecar                                                             OK
 +   Testing    DataColumnsByRootIdentifier                                                   OK
 +   Testing    Deposit                                                                       OK
 +   Testing    DepositData                                                                   OK
 +   Testing    DepositMessage                                                                OK
 +   Testing    DepositRequest                                                                OK
++   Testing    Deposits                                                                      OK
 +   Testing    Eth1Block                                                                     OK
 +   Testing    Eth1Data                                                                      OK
 +   Testing    ExecutionPayload                                                              OK
@@ -3616,9 +3704,9 @@ ConsensusSpecPreset-mainnet
 +   Testing    Fork                                                                          OK
 +   Testing    ForkData                                                                      OK
 +   Testing    HistoricalSummary                                                             OK
-+   Testing    InclusionList                                                                 OK
 +   Testing    IndexedAttestation                                                            OK
 +   Testing    IndexedPayloadAttestation                                                     OK
++   Testing    KZGProofs                                                                     OK
 +   Testing    LightClientBootstrap                                                          OK
 +   Testing    LightClientFinalityUpdate                                                     OK
 +   Testing    LightClientHeader                                                             OK
@@ -3632,12 +3720,14 @@ ConsensusSpecPreset-mainnet
 +   Testing    PayloadAttestation                                                            OK
 +   Testing    PayloadAttestationData                                                        OK
 +   Testing    PayloadAttestationMessage                                                     OK
++   Testing    PayloadAttestations                                                           OK
 +   Testing    PendingConsolidation                                                          OK
 +   Testing    PendingDeposit                                                                OK
 +   Testing    PendingPartialWithdrawal                                                      OK
 +   Testing    PowBlock                                                                      OK
 +   Testing    ProposerPreferences                                                           OK
 +   Testing    ProposerSlashing                                                              OK
++   Testing    ProposerSlashings                                                             OK
 +   Testing    SignedAggregateAndProof                                                       OK
 +   Testing    SignedBLSToExecutionChange                                                    OK
 +   Testing    SignedBeaconBlock                                                             OK
@@ -3645,7 +3735,6 @@ ConsensusSpecPreset-mainnet
 +   Testing    SignedContributionAndProof                                                    OK
 +   Testing    SignedExecutionPayloadBid                                                     OK
 +   Testing    SignedExecutionPayloadEnvelope                                                OK
-+   Testing    SignedInclusionList                                                           OK
 +   Testing    SignedProposerPreferences                                                     OK
 +   Testing    SignedVoluntaryExit                                                           OK
 +   Testing    SigningData                                                                   OK
@@ -3655,10 +3744,17 @@ ConsensusSpecPreset-mainnet
 +   Testing    SyncCommittee                                                                 OK
 +   Testing    SyncCommitteeContribution                                                     OK
 +   Testing    SyncCommitteeMessage                                                          OK
++   Testing    Transactions                                                                  OK
 +   Testing    Validator                                                                     OK
++   Testing    ValidatorPQRegistration                                                       OK
++   Testing    ValidatorPQRegistrationRequest                                                OK
++   Testing    ValidatorPQRegistrationRequests                                               OK
 +   Testing    VoluntaryExit                                                                 OK
++   Testing    VoluntaryExits                                                                OK
 +   Testing    Withdrawal                                                                    OK
 +   Testing    WithdrawalRequest                                                             OK
++   Testing    WithdrawalRequests                                                            OK
++   Testing    Withdrawals                                                                   OK
 ```
 ## EF - Heze - Sanity - Slots  [Preset: mainnet]
 ```diff
@@ -3686,6 +3782,8 @@ ConsensusSpecPreset-mainnet
 + EF - Heze - Transition - normal_transition [Preset: mainnet]                               OK
 + EF - Heze - Transition - simple_transition [Preset: mainnet]                               OK
 + EF - Heze - Transition - transition_attestation_from_previous_fork_with_new_range [Preset: OK
++ EF - Heze - Transition - transition_full_last_pre_fork_payload [Preset: mainnet]           OK
++ EF - Heze - Transition - transition_full_last_pre_fork_payload_with_pq_registration [Prese OK
 + EF - Heze - Transition - transition_missing_first_post_block [Preset: mainnet]             OK
 + EF - Heze - Transition - transition_missing_last_pre_fork_block [Preset: mainnet]          OK
 + EF - Heze - Transition - transition_only_blocks_post_fork [Preset: mainnet]                OK
@@ -3825,6 +3923,7 @@ ConsensusSpecPreset-mainnet
 + fulu - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregate                    OK
 + fulu - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregator                   OK
 + fulu - gossip_beacon_aggregate_and_proof__ignore_block_not_seen                            OK
++ fulu - gossip_beacon_aggregate_and_proof__ignore_far_future_slot                           OK
   fulu - gossip_beacon_aggregate_and_proof__ignore_finalized_not_ancestor                    Skip
 + fulu - gossip_beacon_aggregate_and_proof__ignore_same_data_root_without_superset           OK
 + fulu - gossip_beacon_aggregate_and_proof__ignores_first_slot_after_epoch_window_closes     OK
@@ -3859,6 +3958,7 @@ ConsensusSpecPreset-mainnet
 + gloas - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregate                   OK
 + gloas - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregator                  OK
 + gloas - gossip_beacon_aggregate_and_proof__ignore_block_not_seen                           OK
++ gloas - gossip_beacon_aggregate_and_proof__ignore_far_future_slot                          OK
   gloas - gossip_beacon_aggregate_and_proof__ignore_finalized_not_ancestor                   Skip
 + gloas - gossip_beacon_aggregate_and_proof__ignore_payload_envelope_unseen                  OK
 + gloas - gossip_beacon_aggregate_and_proof__ignore_payload_pending_el_validation            OK
@@ -3899,6 +3999,7 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregate                    OK
 + heze - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregator                   OK
 + heze - gossip_beacon_aggregate_and_proof__ignore_block_not_seen                            OK
++ heze - gossip_beacon_aggregate_and_proof__ignore_far_future_slot                           OK
   heze - gossip_beacon_aggregate_and_proof__ignore_finalized_not_ancestor                    Skip
 + heze - gossip_beacon_aggregate_and_proof__ignore_payload_envelope_unseen                   OK
 + heze - gossip_beacon_aggregate_and_proof__ignore_payload_pending_el_validation             OK
@@ -4019,6 +4120,7 @@ ConsensusSpecPreset-mainnet
 ## EF - Networking - Gossip - Beacon Block [Preset: mainnet]
 ```diff
 + fulu - gossip_beacon_block__ignore_already_seen_proposer_slot                              OK
++ fulu - gossip_beacon_block__ignore_far_future_slot                                         OK
 + fulu - gossip_beacon_block__ignore_future_slot                                             OK
 + fulu - gossip_beacon_block__ignore_parent_consensus_failed_execution_known                 OK
 + fulu - gossip_beacon_block__ignore_parent_execution_verified_invalid                       OK
@@ -4042,31 +4144,21 @@ ConsensusSpecPreset-mainnet
 + fulu - gossip_beacon_block__valid_with_blob_kzg_commitments                                OK
 + fulu - gossip_beacon_block__valid_within_clock_disparity                                   OK
 + gloas - gossip_beacon_block__ignore_already_seen_proposer_slot                             OK
++ gloas - gossip_beacon_block__ignore_far_future_slot                                        OK
 + gloas - gossip_beacon_block__ignore_future_slot                                            OK
 + gloas - gossip_beacon_block__ignore_parent_not_seen                                        OK
 + gloas - gossip_beacon_block__ignore_parent_payload_not_verified                            OK
 + gloas - gossip_beacon_block__ignore_slot_not_greater_than_finalized                        OK
 + gloas - gossip_beacon_block__reject_bid_not_on_parent_execution_head                       OK
 + gloas - gossip_beacon_block__reject_bid_parent_root_mismatch                               OK
-+ gloas - gossip_beacon_block__reject_contains_deposits                                      OK
   gloas - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                      Skip
 + gloas - gossip_beacon_block__reject_invalid_proposer_index                                 OK
 + gloas - gossip_beacon_block__reject_invalid_proposer_signature                             OK
 + gloas - gossip_beacon_block__reject_next_epoch_blob_limit_at_epoch_end                     OK
 + gloas - gossip_beacon_block__reject_parent_failed_validation                               OK
 + gloas - gossip_beacon_block__reject_slot_not_higher_than_parent                            OK
-+ gloas - gossip_beacon_block__reject_too_many_attestations                                  OK
-+ gloas - gossip_beacon_block__reject_too_many_attester_slashings                            OK
 + gloas - gossip_beacon_block__reject_too_many_blob_commitments                              OK
-+ gloas - gossip_beacon_block__reject_too_many_bls_to_execution_changes                      OK
 + gloas - gossip_beacon_block__reject_too_many_kzg_commitments                               OK
-+ gloas - gossip_beacon_block__reject_too_many_parent_builder_deposit_requests               OK
-+ gloas - gossip_beacon_block__reject_too_many_parent_builder_exit_requests                  OK
-+ gloas - gossip_beacon_block__reject_too_many_parent_consolidation_requests                 OK
-+ gloas - gossip_beacon_block__reject_too_many_parent_withdrawal_requests                    OK
-+ gloas - gossip_beacon_block__reject_too_many_payload_attestations                          OK
-+ gloas - gossip_beacon_block__reject_too_many_proposer_slashings                            OK
-+ gloas - gossip_beacon_block__reject_too_many_voluntary_exits                               OK
 + gloas - gossip_beacon_block__reject_wrong_proposer_index                                   OK
 + gloas - gossip_beacon_block__valid_at_blob_parameters_limit                                OK
 + gloas - gossip_beacon_block__valid_block                                                   OK
@@ -4088,6 +4180,7 @@ ConsensusSpecPreset-mainnet
 + gloas - gossip_beacon_block__valid_with_blob_kzg_commitments                               OK
 + gloas - gossip_beacon_block__valid_within_clock_disparity                                  OK
 + heze - gossip_beacon_block__ignore_already_seen_proposer_slot                              OK
++ heze - gossip_beacon_block__ignore_far_future_slot                                         OK
 + heze - gossip_beacon_block__ignore_future_slot                                             OK
 + heze - gossip_beacon_block__ignore_parent_not_seen                                         OK
 + heze - gossip_beacon_block__ignore_parent_payload_not_verified                             OK
@@ -4100,18 +4193,8 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_beacon_block__reject_next_epoch_blob_limit_at_epoch_end                      OK
 + heze - gossip_beacon_block__reject_parent_failed_validation                                OK
 + heze - gossip_beacon_block__reject_slot_not_higher_than_parent                             OK
-+ heze - gossip_beacon_block__reject_too_many_attestations                                   OK
-+ heze - gossip_beacon_block__reject_too_many_attester_slashings                             OK
 + heze - gossip_beacon_block__reject_too_many_blob_commitments                               OK
-+ heze - gossip_beacon_block__reject_too_many_bls_to_execution_changes                       OK
 + heze - gossip_beacon_block__reject_too_many_kzg_commitments                                OK
-+ heze - gossip_beacon_block__reject_too_many_parent_builder_deposit_requests                OK
-+ heze - gossip_beacon_block__reject_too_many_parent_builder_exit_requests                   OK
-+ heze - gossip_beacon_block__reject_too_many_parent_consolidation_requests                  OK
-+ heze - gossip_beacon_block__reject_too_many_parent_withdrawal_requests                     OK
-+ heze - gossip_beacon_block__reject_too_many_payload_attestations                           OK
-+ heze - gossip_beacon_block__reject_too_many_proposer_slashings                             OK
-+ heze - gossip_beacon_block__reject_too_many_voluntary_exits                                OK
 + heze - gossip_beacon_block__reject_wrong_proposer_index                                    OK
 + heze - gossip_beacon_block__valid_at_blob_parameters_limit                                 OK
 + heze - gossip_beacon_block__valid_block                                                    OK
@@ -4142,6 +4225,8 @@ ConsensusSpecPreset-mainnet
 + fulu - gossip_data_column_sidecar__reject_invalid_inclusion_proof                          OK
 + fulu - gossip_data_column_sidecar__reject_invalid_kzg_proofs                               OK
 + fulu - gossip_data_column_sidecar__reject_invalid_proposer_signature                       OK
++ fulu - gossip_data_column_sidecar__reject_malformed_cell                                   OK
++ fulu - gossip_data_column_sidecar__reject_malformed_kzg_proof                              OK
   fulu - gossip_data_column_sidecar__reject_non_ancestor_finalized_checkpoint                Skip
 + fulu - gossip_data_column_sidecar__reject_parent_failed_validation                         OK
 + fulu - gossip_data_column_sidecar__reject_proposer_index_out_of_range                      OK
@@ -4157,6 +4242,8 @@ ConsensusSpecPreset-mainnet
 + gloas - gossip_data_column_sidecar__reject_block_failed_validation                         OK
 + gloas - gossip_data_column_sidecar__reject_invalid_kzg_proofs                              OK
 + gloas - gossip_data_column_sidecar__reject_invalid_sidecar                                 OK
++ gloas - gossip_data_column_sidecar__reject_malformed_cell                                  OK
++ gloas - gossip_data_column_sidecar__reject_malformed_kzg_proof                             OK
 + gloas - gossip_data_column_sidecar__reject_slot_mismatch                                   OK
 + gloas - gossip_data_column_sidecar__reject_wrong_subnet                                    OK
 + gloas - gossip_data_column_sidecar__valid                                                  OK
@@ -4167,6 +4254,8 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_data_column_sidecar__reject_block_failed_validation                          OK
 + heze - gossip_data_column_sidecar__reject_invalid_kzg_proofs                               OK
 + heze - gossip_data_column_sidecar__reject_invalid_sidecar                                  OK
++ heze - gossip_data_column_sidecar__reject_malformed_cell                                   OK
++ heze - gossip_data_column_sidecar__reject_malformed_kzg_proof                              OK
 + heze - gossip_data_column_sidecar__reject_slot_mismatch                                    OK
 + heze - gossip_data_column_sidecar__reject_wrong_subnet                                     OK
 + heze - gossip_data_column_sidecar__valid                                                   OK
@@ -4223,6 +4312,55 @@ ConsensusSpecPreset-mainnet
   gloas - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch           Skip
 + gloas - gossip_execution_payload_bid__valid_slot_at_upper_disparity                        OK
 + gloas - gossip_execution_payload_bid__valid_zero_value_first_bid                           OK
++ heze - gossip_execution_payload_bid__ignore_before_payload_attestation_due                 OK
++ heze - gossip_execution_payload_bid__ignore_builder_bid_limit_excludes_pending_balance     OK
++ heze - gossip_execution_payload_bid__ignore_builder_bid_limit_reached                      OK
++ heze - gossip_execution_payload_bid__ignore_builder_cannot_cover                           OK
++ heze - gossip_execution_payload_bid__ignore_builder_exit_in_parent_payload                 OK
++ heze - gossip_execution_payload_bid__ignore_builder_exit_with_pending_balance              OK
++ heze - gossip_execution_payload_bid__ignore_equal_value                                    OK
++ heze - gossip_execution_payload_bid__ignore_fee_recipient_mismatch                         OK
++ heze - gossip_execution_payload_bid__ignore_gas_limit_decrease_exceeding_limit_off_by_one  OK
++ heze - gossip_execution_payload_bid__ignore_gas_limit_incompatible                         OK
++ heze - gossip_execution_payload_bid__ignore_gas_limit_increase_exceeding_limit_off_by_one  OK
++ heze - gossip_execution_payload_bid__ignore_not_highest_value                              OK
++ heze - gossip_execution_payload_bid__ignore_on_head_parent_for_head_slot                   OK
++ heze - gossip_execution_payload_bid__ignore_on_head_parent_timely_head                     OK
+  heze - gossip_execution_payload_bid__ignore_parent_block_hash_unknown                      Skip
++ heze - gossip_execution_payload_bid__ignore_parent_block_unknown                           OK
++ heze - gossip_execution_payload_bid__ignore_parent_state_unavailable                       OK
++ heze - gossip_execution_payload_bid__ignore_preferences_not_seen                           OK
++ heze - gossip_execution_payload_bid__ignore_slot_outside_lower_disparity                   OK
++ heze - gossip_execution_payload_bid__ignore_slot_outside_upper_disparity                   OK
++ heze - gossip_execution_payload_bid__ignore_slot_past_parent_lookahead                     OK
++ heze - gossip_execution_payload_bid__ignore_slot_too_far_future                            OK
++ heze - gossip_execution_payload_bid__reject_block_hash_equals_parent_block_hash            OK
++ heze - gossip_execution_payload_bid__reject_builder_index_out_of_range                     OK
++ heze - gossip_execution_payload_bid__reject_builder_not_active                             OK
++ heze - gossip_execution_payload_bid__reject_builder_not_payload_version                    OK
++ heze - gossip_execution_payload_bid__reject_execution_payment_nonzero                      OK
++ heze - gossip_execution_payload_bid__reject_incorrect_prev_randao                          OK
++ heze - gossip_execution_payload_bid__reject_invalid_signature                              OK
++ heze - gossip_execution_payload_bid__reject_slot_not_higher_than_parent                    OK
++ heze - gossip_execution_payload_bid__reject_too_many_blobs                                 OK
++ heze - gossip_execution_payload_bid__valid                                                 OK
++ heze - gossip_execution_payload_bid__valid_at_payload_attestation_due                      OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_after_empty_parent                    OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_decrease_exceeding_limit              OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_decrease_within_limit                 OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_increase_exceeding_limit              OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_increase_within_limit                 OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_parent_under_step                     OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_target_equals_parent                  OK
++ heze - gossip_execution_payload_bid__valid_higher_value                                    OK
++ heze - gossip_execution_payload_bid__valid_max_blobs                                       OK
++ heze - gossip_execution_payload_bid__valid_on_head_parent_proposer_equivocation            OK
++ heze - gossip_execution_payload_bid__valid_on_head_parent_uses_parent_randao               OK
++ heze - gossip_execution_payload_bid__valid_parent_exit_unknown_pubkey                      OK
++ heze - gossip_execution_payload_bid__valid_parent_exit_wrong_source_address                OK
+  heze - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch            Skip
++ heze - gossip_execution_payload_bid__valid_slot_at_upper_disparity                         OK
++ heze - gossip_execution_payload_bid__valid_zero_value_first_bid                            OK
 ```
 ## EF - Networking - Gossip - Execution Payload Envelope [Preset: mainnet]
 ```diff
@@ -4242,14 +4380,9 @@ ConsensusSpecPreset-mainnet
 + gloas - gossip_execution_payload_envelope__reject_parent_hash_mismatch                     OK
 + gloas - gossip_execution_payload_envelope__reject_prev_randao_mismatch                     OK
 + gloas - gossip_execution_payload_envelope__reject_slot_mismatch                            OK
-+ gloas - gossip_execution_payload_envelope__reject_too_many_builder_deposit_requests        OK
-+ gloas - gossip_execution_payload_envelope__reject_too_many_builder_exit_requests           OK
-+ gloas - gossip_execution_payload_envelope__reject_too_many_consolidation_requests          OK
 + gloas - gossip_execution_payload_envelope__reject_too_many_transactions                    OK
 + gloas - gossip_execution_payload_envelope__reject_too_many_transactions_parent_gas_limit   OK
 + gloas - gossip_execution_payload_envelope__reject_too_many_transactions_withheld_parent    OK
-+ gloas - gossip_execution_payload_envelope__reject_too_many_withdrawal_requests             OK
-+ gloas - gossip_execution_payload_envelope__reject_too_many_withdrawals                     OK
 + gloas - gossip_execution_payload_envelope__reject_withdrawals_mismatch                     OK
 + gloas - gossip_execution_payload_envelope__valid                                           OK
 + gloas - gossip_execution_payload_envelope__valid_max_builder_deposit_requests              OK
@@ -4276,14 +4409,9 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_execution_payload_envelope__reject_parent_hash_mismatch                      OK
 + heze - gossip_execution_payload_envelope__reject_prev_randao_mismatch                      OK
 + heze - gossip_execution_payload_envelope__reject_slot_mismatch                             OK
-+ heze - gossip_execution_payload_envelope__reject_too_many_builder_deposit_requests         OK
-+ heze - gossip_execution_payload_envelope__reject_too_many_builder_exit_requests            OK
-+ heze - gossip_execution_payload_envelope__reject_too_many_consolidation_requests           OK
 + heze - gossip_execution_payload_envelope__reject_too_many_transactions                     OK
 + heze - gossip_execution_payload_envelope__reject_too_many_transactions_parent_gas_limit    OK
 + heze - gossip_execution_payload_envelope__reject_too_many_transactions_withheld_parent     OK
-+ heze - gossip_execution_payload_envelope__reject_too_many_withdrawal_requests              OK
-+ heze - gossip_execution_payload_envelope__reject_too_many_withdrawals                      OK
 + heze - gossip_execution_payload_envelope__reject_withdrawals_mismatch                      OK
 + heze - gossip_execution_payload_envelope__valid                                            OK
 + heze - gossip_execution_payload_envelope__valid_max_builder_deposit_requests               OK
@@ -4330,6 +4458,7 @@ ConsensusSpecPreset-mainnet
 + gloas - gossip_proposer_preferences__ignore_dependent_block_state_unavailable              OK
 + gloas - gossip_proposer_preferences__ignore_dependent_block_unseen                         OK
 + gloas - gossip_proposer_preferences__ignore_duplicate                                      OK
++ gloas - gossip_proposer_preferences__ignore_far_future_slot                                OK
 + gloas - gossip_proposer_preferences__ignore_outside_lookahead_disparity                    OK
 + gloas - gossip_proposer_preferences__ignore_outside_slot_start_disparity                   OK
   gloas - gossip_proposer_preferences__ignore_pre_gloas_epoch                                Skip
@@ -4356,6 +4485,7 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_proposer_preferences__ignore_dependent_block_state_unavailable               OK
 + heze - gossip_proposer_preferences__ignore_dependent_block_unseen                          OK
 + heze - gossip_proposer_preferences__ignore_duplicate                                       OK
++ heze - gossip_proposer_preferences__ignore_far_future_slot                                 OK
 + heze - gossip_proposer_preferences__ignore_outside_lookahead_disparity                     OK
 + heze - gossip_proposer_preferences__ignore_outside_slot_start_disparity                    OK
 + heze - gossip_proposer_preferences__ignore_slot_after_lookahead                            OK
@@ -4458,6 +4588,7 @@ ConsensusSpecPreset-mainnet
 ## EF - Networking - Gossip - Sync Committee Message [Preset: mainnet]
 ```diff
 + fulu - gossip_sync_committee_message__ignore_duplicate                                     OK
++ fulu - gossip_sync_committee_message__ignore_far_future_slot                               OK
 + fulu - gossip_sync_committee_message__ignore_future_slot                                   OK
 + fulu - gossip_sync_committee_message__ignore_past_slot                                     OK
 + fulu - gossip_sync_committee_message__reject_invalid_signature                             OK
@@ -4465,6 +4596,7 @@ ConsensusSpecPreset-mainnet
 + fulu - gossip_sync_committee_message__reject_wrong_subnet                                  OK
 + fulu - gossip_sync_committee_message__valid                                                OK
 + gloas - gossip_sync_committee_message__ignore_duplicate                                    OK
++ gloas - gossip_sync_committee_message__ignore_far_future_slot                              OK
 + gloas - gossip_sync_committee_message__ignore_future_slot                                  OK
 + gloas - gossip_sync_committee_message__ignore_past_slot                                    OK
 + gloas - gossip_sync_committee_message__reject_invalid_signature                            OK
@@ -4472,6 +4604,7 @@ ConsensusSpecPreset-mainnet
 + gloas - gossip_sync_committee_message__reject_wrong_subnet                                 OK
 + gloas - gossip_sync_committee_message__valid                                               OK
 + heze - gossip_sync_committee_message__ignore_duplicate                                     OK
++ heze - gossip_sync_committee_message__ignore_far_future_slot                               OK
 + heze - gossip_sync_committee_message__ignore_future_slot                                   OK
 + heze - gossip_sync_committee_message__ignore_past_slot                                     OK
 + heze - gossip_sync_committee_message__reject_invalid_signature                             OK
@@ -4529,6 +4662,7 @@ ConsensusSpecPreset-mainnet
 ```
 ## EF - Phase 0 - Operations - Attestation  [Preset: mainnet]
 ```diff
++ [Invalid] EF - Phase 0 - Operations - EF - Phase 0 - Operations - Attestation  [Preset: ma OK
 + [Invalid] EF - Phase 0 - Operations - EF - Phase 0 - Operations - Attestation  [Preset: ma OK
 + [Invalid] EF - Phase 0 - Operations - EF - Phase 0 - Operations - Attestation  [Preset: ma OK
 + [Invalid] EF - Phase 0 - Operations - EF - Phase 0 - Operations - Attestation  [Preset: ma OK
@@ -6616,7 +6750,6 @@ ConsensusSpecPreset-mainnet
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_incorrect_proposer_index_sig_from_expecte OK
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_incorrect_proposer_index_sig_from_propose OK
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_incorrect_state_root [Preset: mainnet]    OK
-+ [Invalid] EF - gloas - Sanity - Blocks - invalid_old_style_deposit_rejected [Preset: mainn OK
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_parent_from_same_slot [Preset: mainnet]   OK
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_payload_attestation_invalid_signature [Pr OK
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_payload_attestation_too_old_slot [Preset: OK
@@ -6625,13 +6758,6 @@ ConsensusSpecPreset-mainnet
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_proposer_and_attester_slashings_same_vali OK
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_same_slot_block_transition [Preset: mainn OK
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_similar_proposer_slashings_same_block [Pr OK
-+ [Invalid] EF - gloas - Sanity - Blocks - invalid_too_many_attestations [Preset: mainnet]   OK
-+ [Invalid] EF - gloas - Sanity - Blocks - invalid_too_many_attester_slashings [Preset: main OK
-+ [Invalid] EF - gloas - Sanity - Blocks - invalid_too_many_bls_to_execution_changes [Preset OK
-+ [Invalid] EF - gloas - Sanity - Blocks - invalid_too_many_deposits [Preset: mainnet]       OK
-+ [Invalid] EF - gloas - Sanity - Blocks - invalid_too_many_payload_attestations [Preset: ma OK
-+ [Invalid] EF - gloas - Sanity - Blocks - invalid_too_many_proposer_slashings [Preset: main OK
-+ [Invalid] EF - gloas - Sanity - Blocks - invalid_too_many_voluntary_exits [Preset: mainnet OK
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_two_bls_changes_of_different_addresses_sa OK
 + [Invalid] EF - gloas - Sanity - Blocks - invalid_withdrawal_fail_second_block_payload_isnt OK
 + [Invalid] EF - gloas - Sanity - Blocks - process_parent_execution_payload__wrong_execution OK
@@ -6906,6 +7032,25 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - heze - Finality - finality_rule_3 [Preset: mainnet]                         OK
 + [Valid]   EF - heze - Finality - finality_rule_4 [Preset: mainnet]                         OK
 ```
+## EF - heze - Random  [Preset: mainnet]
+```diff
++ [Valid]   EF - heze - Random - randomized_0 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_1 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_10 [Preset: mainnet]                             OK
++ [Valid]   EF - heze - Random - randomized_11 [Preset: mainnet]                             OK
++ [Valid]   EF - heze - Random - randomized_12 [Preset: mainnet]                             OK
++ [Valid]   EF - heze - Random - randomized_13 [Preset: mainnet]                             OK
++ [Valid]   EF - heze - Random - randomized_14 [Preset: mainnet]                             OK
++ [Valid]   EF - heze - Random - randomized_15 [Preset: mainnet]                             OK
++ [Valid]   EF - heze - Random - randomized_2 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_3 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_4 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_5 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_6 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_7 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_8 [Preset: mainnet]                              OK
++ [Valid]   EF - heze - Random - randomized_9 [Preset: mainnet]                              OK
+```
 ## EF - heze - Rewards  [Preset: mainnet]
 ```diff
 + EF - heze - Rewards - all_balances_too_low_for_reward [Preset: mainnet]                    OK
@@ -6961,12 +7106,6 @@ ConsensusSpecPreset-mainnet
 + [Invalid] EF - heze - Sanity - Blocks - invalid_proposer_and_attester_slashings_same_valid OK
 + [Invalid] EF - heze - Sanity - Blocks - invalid_same_slot_block_transition [Preset: mainne OK
 + [Invalid] EF - heze - Sanity - Blocks - invalid_similar_proposer_slashings_same_block [Pre OK
-+ [Invalid] EF - heze - Sanity - Blocks - invalid_too_many_attestations [Preset: mainnet]    OK
-+ [Invalid] EF - heze - Sanity - Blocks - invalid_too_many_attester_slashings [Preset: mainn OK
-+ [Invalid] EF - heze - Sanity - Blocks - invalid_too_many_bls_to_execution_changes [Preset: OK
-+ [Invalid] EF - heze - Sanity - Blocks - invalid_too_many_payload_attestations [Preset: mai OK
-+ [Invalid] EF - heze - Sanity - Blocks - invalid_too_many_proposer_slashings [Preset: mainn OK
-+ [Invalid] EF - heze - Sanity - Blocks - invalid_too_many_voluntary_exits [Preset: mainnet] OK
 + [Invalid] EF - heze - Sanity - Blocks - invalid_two_bls_changes_of_different_addresses_sam OK
 + [Invalid] EF - heze - Sanity - Blocks - invalid_withdrawal_fail_second_block_payload_isnt_ OK
 + [Invalid] EF - heze - Sanity - Blocks - process_parent_execution_payload__wrong_execution_ OK
@@ -6977,6 +7116,7 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - heze - Sanity - Blocks - attester_slashing [Preset: mainnet]                OK
 + [Valid]   EF - heze - Sanity - Blocks - balance_driven_status_transitions [Preset: mainnet OK
 + [Valid]   EF - heze - Sanity - Blocks - bls_change [Preset: mainnet]                       OK
++ [Valid]   EF - heze - Sanity - Blocks - bls_to_execution_change_and_parent_payload_pq_regi OK
 + [Valid]   EF - heze - Sanity - Blocks - builder_payment_after_missed_epochs [Preset: mainn OK
 + [Valid]   EF - heze - Sanity - Blocks - builder_payment_removed_when_proposer_slashes_itse OK
 + [Valid]   EF - heze - Sanity - Blocks - builder_payment_weight_no_double_counting_target_e OK
@@ -7012,6 +7152,7 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - heze - Sanity - Blocks - proposer_and_attester_slashings_partial_overlap [P OK
 + [Valid]   EF - heze - Sanity - Blocks - proposer_self_slashing [Preset: mainnet]           OK
 + [Valid]   EF - heze - Sanity - Blocks - proposer_slashing [Preset: mainnet]                OK
++ [Valid]   EF - heze - Sanity - Blocks - proposer_slashing_and_voluntary_exits_remove_pq_re OK
 + [Valid]   EF - heze - Sanity - Blocks - skipped_slots [Preset: mainnet]                    OK
 + [Valid]   EF - heze - Sanity - Blocks - slash_and_exit_diff_index [Preset: mainnet]        OK
 + [Valid]   EF - heze - Sanity - Blocks - sync_committee_committee__empty [Preset: mainnet]  OK
@@ -7021,6 +7162,7 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - heze - Sanity - Blocks - sync_committee_committee_genesis__full [Preset: ma OK
 + [Valid]   EF - heze - Sanity - Blocks - sync_committee_committee_genesis__half [Preset: ma OK
 + [Valid]   EF - heze - Sanity - Blocks - voluntary_exit [Preset: mainnet]                   OK
++ [Valid]   EF - heze - Sanity - Blocks - voluntary_exit_after_parent_payload_pq_registratio OK
 + [Valid]   EF - heze - Sanity - Blocks - withdrawal_success_two_blocks [Preset: mainnet]    OK
 ```
 ## EF - phase0 - Epoch Processing - Effective balance updates [Preset: mainnet]
@@ -7445,6 +7587,61 @@ ConsensusSpecPreset-mainnet
 + ForkChoice - mainnet/gloas/fork_choice/payload_timeliness/pyspec_tests/payload_timeliness_ OK
 + ForkChoice - mainnet/gloas/fork_choice/payload_timeliness/pyspec_tests/payload_timeliness_ OK
 + ForkChoice - mainnet/gloas/fork_choice/payload_timeliness/pyspec_tests/payload_timeliness_ OK
++ ForkChoice - mainnet/heze/fork_choice/ex_ante/pyspec_tests/ex_ante_attestations_is_greater OK
++ ForkChoice - mainnet/heze/fork_choice/ex_ante/pyspec_tests/ex_ante_sandwich_with_boost_not OK
++ ForkChoice - mainnet/heze/fork_choice/ex_ante/pyspec_tests/ex_ante_sandwich_with_honest_at OK
++ ForkChoice - mainnet/heze/fork_choice/ex_ante/pyspec_tests/ex_ante_sandwich_without_attest OK
++ ForkChoice - mainnet/heze/fork_choice/ex_ante/pyspec_tests/ex_ante_vanilla                 OK
++ ForkChoice - mainnet/heze/fork_choice/get_head/pyspec_tests/chain_no_attestations          OK
++ ForkChoice - mainnet/heze/fork_choice/get_head/pyspec_tests/discard_equivocations_on_attes OK
++ ForkChoice - mainnet/heze/fork_choice/get_head/pyspec_tests/genesis                        OK
++ ForkChoice - mainnet/heze/fork_choice/get_head/pyspec_tests/get_head_empty_payload_tiebrea OK
++ ForkChoice - mainnet/heze/fork_choice/get_head/pyspec_tests/get_head_full_payload_tiebreak OK
++ ForkChoice - mainnet/heze/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_slashe OK
++ ForkChoice - mainnet/heze/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier_weig OK
++ ForkChoice - mainnet/heze/fork_choice/get_head/pyspec_tests/split_tie_breaker_no_attestati OK
++ ForkChoice - mainnet/heze/fork_choice/get_parent_payload_status/pyspec_tests/get_parent_pa OK
++ ForkChoice - mainnet/heze/fork_choice/on_attestation/pyspec_tests/validate_on_attestation_ OK
++ ForkChoice - mainnet/heze/fork_choice/on_attestation/pyspec_tests/validate_on_attestation_ OK
++ ForkChoice - mainnet/heze/fork_choice/on_attestation/pyspec_tests/validate_on_attestation_ OK
++ ForkChoice - mainnet/heze/fork_choice/on_attestation/pyspec_tests/validate_on_attestation_ OK
++ ForkChoice - mainnet/heze/fork_choice/on_attestation/pyspec_tests/validate_on_attestation_ OK
++ ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/basic                          OK
++ ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root       OK
+  ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_future_block          Skip
++ ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_parent_full_accepts_v OK
++ ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_parent_full_rejects_u OK
++ ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/proposer_boost                 OK
++ ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_block  OK
++ ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_slot_ OK
++ ForkChoice - mainnet/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/heze/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo OK
++ ForkChoice - mainnet/heze/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo OK
++ ForkChoice - mainnet/heze/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo OK
++ ForkChoice - mainnet/heze/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo OK
++ ForkChoice - mainnet/heze/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo OK
++ ForkChoice - mainnet/heze/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo OK
++ ForkChoice - mainnet/heze/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo OK
++ ForkChoice - mainnet/heze/fork_choice/payload_data_availability/pyspec_tests/payload_data_ OK
++ ForkChoice - mainnet/heze/fork_choice/payload_data_availability/pyspec_tests/payload_data_ OK
++ ForkChoice - mainnet/heze/fork_choice/payload_data_availability/pyspec_tests/payload_data_ OK
++ ForkChoice - mainnet/heze/fork_choice/payload_timeliness/pyspec_tests/payload_timeliness_a OK
++ ForkChoice - mainnet/heze/fork_choice/payload_timeliness/pyspec_tests/payload_timeliness_a OK
++ ForkChoice - mainnet/heze/fork_choice/payload_timeliness/pyspec_tests/payload_timeliness_s OK
 ```
 ## Sync
 ```diff

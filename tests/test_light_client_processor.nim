@@ -105,6 +105,8 @@ suite "Light client processor" & preset():
       var res: Result[bool, LightClientVerifierError]
 
     test "Sync" & testNameSuffix:
+      check dag.lcBackfillDataMatchesFinalized()
+
       var bootstrap = dag.getLightClientBootstrap(trustedBlockRoot)
       check bootstrap.kind > LightClientDataFork.None
       withForkyBootstrap(bootstrap):

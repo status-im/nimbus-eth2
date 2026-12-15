@@ -33,8 +33,6 @@ const
 
   MAX_SUPPORTED_REQUEST_BLOB_SIDECARS*: uint64 = 1152
 
-  MAX_SUPPORTED_REQUEST_INCLUSION_LIST*: uint64 = 16
-
 type TimeParams* = object
   SLOT_DURATION*: Duration
   PROPOSER_REORG_CUTOFF_BPS*: uint16
@@ -197,10 +195,6 @@ type
     CONSOLIDATION_CHURN_LIMIT_QUOTIENT*: uint64
     MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS*: uint64
     MIN_TRANSACTION_GAS*: uint64 # todo: expose in API
-
-    # Heze
-    MAX_REQUEST_INCLUSION_LIST*: uint64
-    MAX_TRANSACTIONS_BYTES_PER_INCLUSION_LIST*: uint64
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD*: uint64
@@ -442,12 +436,6 @@ when const_preset == "mainnet":
     BALANCE_PER_ADDITIONAL_CUSTODY_GROUP: 32000000000'u64,
     MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS: 4096,
 
-    # Heze
-    # 2**4 (= 16)
-    MAX_REQUEST_INCLUSION_LIST: 16,
-    # 2**13 (= 8192) bytes
-    MAX_TRANSACTIONS_BYTES_PER_INCLUSION_LIST: 8192,
-
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
   )
@@ -659,12 +647,6 @@ elif const_preset == "gnosis":
     # 2**12 (=4096)
     MIN_TRANSACTION_GAS: 4096'u64,
 
-    # Heze
-    # 2**4 (= 16)
-    MAX_REQUEST_INCLUSION_LIST: 16,
-    # 2**13 (= 8192) bytes
-    MAX_TRANSACTIONS_BYTES_PER_INCLUSION_LIST: 8192,
-
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
   )
@@ -874,12 +856,6 @@ elif const_preset == "minimal":
     MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS: 128000000000'u64,
     # 2**12 (=4096)
     MIN_TRANSACTION_GAS: 4096'u64,
-
-    # Heze
-    # 2**4 (= 16)
-    MAX_REQUEST_INCLUSION_LIST: 16,
-    # 2**13 (= 8192) bytes
-    MAX_TRANSACTIONS_BYTES_PER_INCLUSION_LIST: 8192,
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
@@ -1146,10 +1122,6 @@ proc readRuntimeConfig*(
 
   checkCompatibility MAX_REQUEST_BLOCKS_DENEB
   checkCompatibility MAX_REQUEST_PAYLOADS
-
-  checkCompatibility MAX_SUPPORTED_REQUEST_INCLUSION_LIST,
-                     "MAX_REQUEST_INCLUSION_LIST", `<=`
-  checkCompatibility MIN_SLOTS_FOR_INCLUSION_LISTS_REQUESTS
 
   # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/fork-choice.md#configuration
   # Isn't being used as a preset in the usual way: at any time, there's one correct value

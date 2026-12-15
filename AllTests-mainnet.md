@@ -31,7 +31,6 @@ AllTests-mainnet
 ## Attestation pool gloas processing [Preset: mainnet]
 ```diff
 + EL-invalid payload only invalidates the FULL variant                                       OK
-+ Inclusion list satisfaction is not recorded before Heze                                    OK
 + Stored payload envelopes are replayed into fork choice on restart                          OK
 ```
 ## Backfill
@@ -230,6 +229,7 @@ AllTests-mainnet
 + a reorg whose run is entirely post-finalized resets it                                     OK
 + an advancing retention floor lifts runBottom                                               OK
 + fresh backfill descends from head to the retention floor                                   OK
++ unstored blocks below the backfill point stall the advertised slot                         OK
 ```
 ## ColumnMap test suite
 ```diff
@@ -281,12 +281,28 @@ AllTests-mainnet
 + ImportRemoteKeys should not be blocked by fee recipient setting [Beacon Node] [Preset: mai OK
 + ImportRemoteKeys should not be blocked by gas limit setting [Beacon Node] [Preset: mainnet OK
 ```
+## Committee aggregates [Preset: mainnet]
+```diff
++ Attestations that don't match the shuffling are left alone                                 OK
++ Attesters are added up when that's cheaper                                                 OK
++ Committee sums are computed once, for the committees in use                                OK
++ Keys that cancel out or repeat                                                             OK
++ Subtracting non-participants matches adding up the attesters                               OK
+```
+## Committee aggregates in the DAG [Preset: mainnet]
+```diff
++ Blocks verify against the sums                                                             OK
++ Each fork gets its own sums                                                                OK
++ Gossip aggregates verify against the sums                                                  OK
++ Sums only apply to the shuffling they belong to                                            OK
+```
 ## DeleteKeys requests [Beacon Node] [Preset: mainnet]
 ```diff
 + Deleting not existing key [Beacon Node] [Preset: mainnet]                                  OK
 + Invalid Authorization Header [Beacon Node] [Preset: mainnet]                               OK
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
++ No slashing protection data for a key that failed to be deleted [Beacon Node] [Preset: mai OK
 ```
 ## DeleteRemoteKeys requests [Beacon Node] [Preset: mainnet]
 ```diff
@@ -432,6 +448,14 @@ AllTests-mainnet
 + Has orphan                                                                                 OK
 + Pop orphan                                                                                 OK
 ```
+## Era file names
+```diff
++ Era file names of other networks are rejected                                              OK
++ EraFile.eras finds era files of a hyphenated network                                       OK
++ Hyphenated network name                                                                    OK
++ Malformed era file names are rejected                                                      OK
++ eraFileName round-trips through fromEraFile                                                OK
+```
 ## Eth2 specific discovery tests
 ```diff
 + Attestation subnet query                                                                   OK
@@ -469,6 +493,7 @@ AllTests-mainnet
 ```diff
 + Configuring the fee recipient [Beacon Node] [Preset: mainnet]                              OK
 + Configuring the fee recipient for dynamic validator [Beacon Node] [Preset: mainnet]        OK
++ Deleting the unset fee recipient of a managed validator returns 204 [Beacon Node] [Preset: OK
 + Invalid Authorization Header [Beacon Node] [Preset: mainnet]                               OK
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
@@ -476,6 +501,7 @@ AllTests-mainnet
 + Obtaining the fee recipient of a missing validator returns 404 [Beacon Node] [Preset: main OK
 + Obtaining the fee recipient of an unconfigured validator returns the suggested default [Be OK
 + Setting the fee recipient on a missing validator creates a record for it [Beacon Node] [Pr OK
++ Setting the zero fee recipient returns 400 [Beacon Node] [Preset: mainnet]                 OK
 ```
 ## FinalizedBlocks [Preset: mainnet]
 ```diff
@@ -505,6 +531,7 @@ AllTests-mainnet
 ```diff
 + Configuring the gas limit [Beacon Node] [Preset: mainnet]                                  OK
 + Configuring the gas limit for dynamic validator [Beacon Node] [Preset: mainnet]            OK
++ Deleting the unset gas limit of a managed validator returns 204 [Beacon Node] [Preset: mai OK
 + Invalid Authorization Header [Beacon Node] [Preset: mainnet]                               OK
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
@@ -588,6 +615,7 @@ AllTests-mainnet
 ## Graffiti management [Beacon Node] [Preset: mainnet]
 ```diff
 + Configuring the graffiti [Beacon Node] [Preset: mainnet]                                   OK
++ Deleting the unset graffiti of a managed validator returns 204 [Beacon Node] [Preset: main OK
 + Invalid Authorization Header [Beacon Node] [Preset: mainnet]                               OK
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
@@ -656,10 +684,12 @@ AllTests-mainnet
 ```
 ## Light client [Preset: mainnet]
 ```diff
++ Altair at genesis                                                                          OK
 + Empty epochs after genesis                                                                 OK
 + Init from checkpoint                                                                       OK
 + Light client sync                                                                          OK
 + Pre-Altair                                                                                 OK
++ Restart with backfill import                                                               OK
 ```
 ## Light client block data [Preset: mainnet]
 ```diff
@@ -968,6 +998,12 @@ AllTests-mainnet
 + put/iterate/remove test [fulu DataColumnSidecar]                                           OK
 + put/iterate/remove test [gloas DataColumnSidecar]                                          OK
 ```
+## REST API utilities
+```diff
++ selectBlobs ignores repeated versioned hashes in the request                               OK
++ selectBlobs orders blobs by first occurrence in the block                                  OK
++ selectBlobs returns one blob per requested versioned hash                                  OK
+```
 ## REST encoding and decoding
 ```diff
 + Blob                                                                                       OK
@@ -1040,6 +1076,7 @@ AllTests-mainnet
 ## Serialization/deserialization [Beacon Node] [Preset: mainnet]
 ```diff
 + Deserialization test vectors                                                               OK
++ Different numbers of keystores and passwords are rejected [Beacon Node] [Preset: mainnet]  OK
 ```
 ## Shufflings
 ```diff
@@ -1103,6 +1140,7 @@ AllTests-mainnet
 + Don't prune the very last attestation(s) even by mistake                                   OK
 + Don't prune the very last block even by mistake                                            OK
 + Empty database [Preset: mainnet]                                                           OK
++ Import after attestations with source epoch 0                                              OK
 + Pruning attestations works                                                                 OK
 + Pruning blocks works                                                                       OK
 + SP for block proposal - backtracking append                                                OK
@@ -1219,9 +1257,11 @@ AllTests-mainnet
 + /eth/v1/validator/sync_committee_selections serialization/deserialization test             OK
 + bestSuccess() API hard timeout test                                                        OK
 + bestSuccess() API soft timeout test                                                        OK
++ checkAggregationBitsLength() test                                                          OK
 + firstSuccessParallel() API timeout test                                                    OK
 + getAggregatedAttestationDataScore() default test                                           OK
 + getAggregatedAttestationDataScore() test vectors                                           OK
++ getAggregatedAttestationV2() aggregation_bits length test                                  OK
 + getAttestationDataScore() test vectors                                                     OK
 + getLiveness() response deserialization test                                                OK
 + getProduceBlockResponseV3Score() default test                                              OK

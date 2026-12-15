@@ -299,7 +299,6 @@ cli do(validatorsDir: string, secretsDir: string,
               pl
             signed_execution_payload_bid =
               when consensusFork >= ConsensusFork.Gloas:
-                debugHezeComment "Heze has different SignedExecutionPayloadBid"
                 gloas.SignedExecutionPayloadBid(
                   message: gloas.ExecutionPayloadBid(
                     parent_block_hash: payload.executionPayload.parent_hash,
