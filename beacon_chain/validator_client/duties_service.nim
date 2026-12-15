@@ -252,7 +252,8 @@ proc derivePqKeys(
   vc.loadPqVrfTreeStates(secondLeaves)
 
   info "Preparing XMSS bottom trees", validators = len(secondLeaves)
-  pool.preparePqLeavesFrom(vc.currentSlot())
+  # The validator client serves duties meanwhile: build them off its loop
+  await pool.preparePqLeavesFromAsync(vc.currentSlot())
   pool[].savePqTreeCache()
 
 proc pollForPqValidatorIndices(

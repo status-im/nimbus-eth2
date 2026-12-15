@@ -8,7 +8,7 @@
 {.push raises: [], gcsafe.}
 
 import
-  std/[algorithm, tables, json, streams, sequtils, uri, sets],
+  std/[algorithm, cpuinfo, tables, json, streams, sequtils, uri, sets],
   chronos, chronicles, metrics,
   json_serialization/std/net,
   presto/client,
@@ -1454,17 +1454,43 @@ proc preparePqLeavesAhead*(pool: ref ValidatorPool, slot: Slot) =
       "the epoch of a slot has a leaf"),
     compute_xmss_leaf_index(ahead, LEAF_OFFSET_BEACON_PROPOSER)])
 
+func pqLeavesFrom(wallSlot: Slot): array[3, uint64] =
+  ## The leaves signed at in the epochs from ``wallSlot``: one in each bottom
+  ## tree that the local PQ keys sign in next.
+  [compute_xmss_attestation_leaf_index(wallSlot.epoch).expect(
+     "the epoch of a slot has a leaf"),
+   compute_xmss_leaf_index(wallSlot, LEAF_OFFSET_BEACON_PROPOSER),
+   compute_xmss_leaf_index(
+     wallSlot + 3 * SLOTS_PER_EPOCH, LEAF_OFFSET_EXECUTION_PAYLOAD_ENVELOPE)]
+
 proc preparePqLeavesFrom*(pool: ref ValidatorPool, wallSlot: Slot) =
   ## Build the XMSS bottom trees of the leaves signed at in the epochs from
   ## ``wallSlot``, for the local PQ keys just derived, and start building
   ## those ahead; `preparePqLeavesAhead` keeps them ahead of the wall clock
-  ## afterwards.
-  pool[].preparePqLeaves([
-    compute_xmss_attestation_leaf_index(wallSlot.epoch).expect(
-      "the epoch of a slot has a leaf"),
-    compute_xmss_leaf_index(wallSlot, LEAF_OFFSET_BEACON_PROPOSER),
-    compute_xmss_leaf_index(
-      wallSlot + 3 * SLOTS_PER_EPOCH, LEAF_OFFSET_EXECUTION_PAYLOAD_ENVELOPE)])
+  ## afterwards. Blocks until the trees are built: for a node that does not
+  ## serve the network yet; see `preparePqLeavesFromAsync` otherwise.
+  pool[].preparePqLeaves(pqLeavesFrom(wallSlot))
+  pool.preparePqLeavesAhead(wallSlot)
+
+proc preparePqLeavesFromAsync*(
+    pool: ref ValidatorPool, wallSlot: Slot) {.
+    async: (raises: [CancelledError]).} =
+  ## `preparePqLeavesFrom` off the event loop, on one thread per core: the
+  ## trees of hundreds of keys take minutes, during which the validator client
+  ## keeps doing the duties of its other validators. Builds them in place
+  ## when no thread can be started.
+  let (keys, leaves, _) = pool[].pqTreeJobs(pqLeavesFrom(wallSlot))
+  if keys.len > 0:
+    let
+      start = Moment.now()
+      built = await prepareManyAsync(keys, leaves, max(countProcessors(), 1))
+    if built.isSome:
+      debug "Prepared XMSS bottom trees", requested = keys.len,
+        built = built.get, dur = Moment.now() - start
+    else:
+      warn "Unable to build XMSS bottom trees in a thread, building them " &
+        "on the event loop", requested = keys.len
+      pool[].preparePqLeaves(pqLeavesFrom(wallSlot))
   pool.preparePqLeavesAhead(wallSlot)
 
 proc prepareXmssLeaf*(v: AttachedValidator, leaf_index: uint64) =

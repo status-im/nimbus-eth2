@@ -1690,11 +1690,11 @@ type PqProposerPreference = tuple
 proc signAndSendPqProposerPreferences(
     node: BeaconNode, preferences: seq[PqProposerPreference],
     genesis_validators_root: Eth2Digest) {.async: (raises: [CancelledError]).} =
-  ## Sign and broadcast ``preferences`` one after the other. An XMSS signature
-  ## takes tens of milliseconds on the event loop, and a node signs those of
-  ## an epoch's proposals at once: the loop runs between them, so that the
-  ## network is served meanwhile.
-  # TODO PQ: sign XMSS off the event loop
+  ## Sign and broadcast ``preferences`` one after the other. `xmssSign` makes
+  ## each XMSS signature in a thread of the PQ taskpool; without one to spare
+  ## (`--num-threads=1`) it signs on the event loop, tens of milliseconds each,
+  ## and a node signs those of an epoch's proposals at once: the pause lets
+  ## the loop serve the network between them.
   for (validator, fork, data) in preferences:
     await node.signAndSendPqProposerPreference(
       validator, fork, genesis_validators_root, data)
