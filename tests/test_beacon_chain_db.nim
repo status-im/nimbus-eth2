@@ -949,7 +949,7 @@ suite "Beacon chain DB" & preset():
     check:
       db.getExecutionPayloadEnvelope(consensusFork, blockRoot0) ==
         Opt.some(gloas.TrustedSignedBlindedExecutionPayloadEnvelope(
-          message: TrustedBlindedExecutionPayloadEnvelope(
+          message: gloas.TrustedBlindedExecutionPayloadEnvelope(
             beacon_block_root: blockRoot0
           )
         ))
