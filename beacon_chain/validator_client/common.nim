@@ -10,7 +10,7 @@
 import
   std/[tables, os, sets, sequtils, strutils, uri, algorithm],
   results,
-  stew/[base10, byteutils], stew/shims/macros,
+  stew/[assign2, base10, byteutils], stew/shims/macros,
   bearssl/rand, chronos, presto, presto/client as presto_client,
   chronicles, confutils,
   metrics, metrics/chronos_httpserver,
@@ -1356,6 +1356,7 @@ proc getValidatorRegistration(
             validator = validatorLog(validator), reason = error
       return err(RegistrationKind.NoSignature)
 
+    assign(validator.externalBuilderRegistration, Opt.some(registration))
     ok(PendingValidatorRegistration(registration: registration, future: nil))
   else:
     ok(PendingValidatorRegistration(registration: registration, future: sigfut))

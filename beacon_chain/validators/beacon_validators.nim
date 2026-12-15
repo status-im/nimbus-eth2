@@ -430,20 +430,13 @@ proc proposeBlockAux(
         if shouldExtendPayload:
           let
             parentId = state[].latest_block_id
-            parentExecutionRequests =
-              if parentId.slot.epoch() >= node.dag.cfg.GLOAS_FORK_EPOCH:
-                # When proposal should extend the head payload, the envelope must
-                # exist or otherwise we shouldn't proceed.
-                let envelope = node.dag.db.getExecutionPayloadEnvelope(
-                    parentId.root).valueOr:
-                  warn "Proposal parent payload is missing",
-                    slot, head = shortLog(head), parentId = shortLog(parentId)
-                  return head
-                envelope.message.execution_requests
-              # For parent in pre-Gloas, we should extend the payload with empty
-              # execution requests.
-              else:
-                default(gloas.ExecutionRequests)
+            # When proposal should extend the head payload, the envelope must
+            # exist or otherwise we shouldn't proceed.
+            parentExecutionRequests = node.getParentExecutionRequests(
+                fork, parentId).valueOr:
+              warn "Proposal parent payload is missing",
+                slot, head = shortLog(head), parentId = shortLog(parentId)
+              return head
 
           apply_parent_execution_payload(
             node.dag.cfg,
@@ -466,7 +459,6 @@ proc proposeBlockAux(
 
     engineBid =
       when fork == ConsensusFork.Heze:
-        debugHezeComment "stub: heze block proposals"
         await node.getExecutionPayload(
           fork, head, state, validator_index, validator.pubkey,
           shouldExtendPayload,
@@ -731,10 +723,7 @@ proc proposeBlockAux(
       message: engineBlock.blck, signature: signature, root: blockRoot
     )
 
-  when fork == ConsensusFork.Heze:
-    debugHezeComment "stub: heze sidecar assembly"
-    let sidecarsOpt = Opt.none(gloas.DataColumnSidecars)
-  elif fork == ConsensusFork.Gloas:
+  when fork >= ConsensusFork.Gloas:
     let sidecarsOpt = Opt.some(signedBlock.assemble_data_column_sidecars(
       engineBid[].eps.blobsBundle.blobs.mapIt(kzg.KzgBlob(bytes: it)),
       engineBid[].eps.blobsBundle.proofs.mapIt(kzg.KzgProof(it)),
@@ -780,6 +769,7 @@ proc proposeBlockAux(
     # spec the block_root-not-seen case is `[IGNORE]` and client MAY queue, but
     # is not required to.
     let envelope = makeExecutionPayloadEnvelope(
+      fork,
       engineBid[].eps,
       engineBid[].execution_requests,
       blockRoot,
@@ -796,7 +786,7 @@ proc proposeBlockAux(
       error "Failed to sign sign execution payload envelope",
         slot, validator = shortLog(validator), err = signatureRes.error
     else:
-      let signedEnvelope = gloas.SignedExecutionPayloadEnvelope(
+      let signedEnvelope = fork.SignedExecutionPayloadEnvelope(
         message: envelope,
         signature: signatureRes.get()
       )

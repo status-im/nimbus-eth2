@@ -65,6 +65,10 @@ const
 
   GloasBlock = "{\"slot\":\"5297696\",\"proposer_index\":\"153094\",\"parent_root\":\"0xe6106533af9be918120ead7440a8006c7f123cc3cb7daf1f11d951864abea014\",\"state_root\":\"0xf86196d34500ca25d1f4e7431d4d52f6f85540bcaf97dd0d2ad9ecdb3eebcdf0\",\"body\":{\"randao_reveal\":\"0xa7efee3d5ddceb60810b23e3b5d39734696418f41dfd13a0851c7be7a72acbdceaa61e1db27513801917d72519d1c1040ccfed829faf06abe06d9964949554bf4369134b66de715ea49eb4fecf3e2b7e646f1764a1993e31e53dbc6557929c12\",\"eth1_data\":{\"deposit_root\":\"0x8ec87d7219a3c873fff3bfe206b4f923d1b471ce4ff9d6d6ecc162ef07825e14\",\"deposit_count\":\"259476\",\"block_hash\":\"0x877b6f8332c7397251ff3f0c5cecec105ff7d4cb78251b47f91fd15a86a565ab\"},\"graffiti\":\"\",\"proposer_slashings\":[],\"attester_slashings\":[],\"attestations\":[],\"deposits\":[],\"voluntary_exits\":[],\"sync_aggregate\":{\"sync_committee_bits\":\"0x733dfda7f5ffde5ade73367fcbf7fffeef7fe43777ffdffab9dbad6f7eed5fff9bfec4affdefbfaddf35bf5efbff9ffff9dfd7dbf97fbfcdfaddfeffbf95f75f\",\"sync_committee_signature\":\"0x81fdf76e797f81b0116a1c1ae5200b613c8041115223cd89e8bd5477aab13de6097a9ebf42b130c59527bbb4c96811b809353a17c717549f82d4bd336068ef0b99b1feebd4d2432a69fa77fac12b78f1fcc9d7b59edbeb381adf10b15bc4a520\"},\"bls_to_execution_changes\":[],\"signed_execution_payload_bid\":{\"message\":{\"parent_block_hash\":\"0x14c2242a8cfbce559e84c391f5f16d10d7719751b8558873012dc88ae5a193e8\",\"parent_block_root\":\"0xe6106533af9be918120ead7440a8006c7f123cc3cb7daf1f11d951864abea014\",\"block_hash\":\"0x5aa9fd22a9238925adb2b038fd6eafc77adabf554051db5bc16ae5168a52eff6\",\"prev_randao\":\"0xc061711e135cd40531ec3ee29d17d3824c0e5f80d07f721e792ab83240aa0ab5\",\"fee_recipient\":\"$1\",\"gas_limit\":\"30000000\",\"builder_index\":\"18446744073709551615\",\"slot\":\"5297696\",\"value\":\"0\",\"execution_payment\":\"0\",\"blob_kzg_commitments\":[],\"execution_requests_root\":\"0x4938a2bf640846d213b156a1a853548b369cd02917fa63d8766ab665d7930bac\"},\"signature\":\"$2\"},\"payload_attestations\":[],\"parent_execution_requests\":{\"deposits\":[],\"withdrawals\":[],\"consolidations\":[],\"builder_deposits\":[],\"builder_exits\":[]}}}"
 
+  HezeBlock = GloasBlock.replace(
+    "\"builder_exits\":[]}",
+    "\"builder_exits\":[],\"validator_pq_registrations\":[],\"builder_pq_registrations\":[]}")
+
   SigningNodeAddress = "127.0.0.1"
   defaultSigningNodePort = 35333
 
@@ -102,7 +106,7 @@ proc getBlock(
         GloasBlock % [feeRecipient, SomeSignature], gloas.BeaconBlock))
     of ConsensusFork.Heze:
       ForkedBeaconBlock.init(RestJson.decode(
-        GloasBlock % [feeRecipient, SomeSignature], heze.BeaconBlock))
+        HezeBlock % [feeRecipient, SomeSignature], heze.BeaconBlock))
   except ValueError:
     # https://github.com/nim-lang/Nim/pull/23356
     raiseAssert "Arguments match the format string"

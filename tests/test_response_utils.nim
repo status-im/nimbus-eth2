@@ -8,6 +8,7 @@
 {.push raises: [], gcsafe.}
 {.used.}
 
+import std/[algorithm, sequtils]
 import unittest2
 import ../beacon_chain/sync/[sync_range, response_utils],
        ../beacon_chain/spec/[forks, column_map]
@@ -52,9 +53,10 @@ func genDenebKzgCommitments(count: int): deneb.KzgCommitments =
 
 func createFuluDataColumnSidecar(
     slot: Slot,
-    index: ColumnIndex
+    index: ColumnIndex,
+    blobsCount = 1
 ): ref fulu.DataColumnSidecar =
-  newClone fulu.DataColumnSidecar(
+  var res = fulu.DataColumnSidecar(
     index: index,
     signed_block_header: SignedBeaconBlockHeader(
       message: BeaconBlockHeader(
@@ -62,6 +64,37 @@ func createFuluDataColumnSidecar(
       )
     )
   )
+  for i in 0 ..< blobsCount:
+    discard res.column.add(default(KzgCell))
+    discard res.kzg_commitments.add(default(KzgCommitment))
+    discard res.kzg_proofs.add(default(KzgProof))
+  newClone res
+
+func createValidFuluDataColumnSidecars(
+    slot: Slot,
+    map: ColumnMap,
+    blobsCount = 1
+): seq[ref fulu.DataColumnSidecar] =
+  ## Sidecars of one block carrying a valid commitments inclusion proof.
+  var body: fulu.BeaconBlockBody
+  for i in 0 ..< blobsCount:
+    var commitment: KzgCommitment
+    commitment.bytes[0] = byte(i + 1)
+    discard body.blob_kzg_commitments.add(commitment)
+
+  const helper_indices = get_helper_indices(KZG_COMMITMENTS_GINDEX)
+  var body_root: Eth2Digest
+  let proof =
+    body.hash_tree_root(helper_indices, body_root).expect("Valid gindex")
+
+  var res: seq[ref fulu.DataColumnSidecar]
+  for index in map:
+    let sidecar = createFuluDataColumnSidecar(slot, index, blobsCount)
+    sidecar[].kzg_commitments = body.blob_kzg_commitments
+    sidecar[].kzg_commitments_inclusion_proof = proof
+    sidecar[].signed_block_header.message.body_root = body_root
+    res.add(sidecar)
+  res
 
 func createGloasDataColumnSidecar(
     slot: Slot,
@@ -348,6 +381,7 @@ func compareResponseItem(a, b: openArray[SyncResponseItem]): bool =
   true
 
 suite "Response utilities test suite":
+  const cfg = defaultRuntimeConfig
 
   test "checkResponse(SyncRange, ForkedSignedBeaconBlock) test":
     let
@@ -476,7 +510,7 @@ suite "Response utilities test suite":
 
       block:
         let res = groupSidecars(
-          SyncRange.init(Slot(100)..Slot(131)),
+          cfg, SyncRange.init(Slot(100)..Slot(131)),
           columnMap, chain)
         check:
           res.isErr() == true
@@ -490,7 +524,7 @@ suite "Response utilities test suite":
         chain[0].index = ColumnIndex(127)
 
         let res = groupSidecars(
-          SyncRange.init(Slot(99)..Slot(131)),
+          cfg, SyncRange.init(Slot(99)..Slot(131)),
           columnMap, chain)
         check:
           res.isErr() == true
@@ -498,8 +532,56 @@ suite "Response utilities test suite":
 
       block:
         let res = groupSidecars(
-          SyncRange.init(Slot(99)..Slot(131)),
+          cfg, SyncRange.init(Slot(99)..Slot(131)),
           columnMap, chain)
+        check:
+          res.isErr() == true
+          res.error == "DataColumnSidecar: Inclusion proof is invalid"
+
+      block:
+        let
+          maxBlobs = int(cfg.get_blob_parameters(
+            Slot(99).epoch()).MAX_BLOBS_PER_BLOCK)
+        var bad = chain
+        bad[0] = createFuluDataColumnSidecar(
+          chain[0][].signed_block_header.message.slot, chain[0][].index,
+          blobsCount = maxBlobs + 1)
+        let res = groupSidecars(
+          cfg, SyncRange.init(Slot(99)..Slot(131)),
+          columnMap, bad)
+        check:
+          res.isErr() == true
+          res.error == "Data column contains too many blobs"
+
+      block:
+        var bad = chain
+        bad[0] = createFuluDataColumnSidecar(
+          chain[0][].signed_block_header.message.slot, chain[0][].index,
+          blobsCount = 0)
+        let res = groupSidecars(
+          cfg, SyncRange.init(Slot(99)..Slot(131)),
+          columnMap, bad)
+        check:
+          res.isErr() == true
+          res.error == "Data column contains zero blobs"
+
+      block:
+        let
+          valid = createValidFuluDataColumnSidecars(Slot(99), columnMap, 3)
+          res = groupSidecars(
+            cfg, SyncRange.init(Slot(99)..Slot(99)), columnMap, valid)
+        check:
+          res.isOk() == true
+          len(res.get()) == len(valid)
+
+      block:
+        # A sibling with tampered commitments under the same header must not
+        # be accepted on the strength of the previously verified sidecar.
+        var tampered =
+          createValidFuluDataColumnSidecars(Slot(99), columnMap, 3)
+        tampered[^1][].kzg_commitments[0].bytes[0] = byte(0xFF)
+        let res = groupSidecars(
+          cfg, SyncRange.init(Slot(99)..Slot(99)), columnMap, tampered)
         check:
           res.isErr() == true
           res.error == "DataColumnSidecar: Inclusion proof is invalid"
@@ -563,7 +645,7 @@ suite "Response utilities test suite":
         let
           idents = [s0.ident, s1.ident, s2.ident]
           sidecars = s0.list.asSeq() & s1.list.asSeq() & s2.list.asSeq()
-          res = groupSidecars(idents, len(sidecars) - 1, sidecars)
+          res = groupSidecars(cfg, idents, len(sidecars) - 1, sidecars)
         check:
           res.isErr() == true
           res.error == "Number of data columns received is greater than number of requested"
@@ -572,7 +654,7 @@ suite "Response utilities test suite":
         let
           idents = [s0.ident, s1.ident]
           sidecars = s2.list.asSeq()
-          res = groupSidecars(idents, len(sidecars), sidecars)
+          res = groupSidecars(cfg, idents, len(sidecars), sidecars)
         check:
           res.isErr() == true
           res.error == "Received data column outside the request"
@@ -581,7 +663,7 @@ suite "Response utilities test suite":
         let
           idents = [s0.ident, s1.ident, s2.ident]
           sidecars = s0.list.asSeq() & s1.list.asSeq() & s2.list.asSeq()
-          res = groupSidecars(idents, len(sidecars), sidecars)
+          res = groupSidecars(cfg, idents, len(sidecars), sidecars)
         check:
           res.isErr() == true
           res.error == "DataColumnSidecar: Inclusion proof is invalid"
@@ -590,7 +672,7 @@ suite "Response utilities test suite":
         let
           idents = [s0.ident, s1.ident, s2.ident]
           sidecars = s1.list.asSeq() & s2.list.asSeq()
-          res = groupSidecars(idents, len(sidecars), sidecars)
+          res = groupSidecars(cfg, idents, len(sidecars), sidecars)
         check:
           res.isErr() == true
           res.error == "DataColumnSidecar: Inclusion proof is invalid"
@@ -599,10 +681,46 @@ suite "Response utilities test suite":
         let
           idents = [s0.ident, s1.ident, s2.ident]
           sidecars = s2.list.asSeq()
-          res = groupSidecars(idents, len(sidecars), sidecars)
+          res = groupSidecars(cfg, idents, len(sidecars), sidecars)
         check:
           res.isErr() == true
           res.error == "DataColumnSidecar: Inclusion proof is invalid"
+
+      block:
+        let
+          maxBlobs = int(cfg.get_blob_parameters(
+            Slot(100).epoch()).MAX_BLOBS_PER_BLOCK)
+          sidecar = createFuluDataColumnSidecar(
+            Slot(100), ColumnIndex(13), blobsCount = maxBlobs + 1)
+          ident = DataColumnsByRootIdentifier(
+            block_root: hash_tree_root(sidecar[].signed_block_header.message),
+            indices: List[ColumnIndex, Limit(NUMBER_OF_COLUMNS)](
+              @[sidecar[].index]))
+          res = groupSidecars(cfg, [ident], 1, [sidecar])
+        check:
+          res.isErr() == true
+          res.error == "Data column contains too many blobs"
+
+      block:
+        let
+          valid = createValidFuluDataColumnSidecars(Slot(100), columnMap, 3)
+          ident = DataColumnsByRootIdentifier(
+            block_root: hash_tree_root(valid[0][].signed_block_header.message),
+            indices: List[ColumnIndex, Limit(NUMBER_OF_COLUMNS)](
+              valid.mapIt(it[].index)))
+        # Reverse to exercise the unordered (table based) path.
+        let res = groupSidecars(cfg, [ident], len(valid), valid.reversed)
+        check:
+          res.isOk() == true
+          len(res.get()) == len(valid)
+
+        var tampered =
+          createValidFuluDataColumnSidecars(Slot(100), columnMap, 3)
+        tampered[^1][].kzg_commitments[0].bytes[0] = byte(0xFF)
+        let res2 = groupSidecars(cfg, [ident], len(tampered), tampered)
+        check:
+          res2.isErr() == true
+          res2.error == "DataColumnSidecar: Inclusion proof is invalid"
 
     test "groupSidecars(DataColumnsByRootIdentifier, gloas.DataColumnSidecar) " & testName & " test":
       let
@@ -850,7 +968,7 @@ suite "Response utilities test suite":
       check:
         checkResponse(
           SyncRange.init(Slot(100)..Slot(104)),
-          default(seq[ref SignedExecutionPayloadEnvelope])).isOk() == true
+          default(seq[ref gloas.SignedExecutionPayloadEnvelope])).isOk() == true
         checkResponse(
           SyncRange.init(Slot(100)..Slot(104)),
           [e1, e2, e3, e4, e5]).isOk() == true
@@ -947,7 +1065,7 @@ suite "Response utilities test suite":
         checkResponse(roots, [e1]).isOk()
         checkResponse(roots, [e3]).isOk()
         checkResponse(roots, [e5]).isOk()
-        checkResponse(roots, default(seq[ref SignedExecutionPayloadEnvelope])).isOk()
+        checkResponse(roots, default(seq[ref gloas.SignedExecutionPayloadEnvelope])).isOk()
 
     block:
       let roots = [

@@ -25,6 +25,7 @@ from ../../beacon_chain/spec/datatypes/deneb import ExecutionPayload
 from ../../beacon_chain/spec/datatypes/electra import ExecutionRequests
 from ../../beacon_chain/spec/datatypes/gloas import
   ExecutionPayload, ExecutionRequests
+from ../../beacon_chain/spec/datatypes/heze import ExecutionRequests
 
 export
   eth2_merkleization, eth2_ssz_serialization, helpers
@@ -49,6 +50,13 @@ type
     parent_beacon_block_root*: Eth2Digest
     execution_requests*: gloas.ExecutionRequests
 
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/beacon-chain.md#newpayloadrequest
+  HezeNewPayloadRequest* {.sszActiveFields: [1, 1, 1, 1].} = object
+    execution_payload*: gloas.ExecutionPayload
+    versioned_hashes*: VersionedHashes
+    parent_beacon_block_root*: Eth2Digest
+    execution_requests*: heze.ExecutionRequests
+
 # Process current EF test format
 # ---------------------------------------------
 
@@ -60,9 +68,6 @@ func forkForPathComponent*(forkPath: string): Opt[ConsensusFork] =
     if ($fork).toLowerAscii() == forkPath:
       return ok fork
   err()
-
-template hasStaleFixtures*(consensusFork: ConsensusFork): bool =
-  consensusFork == ConsensusFork.Heze
 
 # #######################
 # Mock RuntimeConfig
@@ -120,6 +125,11 @@ proc relativeTestPathComponent*(path: string, suitePath = SszTestsDir): string =
   except Exception as exc:
     raiseAssert "relativePath failed unexpectedly: " & $exc.msg
 
+proc isValidEncoding*(dir: string): bool =
+  ## `ssz_limit` `over_limit` cases, which MUST fail to decode, are the only
+  ## `ssz_static` cases without a `roots.yaml`
+  fileExists(dir/"roots.yaml")
+
 proc parseTest*(path: string, Format: typedesc[Json], T: typedesc): T =
   try:
     # debugEcho "          [Debug] Loading file: \"", path, '\"'
@@ -153,7 +163,7 @@ proc sszDecodeEntireInput*(
     Decoded: type
 ): Decoded {.raises: [IOError, SerializationError, UnconsumedInput].} =
   when Decoded is ref:
-    result = Decoded()
+    new result
     sszDecodeEntireInput(input, result[])
   else:
     sszDecodeEntireInput(input, result)

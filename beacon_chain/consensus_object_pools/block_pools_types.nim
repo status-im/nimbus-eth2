@@ -83,7 +83,7 @@ type
   OnFinalizedCallback* =
     proc(dag: ChainDAGRef, data: FinalizationInfoObject) {.gcsafe, raises: [].}
   OnExecutionPayloadCallback* =
-    proc(data: SignedExecutionPayloadEnvelope) {.gcsafe, raises: [].}
+    proc(data: EventExecutionPayloadGossipObject) {.gcsafe, raises: [].}
   OnExecutionPayloadBidCallback* =
     proc(data: gloas.SignedExecutionPayloadBid) {.gcsafe, raises: [].}
   OnPayloadAttestationMessageCallback* =
@@ -323,17 +323,6 @@ type
     ## of the code.
     epoch*: Epoch
     bid*: BlockId
-
-  ShufflingRef* = ref object
-    ## Attestation committee shuffling that determines when validators have
-    ## duties - determined with one epoch of look-ahead - the dependent root is
-    ## the block root that is the last to affect the shuffling outcome.
-    epoch*: Epoch
-    attester_dependent_root*: Eth2Digest
-      ## Root of the block that determined the shuffling - this is the last
-      ## block that was applied in (epoch - 2).
-
-    shuffled_active_validator_indices*: seq[ValidatorIndex]
 
   ForkChoiceBalance* = distinct Gwei
 
@@ -665,20 +654,21 @@ func init*(
 
 func init*(
     T: typedesc[EventExecutionPayloadObject],
-    v: SignedExecutionPayloadEnvelope,
+    v: EventExecutionPayloadGossipObject,
     optimistic: bool,
 ): EventExecutionPayloadObject =
   EventExecutionPayloadObject(
-    slot: v.message.slot,
-    builder_index: v.message.builder_index,
-    block_hash: v.message.payload.block_hash,
-    block_root: v.message.beacon_block_root,
+    slot: v.slot,
+    builder_index: v.builder_index,
+    block_hash: v.block_hash,
+    block_root: v.block_root,
     execution_optimistic: optimistic,
   )
 
 func init*(
     T: typedesc[EventExecutionPayloadGossipObject],
-    v: SignedExecutionPayloadEnvelope,
+    v: gloas.SignedExecutionPayloadEnvelope |
+       heze.SignedExecutionPayloadEnvelope,
 ): EventExecutionPayloadGossipObject =
   EventExecutionPayloadGossipObject(
     slot: v.message.slot,
@@ -689,9 +679,9 @@ func init*(
 
 func init*(
     T: typedesc[EventExecutionPayloadAvailableObject],
-    v: SignedExecutionPayloadEnvelope,
+    v: EventExecutionPayloadGossipObject,
 ): EventExecutionPayloadAvailableObject =
   EventExecutionPayloadAvailableObject(
-    slot: v.message.slot,
-    block_root: v.message.beacon_block_root,
+    slot: v.slot,
+    block_root: v.block_root,
   )

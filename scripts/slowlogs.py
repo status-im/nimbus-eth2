@@ -29,7 +29,10 @@ for line in sys.stdin:
     match = dt.search(line)
 
     if match:
-        current = datetime.fromisoformat(match.group(1))
+        try:
+            current = datetime.fromisoformat(match.group(1))
+        except ValueError:
+            continue
         if last != None and (current - last).total_seconds() > THRESHOLD:
             print((current - last).total_seconds())
             print(prevline, end="")
