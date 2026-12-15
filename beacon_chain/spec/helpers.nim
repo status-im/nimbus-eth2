@@ -30,7 +30,8 @@ from stew/shims/macros import hasField
 # generics sandwich where rlp/writer.append() is not seen, by a caller outside
 # this module via compute_execution_block_hash() called from block_processor.
 export
-  eth2_merkleization, forks, ssz_codec, rlp, eth_types_rlp.append
+  eth2_merkleization, forks, ssz_codec, rlp, ordered_trie, eth_types_rlp.append,
+  isRlpObject
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/phase0/weak-subjectivity.md#constants
 const
@@ -457,15 +458,26 @@ func compute_timestamp_at_slot*(
     slots_since_genesis * timeParams.SLOT_DURATION.seconds.uint64
 
 template append*(
-    w: var RlpWriter, v: bellatrix.Transaction | gloas.Transaction) =
+    w: var (RlpWriter | RlpBufWriter), v: bellatrix.Transaction | gloas.Transaction
+) =
   w.appendRawBytes(distinctBase v)
 
 template append*(w: var RlpWriter, withdrawal: capella.Withdrawal) =
   w.appendRecordType(EthWithdrawal(
     index: withdrawal.index,
     validatorIndex: withdrawal.validator_index,
-    address: EthAddress withdrawal.address.data,
+    address: withdrawal.address,
     amount: distinctBase(withdrawal.amount)))
+
+template append*(w: var RlpBufWriter, withdrawal: capella.Withdrawal) =
+  w.append(
+    EthWithdrawal(
+      index: withdrawal.index,
+      validatorIndex: withdrawal.validator_index,
+      address: withdrawal.address,
+      amount: distinctBase(withdrawal.amount),
+    )
+  )
 
 func computeTransactionsTrieRoot(payload: ForkyExecutionPayload): EthHash32 =
   orderedTrieRoot(payload.transactions.asSeq)
