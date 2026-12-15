@@ -1554,7 +1554,6 @@ proc doPeerPause(
   let
     rng = overseer.network.rng
     dag = overseer.consensusManager.dag
-    timeParams = dag.cfg.timeParams
     peerHead = peer.getHeadBlockId()
 
   logScope:
@@ -1571,7 +1570,7 @@ proc doPeerPause(
 
   if not(peerEntry.isWorking()):
     let
-      slotDuration = overseer.beaconClock.timeParams.SLOT_DURATION.seconds
+      slotDuration = dag.cfg.timeParams.SLOT_DURATION.seconds
       timeToSleep =
         if overseer.syncDistance(peer) == 0:
           let randomSeconds = rng[].rand(slotDuration)
