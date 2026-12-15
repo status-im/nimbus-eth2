@@ -1093,7 +1093,7 @@ proc collectGloasBids(
     proposalState: ref ForkedHashedBeaconState,
     shouldExtendPayload: bool):
     Future[tuple[
-      engineBid: Opt[EngineBid[consensusFork.ExecutionPayloadForSigning]],
+      engineBid: Opt[EngineBid[consensusFork]],
       builderBid: Opt[SelectedBid]]] {.
     async: (raises: [CancelledError]).} =
   static: doAssert consensusFork >= ConsensusFork.Gloas
@@ -1160,7 +1160,7 @@ proc collectGloasBids*(
     proposalState: ref ForkedHashedBeaconState,
     shouldExtendPayload: bool):
     Future[tuple[
-      engineBid: Opt[EngineBid[consensusFork.ExecutionPayloadForSigning]],
+      engineBid: Opt[EngineBid[consensusFork]],
       builderBid: Opt[SelectedBid]]] {.
     async: (raises: [CancelledError]).} =
   await node.collectGloasBids(
@@ -1178,7 +1178,7 @@ proc collectGloasBids(
     proposalState: ref ForkedHashedBeaconState,
     shouldExtendPayload: bool):
     Future[tuple[
-      engineBid: Opt[EngineBid[consensusFork.ExecutionPayloadForSigning]],
+      engineBid: Opt[EngineBid[consensusFork]],
       builderBid: Opt[SelectedBid]]] {.
     async: (raises: [CancelledError]).} =
   await node.collectGloasBids(
