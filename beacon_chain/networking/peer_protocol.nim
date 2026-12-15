@@ -8,7 +8,7 @@
 {.push raises: [], gcsafe.}
 
 import
-  chronicles, stew/base10, metrics,
+  chronicles, metrics,
   ../spec/network,
   ../beacon_clock,
   ../networking/eth2_network,
@@ -187,7 +187,7 @@ p2pProtocol PeerSync(version = 1,
   proc goodbye(peer: Peer, reason: uint64) {.
        async, libp2pProtocol("goodbye", 1).} =
     let remoteAgent = peer.getRemoteAgent()
-    nbc_disconnects_count.inc(1, [$remoteAgent, Base10.toString(reason)])
+    nbc_disconnects_count.inc(1, [$remoteAgent, disconnectReasonLabel(reason)])
     debug "Received Goodbye message",
           reason = disconnectReasonName(remoteAgent, reason),
           remote_agent = $remoteAgent, peer

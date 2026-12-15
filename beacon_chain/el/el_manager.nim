@@ -566,7 +566,6 @@ proc getPayload*(
         url = m.elConnections[idx].engineUrl.url
 
   if bestPayloadIdx.isSome():
-    debugHezeComment("")
     ok(requests[bestPayloadIdx.get()].value().asConsensusType)
   else:
     Opt.none(PayloadType)
@@ -1051,7 +1050,7 @@ proc newPayload(
 proc newPayload*(
     m: ELManager,
     blck: SomeForkyBeaconBlock,
-    envelope: NoEnvelope | gloas.ExecutionPayloadEnvelope,
+    envelope: NoEnvelope | ForkyExecutionPayloadEnvelope,
     deadline: DeadlineFuture,
     retry: bool,
 ): Future[Opt[PayloadExecutionStatus]] {.async: (raises: [CancelledError]).} =
@@ -1093,7 +1092,7 @@ proc newPayload*(
 
 proc newPayload*(
     m: ELManager,
-    envelope: gloas.ExecutionPayloadEnvelope,
+    envelope: ForkyExecutionPayloadEnvelope,
     deadline: DeadlineFuture,
     retry: bool,
 ): Future[Opt[PayloadExecutionStatus]] {.async: (raises: [CancelledError]).} =

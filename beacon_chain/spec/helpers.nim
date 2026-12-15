@@ -382,6 +382,35 @@ func verify_block_body_operation_limits*(
     return err("too many payload attestations")
   ok()
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-verify_execution_requests_limits
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/p2p-interface.md#modified-verify_execution_requests_limits
+func verify_execution_requests_limits*(
+    execution_requests: gloas.ExecutionRequests | heze.ExecutionRequests
+): Result[void, cstring] =
+  ## Verify that each execution request count is within its limit.
+  if execution_requests.withdrawals.lenu64 >
+      MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD:
+    return err("too many withdrawal requests")
+  if execution_requests.consolidations.lenu64 >
+      MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD:
+    return err("too many consolidation requests")
+  if execution_requests.builder_deposits.lenu64 >
+      MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD:
+    return err("too many builder deposit requests")
+  if execution_requests.builder_exits.lenu64 >
+      MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD:
+    return err("too many builder exit requests")
+  when execution_requests isnot gloas.ExecutionRequests:
+    # [New in Heze:EIP8483]
+    if execution_requests.validator_pq_registrations.lenu64 >
+        MAX_VALIDATOR_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD:
+      return err("too many validator PQ registration requests")
+    # [New in Heze:EIP8483]
+    if execution_requests.builder_pq_registrations.lenu64 >
+        MAX_BUILDER_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD:
+      return err("too many builder PQ registration requests")
+  ok()
+
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.9/sync/optimistic.md#helpers
 func is_execution_block*(body: SomeForkyBeaconBlockBody): bool =
   when typeof(body).kind >= ConsensusFork.Gloas:
@@ -467,8 +496,9 @@ func computeRequestsHash*(
 
 # https://eips.ethereum.org/EIPS/eip-7685
 # [Modified in Gloas:EIP8282] also commits to builder deposit/exit requests
+# [Modified in Heze:EIP8483] also commits to PQ registration requests
 func computeRequestsHash*(
-    requests: gloas.ExecutionRequests): EthHash32 =
+    requests: gloas.ExecutionRequests | heze.ExecutionRequests): EthHash32 =
 
   template individualHash(requestType, requestList): Digest =
     computeDigest:
@@ -486,11 +516,22 @@ func computeRequestsHash*(
       doAssert WITHDRAWAL_REQUEST_TYPE < CONSOLIDATION_REQUEST_TYPE
       doAssert CONSOLIDATION_REQUEST_TYPE < BUILDER_DEPOSIT_REQUEST_TYPE
       doAssert BUILDER_DEPOSIT_REQUEST_TYPE < BUILDER_EXIT_REQUEST_TYPE
+      doAssert BUILDER_EXIT_REQUEST_TYPE <
+        VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE
+      doAssert VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE <
+        BUILDER_PQ_REGISTRATION_REQUEST_TYPE
     mixInRequests(DEPOSIT_REQUEST_TYPE, requests.deposits)
     mixInRequests(WITHDRAWAL_REQUEST_TYPE, requests.withdrawals)
     mixInRequests(CONSOLIDATION_REQUEST_TYPE, requests.consolidations)
     mixInRequests(BUILDER_DEPOSIT_REQUEST_TYPE, requests.builder_deposits)
     mixInRequests(BUILDER_EXIT_REQUEST_TYPE, requests.builder_exits)
+    when requests isnot gloas.ExecutionRequests:
+      mixInRequests(
+        VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE,
+        requests.validator_pq_registrations)
+      mixInRequests(
+        BUILDER_PQ_REGISTRATION_REQUEST_TYPE,
+        requests.builder_pq_registrations)
 
   requestsHash.to(EthHash32)
 
@@ -596,7 +637,8 @@ func compute_execution_block_hash*(blck: ForkyBeaconBlock): Eth2Digest =
   blck.body.compute_execution_block_hash(blck.parent_root)
 
 func compute_execution_block_hash*(
-    envelope: gloas.ExecutionPayloadEnvelope): Eth2Digest =
+    envelope: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope):
+    Eth2Digest =
   const consensusFork = typeof(envelope).kind
   compute_execution_block_hash(
     consensusFork,

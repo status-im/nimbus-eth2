@@ -7,9 +7,9 @@
 
 mode = ScriptMode.Verbose
 
-version       = "26.10.2"
+version       = "26.12.0"
 author        = "Status Research & Development GmbH"
-description   = "The Nimbus beacon chain node is a highly efficient Ethereum 2.0 client"
+description   = "The Nimbus beacon chain node is a highly efficient Ethereum consensus client"
 license       = "MIT or Apache License 2.0"
 
 requires(

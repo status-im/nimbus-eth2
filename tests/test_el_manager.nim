@@ -599,7 +599,7 @@ suite "EL Manager - newPayload":
       manager = createELManager(@[setup.url])
 
       resp = waitFor manager.newPayload(
-        default(gloas.BeaconBlock), default(ExecutionPayloadEnvelope),
+        default(gloas.BeaconBlock), default(gloas.ExecutionPayloadEnvelope),
         sleepAsync(10.seconds), false
       )
 

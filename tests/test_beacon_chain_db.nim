@@ -886,6 +886,7 @@ suite "Beacon chain DB" & preset():
 
   test "sanity check execution payload envelopes" & preset():
     const
+      consensusFork = ConsensusFork.Gloas
       blockHeader0 = SignedBeaconBlockHeader(
         message: BeaconBlockHeader(slot: Slot(0)))
       blockHeader1 = SignedBeaconBlockHeader(
@@ -895,10 +896,10 @@ suite "Beacon chain DB" & preset():
       blockRoot0 = hash_tree_root(blockHeader0.message)
       blockRoot1 = hash_tree_root(blockHeader1.message)
 
-      envelope0 = SignedExecutionPayloadEnvelope(
-        message: ExecutionPayloadEnvelope(beacon_block_root: blockRoot0))
-      envelope1 = SignedExecutionPayloadEnvelope(
-        message: ExecutionPayloadEnvelope(beacon_block_root: blockRoot1))
+      envelope0 = gloas.SignedExecutionPayloadEnvelope(
+        message: gloas.ExecutionPayloadEnvelope(beacon_block_root: blockRoot0))
+      envelope1 = gloas.SignedExecutionPayloadEnvelope(
+        message: gloas.ExecutionPayloadEnvelope(beacon_block_root: blockRoot1))
 
       db = cfg.makeTestDB(SLOTS_PER_EPOCH)
 
@@ -907,47 +908,47 @@ suite "Beacon chain DB" & preset():
     check:
       not db.containsExecutionPayloadEnvelope(blockRoot0)
       not db.containsExecutionPayloadEnvelope(blockRoot1)
-      not db.getExecutionPayloadEnvelope(blockRoot0).isSome()
-      not db.getExecutionPayloadEnvelope(blockRoot1).isSome()
+      not db.getExecutionPayloadEnvelope(consensusFork, blockRoot0).isSome()
+      not db.getExecutionPayloadEnvelope(consensusFork, blockRoot1).isSome()
 
     db.putExecutionPayloadEnvelope(envelope0)
 
     check:
       db.containsExecutionPayloadEnvelope(blockRoot0)
       not db.containsExecutionPayloadEnvelope(blockRoot1)
-      db.getExecutionPayloadEnvelope(blockRoot0).get()
+      db.getExecutionPayloadEnvelope(consensusFork, blockRoot0).get()
         .message.beacon_block_root == blockRoot0
-      not db.getExecutionPayloadEnvelope(blockRoot1).isSome()
+      not db.getExecutionPayloadEnvelope(consensusFork, blockRoot1).isSome()
 
     db.putExecutionPayloadEnvelope(envelope1)
 
     check:
       db.containsExecutionPayloadEnvelope(blockRoot0)
       db.containsExecutionPayloadEnvelope(blockRoot1)
-      db.getExecutionPayloadEnvelope(blockRoot0).isSome()
-      db.getExecutionPayloadEnvelope(blockRoot1).isSome()
+      db.getExecutionPayloadEnvelope(consensusFork, blockRoot0).isSome()
+      db.getExecutionPayloadEnvelope(consensusFork, blockRoot1).isSome()
 
     check db.delExecutionPayloadEnvelope(blockRoot0)
 
     check:
       not db.containsExecutionPayloadEnvelope(blockRoot0)
       db.containsExecutionPayloadEnvelope(blockRoot1)
-      not db.getExecutionPayloadEnvelope(blockRoot0).isSome()
-      db.getExecutionPayloadEnvelope(blockRoot1).isSome()
+      not db.getExecutionPayloadEnvelope(consensusFork, blockRoot0).isSome()
+      db.getExecutionPayloadEnvelope(consensusFork, blockRoot1).isSome()
 
     check db.delExecutionPayloadEnvelope(blockRoot1)
 
     check:
       not db.containsExecutionPayloadEnvelope(blockRoot0)
       not db.containsExecutionPayloadEnvelope(blockRoot1)
-      not db.getExecutionPayloadEnvelope(blockRoot0).isSome()
-      not db.getExecutionPayloadEnvelope(blockRoot1).isSome()
+      not db.getExecutionPayloadEnvelope(consensusFork, blockRoot0).isSome()
+      not db.getExecutionPayloadEnvelope(consensusFork, blockRoot1).isSome()
 
     debugGloasComment("need removing once the table for full envelopes is gone")
     db.putFullExecutionPayloadEnvelope(envelope0)
     check:
-      db.getExecutionPayloadEnvelope(blockRoot0) ==
-        Opt.some(TrustedSignedBlindedExecutionPayloadEnvelope(
+      db.getExecutionPayloadEnvelope(consensusFork, blockRoot0) ==
+        Opt.some(gloas.TrustedSignedBlindedExecutionPayloadEnvelope(
           message: TrustedBlindedExecutionPayloadEnvelope(
             beacon_block_root: blockRoot0
           )

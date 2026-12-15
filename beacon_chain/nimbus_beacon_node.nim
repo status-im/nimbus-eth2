@@ -520,16 +520,14 @@ proc initFullNode(
     node.eventBus.fastConfirmationQueue.emit(data)
   proc onPayloadAttributes(data: EventPayloadAttributesObject) =
     node.eventBus.payloadAttributesQueue.emit(data)
-  proc onEnvelopeAdded(data: SignedExecutionPayloadEnvelope) =
+  proc onEnvelopeAdded(data: EventExecutionPayloadGossipObject) =
     let optimistic = node.dag.is_optimistic(BlockId(
-      root: data.message.beacon_block_root,
-      slot: data.message.slot))
+      root: data.block_root, slot: data.slot))
     node.eventBus.execPayloadAddedQueue.emit(
       EventExecutionPayloadObject.init(data, optimistic))
-  proc onEnvelopeGossipAdded(data: SignedExecutionPayloadEnvelope) =
-    node.eventBus.execPayloadGossipAddedQueue.emit(
-      EventExecutionPayloadGossipObject.init(data))
-  proc onEnvelopeAvailable(data: SignedExecutionPayloadEnvelope) =
+  proc onEnvelopeGossipAdded(data: EventExecutionPayloadGossipObject) =
+    node.eventBus.execPayloadGossipAddedQueue.emit(data)
+  proc onEnvelopeAvailable(data: EventExecutionPayloadGossipObject) =
     node.eventBus.execPayloadAvlQueue.emit(
       EventExecutionPayloadAvailableObject.init(data))
   proc onExecutionPayloadBidAdded(data: gloas.SignedExecutionPayloadBid) =
@@ -2007,13 +2005,17 @@ proc installMessageValidators(node: BeaconNode) =
           when consensusFork >= ConsensusFork.Gloas:
             node.network.addValidator(
               getExecutionPayloadTopic(digest), proc (
-                signedEnvelope: SignedExecutionPayloadEnvelope,
+                signedEnvelope: consensusFork.SignedExecutionPayloadEnvelope,
                 src: PeerId,
               ): ValidationResult =
                 if node.shouldSyncViaLightClient(node.currentSlot):
-                  toValidationResult(
-                    node.lightBlockProcessor.processExecutionPayloadEnvelope(
-                      signedEnvelope))
+                  when consensusFork >= ConsensusFork.Heze:
+                    debugHezeComment "stub: heze envelopes while syncing via light client"
+                    ValidationResult.Ignore
+                  else:
+                    toValidationResult(
+                      node.lightBlockProcessor.processExecutionPayloadEnvelope(
+                        signedEnvelope))
                 else:
                   toValidationResult(
                     node.processor[].processExecutionPayloadEnvelope(

@@ -9,7 +9,7 @@
 
 import
   kzg4844/[kzg_abi, kzg],
-  ../spec/datatypes/[bellatrix, capella, deneb, electra, fulu, gloas],
+  ../spec/datatypes/[bellatrix, capella, deneb, electra, fulu, gloas, heze],
   ../spec/[eth2_ssz_serialization, state_transition_block],
   web3/engine_api_types
 
@@ -358,6 +358,31 @@ proc asEngineExecutionRequests*(
     SSZ.encode(execution_requests.consolidations),
     SSZ.encode(execution_requests.builder_deposits),
     SSZ.encode(execution_requests.builder_exits),
+  ]:
+    if request_data.len > 0:
+      requests.add @[request_type.byte] & request_data
+  requests
+
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-get_execution_requests_list
+proc asEngineExecutionRequests*(
+    execution_requests: heze.ExecutionRequests): seq[seq[byte]] =
+  static:
+    doAssert DEPOSIT_REQUEST_TYPE == 0
+    doAssert WITHDRAWAL_REQUEST_TYPE == 1
+    doAssert CONSOLIDATION_REQUEST_TYPE == 2
+    doAssert BUILDER_DEPOSIT_REQUEST_TYPE == 3
+    doAssert BUILDER_EXIT_REQUEST_TYPE == 4
+    doAssert VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE == 5
+    doAssert BUILDER_PQ_REGISTRATION_REQUEST_TYPE == 6
+  var requests: seq[seq[byte]]
+  for request_type, request_data in [
+    SSZ.encode(execution_requests.deposits),
+    SSZ.encode(execution_requests.withdrawals),
+    SSZ.encode(execution_requests.consolidations),
+    SSZ.encode(execution_requests.builder_deposits),
+    SSZ.encode(execution_requests.builder_exits),
+    SSZ.encode(execution_requests.validator_pq_registrations),
+    SSZ.encode(execution_requests.builder_pq_registrations),
   ]:
     if request_data.len > 0:
       requests.add @[request_type.byte] & request_data

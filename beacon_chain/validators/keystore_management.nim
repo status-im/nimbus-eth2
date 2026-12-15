@@ -1533,10 +1533,6 @@ proc checkValidatorKeystoreDir*(host: KeymanagerHost,
                                 pubkey: ValidatorPubKey): bool =
   host.validatorsDir.checkValidatorKeystoreDir(pubkey)
 
-proc checkConfigFile*(host: KeymanagerHost, kind: ConfigFileKind,
-                      pubkey: ValidatorPubKey): bool =
-  fileExists(host.validatorsDir.configFilePath(kind, pubkey))
-
 func feeRecipientPath(host: KeymanagerHost,
                       pubkey: ValidatorPubKey): string =
   host.validatorsDir.configFilePath(ConfigFileKind.FeeRecipientFile, pubkey)

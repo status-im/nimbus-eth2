@@ -106,6 +106,12 @@ const
     (252'u64, "The IP address the peer is using is banned"),
   ].toTable()
 
+func disconnectReasonLabel*(code: uint64): string =
+  if code <= 3'u64 or code in UnknownErrors:
+    Base10.toString(code)
+  else:
+    "other"
+
 func disconnectReasonName*(agent: Eth2Agent, code: uint64): string =
   if code < 128'u64:
     case code

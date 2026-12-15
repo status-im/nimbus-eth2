@@ -1012,7 +1012,7 @@ proc delDataColumnSidecars*(
   deleted
 
 proc putFullExecutionPayloadEnvelope*(
-    db: BeaconChainDB, value: SignedExecutionPayloadEnvelope) =
+    db: BeaconChainDB, value: ForkySignedExecutionPayloadEnvelope) =
   if db.envelopes == nil:
     return
   template key: untyped = value.message.beacon_block_root
@@ -1030,7 +1030,7 @@ proc putExecutionPayloadEnvelope*(
   db.putBlindedExecutionPayloadEnvelope(value)
 
 proc putExecutionPayloadEnvelope*(
-    db: BeaconChainDB, value: SignedExecutionPayloadEnvelope) =
+    db: BeaconChainDB, value: ForkySignedExecutionPayloadEnvelope) =
   db.putBlindedExecutionPayloadEnvelope(
     value.toSignedBlindedExecutionPayloadEnvelope())
 
@@ -1308,11 +1308,11 @@ proc getSidecar*(
   db.getDataColumnSidecar(root, index, sidecar)
 
 proc getFullExecutionPayloadEnvelope(
-    db: BeaconChainDB, root: Eth2Digest):
-    Opt[TrustedSignedExecutionPayloadEnvelope] =
+    db: BeaconChainDB, consensusFork: static ConsensusFork, root: Eth2Digest):
+    Opt[consensusFork.TrustedSignedExecutionPayloadEnvelope] =
   if db.envelopes == nil:
-    return Opt.none(TrustedSignedExecutionPayloadEnvelope)
-  result.ok(TrustedSignedExecutionPayloadEnvelope())
+    return Opt.none(consensusFork.TrustedSignedExecutionPayloadEnvelope)
+  result.ok(default(consensusFork.TrustedSignedExecutionPayloadEnvelope))
   if db.envelopes.getSZSSZ(root.data, result.get) != GetResult.found:
     result.err()
 
@@ -1326,11 +1326,11 @@ proc getBlindedExecutionPayloadEnvelope(
     result.err()
 
 proc getExecutionPayloadEnvelope*(
-    db: BeaconChainDB, root: Eth2Digest):
-    Opt[TrustedSignedBlindedExecutionPayloadEnvelope] =
+    db: BeaconChainDB, consensusFork: static ConsensusFork, root: Eth2Digest):
+    Opt[consensusFork.TrustedSignedExecutionPayloadEnvelope] =
   db.getBlindedExecutionPayloadEnvelope(root).isErrOr:
     return Opt.some(value())
-  db.getFullExecutionPayloadEnvelope(root).isErrOr:
+  db.getFullExecutionPayloadEnvelope(consensusFork, root).isErrOr:
     return Opt.some(value().toTrustedSignedBlindedExecutionPayloadEnvelope())
   Opt.none(TrustedSignedBlindedExecutionPayloadEnvelope)
 
