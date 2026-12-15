@@ -344,7 +344,7 @@ proc produceAndPublishContributions(
     debug "Sync message contribution statistics",
           total = len(contributions),
           succeed = statistics[0],
-          failed_to_create = len(pendingAggregates) - len(contributions),
+          failed_to_create = len(contributions) - len(pendingAggregates),
           failed_to_deliver = statistics[1],
           not_accepted = statistics[2],
           delay = delay, duration = dur
