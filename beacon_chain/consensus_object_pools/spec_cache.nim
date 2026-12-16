@@ -248,8 +248,13 @@ iterator get_ptc*(
     let committee = get_beacon_committee(shufflingRef, slot, committee_index)
     indices.add(committee)
 
+  const size =
+    when state is pq.BeaconState:
+      PTC_SIZE_PQ
+    else:
+      PTC_SIZE
   for candidate_index in compute_balance_weighted_selection(
-      state, indices, seed, size=PTC_SIZE, shuffle_indices=false):
+      state, indices, seed, size=size, shuffle_indices=false):
     yield candidate_index
 
 iterator get_ptc*(epochRef: EpochRef, slot: Slot): ValidatorIndex =

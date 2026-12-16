@@ -967,15 +967,30 @@ proc buildPqBlock*(
       let
         parentId = state[].latest_block_id
         requests =
-          if parentId.slot > GENESIS_SLOT:
+          if parentId.slot == GENESIS_SLOT:
+            default(pq.ExecutionRequests)
+          elif parentId.slot.epoch < node.dag.cfg.PQ_FORK_EPOCH:
+            # The payload of the last block before the upgrade has the
+            # requests of an earlier fork, which a PQ block carries
+            let envelope = node.dag.db.getExecutionPayloadEnvelope(
+                parentId.root).valueOr:
+              warn "Proposal parent payload is missing",
+                slot, head = shortLog(head), parentId = shortLog(parentId)
+              return fail("Proposal parent payload is missing", false)
+            template preRequests: untyped = envelope.message.execution_requests
+            pq.ExecutionRequests(
+              deposits: preRequests.deposits,
+              withdrawals: preRequests.withdrawals,
+              consolidations: preRequests.consolidations,
+              builder_deposits: preRequests.builder_deposits,
+              builder_exits: preRequests.builder_exits)
+          else:
             let envelope = node.dag.db.getPqExecutionPayloadEnvelope(
                 parentId.root).valueOr:
               warn "Proposal parent payload is missing",
                 slot, head = shortLog(head), parentId = shortLog(parentId)
               return fail("Proposal parent payload is missing", false)
             envelope.message.execution_requests
-          else:
-            default(pq.ExecutionRequests)
       apply_parent_execution_payload(
           node.dag.cfg, pqState.data, requests, cache[]).isOkOr:
         debug "Proposal failed to apply parent payload",

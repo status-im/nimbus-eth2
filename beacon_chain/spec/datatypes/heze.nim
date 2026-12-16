@@ -77,9 +77,9 @@ type
       ## Slot of the latest write to the registration
 
   # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/beacon-chain.md#types
-  ValidatorPQRegistrationRequests = seq[ValidatorPQRegistrationRequest]
+  ValidatorPQRegistrationRequests* = seq[ValidatorPQRegistrationRequest]
   ValidatorPQRegistrations* = HashSeq[ValidatorPQRegistration]
-  BuilderPQRegistrationRequests = seq[BuilderPQRegistrationRequest]
+  BuilderPQRegistrationRequests* = seq[BuilderPQRegistrationRequest]
   BuilderPQRegistrations* = HashSeq[BuilderPQRegistration]
 
   # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/beacon-chain.md#executionrequests
