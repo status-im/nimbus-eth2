@@ -1396,17 +1396,6 @@ proc getPqAttestationSignature*(
     leaf_index,
     compute_attestation_signing_root(fork, genesis_validators_root, data))
 
-proc getPqAggregateAndProofSignature*(
-    v: AttachedValidator, fork: Fork, genesis_validators_root: Eth2Digest,
-    aggregate_and_proof: pq.AggregateAndProof): Future[PqSignatureResult] {.
-    async: (raises: [CancelledError], raw: true).} =
-  v.xmssSign(
-    compute_xmss_leaf_index(
-      aggregate_and_proof.aggregate.data.slot,
-      LEAF_OFFSET_AGGREGATE_AND_PROOF),
-    compute_aggregate_and_proof_signing_root(
-      fork, genesis_validators_root, aggregate_and_proof))
-
 proc getPqPayloadAttestationSignature*(
     v: AttachedValidator, fork: Fork, genesis_validators_root: Eth2Digest,
     data: PayloadAttestationData): Future[PqSignatureResult] {.

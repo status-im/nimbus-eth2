@@ -584,7 +584,7 @@ proc getPqExecutionPayload*(
     # An execution client under load may take more than the usual deadline to
     # hand over a payload. Without it there is no block, while a block that
     # leaves before the attestation deadline, with time to spread and to have
-    # its aggregate proof checked, still gets the votes of the slot
+    # its attestation signatures checked, still gets the votes of the slot
     payloadCutoff = node.beaconClock.fromNow(
       slot.start_beacon_time(node.dag.timeParams) +
       node.dag.timeParams.attestationSlotOffsetGloas -

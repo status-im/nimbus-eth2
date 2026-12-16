@@ -30,7 +30,7 @@ import
     sync_protocol, light_client_protocol, sync_overseer2, validator_custody],
   ./validators/[keystore_management, beacon_validators],
   ./validators/pq_tree_cache,
-  ./telemetry/[telemetry_transport, pq_events, pq_traffic, cl_events],
+  ./telemetry/[telemetry_transport, cl_events],
   ./[
     beacon_node, beacon_node_light_client, buildinfo, deposits, era_db,
     nimbus_binary_common, nimbus_rest_common, process_state, statusbar,
@@ -1289,9 +1289,8 @@ proc addGloasMessageHandlers(
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#topics-and-messages
 proc addPqMessageHandlers(
     node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
-  ## PQ removes the `voluntary_exit`, `bls_to_execution_change` and sync
-  ## committee topics.
-  let validatorsCount = node.dag.headState.validatorsLen
+  ## PQ removes the `voluntary_exit`, `bls_to_execution_change`,
+  ## `beacon_aggregate_and_proof` and sync committee topics.
   node.network.subscribe(
     getExecutionPayloadBidTopic(forkDigest),
     getExecutionPayloadBidTopicParams(node.dag.timeParams))
@@ -1301,11 +1300,6 @@ proc addPqMessageHandlers(
   node.network.subscribe(
     getProposerSlashingsTopic(forkDigest),
     getProposerSlashingTopicParams(node.dag.timeParams))
-  node.network.subscribe(
-    getAggregateAndProofsTopic(forkDigest),
-    getAggregateProofTopicParams(node.dag.timeParams, validatorsCount),
-    enableTopicMetrics = true)
-  observePqAggregateTopic(getAggregateAndProofsTopic(forkDigest))
   for i in node.lastColumnCustodyIndices:
     node.network.subscribe(
       getDataColumnSidecarTopic(forkDigest, i), basicParams())
@@ -1353,8 +1347,6 @@ proc removePqMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
   node.network.unsubscribe(getExecutionPayloadBidTopic(forkDigest))
   node.network.unsubscribe(getProposerSlashingsTopic(forkDigest))
   node.network.unsubscribe(getAttesterSlashingsTopic(forkDigest))
-  node.network.unsubscribe(getAggregateAndProofsTopic(forkDigest))
-  retirePqAggregateTopic(getAggregateAndProofsTopic(forkDigest))
   for subnet_id in SubnetId:
     node.network.unsubscribe(getAttestationTopic(forkDigest, subnet_id))
   node.consensusManager[].actionTracker.subscribedSubnets.reset()
@@ -1810,15 +1802,9 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
         # earlier - the risk is that fork choice changes again before the proposal
         # but this risk should be small - this function also prepares the
         # clearance state for the most likely block to be arriving next
-        let fcu = node.consensusManager.prepareNextSlot(
+        node.consensusManager.prepareNextSlot(
           nextSlot, sleepAsync(nextSlotCutoff.offset)
         )
-        if node.dag.cfg.consensusForkAtEpoch(nextSlot.epoch) ==
-            ConsensusFork.Pq and
-            node.consensusManager.checkNextProposer(slot).isSome:
-          asyncSpawn node.preparePqProposal(
-            nextSlot, node.consensusManager.checkNextProposer(slot).get[0])
-        fcu
       else:
         nil
     else:
@@ -2103,15 +2089,6 @@ proc installPqMessageValidators(node: BeaconNode, digest: ForkDigest) =
             node.processor.processPqAttestation(
               MsgSource.gossip, attestation, subnet_id,
               checkSignature = true, checkValidator = false)))
-
-  # beacon_aggregate_and_proof
-  node.network.addValidator(
-    getAggregateAndProofsTopic(digest), proc (
-      signedAggregateAndProof: pq.SignedAggregateAndProof,
-      src: PeerId): ValidationResult =
-      toValidationResult(
-        node.processor.processPqSignedAggregateAndProof(
-          MsgSource.gossip, signedAggregateAndProof)))
 
   # data_column_sidecar_{subnet_id}: unchanged from Gloas
   for it in 0'u64 ..< node.dag.cfg.NUMBER_OF_CUSTODY_GROUPS:
@@ -2402,9 +2379,7 @@ proc stop(node: BeaconNode) =
     warn "Couldn't stop network", msg = exc.msg
 
   if not telemetry().isNil:
-    # The traffic windows that have closed are recorded, then what is queued
-    # gets a last call, within a few seconds
-    stopPqTraffic()
+    # What is queued gets a last call, within a few seconds
     telemetry().stop()
 
   waitFor node.metricsServer.stopMetricsServer()
@@ -2436,18 +2411,9 @@ proc recordTelemetryContexts(node: BeaconNode) =
   let
     genesisTime = node.dag.headState.genesis_time
     slotNanos = node.dag.timeParams.SLOT_DURATION.nanoseconds.uint64
-    hasPq = node.dag.cfg.PQ_FORK_EPOCH != FAR_FUTURE_EPOCH
-  recordPqContext(
-    (if node.dag.cfg.CONFIG_NAME.len > 0: node.dag.cfg.CONFIG_NAME
-     else: "unnamed"),
-    node.dag.genesis_validators_root, genesisTime, slotNanos, fullVersionStr,
-    node.config.pqStarkLogInvRate.int, node.config.pqProverThreads,
-    (if hasPq: starkProtocolVersion() else: 0'u32))
   recordClContext(
     node.dag.genesis_validators_root, genesisTime, slotNanos, fullVersionStr,
     hasExecutionClient = true)
-  if pqTel():
-    node.network.observePqAggregateTraffic()
 
 type StopFuture = Future[void].Raising([CancelledError])
 
@@ -2674,26 +2640,11 @@ when not defined(windows):
 
     asyncSpawn statusBarUpdatesPollingLoop()
 
-proc configurePqStark(config: BeaconNodeConf) =
-  ## Select the backend that proves and verifies PQ signature aggregates.
+proc checkPqCpuSupport(config: BeaconNodeConf) =
   if config.loadEth2Network().cfg.PQ_FORK_EPOCH != FAR_FUTURE_EPOCH:
     xmssCpuSupport().isOkOr:
       fatal "Unable to run the PQ fork on this CPU", reason = error
       quit QuitFailure
-
-    # leanVM proves and verifies in this process. All clients of a network
-    # are on one version of its proof system: a proof of another does not
-    # verify.
-    configureStark(StarkConfig(
-        kind: StarkBackendKind.LeanVM,
-        logInvRate: config.pqStarkLogInvRate,
-        threads: config.pqProverThreads)).isOkOr:
-      fatal "Unable to start the prover of PQ aggregates", reason = error
-      quit QuitFailure
-    info "Proving and verifying PQ aggregates with leanVM",
-      protocolVersion = starkProtocolVersion(),
-      logInvRate = config.pqStarkLogInvRate,
-      threads = config.pqProverThreads
 
 proc startTelemetry(config: BeaconNodeConf) =
   ## Start the measurement events of `--telemetry-events`. A setting of
@@ -2753,7 +2704,7 @@ proc doRunBeaconNode(
   if ProcessState.stopIt(notice("Shutting down", reason = it)):
     return
 
-  config.configurePqStark()
+  config.checkPqCpuSupport()
   config.startTelemetry()
 
   let

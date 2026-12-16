@@ -8,22 +8,18 @@
 {.push raises: [], gcsafe.}
 
 # Mainnet preset - PQ
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/presets/mainnet/pq.yaml
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/presets/mainnet/pq.yaml
 const
-  # Time parameters
-  # ---------------------------------------------------------------
-  # 2**1 (= 2) slots
-  MIN_ATTESTATION_INCLUSION_DELAY_PQ*: uint64 = 2
-
-  # XMSS
-  # ---------------------------------------------------------------
-  # 2**20 (= 1,048,576)
-  MAX_STARK_PROOF_SIZE*: uint64 = 1048576
-
   # Max operations per block
   # ---------------------------------------------------------------
   # 2**4 (= 16)
   MAX_ATTESTATIONS_PQ*: uint64 = 16
+  # 2**10 (= 1,024) signatures
+  MAX_ATTESTATION_SIGNATURES_PER_BLOCK*: uint64 = 1024
+  # 2**7 (= 128) signatures
+  MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK*: uint64 = 128
+  # 2**6 (= 64) attester slashings
+  MAX_ATTESTER_SLASHINGS_PQ*: uint64 = 64
 
   # Execution
   # ---------------------------------------------------------------
@@ -38,11 +34,7 @@ const
   # 2**4 (= 16)
   MAX_VOLUNTARY_EXIT_REQUESTS_PER_PAYLOAD*: uint64 = 16
 
-  # Type-specific SSZ bounds
+  # Type-specific SSZ bounds, not of the specification
   # ---------------------------------------------------------------
-  # 1,055,231 bytes, ~1 MiB
-  MAX_SIGNED_AGGREGATE_AND_PROOF_SIZE_PQ*: uint64 = 1055231
-  # 2,621,720 bytes, ~2.5 MiB
-  MAX_ATTESTER_SLASHING_SIZE_PQ*: uint64 = 2621720
   # 199,240 bytes, ~195 KiB
   MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE_PQ*: uint64 = 199240

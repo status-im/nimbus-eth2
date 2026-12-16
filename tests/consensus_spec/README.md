@@ -27,8 +27,3 @@ Without that directory these suites are left out and nothing else changes.
 Not run: `fork` (the state before the fork is one of EIP-8483, which is not
 implemented), `fast_confirmation` (run for no fork yet) and the partial data
 column sidecar cases of `networking` (no runner for any fork).
-
-Proofs in these tests are the stand-in of the Python spec, the concatenation
-of the signatures they prove, which the `Reference` backend of
-`beacon_chain/spec/pq_stark` verifies; it is the default of a process that does
-not load the leanVM prover.

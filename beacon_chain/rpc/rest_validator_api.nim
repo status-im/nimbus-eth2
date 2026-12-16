@@ -33,10 +33,9 @@ func dutyPubkey(dag: ChainDAGRef, index: ValidatorIndex): ValidatorPubKey =
 # keys.
 
 func pqAttesterDuties(
-    dag: ChainDAGRef, state: pq.BeaconState, shufflingRef: ShufflingRef,
-    epoch: Epoch, indices: HashSet[ValidatorIndex]): seq[RestPqAttesterDuty] =
-  ## ``state`` tells which members of a committee aggregate: there is no
-  ## selection proof for a validator client to compute.
+    dag: ChainDAGRef, shufflingRef: ShufflingRef, epoch: Epoch,
+    indices: HashSet[ValidatorIndex]): seq[RestPqAttesterDuty] =
+  ## No validator aggregates in PQ: a duty is only to attest.
   var res: seq[RestPqAttesterDuty]
   let committees_per_slot = get_committee_count_per_slot(shufflingRef)
   for committee_index in get_committee_indices(committees_per_slot):
@@ -56,9 +55,7 @@ func pqAttesterDuties(
             committee_length: lenu64(committee),
             committees_at_slot: committees_per_slot,
             validator_committee_index: uint64(index_in_committee),
-            slot: slot,
-            is_aggregator: is_aggregator(
-              state, slot, committee_index, validator_index)))
+            slot: slot))
   res
 
 func pqProposerDuties(
@@ -215,28 +212,12 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
       return RestApiResponse.jsonError(Http400, PrunedStateError)
 
     if shufflingRef.isPq:
-      # The aggregators of an epoch are known to a state from the epoch
-      # before on: a head that is further behind is advanced
-      let
-        stateSlot =
-          if qepoch > MIN_SEED_LOOKAHEAD:
-            (qepoch - MIN_SEED_LOOKAHEAD).start_slot()
-          else:
-            GENESIS_SLOT
-        bsi = BlockSlotId.init(qhead.bid, max(qhead.slot, stateSlot))
-        optimistic = node.getShufflingOptimistic(
-          shufflingRef.attester_dependent_slot,
-          shufflingRef.attester_dependent_root)
-      node.withStateForBlockSlotId(bsi):
-        let duties = withState(state):
-          when consensusFork == ConsensusFork.Pq:
-            node.dag.pqAttesterDuties(
-              forkyState.data, shufflingRef, qepoch, indexList)
-          else:
-            default(seq[RestPqAttesterDuty])
-        return RestApiResponse.jsonResponseWRoot(
-          duties, shufflingRef.attester_dependent_root, optimistic)
-      return RestApiResponse.jsonError(Http404, StateNotFoundError)
+      let optimistic = node.getShufflingOptimistic(
+        shufflingRef.attester_dependent_slot,
+        shufflingRef.attester_dependent_root)
+      return RestApiResponse.jsonResponseWRoot(
+        node.dag.pqAttesterDuties(shufflingRef, qepoch, indexList),
+        shufflingRef.attester_dependent_root, optimistic)
 
     let duties =
       block:
@@ -1079,37 +1060,9 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
     let qfork = node.dag.cfg.consensusForkAtEpoch(qslot.epoch)
 
     if qfork == ConsensusFork.Pq:
-      # The aggregate of the committee with the STARK proof of its
-      # signatures, which this node makes: the validator client only signs
-      # it. Normally it is being proved since the aggregate deadline, see
-      # `registerPqRemoteAggregator`.
-      let
-        contentType =
-          preferredContentType(jsonMediaType, sszMediaType).valueOr:
-            return RestApiResponse.jsonError(
-              Http406, ContentNotAcceptableError)
-        data = node.pqAttestationPool[].attestationData(
-            root, committee_index).valueOr:
-          return RestApiResponse.jsonError(
-            Http404, PqAggregateNotFoundError)
-      if data.slot != qslot:
-        return RestApiResponse.jsonError(Http404, PqAggregateNotFoundError)
-      let aggregate = (await node.pqAttestationPool.getAggregate(
-          data, committee_index)).valueOr:
-        return RestApiResponse.jsonError(Http404, PqAggregateNotFoundError)
-      if aggregate.proof.lenu64 > MAX_STARK_PROOF_SIZE:
-        return RestApiResponse.jsonError(
-          Http500, "Aggregate proof too large")
-      let response = RestPqAggregate(
-        aggregate: aggregate.attestation,
-        proof: AttestationProof.init(aggregate.proof))
-      return
-        if contentType == sszMediaType:
-          RestApiResponse.sszResponse(
-            response, qfork, node.hasRestAllowedOrigin)
-        else:
-          RestApiResponse.jsonResponseWVersion(
-            response, qfork, node.hasRestAllowedOrigin)
+      # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#attestation-aggregation
+      return RestApiResponse.jsonError(
+        Http400, UnsupportedForkError, "PQ attestations are not aggregated")
 
     let
       forked =
@@ -1169,15 +1122,8 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
       of ConsensusFork.Gloas, ConsensusFork.Heze:
         addDecodedProofs(gloas.SignedAggregateAndProof)
       of ConsensusFork.Pq:
-        # The aggregates and proofs are those of `aggregate_attestation`,
-        # signed by the aggregators
-        let dres = decodeBody(
-            seq[pq.SignedAggregateAndProof], contentBody.get()).valueOr:
-          return RestApiResponse.jsonError(Http400,
-                                           InvalidAggregateAndProofObjectError,
-                                           $error)
-        for proof in dres:
-          proofs.add(node.sendPqAggregateOfValidatorClient(proof))
+        return RestApiResponse.jsonError(
+          Http400, UnsupportedForkError, "PQ attestations are not aggregated")
 
     await allFutures(proofs)
     for future in proofs:
@@ -1254,27 +1200,19 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
               request.committee_index.uint64, committees_per_slot).valueOr:
             return RestApiResponse.jsonError(Http400,
                                              InvalidCommitteeIndexValueError)
-          # The state knows the aggregators: a request need not be trusted
-          isAggregator = withState(node.dag.headState):
-            when consensusFork == ConsensusFork.Pq:
-              if not is_active_validator(
-                  forkyState.data.validators.item(request.validator_index),
-                  request.slot.epoch):
-                return RestApiResponse.jsonError(Http400, ValidatorNotActive)
-              request.is_aggregator or is_aggregator(
-                forkyState.data, request.slot, committee_index,
-                request.validator_index)
-            else:
-              request.is_aggregator
+        withState(node.dag.headState):
+          when consensusFork == ConsensusFork.Pq:
+            if not is_active_validator(
+                forkyState.data.validators.item(request.validator_index),
+                request.slot.epoch):
+              return RestApiResponse.jsonError(Http400, ValidatorNotActive)
 
+        # No validator aggregates in PQ
         node.consensusManager[].actionTracker.registerDuty(
           request.slot,
           compute_subnet_for_attestation_pq(
             committees_per_slot, request.slot, committee_index),
-          request.validator_index, isAggregator)
-        if isAggregator:
-          # The aggregator signs the aggregate that this node proves
-          node.registerPqRemoteAggregator(request.slot, committee_index)
+          request.validator_index, false)
         # TODO PQ: validator monitor, which knows validators by BLS key
         continue
 

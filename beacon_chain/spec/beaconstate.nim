@@ -11,7 +11,7 @@ import
   stew/[assign2, staticfor],
   json_serialization/std/sets,
   chronicles,
-  ./[eth2_merkleization, forks, signatures, validator, pq_stark],
+  ./[eth2_merkleization, forks, signatures, validator],
   ../validator_bucket_sort
 
 from std/algorithm import fill, isSorted, sort
@@ -932,10 +932,28 @@ proc is_valid_indexed_attestation*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-is_valid_indexed_attestation
+func verify_attestation_signatures(
+    state: pq.BeaconState, data: AttestationData,
+    attesting_indices: openArray[uint64],
+    signatures: openArray[XMSSSignature]): Result[void, cstring] =
+  ## Check that each of ``signatures`` is the signature of ``data`` by the
+  ## validator at the same position of ``attesting_indices``.
+  if signatures.len != attesting_indices.len:
+    return err("attestation: not one signature for each attester")
+  let fork = state.fork
+  for i, index in attesting_indices:
+    if not verify_attestation_signature(
+        fork, state.genesis_validators_root, data,
+        state.validators.item(index).pubkey, signatures[i]):
+      return err("attestation: signature verification failure")
+  ok()
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-is_valid_indexed_attestation
 proc is_valid_indexed_attestation*(
     state: pq.BeaconState, indexed_attestation: pq.IndexedAttestation,
     flags: UpdateFlags): Result[void, cstring] =
+  ## Check if ``indexed_attestation`` is not empty, has sorted and unique
+  ## indices and has a valid signature for each index.
   if len(indexed_attestation.attesting_indices) == 0:
     return err("indexed_attestation: no attesting indices")
   if indexed_attestation.attesting_indices.lenu64 >
@@ -949,22 +967,15 @@ proc is_valid_indexed_attestation*(
   if not isSortedAndUnique(indexed_attestation.attesting_indices.asSeq):
     return err("indexed attestation: indices not sorted and unique")
 
-  # [Modified in PQ] Verify the proof of the attesters' signatures
-  # The leaf is computed even when signatures are not checked, as the
-  # specification computes it before verifying the proof
-  let leaf_index = compute_xmss_attestation_leaf_index(
-      indexed_attestation.data.target.epoch).valueOr:
-    return err("indexed attestation: target epoch has no XMSS leaf")
+  # [New in PQ:EIP8558] Verify one signature for each index
+  if indexed_attestation.signature.len !=
+      indexed_attestation.attesting_indices.len:
+    return err("indexed attestation: not one signature for each index")
+
   if skipBlsValidation notin flags:
-    let statement = XMSSAggregateStatement(
-      pubkeys: mapIt(
-        indexed_attestation.attesting_indices,
-        state.validators.item(it).pubkey),
-      leaf_index: leaf_index,
-      message: compute_attestation_signing_root(
-        state.fork, state.genesis_validators_root, indexed_attestation.data))
-    if not verifyAggregates([statement], indexed_attestation.proof.asSeq):
-      return err("indexed attestation: proof verification failure")
+    ? verify_attestation_signatures(
+      state, indexed_attestation.data,
+      indexed_attestation.attesting_indices, indexed_attestation.signature)
 
   ok()
 
@@ -1242,7 +1253,7 @@ func get_attestation_participation_flag_indices(
 # better to centralize around that if feasible
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.13/specs/gloas/beacon-chain.md#modified-get_attestation_participation_flag_indices
-func get_attestation_participation_flag_indices(
+func get_attestation_participation_flag_indices*(
     state: gloas.BeaconState | pq.BeaconState | heze.BeaconState, data: AttestationData,
     inclusion_delay: uint64, parent_slot: Slot): set[TimelyFlag] =
   ## Return the flag indices that are satisfied by an attestation.
@@ -1283,71 +1294,6 @@ func get_attestation_participation_flag_indices(
   if is_matching_target:
     participation_flag_indices.incl(TIMELY_TARGET_FLAG_INDEX)
   if is_matching_head and inclusion_delay == MIN_ATTESTATION_INCLUSION_DELAY:
-    participation_flag_indices.incl(TIMELY_HEAD_FLAG_INDEX)
-
-  participation_flag_indices
-
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-get_latest_block_slot
-func get_latest_block_slot*(
-    state: pq.BeaconState, slot: Slot, parent_slot: Slot): Slot =
-  ## Return the slot of the latest block at or before ``slot``, where
-  ## ``parent_slot`` is the slot of the parent of the block being processed.
-  if parent_slot <= slot:
-    return parent_slot
-  let block_root = get_block_root_at_slot(state, slot)
-  var res = slot
-  while res > 0 and res + SLOTS_PER_HISTORICAL_ROOT > state.slot and
-      get_block_root_at_slot(state, res - 1) == block_root:
-    res = res - 1
-  res
-
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-get_attestation_participation_flag_indices
-func get_attestation_participation_flag_indices(
-    state: pq.BeaconState, data: AttestationData,
-    inclusion_delay: uint64, parent_slot: Slot): set[TimelyFlag] =
-  ## Return the flag indices that are satisfied by an attestation.
-  let justified_checkpoint =
-    if data.target.epoch == get_current_epoch(state):
-      state.current_justified_checkpoint
-    else:
-      state.previous_justified_checkpoint
-
-  let
-    is_matching_source = data.source == justified_checkpoint
-    is_matching_target = is_matching_source and
-      data.target.root == get_block_root(state, data.target.epoch)
-    head_root_matches =
-      data.beacon_block_root == get_block_root_at_slot(state, data.slot)
-    payload_matches =
-      if is_attestation_same_slot(state, data):
-        doAssert data.index == 0
-        true
-      else:
-        # [Modified in PQ]
-        let
-          block_slot = get_latest_block_slot(state, data.slot, parent_slot)
-          payload_index =
-            if state.execution_payload_availability[
-                block_slot mod SLOTS_PER_HISTORICAL_ROOT]:
-              1'u64
-            else:
-              0'u64
-        data.index == payload_index
-    is_matching_head =
-      is_matching_target and head_root_matches and payload_matches
-
-  # Checked by check_attestation
-  doAssert is_matching_source
-
-  var participation_flag_indices: set[TimelyFlag]
-  if is_matching_source and
-      inclusion_delay <= integer_squareroot(SLOTS_PER_EPOCH):
-    participation_flag_indices.incl(TIMELY_SOURCE_FLAG_INDEX)
-  if is_matching_target:
-    participation_flag_indices.incl(TIMELY_TARGET_FLAG_INDEX)
-  # [Modified in PQ]
-  if is_matching_head and
-      inclusion_delay == MIN_ATTESTATION_INCLUSION_DELAY_PQ:
     participation_flag_indices.incl(TIMELY_HEAD_FLAG_INDEX)
 
   participation_flag_indices
@@ -1500,30 +1446,47 @@ proc check_attestation*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-process_attestation
-proc check_attestation*(
-    state: pq.BeaconState, attestation: pq.Attestation,
-    flags: UpdateFlags, cache: var StateCache): Result[void, cstring] =
-  ## The checks of PQ's `process_attestation`. An attestation carries no
-  ## signature: `process_stark` verifies the block's `proof` instead.
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-process_attestation
+func check_attestation_data*(
+    state: pq.BeaconState, data: AttestationData): Result[Epoch, cstring] =
+  ## The checks of PQ's `process_attestation` on the data alone: those that
+  ## any attestation with ``data`` passes or fails in ``state``. Returns the
+  ## target epoch.
   let
-    data = attestation.data
     epoch = ? check_attestation_target_epoch(data, state.get_current_epoch())
     slot = ? check_attestation_slot_target(data)
 
-  if slot + SLOTS_PER_EPOCH <= slot:
-    return err("attestation data.slot overflow, malicious?")
-  # [Modified in PQ]
-  if not (slot + MIN_ATTESTATION_INCLUSION_DELAY_PQ <= state.slot):
-    return err("Attestation too new")
+  ? check_attestation_inclusion(ConsensusFork.Pq, slot, state.slot)
 
   if not (data.index < 2):
     return err("PQ attestation data index must be less than 2")
   if is_attestation_same_slot(state, data) and data.index != 0:
     return err("Same-slot attestation must have index 0")
 
+  if epoch == get_current_epoch(state):
+    if not (data.source == state.current_justified_checkpoint):
+      return err("FFG data not matching current justified epoch")
+  else:
+    if not (data.source == state.previous_justified_checkpoint):
+      return err("FFG data not matching previous justified epoch")
+
+  ok(epoch)
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-process_attestation
+proc check_attestation*(
+    state: pq.BeaconState, attestation: pq.Attestation,
+    flags: UpdateFlags, cache: var StateCache): Result[void, cstring] =
+  ## The checks of PQ's `process_attestation`: those of Gloas, with one
+  ## signature for each attester instead of an aggregate signature.
+  let
+    data = attestation.data
+    epoch = ? check_attestation_data(state, data)
+    slot = data.slot
+
   let committees_per_slot = get_committee_count_per_slot(state, epoch, cache)
-  var committee_offset = 0
+  var
+    committee_offset = 0
+    attesting_indices: seq[uint64]
   for committee_index in attestation.committee_bits.oneIndices:
     if not (committee_index.uint64 < committees_per_slot):
       return err("attestation wrong committee index len")
@@ -1536,10 +1499,11 @@ proc check_attestation*(
       return err("PQ attestation has too many committee bits")
 
     var committee_attesters_nonzero = false
-    for i, _ in get_beacon_committee(state, slot, committee_index, cache):
+    for i, validator_index in get_beacon_committee(
+        state, slot, committee_index, cache):
       if attestation.aggregation_bits[committee_offset + i]:
         committee_attesters_nonzero = true
-        break
+        attesting_indices.add validator_index.uint64
     if not committee_attesters_nonzero:
       return err("PQ attestation committee not present in aggregated bits")
 
@@ -1548,45 +1512,46 @@ proc check_attestation*(
   if not (len(attestation.aggregation_bits) == committee_offset):
     return err("attestation wrong aggregation bit length")
 
-  if epoch == get_current_epoch(state):
-    if not (data.source == state.current_justified_checkpoint):
-      return err("FFG data not matching current justified epoch")
-  else:
-    if not (data.source == state.previous_justified_checkpoint):
-      return err("FFG data not matching previous justified epoch")
+  # [Modified in PQ:EIP8558] `is_valid_indexed_attestation` of
+  # `get_indexed_attestation`: one signature for each attester, in the order
+  # of their indices
+  if attestation.signature.len != attesting_indices.len:
+    return err("PQ attestation: not one signature for each attester")
+  if skipBlsValidation notin flags:
+    attesting_indices.sort()
+    ? verify_attestation_signatures(
+      state, data, attesting_indices, attestation.signature)
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-get_attestation_statements
-func get_attestation_statements*(
-    state: pq.BeaconState, attestation: pq.Attestation,
-    cache: var StateCache): Opt[seq[XMSSAggregateStatement]] =
-  ## Return, for each committee of ``attestation`` in order, the statement
-  ## that the signatures of its attesters in that committee prove, or nothing
-  ## when its target epoch has no XMSS leaf.
-  let
-    message = compute_attestation_signing_root(
-      state.fork, state.genesis_validators_root, attestation.data)
-    leaf_index = ? compute_xmss_attestation_leaf_index(
-      attestation.data.target.epoch)
-  var
-    statements: seq[XMSSAggregateStatement]
-    committee_offset = 0
-  for committee_index in get_committee_indices(attestation.committee_bits):
-    var
-      pubkeys: seq[XMSSPubkey]
-      committee_len = 0
-    for i, validator_index in get_beacon_committee(
-        state, attestation.data.slot, committee_index, cache):
-      let bit = committee_offset + i
-      if bit < attestation.aggregation_bits.len and
-          attestation.aggregation_bits[bit]:
-        pubkeys.add state.validators.item(validator_index).pubkey
-      inc committee_len
-    statements.add XMSSAggregateStatement(
-      pubkeys: pubkeys, leaf_index: leaf_index, message: message)
-    committee_offset += committee_len
-  Opt.some(statements)
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-get_attester_slashing_signature_count
+func get_attester_slashing_signature_count*(
+    body: pq.SomeBeaconBlockBody): uint64 =
+  ## Return the number of signatures that the attester slashings of ``body``
+  ## carry, in both indexed attestations of each.
+  var res = 0'u64
+  for attester_slashing in body.attester_slashings:
+    res += attester_slashing.attestation_1.attesting_indices.lenu64 +
+      attester_slashing.attestation_2.attesting_indices.lenu64
+  res
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-get_attestation_signature_count
+func get_attestation_signature_count*(body: pq.SomeBeaconBlockBody): uint64 =
+  ## Return the number of attestation signatures that ``body`` carries, in its
+  ## attestations and its attester slashings.
+  var res = get_attester_slashing_signature_count(body)
+  for attestation in body.attestations:
+    res += attestation.aggregation_bits.countOnes().uint64
+  res
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-has_valid_signature_counts
+func has_valid_signature_counts*(body: pq.SomeBeaconBlockBody): bool =
+  ## Check that ``body`` carries no more attestation signatures, and no more
+  ## attester slashing signatures, than a block can.
+  get_attestation_signature_count(body) <=
+      MAX_ATTESTATION_SIGNATURES_PER_BLOCK and
+    get_attester_slashing_signature_count(body) <=
+      MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.2/specs/capella/beacon-chain.md#new-process_bls_to_execution_change
 proc check_bls_to_execution_change*(
@@ -2835,97 +2800,6 @@ iterator get_ptc*(
 
   for idx in state.ptc_window[index]:
     yield ValidatorIndex(idx)
-
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-compute_aggregation_committee
-func compute_aggregation_committee*(
-    state: pq.BeaconState, slot: Slot, index: CommitteeIndex,
-    cache: var StateCache): AggregationCommittee =
-  ## Return the aggregation committee of the beacon committee at ``slot`` for
-  ## ``index``, sampled by effective balance without duplicates.
-  var seedBuf: array[48, byte]
-  seedBuf[0 ..< 32] = get_seed(state, slot.epoch, DOMAIN_SELECTION_PROOF).data
-  seedBuf[32 ..< 40] = uint_to_bytes(distinctBase(slot))
-  seedBuf[40 ..< 48] = uint_to_bytes(index.uint64)
-  let seed = eth2digest(seedBuf)
-  var
-    candidates = get_beacon_committee(state, slot, index, cache)
-    aggregators: AggregationCommittee
-  while aggregators.lenu64 < AGGREGATORS_PER_COMMITTEE and candidates.len > 0:
-    var selectionBuf: array[40, byte]
-    selectionBuf[0 ..< 32] = seed.data
-    selectionBuf[32 ..< 40] = uint_to_bytes(aggregators.lenu64)
-    let selectionSeed = eth2digest(selectionBuf)
-    var aggregator: ValidatorIndex
-    for candidate in compute_balance_weighted_selection(
-        state, candidates, selectionSeed, size = 1, shuffle_indices = false):
-      aggregator = candidate
-      break
-    aggregators.add aggregator.uint64
-    candidates.keepItIf(it != aggregator)
-  aggregators
-
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-compute_aggregation_committees
-func compute_aggregation_committees*(
-    state: pq.BeaconState, slot: Slot,
-    cache: var StateCache): AggregationCommittees =
-  ## Return the aggregation committee of each beacon committee at ``slot``,
-  ## in committee order.
-  let committees_per_slot =
-    get_committee_count_per_slot(state, slot.epoch, cache)
-  var res: AggregationCommittees
-  for index in get_committee_indices(committees_per_slot):
-    res.add compute_aggregation_committee(state, slot, index, cache)
-  res
-
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-get_aggregation_committee
-func get_aggregation_committee*(
-    state: pq.BeaconState, slot: Slot, index: CommitteeIndex):
-    Opt[AggregationCommittee] =
-  ## Return the aggregation committee of the beacon committee at ``slot`` for
-  ## ``index``, or none if ``slot`` is outside the window.
-  let
-    epoch = slot.epoch
-    state_epoch = get_current_epoch(state)
-    windowIndex =
-      if epoch < state_epoch:
-        if epoch + 1 != state_epoch:
-          return Opt.none(AggregationCommittee)
-        slot mod SLOTS_PER_EPOCH
-      else:
-        if epoch > state_epoch + MIN_SEED_LOOKAHEAD:
-          return Opt.none(AggregationCommittee)
-        (epoch - state_epoch + 1) * SLOTS_PER_EPOCH + slot mod SLOTS_PER_EPOCH
-  template committees: untyped =
-    state.aggregation_committee_window[int(windowIndex)]
-  if index.uint64 >= committees.lenu64:
-    return Opt.none(AggregationCommittee)
-  Opt.some committees[index.int]
-
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#aggregation-selection
-func is_aggregator*(
-    state: pq.BeaconState, slot: Slot, index: CommitteeIndex,
-    validator_index: ValidatorIndex): bool =
-  let committee = get_aggregation_committee(state, slot, index).valueOr:
-    return false
-  validator_index.uint64 in committee
-
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/fork.md#new-initialize_aggregation_committee_window
-func initialize_aggregation_committee_window*(
-    state: var pq.BeaconState, cache: var StateCache) =
-  ## Fill the aggregation committee window starting from the current epoch.
-  ## Used at genesis and after forks.
-  let current_epoch = get_current_epoch(state)
-  for i in 0'u64 ..< SLOTS_PER_EPOCH:
-    state.aggregation_committee_window[i.int] =
-      default(AggregationCommittees)
-  for epoch_offset in 0'u64 .. MIN_SEED_LOOKAHEAD:
-    let epoch = current_epoch + epoch_offset
-    for slot_offset in 0'u64 ..< SLOTS_PER_EPOCH:
-      let
-        slot = epoch.start_slot + slot_offset
-        windowIndex = (1 + epoch_offset) * SLOTS_PER_EPOCH + slot_offset
-      state.aggregation_committee_window[windowIndex.int] =
-        compute_aggregation_committees(state, slot, cache)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork.md#new-initialize_ptc_window
 func initialize_ptc_window(

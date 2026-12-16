@@ -21,7 +21,7 @@ import
     payload_attestation_pool, pq_attestation_pool, light_client_pool,
     sync_committee_msg_pool, validator_change_pool],
   ../validators/validator_pool,
-  ../telemetry/[pq_events, cl_events],
+  ../telemetry/cl_events,
   ../beacon_clock,
   ./[gossip_validation, block_processor, batch_validation],
   ../nimbus_binary_common
@@ -1030,7 +1030,7 @@ proc processProposerPreferences*(
   ok()
 
 # PQ
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/p2p-interface.md
 
 proc processPqAttestation*(
     self: ref Eth2Processor, src: MsgSource,
@@ -1057,75 +1057,12 @@ proc processPqAttestation*(
         "also managed by the beacon node")
 
   trace "SingleAttestation validated"
-  self.pqAttestationPool[].addSingleAttestation(attestation, v.committee)
+  self.pqAttestationPool[].addSingleAttestation(attestation)
   self.attestationPool[].addForkChoiceVotes(
     attestation.data.slot, [v.attester_index],
     attestation.data.beacon_block_root,
     CommitteeIndex(attestation.data.index), wallTime)
   beacon_attestations_received.inc()
-  ok()
-
-proc processPqSignedAggregateAndProof*(
-    self: ref Eth2Processor, src: MsgSource,
-    signedAggregateAndProof: pq.SignedAggregateAndProof,
-    origin = PqAggregateOrigin()): ValidationRes =
-  ## ``origin`` names the call of the prover behind an aggregate of this
-  ## node, for the measurement events.
-  let wallTime = self.getCurrentBeaconTime()
-  template aggregate: untyped = signedAggregateAndProof.message.aggregate
-  logScope:
-    aggregate = shortLog(aggregate)
-    aggregator_index = signedAggregateAndProof.message.aggregator_index
-
-  # [IGNORE] A valid aggregate with a superset of aggregation bits has not
-  # already been seen. The aggregators of a committee take turns, and most
-  # aggregates of the later ones are of this kind: they are dropped before
-  # their proof, which is costly to verify, is looked at.
-  var attempt = beginPqAggregateAttempt(src == MsgSource.gossip)
-  template proofBytes: int = signedAggregateAndProof.message.proof.len
-  if self.pqAttestationPool[].isAggregateSeen(aggregate):
-    debug "Dropping aggregate", reason = "already seen its attesters"
-    beacon_aggregates_dropped.inc(1, [$ValidationResult.Ignore])
-    attempt.finish(
-      aggregate, proofBytes, "ignored", "precheck", "already_covered",
-      "not_applicable")
-    return errIgnore("AggregateAndProof: already seen aggregate for this data")
-
-  attempt.validationStarted()
-  let v = self.attestationPool.validatePqAggregate(
-      self.envelopeQuarantine, signedAggregateAndProof, wallTime,
-      attempt).valueOr:
-    debug "Dropping aggregate", reason = $error
-    beacon_aggregates_dropped.inc(1, [$error[0]])
-    attempt.validationFinished()
-    if error[0] == ValidationResult.Reject:
-      attempt.finish(
-        aggregate, proofBytes, "rejected", "validation", "invalid",
-        "not_applicable")
-    else:
-      attempt.finish(
-        aggregate, proofBytes, "ignored", "validation",
-        (if attempt.committee == PqCommitteeNote.MissingState: "missing_state"
-         elif "already" in $error[1]: "duplicate"
-         else: "other"),
-        "not_applicable")
-    return err(error)
-  attempt.validationFinished()
-
-  trace "Aggregate validated"
-  let
-    aggregateOrigin = attempt.origin
-    inserted = self.pqAttestationPool[].addAggregate(
-      aggregate, signedAggregateAndProof.message.proof.asSeq,
-      (if aggregateOrigin.gossipId.len > 0: aggregateOrigin else: origin))
-  # The pool keeps the aggregate with the most attesters of its committee
-  attempt.finish(
-    aggregate, proofBytes, "accepted", "validation", "none",
-    if inserted: "inserted" else: "not_inserted")
-  self.attestationPool[].addForkChoiceVotes(
-    aggregate.data.slot, v.attesting_indices, aggregate.data.beacon_block_root,
-    CommitteeIndex(aggregate.data.index), wallTime)
-  beacon_aggregates_received.inc()
   ok()
 
 proc processPqPayloadAttestationMessage*(

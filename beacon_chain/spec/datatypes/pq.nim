@@ -46,9 +46,6 @@ from ./gloas import
 export json_serialization, base, xmss, pq_vrf
 
 const
-  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#misc
-  AGGREGATORS_PER_COMMITTEE*: uint64 = 4
-
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#xmss
   XMSS_RESERVED_LEAVES*: uint64 = 1'u64 shl 15
   XMSS_ATTESTATION_LEAVES*: uint64 = 1'u64 shl 29
@@ -71,9 +68,9 @@ const
   BUILDER_PREREGISTRATION_REQUEST_TYPE*: byte = 0x08
   VOLUNTARY_EXIT_REQUEST_TYPE*: byte = 0x09
 
-  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-compute_attestation_subnet_prefix_bits
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/p2p-interface.md#modified-compute_attestation_subnet_prefix_bits
   ATTESTATION_SUBNET_PREFIX_BITS_PQ*: uint64 =
-    4'u64 + ATTESTATION_SUBNET_EXTRA_BITS
+    0'u64 + ATTESTATION_SUBNET_EXTRA_BITS
     ## ceillog2(ATTESTATION_SUBNET_COUNT_PQ) + ATTESTATION_SUBNET_EXTRA_BITS
 
 static:
@@ -88,12 +85,9 @@ type
   # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-vrfproof
   VRFProof* = VRFProofArray
 
-  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-attestationproof
-  AttestationProof* = ByteList[Limit MAX_STARK_PROOF_SIZE]
-
-  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-aggregationcommittee
-  AggregationCommittee* = seq[uint64]
-  AggregationCommittees* = seq[AggregationCommittee]
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-xmsssignatures
+  XMSSSignatures* = seq[XMSSSignature]
+    ## A progressive list of up to `MAX_XMSS_SIGNATURES` signatures
 
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#validator
   PqValidator* = object
@@ -116,22 +110,24 @@ type
     deposit_epoch*: Epoch
     withdrawable_epoch*: Epoch
 
-  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#attestation
-  Attestation* {.sszActiveFields: [1, 1, 0, 1].} = object
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#attestation
+  Attestation* {.sszActiveFields: [1, 1, 1, 1].} = object
     aggregation_bits*: gloas.AggregationBits
     data*: AttestationData
-    # [Modified in PQ]
-    # Removed `signature`
+    # [Modified in PQ:EIP8530:EIP8558]
+    signature*: XMSSSignatures
+      ## One signature for each attester, in the order of their indices
     committee_bits*: CommitteeBits
 
   TrustedAttestation* = Attestation
 
-  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#indexedattestation
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#indexedattestation
   IndexedAttestation* {.sszActiveFields: [1, 1, 1].} = object
     attesting_indices*: gloas.AttestingIndices
     data*: AttestationData
-    # [New in PQ]
-    proof*: AttestationProof
+    # [Modified in PQ:EIP8530:EIP8558]
+    signature*: XMSSSignatures
+      ## One signature for each of `attesting_indices`, in the same order
 
   TrustedIndexedAttestation* = IndexedAttestation
 
@@ -157,19 +153,6 @@ type
     committee_index*: uint64
     attester_index*: uint64
     data*: AttestationData
-    signature*: XMSSSignature
-
-  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#aggregateandproof
-  AggregateAndProof* = object
-    aggregator_index*: uint64
-    aggregate*: Attestation
-    # [Modified in PQ]
-    # Removed `selection_proof`
-    # [New in PQ]
-    proof*: AttestationProof
-
-  SignedAggregateAndProof* = object
-    message*: AggregateAndProof
     signature*: XMSSSignature
 
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#payloadattestationmessage
@@ -271,7 +254,7 @@ type
   BeaconState* {.sszActiveFields: [
       1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
       1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1].} = object
+      1, 1, 1, 1, 1, 1, 0, 0, 1, 1].} = object
     # Versioning
     genesis_time*: uint64
     genesis_validators_root*: Eth2Digest
@@ -369,10 +352,8 @@ type
     # [New in PQ:EIP8205]
     validator_preregistrations*: HashSeq[ValidatorPreregistration]
     builder_preregistrations*: HashSeq[BuilderPreregistration]
-    # [New in PQ]
-    aggregation_committee_window*:
-      HashArray[Limit ((2 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH),
-        AggregationCommittees]
+    # [Modified in PQ:EIP8558]
+    # Removed `aggregation_committee_window`
 
   # TODO Careful, not nil analysis is broken / incomplete and the semantics will
   #      likely change in future versions of the language:
@@ -411,7 +392,7 @@ type
 
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#beaconblockbody
   BeaconBlockBody* {.sszActiveFields: [
-      1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1].} = object
+      1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1].} = object
     # [Modified in PQ]
     randao_reveal*: VRFProof
     # [Modified in Heze:EIP8015]
@@ -430,11 +411,11 @@ type
     # [Modified in PQ]
     # Removed `payload_attestations`
     parent_execution_requests*: ExecutionRequests
-    # [New in PQ]
-    proof*: AttestationProof
+    # [Modified in PQ:EIP8558]
+    # Removed `proof`
 
   SigVerifiedBeaconBlockBody* {.sszActiveFields: [
-      1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1].} = object
+      1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1].} = object
     randao_reveal*: VRFProof
     graffiti*: GraffitiBytes
     proposer_slashings*: seq[PqTrustedProposerSlashing]
@@ -442,10 +423,9 @@ type
     attestations*: seq[TrustedAttestation]
     signed_execution_payload_bid*: SignedExecutionPayloadBid
     parent_execution_requests*: ExecutionRequests
-    proof*: AttestationProof
 
   TrustedBeaconBlockBody* {.sszActiveFields: [
-      1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1].} = object
+      1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1].} = object
     randao_reveal*: VRFProof
     graffiti*: GraffitiBytes
     proposer_slashings*: seq[PqTrustedProposerSlashing]
@@ -453,7 +433,6 @@ type
     attestations*: seq[TrustedAttestation]
     signed_execution_payload_bid*: SignedExecutionPayloadBid
     parent_execution_requests*: ExecutionRequests
-    proof*: AttestationProof
 
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#signedbeaconblock
   SignedBeaconBlock* = object
@@ -569,6 +548,7 @@ func shortLog*(v: Attestation): auto =
       $v.aggregation_bits.len(),
     committee_bits: v.committee_bits,
     data: shortLog(v.data),
+    signatures: v.signature.len
   )
 
 func shortLog*(v: PqSingleAttestation): auto =
@@ -583,7 +563,7 @@ func shortLog*(v: IndexedAttestation): auto =
   (
     attesting_indices: v.attesting_indices,
     data: shortLog(v.data),
-    proof_len: v.proof.len
+    signatures: v.signature.len
   )
 
 func shortLog*(v: AttesterSlashing): auto =
@@ -604,21 +584,7 @@ func shortLog*(v: PqProposerSlashing): auto =
     signed_header_2: shortLog(v.signed_header_2)
   )
 
-func shortLog*(v: AggregateAndProof): auto =
-  (
-    aggregator_index: v.aggregator_index,
-    aggregate: shortLog(v.aggregate),
-    proof_len: v.proof.len,
-  )
-
-func shortLog*(v: SignedAggregateAndProof): auto =
-  (
-    message: shortLog(v.message),
-    signature: shortLog(v.signature)
-  )
-
 chronicles.formatIt PqSingleAttestation: shortLog(it)
-chronicles.formatIt SignedAggregateAndProof: shortLog(it)
 chronicles.formatIt PqPayloadAttestationMessage: shortLog(it)
 
 template asSigned*(

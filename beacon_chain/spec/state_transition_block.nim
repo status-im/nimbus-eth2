@@ -28,7 +28,7 @@ import
   chronicles,
   ../extras,
   ./[beaconstate, deposit_sig_cache, eth2_merkleization, forks, helpers,
-     pq_stark, validator, signatures],
+     validator, signatures],
   kzg4844/kzg_abi, kzg4844/kzg
 
 from std/algorithm import fill, sorted
@@ -2496,23 +2496,7 @@ proc process_execution_payload_bid*(
   ## the other signatures of a block are not.
   cfg.process_execution_payload_bid_impl(state, signed_bid, cache, flags)
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-process_stark
-proc process_stark*(
-    state: pq.BeaconState, body: pq.SomeBeaconBlockBody, flags: UpdateFlags,
-    cache: var StateCache): Result[void, cstring] =
-  if skipBlsValidation in flags or body isnot pq.BeaconBlockBody:
-    return ok()
-  var statements: seq[XMSSAggregateStatement]
-  for attestation in body.attestations:
-    let attestation_statements = get_attestation_statements(
-        state, attestation, cache).valueOr:
-      return err("process_stark: target epoch has no XMSS leaf")
-    statements.add attestation_statements
-  if not verifyAggregates(statements, body.proof.asSeq):
-    return err("process_stark: invalid attestation proof")
-  ok()
-
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-process_operations
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-process_operations
 proc process_operations(
     cfg: RuntimeConfig, state: var pq.BeaconState,
     body: pq.SomeBeaconBlockBody, base_reward_per_increment: Gwei,
@@ -2520,11 +2504,14 @@ proc process_operations(
     parent_slot: Slot): Result[BlockRewards, cstring] =
   if body.proposer_slashings.lenu64 > MAX_PROPOSER_SLASHINGS:
     return err("too many proposer_slashings")
-  if body.attester_slashings.lenu64 > MAX_ATTESTER_SLASHINGS_ELECTRA:
+  # [Modified in PQ:EIP8558]
+  if body.attester_slashings.lenu64 > MAX_ATTESTER_SLASHINGS_PQ:
     return err("too many attester_slashings")
-  # [Modified in PQ]
   if body.attestations.lenu64 > MAX_ATTESTATIONS_PQ:
     return err("too many attestations")
+  # [New in PQ:EIP8558]
+  if not has_valid_signature_counts(body):
+    return err("too many signatures")
 
   var
     operations_rewards: BlockRewards
@@ -2547,8 +2534,6 @@ proc process_operations(
   for op in body.attestations:
     operations_rewards.attestations += ? process_attestation(
       state, op, flags, base_reward_per_increment, parent_slot, cache)
-  # [New in PQ]
-  ? process_stark(state, body, flags, cache)
 
   ok(operations_rewards)
 
@@ -2647,8 +2632,9 @@ proc verifyPqBlockCrypto*(
     cache: var StateCache): Result[void, cstring] =
   ## The PQ counterpart of collecting and batch-verifying a block's BLS
   ## signature sets: verify the proposer signature, the RANDAO VRF proof, the
-  ## attestation proof and the slashings, against ``state`` advanced to the
-  ## slot of the block. The block may then be applied as `SigVerified`.
+  ## signatures of the attestations and the slashings, against ``state``
+  ## advanced to the slot of the block. The block may then be applied as
+  ## `SigVerified`.
   template blck: untyped = signed_block.message
   if blck.proposer_index >= state.validators.lenu64:
     return err("verifyPqBlockCrypto: invalid proposer index")
@@ -2666,5 +2652,8 @@ proc verifyPqBlockCrypto*(
     discard ? check_proposer_slashing(state, slashing, {})
   for slashing in blck.body.attester_slashings:
     discard ? check_attester_slashing(state, slashing, {})
-  ? process_stark(state, blck.body, {}, cache)
+  if not has_valid_signature_counts(blck.body):
+    return err("verifyPqBlockCrypto: too many signatures")
+  for attestation in blck.body.attestations:
+    ? check_attestation(state, attestation, {}, cache)
   ok()

@@ -185,9 +185,6 @@ type
     committees_at_slot*: uint64
     validator_committee_index*: uint64
     slot*: Slot
-    is_aggregator*: bool
-      ## `is_aggregator(state, slot, committee_index, validator_index)`: PQ
-      ## aggregators are selected without a selection proof
 
   RestPqProposerDuty* = object
     pubkey*: XMSSPubkey
@@ -198,12 +195,6 @@ type
     pubkey*: XMSSPubkey
     validator_index*: ValidatorIndex
     slot*: Slot
-
-  RestPqAggregate* = object
-    ## A single-committee aggregate and the STARK proof of its signatures,
-    ## for an aggregator to sign as `pq.AggregateAndProof`
-    aggregate*: pq.Attestation
-    proof*: AttestationProof
 
   # https://github.com/ethereum/beacon-APIs/blob/v5.0.0-beta.0/apis/beacon/states/ptc.yaml#L37-L47
   RestPtcCommittee* = object
@@ -720,7 +711,6 @@ type
   GetPqPtcDutiesResponse* = DataRootEnclosedObject[seq[RestPqPtcDuty]]
   GetPqProposerDutiesResponse* =
     DataRootEnclosedObject[seq[RestPqProposerDuty]]
-  GetPqAggregateResponse* = DataVersionEnclosedObject[RestPqAggregate]
   GetPqStateValidatorResponse* = DataEnclosedObject[RestPqValidator]
   GetPqStateValidatorsResponse* = DataOptimisticObject[seq[RestPqValidator]]
   GetBlockHeaderResponse* = DataOptimisticAndFinalizedObject[RestBlockHeaderInfo]

@@ -40,15 +40,12 @@ from ../../beacon_chain/consensus_object_pools/execution_payload_pool import
   ExecutionPayloadBidPool, addBid, init
 from ../../beacon_chain/consensus_object_pools/payload_attestation_pool import
   PayloadAttestationPool, addPayloadAttestation, init
-from ../../beacon_chain/consensus_object_pools/pq_attestation_pool import
-  PqAttestationPool, addAggregate, init, isAggregateSeen
 from ../../beacon_chain/consensus_object_pools/sync_committee_msg_pool import
   SyncCommitteeMsgPool, init, addSyncCommitteeMessage, addContribution
 from ../../beacon_chain/consensus_object_pools/validator_change_pool import
   ValidatorChangePool, init, addMessage, getPqBeaconBlockValidatorChanges
 from ../../beacon_chain/fork_choice/fork_choice import on_execution_payload
 from ../../beacon_chain/spec/signatures_batch import BatchVerifier, init
-from ../../beacon_chain/telemetry/pq_events import beginPqAggregateAttempt
 from ../testbcutil import addHeadBlock
 
 type
@@ -220,8 +217,7 @@ template gossipTest(
             path/blck.payload & ".ssz_snappy", SSZ,
             gloas.SignedExecutionPayloadEnvelope))
     when MsgType is SingleAttestation | electra.SignedAggregateAndProof |
-        gloas.SignedAggregateAndProof | PqSingleAttestation |
-        pq.SignedAggregateAndProof:
+        gloas.SignedAggregateAndProof | PqSingleAttestation:
       let attPool {.inject.} = newClone(AttestationPool.init(dag, quarantine))
     setup
     meta.finalizedEpoch.isErrOr:
@@ -438,21 +434,9 @@ proc runGossipBeaconAggregateAndProof(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
   when consensusFork == ConsensusFork.Pq:
-    gossipTest(
-        suiteName, path, consensusFork, pq.SignedAggregateAndProof,
-        (let pqPool = newClone(PqAttestationPool.init(dag))), (
-          # As the node does it: an aggregate whose attesters are all in one
-          # already seen is ignored before anything else is looked at
-          var attempt = beginPqAggregateAttempt(false)
-          if pqPool[].isAggregateSeen(message.message.aggregate):
-            typeof(attPool.validatePqAggregate(
-              envQuarantine, message, wallTime, attempt)).err(
-                (ValidationResult.Ignore, cstring"already seen"))
-          else:
-            attPool.validatePqAggregate(
-              envQuarantine, message, wallTime, attempt))):
-      pqPool[].addAggregate(
-        message.message.aggregate, message.message.proof.asSeq)
+    # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/p2p-interface.md
+    # PQ has no `beacon_aggregate_and_proof` topic
+    discard
   else:
     when consensusFork >= ConsensusFork.Gloas:
       type SignedAggregateAndProof = gloas.SignedAggregateAndProof

@@ -176,16 +176,18 @@ const allPqSubnetBits = block:
 
 func stabilitySubnets*(
     tracker: ActionTracker, slot: Slot, isPq = false): AttnetBits =
-  ## In PQ, only the first `ATTESTATION_SUBNET_COUNT_PQ` subnets exist.
-  if tracker.subscribeAllAttnets:
-    if isPq: allPqSubnetBits else: allSubnetBits
+  ## In PQ, every node is on the one attestation subnet.
+  if isPq:
+    allPqSubnetBits
+  elif tracker.subscribeAllAttnets:
+    allSubnetBits
   else:
     var res: AttnetBits
     for subnetId in compute_subscribed_subnets(
         tracker.nodeId, slot.epoch,
         tracker.nodeOffset,
         tracker.epochsPerSubnetSubscription,
-        tracker.subnetsPerNode, isPq):
+        tracker.subnetsPerNode):
       res[subnetId.int] = true
     res
 

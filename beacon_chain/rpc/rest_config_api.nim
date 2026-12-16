@@ -260,12 +260,6 @@ proc installConfigApiHandlers*(router: var RestRouter, node: BeaconNode) =
             Base10.toString(cfg.timeParams.PAYLOAD_DUE_BPS),
           PAYLOAD_ATTESTATION_DUE_BPS:
             Base10.toString(cfg.timeParams.PAYLOAD_ATTESTATION_DUE_BPS),
-          AGGREGATION_CUTOFF_BPS:
-            Base10.toString(cfg.timeParams.AGGREGATION_CUTOFF_BPS),
-          AGGREGATE_DUE_BPS_PQ:
-            Base10.toString(cfg.timeParams.AGGREGATE_DUE_BPS_PQ),
-          AGGREGATOR_DELAY_BPS:
-            Base10.toString(cfg.timeParams.AGGREGATOR_DELAY_BPS),
 
           INACTIVITY_SCORE_BIAS:
             Base10.toString(cfg.INACTIVITY_SCORE_BIAS),
@@ -318,6 +312,8 @@ proc installConfigApiHandlers*(router: var RestRouter, node: BeaconNode) =
             Base10.toString(ATTESTATION_SUBNET_COUNT),
           ATTESTATION_SUBNET_COUNT_PQ:
             Base10.toString(ATTESTATION_SUBNET_COUNT_PQ),
+          SUBNETS_PER_NODE_PQ:
+            Base10.toString(SUBNETS_PER_NODE_PQ),
           ATTESTATION_SUBNET_EXTRA_BITS:
             Base10.toString(ATTESTATION_SUBNET_EXTRA_BITS),
           ATTESTATION_SUBNET_PREFIX_BITS:
