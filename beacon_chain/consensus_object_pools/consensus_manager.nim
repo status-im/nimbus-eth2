@@ -687,12 +687,15 @@ proc updateExecutionHead*(
     warn "updateHeadWithExecution: attempting to recover from invalid payload",
       attempts, head, nextHead
 
-    let sameHead = nextHead.blck == head.blck and nextHead.full == head.full
+    let
+      sameHead = nextHead.blck == head.blck and nextHead.full == head.full
+      headChanged = nextHead.blck != self.dag.head
     head = nextHead
 
     # Store the new head in the chain DAG - this may cause epochs to be
     # justified and finalized
     self[].updateHead(head.blck)
+    self.dag.updateHeadExecutionPayload(head.full, headChanged)
 
     if sameHead and not lightClientFailed:
       warn "No other head to try after invalid payload", attempts, head

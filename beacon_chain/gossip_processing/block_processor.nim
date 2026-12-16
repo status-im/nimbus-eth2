@@ -1240,11 +1240,19 @@ proc addPayload*(
       payload.transactions.anyIt(it.len == 0):
     debug "Envelope payload does not match bid",
       blockRoot = shortLog(signedBlock.root)
+    self.envelopeQuarantine[].addMissing(signedBlock.root)
+    if sidecarsOpt.isSome():
+      self.gloasColumnQuarantine[].put(
+        signedBlock.root, sidecarsOpt.get(), verified = false)
     return err(PayloadVerifierError.Invalid)
 
   if signedEnvelope.message.compute_execution_block_hash() != bid.block_hash:
     debug "Envelope payload block hash does not match bid",
       blockRoot = shortLog(signedBlock.root)
+    self.envelopeQuarantine[].addMissing(signedBlock.root)
+    if sidecarsOpt.isSome():
+      self.gloasColumnQuarantine[].put(
+        signedBlock.root, sidecarsOpt.get(), verified = false)
     return err(PayloadVerifierError.Invalid)
 
   self.pendingStores += 1
