@@ -239,14 +239,12 @@ type
   ForkyAggregateAndProof* =
     phase0.AggregateAndProof |
     electra.AggregateAndProof |
-    gloas.AggregateAndProof |
-    pq.AggregateAndProof
+    gloas.AggregateAndProof
 
   ForkySignedAggregateAndProof* =
     phase0.SignedAggregateAndProof |
     electra.SignedAggregateAndProof |
-    gloas.SignedAggregateAndProof |
-    pq.SignedAggregateAndProof
+    gloas.SignedAggregateAndProof
 
   ForkyAttestation* =
     phase0.Attestation |
@@ -619,8 +617,6 @@ template kind*(
       pq.SigVerifiedSignedBeaconBlock |
       pq.TrustedSignedBeaconBlock |
       pq.SignedExecutionPayloadBid |
-      pq.AggregateAndProof |
-      pq.SignedAggregateAndProof |
       pq.PqSignedExecutionPayloadEnvelope |
       pq.PqTrustedSignedExecutionPayloadEnvelope |
       pq.PqExecutionPayloadEnvelope |

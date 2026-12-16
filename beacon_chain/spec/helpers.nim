@@ -413,14 +413,14 @@ func verify_execution_requests_limits*(
       return err("too many builder PQ registration requests")
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-verify_block_body_operation_limits
 func verify_block_body_operation_limits*(
     body: pq.SomeBeaconBlockBody): Result[void, cstring] =
+  ## The limits of the progressive lists of ``body``, which its SSZ type does
+  ## not bound; `has_valid_signature_counts` bounds its signatures.
   if body.proposer_slashings.lenu64 > MAX_PROPOSER_SLASHINGS:
     return err("too many proposer slashings")
-  if body.attester_slashings.lenu64 > MAX_ATTESTER_SLASHINGS_ELECTRA:
+  if body.attester_slashings.lenu64 > MAX_ATTESTER_SLASHINGS_PQ:
     return err("too many attester slashings")
-  # [Modified in PQ]
   if body.attestations.lenu64 > MAX_ATTESTATIONS_PQ:
     return err("too many attestations")
   # [Modified in PQ] Voluntary exits, BLS to execution changes and payload
@@ -719,11 +719,8 @@ func attestation_deadline*(
 func aggregate_deadline*(
     s: Slot, timeParams: TimeParams,
     consensusFork: ConsensusFork): BeaconTime =
-  if consensusFork == ConsensusFork.Pq:
-    # The aggregators of a committee take turns: this is when the first one
-    # broadcasts
-    aggregate_deadline_pq(s, timeParams, 0)
-  elif consensusFork >= ConsensusFork.Gloas:
+  # PQ has no aggregates
+  if consensusFork >= ConsensusFork.Gloas:
     aggregate_deadline_gloas(s, timeParams)
   else:
     aggregate_deadline_legacy(s, timeParams)

@@ -5,13 +5,11 @@ Tooling for the PQ (post-quantum) devnet prototype, consensus-specs
 that expire by epoch, committee counts that rotate; and as on pq-devnet-1,
 staggered aggregators and VRF leaves that commit to secrets).
 
-- `Dockerfile`: an image with the beacon node, which signs with leanXMSS and
-  proves and verifies PQ signature aggregates with leanVM in its own process.
-  `beacon_chain/pq/leanxmss_ffi` pins leanVM to the `bindings-v0.24.0` tag
-  (`PROTOCOL_VERSION` 9: 160-bit leanXMSS, 40-byte public keys and messages,
-  2264-byte signatures, leanVRF over SHAKE256): all clients of a devnet have
-  to be on compatible leanVM versions, as proofs of an incompatible one do
-  not verify, and the keys and proofs of 0.19 to 0.23 are not those of 0.24.
+- `Dockerfile`: an image with the beacon node, which signs and verifies with
+  leanXMSS in its own process. `beacon_chain/pq/leanxmss_ffi` pins leanVM to
+  the `bindings-v0.24.0` tag (`PROTOCOL_VERSION` 9: 160-bit leanXMSS, 40-byte
+  public keys and messages, 2264-byte signatures, leanVRF over SHAKE256): the
+  keys and signatures of 0.19 to 0.23 are not those of 0.24.
   Building needs Rust 1.99 or
   later. The beacon node is the host build.
 - `build-image.sh`: builds `nimbus-eth2/pq-devnet-1`. Run `make nimbus_beacon_node`
@@ -21,10 +19,7 @@ staggered aggregators and VRF leaves that commit to secrets).
   `NIMFLAGS="-d:disableMarchNative"` for an image to run elsewhere. Such a
   build still needs AVX2 on x86-64 for the leanXMSS code, which is several
   times slower without it; the node says so at startup on a CPU that lacks
-  it, and `-d:leanXmssRustFlags=...` sets other Rust compiler flags. The
-  prover picks the fastest of its variants that the CPU supports when the
-  node starts; `--pq-prover-threads` sets its number of threads, one per
-  physical core by default.
+  it, and `-d:leanXmssRustFlags=...` sets other Rust compiler flags.
 - `network.yaml`, `launch.sh`: a single-client devnet (geth, 2 x 32
   validators inside the beacon nodes, mainnet preset, Gloas, Heze and PQ
   at genesis) on the pinned ethereum-package. PQ follows Heze: a network
@@ -69,20 +64,15 @@ about 70 ms.
 
 The node signs its attestations as soon as the block of the slot is imported
 and broadcasts them half a second after it, when nearly all peers have the
-block. For a slot it proposes in, it asks the execution client for the payload
-and merges the proofs of the attestations of the block a second and a half
-before the slot starts, and broadcasts the block in the first tenth of a
-second of the slot.
+block. For a slot it proposes in, it asks the execution client for the payload a
+second and a half before the slot starts, and broadcasts the block in the
+first tenth of a second of the slot.
 
-The aggregators of a committee take turns in the order of its aggregation
-committee: the one at position `p` proves the attestations it has 40% + 5% x
-`p` into the slot and broadcasts its aggregate at 60% + 5% x `p`, unless an
-aggregate it received by then has all of its attesters. The aggregators that
-a node has in one committee share a proof, which is made again for a later
-one when attestations have come in since. An aggregate that a validator
-client signs is held by the node until the turn of its aggregator. An
-aggregate whose attesters are all in one already seen is ignored before its
-proof is verified.
+Attestations are not aggregated (EIP-8558): every node is on the one
+attestation subnet and keeps the single attestations it receives. A proposer
+makes the attestations of its block from them, one per attestation data with
+a signature for each attester, those that earn a new flag first, within the
+signatures that a block holds.
 
 Proposer and attester slashings are validated on their gossip topics and on
 the pool endpoints of the REST API, and go into the next block the node
@@ -124,14 +114,13 @@ keys as on pq-devnet-0 and pq-devnet-1.
 
 ## Measurement events
 
-`--telemetry-events=pq,cl` makes the beacon node export the measurement
+`--telemetry-events=cl` makes the beacon node export the measurement
 events of the [event contract](https://github.com/ethDreamer/pq-measurement-spec)
-`eth.telemetry/0.6` as OTLP log records: the `pq` family (aggregates received,
-validated and published, the calls of the prover, the duties of aggregators
-and proposers) and the `cl` family (blocks and payload envelopes published,
-received, validated and imported). `pq` or `cl` alone selects one family; the
-`bandwidth` family is not there and is refused, as is any other name. Without
-the option nothing is recorded or exported.
+`eth.telemetry/0.6` as OTLP log records: the `cl` family (blocks and payload
+envelopes published, received, validated and imported). The `pq` family, of
+aggregates and their proofs, went with the aggregation of attestations; it
+and the `bandwidth` family are refused, as is any other name. Without the
+option nothing is recorded or exported.
 
 The export follows the standard variables of the environment:
 
@@ -166,31 +155,11 @@ exporter whatever it carried), with
 rejected in partial acknowledgements. A request that a receiver answered,
 fully or in part, is not sent again.
 
-Aggregates are named as the contract has it for gossip: the topic, the
-transport `gossipsub` and the message identifier of the gossip library, under
-the rule that the `aggregate_transports` of `pq.context` declares. The node
-has no other transport for aggregates.
-
-`pq.aggregate_traffic` counts the aggregate copies that gossip delivers, in
-ten buckets of 100 ms, one record for each second and aggregate topic that
-the node has joined. Received copies are counted where the gossip library
-hands its observers a decoded RPC message, duplicates included, with the
-length of the snappy-compressed payload. Sent copies are `not_exposed`: the
-gossip library has no hook where the queue of a peer takes a message. The
-windows follow the monotonic clock from the start of the observer and are
-labelled in UTC with the wall clock at that start plus the monotonic time
-since. A window is recorded once it has closed; the one open at shutdown is
-not. After the event loop was held up for more than 60 seconds, the windows
-beyond those are counted in
-`pq_measurement_observation_losses_total{event="pq.aggregate_traffic",reason="capacity"}`.
-
 What is not recorded: the `origin_dispatch` of a publication, which is
 `not_exposed` (the gossip library has no hook where the queue of a peer takes
-a message), `pq.aggregate_receive_incomplete` (gossip
-hands over whole messages), `pq.validation_batch` (aggregates are validated
-one at a time), receipts of blocks and envelopes that come over
-request/response or the REST API, and anything in the validator client, which
-does not take the option.
+a message), receipts of blocks and envelopes that come over request/response
+or the REST API, and anything in the validator client, which does not take
+the option.
 
 The pinned ethereum-package does not load in the Kurtosis 2.1.0 packaged at
 apt.fury.io/kurtosis-tech: it calls `plan.get_cluster_type()` and `GpuConfig`,

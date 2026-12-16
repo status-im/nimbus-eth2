@@ -14,7 +14,7 @@ import
   ../consensus_object_pools/spec_cache,
   ../gossip_processing/eth2_processor,
   ../networking/eth2_network,
-  ../telemetry/[pq_events, cl_events],
+  ../telemetry/cl_events,
   ./activity_metrics
 
 from std/sequtils import filterIt, mapIt
@@ -128,14 +128,11 @@ proc publishRouteBlock(
   let
     sendTime = router[].getCurrentBeaconTime()
     delay = sendTime - blck.message.slot.block_deadline(router[].dag.timeParams)
-    info = if clTel() or pqTel(): GossipPublishInfo() else: nil
+    info = if clTel(): GossipPublishInfo() else: nil
     res = await router[].network.broadcastBeaconBlock(blck, info)
 
   if not info.isNil:
     let tel = telemetry()
-    notePqBlockPublished(
-      blck.root, tel.at(info.invoked), tel.at(info.returned).isSet,
-      info.peers)
     recordClPublication(
       ClObjectKind.BeaconBlock,
       clBlockObject(blck.message.slot, blck.root, blck.message.proposer_index),
@@ -932,64 +929,6 @@ proc routePqAttestation*(
 
   return await router.routePqAttestation(
     attestation, subnet_id, checkSignature = true, checkValidator = true)
-
-proc routePqSignedAggregateAndProof*(
-    router: ref MessageRouter, proof: pq.SignedAggregateAndProof,
-    publication: PqAggregatePublication = nil):
-    Future[SendResult] {.async: (raises: [CancelledError]).} =
-  ## Validate and broadcast a PQ aggregate; ``publication`` is told of the
-  ## broadcast, for the measurement events
-  template aggregate: untyped = proof.message.aggregate
-  block:
-    let res = router[].processor.processPqSignedAggregateAndProof(
-      MsgSource.api, proof,
-      PqAggregateOrigin(operation:
-        if publication.isNil: "" else: publication.operation))
-    if not res.isGoodForSending:
-      warn "Aggregated attestation failed validation",
-        attestation = shortLog(aggregate),
-        aggregator_index = proof.message.aggregator_index,
-        error = res.error()
-      return err(res.error()[1])
-
-  let
-    sendTime = router[].processor.getCurrentBeaconTime()
-    slot = aggregate.data.slot
-    delay = sendTime - slot.aggregate_deadline(
-      router[].dag.timeParams, ConsensusFork.Pq)
-    info = if pqTel(): GossipPublishInfo() else: nil
-    res = await router[].network.broadcastAggregateAndProof(proof, info)
-
-  if not info.isNil:
-    let
-      tel = telemetry()
-      invoked = tel.at(info.invoked)
-      returned = tel.at(info.returned)
-      id = recordPqAggregatePublication(
-        proof, info.topic, info.gossipId, tel.at(info.handoff), invoked,
-        returned, info.peers, info.sszBytes, info.compressedBytes,
-        (if publication.isNil: 0 else: publication.committeeMembers),
-        (if publication.isNil: "" else: publication.operation),
-        (if publication.isNil: PqDutyRef() else: publication.duty))
-    if not publication.isNil:
-      publication.publication = id
-      publication.invoked = invoked
-      publication.accepted = id.len > 0 and returned.isSet
-      publication.recipients = info.peers
-
-  if res.isOk():
-    beacon_aggregates_sent.inc()
-    info "Aggregated attestation sent",
-      attestation = shortLog(aggregate),
-      aggregator_index = proof.message.aggregator_index,
-      proof_len = proof.message.proof.len, delay
-  else: # "no broadcast" is not a fatal error
-    notice "Aggregated attestation not sent",
-      attestation = shortLog(aggregate),
-      aggregator_index = proof.message.aggregator_index,
-      error = res.error()
-
-  ok()
 
 proc routePqPayloadAttestationMessage*(
     router: ref MessageRouter, message: PqPayloadAttestationMessage

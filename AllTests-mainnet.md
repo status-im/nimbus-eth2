@@ -900,7 +900,7 @@ AllTests-mainnet
 ```
 ## PQ REST encoding and decoding
 ```diff
-+ Aggregate and proof                                                                        OK
++ Attestation                                                                                OK
 + Block header with an XMSS signature                                                        OK
 + Envelope with and without blob data                                                        OK
 + PQ duties                                                                                  OK
@@ -917,11 +917,6 @@ AllTests-mainnet
 ```diff
   Genesis state from ethpandaops/eth-beacon-genesis                                          Skip
 ```
-## PQ STARK backends
-```diff
-+ Prove, verify and merge: leanvm                                                            OK
-+ Prove, verify and merge: reference                                                         OK
-```
 ## PQ VRF tree
 ```diff
 + VRF proofs reveal the secret their leaf commits to                                         OK
@@ -932,8 +927,11 @@ AllTests-mainnet
 ```
 ## PQ attestation leaves
 ```diff
-+ Indexed attestation with a target epoch without a leaf is invalid                          OK
 + Target epochs from 2^64 - 2^15 have no leaf                                                OK
+```
+## PQ attestation signatures
+```diff
++ Indexed attestation has one signature for each index                                       OK
 ```
 ## PQ attestation timing
 ```diff
@@ -1000,7 +998,7 @@ AllTests-mainnet
 ```
 ## PQ state transition
 ```diff
-  Genesis aggregation window and slot processing                                             Skip
+  Genesis slot processing                                                                    Skip
 ```
 ## PQ tree cache
 ```diff
@@ -1394,13 +1392,6 @@ AllTests-mainnet
 + iterator test                                                                              OK
 + split() test                                                                               OK
 ```
-## Telemetry aggregate traffic
-```diff
-+ A topic that is left gets its last window                                                  OK
-+ After a long hold-up the windows beyond the limit are lost                                 OK
-+ Buckets before the topic was joined are not observed                                       OK
-+ Ten buckets of 100 ms, duplicates counted, closed after a second                           OK
-```
 ## Telemetry configuration
 ```diff
 + Defaults                                                                                   OK
@@ -1423,7 +1414,7 @@ AllTests-mainnet
 + Failures have an error type                                                                OK
 + OTLP encoding                                                                              OK
 + Values as JSON                                                                             OK
-+ Wire version and the reference to an aggregate                                             OK
++ Wire version                                                                               OK
 ```
 ## Type helpers
 ```diff

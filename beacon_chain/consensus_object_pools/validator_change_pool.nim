@@ -310,18 +310,31 @@ proc getBeaconBlockValidatorChanges*(
 
   res
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#constructing-the-beaconblockbody
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#attester-slashings
 proc getPqBeaconBlockValidatorChanges*(
     pool: var ValidatorChangePool, cfg: RuntimeConfig,
     state: pq.BeaconState): PqBeaconBlockValidatorChanges =
   ## The slashings for a block on `state`. Voluntary exits and credential
   ## changes are requests of the execution layer in PQ and are not in a block.
+  ## The attester slashings come first, with at most
+  ## `MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK` signatures in all: those
+  ## that do not fit are left for a later block.
   var
     res: PqBeaconBlockValidatorChanges
     indices: HashSet[uint64]
   getValidatorChangeMessagesForBlock(
     pool.pq_attester_slashings, cfg, state, indices,
-    res.attester_slashings, MAX_ATTESTER_SLASHINGS_ELECTRA)
+    res.attester_slashings, MAX_ATTESTER_SLASHINGS_PQ)
+  var
+    attester_slashings: seq[pq.AttesterSlashing]
+    signature_count = 0'u64
+  for attester_slashing in res.attester_slashings:
+    let count = attester_slashing.attestation_1.attesting_indices.lenu64 +
+      attester_slashing.attestation_2.attesting_indices.lenu64
+    if signature_count + count <= MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK:
+      signature_count += count
+      attester_slashings.add attester_slashing
+  res.attester_slashings = attester_slashings
   getValidatorChangeMessagesForBlock(
     pool.pq_proposer_slashings, cfg, state, indices,
     res.proposer_slashings, MAX_PROPOSER_SLASHINGS)

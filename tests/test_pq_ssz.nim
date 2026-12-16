@@ -35,18 +35,13 @@ suite "PQ SSZ":
 import ../beacon_chain/spec/[beaconstate, forks, state_transition]
 
 suite "PQ state transition":
-  test "Genesis aggregation window and slot processing":
+  test "Genesis slot processing":
     let path = getEnv("PQ_GENESIS_SSZ")
     if path.len == 0:
       skip()
     else:
       let state = newClone(SSZ.decode(readFile(path), pq.BeaconState))
-      var
-        cache: StateCache
-        recomputed = newClone(state[])
-      initialize_aggregation_committee_window(recomputed[], cache)
-      check hash_tree_root(recomputed[].aggregation_committee_window) ==
-        hash_tree_root(state[].aggregation_committee_window)
+      var cache: StateCache
 
       let forked = ForkedHashedBeaconState.new(state[])
       var
@@ -65,10 +60,6 @@ suite "PQ state transition":
         process_slots(
           cfg, forked[], Slot(3 * SLOTS_PER_EPOCH + 1), cache, info,
           {}).isOk()
-      withState(forked[]):
-        when consensusFork == ConsensusFork.Pq:
-          for i in 0'u64 ..< 3 * SLOTS_PER_EPOCH:
-            check forkyState.data.aggregation_committee_window.item(i.int).len > 0
 
 suite "PQ attestation leaves":
   # The specification adds the target epoch to `XMSS_RESERVED_LEAVES` as a
@@ -83,23 +74,23 @@ suite "PQ attestation leaves":
       compute_xmss_attestation_leaf_index(lastEpoch + 1).isNone()
       compute_xmss_attestation_leaf_index(FAR_FUTURE_EPOCH).isNone()
 
-  test "Indexed attestation with a target epoch without a leaf is invalid":
+suite "PQ attestation signatures":
+  test "Indexed attestation has one signature for each index":
     let state = (ref pq.BeaconState)()
     check state[].validators.add(PqValidator())
-    var attestation = pq.IndexedAttestation(
-      attesting_indices: @[0'u64])
+    var attestation = pq.IndexedAttestation(attesting_indices: @[0'u64])
 
-    # The last epoch with a leaf reaches the proof, which is empty
-    attestation.data.target.epoch = lastEpoch
-    let res = is_valid_indexed_attestation(state[], attestation, {})
-    check:
-      res.isErr()
-      $res.error == "indexed attestation: proof verification failure"
-
-    # The next one is refused before, as the specification refuses it
-    attestation.data.target.epoch = lastEpoch + 1
+    # [New in PQ:EIP8558] Counted whether or not signatures are verified
     for flags in [{}, {skipBlsValidation}]:
       let res = is_valid_indexed_attestation(state[], attestation, flags)
       check:
         res.isErr()
-        $res.error == "indexed attestation: target epoch has no XMSS leaf"
+        $res.error == "indexed attestation: not one signature for each index"
+
+    attestation.signature = @[default(XMSSSignature)]
+    let res = is_valid_indexed_attestation(state[], attestation, {})
+    check:
+      res.isErr()
+      $res.error == "attestation: signature verification failure"
+      is_valid_indexed_attestation(
+        state[], attestation, {skipBlsValidation}).isOk()

@@ -417,8 +417,7 @@ proc produceAndPublishAggregatesV2(
       for item in aggregateItems:
         withAttestation(attestation):
           when consensusFork == ConsensusFork.Pq:
-            # PQ aggregates come with a STARK proof instead, see
-            # `produceAndPublishPqAggregate`
+            # PQ attestations are not aggregated
             discard
           elif consensusFork >= ConsensusFork.Gloas:
             let proof =
@@ -604,133 +603,24 @@ proc produceAndPublishPqAttestations(
          count = len(signed)
   data
 
-proc produceAndPublishPqAggregate(
-    service: AttestationServiceRef,
-    adata: AttestationData,
-    committee_index: CommitteeIndex,
-    duties: seq[DutyAndProof]
-) {.async: (raises: [CancelledError]).} =
-  ## The aggregate of ``committee_index``, if a validator of ``duties``, all
-  ## of that committee, was selected to aggregate. The beacon node, told so
-  ## with the committee subscription, aggregates the attestations it has with
-  ## ``adata`` and proves their signatures; the aggregator signs the result.
-  ## A committee's aggregators would all sign the same aggregate, so the
-  ## first one does.
-  let
-    vc = service.client
-    slot = adata.slot
-    fork = vc.forkAtEpoch(slot.epoch)
-    attestationRoot = adata.hash_tree_root()
-
-  var aggregator = Opt.none(AttachedValidator)
-  for duty in duties:
-    if duty.isAggregator and duty.data.slot == slot:
-      aggregator = vc.getValidatorForDuties(duty.data.pubkey, slot)
-      if aggregator.isSome():
-        break
-  let validator = aggregator.valueOr:
-    return
-
-  logScope:
-    slot = slot
-    committee_index = committee_index
-    validator = validatorLog(validator)
-
-  let aggregate =
-    try:
-      (await vc.getPqAggregate(
-          slot, attestationRoot, committee_index,
-          vc.getMode()[FnKind.getAggregatedAttestation])).valueOr:
-        warn "No aggregate of the attestations of the committee was " &
-             "made by the beacon node",
-             attestation_root = shortLog(attestationRoot)
-        return
-    except ValidatorApiError as exc:
-      warn "Unable to get aggregated attestation data",
-           attestation_root = shortLog(attestationRoot),
-           reason = exc.getFailureReason()
-      return
-
-  if aggregate.aggregate.data != adata or
-      not aggregate.aggregate.committee_bits.isOnly(committee_index):
-    warn "Beacon node returned mismatched aggregate",
-         aggregate = shortLog(aggregate.aggregate.data)
-    return
-
-  var signedProof = pq.SignedAggregateAndProof(
-    message: pq.AggregateAndProof(
-      aggregator_index: distinctBase(
-        validator.index.expect("duty validator should have index")),
-      aggregate: aggregate.aggregate,
-      proof: aggregate.proof))
-  signedProof.signature = (await validator.getPqAggregateAndProofSignature(
-      fork, vc.beaconGenesis.genesis_validators_root,
-      signedProof.message)).valueOr:
-    warn "Unable to sign aggregate and proof", reason = error
-    return
-
-  validator.doppelgangerActivity(slot.epoch)
-
-  let
-    delay = vc.getDelay(
-      slot.aggregate_deadline(vc.timeParams, ConsensusFork.Pq))
-    accepted =
-      try:
-        await vc.publishAggregateAndProofsV2(
-          @[signedProof], ConsensusFork.Pq,
-          vc.getMode()[FnKind.publishAggregateAndProofs])
-      except ValidatorApiError as exc:
-        warn "Unable to publish aggregated attestation",
-             reason = exc.getFailureReason()
-        return
-
-  if accepted:
-    beacon_aggregates_sent.inc()
-    notice "Aggregated attestation published",
-           attestation = shortLog(adata),
-           attesters = countOnes(aggregate.aggregate.aggregation_bits),
-           proof_size = len(aggregate.proof), delay = delay
-  else:
-    warn "Aggregated attestation was not accepted by beacon node"
-
-proc publishPqAttestationsAndAggregates(
+proc publishPqAttestations(
     service: AttestationServiceRef,
     slot: Slot,
     duties: seq[DutyAndProof]
 ) {.async: (raises: [CancelledError]).} =
-  ## `publishAttestationsAndAggregatesV2` for the PQ fork.
+  ## `publishAttestationsAndAggregatesV2` for the PQ fork, where no validator
+  ## aggregates.
   let vc = service.client
 
   debug "Producing attestations", slot = slot, duties_count = len(duties),
         delay = vc.getDelay(slot.attestation_deadline(
           vc.timeParams, ConsensusFork.Pq))
 
-  let ad =
-    try:
-      await service.produceAndPublishPqAttestations(slot, duties)
-    except ValidatorApiError as exc:
-      warn "Unable to proceed attestations", slot = slot,
-           duties_count = len(duties), reason = exc.getFailureReason()
-      return
-
-  if ad.slot != slot or not duties.anyIt(it.isAggregator):
-    return
-
-  let aggregateTime = vc.beaconClock.fromNow(
-    slot.aggregate_deadline(vc.timeParams, ConsensusFork.Pq))
-  if aggregateTime.inFuture:
-    await sleepAsync(aggregateTime.offset)
-
-  var tasks: seq[Future[void].Raising([CancelledError])]
-  for committee_index, cduties in getAttesterDutiesByCommittee(duties):
-    tasks.add(service.produceAndPublishPqAggregate(
-      ad, committee_index, cduties))
   try:
-    await allFutures(tasks)
-  except CancelledError as exc:
-    await noCancel allFutures(
-      tasks.filterIt(not(it.finished())).mapIt(it.cancelAndWait()))
-    raise exc
+    discard await service.produceAndPublishPqAttestations(slot, duties)
+  except ValidatorApiError as exc:
+    warn "Unable to proceed attestations", slot = slot,
+         duties_count = len(duties), reason = exc.getFailureReason()
 
 proc publishAttestationsAndAggregatesV2(
     service: AttestationServiceRef,
@@ -746,7 +636,7 @@ proc publishAttestationsAndAggregatesV2(
     return
 
   if consensusFork == ConsensusFork.Pq:
-    await service.publishPqAttestationsAndAggregates(slot, duties)
+    await service.publishPqAttestations(slot, duties)
     return
 
   block:

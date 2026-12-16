@@ -378,7 +378,6 @@ func upgrade_to_pq*(
     payload_expected_withdrawals: pre.payload_expected_withdrawals,
     ptc_window: pre.ptc_window)
 
-  initialize_aggregation_committee_window(post[], cache)
   post[]
 
 {.push warning[ProveField]:off.}  # https://github.com/nim-lang/Nim/issues/22060
@@ -737,7 +736,7 @@ proc makeBeaconBlock*(
     parent_execution_requests
   )
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#constructing-the-beaconblockbody
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#constructing-the-beaconblockbody
 proc makeBeaconBlockWithRewards*(
     cfg: RuntimeConfig,
     state: var pq.HashedBeaconState,
@@ -746,7 +745,6 @@ proc makeBeaconBlockWithRewards*(
     randao_reveal: VRFProof,
     graffiti: GraffitiBytes,
     attestations: seq[pq.Attestation],
-    proof: AttestationProof,
     validator_changes: PqBeaconBlockValidatorChanges,
     signed_execution_payload_bid: pq.SignedExecutionPayloadBid,
     parent_execution_requests: pq.ExecutionRequests,
@@ -765,8 +763,7 @@ proc makeBeaconBlockWithRewards*(
       attester_slashings: validator_changes.attester_slashings,
       attestations: attestations,
       signed_execution_payload_bid: signed_execution_payload_bid,
-      parent_execution_requests: parent_execution_requests,
-      proof: proof))
+      parent_execution_requests: parent_execution_requests))
 
   let rewards = ? process_block(
     cfg, state.data, blck.asSigVerified(), verificationFlags, cache)
