@@ -39,7 +39,6 @@ from ../../beacon_chain/spec/beaconstate import
   is_valid_indexed_payload_attestation
 from ../../beacon_chain/spec/signatures import
   verify_payload_attestation_message_signature
-from ../../beacon_chain/spec/validator import setXMaxCommitteeCountPerSlot
 
 block:
   template sourceDir: string = currentSourcePath.rsplit(io2.DirSep, 1)[0]
@@ -120,7 +119,6 @@ proc testRuntimeConfig(path: string, fork: ConsensusFork): RuntimeConfig =
         readRuntimeConfig(path/"config.yaml")[0]
       except IOError, PresetFileError, PresetIncompatibleError:
         raiseAssert "Unreadable config: " & path
-    setXMaxCommitteeCountPerSlot(cfg)
     cfg
   else:
     fork.genesisTestRuntimeConfig
