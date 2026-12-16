@@ -19,6 +19,7 @@ import
   # Internal
   ./[eth2_merkleization, forks, ssz_codec]
 
+from std/algorithm import sort
 from std/sequtils import allIt
 from std/strutils import toLowerAscii, contains, endsWith
 from std/uri import parseUri, UriParseError
@@ -124,6 +125,61 @@ func get_active_validator_indices_len*(state: ForkyBeaconState, epoch: Epoch):
   for vidx in state.validators.vindices:
     if is_active_validator(state.validators.item(vidx), epoch):
       inc result
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-get_attesting_set
+func has_attesting_set*(state: pq.BeaconState, epoch: Epoch): bool =
+  ## Whether ``state`` holds the attesting set of ``epoch``: those of the
+  ## previous, current and next epochs.
+  state.attesting_sets.item(epoch mod ATTESTING_SET_EPOCHS).epoch == epoch
+
+template get_attesting_set*(state: pq.BeaconState, epoch: Epoch): AttestingSet =
+  ## Return the attesting set of ``epoch``, which `has_attesting_set` must
+  ## hold for.
+  state.attesting_sets.item(epoch mod ATTESTING_SET_EPOCHS)
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-get_active_validator_indices
+func get_attesting_set_indices*(state: pq.BeaconState, epoch: Epoch):
+    seq[ValidatorIndex] =
+  ## [Modified in PQ:EIP8558] Return the attesting set (core and orbit) of
+  ## ``epoch``, in the order of the indices. It is empty for an epoch whose
+  ## attesting set ``state`` does not hold, where the spec fails.
+  if not state.has_attesting_set(epoch):
+    return
+  template attesting_set: untyped = state.get_attesting_set(epoch)
+  var res = newSeqOfCap[ValidatorIndex](
+    attesting_set.core.len + attesting_set.orbit.len)
+  for index in attesting_set.core:
+    res.add ValidatorIndex(index)
+  for index in attesting_set.orbit:
+    res.add ValidatorIndex(index)
+  res.sort()
+  res
+
+func get_active_validator_indices*(state: pq.BeaconState, epoch: Epoch):
+    seq[ValidatorIndex] =
+  get_attesting_set_indices(state, epoch)
+
+iterator get_active_validator_indices*(state: pq.BeaconState, epoch: Epoch):
+    ValidatorIndex =
+  for vidx in get_attesting_set_indices(state, epoch):
+    yield vidx
+
+func get_active_validator_indices_len*(state: pq.BeaconState, epoch: Epoch):
+    uint64 =
+  if state.has_attesting_set(epoch):
+    template attesting_set: untyped = state.get_attesting_set(epoch)
+    attesting_set.core.lenu64 + attesting_set.orbit.lenu64
+  else:
+    0
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-get_attesting_candidates
+iterator get_attesting_candidates*(state: pq.BeaconState, epoch: Epoch):
+    ValidatorIndex =
+  ## The validators that can be in the attesting set at ``epoch``.
+  for vidx in state.validators.vindices:
+    let validator = state.validators.item(vidx)
+    if is_active_validator(validator, epoch) and not validator.slashed:
+      yield vidx
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#get_current_epoch
 func get_current_epoch*(state: ForkyBeaconState): Epoch =
@@ -562,7 +618,7 @@ func computeRequestsHash*(
 
   requestsHash.to(EthHash32)
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-get_execution_requests_list
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-get_execution_requests_list
 func computeRequestsHash*(
     requests: pq.ExecutionRequests): EthHash32 =
 
@@ -578,7 +634,11 @@ func computeRequestsHash*(
         h.update(individualHash(requestType, requestList).data)
 
     static:
-      doAssert BUILDER_EXIT_REQUEST_TYPE < VALIDATOR_PREREGISTRATION_REQUEST_TYPE
+      doAssert BUILDER_EXIT_REQUEST_TYPE < VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE
+      doAssert VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE <
+        BUILDER_PQ_REGISTRATION_REQUEST_TYPE
+      doAssert BUILDER_PQ_REGISTRATION_REQUEST_TYPE <
+        VALIDATOR_PREREGISTRATION_REQUEST_TYPE
       doAssert VALIDATOR_PREREGISTRATION_REQUEST_TYPE <
         BUILDER_PREREGISTRATION_REQUEST_TYPE
       doAssert BUILDER_PREREGISTRATION_REQUEST_TYPE < VOLUNTARY_EXIT_REQUEST_TYPE
@@ -587,6 +647,11 @@ func computeRequestsHash*(
     mixInRequests(CONSOLIDATION_REQUEST_TYPE, requests.consolidations)
     mixInRequests(BUILDER_DEPOSIT_REQUEST_TYPE, requests.builder_deposits)
     mixInRequests(BUILDER_EXIT_REQUEST_TYPE, requests.builder_exits)
+    mixInRequests(
+      VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE,
+      requests.validator_pq_registrations)
+    mixInRequests(
+      BUILDER_PQ_REGISTRATION_REQUEST_TYPE, requests.builder_pq_registrations)
     mixInRequests(
       VALIDATOR_PREREGISTRATION_REQUEST_TYPE, requests.validator_preregistrations)
     mixInRequests(

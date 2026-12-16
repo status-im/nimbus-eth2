@@ -4,12 +4,12 @@ Tests based on scenarios generated from the [consensus spec](https://github.com/
 
 The tests of the PQ feature fork are not in a release of the consensus spec
 tests: they are made from the consensus specs at the commit the PQ code
-follows, `66f143ec87da07452e3059b0954584014043125e`, which takes
+follows, `eda0e51e7ff0411b57e2947a285225c4f5ad059a`, which takes
 [uv](https://docs.astral.sh/uv/) and about ten minutes:
 
 ```sh
 git clone https://github.com/ethereum/consensus-specs && cd consensus-specs
-git checkout 66f143ec87da07452e3059b0954584014043125e
+git checkout eda0e51e7ff0411b57e2947a285225c4f5ad059a
 make test reftests=true fork=pq preset=minimal
 ```
 
