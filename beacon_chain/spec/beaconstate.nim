@@ -954,7 +954,7 @@ proc is_valid_indexed_attestation*(
   if len(indexed_attestation.attesting_indices) == 0:
     return err("indexed_attestation: no attesting indices")
   if indexed_attestation.attesting_indices.lenu64 >
-      MAX_VALIDATORS_PER_COMMITTEE * MAX_COMMITTEES_PER_SLOT_PQ:
+      MAX_VALIDATORS_PER_COMMITTEE * MAX_COMMITTEES_PER_SLOT:
     return err("indexed_attestation: too many attesting indices")
 
   let num_validators = state.validators.lenu64
