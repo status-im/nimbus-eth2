@@ -1026,7 +1026,7 @@ proc validateExecutionPayload*(
     if not verify_execution_payload_envelope_signature(
         dag.forkAtEpoch(envelope.slot.epoch), dag.genesis_validators_root,
         envelope.slot.epoch, signed_execution_payload_envelope.message,
-        blockSlot, builderKey, signed_execution_payload_envelope.signature):
+        builderKey, signed_execution_payload_envelope.signature):
       return dag.checkedReject("ExecutionPayload: invalid envelope signature")
   else:
     let builderKey =

@@ -585,43 +585,39 @@ proc verify_builder_request_auth_signature*(
   blsVerify(pubkey, signing_root.data, signature)
 
 # PQ: leanXMSS signatures
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#protection-best-practices
 #
-# Each message is signed at the leaf that its slot and type determine, see
-# `compute_xmss_leaf_index`; attestations at the leaf of their target epoch,
-# and bids at any leaf reserved for bids.
+# [Modified in PQ:EIP8530] A message is signed at any leaf the signer has not
+# used yet, see `get_next_xmss_leaf_index`, and verified at the leaf that its
+# signature carries (`xmss_verify`).
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#signature
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#signature
 func get_block_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest, slot: Slot,
-    root: Eth2Digest, privkey: XMSSSecretKeyRef): Opt[XMSSSignature] =
+    root: Eth2Digest, privkey: XMSSSecretKeyRef,
+    leaf_index: uint64): Opt[XMSSSignature] =
   let signing_root = compute_block_signing_root(
     fork, genesis_validators_root, slot, root)
-  privkey.sign(
-    compute_xmss_leaf_index(slot, LEAF_OFFSET_BEACON_PROPOSER),
-    signing_root.data)
+  privkey.sign(leaf_index, signing_root.data)
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-verify_block_signature
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-verify_block_signature
 func verify_block_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest, slot: Slot,
     blck: Eth2Digest | SomeForkyBeaconBlock | BeaconBlockHeader,
     pubkey: XMSSPubkey, signature: XMSSSignature): bool =
   let signing_root = compute_block_signing_root(
     fork, genesis_validators_root, slot, blck)
-  verify(
-    pubkey, compute_xmss_leaf_index(slot, LEAF_OFFSET_BEACON_PROPOSER),
-    signing_root.data, signature)
+  {.noSideEffect.}:
+    verifyAnyLeaf(pubkey, signing_root.data, signature)
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#signature-1
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#signature-1
 func get_attestation_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     attestation_data: AttestationData,
-    privkey: XMSSSecretKeyRef): Opt[XMSSSignature] =
+    privkey: XMSSSecretKeyRef, leaf_index: uint64): Opt[XMSSSignature] =
   let signing_root = compute_attestation_signing_root(
     fork, genesis_validators_root, attestation_data)
-  privkey.sign(
-    ? compute_xmss_attestation_leaf_index(attestation_data.target.epoch),
-    signing_root.data)
+  privkey.sign(leaf_index, signing_root.data)
 
 func verify_attestation_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
@@ -629,69 +625,55 @@ func verify_attestation_signature*(
     pubkey: XMSSPubkey, signature: XMSSSignature): bool =
   let signing_root = compute_attestation_signing_root(
     fork, genesis_validators_root, attestation_data)
-  let leaf_index = compute_xmss_attestation_leaf_index(
-      attestation_data.target.epoch).valueOr:
-    return false
-  verify(pubkey, leaf_index, signing_root.data, signature)
+  {.noSideEffect.}:
+    verifyAnyLeaf(pubkey, signing_root.data, signature)
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/builder.md#constructing-the-signedexecutionpayloadbid
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/builder.md#constructing-the-signedexecutionpayloadbid
 func get_execution_payload_bid_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     epoch: Epoch, msg: gloas.ExecutionPayloadBid,
     privkey: XMSSSecretKeyRef, leaf_index: uint64): Opt[XMSSSignature] =
-  if not is_builder_bid_leaf_index(leaf_index):
-    return Opt.none(XMSSSignature)
   let signing_root = compute_execution_payload_bid_signing_root(
     fork, genesis_validators_root, epoch, msg)
   privkey.sign(leaf_index, signing_root.data)
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-verify_execution_payload_bid_signature
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-verify_execution_payload_bid_signature
 func verify_execution_payload_bid_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     epoch: Epoch, msg: gloas.ExecutionPayloadBid,
     pubkey: XMSSPubkey, signature: XMSSSignature): bool =
-  let leaf_index = signature.getLeafIndex()
-  if not is_builder_bid_leaf_index(leaf_index):
-    return false
   let signing_root = compute_execution_payload_bid_signing_root(
     fork, genesis_validators_root, epoch, msg)
-  verify(pubkey, leaf_index, signing_root.data, signature)
+  {.noSideEffect.}:
+    verifyAnyLeaf(pubkey, signing_root.data, signature)
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/builder.md#constructing-the-signedexecutionpayloadenvelope
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/builder.md#constructing-the-signedexecutionpayloadenvelope
 func get_execution_payload_envelope_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
-    epoch: Epoch, msg: PqExecutionPayloadEnvelope, block_slot: Slot,
-    privkey: XMSSSecretKeyRef): Opt[XMSSSignature] =
-  ## ``block_slot`` is the slot of the envelope's beacon block, whose leaf
-  ## the envelope is signed at.
+    epoch: Epoch, msg: PqExecutionPayloadEnvelope,
+    privkey: XMSSSecretKeyRef, leaf_index: uint64): Opt[XMSSSignature] =
   let signing_root = compute_execution_payload_envelope_signing_root(
     fork, genesis_validators_root, epoch, msg)
-  privkey.sign(
-    compute_xmss_leaf_index(block_slot, LEAF_OFFSET_EXECUTION_PAYLOAD_ENVELOPE),
-    signing_root.data)
+  privkey.sign(leaf_index, signing_root.data)
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-verify_execution_payload_envelope_signature
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-verify_execution_payload_envelope_signature
 func verify_execution_payload_envelope_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
     msg: PqExecutionPayloadEnvelope | PqTrustedExecutionPayloadEnvelope,
-    block_slot: Slot, pubkey: XMSSPubkey, signature: XMSSSignature): bool =
+    pubkey: XMSSPubkey, signature: XMSSSignature): bool =
   let signing_root = compute_execution_payload_envelope_signing_root(
     fork, genesis_validators_root, epoch, msg)
-  verify(
-    pubkey,
-    compute_xmss_leaf_index(block_slot, LEAF_OFFSET_EXECUTION_PAYLOAD_ENVELOPE),
-    signing_root.data, signature)
+  {.noSideEffect.}:
+    verifyAnyLeaf(pubkey, signing_root.data, signature)
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#constructing-the-payloadattestationmessage
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#constructing-the-payloadattestationmessage
 func get_payload_attestation_message_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     data: PayloadAttestationData,
-    privkey: XMSSSecretKeyRef): Opt[XMSSSignature] =
+    privkey: XMSSSecretKeyRef, leaf_index: uint64): Opt[XMSSSignature] =
   let signing_root = compute_payload_attestation_message_signing_root(
     fork, genesis_validators_root, data)
-  privkey.sign(
-    compute_xmss_leaf_index(data.slot, LEAF_OFFSET_PTC_ATTESTER),
-    signing_root.data)
+  privkey.sign(leaf_index, signing_root.data)
 
 func verify_payload_attestation_message_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
@@ -699,21 +681,17 @@ func verify_payload_attestation_message_signature*(
     pubkey: XMSSPubkey, signature: XMSSSignature): bool =
   let signing_root = compute_payload_attestation_message_signing_root(
     fork, genesis_validators_root, data)
-  verify(
-    pubkey, compute_xmss_leaf_index(data.slot, LEAF_OFFSET_PTC_ATTESTER),
-    signing_root.data, signature)
+  {.noSideEffect.}:
+    verifyAnyLeaf(pubkey, signing_root.data, signature)
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#broadcasting-signedproposerpreferences
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#broadcasting-signedproposerpreferences
 func get_proposer_preferences_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     data: ProposerPreferences,
-    privkey: XMSSSecretKeyRef): Opt[XMSSSignature] =
+    privkey: XMSSSecretKeyRef, leaf_index: uint64): Opt[XMSSSignature] =
   let signing_root = compute_proposer_preferences_signing_root(
     fork, genesis_validators_root, data)
-  privkey.sign(
-    compute_xmss_leaf_index(
-      data.proposal_slot, LEAF_OFFSET_PROPOSER_PREFERENCES),
-    signing_root.data)
+  privkey.sign(leaf_index, signing_root.data)
 
 func verify_proposer_preferences_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
@@ -721,8 +699,5 @@ func verify_proposer_preferences_signature*(
     pubkey: XMSSPubkey, signature: XMSSSignature): bool =
   let signing_root = compute_proposer_preferences_signing_root(
     fork, genesis_validators_root, data)
-  verify(
-    pubkey,
-    compute_xmss_leaf_index(
-      data.proposal_slot, LEAF_OFFSET_PROPOSER_PREFERENCES),
-    signing_root.data, signature)
+  {.noSideEffect.}:
+    verifyAnyLeaf(pubkey, signing_root.data, signature)

@@ -98,8 +98,14 @@ a local name derived from its account seed, which signs nothing on a PQ
 network; the `Local validator attached` line gives it next to the leanXMSS
 public key. The keymanager API lists and removes these validators, it does
 not import ERC-8519 keystores. A leanXMSS key must never sign at one leaf
-twice: do not load a keystore in two nodes, and keep the `pq_xmss_leaves`
-database of the validators directory when a keystore moves.
+twice: each message is signed at the next leaf of the key's range, and the
+counter of the leaves used is written to the `pq_xmss_leaf_counters`
+database of the validators directory before the signature is made. Do not
+load a keystore in two nodes, and keep that database when a keystore moves.
+A key whose range is used up signs no more, which for the 65536 leaves of a
+devnet key is after about as many messages: an attestation each slot, and
+the few others of its duties. The `pq_xmss_leaves` database of earlier
+versions is no longer read.
 
 Validators with BLS keystores still work. `--pq-seed-mnemonic-file` names a
 file with the mnemonic of their keys: the validator whose BLS key is at index
