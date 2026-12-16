@@ -17,6 +17,8 @@ import
   ./[block_pools_types, block_dag, blockchain_dag,
        blockchain_dag_light_client, block_quarantine]
 
+from std/sequtils import allIt
+
 export results, signatures_batch, block_dag, blockchain_dag
 
 # Clearance
