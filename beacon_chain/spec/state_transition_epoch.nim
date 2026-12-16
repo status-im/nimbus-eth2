@@ -1956,7 +1956,7 @@ proc process_epoch*(
   process_rewards_and_penalties(cfg, state, info)
   ? process_registry_updates(cfg, state, cache)
   process_slashings(state, info.balances.current_epoch)
-  process_eth1_data_reset(state)
+  # [Modified in Heze:EIP8015] Removed `process_eth1_data_reset`
   ? process_pending_deposits(cfg, state, cache)
   ? process_pending_consolidations(cfg, state)
   ? process_builder_pending_payments(cfg, state, cache)

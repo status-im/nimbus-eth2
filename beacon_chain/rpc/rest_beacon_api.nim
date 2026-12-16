@@ -1325,13 +1325,8 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
             doAssert strictVerification notin node.dag.updateFlags
             return RestApiResponse.jsonError(Http400, InvalidBlockObjectError)
 
-          static: doAssert high(ConsensusFork) == ConsensusFork.Izar
-          when consensusFork == ConsensusFork.Izar:
-            debugIzarComment "stub: izar block routing"
-            debugIzarComment("data columns")
-            await node.router.routeSignedBeaconBlock(
-              forkyBlck, checkValidator = true)
-          elif consensusFork == ConsensusFork.Heze:
+          static: doAssert high(ConsensusFork) == ConsensusFork.Pq
+          when consensusFork == ConsensusFork.Heze:
             debugHezeComment "stub: heze block routing"
             debugHezeComment("data columns")
             await node.router.routeSignedBeaconBlock(

@@ -41,7 +41,7 @@
 #   slow itself, causes additional processing to recalculate the Merkle tree.
 
 import
-  std/tables,
+  std/[sets, tables],
   chronicles,
   results,
   stew/objects,
@@ -186,9 +186,9 @@ proc advance_slot(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/pull/5962
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/fork.md#new-compute_pending_deposits
 func compute_pending_deposits*(
-    pre: gloas.BeaconState, validators: openArray[PqValidator]):
+    pre: heze.BeaconState, validators: openArray[PqValidator]):
     seq[PendingDeposit] =
   ## The pending deposits after the fork.
   ## A deposit for an existing validator names that validator's XMSS key.
@@ -198,10 +198,10 @@ func compute_pending_deposits*(
   for i, validator in pre.validators:
     validatorIndices[validator.pubkey] = i
   for deposit in pre.pending_deposits:
-    # A compressed BLS key never starts with 16 zero bytes.
-    # No signature verifies for such a key, so Gloas would drop the deposit.
-    # Kept, it would read as a deposit for the XMSS key in its last 32 bytes.
-    # That deposit would create a validator that is not exited.
+    # A compressed BLS key never starts with 16 zero bytes, so an existing
+    # validator never has such a key. A deposit that names an XMSS key is
+    # not valid before the fork and is removed: it could otherwise create
+    # the validator that a deposit behind it is refunded through.
     if not is_legacy_pubkey(deposit.pubkey):
       continue
     var renamed = deposit
@@ -209,53 +209,124 @@ func compute_pending_deposits*(
       renamed.pubkey = toDepositPubkey(validators[index[]].pubkey)
     result.add renamed
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/fork.md#upgrading-the-state
-func upgrade_to_pq*(
-    cfg: RuntimeConfig, pre: gloas.BeaconState, cache: var StateCache):
-    pq.BeaconState =
-  ## Nimbus has no EIP-8483, so no validator or builder registered an XMSS
-  ## public key: every one of them takes the legacy key derived from its BLS
-  ## public key, and validators are exited.
-  let epoch = get_current_epoch(pre)
-
-  var validators = newSeqOfCap[PqValidator](pre.validators.len)
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/fork.md#new-remove_unfinalized_pq_registrations
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/fork.md#new-get_validator_pq_registrations
+func get_validator_pq_registrations(
+    pre: heze.BeaconState): Table[uint64, heze.Bytes80] =
+  ## The validator registrations written at or before the finalized slot,
+  ## except those of a key derived from the BLS key of a validator: anyone
+  ## can compute such a key, so two validators could share it.
+  let finalized_slot = pre.finalized_checkpoint.epoch.start_slot()
+  var legacy_pubkeys: HashSet[XMSSPubkey]
   for validator in pre.validators:
-    let withdrawable_epoch =
-      if validator.slashed:
-        validator.withdrawable_epoch
-      else:
-        min(validator.withdrawable_epoch,
-            epoch + cfg.UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY)
+    legacy_pubkeys.incl compute_legacy_xmss_pubkey(validator.pubkey)
+  for registration in pre.validator_pq_registrations:
+    if registration.slot > finalized_slot:
+      continue
+    var pubkey: XMSSPubkey
+    for i in 0 ..< XMSS_PUBKEY_SIZE:
+      pubkey.blob[i] = registration.pq_data.data[i]
+    if pubkey notin legacy_pubkeys:
+      result[registration.validator_index] = registration.pq_data
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/fork.md#new-get_builder_pq_registrations
+func get_builder_pq_registrations(
+    pre: heze.BeaconState): Table[ValidatorPubKey, XMSSPubkey] =
+  ## The builder registrations written at or before the finalized slot,
+  ## except those of a key derived from the BLS key of a builder.
+  let finalized_slot = pre.finalized_checkpoint.epoch.start_slot()
+  var legacy_pubkeys: HashSet[XMSSPubkey]
+  for builder in pre.builders:
+    legacy_pubkeys.incl compute_legacy_xmss_pubkey(builder.pubkey)
+  for registration in pre.builder_pq_registrations:
+    if registration.slot > finalized_slot:
+      continue
+    let pubkey = XMSSPubkey(blob: registration.pq_data.data)
+    if pubkey notin legacy_pubkeys:
+      result[registration.builder_pubkey] = pubkey
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/fork.md#upgrading-the-state
+func upgrade_to_pq*(
+    cfg: RuntimeConfig, pre: heze.BeaconState, cache: var StateCache):
+    pq.BeaconState =
+  ## A validator or builder takes the keys of its finalized Heze PQ
+  ## registration; one without takes the legacy key derived from its BLS
+  ## public key, and is exited.
+  let
+    epoch = get_current_epoch(pre)
+    validator_registrations = get_validator_pq_registrations(pre)
+    builder_registrations = get_builder_pq_registrations(pre)
+
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/fork.md#new-compute_validators
+  var validators = newSeqOfCap[PqValidator](pre.validators.len)
+  for index, validator in pre.validators:
+    var
+      pubkey: XMSSPubkey
+      vrf_root: VRFRoot
+      exit_epoch = validator.exit_epoch
+      withdrawable_epoch = validator.withdrawable_epoch
+    if index.uint64 in validator_registrations:
+      let pq_data = validator_registrations.getOrDefault(index.uint64)
+      for i in 0 ..< XMSS_PUBKEY_SIZE:
+        pubkey.blob[i] = pq_data.data[i]
+      for i in 0 ..< VRF_VALUE_SIZE:
+        vrf_root.blob[i] = pq_data.data[XMSS_PUBKEY_SIZE + i]
+    else:
+      pubkey = compute_legacy_xmss_pubkey(validator.pubkey)
+      vrf_root = compute_legacy_vrf_root(validator.pubkey)
+      exit_epoch = min(validator.exit_epoch, epoch)
+      # A slashed validator keeps its withdrawable epoch, so that
+      # `process_slashings` still applies its penalty
+      if not validator.slashed:
+        withdrawable_epoch = min(
+          validator.withdrawable_epoch,
+          epoch + cfg.UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY)
     validators.add PqValidator(
-      pubkey: compute_legacy_xmss_pubkey(validator.pubkey),
-      vrf_root: compute_legacy_vrf_root(validator.pubkey),
+      pubkey: pubkey,
+      vrf_root: vrf_root,
       withdrawal_credentials: validator.withdrawal_credentials,
       effective_balance: validator.effective_balance,
       slashed: validator.slashed,
       activation_eligibility_epoch: validator.activation_eligibility_epoch,
       activation_epoch: validator.activation_epoch,
-      exit_epoch: min(validator.exit_epoch, epoch),
+      exit_epoch: exit_epoch,
       withdrawable_epoch: withdrawable_epoch)
 
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/fork.md#new-compute_builders
   var builders = newSeqOfCap[PqBuilder](pre.builders.len)
   for builder in pre.builders:
+    var
+      pubkey: XMSSPubkey
+      withdrawable_epoch = builder.withdrawable_epoch
+    if builder.pubkey in builder_registrations:
+      pubkey = builder_registrations.getOrDefault(builder.pubkey)
+    else:
+      pubkey = compute_legacy_xmss_pubkey(builder.pubkey)
+      withdrawable_epoch = min(builder.withdrawable_epoch, epoch)
     builders.add PqBuilder(
-      pubkey: compute_legacy_xmss_pubkey(builder.pubkey),
+      pubkey: pubkey,
       version: builder.version,
       execution_address: builder.execution_address,
       balance: builder.balance,
       deposit_epoch: builder.deposit_epoch,
-      withdrawable_epoch: min(builder.withdrawable_epoch, epoch))
+      withdrawable_epoch: withdrawable_epoch)
 
   let pending_deposits = compute_pending_deposits(pre, validators)
 
-  # No builder registered: settle unsettled payments that reached the quorum
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/fork.md#new-compute_builder_pending_withdrawals
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/fork.md#new-compute_builder_pending_payments
+  # The unsettled payments of unregistered builders that reached the quorum
+  # are paid out, the others are cleared
   let quorum = get_builder_payment_quorum_threshold(pre, cache)
   var builder_pending_withdrawals = pre.builder_pending_withdrawals.asSeq
   var builder_pending_payments = pre.builder_pending_payments
   for i in 0 ..< builder_pending_payments.len:
     let payment = pre.builder_pending_payments.item(i)
-    if payment.withdrawal.amount > 0.Gwei:
+    if payment.withdrawal.amount == 0.Gwei:
+      continue
+    let builder_pubkey =
+      pre.builders.item(payment.withdrawal.builder_index).pubkey
+    if builder_pubkey notin builder_registrations:
       if distinctBase(payment.weight) >= quorum:
         builder_pending_withdrawals.add payment.withdrawal
       builder_pending_payments[i] = default(BuilderPendingPayment)
@@ -273,9 +344,6 @@ func upgrade_to_pq*(
     block_roots: pre.block_roots,
     state_roots: pre.state_roots,
     historical_roots: pre.historical_roots,
-    eth1_data: pre.eth1_data,
-    eth1_data_votes: pre.eth1_data_votes,
-    eth1_deposit_index: pre.eth1_deposit_index,
     validators: HashSeq[PqValidator].init(validators),
     balances: pre.balances,
     randao_mixes: pre.randao_mixes,
@@ -291,7 +359,6 @@ func upgrade_to_pq*(
     next_withdrawal_index: pre.next_withdrawal_index,
     next_withdrawal_validator_index: pre.next_withdrawal_validator_index,
     historical_summaries: pre.historical_summaries,
-    deposit_requests_start_index: pre.deposit_requests_start_index,
     deposit_balance_to_consume: pre.deposit_balance_to_consume,
     exit_balance_to_consume: pre.exit_balance_to_consume,
     earliest_exit_epoch: pre.earliest_exit_epoch,
@@ -326,20 +393,12 @@ func maybeUpgradeState*(
     # all the forks
     while state.kind < curFork:
       withState(state):
-        when consensusFork == ConsensusFork.Gloas:
-          # PQ forks off Gloas; Heze follows Gloas when PQ is not scheduled
-          if curFork == ConsensusFork.Pq:
-            let newState =
-              (ref ForkedHashedBeaconState)(kind: ConsensusFork.Pq)
-            newState[].pqData.data =
-              upgrade_to_pq(cfg, state.gloasData.data, cache)
-            state = move(newState[])
-          else:
-            let newState =
-              (ref ForkedHashedBeaconState)(kind: ConsensusFork.Heze)
-            newState[].hezeData.data =
-              upgrade_to_next(cfg, state.gloasData.data, cache)
-            state = move(newState[])
+        when consensusFork == ConsensusFork.Heze:
+          let newState =
+            (ref ForkedHashedBeaconState)(kind: ConsensusFork.Pq)
+          newState[].pqData.data =
+            upgrade_to_pq(cfg, state.hezeData.data, cache)
+          state = move(newState[])
         elif consensusFork == ConsensusFork.Pq:
           raiseAssert "No fork is scheduled after PQ"
         elif consensusFork < high(ConsensusFork):
@@ -685,7 +744,6 @@ proc makeBeaconBlockWithRewards*(
     cache: var StateCache,
     proposer_index: ValidatorIndex,
     randao_reveal: VRFProof,
-    eth1_data: Eth1Data,
     graffiti: GraffitiBytes,
     attestations: seq[pq.Attestation],
     proof: AttestationProof,
@@ -702,7 +760,6 @@ proc makeBeaconBlockWithRewards*(
     parent_root: state.latest_block_root,
     body: pq.BeaconBlockBody(
       randao_reveal: randao_reveal,
-      eth1_data: eth1_data,
       graffiti: graffiti,
       proposer_slashings: validator_changes.proposer_slashings,
       attester_slashings: validator_changes.attester_slashings,

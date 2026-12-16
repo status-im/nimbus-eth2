@@ -26,8 +26,9 @@ staggered aggregators and VRF leaves that commit to secrets).
   node starts; `--pq-prover-threads` sets its number of threads, one per
   physical core by default.
 - `network.yaml`, `launch.sh`: a single-client devnet (geth, 2 x 32
-  validators inside the beacon nodes, mainnet preset, PQ at genesis, Heze
-  disabled) on the pinned ethereum-package.
+  validators inside the beacon nodes, mainnet preset, Gloas, Heze and PQ
+  at genesis) on the pinned ethereum-package. PQ follows Heze: a network
+  that schedules PQ schedules Heze at or before it.
 
 A leanXMSS key is one tree of 2**32 leaves and a leanVRF key one of 2**32
 slots, but a key covers a range of them only: the leaves it signs at and the

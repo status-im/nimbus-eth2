@@ -49,7 +49,7 @@ const
 
   ZeroTimeDiff* = TimeDiff(nanoseconds: 0'i64)
 
-static: doAssert(high(ConsensusFork) == ConsensusFork.Izar,
+static: doAssert(high(ConsensusFork) == ConsensusFork.Pq,
           "Update OptionalForks constant!")
 const
   OptionalForks* = {ConsensusFork.Gloas, ConsensusFork.Pq, ConsensusFork.Heze}

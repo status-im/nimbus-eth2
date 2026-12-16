@@ -38,8 +38,8 @@ network_params:
   electra_fork_epoch: 0
   fulu_fork_epoch: 0
   gloas_fork_epoch: 0
+  heze_fork_epoch: 0
   pq_fork_epoch: 0
-  heze_fork_epoch: 18446744073709551615
   builder_count: 0
   shuffle_genesis_validators: false
 ethereum_genesis_generator_params:
