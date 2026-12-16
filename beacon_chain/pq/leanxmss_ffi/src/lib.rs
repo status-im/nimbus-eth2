@@ -6,11 +6,16 @@
 // at your option. This file may not be copied, modified, or distributed except according to those terms.
 
 //! C ABI over leanVM for nimbus-eth2: leanXMSS signatures (`lean_xmss`), the
-//! VRF tree, and the prover and verifier of signature aggregates (`lean_vm`),
-//! which run in this process.
+//! leanVRF tree (`lean_vm::lean_vrf`), and the prover and verifier of
+//! signature aggregates (`lean_vm`), which run in this process.
 //!
 //! All functions are panic-safe: a panic inside leanVM is reported as a
 //! failure instead of unwinding into the caller.
+//!
+//! Keys of both kinds are built over a range of leaf indices (leanXMSS) or of
+//! slots (leanVRF), both ends included, as devnet keys are: a key pruned to a
+//! range is another key than the full one, with another public key or root.
+//! The cache of a key starts with its range.
 //!
 //! The transport of the measurement events of the node is in `otlp`.
 
@@ -20,55 +25,126 @@ pub mod otlp;
 #[global_allocator]
 static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
 
+use lean_vm::lean_vrf::{VRF_TREE_DEPTH, VRF_VALUE_LEN, VrfKey, VrfProof, verify_vrf_proof};
 use lean_vm::{AggregateClaims, AggregateProof, OutputClaims};
-use lean_xmss::internals::{PUBLIC_PARAM_LEN, public_param, scheme_seed};
+use lean_xmss::internals::{PUBLIC_PARAM_LEN, key_values};
 use lean_xmss::{
     LeanXmssExpandedSecretKey, LeanXmssPublicKey, LeanXmssSignature, MESSAGE_LEN, PUB_KEY_SIZE,
     SECRET_KEY_LEN, SIG_SIZE,
 };
+use std::ops::RangeInclusive;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::OnceLock;
 
-const _: () = assert!(PUB_KEY_SIZE == 32);
-const _: () = assert!(SIG_SIZE == 2404);
+// The sizes of the C ABI, as `beacon_chain/spec/xmss.nim` declares them
+const _: () = assert!(PUB_KEY_SIZE == 40);
+const _: () = assert!(SIG_SIZE == 2264);
 const _: () = assert!(SECRET_KEY_LEN == 32);
-const _: () = assert!(MESSAGE_LEN == 32);
-const _: () = assert!(PUBLIC_PARAM_LEN == 16);
+const _: () = assert!(MESSAGE_LEN == 40);
+const _: () = assert!(PUBLIC_PARAM_LEN == 20);
+const _: () = assert!(VRF_VALUE_LEN == 40);
+const _: () = assert!(VRF_TREE_DEPTH == 32);
 
-/// Opaque expanded secret key: the top tree plus a cache of bottom trees.
-pub struct LeanXmssKey {
-    key: LeanXmssExpandedSecretKey,
-    public_key: [u8; 32],
+/// Byte size of a VRF proof: the slot's secret, then its leaf's 32 siblings.
+const VRF_PROOF_SIZE: usize = VRF_VALUE_LEN * (VRF_TREE_DEPTH + 1);
+
+/// The thread count for `threads` (0: one per core), at most `jobs`.
+fn thread_count(threads: usize, jobs: usize) -> usize {
+    let threads = if threads == 0 {
+        std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
+    } else {
+        threads
+    };
+    threads.min(jobs.max(1))
 }
 
-/// Generates the expanded secret key of `seed`, writing its public key to
-/// `pubkey_out`. Returns null on failure. Free with `leanxmss_key_free`.
+/// Runs `job(i)` for every `i < count` on up to `threads` threads (0: one per
+/// core), each result in its place.
+fn run_many<T: Send>(count: usize, threads: usize, job: impl Fn(usize) -> Option<T> + Sync) -> Vec<Option<T>> {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let results: Vec<std::sync::Mutex<Option<T>>> =
+        (0..count).map(|_| std::sync::Mutex::new(None)).collect();
+    std::thread::scope(|scope| {
+        for _ in 0..thread_count(threads, count) {
+            scope.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if i >= count {
+                        break;
+                    }
+                    if let Ok(Some(value)) = catch_unwind(AssertUnwindSafe(|| job(i))) {
+                        *results[i].lock().unwrap() = Some(value);
+                    }
+                }
+            });
+        }
+    });
+    results.into_iter().map(|slot| slot.into_inner().unwrap()).collect()
+}
+
+/// The range `first..=last`, `None` when it is empty.
+fn range(first: u32, last: u32) -> Option<RangeInclusive<u32>> {
+    (first <= last).then_some(first..=last)
+}
+
+/// The 32 bytes at `seeds + 32 * i`.
 ///
 /// # Safety
-/// `seed` must point to 32 readable bytes and `pubkey_out` to 32 writable bytes.
+/// `seeds` must point to `32 * (i + 1)` readable bytes.
+unsafe fn seed_at(seeds: *const u8, i: usize) -> [u8; 32] {
+    unsafe { *(seeds.add(32 * i) as *const [u8; 32]) }
+}
+
+// ----------------------------------------------------------------------------
+// leanXMSS
+
+/// Opaque expanded secret key over a range of leaf indices.
+pub struct LeanXmssKey {
+    key: LeanXmssExpandedSecretKey,
+    public_key: [u8; PUB_KEY_SIZE],
+}
+
+impl LeanXmssKey {
+    fn new(key: LeanXmssExpandedSecretKey) -> Self {
+        let public_key = key.public_key().to_bytes();
+        Self { key, public_key }
+    }
+}
+
+/// Generates the key of `seed` over the leaf indices `first..=last`, writing
+/// its public key to `pubkey_out`. Hashes every one-time key of the range.
+/// Returns null on failure or an empty range. Free with `leanxmss_key_free`.
+///
+/// # Safety
+/// `seed` must point to 32 readable bytes and `pubkey_out` to 40 writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn leanxmss_key_gen(
     seed: *const u8,
+    first: u32,
+    last: u32,
     pubkey_out: *mut u8,
 ) -> *mut LeanXmssKey {
     if seed.is_null() || pubkey_out.is_null() {
         return std::ptr::null_mut();
     }
-    let seed: [u8; 32] = unsafe { *(seed as *const [u8; 32]) };
-    match catch_unwind(|| lean_xmss::key_gen(&seed)) {
-        Ok((key, public_key)) => {
-            let public_key = public_key.to_bytes();
-            unsafe { std::ptr::copy_nonoverlapping(public_key.as_ptr(), pubkey_out, 32) };
-            Box::into_raw(Box::new(LeanXmssKey { key, public_key }))
+    let (seed, Some(leaves)) = (unsafe { seed_at(seed, 0) }, range(first, last)) else {
+        return std::ptr::null_mut();
+    };
+    match catch_unwind(|| LeanXmssExpandedSecretKey::pruned(&seed, leaves)) {
+        Ok(Some(key)) => {
+            let key = LeanXmssKey::new(key);
+            unsafe { std::ptr::copy_nonoverlapping(key.public_key.as_ptr(), pubkey_out, PUB_KEY_SIZE) };
+            Box::into_raw(Box::new(key))
         }
-        Err(_) => std::ptr::null_mut(),
+        _ => std::ptr::null_mut(),
     }
 }
 
-/// Generates `count` keys in parallel on up to `threads` threads (0: one per
-/// core). `seeds` holds `count` 32-byte seeds back to back, `pubkeys_out`
-/// receives `count` 32-byte public keys and `keys_out` `count` key pointers.
-/// Returns the number of keys generated; a failed key is left null.
+/// Generates `count` keys over the leaf indices `first..=last` in parallel on
+/// up to `threads` threads (0: one per core). `seeds` holds `count` 32-byte
+/// seeds back to back, `pubkeys_out` receives `count` 40-byte public keys and
+/// `keys_out` `count` key pointers. Returns the number of keys generated; a
+/// failed key is left null.
 ///
 /// # Safety
 /// Buffers must be valid for the sizes given above.
@@ -76,55 +152,33 @@ pub unsafe extern "C" fn leanxmss_key_gen(
 pub unsafe extern "C" fn leanxmss_key_gen_many(
     seeds: *const u8,
     count: usize,
+    first: u32,
+    last: u32,
     threads: usize,
     pubkeys_out: *mut u8,
     keys_out: *mut *mut LeanXmssKey,
 ) -> usize {
-    if count == 0 {
+    if count == 0 || seeds.is_null() || pubkeys_out.is_null() || keys_out.is_null() {
         return 0;
     }
-    if seeds.is_null() || pubkeys_out.is_null() || keys_out.is_null() {
-        return 0;
-    }
-    let seeds: Vec<[u8; 32]> = (0..count)
-        .map(|i| unsafe { *(seeds.add(32 * i) as *const [u8; 32]) })
-        .collect();
-    let threads = if threads == 0 {
-        std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
-    } else {
-        threads
-    }
-    .min(count);
-
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let results: Vec<std::sync::Mutex<Option<(LeanXmssExpandedSecretKey, [u8; 32])>>> =
-        (0..count).map(|_| std::sync::Mutex::new(None)).collect();
-    std::thread::scope(|scope| {
-        for _ in 0..threads {
-            scope.spawn(|| {
-                loop {
-                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    if i >= count {
-                        break;
-                    }
-                    let seed = seeds[i];
-                    if let Ok((key, pk)) = catch_unwind(|| lean_xmss::key_gen(&seed)) {
-                        *results[i].lock().unwrap() = Some((key, pk.to_bytes()));
-                    }
-                }
-            });
-        }
+    let seeds: Vec<[u8; 32]> = (0..count).map(|i| unsafe { seed_at(seeds, i) }).collect();
+    let leaves = range(first, last);
+    let keys = run_many(count, threads, |i| {
+        LeanXmssExpandedSecretKey::pruned(&seeds[i], leaves.clone()?).map(LeanXmssKey::new)
     });
-
     let mut generated = 0;
-    for (i, slot) in results.into_iter().enumerate() {
-        let ptr = match slot.into_inner().unwrap() {
-            Some((key, public_key)) => {
+    for (i, key) in keys.into_iter().enumerate() {
+        let ptr = match key {
+            Some(key) => {
                 unsafe {
-                    std::ptr::copy_nonoverlapping(public_key.as_ptr(), pubkeys_out.add(32 * i), 32)
+                    std::ptr::copy_nonoverlapping(
+                        key.public_key.as_ptr(),
+                        pubkeys_out.add(PUB_KEY_SIZE * i),
+                        PUB_KEY_SIZE,
+                    )
                 };
                 generated += 1;
-                Box::into_raw(Box::new(LeanXmssKey { key, public_key }))
+                Box::into_raw(Box::new(key))
             }
             None => std::ptr::null_mut(),
         };
@@ -133,19 +187,27 @@ pub unsafe extern "C" fn leanxmss_key_gen_many(
     generated
 }
 
-/// Writes the 16-byte public parameter of the key of `seed`, the second half
-/// of its public key, to `param_out`. Unlike key generation this is a single
-/// hash. Returns 1 on success.
+/// Writes the 20-byte public parameter of the key of `seed` over the leaf
+/// indices `first..=last`, the second half of its public key, to
+/// `param_out`. Unlike key generation this is a single hash. Returns 1 on
+/// success.
 ///
 /// # Safety
-/// `seed` must point to 32 readable bytes and `param_out` to 16 writable bytes.
+/// `seed` must point to 32 readable bytes and `param_out` to 20 writable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn leanxmss_public_param(seed: *const u8, param_out: *mut u8) -> i32 {
+pub unsafe extern "C" fn leanxmss_public_param(
+    seed: *const u8,
+    first: u32,
+    last: u32,
+    param_out: *mut u8,
+) -> i32 {
     if seed.is_null() || param_out.is_null() {
         return 0;
     }
-    let seed: [u8; 32] = unsafe { *(seed as *const [u8; 32]) };
-    match catch_unwind(|| public_param(&scheme_seed(&seed))) {
+    let (seed, Some(leaves)) = (unsafe { seed_at(seed, 0) }, range(first, last)) else {
+        return 0;
+    };
+    match catch_unwind(|| key_values(&seed, &leaves).0) {
         Ok(param) => {
             unsafe { std::ptr::copy_nonoverlapping(param.as_ptr(), param_out, PUBLIC_PARAM_LEN) };
             1
@@ -155,14 +217,15 @@ pub unsafe extern "C" fn leanxmss_public_param(seed: *const u8, param_out: *mut 
 }
 
 /// Loads the key of `seed` from `cache`, the `cache_len` bytes of
-/// `leanxmss_key_cache` for the key with public key `pubkey`, instead of
-/// hashing its trees. The cache holds no secret and is checked against
-/// `pubkey`: null is returned if it is not that of the key. Free with
+/// `leanxmss_key_cache` (or of a `.xmss` record of the genesis tooling) for
+/// the key with public key `pubkey`, instead of hashing its range. The cache
+/// starts with the key's range and holds no secret; it is checked against
+/// `pubkey`, and null is returned if it is not that of the key. Free with
 /// `leanxmss_key_free`.
 ///
 /// # Safety
-/// `seed` and `pubkey` must point to 32 readable bytes and `cache` to
-/// `cache_len` readable bytes.
+/// `seed` must point to 32 readable bytes, `pubkey` to 40 and `cache` to
+/// `cache_len`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn leanxmss_key_from_cache(
     seed: *const u8,
@@ -173,24 +236,24 @@ pub unsafe extern "C" fn leanxmss_key_from_cache(
     if seed.is_null() || pubkey.is_null() || cache.is_null() {
         return std::ptr::null_mut();
     }
-    let seed: [u8; 32] = unsafe { *(seed as *const [u8; 32]) };
-    let public_key: [u8; 32] = unsafe { *(pubkey as *const [u8; 32]) };
+    let seed = unsafe { seed_at(seed, 0) };
+    let public_key: &[u8; PUB_KEY_SIZE] = unsafe { &*(pubkey as *const [u8; PUB_KEY_SIZE]) };
     let cache = unsafe { std::slice::from_raw_parts(cache, cache_len) };
     match catch_unwind(|| {
         LeanXmssExpandedSecretKey::from_cache_bytes(
             &seed,
-            &LeanXmssPublicKey::from_bytes(&public_key),
+            &LeanXmssPublicKey::from_bytes(public_key),
             cache,
         )
     }) {
-        Ok(Some(key)) => Box::into_raw(Box::new(LeanXmssKey { key, public_key })),
+        Ok(Some(key)) => Box::into_raw(Box::new(LeanXmssKey::new(key))),
         _ => std::ptr::null_mut(),
     }
 }
 
-/// Copies the tree cache of `key`, its top tree and the bottom trees it used
-/// last, to the `capacity` bytes at `cache_out` if it fits. Returns the size
-/// of the cache, 0 on failure.
+/// Copies the cache of `key`, its range and one level of its tree, to the
+/// `capacity` bytes at `cache_out` if it fits. Returns the size of the
+/// cache, 0 on failure.
 ///
 /// # Safety
 /// `key` must be a live key and `cache_out` have `capacity` writable bytes;
@@ -216,6 +279,26 @@ pub unsafe extern "C" fn leanxmss_key_cache(
     }
 }
 
+/// Writes the first and the last leaf index that `key` signs at.
+///
+/// # Safety
+/// `key` must be a live key; `first_out` and `last_out` must be writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn leanxmss_key_leaves(
+    key: *const LeanXmssKey,
+    first_out: *mut u32,
+    last_out: *mut u32,
+) {
+    if key.is_null() || first_out.is_null() || last_out.is_null() {
+        return;
+    }
+    let leaves = unsafe { &*key }.key.leaf_indices();
+    unsafe {
+        *first_out = *leaves.start();
+        *last_out = *leaves.end();
+    }
+}
+
 /// Frees a key from `leanxmss_key_gen`. Null is ignored.
 ///
 /// # Safety
@@ -227,96 +310,26 @@ pub unsafe extern "C" fn leanxmss_key_free(key: *mut LeanXmssKey) {
     }
 }
 
-/// Writes the public key of `key` to `pubkey_out` (32 bytes).
+/// Writes the public key of `key` to `pubkey_out` (40 bytes).
 ///
 /// # Safety
-/// `key` must be a live key; `pubkey_out` must have 32 writable bytes.
+/// `key` must be a live key; `pubkey_out` must have 40 writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn leanxmss_key_public_key(key: *const LeanXmssKey, pubkey_out: *mut u8) {
     if key.is_null() || pubkey_out.is_null() {
         return;
     }
     let key = unsafe { &*key };
-    unsafe { std::ptr::copy_nonoverlapping(key.public_key.as_ptr(), pubkey_out, 32) };
+    unsafe { std::ptr::copy_nonoverlapping(key.public_key.as_ptr(), pubkey_out, PUB_KEY_SIZE) };
 }
 
-/// Builds and caches the bottom tree that holds `leaf_index`, so a later
-/// `leanxmss_sign` at that leaf is fast. Returns 1 on success.
+/// Signs the 40-byte `message` at `leaf_index`, writing 2264 bytes to
+/// `signature_out`. Returns 1 on success, 0 when `leaf_index` is outside the
+/// key's range.
 ///
 /// # Safety
-/// `key` must be a live key.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn leanxmss_prepare(key: *const LeanXmssKey, leaf_index: u32) -> i32 {
-    if key.is_null() {
-        return 0;
-    }
-    let key = unsafe { &*key };
-    match catch_unwind(AssertUnwindSafe(|| key.key.prepare(leaf_index))) {
-        Ok(()) => 1,
-        Err(_) => 0,
-    }
-}
-
-/// Builds the bottom trees of `count` keys in parallel on up to `threads`
-/// threads (0: one per core): the tree of `leaf_indices[i]` for `keys[i]`.
-/// Returns the number of trees built.
-///
-/// # Safety
-/// `keys` must hold `count` live keys and `leaf_indices` `count` indices.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn leanxmss_prepare_many(
-    keys: *const *const LeanXmssKey,
-    leaf_indices: *const u32,
-    count: usize,
-    threads: usize,
-) -> usize {
-    if count == 0 || keys.is_null() || leaf_indices.is_null() {
-        return 0;
-    }
-    let jobs: Vec<(&LeanXmssKey, u32)> = (0..count)
-        .filter_map(|i| {
-            let key = unsafe { *keys.add(i) };
-            if key.is_null() {
-                None
-            } else {
-                Some((unsafe { &*key }, unsafe { *leaf_indices.add(i) }))
-            }
-        })
-        .collect();
-    let threads = if threads == 0 {
-        std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
-    } else {
-        threads
-    }
-    .min(jobs.len().max(1));
-
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let built = std::sync::atomic::AtomicUsize::new(0);
-    std::thread::scope(|scope| {
-        for _ in 0..threads {
-            scope.spawn(|| {
-                loop {
-                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    if i >= jobs.len() {
-                        break;
-                    }
-                    let (key, leaf_index) = jobs[i];
-                    if catch_unwind(AssertUnwindSafe(|| key.key.prepare(leaf_index))).is_ok() {
-                        built.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    }
-                }
-            });
-        }
-    });
-    built.load(std::sync::atomic::Ordering::Relaxed)
-}
-
-/// Signs the 32-byte `message` at `leaf_index`, writing 2404 bytes to
-/// `signature_out`. Returns 1 on success.
-///
-/// # Safety
-/// `key` must be a live key, `message` 32 readable bytes and `signature_out`
-/// 2404 writable bytes.
+/// `key` must be a live key, `message` 40 readable bytes and `signature_out`
+/// 2264 writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn leanxmss_sign(
     key: *const LeanXmssKey,
@@ -328,7 +341,10 @@ pub unsafe extern "C" fn leanxmss_sign(
         return 0;
     }
     let key = unsafe { &*key };
-    let message: [u8; 32] = unsafe { *(message as *const [u8; 32]) };
+    if !key.key.leaf_indices().contains(&leaf_index) {
+        return 0;
+    }
+    let message: [u8; MESSAGE_LEN] = unsafe { *(message as *const [u8; MESSAGE_LEN]) };
     match catch_unwind(AssertUnwindSafe(|| {
         lean_xmss::sign(&key.key, &message, leaf_index).to_bytes()
     })) {
@@ -340,11 +356,11 @@ pub unsafe extern "C" fn leanxmss_sign(
     }
 }
 
-/// Whether the 2404-byte `signature` is valid for `message` under `pubkey`
+/// Whether the 2264-byte `signature` is valid for `message` under `pubkey`
 /// at the leaf index it embeds. Returns 1 if valid, 0 otherwise.
 ///
 /// # Safety
-/// `pubkey` and `message` must be 32 readable bytes, `signature` 2404.
+/// `pubkey` and `message` must be 40 readable bytes, `signature` 2264.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn leanxmss_verify(
     pubkey: *const u8,
@@ -354,8 +370,8 @@ pub unsafe extern "C" fn leanxmss_verify(
     if pubkey.is_null() || message.is_null() || signature.is_null() {
         return 0;
     }
-    let pubkey: &[u8; 32] = unsafe { &*(pubkey as *const [u8; 32]) };
-    let message: &[u8; 32] = unsafe { &*(message as *const [u8; 32]) };
+    let pubkey: &[u8; PUB_KEY_SIZE] = unsafe { &*(pubkey as *const [u8; PUB_KEY_SIZE]) };
+    let message: &[u8; MESSAGE_LEN] = unsafe { &*(message as *const [u8; MESSAGE_LEN]) };
     let signature: &[u8; SIG_SIZE] = unsafe { &*(signature as *const [u8; SIG_SIZE]) };
     match catch_unwind(|| {
         lean_xmss::verify(
@@ -369,106 +385,188 @@ pub unsafe extern "C" fn leanxmss_verify(
     }
 }
 
-/// Leaves under one stored node of a VRF tree: `2^10`.
-const VRF_SUBTREE_LEAVES: u64 = 1 << 10;
+// ----------------------------------------------------------------------------
+// leanVRF
 
-const VRF_SECRET_DOMAIN: &[u8; 10] = b"VRF_SECRET";
-const VRF_LEAF_DOMAIN: &[u8; 8] = b"VRF_LEAF";
-
-/// The secret of slot `index` of the VRF tree of `seed`:
-/// `keccak256("VRF_SECRET" | seed | index as 8 little-endian bytes)`.
-fn vrf_secret(seed: &[u8; 32], index: u64) -> [u8; 32] {
-    let mut data = [0u8; 10 + 32 + 8];
-    data[..10].copy_from_slice(VRF_SECRET_DOMAIN);
-    data[10..42].copy_from_slice(seed);
-    data[42..].copy_from_slice(&index.to_le_bytes());
-    keccak256::hash(&data)
+/// Opaque VRF key: a seed, its range of slots and one cached layer of its tree.
+pub struct LeanVrfKey {
+    key: VrfKey,
+    root: [u8; VRF_VALUE_LEN],
 }
 
-/// Leaf `index` of a VRF tree, which commits to the `secret` of that slot:
-/// `keccak256("VRF_LEAF" | secret | index as 8 little-endian bytes)`.
-fn vrf_leaf(secret: &[u8; 32], index: u64) -> [u8; 32] {
-    let mut data = [0u8; 8 + 32 + 8];
-    data[..8].copy_from_slice(VRF_LEAF_DOMAIN);
-    data[8..40].copy_from_slice(secret);
-    data[40..].copy_from_slice(&index.to_le_bytes());
-    keccak256::hash(&data)
-}
-
-/// The root of the subtree of `VRF_SUBTREE_LEAVES` leaves that starts at leaf
-/// `first` of the VRF tree of `seed`: a node is `keccak256(left | right)`.
-fn vrf_subtree_root(seed: &[u8; 32], first: u64) -> [u8; 32] {
-    let mut level: Vec<[u8; 32]> = (first..first + VRF_SUBTREE_LEAVES)
-        .map(|i| vrf_leaf(&vrf_secret(seed, i), i))
-        .collect();
-    while level.len() > 1 {
-        level = level
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|[left, right]| keccak256::hash_pair(left, right))
-            .collect();
+impl LeanVrfKey {
+    fn new(key: VrfKey) -> Self {
+        let root = key.root();
+        Self { key, root }
     }
-    level[0]
 }
 
-/// Hashes the first `subtrees * 2^10` leaves of the VRF trees of `count` seeds
-/// on up to `threads` threads (0: one per core). `seeds` holds `count`
-/// 32-byte seeds back to back; `roots_out` receives, per seed, the `subtrees`
-/// 32-byte roots of its subtrees of `2^10` leaves, left to right. Returns the
-/// number of trees hashed.
+/// Builds the VRF keys of `count` seeds over the slots `first..=last` in
+/// parallel on up to `threads` threads (0: one per core). `seeds` holds
+/// `count` 32-byte seeds back to back, `roots_out` receives `count` 40-byte
+/// roots and `keys_out` `count` key pointers. Returns the number of keys
+/// built; a failed key is left null. Free with `leanvrf_key_free`.
 ///
 /// # Safety
-/// `seeds` must point to `32 * count` readable bytes and `roots_out` to
-/// `32 * subtrees * count` writable bytes.
+/// Buffers must be valid for the sizes given above.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn leanxmss_vrf_subtree_roots_many(
+pub unsafe extern "C" fn leanvrf_key_gen_many(
     seeds: *const u8,
     count: usize,
-    subtrees: usize,
+    first: u32,
+    last: u32,
     threads: usize,
     roots_out: *mut u8,
+    keys_out: *mut *mut LeanVrfKey,
 ) -> usize {
-    if count == 0 || subtrees == 0 || seeds.is_null() || roots_out.is_null() {
+    if count == 0 || seeds.is_null() || roots_out.is_null() || keys_out.is_null() {
         return 0;
     }
-    let seeds: Vec<[u8; 32]> = (0..count)
-        .map(|i| unsafe { *(seeds.add(32 * i) as *const [u8; 32]) })
-        .collect();
-    let out = unsafe { std::slice::from_raw_parts_mut(roots_out, 32 * subtrees * count) };
-    let threads = if threads == 0 {
-        std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
-    } else {
-        threads
-    }
-    .min(count);
-
-    // One tree per job: each thread takes the next tree and its part of `out`
-    let jobs = std::sync::Mutex::new(seeds.iter().zip(out.chunks_mut(32 * subtrees)));
-    let hashed = std::sync::atomic::AtomicUsize::new(0);
-    std::thread::scope(|scope| {
-        for _ in 0..threads {
-            scope.spawn(|| {
-                loop {
-                    let Some((seed, roots)) = jobs.lock().unwrap().next() else {
-                        break;
-                    };
-                    let done = catch_unwind(AssertUnwindSafe(|| {
-                        for (k, root) in roots.chunks_mut(32).enumerate() {
-                            root.copy_from_slice(&vrf_subtree_root(
-                                seed,
-                                k as u64 * VRF_SUBTREE_LEAVES,
-                            ));
-                        }
-                    }));
-                    if done.is_ok() {
-                        hashed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    }
-                }
-            });
-        }
+    let seeds: Vec<[u8; 32]> = (0..count).map(|i| unsafe { seed_at(seeds, i) }).collect();
+    let slots = range(first, last);
+    let keys = run_many(count, threads, |i| {
+        VrfKey::pruned(seeds[i], slots.clone()?).map(LeanVrfKey::new)
     });
-    hashed.load(std::sync::atomic::Ordering::Relaxed)
+    let mut built = 0;
+    for (i, key) in keys.into_iter().enumerate() {
+        let ptr = match key {
+            Some(key) => {
+                unsafe {
+                    std::ptr::copy_nonoverlapping(
+                        key.root.as_ptr(),
+                        roots_out.add(VRF_VALUE_LEN * i),
+                        VRF_VALUE_LEN,
+                    )
+                };
+                built += 1;
+                Box::into_raw(Box::new(key))
+            }
+            None => std::ptr::null_mut(),
+        };
+        unsafe { *keys_out.add(i) = ptr };
+    }
+    built
+}
+
+/// Loads the VRF key of `seed` from `cache`, the `cache_len` bytes of
+/// `leanvrf_key_cache` (the bytes after the root in a `.vrf` record of the
+/// genesis tooling), without hashing its range. Null if the cache is
+/// malformed or does not lead to `root`. Free with `leanvrf_key_free`.
+///
+/// # Safety
+/// `seed` must point to 32 readable bytes, `root` to 40 and `cache` to
+/// `cache_len`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn leanvrf_key_from_cache(
+    seed: *const u8,
+    root: *const u8,
+    cache: *const u8,
+    cache_len: usize,
+) -> *mut LeanVrfKey {
+    if seed.is_null() || root.is_null() || cache.is_null() {
+        return std::ptr::null_mut();
+    }
+    let seed = unsafe { seed_at(seed, 0) };
+    let root: &[u8; VRF_VALUE_LEN] = unsafe { &*(root as *const [u8; VRF_VALUE_LEN]) };
+    let cache = unsafe { std::slice::from_raw_parts(cache, cache_len) };
+    match catch_unwind(|| VrfKey::from_cache_bytes(seed, root, cache)) {
+        Ok(Some(key)) => Box::into_raw(Box::new(LeanVrfKey::new(key))),
+        _ => std::ptr::null_mut(),
+    }
+}
+
+/// Copies the cache of `key`, its range and its cached layer, to the
+/// `capacity` bytes at `cache_out` if it fits. Returns the size of the cache,
+/// 0 on failure.
+///
+/// # Safety
+/// `key` must be a live key and `cache_out` have `capacity` writable bytes;
+/// `cache_out` may be null when `capacity` is 0.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn leanvrf_key_cache(
+    key: *const LeanVrfKey,
+    cache_out: *mut u8,
+    capacity: usize,
+) -> usize {
+    if key.is_null() {
+        return 0;
+    }
+    let key = unsafe { &*key };
+    match catch_unwind(AssertUnwindSafe(|| key.key.cache_to_bytes())) {
+        Ok(cache) => {
+            if cache.len() <= capacity && !cache_out.is_null() {
+                unsafe { std::ptr::copy_nonoverlapping(cache.as_ptr(), cache_out, cache.len()) };
+            }
+            cache.len()
+        }
+        Err(_) => 0,
+    }
+}
+
+/// Writes the root of `key` to `root_out` (40 bytes).
+///
+/// # Safety
+/// `key` must be a live key; `root_out` must have 40 writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn leanvrf_key_root(key: *const LeanVrfKey, root_out: *mut u8) {
+    if key.is_null() || root_out.is_null() {
+        return;
+    }
+    let key = unsafe { &*key };
+    unsafe { std::ptr::copy_nonoverlapping(key.root.as_ptr(), root_out, VRF_VALUE_LEN) };
+}
+
+/// Writes the proof of `slot`, its secret then the 32 siblings of its leaf
+/// (1320 bytes), to `proof_out`. Returns 1 on success, 0 when `slot` is
+/// outside the key's range.
+///
+/// # Safety
+/// `key` must be a live key; `proof_out` must have 1320 writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn leanvrf_proof(key: *const LeanVrfKey, slot: u32, proof_out: *mut u8) -> i32 {
+    if key.is_null() || proof_out.is_null() {
+        return 0;
+    }
+    let key = unsafe { &*key };
+    match catch_unwind(AssertUnwindSafe(|| key.key.proof(slot))) {
+        Ok(Some(proof)) => {
+            unsafe {
+                std::ptr::copy_nonoverlapping(proof.as_flattened().as_ptr(), proof_out, VRF_PROOF_SIZE)
+            };
+            1
+        }
+        _ => 0,
+    }
+}
+
+/// Whether the 1320-byte `proof` reveals the secret of `slot` under the
+/// 40-byte `root`: `is_valid_vrf_proof` of the PQ spec. Returns 1 if it does.
+///
+/// # Safety
+/// `root` must be 40 readable bytes and `proof` 1320.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn leanvrf_verify(root: *const u8, slot: u64, proof: *const u8) -> i32 {
+    if root.is_null() || proof.is_null() {
+        return 0;
+    }
+    let root: &[u8; VRF_VALUE_LEN] = unsafe { &*(root as *const [u8; VRF_VALUE_LEN]) };
+    let proof: &VrfProof = unsafe { &*(proof as *const VrfProof) };
+    match catch_unwind(|| verify_vrf_proof(root, slot, proof)) {
+        Ok(true) => 1,
+        _ => 0,
+    }
+}
+
+/// Frees a key from `leanvrf_key_gen_many` or `leanvrf_key_from_cache`. Null
+/// is ignored.
+///
+/// # Safety
+/// `key` must come from this library and not be used afterwards.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn leanvrf_key_free(key: *mut LeanVrfKey) {
+    if !key.is_null() {
+        drop(unsafe { Box::from_raw(key) });
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -586,8 +684,8 @@ fn aggregate(request: &[u8], expected_claims: &[u8], log_inv_rate: usize) -> Res
 /// `request` is, with every count and length as 8 little-endian bytes: the
 /// number of children and, per child, the length and bytes of its claims and
 /// the length and bytes of its proof; then the number of signatures and, per
-/// signature, the public key (32 bytes), the message (32) and the signature
-/// (2404). Claims are in the encoding of `leanvm_verify`. The proof has to
+/// signature, the public key (40 bytes), the message (40) and the signature
+/// (2264). Claims are in the encoding of `leanvm_verify`. The proof has to
 /// prove exactly `expected_claims`.
 ///
 /// Returns 1 with the proof in `out`, or 0 with the reason as text. Free
@@ -638,8 +736,8 @@ pub unsafe extern "C" fn leanvm_free(data: *mut u8, len: usize) {
 }
 
 /// Whether `proof` proves exactly `claims`: the number of leanXMSS claims as
-/// 8 little-endian bytes, each claim as a public key (32 bytes) and a message
-/// (32), strictly sorted, then 9 zero bytes (no leanSPHINCS claims, no data
+/// 8 little-endian bytes, each claim as a public key (40 bytes) and a message
+/// (40), strictly sorted, then 9 zero bytes (no leanSPHINCS claims, no data
 /// commitment). Returns 1 if it does, 0 if not, -1 when that cannot be told.
 ///
 /// # Safety
@@ -674,12 +772,13 @@ pub unsafe extern "C" fn leanvm_verify(
 mod tests {
     use super::*;
 
-    const ATTESTATION_LEAF: u32 = 0;
-    const SLOT_DUTY_LEAF: u32 = 24576 << 16;
+    /// A small range, so that the tests hash few one-time keys.
+    const FIRST: u32 = 1000;
+    const LAST: u32 = 1000 + 2047;
 
-    fn key_gen(seed: &[u8; 32]) -> (*mut LeanXmssKey, [u8; 32]) {
-        let mut pubkey = [0u8; 32];
-        let key = unsafe { leanxmss_key_gen(seed.as_ptr(), pubkey.as_mut_ptr()) };
+    fn key_gen(seed: &[u8; 32]) -> (*mut LeanXmssKey, [u8; PUB_KEY_SIZE]) {
+        let mut pubkey = [0u8; PUB_KEY_SIZE];
+        let key = unsafe { leanxmss_key_gen(seed.as_ptr(), FIRST, LAST, pubkey.as_mut_ptr()) };
         assert!(!key.is_null());
         (key, pubkey)
     }
@@ -691,7 +790,7 @@ mod tests {
         out
     }
 
-    fn sign(key: *const LeanXmssKey, message: &[u8; 32], leaf_index: u32) -> Vec<u8> {
+    fn sign(key: *const LeanXmssKey, message: &[u8; MESSAGE_LEN], leaf_index: u32) -> Vec<u8> {
         let mut signature = vec![0u8; SIG_SIZE];
         assert_eq!(
             unsafe { leanxmss_sign(key, message.as_ptr(), leaf_index, signature.as_mut_ptr()) },
@@ -701,18 +800,32 @@ mod tests {
     }
 
     #[test]
-    fn sign_and_verify() {
+    fn sign_and_verify_inside_the_range_only() {
         let (key, pubkey) = key_gen(&[1; 32]);
-        let message = [2u8; 32];
-        let signature = sign(key, &message, 5);
+        let message = [2u8; MESSAGE_LEN];
+        let signature = sign(key, &message, FIRST + 5);
+        // The leaf index leads the signature, little-endian
+        assert_eq!(signature[..4], (FIRST + 5).to_le_bytes());
         assert_eq!(
             unsafe { leanxmss_verify(pubkey.as_ptr(), message.as_ptr(), signature.as_ptr()) },
             1
         );
         assert_eq!(
-            unsafe { leanxmss_verify(pubkey.as_ptr(), [3u8; 32].as_ptr(), signature.as_ptr()) },
+            unsafe {
+                leanxmss_verify(pubkey.as_ptr(), [3u8; MESSAGE_LEN].as_ptr(), signature.as_ptr())
+            },
             0
         );
+        let mut out = vec![0u8; SIG_SIZE];
+        for outside in [FIRST - 1, LAST + 1] {
+            assert_eq!(
+                unsafe { leanxmss_sign(key, message.as_ptr(), outside, out.as_mut_ptr()) },
+                0
+            );
+        }
+        let (mut first, mut last) = (0, 0);
+        unsafe { leanxmss_key_leaves(key, &mut first, &mut last) };
+        assert_eq!((first, last), (FIRST, LAST));
         unsafe { leanxmss_key_free(key) };
     }
 
@@ -721,32 +834,70 @@ mod tests {
         let seed = [4u8; 32];
         let (key, pubkey) = key_gen(&seed);
         let mut param = [0u8; PUBLIC_PARAM_LEN];
-        assert_eq!(unsafe { leanxmss_public_param(seed.as_ptr(), param.as_mut_ptr()) }, 1);
+        assert_eq!(
+            unsafe { leanxmss_public_param(seed.as_ptr(), FIRST, LAST, param.as_mut_ptr()) },
+            1
+        );
         assert_eq!(param, pubkey[PUB_KEY_SIZE - PUBLIC_PARAM_LEN..]);
+        // Another range is another key
+        let mut other = [0u8; PUBLIC_PARAM_LEN];
+        assert_eq!(
+            unsafe { leanxmss_public_param(seed.as_ptr(), FIRST, LAST + 1, other.as_mut_ptr()) },
+            1
+        );
+        assert_ne!(param, other);
+        assert_eq!(
+            unsafe { leanxmss_public_param(seed.as_ptr(), LAST, FIRST, other.as_mut_ptr()) },
+            0
+        );
         unsafe { leanxmss_key_free(key) };
+    }
+
+    #[test]
+    fn many_keys_are_the_keys_of_one() {
+        let seeds: Vec<u8> = (0..3u8).flat_map(|i| [i + 20; 32]).collect();
+        let mut pubkeys = vec![0u8; PUB_KEY_SIZE * 3];
+        let mut keys = [std::ptr::null_mut(); 3];
+        assert_eq!(
+            unsafe {
+                leanxmss_key_gen_many(
+                    seeds.as_ptr(),
+                    3,
+                    FIRST,
+                    LAST,
+                    2,
+                    pubkeys.as_mut_ptr(),
+                    keys.as_mut_ptr(),
+                )
+            },
+            3
+        );
+        for (i, seed) in seeds.chunks(32).enumerate() {
+            let (key, pubkey) = key_gen(seed.try_into().unwrap());
+            assert_eq!(pubkeys[PUB_KEY_SIZE * i..PUB_KEY_SIZE * (i + 1)], pubkey);
+            unsafe { leanxmss_key_free(key) };
+            unsafe { leanxmss_key_free(keys[i]) };
+        }
     }
 
     #[test]
     fn key_loads_from_its_cache_only() {
         let seed = [5u8; 32];
         let (key, pubkey) = key_gen(&seed);
-        assert_eq!(cache(key).len(), 4096);
-        assert_eq!(unsafe { leanxmss_prepare(key, ATTESTATION_LEAF) }, 1);
-        assert_eq!(unsafe { leanxmss_prepare(key, SLOT_DUTY_LEAF) }, 1);
         let bytes = cache(key);
-        // The record size of the files of `--xmss-cache-url`
-        assert_eq!(bytes.len(), 14696);
+        // The range, then the cached level
+        assert_eq!(bytes[..8], [FIRST.to_le_bytes(), LAST.to_le_bytes()].concat());
 
-        let load = |seed: &[u8; 32], pubkey: &[u8; 32], bytes: &[u8]| unsafe {
+        let load = |seed: &[u8; 32], pubkey: &[u8; PUB_KEY_SIZE], bytes: &[u8]| unsafe {
             leanxmss_key_from_cache(seed.as_ptr(), pubkey.as_ptr(), bytes.as_ptr(), bytes.len())
         };
         let loaded = load(&seed, &pubkey, &bytes);
         assert!(!loaded.is_null());
-        let mut loaded_pubkey = [0u8; 32];
+        let mut loaded_pubkey = [0u8; PUB_KEY_SIZE];
         unsafe { leanxmss_key_public_key(loaded, loaded_pubkey.as_mut_ptr()) };
         assert_eq!(loaded_pubkey, pubkey);
-        let message = [6u8; 32];
-        for leaf_index in [ATTESTATION_LEAF + 3, SLOT_DUTY_LEAF + 9] {
+        let message = [6u8; MESSAGE_LEN];
+        for leaf_index in [FIRST, FIRST + 1500, LAST] {
             assert_eq!(sign(loaded, &message, leaf_index), sign(key, &message, leaf_index));
         }
         assert_eq!(cache(loaded), bytes);
@@ -767,73 +918,95 @@ mod tests {
         unsafe { leanxmss_key_free(key) };
     }
 
-    #[test]
-    fn vrf_subtree_roots_do_not_depend_on_threads() {
-        let seeds: Vec<u8> = (0..3u8).flat_map(|i| [i + 8; 32]).collect();
-        let roots = |threads: usize| {
-            let mut out = vec![0u8; 32 * 4 * 3];
-            assert_eq!(
-                unsafe {
-                    leanxmss_vrf_subtree_roots_many(seeds.as_ptr(), 3, 4, threads, out.as_mut_ptr())
-                },
-                3
-            );
-            out
-        };
-        let one = roots(1);
-        assert_eq!(roots(3), one);
-        assert_eq!(roots(0), one);
-        // Per seed, subtree `k` starts at leaf `1024 * k`
-        for (i, seed) in seeds.chunks(32).enumerate() {
-            let seed: [u8; 32] = seed.try_into().unwrap();
-            for k in 0..4 {
-                let at = 32 * (4 * i + k);
-                assert_eq!(one[at..at + 32], vrf_subtree_root(&seed, 1024 * k as u64));
-            }
-        }
+    fn vrf_keys(seeds: &[u8], first: u32, last: u32) -> (Vec<*mut LeanVrfKey>, Vec<u8>) {
+        let count = seeds.len() / 32;
+        let mut roots = vec![0u8; VRF_VALUE_LEN * count];
+        let mut keys = vec![std::ptr::null_mut(); count];
         assert_eq!(
-            unsafe { leanxmss_vrf_subtree_roots_many(seeds.as_ptr(), 0, 4, 1, std::ptr::null_mut()) },
-            0
+            unsafe {
+                leanvrf_key_gen_many(
+                    seeds.as_ptr(),
+                    count,
+                    first,
+                    last,
+                    0,
+                    roots.as_mut_ptr(),
+                    keys.as_mut_ptr(),
+                )
+            },
+            count
         );
+        (keys, roots)
+    }
+
+    fn vrf_proof(key: *const LeanVrfKey, slot: u32) -> Option<Vec<u8>> {
+        let mut proof = vec![0u8; VRF_PROOF_SIZE];
+        (unsafe { leanvrf_proof(key, slot, proof.as_mut_ptr()) } == 1).then_some(proof)
+    }
+
+    /// The test vector of Lighthouse's orb-devnet-0 VRF tree (leanVM
+    /// bindings-v0.24.0-beta.1, whose keys 0.24.0 keeps): seed `[9; 32]` over
+    /// the slots `0..=1023`.
+    #[test]
+    fn vrf_root_of_the_shared_test_vector() {
+        let (keys, roots) = vrf_keys(&[9u8; 32], 0, 1023);
+        let mut root = [0u8; VRF_VALUE_LEN];
+        unsafe { leanvrf_key_root(keys[0], root.as_mut_ptr()) };
+        assert_eq!(root[..], roots[..]);
+        let expected = "0f698fdb8356588072fd0dbb0b78dbb07a48ed3e1d338a4fd70aa01a7c30f2452663a997808be731";
+        let hex: String = root.iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(hex, expected);
+        unsafe { leanvrf_key_free(keys[0]) };
     }
 
     #[test]
-    fn vrf_leaves_commit_to_secrets() {
-        let seed = [9u8; 32];
-        let secret = vrf_secret(&seed, 5);
-        let mut data = b"VRF_SECRET".to_vec();
-        data.extend_from_slice(&seed);
-        data.extend_from_slice(&5u64.to_le_bytes());
-        assert_eq!(secret, keccak256::hash(&data));
-        let mut data = b"VRF_LEAF".to_vec();
-        data.extend_from_slice(&secret);
-        data.extend_from_slice(&5u64.to_le_bytes());
-        assert_eq!(vrf_leaf(&secret, 5), keccak256::hash(&data));
-        // The same tree as leanVM's
-        let key = lean_vm::lean_vrf::VrfKey::new(seed, 0..1024).unwrap();
-        let proof = key.proof(5).unwrap();
-        assert_eq!(proof[0], secret);
-        assert_eq!(proof[1], vrf_leaf(&vrf_secret(&seed, 4), 4));
-        let mut node = vrf_subtree_root(&seed, 0);
-        let mut other = vrf_leaf(&secret, 5);
-        for (height, sibling) in proof[1..].iter().enumerate() {
-            other = if (5 >> height) & 1 == 1 {
-                keccak256::hash_pair(sibling, &other)
-            } else {
-                keccak256::hash_pair(&other, sibling)
-            };
-            if height == 9 {
-                assert_eq!(other, node);
-            }
-            if height >= 10 {
-                node = keccak256::hash_pair(&node, sibling);
-            }
-        }
-        assert_eq!(node, key.root());
-        assert_eq!(other, key.root());
+    fn vrf_proofs_verify_under_their_root_and_slot_only() {
+        let (keys, roots) = vrf_keys(&[11u8; 32], 4096, 4096 + 4095);
+        let root = &roots[..VRF_VALUE_LEN];
+        let proof = vrf_proof(keys[0], 5000).unwrap();
+        let verify = |root: &[u8], slot: u64, proof: &[u8]| unsafe {
+            leanvrf_verify(root.as_ptr(), slot, proof.as_ptr())
+        };
+        assert_eq!(verify(root, 5000, &proof), 1);
+        assert_eq!(verify(root, 5001, &proof), 0);
+        // The leaf commits to all 64 bits of the slot
+        assert_eq!(verify(root, 5000 + (1 << 32), &proof), 0);
+        let mut tampered = proof.clone();
+        tampered[0] ^= 1;
+        assert_eq!(verify(root, 5000, &tampered), 0);
+        assert!(vrf_proof(keys[0], 4095).is_none());
+        assert!(vrf_proof(keys[0], 4096 + 4096).is_none());
+        unsafe { leanvrf_key_free(keys[0]) };
     }
 
-    fn claims(claims: &[([u8; 32], [u8; 32])]) -> Vec<u8> {
+    #[test]
+    fn vrf_key_loads_from_its_cache_only() {
+        let seed = [12u8; 32];
+        let (keys, roots) = vrf_keys(&seed, 0, 2047);
+        let root: [u8; VRF_VALUE_LEN] = roots[..].try_into().unwrap();
+        let len = unsafe { leanvrf_key_cache(keys[0], std::ptr::null_mut(), 0) };
+        let mut bytes = vec![0u8; len];
+        assert_eq!(unsafe { leanvrf_key_cache(keys[0], bytes.as_mut_ptr(), len) }, len);
+        assert_eq!(bytes[..8], [0u32.to_le_bytes(), 2047u32.to_le_bytes()].concat());
+
+        let load = |seed: &[u8; 32], root: &[u8; VRF_VALUE_LEN], bytes: &[u8]| unsafe {
+            leanvrf_key_from_cache(seed.as_ptr(), root.as_ptr(), bytes.as_ptr(), bytes.len())
+        };
+        let loaded = load(&seed, &root, &bytes);
+        assert!(!loaded.is_null());
+        for slot in [0, 777, 2047] {
+            assert_eq!(vrf_proof(loaded, slot), vrf_proof(keys[0], slot));
+        }
+        let mut tampered = bytes.clone();
+        *tampered.last_mut().unwrap() ^= 1;
+        assert!(load(&seed, &root, &tampered).is_null());
+        assert!(load(&[13; 32], &root, &bytes).is_null());
+        assert!(load(&seed, &root, &bytes[..bytes.len() - 1]).is_null());
+        unsafe { leanvrf_key_free(loaded) };
+        unsafe { leanvrf_key_free(keys[0]) };
+    }
+
+    fn claims(claims: &[([u8; PUB_KEY_SIZE], [u8; MESSAGE_LEN])]) -> Vec<u8> {
         let mut sorted = claims.to_vec();
         sorted.sort_unstable();
         let mut out = (sorted.len() as u64).to_le_bytes().to_vec();
@@ -873,12 +1046,12 @@ mod tests {
         assert_eq!(leanvm_setup(0), 1);
         assert_eq!(leanvm_setup(0), 1);
         assert_eq!(leanvm_setup(1), 0);
-        assert_eq!(leanvm_max_children(), 16);
+        assert_eq!(leanvm_max_children(), lean_vm::MAX_RECURSIONS);
 
         let (key, pubkey) = key_gen(&[10; 32]);
         let mut children = Vec::new();
-        for message in [[1u8; 32], [2u8; 32]] {
-            let signature = sign(key, &message, ATTESTATION_LEAF + 1);
+        for message in [[1u8; MESSAGE_LEN], [2u8; MESSAGE_LEN]] {
+            let signature = sign(key, &message, FIRST + 1);
             let mut request = 0u64.to_le_bytes().to_vec();
             request.extend_from_slice(&1u64.to_le_bytes());
             request.extend_from_slice(&pubkey);
@@ -887,9 +1060,9 @@ mod tests {
             let expected = claims(&[(pubkey, message)]);
             let proof = run_aggregate(&request, &expected).unwrap();
             assert_eq!(verify(&expected, &proof), 1);
-            assert_eq!(verify(&claims(&[(pubkey, [3; 32])]), &proof), 0);
+            assert_eq!(verify(&claims(&[(pubkey, [3; MESSAGE_LEN])]), &proof), 0);
             // Other claims than those the signatures give
-            assert!(run_aggregate(&request, &claims(&[(pubkey, [3; 32])])).is_err());
+            assert!(run_aggregate(&request, &claims(&[(pubkey, [3; MESSAGE_LEN])])).is_err());
             children.push((expected, proof));
         }
 
@@ -901,7 +1074,7 @@ mod tests {
             request.extend_from_slice(proof);
         }
         request.extend_from_slice(&0u64.to_le_bytes());
-        let both = claims(&[(pubkey, [1; 32]), (pubkey, [2; 32])]);
+        let both = claims(&[(pubkey, [1; MESSAGE_LEN]), (pubkey, [2; MESSAGE_LEN])]);
         let merged = run_aggregate(&request, &both).unwrap();
         assert_eq!(verify(&both, &merged), 1);
         assert_eq!(verify(&children[0].0, &merged), 0);

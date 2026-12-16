@@ -1116,7 +1116,7 @@ func encodeString*(value: VRFProof): RestResult[string] =
   var res = newStringOfCap(VrfProofHexSize + 2)
   res.add "0x"
   for node in value:
-    res.add toHex(node.data)
+    res.add toHex(node.blob)
   ok(res)
 
 func encodeString*(value: StateIdent): RestResult[string] =
@@ -1329,7 +1329,8 @@ func decodeString*(t: typedesc[VRFProof],
       return err("Unable to decode VRF proof value")
   var res: VRFProof
   for i in 0 ..< res.len:
-    res[i].data[0 .. ^1] = bytes.toOpenArray(i * 32, i * 32 + 31)
+    res[i].blob[0 .. ^1] = bytes.toOpenArray(
+      i * VRF_VALUE_SIZE, (i + 1) * VRF_VALUE_SIZE - 1)
   ok(res)
 
 func decodeString*(t: typedesc[ValidatorPubKey],

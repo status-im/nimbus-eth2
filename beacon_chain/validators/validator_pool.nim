@@ -21,6 +21,8 @@ import
   ../filepath, ../conf,
   ./[pq_tree_cache, slashing_protection, xmss_leaf_record]
 
+from std/strutils import split, parseBiggestUInt
+
 export
   streams, keystore, phase0, altair, tables, uri, crypto, signatures,
   rest_types, eth2_rest_serialization, rest_remote_signer_calls,
@@ -95,6 +97,10 @@ type
       ## of the validator's ERC-8519 keystore, or the one found for its BLS
       ## key in the mnemonic. Else the PQ keys derive from the BLS secret
       ## key, as on the first PQ devnets
+    pqAccount*: Opt[uint64]
+      ## The ERC-8517 account of ``pqAccountSeed``, when it was found in the
+      ## mnemonic: the index of the validator's records in the files of the
+      ## genesis tooling of a devnet
     pqAccountSeedLookedUp: bool
       ## Whether the account seed has been looked for in the mnemonic
     pqKeystoreRefused: bool
@@ -103,7 +109,7 @@ type
 
   PqValidatorKeys* = ref object
     xmss*: XMSSSecretKeyRef
-    vrf*: VrfTree
+    vrf*: VrfKeyRef
     signedLeaves: Table[uint64, Eth2Digest]
       ## Signing root signed at each leaf: an XMSS key must never sign two
       ## different messages at the same leaf.
@@ -111,6 +117,13 @@ type
       ## Persistent copy of `signedLeaves`, when configured
     taskpool: Taskpool
       ## Threads that sign, when configured
+
+  PqKeyRanges* = object
+    ## The ranges the PQ keys of a network are built over, `xmss_leaves` and
+    ## `vrf_slots` of the genesis tooling: a key over another range is
+    ## another key.
+    xmss*: XMSSLeafRange
+    vrf*: VrfSlotRange
 
   PqSeedSource* = object
     ## The accounts `accountMin ..< accountMax` of the validator role of a
@@ -121,9 +134,9 @@ type
     accountMin*: uint64
     accountMax*: uint64
 
-  PqTreeCacheSummary = tuple[xmssBottomTrees: seq[uint32], vrf: bool]
-    ## The XMSS bottom trees, sorted, and whether the VRF subtree roots are
-    ## in the record of a validator in the file of its trees
+  PqTreeCacheSummary = tuple[xmssPubkey: XMSSPubkey, vrfRoot: Opt[VRFRoot]]
+    ## The keys whose caches are in the record of a validator in the file of
+    ## its trees
 
   SignResponse* = Web3SignerDataResponse
 
@@ -141,12 +154,9 @@ type
       ## Signed XMSS leaves of PQ validators, kept across restarts
     pqTaskpool*: Taskpool
       ## Threads that make the XMSS signatures of PQ validators
-    pqAheadTrees: seq[uint64]
-      ## XMSS bottom trees last built ahead of the wall clock
-    pqAheadKeys: int
-      ## Number of PQ keys they were built for
-    pqAheadBusy: bool
-      ## Whether such trees are being built
+    pqKeyRanges*: Opt[PqKeyRanges]
+      ## The ranges the PQ keys of the network are built over; none while not
+      ## known, when no PQ key can be derived
     pqTreeCachePath*: string
       ## File that the trees of the PQ keys are kept in across restarts, see
       ## `pq_tree_cache`; none when empty
@@ -998,7 +1008,9 @@ func vrfSeed(validator: AttachedValidator): array[32, byte] =
   if validator.pqAccountSeed.isSome:
     derive_vrf_seed(validator.pqAccountSeed.get)
   else:
-    vrfSeed(validator.data.privateKey.toRaw())
+    toSha256Digest(
+      @("vrf-seed".toOpenArrayByte(0, 7)) &
+      @(validator.data.privateKey.toRaw()))
 
 const PQ_SEED_ACCOUNT_SCAN = 1'u64 shl 17
   ## Accounts of the mnemonic looked through for the keys of local
@@ -1065,6 +1077,7 @@ proc assignPqAccountSeeds*(pool: var ValidatorPool) =
     if pending.pop(pubkey, validator):
       validator.pqAccountSeed = Opt.some(
         derive_account_seed(roleNode, account).expect("checked range"))
+      validator.pqAccount = Opt.some account
       validator.pqAccountSeedLookedUp = true
     inc account
 
@@ -1082,20 +1095,21 @@ func pqKeysFromBlsKey*(validator: AttachedValidator): bool =
   ## for want of an account seed.
   validator.kind == ValidatorKind.Local and validator.pqAccountSeed.isNone
 
-func needsPqKeys(validator: AttachedValidator): bool =
+func needsPqKeys*(validator: AttachedValidator): bool =
   ## Whether the PQ keys of ``validator`` are still to be derived.
   validator.kind == ValidatorKind.Local and validator.pqKeys.isNil and
     not validator.pqKeystoreRefused
 
 type
   XmssTreeCache* = object
-    ## The precomputed trees of the XMSS key of a local validator, see
-    ## `--xmss-cache-url`.
+    ## The caches of the PQ keys of a local validator, see `--xmss-cache-url`
+    ## and `--vrf-cache-url`.
     pubkey*: XMSSPubkey
+      ## The XMSS public key the cache is expected to be of
     trees*: seq[byte]
-    vrfSubtreeRoots*: seq[byte]
-      ## The roots of the subtrees of the VRF tree of the validator, when its
-      ## trees come from the file the node keeps them in; empty otherwise
+      ## The `treeCache` of the XMSS key; empty when not known
+    vrfRecord*: seq[byte]
+      ## The root of the VRF key followed by its `cache`; empty when not known
 
   XmssTreeCaches* = Table[ValidatorPubKey, XmssTreeCache]
 
@@ -1103,117 +1117,155 @@ type
     pubkey: ValidatorPubKey
     param: array[XMSS_PUBLIC_PARAM_SIZE, byte]
 
+func parsePqRange*(value: string): Result[tuple[first, last: uint32], string] =
+  ## A range `first:last` of leaf indices or slots, both ends included, or
+  ## `full`, as the genesis tooling writes them.
+  if value == "full":
+    return ok((0'u32, high(uint32)))
+  let parts = value.split(':')
+  if parts.len != 2:
+    return err("expected first:last or full, got " & value)
+  try:
+    let
+      first = parseBiggestUInt(parts[0])
+      last = parseBiggestUInt(parts[1])
+    if first > last or last > high(uint32):
+      return err("invalid range " & value)
+    ok((uint32(first), uint32(last)))
+  except ValueError:
+    err("invalid range " & value)
+
 proc pqPublicParams*(pool: ValidatorPool): seq[XmssPublicParam] =
   ## The public parameter of the XMSS key of each local validator whose PQ
   ## keys are not derived yet. It is the second half of the XMSS public key
   ## and, unlike the first half, takes a single hash to compute.
   var res: seq[XmssPublicParam]
+  let ranges = pool.pqKeyRanges.valueOr:
+    return res
   for validator in pool.validators.values:
     if validator.needsPqKeys:
-      let param = xmssPublicParam(xmssSeed(validator)).valueOr:
+      let param = xmssPublicParam(xmssSeed(validator), ranges.xmss).valueOr:
         continue
       res.add (validator.pubkey, param)
   res
 
-proc pqVrfSecondLeaves*(
-    pool: ValidatorPool): Table[Eth2Digest, ValidatorPubKey] =
-  ## Leaf 1 of the VRF tree of each local validator whose PQ keys are not
-  ## derived yet: two hashes, which the validator's record in the file of
-  ## `--vrf-state-url` starts with.
-  var res: Table[Eth2Digest, ValidatorPubKey]
-  for validator in pool.validators.values:
-    if validator.needsPqKeys:
-      res[vrfLeaf(vrfSeed(validator), 1)] = validator.pubkey
-  res
+func vrfRecordRoot(record: openArray[byte]): Opt[VRFRoot] =
+  ## The root a VRF record starts with, see `XmssTreeCache.vrfRecord`.
+  if record.len <= VRF_VALUE_SIZE:
+    return Opt.none(VRFRoot)
+  var root: VRFRoot
+  root.blob[0 ..< VRF_VALUE_SIZE] = record.toOpenArray(0, VRF_VALUE_SIZE - 1)
+  Opt.some root
 
 proc initPqKeys*(pool: var ValidatorPool, caches: XmssTreeCaches) =
-  ## Derive the PQ keys of local validators that do not have them yet. An
-  ## XMSS key with a tree cache in ``caches`` loads in milliseconds; hashing
-  ## the trees of the others takes a few seconds per key. The populated part
-  ## of each VRF tree is hashed as well, a second per key. Both run on all
-  ## cores.
+  ## Derive the PQ keys of local validators that do not have them yet. A key
+  ## with a cache in ``caches`` loads in milliseconds; hashing the trees of
+  ## the others takes about a second per key for the ranges of a devnet. Both
+  ## run on all cores.
+  let ranges = pool.pqKeyRanges.valueOr:
+    var pending = 0
+    for validator in pool.validators.values:
+      if validator.needsPqKeys:
+        inc pending
+    if pending > 0:
+      error "The ranges of the PQ keys of the network are not known, PQ " &
+        "validator keys cannot be derived; see --pq-xmss-leaves and " &
+        "--pq-vrf-slots", validators = pending
+    return
   var
     pending: seq[AttachedValidator]
     xmssKeys: seq[Opt[XMSSSecretKeyRef]]
-    toDerive: seq[int]
-    seeds: seq[array[32, byte]]
-    vrfSeeds: seq[array[32, byte]]
-    vrfRoots: seq[seq[byte]]
-    loaded = 0
+    vrfKeys: seq[Opt[VrfKeyRef]]
+    xmssToDerive, vrfToDerive: seq[int]
+    xmssSeeds, vrfSeeds: seq[array[32, byte]]
+    xmssLoaded, vrfLoaded = 0
   for validator in pool.validators.values:
     if not validator.needsPqKeys:
       continue
-    let seed = xmssSeed(validator)
+    let
+      xmssSeed = xmssSeed(validator)
+      vrfSeed = vrfSeed(validator)
     var
-      key = Opt.none(XMSSSecretKeyRef)
-      roots: seq[byte]
+      xmssKey = Opt.none(XMSSSecretKeyRef)
+      vrfKey = Opt.none(VrfKeyRef)
     caches.withValue(validator.pubkey, cache):
-      key = newXMSSSecretKey(seed, cache.pubkey, cache.trees)
-      if key.isSome:
-        inc loaded
-        if cache.vrfSubtreeRoots.len == VRF_SUBTREE_ROOTS_SIZE:
-          roots = cache.vrfSubtreeRoots
-      else:
-        # The cache is that of another key, or damaged
-        warn "XMSS tree cache does not match the validator key, hashing " &
-          "its trees instead", validator = shortLog(validator),
-          xmss_pubkey = shortLog(cache.pubkey)
-    if key.isNone:
-      toDerive.add pending.len
-      seeds.add seed
+      if cache.trees.len > 0:
+        xmssKey = newXMSSSecretKey(xmssSeed, cache.pubkey, cache.trees)
+        if xmssKey.isSome and xmssKey.get.leaves == ranges.xmss:
+          inc xmssLoaded
+        else:
+          # The cache is that of another key, or damaged
+          xmssKey.reset()
+          warn "XMSS tree cache does not match the validator key, hashing " &
+            "its trees instead", validator = shortLog(validator),
+            xmss_pubkey = shortLog(cache.pubkey)
+      let root = vrfRecordRoot(cache.vrfRecord)
+      if root.isSome:
+        vrfKey = newVrfKey(
+          vrfSeed, root.get, cache.vrfRecord.toOpenArray(
+            VRF_VALUE_SIZE, cache.vrfRecord.high))
+        if vrfKey.isSome:
+          inc vrfLoaded
+        else:
+          warn "VRF tree cache does not match the validator key, hashing " &
+            "its tree instead", validator = shortLog(validator),
+            vrf_root = shortLog(root.get)
+    if xmssKey.isNone:
+      xmssToDerive.add pending.len
+      xmssSeeds.add xmssSeed
+    if vrfKey.isNone:
+      vrfToDerive.add pending.len
+      vrfSeeds.add vrfSeed
     pending.add validator
-    xmssKeys.add key
-    vrfSeeds.add vrfSeed(validator)
-    vrfRoots.add roots
+    xmssKeys.add xmssKey
+    vrfKeys.add vrfKey
   if pending.len == 0:
     return
 
-  if loaded > 0:
-    info "Loaded PQ validator keys from tree caches", count = loaded
-  if toDerive.len > 0:
-    info "Deriving PQ validator keys", count = toDerive.len
-    let derived = newXMSSSecretKeys(seeds)
-    for i, at in toDerive:
+  if xmssLoaded > 0 or vrfLoaded > 0:
+    info "Loaded PQ validator keys from their caches",
+      xmss_keys = xmssLoaded, vrf_keys = vrfLoaded
+  if xmssToDerive.len > 0:
+    info "Deriving XMSS keys of PQ validators",
+      count = xmssToDerive.len, leaves = $ranges.xmss
+    let derived = newXMSSSecretKeys(xmssSeeds, ranges.xmss)
+    for i, at in xmssToDerive:
       xmssKeys[at] = derived[i]
+  if vrfToDerive.len > 0:
+    info "Hashing VRF trees of PQ validators",
+      count = vrfToDerive.len, slots = $ranges.vrf
+    let derived = newVrfKeys(vrfSeeds, ranges.vrf)
+    for i, at in vrfToDerive:
+      vrfKeys[at] = derived[i]
 
-  var
-    toHash: seq[int]
-    hashSeeds: seq[array[32, byte]]
-  for i, roots in vrfRoots:
-    if roots.len == 0:
-      toHash.add i
-      hashSeeds.add vrfSeeds[i]
-  if toHash.len < pending.len:
-    info "Loaded VRF trees of PQ validators",
-      count = pending.len - toHash.len
-  if toHash.len > 0:
-    info "Hashing VRF trees", count = toHash.len
-    let hashed = vrfSubtreeRoots(hashSeeds, VRF_SUBTREE_COUNT)
-    for i, at in toHash:
-      vrfRoots[at] = hashed[i]
   for i, validator in pending:
-    let key = xmssKeys[i].valueOr:
-      warn "Unable to derive XMSS key", validator = shortLog(validator)
-      continue
+    let
+      key = xmssKeys[i].valueOr:
+        warn "Unable to derive XMSS key", validator = shortLog(validator)
+        continue
+      vrf = vrfKeys[i].valueOr:
+        warn "Unable to derive VRF key", validator = shortLog(validator)
+        continue
     let named = validator.pqKeystorePubkey
     if named.isSome and named.get != key.pubkey:
       # ERC-8519: such a keystore is refused. Its public key was replaced,
-      # or it is that of another scheme
+      # it is that of another scheme, or that of a key over other leaves
       error "leanXMSS key of the seed in the keystore is not the public " &
-        "key that the keystore names, not using the keystore",
+        "key that the keystore names, not using the keystore; see " &
+        "--pq-xmss-leaves",
         validator = shortLog(validator), pubkey = validator.pubkey,
         keystore_xmss_pubkey = named.get.toHex(),
-        derived_xmss_pubkey = key.pubkey.toHex()
+        derived_xmss_pubkey = key.pubkey.toHex(), leaves = $ranges.xmss
       validator.pqKeystoreRefused = true
       continue
     validator.pqKeys = PqValidatorKeys(
       xmss: key,
-      # Hashed here when the batch above failed
-      vrf: VrfTree.init(vrfSeeds[i], vrfRoots[i]),
+      vrf: vrf,
       leafRecord: pool.xmssLeafRecord,
       taskpool: pool.pqTaskpool)
-    debug "Derived PQ validator key",
-      validator = shortLog(validator), xmss_pubkey = shortLog(key.pubkey)
+    debug "Derived PQ validator keys",
+      validator = shortLog(validator), xmss_pubkey = shortLog(key.pubkey),
+      vrf_root = shortLog(vrf.root)
 
 func xmssPubkey*(v: AttachedValidator): Opt[XMSSPubkey] =
   if v.pqKeys.isNil:
@@ -1221,30 +1273,15 @@ func xmssPubkey*(v: AttachedValidator): Opt[XMSSPubkey] =
   else:
     Opt.some v.pqKeys.xmss.pubkey
 
-func vrfRoot*(v: AttachedValidator): Opt[Eth2Digest] =
+func vrfRoot*(v: AttachedValidator): Opt[VRFRoot] =
   ## The root of the VRF tree behind the validator's RANDAO reveals.
   if v.pqKeys.isNil:
-    Opt.none(Eth2Digest)
+    Opt.none(VRFRoot)
   else:
-    v.pqKeys.vrf.root
-
-func needsVrfTreeState*(v: AttachedValidator): bool =
-  ## Whether the VRF tree of the validator's PQ keys lacks its precomputed
-  ## state: the validator cannot propose before it is loaded.
-  not v.pqKeys.isNil and v.pqKeys.vrf.root.isNone
-
-proc pqVrfMissingLeaves*(
-    pool: ValidatorPool): Table[Eth2Digest, ValidatorPubKey] =
-  ## `pqVrfSecondLeaves` for the local validators whose PQ keys are derived
-  ## and whose VRF tree lacks its state.
-  var res: Table[Eth2Digest, ValidatorPubKey]
-  for validator in pool.validators.values:
-    if validator.needsVrfTreeState:
-      res[vrfLeaf(vrfSeed(validator), 1)] = validator.pubkey
-  res
+    Opt.some v.pqKeys.vrf.root
 
 proc loadPqTreeCache*(pool: var ValidatorPool): XmssTreeCaches =
-  ## The trees of the PQ keys of local validators that the node wrote to its
+  ## The caches of the PQ keys of local validators that the node wrote to its
   ## file of them when it last ran, see `savePqTreeCache`: those of the
   ## validators whose PQ keys are not derived yet.
   var res: XmssTreeCaches
@@ -1254,15 +1291,14 @@ proc loadPqTreeCache*(pool: var ValidatorPool): XmssTreeCaches =
   pool.pqTreeCacheOnDisk.clear()
   for record in readPqTreeCache(pool.pqTreeCachePath):
     pool.pqTreeCacheOnDisk[record.pubkey] = (
-      sorted(xmssBottomTrees(record.xmssTrees)),
-      record.vrfSubtreeRoots.len > 0)
+      record.xmssPubkey, vrfRecordRoot(record.vrfRecord))
     let validator = pool.validators.getOrDefault(record.pubkey)
     if validator.isNil or validator.kind != ValidatorKind.Local or
         not validator.pqKeys.isNil:
       continue
     res[record.pubkey] = XmssTreeCache(
       pubkey: record.xmssPubkey, trees: record.xmssTrees,
-      vrfSubtreeRoots: record.vrfSubtreeRoots)
+      vrfRecord: record.vrfRecord)
   if pool.pqTreeCacheOnDisk.len > 0:
     info "Read trees of PQ validator keys",
       path = pool.pqTreeCachePath, records = pool.pqTreeCacheOnDisk.len,
@@ -1270,9 +1306,9 @@ proc loadPqTreeCache*(pool: var ValidatorPool): XmssTreeCaches =
   res
 
 proc savePqTreeCache*(pool: var ValidatorPool) =
-  ## Write the trees of the PQ keys of local validators to the file the node
+  ## Write the caches of the PQ keys of local validators to the file the node
   ## keeps them in, unless it holds them already: when the node starts again,
-  ## it loads them instead of hashing them, which takes seconds per key.
+  ## it loads them instead of hashing the trees, which takes a second per key.
   if pool.pqTreeCachePath.len == 0:
     return
   var
@@ -1282,7 +1318,7 @@ proc savePqTreeCache*(pool: var ValidatorPool) =
     if validator.pqKeys.isNil:
       continue
     let summary: PqTreeCacheSummary = (
-      sorted(xmssBottomTrees(validator.pqKeys.xmss.treeCache())), true)
+      validator.pqKeys.xmss.pubkey, Opt.some validator.pqKeys.vrf.root)
     if pool.pqTreeCacheOnDisk.getOrDefault(validator.pubkey) != summary:
       changed = true
     current[validator.pubkey] = summary
@@ -1298,13 +1334,12 @@ proc savePqTreeCache*(pool: var ValidatorPool) =
   for validator in pool.validators.values:
     if validator.pqKeys.isNil:
       continue
-    let xmssTrees = validator.pqKeys.xmss.treeCache()
-    # A tree built since the summary was made is written as well
-    current[validator.pubkey] = (sorted(xmssBottomTrees(xmssTrees)), true)
     writer.add(PqTreeCacheRecord(
         pubkey: validator.pubkey, xmssPubkey: validator.pqKeys.xmss.pubkey,
-        xmssTrees: xmssTrees,
-        vrfSubtreeRoots: validator.pqKeys.vrf.subtreeRoots)).isOkOr:
+        xmssTrees: validator.pqKeys.xmss.treeCache(),
+        vrfRecord:
+          @(validator.pqKeys.vrf.root.blob) & validator.pqKeys.vrf.cache())
+    ).isOkOr:
       writer.abandon()
       warn "Unable to write trees of PQ validator keys",
         path = pool.pqTreeCachePath, err = error
@@ -1317,171 +1352,6 @@ proc savePqTreeCache*(pool: var ValidatorPool) =
   info "Wrote trees of PQ validator keys",
     path = pool.pqTreeCachePath, validators = current.len,
     dur = Moment.now() - start
-
-proc loadVrfTreeStates*(
-    pool: var ValidatorPool,
-    states: openArray[(AttachedValidator, VrfTreeState)]
-): seq[AttachedValidator] =
-  ## Complete the VRF trees of validators with their precomputed states, and
-  ## return the validators whose state is not that of their tree. A state
-  ## that starts with leaf 1 of the validator's tree is that of the tree: when
-  ## it does not follow from the subtree roots held here, those roots are
-  ## wrong. They came from a tree cache; they are hashed again, about a second
-  ## per tree on all cores, and the cache is written anew.
-  var
-    res: seq[AttachedValidator]
-    rehash: seq[int]
-  for i, (validator, state) in states:
-    if validator.pqKeys.isNil or validator.pqKeys.vrf.load(state):
-      continue
-    if state.siblings[0] == vrfLeaf(vrfSeed(validator), 1):
-      rehash.add i
-    else:
-      res.add validator
-  if rehash.len == 0:
-    return res
-
-  warn "VRF trees of PQ validators do not match their VRF tree states, " &
-    "hashing them instead", count = rehash.len
-  let
-    seeds = rehash.mapIt(vrfSeed(states[it][0]))
-    hashed = vrfSubtreeRoots(seeds, VRF_SUBTREE_COUNT)
-  for k, i in rehash:
-    let (validator, state) = states[i]
-    # Hashed here when the batch failed
-    validator.pqKeys.vrf = VrfTree.init(seeds[k], hashed[k])
-    if not validator.pqKeys.vrf.load(state):
-      res.add validator
-    pool.pqTreeCacheOnDisk.withValue(validator.pubkey, onDisk):
-      # The roots on disk are those that were wrong
-      onDisk[].vrf = false
-  pool.savePqTreeCache()
-  res
-
-func pqTreeJobs(
-    pool: ValidatorPool, leaf_indices: openArray[uint64]
-): tuple[keys: seq[XMSSSecretKeyRef], leaves: seq[uint64], validators: int] =
-  ## One leaf of each bottom tree of ``leaf_indices`` for every local PQ key.
-  ## Two leaves of one tree would have two threads build that tree at once.
-  var
-    res: tuple[
-      keys: seq[XMSSSecretKeyRef], leaves: seq[uint64], validators: int]
-    distinctLeaves: seq[uint64]
-  for leaf_index in leaf_indices:
-    if not distinctLeaves.anyIt(it.bottomTree == leaf_index.bottomTree):
-      distinctLeaves.add leaf_index
-  for validator in pool.validators.values:
-    if validator.pqKeys.isNil:
-      continue
-    inc res.validators
-    for leaf_index in distinctLeaves:
-      res.keys.add validator.pqKeys.xmss
-      res.leaves.add leaf_index
-  res
-
-proc preparePqLeaves*(
-    pool: ValidatorPool, leaf_indices: openArray[uint64]) =
-  ## Build the XMSS bottom trees of ``leaf_indices`` for all local PQ keys in
-  ## parallel, so that signing at them does not stall the event loop: building
-  ## a tree takes seconds, signing in a built one milliseconds. A tree that is
-  ## already built is found without work.
-  let (keys, leaves, _) = pool.pqTreeJobs(leaf_indices)
-  if keys.len == 0:
-    return
-  let built = prepareMany(keys, leaves)
-  debug "Prepared XMSS bottom trees", requested = keys.len, built
-
-proc buildPqLeavesAhead(
-    pool: ref ValidatorPool, trees: seq[uint64],
-    keys: seq[XMSSSecretKeyRef], leaves: seq[uint64],
-    validators: int) {.async: (raises: []).} =
-  let
-    # A few threads of their own: those of the taskpool sign and verify
-    threads =
-      if pool[].pqTaskpool.isNil: 1
-      else: max(pool[].pqTaskpool.numThreads div 4, 1)
-    start = Moment.now()
-  info "Building XMSS bottom trees ahead",
-    validators, trees = keys.len, threads
-  let built =
-    try:
-      await prepareManyAsync(keys, leaves, threads)
-    except CancelledError:
-      Opt.none(int)
-  pool[].pqAheadBusy = false
-  if built.isSome:
-    pool[].pqAheadTrees = trees
-    pool[].pqAheadKeys = validators
-    info "Built XMSS bottom trees ahead",
-      validators, trees = built.get, dur = Moment.now() - start
-    pool[].savePqTreeCache()
-  else:
-    # Signing at a leaf of a missing tree builds it, in the signing thread
-    warn "Unable to build XMSS bottom trees ahead", validators
-
-proc preparePqLeavesAhead*(
-    pool: ref ValidatorPool, leaf_indices: openArray[uint64]) =
-  ## Build the XMSS bottom trees of ``leaf_indices`` for all local PQ keys in
-  ## the background, hours before the node signs at them. A key signs in one
-  ## tree for thousands of slots, and at the first leaf of the next tree every
-  ## key needs a new one at once: building them only then, a few seconds per
-  ## key, keeps a node with hundreds of validators from signing for minutes.
-  ## Does nothing when these trees were built already.
-  if pool[].pqAheadBusy:
-    return
-  var
-    trees: seq[uint64]
-    keys: seq[XMSSSecretKeyRef]
-    leaves: seq[uint64]
-    validators = 0
-  for leaf_index in leaf_indices:
-    trees.add leaf_index.bottomTree
-  for validator in pool[].validators.values:
-    if validator.pqKeys.isNil:
-      continue
-    inc validators
-    for leaf_index in leaf_indices:
-      keys.add validator.pqKeys.xmss
-      leaves.add leaf_index
-  if validators == 0 or
-      (trees == pool[].pqAheadTrees and validators == pool[].pqAheadKeys):
-    return
-  pool[].pqAheadBusy = true
-  asyncSpawn pool.buildPqLeavesAhead(trees, keys, leaves, validators)
-
-const PQ_PREPARE_AHEAD_EPOCHS* = 128
-  ## How far ahead of the wall clock the XMSS bottom trees of local validators
-  ## are built. A key signs in one tree for 256 epochs, and building the next
-  ## one takes several seconds per key on the few threads left to it: hours
-  ## for thousands of keys.
-
-proc preparePqLeavesAhead*(pool: ref ValidatorPool, slot: Slot) =
-  ## See that the XMSS bottom trees of the leaves signed at
-  ## `PQ_PREPARE_AHEAD_EPOCHS` from ``slot`` are built or being built, in the
-  ## background.
-  let ahead = slot + PQ_PREPARE_AHEAD_EPOCHS * SLOTS_PER_EPOCH
-  pool.preparePqLeavesAhead([
-    compute_xmss_attestation_leaf_index(ahead.epoch).expect(
-      "the epoch of a slot has a leaf"),
-    compute_xmss_leaf_index(ahead, LEAF_OFFSET_BEACON_PROPOSER)])
-
-proc preparePqLeavesFrom*(pool: ref ValidatorPool, wallSlot: Slot) =
-  ## Build the XMSS bottom trees of the leaves signed at in the epochs from
-  ## ``wallSlot``, for the local PQ keys just derived, and start building
-  ## those ahead; `preparePqLeavesAhead` keeps them ahead of the wall clock
-  ## afterwards.
-  pool[].preparePqLeaves([
-    compute_xmss_attestation_leaf_index(wallSlot.epoch).expect(
-      "the epoch of a slot has a leaf"),
-    compute_xmss_leaf_index(wallSlot, LEAF_OFFSET_BEACON_PROPOSER),
-    compute_xmss_leaf_index(
-      wallSlot + 3 * SLOTS_PER_EPOCH, LEAF_OFFSET_EXECUTION_PAYLOAD_ENVELOPE)])
-  pool.preparePqLeavesAhead(wallSlot)
-
-proc prepareXmssLeaf*(v: AttachedValidator, leaf_index: uint64) =
-  ## Build the bottom tree of ``leaf_index`` ahead of signing at it.
-  if not v.pqKeys.isNil:
-    discard v.pqKeys.xmss.prepare(leaf_index)
 
 proc xmssSign(
     v: AttachedValidator, leaf_index: uint64,
@@ -1515,7 +1385,7 @@ proc getVrfProof*(v: AttachedValidator, slot: Slot): Result[VRFProof, string] =
   if distinctBase(slot) >= (1'u64 shl VRF_TREE_DEPTH):
     return err("Slot beyond the VRF tree")
   let proof = v.pqKeys.vrf.proof(distinctBase(slot)).valueOr:
-    return err("No VRF tree state loaded, or slot beyond the hashed leaves")
+    return err("Slot outside the range of the VRF key, see --pq-vrf-slots")
   ok proof
 
 proc getPqBlockSignature*(

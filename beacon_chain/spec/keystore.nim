@@ -136,7 +136,7 @@ type
     uuid*: string
     version*: int
 
-  PqKeystorePubkey* = distinct array[32, byte]
+  PqKeystorePubkey* = distinct array[40, byte]
     ## A leanXMSS public key as an ERC-8519 keystore names it
 
   PqKeystoreSeed* = array[32, byte]
@@ -599,16 +599,16 @@ proc readValue*(r: var JsonReader, value: var PqKeystorePubkey)
   let
     s = r.readValue(string)
     offset = if s.startsWith("0x"): 2 else: 0
-  if s.len - offset != 64 or not allCharsInSet(
+  if s.len - offset != 80 or not allCharsInSet(
       s.substr(offset), {'0'..'9', 'a'..'f', 'A'..'F'}):
     r.raiseUnexpectedValue(
-      "The leanXMSS public key must be 64 hexadecimal characters")
+      "The leanXMSS public key must be 80 hexadecimal characters")
   let bytes = ncrutils.fromHex(s.substr(offset))
-  if bytes.len != 32:
+  if bytes.len != 40:
     r.raiseUnexpectedValue(
-      "The leanXMSS public key must be 64 hexadecimal characters")
-  var res: array[32, byte]
-  res[0 ..< 32] = bytes
+      "The leanXMSS public key must be 80 hexadecimal characters")
+  var res: array[40, byte]
+  res[0 ..< 40] = bytes
   value = PqKeystorePubkey res
 
 func `==`*(a, b: PqKeystorePubkey): bool {.borrow.}
