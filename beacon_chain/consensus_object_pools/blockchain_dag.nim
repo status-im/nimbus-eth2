@@ -771,8 +771,20 @@ func init*(
       raiseAssert err.msg
 
   epochRef.fork_choice_balances_bytes = withState(state):
-    snappyEncode(SSZ.encode(get_fork_choice_balances(
-      forkyState.data.validators.asSeq, epoch)))
+    var balances = get_fork_choice_balances(
+      forkyState.data.validators.asSeq, epoch)
+    when consensusFork == ConsensusFork.Pq:
+      # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/fork-choice.md#new-get_fork_choice_indices
+      # [Modified in PQ:EIP8558] Fork choice counts the core only
+      var is_core = newSeq[bool](balances.len)
+      if forkyState.data.has_attesting_set(epoch):
+        for index in forkyState.data.get_attesting_set(epoch).core:
+          if index < balances.lenu64:
+            is_core[index] = true
+      for i in 0 ..< balances.len:
+        if not is_core[i]:
+          balances[i] = ForkChoiceBalance(0)
+    snappyEncode(SSZ.encode(balances))
 
   epochRef
 

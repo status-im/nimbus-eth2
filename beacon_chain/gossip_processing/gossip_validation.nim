@@ -640,9 +640,8 @@ template validateBeaconBlockPerFork(
     return dag.checkedReject("BeaconBlock: too many blob kzg commitments")
 
   when typeof(signed_beacon_block).kind == ConsensusFork.Pq:
-    # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-beacon_block
-    verify_execution_requests_limits(blck.body.parent_execution_requests).isOkOr:
-      return dag.checkedReject(error)
+    # The attestation and attester slashing limits of the SSZ types of the
+    # spec; the execution requests of a PQ block have none
     verify_block_body_operation_limits(blck.body).isOkOr:
       return dag.checkedReject(error)
     # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/p2p-interface.md#modified-beacon_block
@@ -1551,6 +1550,15 @@ proc validateAttesterSlashing*(
     attester_slashing:
       electra.AttesterSlashing | gloas.AttesterSlashing | pq.AttesterSlashing
 ): Result[void, ValidationError] =
+  when typeof(attester_slashing) is pq.AttesterSlashing:
+    # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/p2p-interface.md#modified-attester_slashing
+    # [REJECT] The slashing fits the signatures a block has for slashings
+    if attester_slashing.attestation_1.attesting_indices.lenu64 +
+        attester_slashing.attestation_2.attesting_indices.lenu64 >
+        MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK:
+      return pool.checkedReject(
+        "AttesterSlashing: too many attester slashing signatures")
+
   # [IGNORE] At least one index in the intersection has not yet been seen
   if pool.isSeen(attester_slashing):
     return errIgnore(
@@ -2461,8 +2469,9 @@ proc validatePqPayloadAttestationMessage*(
     wallTime: BeaconTime): Result[void, ValidationError] =
   template data: untyped = message.data
 
-  if data.slot.epoch < dag.cfg.GLOAS_FORK_EPOCH:
-    return dag.checkedReject("PayloadAttestationMessage: slot is pre-gloas")
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/p2p-interface.md#modified-payload_attestation_message
+  if data.slot.epoch < dag.cfg.PQ_FORK_EPOCH:
+    return dag.checkedReject("PayloadAttestationMessage: slot is pre-pq")
   dag.cfg.check_slot_exact(data.slot, wallTime).isOkOr:
     return err(error)
 
@@ -2510,6 +2519,11 @@ proc validatePqProposerPreferences*(
   let proposalEpoch = preferences.proposal_slot.epoch
   if proposalEpoch < dag.cfg.GLOAS_FORK_EPOCH:
     return errIgnore("ProposerPreferences: proposal epoch is pre-gloas")
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/p2p-interface.md#modified-proposer_preferences
+  # [IGNORE] The proposers of the upgrade epoch are drawn by the upgrade
+  if proposalEpoch == dag.cfg.PQ_FORK_EPOCH and
+      dag.cfg.PQ_FORK_EPOCH != GENESIS_EPOCH:
+    return errIgnore("ProposerPreferences: proposal epoch is the upgrade epoch")
   if preferences.proposal_slot.start_beacon_time(dag.timeParams) +
       dag.cfg.gossipClockDisparityDuration < wallTime:
     return errIgnore("ProposerPreferences: proposal slot has already started")
