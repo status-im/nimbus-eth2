@@ -12,7 +12,7 @@ import
   std/[sequtils, strutils, tables],
   unittest2,
   stew/byteutils,
-  ../beacon_chain/telemetry/[pq_events, pq_traffic]
+  ../beacon_chain/telemetry/telemetry
 
 func envOf(
     values: openArray[(string, string)]
@@ -33,25 +33,25 @@ proc configurationTests() =
   suite "Telemetry configuration":
     test "Event families":
       check:
-        parseTelemetryFamilies("pq").get() == {TelFamily.Pq}
         parseTelemetryFamilies("cl").get() == {TelFamily.Cl}
-        parseTelemetryFamilies("pq,cl").get() == {TelFamily.Pq, TelFamily.Cl}
         # Naming a family twice is the same as naming it once
-        parseTelemetryFamilies("cl,pq,cl").get() == {TelFamily.Pq, TelFamily.Cl}
+        parseTelemetryFamilies("cl,cl").get() == {TelFamily.Cl}
         parseTelemetryFamilies("").isErr()
-        parseTelemetryFamilies("pq,").isErr()
-        parseTelemetryFamilies("pq, cl").isErr()
-        parseTelemetryFamilies("PQ").isErr()
+        parseTelemetryFamilies("cl,").isErr()
+        parseTelemetryFamilies("CL").isErr()
         parseTelemetryFamilies("*").isErr()
         parseTelemetryFamilies("el").isErr()
-        # A family of the event contract that this build does not record
-        parseTelemetryFamilies("pq,bandwidth").isErr()
+        # Families of the event contract that this build does not record:
+        # `pq` went with the aggregation of attestations
+        parseTelemetryFamilies("pq").isErr()
+        parseTelemetryFamilies("cl,pq").isErr()
+        parseTelemetryFamilies("cl,bandwidth").isErr()
 
     test "Defaults":
       let config = loadTelemetryConfig(
-        "pq", "nimbus-bn", envOf([nodeAttributes])).get()
+        "cl", "nimbus-bn", envOf([nodeAttributes])).get()
       check:
-        config.families == {TelFamily.Pq}
+        config.families == {TelFamily.Cl}
         config.protocol == TelProtocol.Grpc
         config.host == "localhost"
         config.port == 4317
@@ -63,7 +63,7 @@ proc configurationTests() =
         config.serviceName == "nimbus-bn"
 
     test "Endpoints":
-      let grpc = loadTelemetryConfig("pq", "nimbus-bn", envOf([
+      let grpc = loadTelemetryConfig("cl", "nimbus-bn", envOf([
         nodeAttributes,
         ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://general:1111"),
         ("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "http://collector:4317")])).get()
@@ -73,7 +73,7 @@ proc configurationTests() =
         grpc.port == 4317
         grpc.path == ""
 
-      let http = loadTelemetryConfig("pq", "nimbus-bn", envOf([
+      let http = loadTelemetryConfig("cl", "nimbus-bn", envOf([
         nodeAttributes,
         ("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc"),
         ("OTEL_EXPORTER_OTLP_LOGS_PROTOCOL", "http/protobuf"),
@@ -86,7 +86,7 @@ proc configurationTests() =
         # Used as it is
         http.path == "/v1/logs"
 
-      let general = loadTelemetryConfig("pq", "nimbus-bn", envOf([
+      let general = loadTelemetryConfig("cl", "nimbus-bn", envOf([
         nodeAttributes,
         ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"),
         ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://[::1]:9000/otlp/")])).get()
@@ -96,7 +96,7 @@ proc configurationTests() =
         # The path of the logs is added to a general endpoint
         general.path == "/otlp/v1/logs"
 
-      let defaults = loadTelemetryConfig("pq", "nimbus-bn", envOf([
+      let defaults = loadTelemetryConfig("cl", "nimbus-bn", envOf([
         nodeAttributes,
         ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf")])).get()
       check:
@@ -108,7 +108,7 @@ proc configurationTests() =
           "https://collector:4317", "collector:4317", "http://",
           "http://collector:0", "http://collector:port",
           "http://user@collector:4317"]:
-        check loadTelemetryConfig("pq", "nimbus-bn", envOf([
+        check loadTelemetryConfig("cl", "nimbus-bn", envOf([
           nodeAttributes,
           ("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", endpoint)])).isErr()
 
@@ -124,19 +124,19 @@ proc configurationTests() =
           ("OTEL_EXPORTER_OTLP_CERTIFICATE", "/ca.pem"),
           ("OTEL_EXPORTER_OTLP_LOGS_CLIENT_KEY", "/key.pem")]:
         check loadTelemetryConfig(
-          "pq", "nimbus-bn", envOf([nodeAttributes, setting])).isErr()
+          "cl", "nimbus-bn", envOf([nodeAttributes, setting])).isErr()
 
       check:
         # The node has to be named
-        loadTelemetryConfig("pq", "nimbus-bn", envOf([])).isErr()
-        loadTelemetryConfig("pq", "nimbus-bn", envOf([
+        loadTelemetryConfig("cl", "nimbus-bn", envOf([])).isErr()
+        loadTelemetryConfig("cl", "nimbus-bn", envOf([
           ("OTEL_RESOURCE_ATTRIBUTES", "eth.node.id=")])).isErr()
-        loadTelemetryConfig("pq", "nimbus-bn", envOf([
+        loadTelemetryConfig("cl", "nimbus-bn", envOf([
           ("OTEL_RESOURCE_ATTRIBUTES", "service.name=x")])).isErr()
         loadTelemetryConfig("el", "nimbus-bn", envOf([nodeAttributes])).isErr()
 
     test "Transport settings and resource":
-      let config = loadTelemetryConfig("pq,cl", "nimbus-bn", envOf([
+      let config = loadTelemetryConfig("cl", "nimbus-bn", envOf([
         ("OTEL_RESOURCE_ATTRIBUTES",
           "eth.node.id=node%201, service.name=from-attributes," &
           "service.instance.id=fixed,deployment.environment=devnet"),
@@ -147,7 +147,7 @@ proc configurationTests() =
         ("OTEL_EXPORTER_OTLP_LOGS_HEADERS",
           "authorization=Bearer%20abc, x-scope=logs")])).get()
       check:
-        config.families == {TelFamily.Pq, TelFamily.Cl}
+        config.families == {TelFamily.Cl}
         config.gzip
         config.timeoutMillis == 2500
         config.headers ==
@@ -157,7 +157,7 @@ proc configurationTests() =
         # The instance is named by the process, each time it starts
         config.resourceAttributes == @[("deployment.environment", "devnet")]
 
-      let named = loadTelemetryConfig("pq", "nimbus-bn", envOf([
+      let named = loadTelemetryConfig("cl", "nimbus-bn", envOf([
         ("OTEL_RESOURCE_ATTRIBUTES", "eth.node.id=n,service.name=other"),
         ("OTEL_SERVICE_NAME", "cl-1-nimbus")])).get()
       check named.serviceName == "cl-1-nimbus"
@@ -182,13 +182,10 @@ proc recordTests() =
         value.get("count").num == 5
         value.get("none").fields.len == 0
 
-    test "Wire version and the reference to an aggregate":
+    test "Wire version":
       check:
         TelemetrySchemaVersion == "eth.telemetry/0.6"
         TelemetryScopeVersion == "0.12.0"
-        pqMessage("/eth2/abcdef01/t/ssz_snappy", [0xab'u8, 0x01]).toJson() ==
-          """{"topic":"/eth2/abcdef01/t/ssz_snappy",""" &
-          """"transport":"gossipsub","gossip_message_id":"0xab01"}"""
 
     test "OTLP encoding":
       # Checked against the encoding of the `opentelemetry-proto` package
@@ -219,53 +216,14 @@ proc recordTests() =
       func result(value: string, reason = "none"): TelValue =
         tmap(("result", outcome("outcome", value, reason)))
       check:
-        errorType(
-          TelEvent.PqAggregateProcessed,
-          outcome("outcome", "rejected", "invalid")).get() == "invalid"
-        errorType(
-          TelEvent.PqAggregateProcessed,
-          outcome("outcome", "ignored", "already_covered")).isNone()
-        errorType(
-          TelEvent.PqAggregateProcessed,
-          outcome("outcome", "accepted")).isNone()
-        # The pool failed after the aggregate was accepted: its reason first
-        errorType(TelEvent.PqAggregateProcessed, tmap(
-          ("outcome", tv("accepted")), ("reason", tv("none")),
-          ("pool_outcome", tv("error")),
-          ("pool_reason", tv("pool_error")))).get() == "pool_error"
-        errorType(TelEvent.PqAggregateProcessed, tmap(
-          ("outcome", tv("accepted")), ("reason", tv("none")),
-          ("pool_outcome", tv("error")))).get() == "error"
         # A queue that turned the work down
-        errorType(TelEvent.PqAggregateProcessed, tmap(
+        errorType(TelEvent.ClObjectProcessed, tmap(
           ("outcome", tv("not_reached")), ("reason", tv("none")),
           ("admission", outcome("outcome", "rejected", "queue_full")))).get() ==
             "queue_full"
         errorType(TelEvent.ClObjectProcessed, tmap(
           ("outcome", tv("accepted")), ("reason", tv("none")),
           ("admission", tmap(("outcome", tv("not_applicable")))))).isNone()
-        errorType(
-          TelEvent.PqOperationCompleted,
-          outcome("outcome", "failed", "backend_error")).get() ==
-            "backend_error"
-        errorType(
-          TelEvent.PqOperationCompleted, outcome("outcome", "success")).isNone()
-        errorType(
-          TelEvent.PqOperationCompleted,
-          outcome("outcome", "cancelled", "shutdown")).isNone()
-        # Without a reason, the outcome
-        errorType(
-          TelEvent.PqDutyCompleted,
-          outcome("outcome", "missed_deadline")).get() == "missed_deadline"
-        errorType(
-          TelEvent.PqDutyCompleted,
-          outcome("outcome", "suppressed", "already_covered")).isNone()
-        errorType(
-          TelEvent.PqAggregatePublication, result("failed", "other")).get() ==
-            "other"
-        errorType(
-          TelEvent.PqAggregatePublication,
-          result("accepted", "accepted_zero_recipients")).isNone()
         errorType(
           TelEvent.ClObjectProcessed,
           outcome("outcome", "decode_error", "decode_error")).get() ==
@@ -288,8 +246,6 @@ proc recordTests() =
           outcome("outcome", "cancelled", "cancelled")).isNone()
         errorType(
           TelEvent.ClObjectStage, outcome("outcome", "syncing")).isNone()
-        errorType(
-          TelEvent.PqDutyScheduled, outcome("outcome", "failed")).isNone()
 
 recordTests()
 
@@ -315,7 +271,7 @@ func transport(fake: FakeTransport): TelTransport =
 proc testTelemetry(fake: FakeTransport): Telemetry =
   Telemetry.new(
     TelemetryConfig(
-      families: {TelFamily.Pq, TelFamily.Cl}, nodeId: "node-a",
+      families: {TelFamily.Cl}, nodeId: "node-a",
       serviceName: "nimbus-bn"),
     fake.transport)
 
@@ -330,7 +286,6 @@ proc exportTests() =
         a.processId.len == 36
         a.processId[14] == '4'
         a.processId.count('-') == 4
-        a.contextIds[TelFamily.Pq] != a.contextIds[TelFamily.Cl]
         a.newId("x") != a.newId("x")
 
       let
@@ -349,8 +304,8 @@ proc exportTests() =
         fake = FakeTransport(accept: true)
         tel = testTelemetry(fake)
       check:
-        tel.record(TelEvent.PqContext, tel.now(), tmap(), context = true) == 0
-        tel.record(TelEvent.PqDutyScheduled, tel.now(), tmap()) == 1
+        tel.record(TelEvent.ClContext, tel.now(), tmap(), context = true) == 0
+        tel.record(TelEvent.ClObjectStage, tel.now(), tmap()) == 1
         tel.record(TelEvent.ClObjectStage, tel.now(), tmap()) == 2
         tel.pendingRecords == 3
       tel.flush()
@@ -371,7 +326,7 @@ proc exportTests() =
         fake = FakeTransport(accept: false)
         tel = testTelemetry(fake)
       for i in 0 ..< MaxQueuedRecords + 10:
-        tel.record(TelEvent.PqAggregateReceived, tel.now(), tmap())
+        tel.record(TelEvent.ClObjectReceived, tel.now(), tmap())
       tel.flush()
       check:
         # The records beyond the queue are dropped, the others kept
@@ -391,18 +346,18 @@ proc exportTests() =
       let
         fake = FakeTransport(accept: true)
         tel = testTelemetry(fake)
-      tel.record(TelEvent.PqDutyScheduled, tel.now(), tmap(
+      tel.record(TelEvent.ClObjectStage, tel.now(), tmap(
         ("text", tv(repeat('x', MaxRecordBytes)))))
       check tel.pendingRecords == 0
-      tel.record(TelEvent.PqDutyScheduled, tel.now(), tmap(("text", tv("x"))))
+      tel.record(TelEvent.ClObjectStage, tel.now(), tmap(("text", tv("x"))))
       check tel.pendingRecords == 1
 
     test "A context is announced again when its request is lost":
       let
         fake = FakeTransport(accept: true)
         tel = testTelemetry(fake)
-      tel.record(TelEvent.PqContext, tel.now(), tmap(), context = true)
-      tel.record(TelEvent.PqDutyScheduled, tel.now(), tmap())
+      tel.record(TelEvent.ClContext, tel.now(), tmap(), context = true)
+      tel.record(TelEvent.ClObjectStage, tel.now(), tmap())
       tel.flush()
       fake.outcomes.add TelOutcome(
         requestId: fake.requests[0].id, kind: TelOutcomeKind.RetriesExhausted)
@@ -427,140 +382,14 @@ proc exportTests() =
       let
         fake = FakeTransport(accept: true)
         tel = testTelemetry(fake)
-      tel.record(TelEvent.PqDutyScheduled, tel.now(), tmap())
+      tel.record(TelEvent.ClObjectStage, tel.now(), tmap())
       tel.stop()
       check:
         fake.stopped
         fake.requests.len == 1
         tel.pendingRecords == 0
       # Nothing is taken after that
-      tel.record(TelEvent.PqDutyScheduled, tel.now(), tmap())
+      tel.record(TelEvent.ClObjectStage, tel.now(), tmap())
       check tel.pendingRecords == 0
 
 exportTests()
-
-proc trafficTests() =
-  suite "Telemetry aggregate traffic":
-    const
-      topic = "/eth2/abcdef01/beacon_aggregate_and_proof/ssz_snappy"
-      u0 = 1800000000000000000'u64
-      m0 = 5_000_000_000'u64
-      ms = 1_000_000'u64
-
-    func counts(bytes, copies: int): string =
-      """{"rx":{"payload_bytes":""" & $bytes & ""","message_copies":""" &
-        $copies & """},"tx":{"missing":"not_exposed"}}"""
-    const unobserved =
-      """{"rx":{"missing":"not_observed"},"tx":{"missing":"not_exposed"}}"""
-
-    func buckets(window: PqTrafficWindow): seq[string] =
-      var res: seq[string]
-      for bucket in window.data.get("buckets").items:
-        res.add bucket.toJson()
-      res
-
-    test "Ten buckets of 100 ms, duplicates counted, closed after a second":
-      let tel = testTelemetry(FakeTransport())
-      var
-        traffic: PqTraffic
-        lost = 0
-      traffic.start(TelTime(unixNs: u0, monoNs: m0))
-      traffic.observe(topic, m0)
-      traffic.count(topic, 100, m0 + 250 * ms)
-      traffic.count(topic, 100, m0 + 299 * ms)
-      traffic.count(topic, 7, m0 + 999 * ms)
-      traffic.count("/eth2/abcdef01/beacon_block/ssz_snappy", 9, m0)
-      check traffic.advance(tel, m0 + 999 * ms, lost).len == 0
-      let windows = traffic.advance(tel, m0 + 1000 * ms, lost)
-      check:
-        lost == 0
-        windows.len == 1
-        windows[0].time.unixNs == u0 + 1_000_000_000'u64
-        windows[0].time.monoNs == m0 + 1_000_000_000'u64
-        windows[0].data.get("topic").str == topic
-        windows[0].data.get("bucket_ns").str == "100000000"
-        windows[0].data.get("window_start").toJson() ==
-          """{"process_id":"""" & tel.processId &
-          """","unix_ns":"1800000000000000000","mono_ns":"5000000000"}"""
-        windows[0].data.get("rx_scope").get("copy_basis").str ==
-          "all_received_copies"
-        windows[0].data.get("rx_scope").get("payload_encoding").str ==
-          "compressed"
-        windows[0].data.get("tx_scope").get("copy_basis").str ==
-          "unavailable"
-        windows[0].data.get("tx_scope").get("payload_encoding").str ==
-          "unavailable"
-        windows[0].buckets == @[
-          counts(0, 0), counts(0, 0), counts(200, 2), counts(0, 0),
-          counts(0, 0), counts(0, 0), counts(0, 0), counts(0, 0),
-          counts(0, 0), counts(7, 1)]
-
-      # The next window starts exactly a second later, with nothing in it
-      let next = traffic.advance(tel, m0 + 2500 * ms, lost)
-      check:
-        next.len == 1
-        next[0].data.get("window_start").get("unix_ns").str ==
-          "1800000001000000000"
-        next[0].data.get("window_start").get("mono_ns").str == "6000000000"
-        next[0].buckets == newSeqWith(10, counts(0, 0))
-
-    test "Buckets before the topic was joined are not observed":
-      let tel = testTelemetry(FakeTransport())
-      var
-        traffic: PqTraffic
-        lost = 0
-      traffic.start(TelTime(unixNs: u0, monoNs: m0))
-      traffic.observe(topic, m0 + 350 * ms)
-      traffic.count(topic, 5, m0 + 420 * ms)
-      let windows = traffic.advance(tel, m0 + 1000 * ms, lost)
-      check:
-        windows.len == 1
-        windows[0].buckets == @[
-          unobserved, unobserved, unobserved, unobserved, counts(5, 1),
-          counts(0, 0), counts(0, 0), counts(0, 0), counts(0, 0),
-          counts(0, 0)]
-
-    test "A topic that is left gets its last window":
-      let tel = testTelemetry(FakeTransport())
-      var
-        traffic: PqTraffic
-        lost = 0
-      traffic.start(TelTime(unixNs: u0, monoNs: m0))
-      traffic.observe(topic, m0)
-      traffic.retire(topic)
-      traffic.count(topic, 3, m0 + 500 * ms)
-      check:
-        traffic.advance(tel, m0 + 1000 * ms, lost).len == 1
-        traffic.advance(tel, m0 + 2000 * ms, lost).len == 0
-
-      # Left and joined again within a window: counted all along
-      traffic.observe(topic, m0 + 2100 * ms)
-      traffic.retire(topic)
-      traffic.observe(topic, m0 + 2200 * ms)
-      check:
-        traffic.advance(tel, m0 + 3000 * ms, lost).len == 1
-        traffic.advance(tel, m0 + 4000 * ms, lost).len == 1
-
-    test "After a long hold-up the windows beyond the limit are lost":
-      let tel = testTelemetry(FakeTransport())
-      var
-        traffic: PqTraffic
-        lost = 0
-      traffic.start(TelTime(unixNs: u0, monoNs: m0))
-      traffic.observe(topic, m0)
-      traffic.count(topic, 11, m0 + 10 * ms)
-      let windows = traffic.advance(tel, m0 + 100_500 * ms, lost)
-      check:
-        windows.len == MaxCatchUpWindows
-        lost == 100 - MaxCatchUpWindows
-        windows[0].buckets[0] == counts(11, 1)
-        windows[^1].data.get("window_start").get("mono_ns").str ==
-          $(m0 + uint64(MaxCatchUpWindows - 1) * 1_000_000_000'u64)
-      # The windows go on from where the clock is
-      let next = traffic.advance(tel, m0 + 101_000 * ms, lost)
-      check:
-        next.len == 1
-        next[0].data.get("window_start").get("mono_ns").str ==
-          $(m0 + 100_000_000_000'u64)
-
-trafficTests()

@@ -31,8 +31,10 @@ static: doAssert 1 shl (ATTESTATION_SUBNET_PREFIX_BITS - ATTESTATION_SUBNET_EXTR
   ATTESTATION_SUBNET_COUNT
 
 const
-  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#configs
-  ATTESTATION_SUBNET_COUNT_PQ*: uint64 = 16
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/p2p-interface.md#configs
+  ATTESTATION_SUBNET_COUNT_PQ*: uint64 = 1
+    ## There are no aggregators: every node is on the one attestation subnet
+  SUBNETS_PER_NODE_PQ*: uint64 = 1
 
 const
   # 2^64 - 1 in spec

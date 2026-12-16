@@ -46,9 +46,6 @@ type TimeParams* = object
   CONTRIBUTION_DUE_BPS_GLOAS*: uint16
   PAYLOAD_DUE_BPS*: uint16
   PAYLOAD_ATTESTATION_DUE_BPS*: uint16
-  AGGREGATION_CUTOFF_BPS*: uint16
-  AGGREGATE_DUE_BPS_PQ*: uint16
-  AGGREGATOR_DELAY_BPS*: uint16
 
 const
   MIN_SLOT_DURATION* = seconds(1)
@@ -81,13 +78,7 @@ func isValid*(timeParams: TimeParams): bool =
   timeParams.CONTRIBUTION_DUE_BPS_GLOAS ==
     timeParams.AGGREGATE_DUE_BPS_GLOAS and
   timeParams.PAYLOAD_ATTESTATION_DUE_BPS in
-    timeParams.AGGREGATE_DUE_BPS_GLOAS ..< MAX_BPS and
-  timeParams.AGGREGATION_CUTOFF_BPS in
-    timeParams.ATTESTATION_DUE_BPS_GLOAS ..< MAX_BPS and
-  timeParams.AGGREGATE_DUE_BPS_PQ in
-    timeParams.AGGREGATION_CUTOFF_BPS ..< MAX_BPS and
-  timeParams.AGGREGATOR_DELAY_BPS in
-    0'u16 ..< MAX_BPS
+    timeParams.AGGREGATE_DUE_BPS_GLOAS ..< MAX_BPS
 
 type
   Version* = distinct array[4, byte]
@@ -346,14 +337,7 @@ when const_preset == "mainnet":
       # 5000 basis points, ~50% of SLOT_DURATION_MS
       PAYLOAD_DUE_BPS: 5000,
       # 7500 basis points, ~75% of SLOT_DURATION_MS
-      PAYLOAD_ATTESTATION_DUE_BPS: 7500,
-      # PQ
-      # 4000 basis points, 40% of SLOT_DURATION_MS
-      AGGREGATION_CUTOFF_BPS: 4000,
-      # 6000 basis points, 60% of SLOT_DURATION_MS
-      AGGREGATE_DUE_BPS_PQ: 6000,
-      # 500 basis points, 5% of SLOT_DURATION_MS
-      AGGREGATOR_DELAY_BPS: 500),
+      PAYLOAD_ATTESTATION_DUE_BPS: 7500),
 
     # 14 (estimate from Eth1 mainnet)
     SECONDS_PER_ETH1_BLOCK: 14,
@@ -571,14 +555,7 @@ elif const_preset == "gnosis":
       # 5000 basis points, ~50% of SLOT_DURATION_MS
       PAYLOAD_DUE_BPS: 5000,
       # 7500 basis points, ~75% of SLOT_DURATION_MS
-      PAYLOAD_ATTESTATION_DUE_BPS: 7500,
-      # PQ
-      # 4000 basis points, 40% of SLOT_DURATION_MS
-      AGGREGATION_CUTOFF_BPS: 4000,
-      # 6000 basis points, 60% of SLOT_DURATION_MS
-      AGGREGATE_DUE_BPS_PQ: 6000,
-      # 500 basis points, 5% of SLOT_DURATION_MS
-      AGGREGATOR_DELAY_BPS: 500),
+      PAYLOAD_ATTESTATION_DUE_BPS: 7500),
 
     # 14 (estimate from Eth1 mainnet)
     SECONDS_PER_ETH1_BLOCK: 5,
@@ -790,14 +767,7 @@ elif const_preset == "minimal":
       # 5000 basis points, ~50% of SLOT_DURATION_MS
       PAYLOAD_DUE_BPS: 5000,
       # 7500 basis points, ~75% of SLOT_DURATION_MS
-      PAYLOAD_ATTESTATION_DUE_BPS: 7500,
-      # PQ
-      # 4000 basis points, 40% of SLOT_DURATION_MS
-      AGGREGATION_CUTOFF_BPS: 4000,
-      # 6000 basis points, 60% of SLOT_DURATION_MS
-      AGGREGATE_DUE_BPS_PQ: 6000,
-      # 500 basis points, 5% of SLOT_DURATION_MS
-      AGGREGATOR_DELAY_BPS: 500),
+      PAYLOAD_ATTESTATION_DUE_BPS: 7500),
 
     # 14 (estimate from Eth1 mainnet)
     SECONDS_PER_ETH1_BLOCK: 14,
@@ -1290,15 +1260,6 @@ proc readRuntimeConfig*(
     checkParsedValue(
       "PAYLOAD_ATTESTATION_DUE_BPS", cfg.timeParams.PAYLOAD_ATTESTATION_DUE_BPS,
       cfg.timeParams.PAYLOAD_DUE_BPS ..< MAX_BPS, `in`)
-    checkParsedValue(
-      "AGGREGATION_CUTOFF_BPS", cfg.timeParams.AGGREGATION_CUTOFF_BPS,
-      cfg.timeParams.ATTESTATION_DUE_BPS_GLOAS ..< MAX_BPS, `in`)
-    checkParsedValue(
-      "AGGREGATE_DUE_BPS_PQ", cfg.timeParams.AGGREGATE_DUE_BPS_PQ,
-      cfg.timeParams.AGGREGATION_CUTOFF_BPS ..< MAX_BPS, `in`)
-    checkParsedValue(
-      "AGGREGATOR_DELAY_BPS", cfg.timeParams.AGGREGATOR_DELAY_BPS,
-      0'u16 ..< MAX_BPS, `in`)
   doAssert cfg.timeParams.isValid
 
   # Requires initialized `cfg`

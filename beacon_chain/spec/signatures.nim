@@ -120,7 +120,7 @@ func compute_aggregate_and_proof_signing_root*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     aggregate_and_proof:
       phase0.AggregateAndProof | electra.AggregateAndProof |
-      gloas.AggregateAndProof | pq.AggregateAndProof):
+      gloas.AggregateAndProof):
     Eth2Digest =
   let
     epoch = epoch(aggregate_and_proof.aggregate.data.slot)
@@ -630,32 +630,6 @@ func verify_attestation_signature*(
       attestation_data.target.epoch).valueOr:
     return false
   verify(pubkey, leaf_index, signing_root.data, signature)
-
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#broadcast-aggregate
-func get_aggregate_and_proof_signature*(
-    fork: Fork, genesis_validators_root: Eth2Digest,
-    aggregate_and_proof: pq.AggregateAndProof,
-    privkey: XMSSSecretKeyRef): Opt[XMSSSignature] =
-  let signing_root = compute_aggregate_and_proof_signing_root(
-    fork, genesis_validators_root, aggregate_and_proof)
-  privkey.sign(
-    compute_xmss_leaf_index(
-      aggregate_and_proof.aggregate.data.slot,
-      LEAF_OFFSET_AGGREGATE_AND_PROOF),
-    signing_root.data)
-
-func verify_aggregate_and_proof_signature*(
-    fork: Fork, genesis_validators_root: Eth2Digest,
-    aggregate_and_proof: pq.AggregateAndProof,
-    pubkey: XMSSPubkey, signature: XMSSSignature): bool =
-  let signing_root = compute_aggregate_and_proof_signing_root(
-    fork, genesis_validators_root, aggregate_and_proof)
-  verify(
-    pubkey,
-    compute_xmss_leaf_index(
-      aggregate_and_proof.aggregate.data.slot,
-      LEAF_OFFSET_AGGREGATE_AND_PROOF),
-    signing_root.data, signature)
 
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/builder.md#constructing-the-signedexecutionpayloadbid
 func get_execution_payload_bid_signature*(

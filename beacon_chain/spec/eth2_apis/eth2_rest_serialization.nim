@@ -104,8 +104,7 @@ type
     seq[RestBeaconCommitteeSelection] |
     seq[RestSyncCommitteeSelection] |
     seq[SignedProposerPreferences] |
-    seq[PqSingleAttestation] |
-    seq[pq.SignedAggregateAndProof]
+    seq[PqSingleAttestation]
 
   EncodeOctetArrays* =
     seq[PqPayloadAttestationMessage] |

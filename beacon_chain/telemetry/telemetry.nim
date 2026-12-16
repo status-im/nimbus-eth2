@@ -10,8 +10,7 @@
 ## Measurement events (`--telemetry-events`), exported as OTLP log records.
 ##
 ## The events follow the `eth.telemetry/0.6` contract of
-## https://github.com/ethDreamer/pq-measurement-spec: the `pq` family about
-## aggregates, proofs and duties of the PQ fork, and the `cl` family about
+## https://github.com/ethDreamer/pq-measurement-spec: the `cl` family about
 ## beacon blocks and execution payload envelopes. This module is what the
 ## families share: the identity of the process, clocks, the sequence of the
 ## records, a bounded queue, the requests of the export and the accounting of
@@ -43,11 +42,7 @@ const
   TelemetryScopeVersion* = "0.12.0"
     ## The registry of the event contract that the records follow
   TelemetryInstrumentationRevision* =
-    "nimbus-eth2 telemetry 4, registry " & TelemetryScopeVersion &
-    ". pq.aggregate_traffic: the window boundaries are monotonic times " &
-    "from the start of the traffic observer, labelled in UTC as the wall " &
-    "clock at that start plus the monotonic time since, an offset that " &
-    "stays the same for the life of the process"
+    "nimbus-eth2 telemetry 5, registry " & TelemetryScopeVersion
   GossipIdRule* =
     "ethereum-altair:sha256(domain4||topic_len_le_u64||topic||" &
     "uncompressed_ssz)[0..20]"
@@ -74,21 +69,11 @@ const
 
 type
   TelFamily* {.pure.} = enum
-    Pq = "pq"
     Cl = "cl"
 
   TelEvent* {.pure.} = enum
     ## The events that this build records, the vocabulary of the `event`
     ## label of the health counters
-    PqContext = "pq.context"
-    PqAggregateReceived = "pq.aggregate_received"
-    PqAggregateProcessed = "pq.aggregate_processed"
-    PqAggregatePublication = "pq.aggregate_publication"
-    PqOperationAdmitted = "pq.operation_admitted"
-    PqOperationCompleted = "pq.operation_completed"
-    PqDutyScheduled = "pq.duty_scheduled"
-    PqDutyCompleted = "pq.duty_completed"
-    PqAggregateTraffic = "pq.aggregate_traffic"
     ClContext = "eth.cl.context"
     ClObjectPublication = "eth.cl.object_publication"
     ClObjectReceived = "eth.cl.object_received"
@@ -186,16 +171,15 @@ declareCounter pq_measurement_summary_evictions,
   "Entries of the state kept for measurement events that were dropped " &
   "before their event was recorded", labels = ["event"]
 declareCounter pq_measurement_observation_losses,
-  "Observations lost before a record could be made of them: for " &
-  "pq.aggregate_traffic, one-second windows of one topic that were not " &
-  "recorded", labels = ["event", "reason"]
+  "Observations lost before a record could be made of them",
+  labels = ["event", "reason"]
 declareGauge pq_measurement_queue_records,
   "Measurement event records waiting to be exported"
 
 var telemetryInstance {.threadvar.}: Telemetry
 
 func family*(event: TelEvent): TelFamily =
-  if event >= TelEvent.ClContext: TelFamily.Cl else: TelFamily.Pq
+  TelFamily.Cl
 
 template telemetry*(): Telemetry =
   ## The measurement events of this process; `nil` when there are none.
@@ -304,7 +288,9 @@ func parseTelemetryFamilies*(value: string): Result[set[TelFamily], string] =
     return err("--telemetry-events needs a list of event families")
   for item in value.split(','):
     case item
-    of "pq": res.incl TelFamily.Pq
+    of "pq":
+      return err("--telemetry-events: this build does not have the 'pq' " &
+        "events, of the aggregation that PQ no longer has")
     of "cl": res.incl TelFamily.Cl
     of "bandwidth":
       return err("--telemetry-events: this build does not have the " &
@@ -524,26 +510,18 @@ func errorType*(event: TelEvent, data: TelValue): Opt[string] =
       Opt.some outcome
   const processingFailures = ["rejected", "error", "dropped", "decode_error"]
   case event
-  of TelEvent.PqAggregateProcessed:
-    data.failure("pool_outcome", ["error"], "pool_reason") or
-      data.failure("outcome", processingFailures) or
-      data.get("admission").failure("outcome", ["rejected"])
   of TelEvent.ClObjectProcessed:
     data.failure("outcome", processingFailures) or
       data.get("admission").failure("outcome", ["rejected"])
-  of TelEvent.PqAggregatePublication, TelEvent.ClObjectPublication:
+  of TelEvent.ClObjectPublication:
     data.get("result").failure("outcome", ["failed"])
-  of TelEvent.PqOperationCompleted:
-    data.failure("outcome", ["failed", "expired"])
-  of TelEvent.PqDutyCompleted:
-    data.failure("outcome", ["failed", "unavailable", "missed_deadline"])
   of TelEvent.ClObjectStage:
     data.failure("outcome", ["invalid", "error"])
   else:
     Opt.none(string)
 
 func payloadPrefix(event: TelEvent): string =
-  if event.family == TelFamily.Cl: "eth.cl." else: "pq."
+  "eth.cl."
 
 proc drop(tel: Telemetry, event: TelEvent, reason: TelDropReason, count = 1) =
   pq_measurement_dropped.inc(count, [$event, $reason])
@@ -719,9 +697,6 @@ proc new*(
       for reason in TelDropReason:
         pq_measurement_dropped.inc(0, [$event, $reason])
   pq_measurement_dropped.inc(0, ["unknown", $TelDropReason.ExportRejected])
-  if TelFamily.Pq in config.families:
-    pq_measurement_observation_losses.inc(
-      0, [$TelEvent.PqAggregateTraffic, "capacity"])
   pq_measurement_export_errors.inc(0)
   pq_measurement_export_rejected.inc(0)
   pq_measurement_queue_records.set(0)

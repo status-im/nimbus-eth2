@@ -802,8 +802,11 @@ func compute_subscribed_subnet(
         ATTESTATION_SUBNET_COUNT_PQ
       else:
         ATTESTATION_SUBNET_COUNT
-    node_id_prefix = truncate(
-      node_id shr (NODE_ID_BITS - prefixBits.int), uint64)
+    node_id_prefix =
+      if prefixBits == 0:
+        0'u64
+      else:
+        truncate(node_id shr (NODE_ID_BITS - prefixBits.int), uint64)
     permutation_seed = eth2digest(uint_to_bytes(
       uint64((epoch + nodeOffset) div epochsPerSubnetSubscription)))
     permutated_prefix = compute_shuffled_index(

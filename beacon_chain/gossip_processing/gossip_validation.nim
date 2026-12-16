@@ -14,9 +14,8 @@ import
   kzg4844/[kzg, kzg_abi],
   # Internals
   ../spec/[
-    beaconstate, state_transition_block, forks, helpers, pq_stark,
+    beaconstate, state_transition_block, forks, helpers,
     network, signatures, peerdas_helpers],
-  ../telemetry/pq_events,
   ../consensus_object_pools/[
     attestation_pool, blockchain_dag, block_clearance, block_quarantine,
     column_quarantine, envelope_quarantine, execution_payload_pool,
@@ -646,6 +645,10 @@ template validateBeaconBlockPerFork(
       return dag.checkedReject(error)
     verify_block_body_operation_limits(blck.body).isOkOr:
       return dag.checkedReject(error)
+    # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/p2p-interface.md#modified-beacon_block
+    # [REJECT] The block's signature counts are within the limits
+    if not has_valid_signature_counts(blck.body):
+      return dag.checkedReject("BeaconBlock: too many signatures")
   else:
     dag.validateGloasBlockBodyLimits(signed_beacon_block)
 
@@ -2382,7 +2385,7 @@ proc checkPqAttestationPayloadStatus(
       return errIgnore("Attestation: attested payload is optimistic")
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-beacon_attestation_subnet_id
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/p2p-interface.md#modified-beacon_attestation_subnet_id
 proc validatePqAttestation*(
     pool: ref AttestationPool, envelopeQuarantine: ref EnvelopeQuarantine,
     attestation: PqSingleAttestation, wallTime: BeaconTime,
@@ -2393,6 +2396,10 @@ proc validatePqAttestation*(
   let slot = check_attestation_slot_target(attestation.data).valueOr:
     return pool.checkedReject(error)
   ? pool.dag.cfg.check_propagation_slot_range(slot, wallTime)
+
+  # [IGNORE] The attestation is for the upgrade epoch or later
+  if attestation.data.target.epoch < pool.dag.cfg.PQ_FORK_EPOCH:
+    return errIgnore("SingleAttestation: epoch is before the PQ upgrade")
 
   let (blck, target) = check_beacon_and_target_block(
       pool[], attestation.data).valueOr:
@@ -2445,142 +2452,6 @@ proc validatePqAttestation*(
     attestation.data.target.epoch + 1
 
   ok((validator_index, committee))
-
-proc isAggregatorAtHead(
-    dag: ChainDAGRef, slot: Slot, index: CommitteeIndex,
-    aggregator_index: ValidatorIndex): Opt[bool] =
-  ## Whether the validator is one of the aggregators that the state of the
-  ## head gives the committee `index` of `slot`, or none when that state
-  ## cannot be had. The state holds the aggregators up to the epoch after its
-  ## own: for a later one, which takes a chain without blocks for an epoch, it
-  ## is advanced to the start of the epoch of `slot`.
-  let atHead = withState(dag.headState):
-    when consensusFork == ConsensusFork.Pq:
-      if get_current_epoch(forkyState.data) + MIN_SEED_LOOKAHEAD >= slot.epoch:
-        Opt.some is_aggregator(
-          forkyState.data, slot, index, aggregator_index)
-      else:
-        Opt.none(bool)
-    else:
-      Opt.some false
-  if atHead.isSome:
-    return atHead
-
-  var cache: StateCache
-  # Slots without blocks cannot satisfy the checks of finality
-  if not updateState(
-      dag, dag.epochRefState,
-      BlockSlotId.init(dag.head.bid, slot.epoch.start_slot), false, cache,
-      dag.updateFlags - {strictVerification}):
-    return Opt.none(bool)
-  withState(dag.epochRefState):
-    when consensusFork == ConsensusFork.Pq:
-      Opt.some is_aggregator(forkyState.data, slot, index, aggregator_index)
-    else:
-      Opt.some false
-
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-beacon_aggregate_and_proof
-proc validatePqAggregate*(
-    pool: ref AttestationPool, envelopeQuarantine: ref EnvelopeQuarantine,
-    signedAggregateAndProof: pq.SignedAggregateAndProof, wallTime: BeaconTime,
-    attempt: var PqAggregateAttempt
-): Result[
-    tuple[attesting_indices: seq[ValidatorIndex],
-          committee_index: CommitteeIndex],
-    ValidationError] =
-  template aggregate_and_proof: untyped = signedAggregateAndProof.message
-  template aggregate: untyped = aggregate_and_proof.aggregate
-
-  if aggregate.data.index > 1:
-    return pool.checkedReject("AggregateAndProof: data index must be 0 or 1")
-  let index = get_committee_index_one(aggregate.committee_bits).valueOr:
-    return pool.checkedReject(
-      "AggregateAndProof: committee bits must specify exactly one committee")
-
-  let slot = check_attestation_slot_target(aggregate.data).valueOr:
-    return pool.checkedReject(error)
-  ? pool.dag.cfg.check_propagation_slot_range(slot, wallTime)
-
-  let aggregator_index = ValidatorIndex.init(
-      aggregate_and_proof.aggregator_index).valueOr:
-    return errReject("AggregateAndProof: aggregator index too high")
-
-  # [IGNORE] This is the first valid aggregate for this epoch and aggregator
-  if (pool.nextAttestationEpoch.lenu64 > aggregator_index.uint64) and
-      pool.nextAttestationEpoch[aggregator_index].aggregate >
-        aggregate.data.target.epoch:
-    return errIgnore("AggregateAndProof: Validator has already aggregated")
-
-  let (blck, target) = check_beacon_and_target_block(
-      pool[], aggregate.data).valueOr:
-    return pool.checkedResult(error)
-  ? pool.checkPqAttestationPayloadStatus(
-    envelopeQuarantine, aggregate.data, blck)
-
-  let shufflingRef =
-    pool.dag.getShufflingRef(target.blck, target.slot.epoch, false).valueOr:
-      attempt.committee = PqCommitteeNote.MissingState
-      return errIgnore("AggregateAndProof: no shuffling")
-  if index.uint64 >= get_committee_count_per_slot(shufflingRef):
-    return pool.checkedReject("AggregateAndProof: committee index out of range")
-
-  let committee = get_beacon_committee(shufflingRef, slot, index)
-  attempt.committee = PqCommitteeNote.Known
-  attempt.committeeMembers = committee.len
-  if aggregate.aggregation_bits.len != committee.len:
-    return pool.checkedReject(
-      "AggregateAndProof: aggregation bits length does not match committee")
-
-  var
-    attesting_indices: seq[ValidatorIndex]
-    pubkeys: seq[XMSSPubkey]
-  for i, vidx in committee:
-    if aggregate.aggregation_bits[i]:
-      let pubkey = pool.dag.pqValidatorKey(vidx).valueOr:
-        return errIgnore("AggregateAndProof: cannot find attester pubkey")
-      attesting_indices.add vidx
-      pubkeys.add pubkey
-  if attesting_indices.len < 1:
-    return pool.checkedReject("AggregateAndProof: no participants")
-
-  # [REJECT] The validator is one of the committee's aggregators
-  let isAggregator = pool.dag.isAggregatorAtHead(
-      slot, index, aggregator_index).valueOr:
-    attempt.committee = PqCommitteeNote.MissingState
-    return errIgnore("AggregateAndProof: no state for the aggregators")
-  if not isAggregator:
-    return pool.checkedReject(
-      "AggregateAndProof: validator is not selected as aggregator")
-
-  # [REJECT] The aggregator signature is valid
-  let
-    fork = pool.dag.forkAtEpoch(aggregate.data.target.epoch)
-    aggregatorKey = pool.dag.pqValidatorKey(aggregator_index).valueOr:
-      return errIgnore("AggregateAndProof: cannot find aggregator pubkey")
-  if not verify_aggregate_and_proof_signature(
-      fork, pool.dag.genesis_validators_root, aggregate_and_proof,
-      aggregatorKey, signedAggregateAndProof.signature):
-    return pool.checkedReject("AggregateAndProof: invalid aggregator signature")
-
-  # [REJECT] The aggregate stark is valid
-  let leaf_index = compute_xmss_attestation_leaf_index(
-      aggregate.data.target.epoch).valueOr:
-    return pool.checkedReject(
-      "AggregateAndProof: target epoch has no XMSS leaf")
-  let statement = XMSSAggregateStatement(
-    pubkeys: pubkeys,
-    leaf_index: leaf_index,
-    message: compute_attestation_signing_root(
-      fork, pool.dag.genesis_validators_root, aggregate.data))
-  if not verifyAggregates([statement], aggregate_and_proof.proof.asSeq):
-    return pool.checkedReject("AggregateAndProof: invalid aggregate stark")
-
-  if not (pool.nextAttestationEpoch.lenu64 > aggregator_index.uint64):
-    pool.nextAttestationEpoch.setLen(aggregator_index.int + 1)
-  pool.nextAttestationEpoch[aggregator_index].aggregate =
-    aggregate.data.target.epoch + 1
-
-  ok((attesting_indices, index))
 
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-payload_attestation_message
 proc validatePqPayloadAttestationMessage*(

@@ -28,7 +28,7 @@ import
   ../[version, conf, beacon_clock, conf_light_client],
   ../spec/[eth2_ssz_serialization, network, helpers, forks, peerdas_helpers, column_map],
   ../validators/keystore_management,
-  ../telemetry/[pq_events, pq_traffic, cl_events],
+  ../telemetry/cl_events,
   ./[eth2_discovery, eth2_protocol_dsl, eth2_agents,
      libp2p_json_serialization, peer_pool, peer_scores]
 
@@ -905,13 +905,12 @@ template gossipMaxSize(cfg: RuntimeConfig, T: untyped): uint32 =
   elif T is gloas.SignedExecutionPayloadBid:
     static: doAssert MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE <= MAX_PAYLOAD_SIZE
     MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE.uint32
-  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#type-specific-ssz-bounds
-  elif T is pq.SignedAggregateAndProof:
-    static: doAssert MAX_SIGNED_AGGREGATE_AND_PROOF_SIZE_PQ <= MAX_PAYLOAD_SIZE
-    MAX_SIGNED_AGGREGATE_AND_PROOF_SIZE_PQ.uint32
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/p2p-interface.md
+  # An attester slashing of PQ carries a signature for each attesting index,
+  # of which a block holds `MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK`: the
+  # gossip limit is that of any message
   elif T is pq.AttesterSlashing:
-    static: doAssert MAX_ATTESTER_SLASHING_SIZE_PQ <= MAX_PAYLOAD_SIZE
-    MAX_ATTESTER_SLASHING_SIZE_PQ.uint32
+    MAX_PAYLOAD_SIZE.uint32
   elif T is pq.SignedExecutionPayloadBid:
     static:
       doAssert MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE_PQ <= MAX_PAYLOAD_SIZE
@@ -2117,15 +2116,6 @@ proc startListening*(node: Eth2Node) {.async.} =
 proc peerPingerHeartbeat(node: Eth2Node): Future[void] {.async: (raises: [CancelledError]).}
 proc peerTrimmerHeartbeat(node: Eth2Node): Future[void] {.async: (raises: [CancelledError]).}
 
-proc observePqAggregateTraffic*(node: Eth2Node) =
-  ## Count the aggregate copies that gossip delivers, for
-  ## `pq.aggregate_traffic`: each message of a decoded RPC message, before
-  ## the gossip library drops those it has seen and validates the others.
-  node.pubsub.addObserver(PubSubObserver(
-    onRecv: proc(peer: PubSubPeer, msgs: var RPCMsg) {.gcsafe, raises: [].} =
-      for msg in msgs.messages:
-        notePqAggregateCopy(msg.topic, msg.data.len)))
-
 proc start*(node: Eth2Node) {.async: (raises: [CancelledError]).} =
   proc onPeerCountChanged() =
     trace "Number of peers has been changed", length = len(node.peerPool)
@@ -2503,13 +2493,14 @@ type
 
   GossipMsgKind {.pure.} = enum
     ## What the measurement events record about gossip
-    Other, PqAggregate, BeaconBlock, Envelope
+    Other, BeaconBlock, Envelope
 
   GossipPublishInfo* = ref object
     ## What a `broadcast` tells of itself, for the measurement events: the
     ## clocks when it was called and around the call of the gossip library
     topic*: string
-    handoff*, invoked*, returned*: ProveClock
+    handoff*, invoked*, returned*: tuple[unixNs: uint64, monoTicks: int64]
+      ## Readings of `telemetryClock`
     peers*: int
     sszBytes*: int
     compressedBytes*: int
@@ -2550,8 +2541,7 @@ proc recallGossipId(topic: string, data: openArray[byte]): seq[byte] =
   @[]
 
 func gossipMsgKind(T: type): GossipMsgKind {.compileTime.} =
-  when T is pq.SignedAggregateAndProof: GossipMsgKind.PqAggregate
-  elif T is ForkySignedBeaconBlock: GossipMsgKind.BeaconBlock
+  when T is ForkySignedBeaconBlock: GossipMsgKind.BeaconBlock
   elif T is AnySignedExecutionPayloadEnvelope: GossipMsgKind.Envelope
   else: GossipMsgKind.Other
 
@@ -2559,18 +2549,7 @@ proc gossipDelivered(
     kind: static GossipMsgKind, phase0Prefix, topic: string,
     data: openArray[byte]) =
   ## Gossip hands over the message ``data``, which is yet to be decoded.
-  when kind == GossipMsgKind.PqAggregate:
-    if pqTel():
-      let received = telemetry().now()
-      var id = recallGossipId(topic, data)
-      if id.len == 0:
-        # An aggregate is named by its message, which is to be decompressed
-        # once more for it
-        id = gossipId(
-          snappy.decode(data, static(MAX_PAYLOAD_SIZE.uint32)), phase0Prefix,
-          topic)
-      recordPqAggregateReceived(topic, id, received, data.len)
-  elif kind in [GossipMsgKind.BeaconBlock, GossipMsgKind.Envelope]:
+  when kind in [GossipMsgKind.BeaconBlock, GossipMsgKind.Envelope]:
     if clTel():
       let received = telemetry().now()
       recordClReceived(
@@ -2579,10 +2558,7 @@ proc gossipDelivered(
         topic, recallGossipId(topic, data), received)
 
 proc gossipDecoded(kind: static GossipMsgKind, sszBytes: int) =
-  when kind == GossipMsgKind.PqAggregate:
-    if pqTel():
-      setPqAggregateDecoded(sszBytes)
-  elif kind == GossipMsgKind.BeaconBlock:
+  when kind == GossipMsgKind.BeaconBlock:
     if clTel():
       setClDecoded(ClObjectKind.BeaconBlock)
   elif kind == GossipMsgKind.Envelope:
@@ -2590,9 +2566,7 @@ proc gossipDecoded(kind: static GossipMsgKind, sszBytes: int) =
       setClDecoded(ClObjectKind.Envelope)
 
 proc gossipDecodeFailed(kind: static GossipMsgKind) =
-  when kind == GossipMsgKind.PqAggregate:
-    recordPqAggregateMalformed()
-  elif kind == GossipMsgKind.BeaconBlock:
+  when kind == GossipMsgKind.BeaconBlock:
     recordClDecodeFailed(ClObjectKind.BeaconBlock)
   elif kind == GossipMsgKind.Envelope:
     recordClDecodeFailed(ClObjectKind.Envelope)
@@ -3025,9 +2999,9 @@ proc broadcastObserved(
   info.topic = topic
   info.sszBytes = uncompressed.len
   info.compressedBytes = compressed.len
-  info.invoked = proveClock()
+  info.invoked = telemetryClock()
   let peers = await node.pubsub.publish(topic, compressed)
-  info.returned = proveClock()
+  info.returned = telemetryClock()
   info.peers = peers
   info.gossipId = recallGossipId(topic, compressed)
   if info.gossipId.len == 0:
@@ -3045,7 +3019,7 @@ proc broadcast(
     Future[SendResult] {.async: (raises: [CancelledError], raw: true).} =
   if info.isNil:
     return broadcast(node, topic, msg)
-  info.handoff = proveClock()
+  info.handoff = telemetryClock()
   let uncompressed = SSZ.encode(msg)
   doAssert uncompressed.lenu64 <= MAX_PAYLOAD_SIZE
   broadcastObserved(node, topic, uncompressed, info)
@@ -3209,7 +3183,7 @@ proc broadcastAggregateAndProof*(
     node: Eth2Node,
     proof:
       phase0.SignedAggregateAndProof | electra.SignedAggregateAndProof |
-      gloas.SignedAggregateAndProof | pq.SignedAggregateAndProof,
+      gloas.SignedAggregateAndProof,
     info: GossipPublishInfo = nil
 ): Future[SendResult] {.async: (raises: [CancelledError], raw: true).} =
   let topic = getAggregateAndProofsTopic(
