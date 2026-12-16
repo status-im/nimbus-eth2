@@ -682,7 +682,6 @@ proc verifyEnvelope(
     envelope.payload.parent_hash == bid.parent_block_hash and
     hash_tree_root(reqs) == bid.execution_requests_root and
 
-    reqs.deposits.lenu64 <= MAX_DEPOSIT_REQUESTS_PER_PAYLOAD and
     verify_execution_requests_limits(reqs).isOk and
     envelope.payload.withdrawals.lenu64 <= MAX_WITHDRAWALS_PER_PAYLOAD
   ):
