@@ -933,12 +933,6 @@ AllTests-mainnet
 + Attestations to a block are held back for a sixth of the deadline                          OK
 + Attestations to a block before PQ are held back as they were                               OK
 ```
-## PQ committees
-```diff
-+ A genesis has to fit every configured committee count                                      OK
-+ The committee count per slot follows the cap of the network                                OK
-+ The committee count rotates through the configured counts                                  OK
-```
 ## PQ fork
 ```diff
 + Pending deposit with the XMSS prefix is dropped                                            OK
@@ -1207,7 +1201,6 @@ AllTests-mainnet
 ```
 ## Runtime network configuration
 ```diff
-+ committee counts to rotate through                                                         OK
 + custom networking values                                                                   OK
 + networking guardrails reject invalid values                                                OK
 ```

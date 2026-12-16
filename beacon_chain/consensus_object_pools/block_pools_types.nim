@@ -340,7 +340,7 @@ type
     shuffled_active_validator_indices*: seq[ValidatorIndex]
 
     isPq*: bool
-      ## PQ caps committees at `MAX_COMMITTEES_PER_SLOT_PQ`
+      ## Whether the shuffling is of a PQ epoch
 
   ForkChoiceBalance* = distinct Gwei
 

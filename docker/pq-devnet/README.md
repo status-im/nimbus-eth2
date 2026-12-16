@@ -91,14 +91,6 @@ names one of the validators it runs. Bids of builders are validated and passed
 on, but a proposal always carries the payload of the node's own execution
 client.
 
-`X_MAX_COMMITTEE_COUNT_PER_SLOT` of the network config caps the committees of
-a slot below the preset, for a devnet that wants fewer, larger committees.
-`X_COMMITTEE_COUNTS`, as in `[16, 8, 4, 2, 1]`, sets the committee count
-outright: each count of the list holds for eight epochs from genesis, and the
-list starts over after the last one. The counts are distinct powers of two
-within the cap, the PQ fork is at genesis, and a node refuses a genesis whose
-validators cannot fill every count of the list.
-
 On pq-devnet-2 the seeds of the PQ keys of a validator come from a mnemonic
 (ERC-8517) and no longer from its BLS key, and a validator is handed to a
 node as an ERC-8519 keystore, which holds its account seed. The beacon node

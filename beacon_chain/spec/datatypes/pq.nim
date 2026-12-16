@@ -82,8 +82,8 @@ static:
       ATTESTATION_SUBNET_COUNT_PQ
 
 type
-  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-committeebits
-  CommitteeBits* = BitArray[MAX_COMMITTEES_PER_SLOT_PQ.int]
+  # PQ committees are those of Gloas again, up to `MAX_COMMITTEES_PER_SLOT`
+  CommitteeBits* = electra.AttestationCommitteeBits
 
   # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-vrfproof
   VRFProof* = VRFProofArray
