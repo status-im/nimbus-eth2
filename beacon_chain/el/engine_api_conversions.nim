@@ -340,7 +340,7 @@ proc asEngineExecutionRequests*(
       requests.add @[request_type.byte] & request_data
   requests
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-get_execution_requests_list
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-get_execution_requests_list
 proc asEngineExecutionRequests*(
     execution_requests: pq.ExecutionRequests): seq[seq[byte]] =
   var requests: seq[seq[byte]]
@@ -352,6 +352,10 @@ proc asEngineExecutionRequests*(
       (BUILDER_DEPOSIT_REQUEST_TYPE,
        SSZ.encode(execution_requests.builder_deposits)),
       (BUILDER_EXIT_REQUEST_TYPE, SSZ.encode(execution_requests.builder_exits)),
+      (VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE,
+       SSZ.encode(execution_requests.validator_pq_registrations)),
+      (BUILDER_PQ_REGISTRATION_REQUEST_TYPE,
+       SSZ.encode(execution_requests.builder_pq_registrations)),
       (VALIDATOR_PREREGISTRATION_REQUEST_TYPE,
        SSZ.encode(execution_requests.validator_preregistrations)),
       (BUILDER_PREREGISTRATION_REQUEST_TYPE,

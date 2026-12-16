@@ -192,13 +192,13 @@ func compute_pending_deposits*(
     seq[PendingDeposit] =
   ## The pending deposits after the fork.
   ## A deposit for an existing validator names that validator's XMSS key.
-  ## A deposit whose key starts with 16 zero bytes names no BLS key.
+  ## A deposit whose key starts with 8 zero bytes names no BLS key.
   ## Such a deposit is dropped.
   var validatorIndices: Table[ValidatorPubKey, int]
   for i, validator in pre.validators:
     validatorIndices[validator.pubkey] = i
   for deposit in pre.pending_deposits:
-    # A compressed BLS key never starts with 16 zero bytes, so an existing
+    # A compressed BLS key never starts with 8 zero bytes, so an existing
     # validator never has such a key. A deposit that names an XMSS key is
     # not valid before the fork and is removed: it could otherwise create
     # the validator that a deposit behind it is refunded through.
@@ -375,8 +375,40 @@ func upgrade_to_pq*(
     builder_pending_withdrawals:
       HashSeq[BuilderPendingWithdrawal].init(builder_pending_withdrawals),
     latest_execution_payload_bid: pre.latest_execution_payload_bid,
-    payload_expected_withdrawals: pre.payload_expected_withdrawals,
-    ptc_window: pre.ptc_window)
+    payload_expected_withdrawals: pre.payload_expected_withdrawals)
+
+  # [Modified in PQ:EIP8530] Each committee of the window keeps its first
+  # `PTC_SIZE_PQ` members
+  static: doAssert PTC_SIZE_PQ <= PTC_SIZE
+  for i in 0 ..< pre.ptc_window.len:
+    for j in 0'u64 ..< PTC_SIZE_PQ:
+      post.ptc_window.data[i][j] = pre.ptc_window.data[i][j]
+    clearCaches(post.ptc_window, i.Limit)
+
+  # The cached shufflings and balances are of the active validators, not of
+  # the attesting sets
+  cache.clear()
+
+  # [New in PQ:EIP8558]
+  initialize_attesting_sets(cfg, post[], cache)
+
+  # [New in PQ:EIP8558] The proposers are of the attesting candidates
+  for i in 0'u64 .. MIN_SEED_LOOKAHEAD:
+    let proposers = get_beacon_proposer_indices(post[], epoch + i)
+    for j in 0'u64 ..< SLOTS_PER_EPOCH:
+      if proposers[j].isSome:
+        post.proposer_lookahead.mitem(i * SLOTS_PER_EPOCH + j) =
+          proposers[j].get.uint64
+
+  # [New in PQ:EIP8558] Redraw the PTC of the upgrade epoch and the next from
+  # the upgraded state
+  for offset in SLOTS_PER_EPOCH ..< post.ptc_window.lenu64:
+    let slot = epoch.start_slot + offset - SLOTS_PER_EPOCH
+    clearCaches(post.ptc_window, offset.Limit)
+    var i = 0
+    for idx in compute_ptc(post[], slot, cache):
+      post.ptc_window.data[offset][i] = uint64(idx)
+      inc i
 
   post[]
 

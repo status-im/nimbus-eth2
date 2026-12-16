@@ -756,10 +756,9 @@ func init*(
   withState(state):
     when consensusFork >= ConsensusFork.Gloas:
       for slot, ptc in epochRef.ptc.mpairs:
-        var i = 0
+        ptc.setLen(0)
         for vidx in dag.cfg.get_ptc(forkyState.data, epochStart + slot.uint64):
-          ptc[i] = vidx
-          inc i
+          ptc.add vidx
 
   # When fork choice runs, it will need the effective balance of the justified
   # checkpoint - we pre-load the balances here to avoid rewinding the justified
@@ -1948,6 +1947,16 @@ proc computeShufflingRef*(
     blck: BlockRef, epoch: Epoch): Opt[ShufflingRef] =
   ## Compute `ShufflingRef` for `blck@epoch` based on `state`.
   ## If `state` has unviable `get_active_validator_indices`, return `none`.
+
+  when typeof(state).kind == ConsensusFork.Pq:
+    # The attesting set of `epoch` is in the state only from two epochs
+    # before
+    if not state.data.has_attesting_set(epoch):
+      return Opt.none(ShufflingRef)
+  else:
+    # A PQ shuffling is of the attesting set, which an earlier state lacks
+    if epoch >= dag.cfg.PQ_FORK_EPOCH:
+      return Opt.none(ShufflingRef)
 
   let
     dependentBid = (? dag.atSlot(blck.bid, epoch.attester_dependent_slot)).bid

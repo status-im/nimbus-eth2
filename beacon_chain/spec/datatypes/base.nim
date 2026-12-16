@@ -411,6 +411,14 @@ type
     current_epoch_TIMELY_TARGET*: Gwei
     current_epoch*: Gwei  # aka total_active_balance
 
+    # PQ only: justification counts the core, rewards scale with the stake of
+    # all active validators and the attesting set of the previous epoch
+    core_current_epoch*: Gwei  # get_total_core_balance
+    core_previous_epoch_TIMELY_TARGET*: Gwei
+    core_current_epoch_TIMELY_TARGET*: Gwei
+    previous_epoch_attesting*: Gwei
+    total_active_stake*: Gwei
+
   # This doesn't know about forks or branches in the DAG. It's for straight,
   # linear chunks of the chain.
   StateCache* = object

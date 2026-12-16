@@ -226,6 +226,91 @@ func get_unslashed_participating_balances*(
 
   res
 
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-get_active_validator_indices
+func markAttestingSet(
+    state: pq.BeaconState, epoch: Epoch,
+    member, core: var seq[bool]) =
+  ## Mark the members of the attesting set of ``epoch``, and those of its
+  ## core.
+  member.setLen(state.validators.len)
+  core.setLen(state.validators.len)
+  if not state.has_attesting_set(epoch):
+    return
+  template attesting_set: untyped = state.get_attesting_set(epoch)
+  for index in attesting_set.core:
+    if index < state.validators.lenu64:
+      member[index.int] = true
+      core[index.int] = true
+  for index in attesting_set.orbit:
+    if index < state.validators.lenu64:
+      member[index.int] = true
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-process_justification_and_finalization
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-get_flag_index_deltas
+func get_unslashed_participating_balances*(state: pq.BeaconState):
+    ParticipatingBalances =
+  ## The active validators of an epoch are its attesting set.
+  let
+    previous_epoch = get_previous_epoch(state)
+    current_epoch = get_current_epoch(state)
+  var
+    res: ParticipatingBalances
+    previous_member, previous_core, current_member, current_core: seq[bool]
+  state.markAttestingSet(previous_epoch, previous_member, previous_core)
+  state.markAttestingSet(current_epoch, current_member, current_core)
+
+  for validator_index in 0'u64 ..< state.validators.lenu64:
+    let
+      validator = state.validators.item(validator_index)
+      validator_effective_balance = validator.effective_balance
+
+    # `get_total_active_stake`
+    if is_active_validator(validator, current_epoch):
+      res.total_active_stake += validator_effective_balance
+
+    if current_member[validator_index]:
+      # Active balance counted also for slashed validators
+      res.current_epoch += validator_effective_balance
+    if current_core[validator_index]:
+      res.core_current_epoch += validator_effective_balance
+    if previous_member[validator_index]:
+      res.previous_epoch_attesting += validator_effective_balance
+
+    if validator.slashed:
+      continue
+
+    if previous_member[validator_index]:
+      let previous_epoch_participation =
+        state.previous_epoch_participation[validator_index]
+      for flag_index in TimelyFlag:
+        if has_flag(previous_epoch_participation, flag_index):
+          res.previous_epoch[flag_index] += validator_effective_balance
+      if previous_core[validator_index] and has_flag(
+          previous_epoch_participation, TIMELY_TARGET_FLAG_INDEX):
+        res.core_previous_epoch_TIMELY_TARGET += validator_effective_balance
+
+    if current_member[validator_index] and has_flag(
+        state.current_epoch_participation[validator_index],
+        TIMELY_TARGET_FLAG_INDEX):
+      res.current_epoch_TIMELY_TARGET += validator_effective_balance
+      if current_core[validator_index]:
+        res.core_current_epoch_TIMELY_TARGET += validator_effective_balance
+
+  for flag_index in TimelyFlag:
+    res.previous_epoch[flag_index] =
+      max(EFFECTIVE_BALANCE_INCREMENT.Gwei, res.previous_epoch[flag_index])
+  template atLeastIncrement(field: untyped) =
+    res.field = max(EFFECTIVE_BALANCE_INCREMENT.Gwei, res.field)
+  atLeastIncrement(current_epoch_TIMELY_TARGET)
+  atLeastIncrement(current_epoch)
+  atLeastIncrement(core_current_epoch)
+  atLeastIncrement(core_previous_epoch_TIMELY_TARGET)
+  atLeastIncrement(core_current_epoch_TIMELY_TARGET)
+  atLeastIncrement(previous_epoch_attesting)
+  atLeastIncrement(total_active_stake)
+
+  res
+
 func is_unslashed_participating_index(
     state: altair.BeaconState | bellatrix.BeaconState | capella.BeaconState |
            deneb.BeaconState | electra.BeaconState | fulu.BeaconState |
@@ -428,10 +513,18 @@ proc process_justification_and_finalization*(
   if get_current_epoch(state) <= GENESIS_EPOCH + 1:
     return
 
-  let jfRes = weigh_justification_and_finalization(
-    state, balances.current_epoch,
-    balances.previous_epoch[TIMELY_TARGET_FLAG_INDEX],
-    balances.current_epoch_TIMELY_TARGET, flags)
+  let jfRes =
+    when state is pq.BeaconState:
+      # [Modified in PQ:EIP8558] Only the core counts
+      weigh_justification_and_finalization(
+        state, balances.core_current_epoch,
+        balances.core_previous_epoch_TIMELY_TARGET,
+        balances.core_current_epoch_TIMELY_TARGET, flags)
+    else:
+      weigh_justification_and_finalization(
+        state, balances.current_epoch,
+        balances.previous_epoch[TIMELY_TARGET_FLAG_INDEX],
+        balances.current_epoch_TIMELY_TARGET, flags)
   assign(
     state.previous_justified_checkpoint, jfRes.previous_justified_checkpoint)
   assign(
@@ -451,10 +544,17 @@ proc compute_unrealized_finality*(
       justified: state.current_justified_checkpoint,
       finalized: state.finalized_checkpoint), balances)
 
-  let jfRes = weigh_justification_and_finalization(
-    state.toFinalityState(), balances.current_epoch,
-    balances.previous_epoch[TIMELY_TARGET_FLAG_INDEX],
-    balances.current_epoch_TIMELY_TARGET)
+  let jfRes =
+    when state is pq.BeaconState:
+      weigh_justification_and_finalization(
+        state.toFinalityState(), balances.core_current_epoch,
+        balances.core_previous_epoch_TIMELY_TARGET,
+        balances.core_current_epoch_TIMELY_TARGET)
+    else:
+      weigh_justification_and_finalization(
+        state.toFinalityState(), balances.current_epoch,
+        balances.previous_epoch[TIMELY_TARGET_FLAG_INDEX],
+        balances.current_epoch_TIMELY_TARGET)
   (FinalityCheckpoints(
     justified: jfRes.current_justified_checkpoint,
     finalized: jfRes.finalized_checkpoint), balances)
@@ -707,18 +807,25 @@ template get_flag_and_inactivity_delta(
   if has_flag(pflags, TIMELY_HEAD_FLAG_INDEX):
     info.validators[vidx].flags.incl ParticipationFlag.timelyHeadAttester
 
+  template weight(flag: untyped): uint64 =
+    when state is pq.BeaconState:
+      # [Modified in PQ:EIP8558]
+      PARTICIPATION_FLAG_WEIGHTS_PQ[flag]
+    else:
+      PARTICIPATION_FLAG_WEIGHTS[flag]
+
   template reward(flag: untyped): untyped =
     if has_flag(pflags, flag):
       get_flag_index_reward(
         state, base_reward, active_increments,
         participating_increments[ord(flag)],
-        PARTICIPATION_FLAG_WEIGHTS[flag], finality_delay)
+        weight(flag), finality_delay)
     else:
       0.Gwei
 
   template penalty(flag: untyped): untyped =
     if not has_flag(pflags, flag):
-      base_reward * PARTICIPATION_FLAG_WEIGHTS[flag] div WEIGHT_DENOMINATOR
+      base_reward * weight(flag) div WEIGHT_DENOMINATOR
     else:
       0.Gwei
 
@@ -759,7 +866,13 @@ iterator get_flag_and_inactivity_deltas*(
 
   let
     previous_epoch = get_previous_epoch(state)
-    active_increments = get_active_increments(info)
+    active_increments =
+      when state is pq.BeaconState:
+        # [Modified in PQ:EIP8558] The attesting set of the previous epoch
+        info.balances.previous_epoch_attesting div
+          EFFECTIVE_BALANCE_INCREMENT.Gwei
+      else:
+        get_active_increments(info)
     penalty_denominator =
       cfg.INACTIVITY_SCORE_BIAS * INACTIVITY_PENALTY_QUOTIENT
     epoch_participation =
@@ -772,12 +885,41 @@ iterator get_flag_and_inactivity_deltas*(
       get_unslashed_participating_increment(info, TIMELY_TARGET_FLAG_INDEX),
       get_unslashed_participating_increment(info, TIMELY_HEAD_FLAG_INDEX)]
 
+  when state is pq.BeaconState:
+    # [New in PQ:EIP8558] The flag deltas of an orbit validator are scaled by
+    # the number of orbit candidates over the orbit size
+    var
+      in_orbit = newSeq[bool](state.validators.len)
+      orbit_candidate_count, orbit_len = 0'u64
+    if state.has_attesting_set(previous_epoch):
+      template attesting_set: untyped =
+        state.get_attesting_set(previous_epoch)
+      orbit_candidate_count = attesting_set.orbit_candidate_count
+      orbit_len = attesting_set.orbit.lenu64
+      for index in attesting_set.orbit:
+        if index < state.validators.lenu64:
+          in_orbit[index.int] = true
+
   for vidx in state.validators.vindices:
     if not is_eligible_validator(info.validators[vidx]):
       continue
 
     # Yielding these as a structure with identifiable names rather than
     # multiple-return-value style creates spurious nimZeroMem calls.
+    when state is pq.BeaconState:
+      if in_orbit[vidx.int]:
+        let (index, r0, r1, r2, p0, p1, inactivity_penalty) =
+          get_flag_and_inactivity_delta(
+            state, base_reward_per_increment, finality_delay,
+            previous_epoch, active_increments, penalty_denominator,
+            epoch_participation, participating_increments, info, vidx,
+            state.inactivity_scores[vidx])
+        template scaled(delta: Gwei): Gwei =
+          delta * orbit_candidate_count div orbit_len
+        yield (index, scaled(r0), scaled(r1), scaled(r2), scaled(p0),
+               scaled(p1), inactivity_penalty)
+        continue
+
     yield get_flag_and_inactivity_delta(
       state, base_reward_per_increment, finality_delay, previous_epoch,
       active_increments, penalty_denominator, epoch_participation,
@@ -817,7 +959,12 @@ func process_rewards_and_penalties*(
     return
 
   let
-    total_active_balance = info.balances.current_epoch
+    total_active_balance =
+      when state is pq.BeaconState:
+        # [Modified in PQ:EIP8558] `get_total_active_stake`
+        info.balances.total_active_stake
+      else:
+        info.balances.current_epoch
     base_reward_per_increment = get_base_reward_per_increment(
       total_active_balance)
     finality_delay = get_finality_delay(state)
@@ -1488,12 +1635,25 @@ proc init*(
   info.validators.setLen(state.validators.len())
 
   let previous_epoch = get_previous_epoch(state)
-  for index in 0..<state.validators.len():
-    var flags: set[ParticipationFlag]
-    if is_eligible_validator(state.validators[index], previous_epoch):
-      flags.incl ParticipationFlag.eligible
+  when state is pq.BeaconState:
+    # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-get_eligible_validator_indices
+    # [Modified in PQ:EIP8558] The attesting set of the previous epoch
+    var previous_member, previous_core: seq[bool]
+    state.markAttestingSet(previous_epoch, previous_member, previous_core)
+    for index in 0..<state.validators.len():
+      var flags: set[ParticipationFlag]
+      let validator = state.validators.item(index)
+      if previous_member[index] or (validator.slashed and
+          previous_epoch + 1 < validator.withdrawable_epoch):
+        flags.incl ParticipationFlag.eligible
+      info.validators[index] = ParticipationInfo(flags: flags)
+  else:
+    for index in 0..<state.validators.len():
+      var flags: set[ParticipationFlag]
+      if is_eligible_validator(state.validators[index], previous_epoch):
+        flags.incl ParticipationFlag.eligible
 
-    info.validators[index] = ParticipationInfo(flags: flags)
+      info.validators[index] = ParticipationInfo(flags: flags)
 
 proc init*(
     T: type altair.EpochInfo,
@@ -1732,9 +1892,17 @@ proc get_attestation_rewards*(
 
   let
     base_reward_per_increment =
-      get_base_reward_per_increment(info.balances.current_epoch)
+      when state is pq.BeaconState:
+        get_base_reward_per_increment(info.balances.total_active_stake)
+      else:
+        get_base_reward_per_increment(info.balances.current_epoch)
     finality_delay = get_finality_delay(state)
-    active_increments = get_active_increments(info)
+    active_increments =
+      when state is pq.BeaconState:
+        info.balances.previous_epoch_attesting div
+          EFFECTIVE_BALANCE_INCREMENT.Gwei
+      else:
+        get_active_increments(info)
     participating_increments = [
       get_unslashed_participating_increment(info, TIMELY_SOURCE_FLAG_INDEX),
       get_unslashed_participating_increment(info, TIMELY_TARGET_FLAG_INDEX),
@@ -1780,7 +1948,8 @@ proc get_attestation_rewards*(
       get_flag_index_reward(
         state, base_reward, active_increments,
         participating_increments[ord(flag)],
-        PARTICIPATION_FLAG_WEIGHTS[flag], finality_delay)
+        (when state is pq.BeaconState: PARTICIPATION_FLAG_WEIGHTS_PQ[flag]
+         else: PARTICIPATION_FLAG_WEIGHTS[flag]), finality_delay)
 
     ideal_rewards.add IdealAttestationReward(
       effective_balance: Gwei(balance),
@@ -1792,7 +1961,7 @@ proc get_attestation_rewards*(
     ideal_rewards: ideal_rewards, total_rewards: total_rewards)
 
 # PQ epoch processing
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#epoch-processing
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#epoch-processing
 
 func findValidatorIndex(
     state: pq.BeaconState, pubkey: XMSSPubkey): Opt[ValidatorIndex] =
@@ -1801,19 +1970,24 @@ func findValidatorIndex(
       return Opt.some vidx
   Opt.none(ValidatorIndex)
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-apply_pending_deposit
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-apply_pending_deposit
 func apply_pending_deposit(
     cfg: RuntimeConfig, state: var pq.BeaconState, deposit: PendingDeposit,
-    validator_index: Opt[ValidatorIndex]) =
-  ## Applies ``deposit`` to the ``state``. Deposits carry no signature, so a
-  ## deposit for a new validator is not verified.
+    pubkey: XMSSPubkey, validator_index: Opt[ValidatorIndex]) =
+  ## Applies ``deposit``, which is for ``pubkey``, to the ``state`` without
+  ## creating validators with BLS withdrawal credentials. Deposits carry no
+  ## signature, so a deposit for a new validator is not verified.
   if validator_index.isSome:
     increase_balance(state, validator_index.get, deposit.amount)
     return
 
+  # Do not create validators with BLS withdrawal credentials
+  if deposit.withdrawal_credentials.data[0] == BLS_WITHDRAWAL_PREFIX:
+    return
+
   let index = state.validators.lenu64
   add_validator_to_registry(
-    state, compute_deposit_pubkey(deposit.pubkey),
+    state, pubkey,
     compute_deposit_vrf_root(deposit), deposit.withdrawal_credentials,
     deposit.amount)
   # [New in PQ] The validator of a legacy deposit is exited at once
@@ -1823,7 +1997,7 @@ func apply_pending_deposit(
     state.validators.mitem(index).withdrawable_epoch =
       epoch + cfg.MIN_VALIDATOR_WITHDRAWABILITY_DELAY
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-process_pending_deposits
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-process_pending_deposits
 func process_pending_deposits*(
     cfg: RuntimeConfig, state: var pq.BeaconState,
     cache: var StateCache): Result[void, cstring] =
@@ -1847,18 +2021,20 @@ func process_pending_deposits*(
     var
       is_validator_exited = false
       is_validator_withdrawn = false
-    # [Modified in PQ]
-    let index = state.findValidatorIndex(compute_deposit_pubkey(deposit.pubkey))
+    # [New in PQ:EIP8530]
+    let
+      pubkey = compute_validator_deposit_pubkey(
+        deposit.pubkey, deposit.withdrawal_credentials)
+      index = state.findValidatorIndex(pubkey)
     if index.isSome:
       let validator = state.validators.item(index.get)
       is_validator_exited = validator.exit_epoch < FAR_FUTURE_EPOCH
       is_validator_withdrawn = validator.withdrawable_epoch < next_epoch
 
-    # [Modified in PQ]
-    if is_validator_withdrawn or is_legacy_pubkey(deposit.pubkey):
+    if is_validator_withdrawn:
       # Deposited balance will never become active. Increase balance but do
       # not consume churn
-      apply_pending_deposit(cfg, state, deposit, index)
+      apply_pending_deposit(cfg, state, deposit, pubkey, index)
     elif is_validator_exited:
       # Validator is exiting, postpone the deposit until after withdrawable
       # epoch
@@ -1869,7 +2045,7 @@ func process_pending_deposits*(
       if is_churn_limit_reached:
         break
       processed_amount += deposit.amount
-      apply_pending_deposit(cfg, state, deposit, index)
+      apply_pending_deposit(cfg, state, deposit, pubkey, index)
 
     next_deposit_index += 1
 
@@ -1916,7 +2092,7 @@ func process_preregistration_expiry*(state: var pq.BeaconState) =
     state.builder_preregistrations =
       HashSeq[BuilderPreregistration].init(builder_preregistrations)
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-process_epoch
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-process_epoch
 proc process_epoch*(
     cfg: RuntimeConfig, state: var pq.BeaconState,
     flags: UpdateFlags, cache: var StateCache, info: var altair.EpochInfo):
@@ -1946,8 +2122,10 @@ proc process_epoch*(
   process_randao_mixes_reset(state)
   ? process_historical_summaries_update(state)
   process_participation_flag_updates(state)
-  # [Modified in PQ] Removed `process_sync_committee_updates`
+  # [Modified in PQ:EIP8390] Removed `process_sync_committee_updates`
   ? process_proposer_lookahead(state, cache)
+  # [New in PQ:EIP8558]
+  process_attesting_set_update(cfg, state, cache)
   process_ptc_window(state, cache)
   # [New in PQ:EIP8205]
   process_preregistration_expiry(state)

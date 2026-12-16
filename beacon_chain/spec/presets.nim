@@ -134,6 +134,9 @@ type
     UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY*: uint64
       ## Temporary and only for testing: a devnet lowers it to put its
       ## validators into fewer, larger committees
+    # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#attesting-set
+    CORE_SIZE*: uint64
+    ORBIT_SIZE*: uint64
     SHARD_COMMITTEE_PERIOD*: uint64
     ETH1_FOLLOW_DISTANCE*: uint64
 
@@ -347,6 +350,10 @@ when const_preset == "mainnet":
     MIN_BUILDER_WITHDRAWABILITY_DELAY: 64,
     # 2**14 (= 16,384) epochs
     UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
+    # 7 * 2**10 (= 7,168) validators
+    CORE_SIZE: 7168,
+    # 2**10 (= 1,024) validators
+    ORBIT_SIZE: 1024,
     # 2**8 (= 256) epochs ~27 hours
     SHARD_COMMITTEE_PERIOD: 256,
     # 2**11 (= 2,048) Eth1 blocks ~8 hours
@@ -565,6 +572,10 @@ elif const_preset == "gnosis":
     MIN_BUILDER_WITHDRAWABILITY_DELAY: 64,
     # 2**14 (= 16,384) epochs
     UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
+    # 7 * 2**10 (= 7,168) validators
+    CORE_SIZE: 7168,
+    # 2**10 (= 1,024) validators
+    ORBIT_SIZE: 1024,
     # 2**8 (= 256) epochs ~27 hours
     SHARD_COMMITTEE_PERIOD: 256,
     # 2**11 (= 2,048) Eth1 blocks ~8 hours
@@ -777,6 +788,10 @@ elif const_preset == "minimal":
     MIN_BUILDER_WITHDRAWABILITY_DELAY: 2,
     # 2**14 (= 16,384) epochs
     UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
+    # 7 * 2**10 (= 7,168) validators
+    CORE_SIZE: 7168,
+    # 2**10 (= 1,024) validators
+    ORBIT_SIZE: 1024,
     # [customized] higher frequency of committee turnover and faster time to acceptable voluntary exit
     SHARD_COMMITTEE_PERIOD: 64,
     # [customized] process deposits more quickly, but insecure
