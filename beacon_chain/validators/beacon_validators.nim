@@ -133,34 +133,32 @@ proc addValidatorsFromWeb3Signer(
                                                  gasLimit)
     node.attachedValidators[].updateValidator(v, data)
 
-proc fetchVrfTreeStates(node: BeaconNode): Future[seq[byte]] {.
-    async: (raises: [CancelledError], raw: true).} =
-  ## The file of `--vrf-state-url`, empty when unset or unavailable.
-  if node.dag.cfg.PQ_FORK_EPOCH == FAR_FUTURE_EPOCH or
-      node.config.vrfStateUrl.isNone:
-    let res = Future[seq[byte]].Raising([CancelledError]).init(
-      "fetchVrfTreeStates")
-    res.complete(default(seq[byte]))
-    return res
-  fetchVrfTreeStates(node.config.vrfStateUrl.get)
-
 proc fetchXmssTreeCaches(node: BeaconNode): Future[XmssTreeCaches] {.
     async: (raises: [CancelledError]).} =
-  ## The tree caches of local validators: those the node wrote when it last
-  ## ran, which hold the trees it was signing with, and for the validators
-  ## without one, those in the file of `--xmss-cache-url`, whose record `i` is
-  ## that of validator `i`. A validator without a usable cache is left out:
-  ## its trees are hashed instead.
+  ## The caches of the PQ keys of local validators: those the node wrote when
+  ## it last ran, and for the validators without one, those in the files of
+  ## the genesis tooling (`--xmss-cache-url`, `--vrf-cache-url`), whose record
+  ## `i` is that of validator `i`. A validator without a usable cache is left
+  ## out: its trees are hashed instead. Learns the ranges of the PQ keys of the
+  ## network first, without which no key can be derived.
   var res: XmssTreeCaches
   if node.dag.cfg.PQ_FORK_EPOCH == FAR_FUTURE_EPOCH:
     return res
+  let files = pqKeyFiles(node.config.xmssCacheUrl, node.config.pqVrfCacheUrl())
+  if node.attachedValidators[].pqKeyRanges.isNone:
+    let ranges = (await fetchPqKeyRanges(
+        files, node.config.pqXmssLeaves, node.config.pqVrfSlots)).valueOr:
+      error "PQ validator keys cannot be derived", err = error
+      return res
+    node.attachedValidators[].pqKeyRanges = Opt.some ranges
+  let ranges = node.attachedValidators[].pqKeyRanges.get
+
   res = node.attachedValidators[].loadPqTreeCache()
-  let cacheSource = xmssCacheSource(
-      node.config.xmssCacheUrl, node.config.vrfStateUrl).valueOr:
+  if files.xmss.isNone and files.vrf.isNone:
     return res
 
   # A local key is found in the registry by its public parameter, which is
-  # cheap to compute; the cache is then checked against the registry's key
+  # cheap to compute; the caches are then checked against the keys
   var byParam: Table[array[XMSS_PUBLIC_PARAM_SIZE, byte], ValidatorPubKey]
   for (pubkey, param) in node.attachedValidators[].pqPublicParams():
     if pubkey notin res:
@@ -175,89 +173,17 @@ proc fetchXmssTreeCaches(node: BeaconNode): Future[XmssTreeCaches] {.
         byParam.withValue(xmss.publicParam, pubkey):
           found[distinctBase(vidx)] = (pubkey[], xmss)
   for pubkey, cache in await fetchXmssTreeCaches(
-      cacheSource, found, byParam.len):
+      files, ranges, found, byParam.len):
     res[pubkey] = cache
   res
 
-proc loadVrfTreeStates(
-    node: BeaconNode, vrfTreeStates: openArray[byte], logMissing: bool): int =
-  ## Complete the VRF trees of the local PQ validators in the registry that
-  ## lack their state, from ``vrfTreeStates``, the file of `--vrf-state-url`.
-  ## Returns the number of those still without one, which cannot propose.
-  var
-    states: seq[(AttachedValidator, VrfTreeState)]
-    missing = 0
-  withState(node.dag.headState):
-    when consensusFork == ConsensusFork.Pq:
-      for validator in node.attachedValidators[].validators.values:
-        if validator.index.isNone or not validator.needsVrfTreeState:
-          continue
-        let
-          vidx = validator.index.get
-          state = VrfTreeState.init(vrfTreeStates, distinctBase(vidx)).valueOr:
-            inc missing
-            if logMissing:
-              error "No VRF tree state for PQ validator, it cannot " &
-                "propose; see --vrf-state-url",
-                validator = shortLog(validator), index = vidx
-            continue
-        states.add (validator, state)
-
-      for validator in node.attachedValidators[].loadVrfTreeStates(states):
-        inc missing
-        error "VRF tree state is not that of the PQ validator",
-          validator = shortLog(validator), index = validator.index.get
-
-      for (validator, _) in states:
-        let vidx = validator.index.get
-        if validator.needsVrfTreeState or
-            distinctBase(vidx) >= forkyState.data.validators.lenu64:
-          continue
-        let vrfRoot = forkyState.data.validators.item(vidx).vrf_root
-        if validator.vrfRoot != Opt.some(vrfRoot):
-          # Its RANDAO reveals would not verify: every proposal is invalid
-          error "VRF root of PQ validator does not match its VRF tree",
-            validator = shortLog(validator), index = vidx,
-            vrf_root = shortLog(vrfRoot),
-            derived = shortLog(validator.vrfRoot.get(default(Eth2Digest)))
-  missing
-
-proc retryVrfTreeStates(node: BeaconNode) {.async: (raises: []).} =
-  ## Download the file of `--vrf-state-url` again, with growing pauses, until
-  ## it is had: the download at startup failed, and the local validators
-  ## without their VRF tree state cannot propose.
-  const
-    FirstPause = chronos.seconds(15)
-    LongestPause = chronos.minutes(5)
-  var pause = FirstPause
-  try:
-    while true:
-      await sleepAsync(pause)
-      let vrfTreeStates = await node.fetchVrfTreeStates()
-      if vrfTreeStates.len > 0:
-        let missing = node.loadVrfTreeStates(vrfTreeStates, logMissing = true)
-        if missing == 0:
-          info "Loaded VRF tree states of PQ validators, they can propose"
-        return
-      pause = min(pause * 2, LongestPause)
-      info "VRF tree states not available, PQ validators cannot propose; " &
-        "trying again", url = node.config.vrfStateUrl.get, pause
-  except CancelledError:
-    discard
-
-proc attachPqValidators*(
-    node: BeaconNode, vrfTreeStates: seq[byte], xmssCaches: XmssTreeCaches) =
+proc attachPqValidators*(node: BeaconNode, xmssCaches: XmssTreeCaches) =
   ## Derive the PQ keys of local validators and find their indices in a PQ
-  ## head state by XMSS public key. ``vrfTreeStates`` completes their VRF
-  ## trees, see `fetchVrfTreeStates`; ``xmssCaches`` spares hashing their XMSS
+  ## head state by XMSS public key. ``xmssCaches`` spares hashing their
   ## trees, see `fetchXmssTreeCaches`.
   if node.dag.cfg.PQ_FORK_EPOCH == FAR_FUTURE_EPOCH:
     return
   node.attachedValidators[].initPqKeys(xmssCaches)
-
-  info "Preparing XMSS bottom trees",
-    validators = node.attachedValidators[].count
-  node.attachedValidators.preparePqLeavesFrom(node.currentSlot())
   node.attachedValidators[].savePqTreeCache()
 
   withState(node.dag.headState):
@@ -274,6 +200,12 @@ proc attachPqValidators*(
           attached[].updated = true
           info "Attached PQ validator", validator = shortLog(attached[]),
             index = vidx, xmss_pubkey = shortLog(pqValidator.pubkey)
+          if attached[].vrfRoot != Opt.some(pqValidator.vrf_root):
+            # Its RANDAO reveals would not verify: every proposal is invalid
+            error "VRF root of PQ validator does not match its VRF key; " &
+              "see --pq-vrf-slots", validator = shortLog(attached[]),
+              index = vidx, vrf_root = shortLog(pqValidator.vrf_root),
+              derived = shortLog(attached[].vrfRoot.get(default(VRFRoot)))
 
       var
         unregistered = 0
@@ -294,15 +226,9 @@ proc attachPqValidators*(
             total = node.attachedValidators[].count
         else:
           warn "PQ keys of local validators are not in the validator " &
-            "registry, they have no duties",
+            "registry, they have no duties; see --pq-xmss-leaves",
             validators = unregistered,
             total = node.attachedValidators[].count
-
-  let missing = node.loadVrfTreeStates(vrfTreeStates, logMissing = true)
-  if missing > 0 and vrfTreeStates.len == 0 and
-      node.config.vrfStateUrl.isSome:
-    # The download failed: a network that comes back later is not missed
-    asyncSpawn node.retryVrfTreeStates()
 
 proc addValidators*(node: BeaconNode) {.async: (raises: [CancelledError]).} =
   info "Loading validators", validatorsDir = node.config.validatorsDir(),
@@ -331,10 +257,7 @@ proc addValidators*(node: BeaconNode) {.async: (raises: [CancelledError]).} =
 
   if node.dag.cfg.PQ_FORK_EPOCH != FAR_FUTURE_EPOCH:
     node.attachedValidators[].assignPqAccountSeeds()
-  let
-    vrfTreeStates = await node.fetchVrfTreeStates()
-    xmssCaches = await node.fetchXmssTreeCaches()
-  node.attachPqValidators(vrfTreeStates, xmssCaches)
+  node.attachPqValidators(await node.fetchXmssTreeCaches())
 
   # We use `allFutures` because all failures are already reported as
   # user-visible warnings in `queryValidatorsSource`.
@@ -2378,16 +2301,6 @@ proc handleFallbackAttestations(node: BeaconNode, lastSlot, slot: Slot) =
 
   sendAttestations(node, attestationHead.blck, slot)
 
-proc preparePqLeavesAhead(node: BeaconNode, slot: Slot) =
-  ## Once per epoch, see that the XMSS bottom trees of the leaves signed at
-  ## `PQ_PREPARE_AHEAD_EPOCHS` from ``slot`` are built or being built, in the
-  ## background. The leaves of slots cross into their next tree every 8192
-  ## slots, first at slot 4096, for all keys at once.
-  if not slot.is_epoch or
-      node.dag.cfg.consensusForkAtEpoch(slot.epoch) != ConsensusFork.Pq:
-    return
-  node.attachedValidators.preparePqLeavesAhead(slot)
-
 proc handleValidatorDuties*(node: BeaconNode, lastSlot, slot: Slot) {.async: (raises: [CancelledError]).} =
   ## Perform validator duties - create blocks, vote and aggregate existing votes
   if node.attachedValidators[].count == 0:
@@ -2507,8 +2420,6 @@ proc handleValidatorDuties*(node: BeaconNode, lastSlot, slot: Slot) {.async: (ra
     sendSyncCommitteeContributions(node, head, slot)
 
   await node.sendProposerPreferences(head, slot)
-
-  node.preparePqLeavesAhead(slot)
 
 proc registerPTCDuties(node: BeaconNode, epoch: Epoch) =
   if epoch < node.dag.cfg.GLOAS_FORK_EPOCH:

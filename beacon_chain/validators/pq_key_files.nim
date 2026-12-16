@@ -7,104 +7,151 @@
 
 {.push raises: [], gcsafe.}
 
-## The files of precomputed trees of PQ validator keys, see `--vrf-state-url`
-## and `--xmss-cache-url`, for the validators of a beacon node or of a
-## validator client.
+## The files of the genesis tooling of a PQ network (`pq-keys` of
+## eth2-val-tools) that a beacon node or a validator client reads for its
+## validators, side by side under one name:
+##
+## - `<name>.json`: the ranges the keys are built over, as in
+##   `{"leanvm":"0.24","xmss_leaves":"0:65535","vrf_slots":"0:1048575"}`
+## - `<name>.xmss`: per account, the cache of its leanXMSS key
+##   (`--xmss-cache-url`)
+## - `<name>.vrf`: per account, the root of its VRF key followed by the cache
+##   of the key (`--vrf-cache-url`)
+##
+## The records of one file have the size that its ranges give. Record `i` is
+## that of the validator of index `i`, as the accounts of a devnet mnemonic
+## are its validators in order; a record that turns out not to be that of
+## the local key is not used, and the key's trees are hashed instead.
 
 import
   std/[algorithm, options, sequtils, strutils, tables, uri],
   stew/io2,
   chronos, chronos/apps/http/httpclient,
   chronicles,
+  json_serialization,
   ../spec/[crypto, digest, pq_vrf, xmss],
   ./validator_pool
 
 export options, tables, validator_pool
 
 const
-  XMSS_TREE_CACHE_SIZE* =
-    XMSS_CACHED_TOP_TREE_SIZE + 2 * XMSS_CACHED_BOTTOM_TREE_SIZE
-    ## A record of the file of `--xmss-cache-url`: the top tree of a key, the
-    ## bottom tree of its first attestations and that of its first slot duties
-
-  vrfStateSuffix = ".vrf"
+  paramsSuffix = ".json"
   xmssCacheSuffix = ".xmss"
+  vrfCacheSuffix = ".vrf"
 
 type
-  XmssCacheRun* = tuple[first, count: uint64]
-    ## Consecutive records of the file of `--xmss-cache-url`
+  PqKeyFileRun* = tuple[first, count: uint64]
+    ## Consecutive records of a file of caches
 
   XmssCacheOwner* = tuple[pubkey: ValidatorPubKey, xmss: XMSSPubkey]
-    ## The local validator a record of the file of `--xmss-cache-url` is
-    ## expected to be of, and its XMSS public key
+    ## The local validator a record of the files of caches is expected to be
+    ## of, and its XMSS public key
 
-  XmssCacheSource* = tuple[source: string, guessed: bool]
+  PqKeyFiles* = object
+    ## Where the files of the genesis tooling are; a file named after another
+    ## is `guessed`, and need not exist.
+    params*: Opt[string]
+    xmss*: Opt[string]
+    vrf*: Opt[string]
+    guessed*: bool
+
+  PqKeyParams = object
+    leanvm: string
+    xmss_leaves: string
+    vrf_slots: Option[string]
 
 func isRemote(source: string): bool =
   source.startsWith("http://") or source.startsWith("https://")
 
-proc fetchVrfTreeStates*(source: string): Future[seq[byte]] {.
-    async: (raises: [CancelledError]).} =
-  ## The file of `--vrf-state-url`, empty when unavailable.
-  if not source.isRemote:
-    return io2.readAllBytes(source).valueOr:
-      error "Unable to read VRF tree states",
-        path = source, err = ioErrorMsg(error)
-      return @[]
+func stem(source, suffix: string): Opt[string] =
+  if source.endsWith(suffix):
+    Opt.some source[0 ..^ (suffix.len + 1)]
+  else:
+    Opt.none(string)
 
+func pqKeyFiles*(xmssCacheUrl, vrfCacheUrl: Option[string]): PqKeyFiles =
+  ## The files of the genesis tooling: those configured, and the others named
+  ## after them.
+  var res = PqKeyFiles(
+    xmss: if xmssCacheUrl.isSome: Opt.some xmssCacheUrl.get
+          else: Opt.none(string),
+    vrf: if vrfCacheUrl.isSome: Opt.some vrfCacheUrl.get
+         else: Opt.none(string))
+  let name =
+    if res.xmss.isSome: stem(res.xmss.get, xmssCacheSuffix)
+    elif res.vrf.isSome: stem(res.vrf.get, vrfCacheSuffix)
+    else: Opt.none(string)
+  if name.isSome:
+    res.params = Opt.some(name.get & paramsSuffix)
+    if res.xmss.isNone:
+      res.xmss = Opt.some(name.get & xmssCacheSuffix)
+      res.guessed = true
+    if res.vrf.isNone:
+      res.vrf = Opt.some(name.get & vrfCacheSuffix)
+      res.guessed = true
+  res
+
+proc fetchFile(source: string): Future[Opt[seq[byte]]] {.
+    async: (raises: [CancelledError]).} =
+  if not source.isRemote:
+    let data = io2.readAllBytes(source).valueOr:
+      return Opt.none(seq[byte])
+    return Opt.some data
   let session = HttpSessionRef.new()
   defer:
     await session.closeWait()
   try:
     let response = await session.fetch(parseUri(source))
     if response.status != 200:
-      error "Unable to download VRF tree states",
-        url = source, status = response.status
-      return @[]
-    info "Downloaded VRF tree states",
-      url = source, validators = response.data.len div VRF_TREE_STATE_SIZE
-    response.data
-  except HttpError as exc:
-    error "Unable to download VRF tree states", url = source, err = exc.msg
-    @[]
+      return Opt.none(seq[byte])
+    Opt.some response.data
+  except HttpError:
+    Opt.none(seq[byte])
 
-func findVrfTreeStates*(
-    data: openArray[byte], secondLeaves: Table[Eth2Digest, ValidatorPubKey]
-): Table[ValidatorPubKey, uint64] =
-  ## The index of the record of each validator in ``data``, a file of
-  ## `VRF_TREE_STATE_SIZE` bytes per record, see `VrfTreeState`. A record is
-  ## the branch of leaf 0 of a VRF tree, so it starts with leaf 1, which is
-  ## what ``secondLeaves`` names the validators by. The files are made for
-  ## the keys of a mnemonic in order, which is the order of the validators of
-  ## a devnet, but a validator client does not know its indices before it has
-  ## its keys.
-  var res: Table[ValidatorPubKey, uint64]
-  for index in 0 ..< data.len div VRF_TREE_STATE_SIZE:
-    let start = index * VRF_TREE_STATE_SIZE + 36
-    var leaf {.noinit.}: Eth2Digest
-    leaf.data[0 ..< 32] = data.toOpenArray(start, start + 31)
-    secondLeaves.withValue(leaf, pubkey):
-      discard res.hasKeyOrPut(pubkey, uint64(index))
-  res
+func parsePqKeyParams*(data: openArray[byte]): Result[PqKeyRanges, string] =
+  ## The ranges of a `<name>.json` of the genesis tooling.
+  let params =
+    try:
+      Json.decode(data, PqKeyParams, allowUnknownFields = true)
+    except SerializationError as exc:
+      return err(exc.formatMsg("<name>.json"))
+  if params.vrf_slots.isNone:
+    return err("no vrf_slots: the keys are those of builders")
+  ok PqKeyRanges(
+    xmss: ? parsePqRange(params.xmss_leaves),
+    vrf: ? parsePqRange(params.vrf_slots.get))
 
-func xmssCacheSource*(
-    xmssCacheUrl, vrfStateUrl: Option[string]): Opt[XmssCacheSource] =
-  ## Where the XMSS tree caches are. The devnet tooling publishes them next
-  ## to the VRF tree states, as `<name>.xmss` beside `<name>.vrf`, and
-  ## launchers that predate `--xmss-cache-url` pass the latter only: the file
-  ## is then guessed. A file that turns out not to hold the caches of the
-  ## local keys is ignored, as any other.
-  if xmssCacheUrl.isSome:
-    Opt.some((xmssCacheUrl.get, false))
-  elif vrfStateUrl.isSome and vrfStateUrl.get.endsWith(vrfStateSuffix):
-    Opt.some((
-      vrfStateUrl.get[0 ..^ (vrfStateSuffix.len + 1)] & xmssCacheSuffix, true))
-  else:
-    Opt.none(XmssCacheSource)
+proc fetchPqKeyRanges*(
+    files: PqKeyFiles, xmssLeaves, vrfSlots: Option[string]
+): Future[Result[PqKeyRanges, string]] {.async: (raises: [CancelledError]).} =
+  ## The ranges of the PQ keys of the network: those configured, the others
+  ## from the `<name>.json` of the genesis tooling.
+  var
+    xmss = Opt.none(XMSSLeafRange)
+    vrf = Opt.none(VrfSlotRange)
+  if xmssLeaves.isSome:
+    xmss = Opt.some((? parsePqRange(xmssLeaves.get)))
+  if vrfSlots.isSome:
+    vrf = Opt.some((? parsePqRange(vrfSlots.get)))
+  if (xmss.isNone or vrf.isNone) and files.params.isSome:
+    let data = await fetchFile(files.params.get)
+    if data.isSome:
+      let ranges = parsePqKeyParams(data.get).valueOr:
+        return err(files.params.get & ": " & error)
+      if xmss.isNone:
+        xmss = Opt.some ranges.xmss
+      if vrf.isNone:
+        vrf = Opt.some ranges.vrf
+      info "Read ranges of PQ keys", source = files.params.get,
+        xmss_leaves = $ranges.xmss, vrf_slots = $ranges.vrf
+  if xmss.isNone or vrf.isNone:
+    return err("ranges of PQ keys not known: set --pq-xmss-leaves and " &
+      "--pq-vrf-slots, or --xmss-cache-url next to a <name>.json")
+  ok PqKeyRanges(xmss: xmss.get, vrf: vrf.get)
 
-func toRuns*(indices: openArray[uint64]): seq[XmssCacheRun] =
+func toRuns*(indices: openArray[uint64]): seq[PqKeyFileRun] =
   ## ``indices``, sorted, as runs of consecutive indices.
-  var res: seq[XmssCacheRun]
+  var res: seq[PqKeyFileRun]
   for index in indices:
     if res.len > 0 and res[^1].first + res[^1].count == index:
       inc res[^1].count
@@ -112,32 +159,33 @@ func toRuns*(indices: openArray[uint64]): seq[XmssCacheRun] =
       res.add (index, 1'u64)
   res
 
-proc readXmssCacheRun(path: string, run: XmssCacheRun): Opt[seq[byte]] =
+proc readRun(
+    path: string, recordSize: uint64, run: PqKeyFileRun): Opt[seq[byte]] =
   ## The records of ``run`` in the local file at ``path``.
-  var res = newSeq[byte](run.count * XMSS_TREE_CACHE_SIZE)
+  var res = newSeq[byte](run.count * recordSize)
   try:
     let file = open(path, fmRead)
     defer: file.close()
-    file.setFilePos(int64(run.first * XMSS_TREE_CACHE_SIZE))
+    file.setFilePos(int64(run.first * recordSize))
     if file.readBytes(res, 0, res.len) != res.len:
       return Opt.none(seq[byte])
   except IOError:
     return Opt.none(seq[byte])
   Opt.some res
 
-proc downloadXmssCacheRun(
-    session: HttpSessionRef, url: string,
-    run: XmssCacheRun): Future[Opt[seq[byte]]] {.
+proc downloadRun(
+    session: HttpSessionRef, url: string, recordSize: uint64,
+    run: PqKeyFileRun): Future[Opt[seq[byte]]] {.
     async: (raises: [CancelledError]).} =
   ## The records of ``run`` in the file at ``url``, with a range request.
   let
-    first = run.first * XMSS_TREE_CACHE_SIZE
-    size = run.count * XMSS_TREE_CACHE_SIZE
+    first = run.first * recordSize
+    size = run.count * recordSize
     request = HttpClientRequestRef.new(
       session, url, headers = [
         ("Range", "bytes=" & $first & "-" & $(first + size - 1)),
         ("Accept-Encoding", "identity")]).valueOr:
-      warn "Invalid XMSS tree cache URL", url, err = error
+      warn "Invalid URL of PQ key caches", url, err = error
       return Opt.none(seq[byte])
   try:
     let response = await request.fetch()
@@ -147,53 +195,74 @@ proc downloadXmssCacheRun(
       # The server ignored the range and sent the whole file
       Opt.some response.data[first ..< first + size]
     else:
-      warn "Unable to download XMSS tree caches",
+      warn "Unable to download PQ key caches",
         url, status = response.status, received = response.data.len,
         expected = size
       Opt.none(seq[byte])
   except HttpError as exc:
-    warn "Unable to download XMSS tree caches", url, err = exc.msg
+    warn "Unable to download PQ key caches", url, err = exc.msg
     Opt.none(seq[byte])
 
-proc fetchXmssTreeCaches*(
-    cacheSource: XmssCacheSource, owners: Table[uint64, XmssCacheOwner],
-    localValidators: int): Future[XmssTreeCaches] {.
+proc fetchRecords(
+    source: string, recordSize: uint64, indices: seq[uint64],
+    logMissing: bool): Future[Table[uint64, seq[byte]]] {.
     async: (raises: [CancelledError]).} =
-  ## The tree caches of the validators of ``owners``, by the index of their
-  ## record in the file at ``cacheSource``. A validator without a usable
-  ## record is left out: its trees are hashed instead.
-  var res: XmssTreeCaches
-  if owners.len == 0:
-    return res
-
+  ## The records of ``indices`` in the file at ``source``.
+  var res: Table[uint64, seq[byte]]
   let
-    source = cacheSource.source
     remote = source.isRemote
     session = if remote: HttpSessionRef.new() else: nil
-    start = Moment.now()
   defer:
     if not session.isNil:
       await session.closeWait()
-
-  for run in toRuns(sorted(toSeq(owners.keys))):
+  for run in toRuns(sorted(indices)):
     let records =
       if remote:
-        await session.downloadXmssCacheRun(source, run)
+        await session.downloadRun(source, recordSize, run)
       else:
-        let records = readXmssCacheRun(source, run)
-        if records.isNone:
-          warn "Unable to read XMSS tree caches",
-            path = source, first_validator = run.first, validators = run.count
-        records
+        readRun(source, recordSize, run)
     if records.isNone:
+      if logMissing and not remote:
+        warn "Unable to read PQ key caches",
+          path = source, first_validator = run.first, validators = run.count
       continue
     for i in 0'u64 ..< run.count:
-      let (pubkey, xmss) = owners.getOrDefault(run.first + i)
+      res[run.first + i] =
+        records.get[i * recordSize ..< (i + 1) * recordSize]
+  res
+
+proc fetchXmssTreeCaches*(
+    files: PqKeyFiles, ranges: PqKeyRanges,
+    owners: Table[uint64, XmssCacheOwner],
+    localValidators: int): Future[XmssTreeCaches] {.
+    async: (raises: [CancelledError]).} =
+  ## The caches of the PQ keys of the validators of ``owners``, by the index
+  ## of their records in the files of the genesis tooling. A validator
+  ## without a usable record is left out: its trees are hashed instead.
+  var res: XmssTreeCaches
+  if owners.len == 0:
+    return res
+  let
+    start = Moment.now()
+    indices = toSeq(owners.keys)
+  var xmss, vrf: Table[uint64, seq[byte]]
+  if files.xmss.isSome:
+    xmss = await fetchRecords(
+      files.xmss.get, uint64(xmssCacheSize(ranges.xmss)), indices,
+      logMissing = not files.guessed)
+  if files.vrf.isSome:
+    vrf = await fetchRecords(
+      files.vrf.get, uint64(vrfRecordSize(ranges.vrf)), indices,
+      logMissing = not files.guessed)
+  for index, (pubkey, xmssPubkey) in owners:
+    let
+      trees = xmss.getOrDefault(index)
+      vrfRecord = vrf.getOrDefault(index)
+    if trees.len > 0 or vrfRecord.len > 0:
       res[pubkey] = XmssTreeCache(
-        pubkey: xmss,
-        trees: records.get[
-          i * XMSS_TREE_CACHE_SIZE ..< (i + 1) * XMSS_TREE_CACHE_SIZE])
-  info "Fetched XMSS tree caches",
-    source, from_vrf_state_url = cacheSource.guessed, validators = res.len,
+        pubkey: xmssPubkey, trees: trees, vrfRecord: vrfRecord)
+  info "Fetched PQ key caches",
+    xmss = files.xmss.get(""), vrf = files.vrf.get(""),
+    guessed = files.guessed, xmss_caches = xmss.len, vrf_caches = vrf.len,
     local_validators = localValidators, dur = Moment.now() - start
   res

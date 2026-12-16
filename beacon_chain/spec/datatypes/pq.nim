@@ -85,8 +85,8 @@ type
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-committeebits
   CommitteeBits* = BitArray[MAX_COMMITTEES_PER_SLOT_PQ.int]
 
-  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-vrfproof
-  VRFProof* = array[VRF_TREE_DEPTH + 1, Eth2Digest]
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-vrfproof
+  VRFProof* = VRFProofArray
 
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-attestationproof
   AttestationProof* = ByteList[Limit MAX_STARK_PROOF_SIZE]
@@ -98,7 +98,7 @@ type
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#validator
   PqValidator* = object
     pubkey*: XMSSPubkey
-    vrf_root*: Eth2Digest
+    vrf_root*: VRFRoot
     withdrawal_credentials*: Eth2Digest
     effective_balance*: Gwei
     slashed*: bool
@@ -192,13 +192,13 @@ type
   ValidatorPreregistrationRequest* = object
     pubkey*: XMSSPubkey
     withdrawal_credentials*: Eth2Digest
-    vrf_root*: Eth2Digest
+    vrf_root*: VRFRoot
 
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#validatorpreregistration
   ValidatorPreregistration* = object
     pubkey*: XMSSPubkey
     withdrawal_credentials*: Eth2Digest
-    vrf_root*: Eth2Digest
+    vrf_root*: VRFRoot
     expiry_epoch*: Epoch
 
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#builderpreregistrationrequest
@@ -670,6 +670,17 @@ template builder_index*(
   v.message.builder_index
 
 func toVRFProof*(p: VRFProofArray): VRFProof = p
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-process_randao
+func compute_pq_randao_mix*(
+    prev_randao: Eth2Digest, randao_reveal: VRFProof): Eth2Digest =
+  ## `sha256(prev_randao + body.randao_reveal[0] + DOMAIN_RANDAO)`: the mix
+  ## is hashed, not xored, with the secret that the reveal opens.
+  var buf {.noinit.}: array[32 + VRF_VALUE_SIZE + 4, byte]
+  buf[0 ..< 32] = prev_randao.data
+  buf[32 ..< 32 + VRF_VALUE_SIZE] = randao_reveal[0].blob
+  buf[32 + VRF_VALUE_SIZE ..< buf.len] = distinctBase(DOMAIN_RANDAO)
+  eth2digest(buf)
 
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-compute_xmss_attestation_leaf_index
 func compute_xmss_attestation_leaf_index*(epoch: Epoch): Opt[uint64] =

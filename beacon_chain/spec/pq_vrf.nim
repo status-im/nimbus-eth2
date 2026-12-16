@@ -7,225 +7,252 @@
 
 {.push raises: [], gcsafe.}
 
-## VRF trees for the PQ fork's RANDAO.
+## VRF trees for the PQ fork's RANDAO (leanVRF).
 ##
-## The VRF tree is a Merkle tree of depth `VRF_TREE_DEPTH` (31) hashed with
-## `keccak256`, with one leaf for each slot. A validator has a secret for each
-## slot, and the leaf of the slot commits to it:
+## The VRF tree is a Merkle tree of depth `VRF_TREE_DEPTH` (32) hashed with
+## `shake256`, the first 40 bytes of SHAKE256, with one leaf for each slot. A
+## validator has a secret for each slot, and the leaf of the slot commits to
+## it. A proof reveals the secret of its slot, followed by the branch of the
+## leaf, which holds commitments only.
 ##
-##   secret[i] = keccak256("VRF_SECRET" || vrf_seed || uint64_le(i))
-##   leaf[i]   = keccak256("VRF_LEAF" || secret[i] || uint64_le(i))
+## https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#vrf-tree
 ##
-## A proof reveals the secret of its slot, followed by the branch of the leaf,
-## which holds commitments only.
-##
-## https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#vrf-tree
-##
-## Devnet clients follow ethpandaops/eth-beacon-genesis@d1a8253d, which derives
-## the seed from the validator's BLS secret key and populates all 2**31
-## leaves:
-##
-##   vrf_seed  = sha256("vrf-seed" || bls_sk)
-##
-## Hashing a whole tree takes about an hour of CPU time, so only the subtree
-## of the first 2**20 slots is hashed here; the nodes above it on the path to
-## the root come from a precomputed state (`VrfTreeState`). Of that subtree,
-## the roots of the 1024 subtrees of 1024 leaves, and the tree above them,
-## are kept (64 KiB); a proof recomputes the one subtree it needs.
+## The trees are leanVM's `lean_vrf`, through the library of `xmss`. A devnet
+## key is built over a range of slots (`vrf_slots` of the genesis tooling),
+## and every subtree without a slot of the range is a surrogate: its root is
+## not that of the full tree, which takes `2^32` leaves to hash. Proofs of
+## such a tree verify as those of a full one.
 
 import
   results,
-  stew/[byteutils, endians2],
-  nimcrypto/[hash, keccak, sha2],
-  ./digest
+  stew/byteutils,
+  nimcrypto/keccak,
+  json_serialization,
+  ssz_serialization/codec,
+  ./xmss
 
-export digest, results
+export results, json_serialization, codec, xmss
 
 const
-  VRF_TREE_DEPTH* = 31
-  VRF_POPULATED_DEPTH* = 20
-  VRF_POPULATED_LEAVES* = 1'u64 shl VRF_POPULATED_DEPTH
-  VRF_SUBTREE_DEPTH = 10
-  VRF_SUBTREE_LEAVES = 1 shl VRF_SUBTREE_DEPTH
-  VRF_SUBTREE_COUNT* = 1 shl (VRF_POPULATED_DEPTH - VRF_SUBTREE_DEPTH)
-  VRF_TREE_STATE_SIZE* = 32 + 4 + 32 * VRF_TREE_DEPTH
+  VRF_TREE_DEPTH* = 32
+  VRF_VALUE_SIZE* = 40
+  VRF_PROOF_SIZE* = VRF_VALUE_SIZE * (VRF_TREE_DEPTH + 1)
 
 type
-  VRFProofArray* = array[VRF_TREE_DEPTH + 1, Eth2Digest]
+  VRFValue* = object
+    ## 40 bytes of a VRF tree: a secret, a leaf, a node or its root
+    blob*: array[VRF_VALUE_SIZE, byte]
 
-  VrfTree* = object
-    seed: array[32, byte]
-    upper: seq[seq[Eth2Digest]]
-      ## upper[0]: the `VRF_SUBTREE_COUNT` subtree roots (level 10);
-      ## upper[^1]: the root of the populated tree (level 20)
-    siblings: array[VRF_TREE_DEPTH, Eth2Digest]
-      ## From `VRF_POPULATED_DEPTH` up: the siblings of the populated subtree
-      ## on its path to the root
-    root*: Opt[Eth2Digest]
-      ## Known once a `VrfTreeState` is loaded
+  VRFRoot* = VRFValue
 
-  VrfTreeState* = object
-    ## A VRF tree at slot 0: its root and the Merkle branch of leaf 0
-    root*: Eth2Digest
-    siblings*: array[VRF_TREE_DEPTH, Eth2Digest]
+  VRFProofArray* = array[VRF_TREE_DEPTH + 1, VRFValue]
+    ## The secret of a slot, then the 32 siblings of its leaf, bottom up
 
-func keccak256(data: openArray[byte]): Eth2Digest =
-  ## Return the Keccak-256 hash of ``data``. Private: `eth/common/hashes`
-  ## exports a `keccak256` of its own.
-  keccak.keccak256.digest(data)
+  VrfSlotRange* = XMSSLeafRange
+    ## The slots a VRF key opens, both ends included: the ranges of the keys
+    ## of both kinds are written alike
 
-func keccak256Hash*(data: openArray[byte]): Eth2Digest =
-  ## `keccak256(data)`, under a name that no other module exports.
-  keccak256(data)
+  LeanVrfKeyObj {.importc: "struct LeanVrfKey", incompleteStruct.} = object
+  LeanVrfKeyPtr = ptr LeanVrfKeyObj
 
-func hashPair*(a, b: Eth2Digest): Eth2Digest =
-  ## The parent of the VRF tree nodes ``a`` (left) and ``b`` (right).
-  var buf {.noinit.}: array[64, byte]
-  buf[0 ..< 32] = a.data
-  buf[32 ..< 64] = b.data
-  keccak256(buf)
+  VrfKey* = object
+    ## A VRF key, owned by the Rust library. Not copyable: share it through
+    ## `ref`.
+    key: LeanVrfKeyPtr
+    root*: VRFRoot
 
-func vrfSeed*(blsSecretKey: openArray[byte]): array[32, byte] =
-  let digest = withEth2Hash:
-    h.update("vrf-seed".toBytes)
-    h.update(blsSecretKey)
-  digest.data
+  VrfKeyRef* = ref VrfKey
 
-const
-  VRF_SECRET_DOMAIN = "VRF_SECRET"
-  VRF_LEAF_DOMAIN = "VRF_LEAF"
+proc leanvrf_key_gen_many(
+  seeds: ptr byte, count: csize_t, first, last: uint32, threads: csize_t,
+  roots_out: ptr byte, keys_out: ptr LeanVrfKeyPtr): csize_t {.
+  importc, cdecl.}
+proc leanvrf_key_from_cache(
+  seed: ptr byte, root: ptr byte, cache: ptr byte,
+  cache_len: csize_t): LeanVrfKeyPtr {.importc, cdecl.}
+proc leanvrf_key_cache(
+  key: LeanVrfKeyPtr, cache_out: ptr byte,
+  capacity: csize_t): csize_t {.importc, cdecl.}
+proc leanvrf_proof(
+  key: LeanVrfKeyPtr, slot: uint32, proof_out: ptr byte): cint {.
+  importc, cdecl.}
+proc leanvrf_verify(
+  root: ptr byte, slot: uint64, proof: ptr byte): cint {.importc, cdecl.}
+proc leanvrf_key_free(key: LeanVrfKeyPtr) {.importc, cdecl.}
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#new-compute_vrf_secret
-func compute_vrf_secret*(
-    vrf_seed: array[32, byte], index: uint64): Eth2Digest =
-  ## Return the secret for ``index`` of the VRF tree derived from ``vrf_seed``.
-  var buf {.noinit.}: array[VRF_SECRET_DOMAIN.len + 32 + 8, byte]
-  buf[0 ..< VRF_SECRET_DOMAIN.len] = VRF_SECRET_DOMAIN.toBytes()
-  buf[VRF_SECRET_DOMAIN.len ..< VRF_SECRET_DOMAIN.len + 32] = vrf_seed
-  buf[VRF_SECRET_DOMAIN.len + 32 ..< buf.len] = index.toBytesLE()
-  keccak256(buf)
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-shake256
+func shake256*(data: openArray[byte]): VRFValue =
+  ## Return the first 40 bytes of the SHAKE256 output of ``data``.
+  var ctx: keccak.shake256
+  ctx.init()
+  ctx.update(data)
+  ctx.xof()
+  discard ctx.output(result.blob)
+  ctx.clear()
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-compute_vrf_leaf
-func compute_vrf_leaf*(secret: Eth2Digest, index: uint64): Eth2Digest =
-  ## Return the leaf at ``index`` of a VRF tree, which commits to ``secret``.
-  var buf {.noinit.}: array[VRF_LEAF_DOMAIN.len + 32 + 8, byte]
-  buf[0 ..< VRF_LEAF_DOMAIN.len] = VRF_LEAF_DOMAIN.toBytes()
-  buf[VRF_LEAF_DOMAIN.len ..< VRF_LEAF_DOMAIN.len + 32] = secret.data
-  buf[VRF_LEAF_DOMAIN.len + 32 ..< buf.len] = index.toBytesLE()
-  keccak256(buf)
+# ----------------------------------------------------------------------------
+# Keys
 
-func vrfLeaf*(vrf_seed: array[32, byte], index: uint64): Eth2Digest =
-  ## The leaf at ``index`` of the VRF tree derived from ``vrf_seed``.
-  compute_vrf_leaf(compute_vrf_secret(vrf_seed, index), index)
+proc `=destroy`*(x: var VrfKey) =
+  if x.key != nil:
+    leanvrf_key_free(x.key)
+    x.key = nil
 
-func subtreeLayers(
-    seed: array[32, byte], subtree: int): seq[seq[Eth2Digest]] =
-  ## All layers of the subtree `subtree`: [0] its leaves, [^1] its root.
-  var layers = newSeq[seq[Eth2Digest]](VRF_SUBTREE_DEPTH + 1)
-  layers[0] = newSeq[Eth2Digest](VRF_SUBTREE_LEAVES)
-  let start = uint64(subtree) * VRF_SUBTREE_LEAVES.uint64
-  for i in 0 ..< VRF_SUBTREE_LEAVES:
-    layers[0][i] = vrfLeaf(seed, start + i.uint64)
-  for level in 1 .. VRF_SUBTREE_DEPTH:
-    let prev = addr layers[level - 1]
-    layers[level] = newSeq[Eth2Digest](prev[].len div 2)
-    for i in 0 ..< layers[level].len:
-      layers[level][i] = hashPair(prev[][2 * i], prev[][2 * i + 1])
-  layers
+proc `=copy`*(dest: var VrfKey, src: VrfKey) {.error.}
 
-const VRF_SUBTREE_ROOTS_SIZE* = 32 * VRF_SUBTREE_COUNT
-  ## The roots of the subtrees of the populated part of a tree, in bytes
+func vrfCachedLevel(slots: VrfSlotRange): int =
+  ## The height of the layer that the cache of a key over ``slots`` stores:
+  ## half that of the range's subtree, rounded up.
+  let count = uint64(slots.last - slots.first) + 1
+  var log = 0
+  while (1'u64 shl log) < count:
+    inc log
+  (log + 1) div 2
 
-func init*(
-    T: type VrfTree, seed: array[32, byte],
-    subtreeRoots: openArray[byte] = []): VrfTree =
-  ## Hashes every leaf of the first `VRF_POPULATED_LEAVES` once (about two
-  ## million hashes), unless ``subtreeRoots`` holds the
-  ## `VRF_SUBTREE_ROOTS_SIZE` bytes of the roots of the tree's subtrees of
-  ## `VRF_SUBTREE_LEAVES` leaves, hashed elsewhere.
-  var res = VrfTree(seed: seed)
-  res.upper = newSeq[seq[Eth2Digest]](
-    VRF_POPULATED_DEPTH - VRF_SUBTREE_DEPTH + 1)
-  res.upper[0] = newSeq[Eth2Digest](VRF_SUBTREE_COUNT)
-  for k in 0 ..< VRF_SUBTREE_COUNT:
-    if subtreeRoots.len == VRF_SUBTREE_ROOTS_SIZE:
-      res.upper[0][k].data[0 ..< 32] =
-        subtreeRoots.toOpenArray(32 * k, 32 * k + 31)
+func vrfCacheSize*(slots: VrfSlotRange): int =
+  ## The size of the cache of a key over ``slots``: its range, then its
+  ## cached layer.
+  let level = vrfCachedLevel(slots)
+  8 + VRF_VALUE_SIZE * int(
+    (slots.last shr level) - (slots.first shr level) + 1)
+
+func vrfRecordSize*(slots: VrfSlotRange): int =
+  ## The size of a record of the `.vrf` file of the genesis tooling for keys
+  ## over ``slots``: the root, then the cache.
+  VRF_VALUE_SIZE + vrfCacheSize(slots)
+
+proc newVrfKeys*(
+    seeds: openArray[array[32, byte]], slots: VrfSlotRange,
+    threads = 0): seq[Opt[VrfKeyRef]] =
+  ## The VRF keys of ``seeds`` over ``slots``, built in parallel on
+  ## ``threads`` threads (0: one per core). A key hashes every slot of its
+  ## range once: about a second for `2^20` slots.
+  var res = newSeq[Opt[VrfKeyRef]](seeds.len)
+  if seeds.len == 0 or not slots.isValid:
+    return res
+  var
+    flatSeeds = newSeq[byte](32 * seeds.len)
+    roots = newSeq[byte](VRF_VALUE_SIZE * seeds.len)
+    keys = newSeq[LeanVrfKeyPtr](seeds.len)
+  for i, seed in seeds:
+    flatSeeds[32 * i ..< 32 * (i + 1)] = seed
+  discard leanvrf_key_gen_many(
+    addr flatSeeds[0], csize_t(seeds.len), slots.first, slots.last,
+    csize_t(threads), addr roots[0], addr keys[0])
+  for i in 0 ..< seeds.len:
+    if keys[i] == nil:
+      res[i] = Opt.none(VrfKeyRef)
     else:
-      res.upper[0][k] = subtreeLayers(seed, k)[^1][0]
-  for level in 1 ..< res.upper.len:
-    let prev = addr res.upper[level - 1]
-    res.upper[level] = newSeq[Eth2Digest](prev[].len div 2)
-    for i in 0 ..< res.upper[level].len:
-      res.upper[level][i] = hashPair(prev[][2 * i], prev[][2 * i + 1])
+      var root: VRFRoot
+      root.blob[0 ..< VRF_VALUE_SIZE] = roots.toOpenArray(
+        VRF_VALUE_SIZE * i, VRF_VALUE_SIZE * (i + 1) - 1)
+      res[i] = Opt.some VrfKeyRef(key: keys[i], root: root)
   res
 
-func subtreeRoots*(tree: VrfTree): seq[byte] =
-  ## The `VRF_SUBTREE_ROOTS_SIZE` bytes of the roots of the subtrees of
-  ## `VRF_SUBTREE_LEAVES` leaves of ``tree``, which `init` takes in place of
-  ## hashing them again. They hold no secret: a proof reveals such nodes.
-  var res = newSeqOfCap[byte](VRF_SUBTREE_ROOTS_SIZE)
-  if tree.upper.len > 0:
-    for root in tree.upper[0]:
-      res.add root.data
+proc newVrfKey*(
+    seed: openArray[byte], root: VRFRoot,
+    cache: openArray[byte]): Opt[VrfKeyRef] =
+  ## Loads the VRF key of the 32-byte ``seed`` from ``cache``, the `cache` of
+  ## the key with root ``root`` (or the bytes after the root in a record of
+  ## the `.vrf` file of the genesis tooling), without hashing its range. A
+  ## cache that is not that of the key is refused.
+  if seed.len != 32 or cache.len == 0:
+    return Opt.none(VrfKeyRef)
+  var
+    seedArr: array[32, byte]
+    rootArr = root.blob
+  seedArr[0 ..< 32] = seed
+  let key = leanvrf_key_from_cache(
+    addr seedArr[0], addr rootArr[0], unsafeAddr cache[0], csize_t(cache.len))
+  if key == nil:
+    return Opt.none(VrfKeyRef)
+  Opt.some VrfKeyRef(key: key, root: root)
+
+proc cache*(key: VrfKeyRef): seq[byte] =
+  ## The cache of ``key``, its range and its cached layer, for `newVrfKey`;
+  ## empty on failure. It holds no secret: a proof reveals such nodes.
+  let len = leanvrf_key_cache(key.key, nil, 0)
+  if len == 0:
+    return @[]
+  var res = newSeq[byte](len)
+  if leanvrf_key_cache(key.key, addr res[0], len) != len:
+    return @[]
   res
 
-func fromBlsSecretKey*(
-    T: type VrfTree, blsSecretKey: openArray[byte]): VrfTree =
-  VrfTree.init(vrfSeed(blsSecretKey))
-
-func init*(
-    T: type VrfTreeState, data: openArray[byte],
-    index: uint64): Opt[VrfTreeState] =
-  ## The state of validator ``index`` in a file of `VRF_TREE_STATE_SIZE` bytes
-  ## per validator index: the root, the leaf index as `uint32` and the branch
-  ## of that leaf, bottom up. Only states at leaf 0 are accepted.
-  if index >= uint64(data.len div VRF_TREE_STATE_SIZE):
-    return Opt.none(VrfTreeState)
-  let start = int(index) * VRF_TREE_STATE_SIZE
-  for i in 32 ..< 36:
-    if data[start + i] != 0:
-      return Opt.none(VrfTreeState)
-  var res: VrfTreeState
-  res.root.data[0 ..< 32] = data.toOpenArray(start, start + 31)
-  for level in 0 ..< VRF_TREE_DEPTH:
-    let at = start + 36 + 32 * level
-    res.siblings[level].data[0 ..< 32] = data.toOpenArray(at, at + 31)
-  Opt.some res
-
-func load*(tree: var VrfTree, state: VrfTreeState): bool =
-  ## Take the nodes above the populated subtree from ``state``, which has to
-  ## be the state of this tree: `false` when its root does not follow from
-  ## the leaves hashed here.
-  var node = tree.upper[^1][0]
-  for level in VRF_POPULATED_DEPTH ..< VRF_TREE_DEPTH:
-    node = hashPair(node, state.siblings[level])
-  if node != state.root:
-    return false
-  tree.siblings = state.siblings
-  tree.root = Opt.some state.root
-  true
-
-func proof*(tree: VrfTree, index: uint64): Opt[VRFProofArray] =
-  ## The secret for `index` followed by the Merkle branch of the leaf at
-  ## `index`, bottom up. Needs a loaded `VrfTreeState` and an `index` in the
-  ## populated subtree.
-  if tree.root.isNone or index >= VRF_POPULATED_LEAVES:
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#new-compute_vrf_proof
+proc proof*(key: VrfKeyRef, slot: uint64): Opt[VRFProofArray] =
+  ## `compute_vrf_proof(vrf_seed, slot)`: the secret for ``slot`` followed
+  ## by the Merkle branch of its leaf. None outside the key's range.
+  if slot > high(uint32).uint64:
     return Opt.none(VRFProofArray)
   var res: VRFProofArray
-  res[0] = compute_vrf_secret(tree.seed, index)
-
-  let
-    subtree = int(index shr VRF_SUBTREE_DEPTH)
-    layers = subtreeLayers(tree.seed, subtree)
-  var node = index and (VRF_SUBTREE_LEAVES.uint64 - 1)
-  for level in 0 ..< VRF_SUBTREE_DEPTH:
-    res[level + 1] = layers[level][int(node xor 1)]
-    node = node shr 1
-  node = uint64(subtree)
-  for level in VRF_SUBTREE_DEPTH ..< VRF_POPULATED_DEPTH:
-    res[level + 1] = tree.upper[level - VRF_SUBTREE_DEPTH][int(node xor 1)]
-    node = node shr 1
-  for level in VRF_POPULATED_DEPTH ..< VRF_TREE_DEPTH:
-    res[level + 1] = tree.siblings[level]
+  if leanvrf_proof(key.key, uint32(slot), addr res[0].blob[0]) != 1:
+    return Opt.none(VRFProofArray)
   Opt.some res
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-is_valid_vrf_proof
+func verifyVrfProof*(
+    root: VRFRoot, slot: uint64, proof: VRFProofArray): bool =
+  ## Whether ``proof`` reveals the secret that the leaf at index ``slot`` of
+  ## the tree under ``root`` commits to. The leaf commits to all of
+  ## ``slot``, whose low 32 bits choose the path.
+  static: doAssert sizeof(VRFProofArray) == VRF_PROOF_SIZE
+  var
+    rootArr = root.blob
+    proofArr = proof
+  {.noSideEffect.}:
+    leanvrf_verify(addr rootArr[0], slot, addr proofArr[0].blob[0]) == 1
+
+# ----------------------------------------------------------------------------
+# Conversions, SSZ, JSON
+
+func `==`*(a, b: VRFValue): bool = a.blob == b.blob
+
+func isZero*(x: VRFValue): bool =
+  for b in x.blob:
+    if b != 0:
+      return false
+  true
+
+func toHex*(x: VRFValue): string =
+  "0x" & byteutils.toHex(x.blob)
+
+func `$`*(x: VRFValue): string = x.toHex()
+
+func shortLog*(x: VRFValue): string =
+  byteutils.toHex(x.blob.toOpenArray(0, 3))
+
+func fromRaw*(T: type VRFValue, bytes: openArray[byte]): Result[T, cstring] =
+  var res: T
+  if bytes.len != VRF_VALUE_SIZE:
+    return err("vrf: incorrect length")
+  res.blob[0 ..< VRF_VALUE_SIZE] = bytes
+  ok res
+
+func fromHex*(T: type VRFValue, hexStr: string): Result[T, cstring] =
+  let bytes =
+    try:
+      hexToSeqByte(hexStr)
+    except ValueError:
+      return err("vrf: invalid hex")
+  T.fromRaw(bytes)
+
+template toSszType*(v: VRFValue): auto = v.blob
+
+func fromSszBytes*(
+    T: type VRFValue, bytes: openArray[byte]): T {.raises: [SszError].} =
+  if bytes.len != VRF_VALUE_SIZE:
+    raiseIncorrectSize VRFValue
+  result.blob[0 ..< bytes.len] = bytes
+
+proc writeValue*(
+    writer: var JsonWriter, value: VRFValue) {.raises: [IOError].} =
+  writer.writeValue(value.toHex())
+
+proc readValue*(
+    reader: var JsonReader, value: var VRFValue) {.
+    raises: [SerializationError, IOError].} =
+  let res = VRFValue.fromHex(reader.readValue(string))
+  if res.isErr:
+    raiseUnexpectedValue(reader, "Valid hex-encoded 40-byte VRF value expected")
+  value = res.get

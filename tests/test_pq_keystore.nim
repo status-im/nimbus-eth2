@@ -47,7 +47,7 @@ const
     },
     "description": "This is a test keystore that uses scrypt to secure the secret.",
     "scheme": "leanxmss",
-    "pubkey": "9023e9124c4c6a0af5f47af8c4d042dcb93c2341654d727c3d8ec48199d05b04",
+    "pubkey": "89ba39e34921c5d2aba4389787570fcbcbba456e72e87f14d1a7adcfbf123361eccc246a163ffcb2",
     "path": "m/5326/3600/1/0/0",
     "uuid": "8c5b9f4a-2f0e-4b6d-9a3c-1e7d5f2b8a60",
     "version": 5
@@ -81,7 +81,7 @@ const
     },
     "description": "This is a test keystore that uses PBKDF2 to secure the secret.",
     "scheme": "leanxmss",
-    "pubkey": "9023e9124c4c6a0af5f47af8c4d042dcb93c2341654d727c3d8ec48199d05b04",
+    "pubkey": "89ba39e34921c5d2aba4389787570fcbcbba456e72e87f14d1a7adcfbf123361eccc246a163ffcb2",
     "path": "m/5326/3600/1/0/0",
     "uuid": "3e1f7a92-6c4d-4b8e-b5a1-9d2c0f6e7b34",
     "version": 5
@@ -101,8 +101,10 @@ const
     "78897286a417216b2c8fed7023496767bff03e25ce194c3c8123ab1a93feaed1"
   xmssSeed =
     "aa81fb7ad2abaadad451a643181480e0c96b3edbfd71a09aea5fe5032072227e"
+  # The leaves of the key that the public key of the test vectors names
+  leaves: XMSSLeafRange = (0'u32, 2047'u32)
   xmssPubkey =
-    "9023e9124c4c6a0af5f47af8c4d042dcb93c2341654d727c3d8ec48199d05b04"
+    "89ba39e34921c5d2aba4389787570fcbcbba456e72e87f14d1a7adcfbf123361eccc246a163ffcb2"
   keyName = "0x" & xmssPubkey
 
   testDataDir = "./test_pq_keystore_data"
@@ -162,12 +164,14 @@ proc formatTests() =
         seed.get().toHex() == accountSeed
 
     test "Public key of the test vectors is that of their seed":
-      # The whole key, top tree included
-      let key = newXMSSSecretKey(hexToSeqByte(xmssSeed)).expect("key")
+      let key = newXMSSSecretKey(hexToSeqByte(xmssSeed), leaves).expect("key")
       check:
         byteutils.toHex(key.pubkey.blob) == xmssPubkey
-        xmssPublicParam(hexToSeqByte(xmssSeed)) ==
+        xmssPublicParam(hexToSeqByte(xmssSeed), leaves) ==
           Opt.some(key.pubkey.publicParam)
+        # The key over other leaves is another key
+        newXMSSSecretKey(hexToSeqByte(xmssSeed), (0'u32, 4095'u32)).expect(
+          "key").pubkey != key.pubkey
 
     test "Password is normalised":
       let keystore = parsePqKeystore(pbkdf2Vector)
@@ -269,7 +273,7 @@ proc formatTests() =
     test "Malformed keystores are not parsed":
       for (value, replacement) in [
           # A public key of another length, and one that is not hexadecimal
-          (xmssPubkey, xmssPubkey[0 ..< 62]),
+          (xmssPubkey, xmssPubkey[0 ..< 78]),
           (xmssPubkey, xmssPubkey & "00"),
           (xmssPubkey, "zz" & xmssPubkey[2 .. ^1]),
           # Fields that the format requires
@@ -404,13 +408,6 @@ proc directoryTests() =
         secureWriteFile(secretsDir / keyName, "wrong pass").isOk
         loadKeystore(validatorsDir, secretsDir, keyName, true, nil).isNone
 
-    test "Keystore that names another public parameter is refused":
-      # The second half of the public key, a hash of the seed
-      let (validatorsDir, secretsDir) = writeKeystoreDir(
-        "param", pbkdf2Vector.replace(
-          xmssPubkey, xmssPubkey[0 ..< 63] & "5"))
-      check loadKeystore(validatorsDir, secretsDir, keyName, true, nil).isNone
-
     test "Keystore of an unknown scheme is refused":
       let (validatorsDir, secretsDir) = writeKeystoreDir(
         "scheme", pbkdf2Vector.replace("\"leanxmss\"", "\"other\""))
@@ -425,6 +422,8 @@ proc directoryTests() =
         pool = ValidatorPool.init(nil, false)
         seed: PqSeed
       seed[0 ..< 32] = hexToSeqByte(accountSeed)
+      pool.pqKeyRanges = Opt.some PqKeyRanges(
+        xmss: leaves, vrf: (0'u32, 4095'u32))
       let validator = pool.addValidator(keystore, default(Eth1Address), 0'u64)
       check:
         validator.kind == ValidatorKind.Local
@@ -436,9 +435,6 @@ proc directoryTests() =
         pool.pqPublicParams()[0].param ==
           validator.pqKeystorePubkey.get().publicParam
         validator.xmssPubkey.isNone
-        # The VRF tree is that of the seed as well
-        pool.pqVrfSecondLeaves().getOrDefault(
-          vrfLeaf(derive_vrf_seed(seed), 1)) == validator.pubkey
 
       # A mnemonic is not asked for the seed of such a validator
       pool.assignPqAccountSeeds()
@@ -447,16 +443,41 @@ proc directoryTests() =
       pool.initPqKeys(default(XmssTreeCaches))
       check:
         validator.xmssPubkey == validator.pqKeystorePubkey
+        # The VRF tree is that of the seed as well
+        validator.vrfRoot.isSome
+        validator.vrfRoot ==
+          Opt.some newVrfKeys([derive_vrf_seed(seed)], (0'u32, 4095'u32))[0].
+            expect("key").root
         pool.pqPublicParams().len == 0
-        pool.pqVrfSecondLeaves().len == 0
         keystore.handle.closeLockedFile().isOk
 
-    test "Keystore that names another Merkle root is not signed with":
-      # The first half of the public key takes the trees of the key: it is
-      # compared when they are there
+    test "Keystore that names another public key is not signed with":
+      # Another Merkle root, another public parameter, or the key over other
+      # leaves: the key of the seed is compared with it once it is derived
+      for (name, replacement, ranges) in [
+          ("root", "7" & xmssPubkey[1 .. ^1], leaves),
+          ("param", xmssPubkey[0 ..< 79] & "3", leaves),
+          ("leaves", xmssPubkey, (0'u32, 4095'u32))]:
+        let
+          (validatorsDir, secretsDir) = writeKeystoreDir(
+            name, pbkdf2Vector.replace(xmssPubkey, replacement))
+          keystore = loadKeystore(
+            validatorsDir, secretsDir, keyName, true, nil).expect("loaded")
+        var pool = ValidatorPool.init(nil, false)
+        pool.pqKeyRanges = Opt.some PqKeyRanges(
+          xmss: ranges, vrf: (0'u32, 4095'u32))
+        let validator = pool.addValidator(
+          keystore, default(Eth1Address), 0'u64)
+        pool.initPqKeys(default(XmssTreeCaches))
+        check:
+          validator.xmssPubkey.isNone
+          # Its keys are not asked for again
+          pool.pqPublicParams().len == 0
+          keystore.handle.closeLockedFile().isOk
+
+    test "Keys are not derived before their leaves are known":
       let
-        (validatorsDir, secretsDir) = writeKeystoreDir(
-          "root", pbkdf2Vector.replace(xmssPubkey, "8" & xmssPubkey[1 .. ^1]))
+        (validatorsDir, secretsDir) = writeKeystoreDir("noranges", pbkdf2Vector)
         keystore = loadKeystore(
           validatorsDir, secretsDir, keyName, true, nil).expect("loaded")
       var pool = ValidatorPool.init(nil, false)
@@ -464,9 +485,6 @@ proc directoryTests() =
       pool.initPqKeys(default(XmssTreeCaches))
       check:
         validator.xmssPubkey.isNone
-        # Its keys are not asked for again
-        pool.pqPublicParams().len == 0
-        pool.pqVrfSecondLeaves().len == 0
         keystore.handle.closeLockedFile().isOk
 
     test "Validators with a BLS key are told apart":

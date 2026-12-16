@@ -2048,21 +2048,15 @@ func findBuilderIndex(
       return Opt.some i.BuilderIndex
   Opt.none(BuilderIndex)
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-is_valid_vrf_proof
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-is_valid_vrf_proof
 func is_valid_vrf_proof*(
     state: pq.BeaconState, validator_index: ValidatorIndex, slot: Slot,
     proof: VRFProof): bool =
   ## Check that ``proof`` reveals the secret that the leaf at index ``slot`` of
   ## the tree under the VRF root of the validator at ``validator_index``
   ## commits to.
-  var value = compute_vrf_leaf(proof[0], distinctBase(slot))
-  for height in 0 ..< VRF_TREE_DEPTH:
-    value =
-      if ((distinctBase(slot) shr height) and 1) != 0:
-        hashPair(proof[height + 1], value)
-      else:
-        hashPair(value, proof[height + 1])
-  value == state.validators.item(validator_index).vrf_root
+  verifyVrfProof(
+    state.validators.item(validator_index).vrf_root, distinctBase(slot), proof)
 
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-process_randao
 proc process_randao*(
@@ -2081,12 +2075,8 @@ proc process_randao*(
     return err("process_randao: invalid VRF proof")
 
   # [Modified in PQ] Mix in RANDAO reveal
-  var buf: array[32 + 32 + 4, byte]
-  buf[0 ..< 32] = get_randao_mix(state, epoch).data
-  buf[32 ..< 64] = body.randao_reveal[0].data
-  buf[64 ..< 68] = distinctBase(DOMAIN_RANDAO)
   state.randao_mixes.mitem(epoch mod EPOCHS_PER_HISTORICAL_VECTOR) =
-    eth2digest(buf)
+    compute_pq_randao_mix(get_randao_mix(state, epoch), body.randao_reveal)
 
   ok()
 
@@ -2100,8 +2090,8 @@ func process_deposit_request*(
   state.get_validator_preregistration(pubkey).isErrOr:
     if deposit_request.withdrawal_credentials != value.withdrawal_credentials:
       return ok()
-    if deposit_request.signature.blob.toOpenArray(0, 31) !=
-        value.vrf_root.data:
+    if deposit_request.signature.blob.toOpenArray(0, VRF_VALUE_SIZE - 1) !=
+        value.vrf_root.blob:
       return ok()
     remove_validator_preregistration(state, pubkey)
 

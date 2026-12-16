@@ -131,7 +131,7 @@ proc recordPqContext*(
       ("slot_ns", ns(slotNanos)),
       ("client_commit", tv(clientCommit)),
       ("prover_revision",
-        tv("leanVM bindings-v0.19.2 17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b" &
+        tv("leanVM bindings-v0.24.0 8b49ee6b722003675d0eaeeb6ff005c05075c0e9" &
           ", protocol version " & $proverVersion)),
       ("proof_parameters", tmap(("log_inverse_rate", tv(logInvRate)))),
       ("hardware_ref", tv("deployment/" & tel.config.nodeId)),

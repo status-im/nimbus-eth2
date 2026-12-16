@@ -298,17 +298,8 @@ type
     pqUnregisteredLogged*: bool
       ## Whether local validators without a PQ key in the registry were
       ## reported
-    pqArtifactsFetched*: bool
-      ## Whether the files of `--vrf-state-url` and `--xmss-cache-url` were
-      ## looked at for the first local validators
-    pqVrfTreeStates*: seq[byte]
-      ## The file of `--vrf-state-url`, kept for validators added later
-    pqVrfRetryAt*: Moment
-    pqVrfRetryPause*: Duration
-      ## When to download the file of `--vrf-state-url` again, which failed,
-      ## and the pause before that
-    pqLeavesAheadEpoch*: Opt[Epoch]
-      ## Epoch the XMSS bottom trees were last built ahead of
+    pqKeyRangesLogged*: bool
+      ## Whether unknown ranges of the PQ keys of the network were reported
     processingDelay*: Opt[Duration]
     finalizedEpoch*: Opt[Epoch]
     rng*: ref HmacDrbgContext

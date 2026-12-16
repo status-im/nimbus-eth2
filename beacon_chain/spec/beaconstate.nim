@@ -18,7 +18,7 @@ from std/algorithm import fill, isSorted, sort
 from std/sequtils import anyIt, filterIt, keepItIf, mapIt
 from ./deposit_sig_cache import verify_deposit_signature_cached
 from ./helpers import is_builder_withdrawal_credential
-from ./pq_vrf import keccak256Hash
+from ./pq_vrf import VRFRoot, VRF_VALUE_SIZE, shake256
 
 export extras, forks, validator, chronicles
 
@@ -152,7 +152,8 @@ func add_validator_to_registry*(
 # PQ helpers
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#misc-3
 
-const XMSS_DEPOSIT_PREFIX_LEN = 16
+const XMSS_DEPOSIT_PREFIX_LEN = 8
+  ## https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#deposits
 
 func is_legacy_pubkey*(pubkey: ValidatorPubKey): bool =
   ## Check if ``pubkey`` is a BLS public key rather than an XMSS public key.
@@ -167,20 +168,21 @@ func compute_legacy_xmss_pubkey*(pubkey: ValidatorPubKey): XMSSPubkey =
   var buf: array[RawPubKeySize + 1, byte]
   buf[0 ..< RawPubKeySize] = pubkey.blob
   buf[RawPubKeySize] = LEGACY_XMSS_PUBKEY_DOMAIN
-  XMSSPubkey(blob: keccak256Hash(buf).data)
+  XMSSPubkey(blob: shake256(buf).blob)
 
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-compute_legacy_vrf_root
-func compute_legacy_vrf_root*(pubkey: ValidatorPubKey): Eth2Digest =
+func compute_legacy_vrf_root*(pubkey: ValidatorPubKey): VRFRoot =
   ## Return the VRF root derived from the BLS public key ``pubkey``.
   var buf: array[RawPubKeySize + 1, byte]
   buf[0 ..< RawPubKeySize] = pubkey.blob
   buf[RawPubKeySize] = LEGACY_VRF_ROOT_DOMAIN
-  keccak256Hash(buf)
+  shake256(buf)
 
 func xmssPubkeyFromRequest*(pubkey: ValidatorPubKey): XMSSPubkey =
-  ## `XMSSPubkey(pubkey[16:])`
+  ## `XMSSPubkey(pubkey[8:])`
   var res: XMSSPubkey
-  res.blob[0 ..< 32] = pubkey.blob.toOpenArray(XMSS_DEPOSIT_PREFIX_LEN, 47)
+  res.blob[0 ..< XMSS_PUBKEY_SIZE] =
+    pubkey.blob.toOpenArray(XMSS_DEPOSIT_PREFIX_LEN, RawPubKeySize - 1)
   res
 
 func compute_deposit_pubkey*(pubkey: ValidatorPubKey): XMSSPubkey =
@@ -189,12 +191,14 @@ func compute_deposit_pubkey*(pubkey: ValidatorPubKey): XMSSPubkey =
   else:
     xmssPubkeyFromRequest(pubkey)
 
-func compute_deposit_vrf_root*(deposit: PendingDeposit): Eth2Digest =
+func compute_deposit_vrf_root*(deposit: PendingDeposit): VRFRoot =
+  ## `VRFRoot(deposit.signature[:40])` for an XMSS deposit
   if is_legacy_pubkey(deposit.pubkey):
     compute_legacy_vrf_root(deposit.pubkey)
   else:
-    var res: Eth2Digest
-    res.data[0 ..< 32] = deposit.signature.blob.toOpenArray(0, 31)
+    var res: VRFRoot
+    res.blob[0 ..< VRF_VALUE_SIZE] =
+      deposit.signature.blob.toOpenArray(0, VRF_VALUE_SIZE - 1)
     res
 
 func toDepositPubkey*(pubkey: XMSSPubkey): ValidatorPubKey =
@@ -204,7 +208,7 @@ func toDepositPubkey*(pubkey: XMSSPubkey): ValidatorPubKey =
   res
 
 func get_validator_from_deposit*(
-    pubkey: XMSSPubkey, vrf_root: Eth2Digest,
+    pubkey: XMSSPubkey, vrf_root: VRFRoot,
     withdrawal_credentials: Eth2Digest, amount: Gwei): PqValidator =
   var validator = PqValidator(
     pubkey: pubkey,
@@ -223,7 +227,7 @@ func get_validator_from_deposit*(
   validator
 
 func add_validator_to_registry*(
-    state: var pq.BeaconState, pubkey: XMSSPubkey, vrf_root: Eth2Digest,
+    state: var pq.BeaconState, pubkey: XMSSPubkey, vrf_root: VRFRoot,
     withdrawal_credentials: Eth2Digest, amount: Gwei) =
   # `get_index_for_new_validator` is `len(state.validators)`
   state.validators.add get_validator_from_deposit(

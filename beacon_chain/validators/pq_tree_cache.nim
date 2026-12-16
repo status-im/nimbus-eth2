@@ -9,17 +9,16 @@
 
 ## Local file of the trees of the PQ keys of local validators.
 ##
-## A node signs with the trees it has hashed: the top tree and a few bottom
-## trees of each XMSS key, and the subtree roots of each VRF tree. Hashing
+## A node signs with the trees it has hashed: one level of the tree of each
+## leanXMSS key and one layer of each VRF tree, the caches of leanVM. Hashing
 ## them takes seconds per key, minutes for hundreds of keys, during which the
-## validators do no duties. The trees are therefore written to a file once
+## validators do no duties. The caches are therefore written to a file once
 ## hashed, and read from it when the node starts again.
 ##
-## The file holds no secret. A record is the trees of one validator, followed
+## The file holds no secret. A record is the caches of one validator, followed
 ## by its digest: a record that is damaged ends the reading of the file, and
-## the trees of the validators without a record are hashed as before. The XMSS
-## trees are checked against the XMSS public key when they are loaded, and the
-## VRF tree against the VRF root of the validator when its state is.
+## the trees of the validators without a record are hashed as before. A cache
+## is checked against the XMSS public key or the VRF root when it is loaded.
 
 import
   std/os,
@@ -33,16 +32,14 @@ export results, crypto, xmss
 const
   PqTreeCacheName* = "pq_tree_cache.bin"
 
-  XMSS_MAX_CACHED_BOTTOM_TREES* = 8
-    ## The number of bottom trees an XMSS key keeps, those it used last:
-    ## leanXMSS' `DEFAULT_BOTTOM_TREE_CACHE_SIZE`
   XMSS_MAX_TREE_CACHE_SIZE* =
-    XMSS_CACHED_TOP_TREE_SIZE +
-      XMSS_MAX_CACHED_BOTTOM_TREES * XMSS_CACHED_BOTTOM_TREE_SIZE
+    xmssCacheSize((0'u32, high(uint32)))
+    ## The cache of a key over every leaf index
+  VRF_MAX_RECORD_SIZE* = vrfRecordSize((0'u32, high(uint32)))
 
-  magic = "NPQTREE2"
-    ## The files of `NPQTREE1` hold VRF trees whose leaves are the secrets
-    ## themselves, which no VRF root commits to any more: they are not read
+  magic = "NPQTREE3"
+    ## The files of `NPQTREE2` and before hold the trees of leanVM 0.19 keys,
+    ## which no key of leanVM 0.24 has: they are not read
   pubkeySize = sizeof(ValidatorPubKey().blob)
   headerSize = pubkeySize + XMSS_PUBKEY_SIZE + 2 * sizeof(uint32)
   digestSize = sizeof(Eth2Digest().data)
@@ -57,8 +54,9 @@ type
     xmssPubkey*: XMSSPubkey
     xmssTrees*: seq[byte]
       ## `treeCache` of the XMSS key
-    vrfSubtreeRoots*: seq[byte]
-      ## `subtreeRoots` of the VRF tree; empty when not known
+    vrfRecord*: seq[byte]
+      ## The root of the VRF key followed by its `cache`, as a record of the
+      ## `.vrf` file of the genesis tooling; empty when not known
 
   PqTreeCacheWriter* = object
     file: File
@@ -66,23 +64,15 @@ type
     records*: int
 
 func isXmssTreeCacheLen(len: int): bool =
-  len >= XMSS_CACHED_TOP_TREE_SIZE and len <= XMSS_MAX_TREE_CACHE_SIZE and
-    (len - XMSS_CACHED_TOP_TREE_SIZE) mod XMSS_CACHED_BOTTOM_TREE_SIZE == 0
+  ## A range, then at least one node
+  len >= 8 + XMSS_PUBLIC_PARAM_SIZE and len <= XMSS_MAX_TREE_CACHE_SIZE and
+    (len - 8) mod XMSS_PUBLIC_PARAM_SIZE == 0
 
-func isVrfSubtreeRootsLen(len: int): bool =
-  len == 0 or len == VRF_SUBTREE_ROOTS_SIZE
-
-func xmssBottomTrees*(xmssTrees: openArray[byte]): seq[uint32] =
-  ## The indices of the bottom trees in the `treeCache` of an XMSS key, in the
-  ## order of the cache.
-  var res: seq[uint32]
-  if not isXmssTreeCacheLen(xmssTrees.len):
-    return res
-  var at = XMSS_CACHED_TOP_TREE_SIZE
-  while at < xmssTrees.len:
-    res.add uint32.fromBytesLE(xmssTrees.toOpenArray(at, at + 3))
-    at += XMSS_CACHED_BOTTOM_TREE_SIZE
-  res
+func isVrfRecordLen(len: int): bool =
+  ## Nothing, or a root, a range and at least one node
+  len == 0 or (
+    len >= 2 * VRF_VALUE_SIZE + 8 and len <= VRF_MAX_RECORD_SIZE and
+      (len - VRF_VALUE_SIZE - 8) mod VRF_VALUE_SIZE == 0)
 
 func encodeHeader(record: PqTreeCacheRecord): array[headerSize, byte] =
   var res: array[headerSize, byte]
@@ -91,14 +81,14 @@ func encodeHeader(record: PqTreeCacheRecord): array[headerSize, byte] =
   res[headerSize - 8 ..< headerSize - 4] =
     uint32(record.xmssTrees.len).toBytesLE()
   res[headerSize - 4 ..< headerSize] =
-    uint32(record.vrfSubtreeRoots.len).toBytesLE()
+    uint32(record.vrfRecord.len).toBytesLE()
   res
 
 func digest(header: openArray[byte], record: PqTreeCacheRecord): Eth2Digest =
   withEth2Hash:
     h.update(header)
     h.update(record.xmssTrees)
-    h.update(record.vrfSubtreeRoots)
+    h.update(record.vrfRecord)
 
 proc readExact(file: File, len: int): Opt[seq[byte]] =
   var res = newSeq[byte](len)
@@ -117,11 +107,11 @@ proc readRecord(file: File): Opt[PqTreeCacheRecord] =
       header.toOpenArray(headerSize - 8, headerSize - 5)))
     vrfLen = int(uint32.fromBytesLE(
       header.toOpenArray(headerSize - 4, headerSize - 1)))
-  if not isXmssTreeCacheLen(xmssLen) or not isVrfSubtreeRootsLen(vrfLen):
+  if not isXmssTreeCacheLen(xmssLen) or not isVrfRecordLen(vrfLen):
     return Opt.none(PqTreeCacheRecord)
   var record = PqTreeCacheRecord(
     xmssTrees: ? file.readExact(xmssLen),
-    vrfSubtreeRoots: ? file.readExact(vrfLen))
+    vrfRecord: ? file.readExact(vrfLen))
   record.pubkey.blob[0 ..< pubkeySize] =
     header.toOpenArray(0, pubkeySize - 1)
   record.xmssPubkey.blob[0 ..< XMSS_PUBKEY_SIZE] =
@@ -167,7 +157,7 @@ proc add*(
     writer: var PqTreeCacheWriter,
     record: PqTreeCacheRecord): Result[void, string] =
   if not isXmssTreeCacheLen(record.xmssTrees.len) or
-      not isVrfSubtreeRootsLen(record.vrfSubtreeRoots.len):
+      not isVrfRecordLen(record.vrfRecord.len):
     return err("trees of unexpected size")
   let
     header = record.encodeHeader()
@@ -176,7 +166,7 @@ proc add*(
     data.len == 0 or writer.file.writeBytes(data, 0, data.len) == data.len
   try:
     if not (put(header) and put(record.xmssTrees) and
-        put(record.vrfSubtreeRoots) and put(digest.data)):
+        put(record.vrfRecord) and put(digest.data)):
       return err("cannot write to " & writer.tmpPath)
   except IOError as exc:
     return err(exc.msg)
