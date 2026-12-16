@@ -14,137 +14,106 @@ import
   stew/byteutils,
   ../beacon_chain/spec/xmss
 
-# Vector of the genesis tooling of the PQ devnet,
-# ethpandaops/eth-beacon-genesis@284025a.
 const
-  blsSecret = "2892f3ba475c3640a67fe730798ad9c4eed3a6d934db85f91c41cfc837ce8834"
-  expectedXmssPubkey =
-    "0x155a29b971da2b771fdf52c768af63fa03f78f25487e3e0ed03d012b7039d88b"
+  # A small range, so that the tests hash few one-time keys
+  leaves: XMSSLeafRange = (1000'u32, 1000'u32 + 2047)
 
 suite "PQ leanXMSS":
-  test "Key derivation matches ethpandaops genesis":
+  test "Sign and verify inside the range of the key":
     let
-      sk = hexToSeqByte(blsSecret)
-      seed = toSha256Digest(@("leanxmss-seed".toBytes) & sk)
-      key = newXMSSSecretKey(seed).expect("key")
-    check key.pubkey.toHex() == expectedXmssPubkey
-
-  test "Sign and verify":
-    let
-      key = newXMSSSecretKey(toSha256Digest("seed".toBytes)).expect("key")
+      key = newXMSSSecretKey(toSha256Digest("seed".toBytes), leaves).expect(
+        "key")
       msg = toSha256Digest("message".toBytes)
-      leaf = 32768'u64 + 5
-    check key.prepare(leaf)
+      leaf = 1005'u64
     let sig = key.sign(leaf, msg).expect("sig")
     check:
+      key.leaves == leaves
       sig.getLeafIndex() == leaf
       verify(key.pubkey, leaf, msg, sig)
       not verify(key.pubkey, leaf + 1, msg, sig)
       not verify(key.pubkey, leaf, toSha256Digest("other".toBytes), sig)
+      # A signing root is signed padded with zero bytes to 40 bytes
+      toXmssMessage(msg).get()[32 ..< 40] == default(array[8, byte])
+      verify(key.pubkey, leaf, toXmssMessage(msg).get(), sig)
+      key.sign(leaf, msg.toOpenArray(0, 30)).isNone
+      # Outside the range
+      key.sign(999, msg).isNone
+      key.sign(1000 + 2048, msg).isNone
+      newXMSSSecretKey(toSha256Digest("seed".toBytes), (5'u32, 4'u32)).isNone
 
   test "Public parameter is the second half of the public key":
     let
       seed = toSha256Digest("seed".toBytes)
-      key = newXMSSSecretKey(seed).expect("key")
+      key = newXMSSSecretKey(seed, leaves).expect("key")
     check:
-      xmssPublicParam(seed) == Opt.some(key.pubkey.publicParam)
-      xmssPublicParam(toSha256Digest("other".toBytes)) !=
+      xmssPublicParam(seed, leaves) == Opt.some(key.pubkey.publicParam)
+      # A key over another range is another key
+      xmssPublicParam(seed, (1000'u32, 1000'u32 + 2048)) !=
         Opt.some(key.pubkey.publicParam)
-      xmssPublicParam(seed.toOpenArray(0, 30)).isNone
+      xmssPublicParam(toSha256Digest("other".toBytes), leaves) !=
+        Opt.some(key.pubkey.publicParam)
+      xmssPublicParam(seed.toOpenArray(0, 30), leaves).isNone
 
   test "Key loads from its tree cache":
     let
       seed = toSha256Digest("seed".toBytes)
-      key = newXMSSSecretKey(seed).expect("key")
+      key = newXMSSSecretKey(seed, leaves).expect("key")
       msg = toSha256Digest("message".toBytes)
-      attestationLeaf = 7'u64
-      slotLeaf = 24576'u64 * 65536 + 3
+      cache = key.treeCache()
+    # The layout of the records of the `.xmss` file of the genesis tooling
     check:
-      key.treeCache().len == XMSS_CACHED_TOP_TREE_SIZE
-      key.prepare(attestationLeaf)
-      key.prepare(slotLeaf)
-    let cache = key.treeCache()
-    # The layout of the files of `--xmss-cache-url`
-    check cache.len ==
-      XMSS_CACHED_TOP_TREE_SIZE + 2 * XMSS_CACHED_BOTTOM_TREE_SIZE
-
+      cache.len == xmssCacheSize(leaves)
+      xmssCacheSize((0'u32, 65535'u32)) == 1288
     let loaded = newXMSSSecretKey(seed, key.pubkey, cache).expect("loaded")
-    check loaded.pubkey == key.pubkey
-    for leaf in [attestationLeaf, slotLeaf]:
+    check:
+      loaded.pubkey == key.pubkey
+      loaded.leaves == leaves
+    for leaf in [1000'u64, 2500, 3047]:
       let sig = loaded.sign(leaf, msg).expect("sig")
       check:
         verify(key.pubkey, leaf, msg, sig)
         # A loaded key signs as the key it was saved from
         sig == key.sign(leaf, msg).expect("sig")
 
-    # A key of the top tree alone builds its bottom trees
-    let topOnly = newXMSSSecretKey(
-      seed, key.pubkey,
-      cache.toOpenArray(0, XMSS_CACHED_TOP_TREE_SIZE - 1)).expect("top only")
-    check verify(
-      key.pubkey, attestationLeaf, msg,
-      topOnly.sign(attestationLeaf, msg).expect("sig"))
-
   test "Signing in a thread gives the same signatures":
     let
-      key = newXMSSSecretKey(toSha256Digest("seed".toBytes)).expect("key")
+      key = newXMSSSecretKey(toSha256Digest("seed".toBytes), leaves).expect(
+        "key")
       msg = toSha256Digest("message".toBytes)
     var taskpool = Taskpool.new(numThreads = 3)
-    check key.prepare(7)
     var futures: seq[Future[Opt[XMSSSignature]].Raising([CancelledError])]
-    for leaf in 0'u64 ..< 6:
+    for leaf in 1000'u64 ..< 1006:
       futures.add key.signAsync(leaf, msg, taskpool)
-    for leaf in 0'u64 ..< 6:
-      let sig = waitFor(futures[leaf]).expect("sig")
+    for leaf in 1000'u64 ..< 1006:
+      let sig = waitFor(futures[int(leaf - 1000)]).expect("sig")
       check:
         verify(key.pubkey, leaf, msg, sig)
         sig == key.sign(leaf, msg).expect("sig")
     check:
       # Beyond the leaves of a key
       waitFor(key.signAsync(1'u64 shl 32, msg, taskpool)).isNone
+      waitFor(key.signAsync(999, msg, taskpool)).isNone
       # Without a thread to spare, in place
-      waitFor(key.signAsync(9, msg, nil)) == key.sign(9, msg)
+      waitFor(key.signAsync(1009, msg, nil)) == key.sign(1009, msg)
     taskpool.shutdown()
 
-  test "Trees built in the background are those built in place":
+  test "Keys made in a batch are the keys made one by one":
     let
       seeds = [toSha256Digest("one".toBytes), toSha256Digest("two".toBytes)]
-      msg = toSha256Digest("message".toBytes)
-      # The first leaf of the second tree of slot leaves, at slot 4096
-      leaf = (1'u64 shl 15) + (1'u64 shl 29) + (1'u64 shl 30) + 4096 * 8
-    var keys: seq[XMSSSecretKeyRef]
-    for seed in seeds:
-      keys.add newXMSSSecretKey(seed).expect("key")
+      keys = newXMSSSecretKeys(seeds, leaves, threads = 2)
     check:
-      bottomTree(leaf) == bottomTree(leaf - 1) + 1
-      bottomTree(leaf) == bottomTree(leaf + 8192 * 8 - 1)
-      keys[0].treeCache().len == XMSS_CACHED_TOP_TREE_SIZE
-      waitFor(prepareManyAsync(keys, @[leaf, leaf], 2)) == Opt.some 2
-      # Built and kept: the cache has the tree
-      keys[0].treeCache().len ==
-        XMSS_CACHED_TOP_TREE_SIZE + XMSS_CACHED_BOTTOM_TREE_SIZE
-      keys[1].treeCache().len ==
-        XMSS_CACHED_TOP_TREE_SIZE + XMSS_CACHED_BOTTOM_TREE_SIZE
-      # A leaf beyond a key is skipped, nothing to build is not an error
-      waitFor(prepareManyAsync(keys, @[1'u64 shl 32, leaf], 1)) == Opt.some 1
-      waitFor(prepareManyAsync(
-        default(seq[XMSSSecretKeyRef]), default(seq[uint64]), 1)) ==
-          Opt.some 0
-    for i, key in keys:
-      let
-        sig = key.sign(leaf + 3, msg).expect("sig")
-        inPlace = newXMSSSecretKey(seeds[i]).expect("key")
-      check:
-        verify(key.pubkey, leaf + 3, msg, sig)
-        sig == inPlace.sign(leaf + 3, msg).expect("sig")
+      keys.len == 2
+      newXMSSSecretKeys(default(seq[array[32, byte]]), leaves).len == 0
+    for i, seed in seeds:
+      check keys[i].expect("key").pubkey ==
+        newXMSSSecretKey(seed, leaves).expect("key").pubkey
 
   test "Tree cache of another key is refused":
     let
       seed = toSha256Digest("seed".toBytes)
       otherSeed = toSha256Digest("other".toBytes)
-      key = newXMSSSecretKey(seed).expect("key")
-      other = newXMSSSecretKey(otherSeed).expect("other")
-    check key.prepare(7)
+      key = newXMSSSecretKey(seed, leaves).expect("key")
+      other = newXMSSSecretKey(otherSeed, leaves).expect("other")
     var cache = key.treeCache()
     check:
       newXMSSSecretKey(otherSeed, other.pubkey, cache).isNone
@@ -154,10 +123,10 @@ suite "PQ leanXMSS":
       newXMSSSecretKey(
         seed, key.pubkey, cache.toOpenArray(0, cache.len - 2)).isNone
       newXMSSSecretKey(seed, key.pubkey, default(seq[byte])).isNone
-    # A damaged top tree, and a damaged bottom tree
-    cache[100] = cache[100] xor 1
+    # A damaged range, and a damaged node
+    cache[0] = cache[0] xor 1
     check newXMSSSecretKey(seed, key.pubkey, cache).isNone
-    cache[100] = cache[100] xor 1
+    cache[0] = cache[0] xor 1
     cache[^1] = cache[^1] xor 1
     check newXMSSSecretKey(seed, key.pubkey, cache).isNone
     cache[^1] = cache[^1] xor 1
@@ -165,154 +134,94 @@ suite "PQ leanXMSS":
 
 import ../beacon_chain/spec/pq_vrf
 
-func opensVrfLeaf(proof: VRFProofArray, index: uint64, root: Eth2Digest): bool =
-  ## The branch walk of `is_valid_vrf_proof`
-  var value = compute_vrf_leaf(proof[0], index)
-  for height in 0 ..< VRF_TREE_DEPTH:
-    value =
-      if ((index shr height) and 1) != 0:
-        hashPair(proof[height + 1], value)
-      else:
-        hashPair(value, proof[height + 1])
-  value == root
-
-const
-  # Validator 0 of the mnemonic that devnet tooling defaults to, and from the
-  # file of its VRF tree states (eth-beacon-genesis@d1a8253d): the nodes of
-  # its tree at index 1 of heights 20 to 30, and its root
-  vrfBlsSecret =
-    "0dce41fa73ae9f6bdfd51df4d422d75eee174553dba5fd450c4437e4ed3fc903"
-  vrfUpperSiblings = [
-    "46386632eaeef21168ec0c5d9903a2230e4dcf65937d206cd4af34ba09bc2c34",
-    "aa9f0181ab56e376883f2b54cb9b9b936fef369063574da4db74a7777fd9cbf9",
-    "3276c74b9dcbe2e137b58e96ee127c6fb2853b2f644394e2944e2347c6cf4c69",
-    "ab1b1ecada4971322ee6099d8ea9030b0e38b5a6b1e6f0027ac0ecd98a8cbdba",
-    "446d941faa412f0418b74cbdd05504164231b55a0b67ca604c9240e6a69c3894",
-    "bcc260fc1c13b8894e9174a5d6e694df79fbda97d0b62ac880b92353de0edb95",
-    "1b8e0a58439148e95ad661d98b259ae6a4d82e72f25e58354b8bc43e4745021c",
-    "8fb4faa40822d3e4b449322eed3c51c3ae855f6ed915b0b8429a061fc755ce37",
-    "12601a539f32b1e0c338b4db274a153526a7fb5c679f9ba6b4335bb692c9e49d",
-    "5a56b174ccd3cdc9249196c31edc4ca29266434a5c7d965ae62bea4db9c61f24",
-    "502b4f387e8f70dff47cc45d63b467a15588d541198698288299be769c02d0ad"]
-  vrfRoot = "75d1866ec07565ce2f2e3d0e368fe0193f868f326f5c469698c4a6e1e70575a7"
-
-func vrfTreeState(): VrfTreeState =
-  var res = VrfTreeState(root: Eth2Digest.fromHex(vrfRoot))
-  for i, sibling in vrfUpperSiblings:
-    res.siblings[VRF_POPULATED_DEPTH + i] = Eth2Digest.fromHex(sibling)
-  res
-
 suite "PQ VRF tree":
-  test "VRF seed, leaf and root match ethpandaops genesis":
-    let seed = vrfSeed(hexToSeqByte(vrfBlsSecret))
-    var tree = VrfTree.init(seed)
-    check:
-      seed.toHex() ==
-        "543fc5a4d86e79a434e9741770f7ee17c25bdc31be8d61436d7f9836538b03df"
-      compute_vrf_secret(seed, 0).data.toHex() ==
-        "605fd4483203e398b3b57eb88f85310d1c29a96be6e420127491acc6953ea063"
-      vrfLeaf(seed, 0).data.toHex() ==
-        "242966124aab6d1ea65f9661538ea3b66a5f55ca020b2b5eaeab5eb3de9837de"
-      # The file of VRF tree states has it as the sibling of leaf 0
-      vrfLeaf(seed, 1).data.toHex() ==
-        "60961f9391410c89b136d976b68d1c6818c1fce2f5189e2d7dbad4b4b31b73d2"
-      tree.root.isNone
-      tree.proof(0).isNone
-      tree.load(vrfTreeState())
-      tree.root == Opt.some Eth2Digest.fromHex(vrfRoot)
+  test "VRF root matches the shared test vector":
+    # The test vector of Lighthouse's orb-devnet-0 VRF tree (leanVM
+    # bindings-v0.24.0-beta.1, whose keys 0.24.0 keeps): seed `[9; 32]` over
+    # the slots `0..=1023`
+    var seed: array[32, byte]
+    for b in seed.mitems: b = 9
+    let key = newVrfKeys([seed], (0'u32, 1023'u32))[0].expect("key")
+    check key.root.toHex() == "0x0f698fdb8356588072fd0dbb0b78dbb07a48ed3e" &
+      "1d338a4fd70aa01a7c30f2452663a997808be731"
 
-  test "VRF tree rejects the state of another tree":
-    var
-      tree = VrfTree.fromBlsSecretKey(hexToSeqByte(vrfBlsSecret))
-      state = vrfTreeState()
-    state.siblings[VRF_TREE_DEPTH - 1].data[0] =
-      state.siblings[VRF_TREE_DEPTH - 1].data[0] xor 1
-    check:
-      not tree.load(state)
-      tree.root.isNone
-
-  test "VRF proofs reveal the secret their leaf commits to":
-    var tree = VrfTree.fromBlsSecretKey(hexToSeqByte(vrfBlsSecret))
-    check tree.load(vrfTreeState())
-    for index in [0'u64, 5, 1023, 1024, VRF_POPULATED_LEAVES - 1]:
-      let proof = tree.proof(index).get
-      check:
-        proof[0] ==
-          compute_vrf_secret(vrfSeed(hexToSeqByte(vrfBlsSecret)), index)
-        # The branch holds commitments: the leaf beside this one, not its
-        # secret
-        proof[1] == vrfLeaf(vrfSeed(hexToSeqByte(vrfBlsSecret)), index xor 1)
-        opensVrfLeaf(proof, index, tree.root.get)
-        not opensVrfLeaf(proof, index xor 1, tree.root.get)
-    check:
-      tree.proof(VRF_POPULATED_LEAVES).isNone
-      tree.proof((1'u64 shl VRF_TREE_DEPTH) - 1).isNone
-
-  test "VRF trees hashed in a batch are the same trees":
+  test "VRF proofs verify under their root and slot only":
     let
-      seeds = [
-        vrfSeed(hexToSeqByte(vrfBlsSecret)), toSha256Digest("other".toBytes)]
-      roots = vrfSubtreeRoots(seeds, VRF_SUBTREE_COUNT, threads = 2)
+      slots: VrfSlotRange = (4096'u32, 4096'u32 + 4095)
+      key = newVrfKeys(
+        [toSha256Digest("vrf".toBytes)], slots)[0].expect("key")
+      proof = key.proof(5000).expect("proof")
     check:
-      roots.len == 2
-      roots[0].len == VRF_SUBTREE_ROOTS_SIZE
-      roots[1].len == VRF_SUBTREE_ROOTS_SIZE
-      roots[0] != roots[1]
-      vrfSubtreeRoots(default(seq[array[32, byte]]), VRF_SUBTREE_COUNT).len == 0
-    var
-      tree = VrfTree.init(seeds[0], roots[0])
-      hashedHere = VrfTree.init(seeds[0])
-      other = VrfTree.init(seeds[0], roots[1])
-    check:
-      tree.load(vrfTreeState())
-      hashedHere.load(vrfTreeState())
-      tree.root == Opt.some Eth2Digest.fromHex(vrfRoot)
-      # Roots of another tree do not lead to this tree's root
-      not other.load(vrfTreeState())
-    for index in [0'u64, 1023, 1024, VRF_POPULATED_LEAVES - 1]:
-      check tree.proof(index) == hashedHere.proof(index)
-    # Every tree of the batch, not only the first
-    let
-      second = VrfTree.init(seeds[1], roots[1])
-      secondHashedHere = VrfTree.init(seeds[1])
-    for index in [0'u64, 1023, 1024, 524288, VRF_POPULATED_LEAVES - 1]:
-      check second.proof(index) == secondHashedHere.proof(index)
+      verifyVrfProof(key.root, 5000, proof)
+      not verifyVrfProof(key.root, 5001, proof)
+      # The leaf commits to all 64 bits of the slot
+      not verifyVrfProof(key.root, 5000 + (1'u64 shl 32), proof)
+      key.proof(4095).isNone
+      key.proof(4096 + 4096).isNone
+      key.proof(1'u64 shl 32).isNone
+    var tampered = proof
+    tampered[0].blob[0] = tampered[0].blob[0] xor 1
+    check not verifyVrfProof(key.root, 5000, tampered)
 
-  test "VRF tree states are read by validator index":
-    var tree = VrfTree.fromBlsSecretKey(hexToSeqByte(vrfBlsSecret))
-    check tree.load(vrfTreeState())
-    let proof = tree.proof(0).get
-    var data = newSeq[byte](2 * VRF_TREE_STATE_SIZE)
-    data[VRF_TREE_STATE_SIZE ..< VRF_TREE_STATE_SIZE + 32] = tree.root.get.data
-    for level in 0 ..< VRF_TREE_DEPTH:
-      let at = VRF_TREE_STATE_SIZE + 36 + 32 * level
-      data[at ..< at + 32] = proof[level + 1].data
-    let state = VrfTreeState.init(data, 1).get
-    var other = VrfTree.fromBlsSecretKey(hexToSeqByte(vrfBlsSecret))
+  test "VRF key loads from its cache only":
+    let
+      seed = toSha256Digest("vrf".toBytes)
+      slots: VrfSlotRange = (0'u32, 2047'u32)
+      key = newVrfKeys([seed], slots)[0].expect("key")
+      cache = key.cache()
+    # The layout of the records of the `.vrf` file of the genesis tooling,
+    # after their root
     check:
-      state.root == tree.root.get
-      other.load(state)
-      not other.load(VrfTreeState.init(data, 0).get)
-      VrfTreeState.init(data, 2).isNone
-    data[VRF_TREE_STATE_SIZE + 32] = 1
-    check VrfTreeState.init(data, 1).isNone
+      cache.len == vrfCacheSize(slots)
+      vrfRecordSize((0'u32, 1048575'u32)) == 41008
+    let loaded = newVrfKey(seed, key.root, cache).expect("loaded")
+    for slot in [0'u64, 777, 2047]:
+      check loaded.proof(slot) == key.proof(slot)
+    var damaged = cache
+    damaged[^1] = damaged[^1] xor 1
+    check:
+      newVrfKey(seed, key.root, damaged).isNone
+      newVrfKey(toSha256Digest("other".toBytes), key.root, cache).isNone
+      newVrfKey(seed, key.root, cache.toOpenArray(0, cache.len - 2)).isNone
+
+  test "VRF keys made in a batch are the keys made one by one":
+    let
+      seeds = [toSha256Digest("one".toBytes), toSha256Digest("two".toBytes)]
+      slots: VrfSlotRange = (0'u32, 1023'u32)
+      keys = newVrfKeys(seeds, slots, threads = 2)
+    check:
+      keys[0].get.root != keys[1].get.root
+      keys[1].get.root == newVrfKeys([seeds[1]], slots)[0].get.root
 
 import ../beacon_chain/spec/beaconstate
 
 suite "PQ legacy keys":
-  test "Keys of validators that did not register are derived with keccak256":
-    # A BLS public key of 48 bytes of 9, and what `keccak256` makes of it
-    # with the domain byte of each key appended
+  test "Keys of validators that did not register are derived with shake256":
+    # A BLS public key of 48 bytes of 9, and the first 40 bytes of what
+    # SHAKE256 makes of it with the domain byte of each key appended
     var pubkey: ValidatorPubKey
     for i in 0 ..< pubkey.blob.len:
       pubkey.blob[i] = 9
     check:
       compute_legacy_xmss_pubkey(pubkey).toHex() ==
-        "0xa1fc67d0715e7a9d5ef9500cb48db0a97e6ea75ae0f415534ac6278103275930"
-      compute_legacy_vrf_root(pubkey).data.toHex() ==
-        "90ed2a255339d9034607dd7db88e076707bd8e4f1362f17d2f8a931a012b9e1e"
+        "0x43844de7232bfa4d10b40a1c6e0503ac87ad4144903bc9dd93de072369aa7dba" &
+        "b5d9911892ff9a31"
+      compute_legacy_vrf_root(pubkey).toHex() ==
+        "0xf8695a12224a51d6d6e7dc06d8d8f072f7e037dbfd3c2b1c1c28a230cf40f35e" &
+        "8122c6e79fb4aa3e"
       is_legacy_pubkey(pubkey)
       compute_deposit_pubkey(pubkey) == compute_legacy_xmss_pubkey(pubkey)
+
+  test "An XMSS key in a deposit follows an 8-byte prefix":
+    var pubkey: ValidatorPubKey
+    for i in 8 ..< pubkey.blob.len:
+      pubkey.blob[i] = byte(i)
+    let key = compute_deposit_pubkey(pubkey)
+    check:
+      not is_legacy_pubkey(pubkey)
+      key.blob[0] == 8
+      key.blob[^1] == 47
+      key.toDepositPubkey() == pubkey
 
 import ../beacon_chain/spec/[keystore, pq_seeds]
 
@@ -435,10 +344,6 @@ suite "PQ key seeds (ERC-8517)":
       derive_vrf_seed(account1).toHex() ==
         "7982f43ebd688c15a05996ac701abbf8968821a2753ec5d66f30b68971d2292d"
 
-    # The leanXMSS key of account 0
-    let key = newXMSSSecretKey(derive_xmss_seed(account0)).expect("key")
-    check key.pubkey.toHex() ==
-      "0x7af1834ab2c0d654f5f7a262e1c7d1422a57718cb03a1a437072a22087d08da1"
 
 suite "PQ committees":
   test "The committee count per slot follows the cap of the network":
@@ -513,14 +418,12 @@ import ../beacon_chain/spec/pq_stark
 proc starkFixtures(): auto =
   let
     keys = newXMSSSecretKeys([toSha256Digest("a".toBytes),
-                              toSha256Digest("b".toBytes)])
+                              toSha256Digest("b".toBytes)], leaves)
     k0 = keys[0].get
     k1 = keys[1].get
-    leaf = 32768'u64 + 7
+    leaf = 1007'u64
     msgA = Eth2Digest(data: toSha256Digest("msgA".toBytes))
     msgB = Eth2Digest(data: toSha256Digest("msgB".toBytes))
-  discard k0.prepare(leaf)
-  discard k1.prepare(leaf)
   (XMSSAggregateStatement(pubkeys: @[k0.pubkey, k1.pubkey],
                           leaf_index: leaf, message: msgA),
    XMSSAggregateStatement(pubkeys: @[k1.pubkey], leaf_index: leaf, message: msgB),

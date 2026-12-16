@@ -11,7 +11,7 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 [[package]]
 name = "aggregation"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "claims",
  "fiat_shamir_prover",
@@ -31,8 +31,9 @@ dependencies = [
 [[package]]
 name = "allocator"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
+ "tikv-jemalloc-sys",
  "tikv-jemallocator",
 ]
 
@@ -67,7 +68,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 [[package]]
 name = "claims"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "lean_sphincs",
  "lean_xmss",
@@ -91,7 +92,7 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 [[package]]
 name = "experimental_dispatch"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_lean_vm_core",
  "experimental_lean_vm_core_armaes",
@@ -108,12 +109,11 @@ dependencies = [
 [[package]]
 name = "experimental_keccak_gkr"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "experimental_pcs",
  "experimental_primitives",
- "fiat_shamir_prover",
  "tracing",
  "verifier",
 ]
@@ -121,12 +121,11 @@ dependencies = [
 [[package]]
 name = "experimental_keccak_gkr_armaes"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "experimental_pcs_armaes",
  "experimental_primitives_armaes",
- "fiat_shamir_prover_armaes",
  "tracing",
  "verifier",
 ]
@@ -134,12 +133,11 @@ dependencies = [
 [[package]]
 name = "experimental_keccak_gkr_armsha3"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "experimental_pcs_armsha3",
  "experimental_primitives_armsha3",
- "fiat_shamir_prover_armsha3",
  "tracing",
  "verifier",
 ]
@@ -147,12 +145,11 @@ dependencies = [
 [[package]]
 name = "experimental_keccak_gkr_x86avx2"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "experimental_pcs_x86avx2",
  "experimental_primitives_x86avx2",
- "fiat_shamir_prover_x86avx2",
  "tracing",
  "verifier",
 ]
@@ -160,12 +157,11 @@ dependencies = [
 [[package]]
 name = "experimental_keccak_gkr_x86v3clmul"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "experimental_pcs_x86v3clmul",
  "experimental_primitives_x86v3clmul",
- "fiat_shamir_prover_x86v3clmul",
  "tracing",
  "verifier",
 ]
@@ -173,12 +169,11 @@ dependencies = [
 [[package]]
 name = "experimental_keccak_gkr_x86v3gfni"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "experimental_pcs_x86v3gfni",
  "experimental_primitives_x86v3gfni",
- "fiat_shamir_prover_x86v3gfni",
  "tracing",
  "verifier",
 ]
@@ -186,12 +181,11 @@ dependencies = [
 [[package]]
 name = "experimental_keccak_gkr_x86v4"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "experimental_pcs_x86v4",
  "experimental_primitives_x86v4",
- "fiat_shamir_prover_x86v4",
  "tracing",
  "verifier",
 ]
@@ -199,12 +193,11 @@ dependencies = [
 [[package]]
 name = "experimental_keccak_gkr_x86v4gfni"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "experimental_pcs_x86v4gfni",
  "experimental_primitives_x86v4gfni",
- "fiat_shamir_prover_x86v4gfni",
  "tracing",
  "verifier",
 ]
@@ -212,13 +205,12 @@ dependencies = [
 [[package]]
 name = "experimental_lean_vm_core"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_keccak_gkr",
  "experimental_parallel",
  "experimental_pcs",
  "experimental_primitives",
- "fiat_shamir_prover",
  "isa",
  "tracing",
  "verifier",
@@ -227,13 +219,12 @@ dependencies = [
 [[package]]
 name = "experimental_lean_vm_core_armaes"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_keccak_gkr_armaes",
  "experimental_parallel",
  "experimental_pcs_armaes",
  "experimental_primitives_armaes",
- "fiat_shamir_prover_armaes",
  "isa",
  "tracing",
  "verifier",
@@ -242,13 +233,12 @@ dependencies = [
 [[package]]
 name = "experimental_lean_vm_core_armsha3"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_keccak_gkr_armsha3",
  "experimental_parallel",
  "experimental_pcs_armsha3",
  "experimental_primitives_armsha3",
- "fiat_shamir_prover_armsha3",
  "isa",
  "tracing",
  "verifier",
@@ -257,13 +247,12 @@ dependencies = [
 [[package]]
 name = "experimental_lean_vm_core_x86avx2"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_keccak_gkr_x86avx2",
  "experimental_parallel",
  "experimental_pcs_x86avx2",
  "experimental_primitives_x86avx2",
- "fiat_shamir_prover_x86avx2",
  "isa",
  "tracing",
  "verifier",
@@ -272,13 +261,12 @@ dependencies = [
 [[package]]
 name = "experimental_lean_vm_core_x86v3clmul"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_keccak_gkr_x86v3clmul",
  "experimental_parallel",
  "experimental_pcs_x86v3clmul",
  "experimental_primitives_x86v3clmul",
- "fiat_shamir_prover_x86v3clmul",
  "isa",
  "tracing",
  "verifier",
@@ -287,13 +275,12 @@ dependencies = [
 [[package]]
 name = "experimental_lean_vm_core_x86v3gfni"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_keccak_gkr_x86v3gfni",
  "experimental_parallel",
  "experimental_pcs_x86v3gfni",
  "experimental_primitives_x86v3gfni",
- "fiat_shamir_prover_x86v3gfni",
  "isa",
  "tracing",
  "verifier",
@@ -302,13 +289,12 @@ dependencies = [
 [[package]]
 name = "experimental_lean_vm_core_x86v4"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_keccak_gkr_x86v4",
  "experimental_parallel",
  "experimental_pcs_x86v4",
  "experimental_primitives_x86v4",
- "fiat_shamir_prover_x86v4",
  "isa",
  "tracing",
  "verifier",
@@ -317,13 +303,12 @@ dependencies = [
 [[package]]
 name = "experimental_lean_vm_core_x86v4gfni"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_keccak_gkr_x86v4gfni",
  "experimental_parallel",
  "experimental_pcs_x86v4gfni",
  "experimental_primitives_x86v4gfni",
- "fiat_shamir_prover_x86v4gfni",
  "isa",
  "tracing",
  "verifier",
@@ -332,7 +317,7 @@ dependencies = [
 [[package]]
 name = "experimental_parallel"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "libc",
 ]
@@ -340,7 +325,7 @@ dependencies = [
 [[package]]
 name = "experimental_pcs"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "experimental_primitives",
@@ -352,7 +337,7 @@ dependencies = [
 [[package]]
 name = "experimental_pcs_armaes"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "experimental_primitives_armaes",
@@ -364,7 +349,7 @@ dependencies = [
 [[package]]
 name = "experimental_pcs_armsha3"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "experimental_primitives_armsha3",
@@ -376,7 +361,7 @@ dependencies = [
 [[package]]
 name = "experimental_pcs_x86avx2"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "experimental_primitives_x86avx2",
@@ -388,7 +373,7 @@ dependencies = [
 [[package]]
 name = "experimental_pcs_x86v3clmul"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "experimental_primitives_x86v3clmul",
@@ -400,7 +385,7 @@ dependencies = [
 [[package]]
 name = "experimental_pcs_x86v3gfni"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "experimental_primitives_x86v3gfni",
@@ -412,7 +397,7 @@ dependencies = [
 [[package]]
 name = "experimental_pcs_x86v4"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "experimental_primitives_x86v4",
@@ -424,7 +409,7 @@ dependencies = [
 [[package]]
 name = "experimental_pcs_x86v4gfni"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "experimental_primitives_x86v4gfni",
@@ -436,87 +421,95 @@ dependencies = [
 [[package]]
 name = "experimental_primitives"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "fiat_shamir_prover",
  "keccak256",
+ "verifier",
 ]
 
 [[package]]
 name = "experimental_primitives_armaes"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "fiat_shamir_prover_armaes",
  "keccak256_armaes",
+ "verifier",
 ]
 
 [[package]]
 name = "experimental_primitives_armsha3"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "fiat_shamir_prover_armsha3",
  "keccak256_armsha3",
+ "verifier",
 ]
 
 [[package]]
 name = "experimental_primitives_x86avx2"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "fiat_shamir_prover_x86avx2",
  "keccak256_x86avx2",
+ "verifier",
 ]
 
 [[package]]
 name = "experimental_primitives_x86v3clmul"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "fiat_shamir_prover_x86v3clmul",
  "keccak256_x86v3clmul",
+ "verifier",
 ]
 
 [[package]]
 name = "experimental_primitives_x86v3gfni"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "fiat_shamir_prover_x86v3gfni",
  "keccak256_x86v3gfni",
+ "verifier",
 ]
 
 [[package]]
 name = "experimental_primitives_x86v4"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "fiat_shamir_prover_x86v4",
  "keccak256_x86v4",
+ "verifier",
 ]
 
 [[package]]
 name = "experimental_primitives_x86v4gfni"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "experimental_parallel",
  "fiat_shamir_prover_x86v4gfni",
  "keccak256_x86v4gfni",
+ "verifier",
 ]
 
 [[package]]
 name = "fiat_shamir_prover"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "keccak256",
  "verifier",
@@ -525,7 +518,7 @@ dependencies = [
 [[package]]
 name = "fiat_shamir_prover_armaes"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "keccak256_armaes",
  "verifier",
@@ -534,7 +527,7 @@ dependencies = [
 [[package]]
 name = "fiat_shamir_prover_armsha3"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "keccak256_armsha3",
  "verifier",
@@ -543,7 +536,7 @@ dependencies = [
 [[package]]
 name = "fiat_shamir_prover_x86avx2"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "keccak256_x86avx2",
  "verifier",
@@ -552,7 +545,7 @@ dependencies = [
 [[package]]
 name = "fiat_shamir_prover_x86v3clmul"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "keccak256_x86v3clmul",
  "verifier",
@@ -561,7 +554,7 @@ dependencies = [
 [[package]]
 name = "fiat_shamir_prover_x86v3gfni"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "keccak256_x86v3gfni",
  "verifier",
@@ -570,7 +563,7 @@ dependencies = [
 [[package]]
 name = "fiat_shamir_prover_x86v4"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "keccak256_x86v4",
  "verifier",
@@ -579,7 +572,7 @@ dependencies = [
 [[package]]
 name = "fiat_shamir_prover_x86v4gfni"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "keccak256_x86v4gfni",
  "verifier",
@@ -766,7 +759,7 @@ dependencies = [
 [[package]]
 name = "isa"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "verifier",
 ]
@@ -780,47 +773,47 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 [[package]]
 name = "keccak256"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 
 [[package]]
 name = "keccak256_armaes"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 
 [[package]]
 name = "keccak256_armsha3"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 
 [[package]]
 name = "keccak256_x86avx2"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 
 [[package]]
 name = "keccak256_x86v3clmul"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 
 [[package]]
 name = "keccak256_x86v3gfni"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 
 [[package]]
 name = "keccak256_x86v4"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 
 [[package]]
 name = "keccak256_x86v4gfni"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 
 [[package]]
 name = "lean_da"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "keccak256",
  "stable_pcs",
@@ -832,7 +825,7 @@ dependencies = [
 [[package]]
 name = "lean_sphincs"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "keccak256",
 ]
@@ -840,7 +833,7 @@ dependencies = [
 [[package]]
 name = "lean_vm"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "aggregation",
  "claims",
@@ -857,7 +850,7 @@ dependencies = [
 [[package]]
 name = "lean_vrf"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "keccak256",
 ]
@@ -865,7 +858,7 @@ dependencies = [
 [[package]]
 name = "lean_xmss"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "keccak256",
 ]
@@ -981,9 +974,8 @@ dependencies = [
 [[package]]
 name = "stable_keccak_gkr"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
- "fiat_shamir_prover",
  "stable_parallel",
  "stable_pcs",
  "stable_primitives",
@@ -994,9 +986,8 @@ dependencies = [
 [[package]]
 name = "stable_lean_vm_core"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
- "fiat_shamir_prover",
  "isa",
  "stable_keccak_gkr",
  "stable_parallel",
@@ -1009,12 +1000,12 @@ dependencies = [
 [[package]]
 name = "stable_parallel"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 
 [[package]]
 name = "stable_pcs"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "fiat_shamir_prover",
  "stable_parallel",
@@ -1026,12 +1017,12 @@ dependencies = [
 [[package]]
 name = "stable_primitives"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "fiat_shamir_prover",
- "isa",
  "keccak256",
  "stable_parallel",
+ "verifier",
 ]
 
 [[package]]
@@ -1162,7 +1153,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 [[package]]
 name = "verifier"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 
 [[package]]
 name = "want"
@@ -1197,7 +1188,7 @@ dependencies = [
 [[package]]
 name = "zkdsl_compiler"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b"
+source = "git+https://github.com/leanEthereum/leanVM?rev=8b49ee6b722003675d0eaeeb6ff005c05075c0e9#8b49ee6b722003675d0eaeeb6ff005c05075c0e9"
 dependencies = [
  "isa",
  "keccak256",
