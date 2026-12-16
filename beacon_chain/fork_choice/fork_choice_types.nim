@@ -59,29 +59,18 @@ type
     fcInvalidPayloadAttestation
 
   Index* = int
-  Delta* = int64
-    ## Delta balances
+  Delta* = int64 ## Delta balances
 
   ForkChoiceError* = object
     case kind*: fcKind
-    of fcFinalizedNodeUnknown,
-       fcJustifiedNodeUnknown,
-       fcConfirmedNodeUnknown,
-       fcPreviousHeadUnknown,
-       fcCurrentHeadUnknown:
-         blockRoot*: Eth2Digest
-    of fcInconsistentTick,
-       fcInvalidAttestation,
-       fcInvalidPayloadAttestation:
+    of fcFinalizedNodeUnknown, fcJustifiedNodeUnknown, fcConfirmedNodeUnknown,
+        fcPreviousHeadUnknown, fcCurrentHeadUnknown:
+      blockRoot*: Eth2Digest
+    of fcInconsistentTick, fcInvalidAttestation, fcInvalidPayloadAttestation:
       discard
-    of fcInvalidNodeIndex,
-       fcInvalidJustifiedIndex,
-       fcInvalidBestDescendant,
-       fcInvalidParentDelta,
-       fcInvalidNodeDelta,
-       fcDeltaUnderflow,
-       fcDeltaOverflow:
-         index*: Index
+    of fcInvalidNodeIndex, fcInvalidJustifiedIndex, fcInvalidBestDescendant,
+        fcInvalidParentDelta, fcInvalidNodeDelta, fcDeltaUnderflow, fcDeltaOverflow:
+      index*: Index
     of fcInvalidDeltaLen:
       deltasLen*: int
       indicesLen*: int
@@ -95,10 +84,9 @@ type
       parentRoot*: Eth2Digest
     of fcPruningFromOutdatedFinalizedRoot:
       finalizedRoot*: Eth2Digest
-    of fcUnknownBlockIdAtSlot,
-       fcUnknownShufflingRef:
-         shufflingRoot*: Eth2Digest
-         shufflingEpoch*: Epoch
+    of fcUnknownBlockIdAtSlot, fcUnknownShufflingRef:
+      shufflingRoot*: Eth2Digest
+      shufflingEpoch*: Epoch
 
   FcResult*[T] = Result[T, ForkChoiceError]
 
@@ -179,8 +167,7 @@ type
     previous_slot_head*, current_slot_head*: Eth2Digest
     votes*: seq[VoteTracker]
     balances*: seq[ForkChoiceBalance]
-    ptc_votes*: array[2,
-      tuple[slot: Slot, tallies: Table[Eth2Digest, PtcVoteTally]]]
+    ptc_votes*: array[2, tuple[slot: Slot, tallies: Table[Eth2Digest, PtcVoteTally]]]
     timely_attestation*: HashSet[Eth2Digest]
     timely_proposer_blocks*: HashSet[Eth2Digest]
 
@@ -201,11 +188,13 @@ func shortLog*(vote: VoteTracker): auto =
     current_root: shortLog(vote.current_root),
     next_root: shortLog(vote.next_root),
     payload_present: vote.payload_present,
-    next_payload_present: vote.next_payload_present
+    next_payload_present: vote.next_payload_present,
   )
 
-chronicles.formatIt VoteTracker: it.shortLog
-chronicles.formatIt ForkChoiceError: $it
+chronicles.formatIt VoteTracker:
+  it.shortLog
+chronicles.formatIt ForkChoiceError:
+  $it
 
 func extend*[T](s: var seq[T], minLen: int) =
   ## Extend a sequence so that it can contains at least `minLen` elements.
@@ -214,8 +203,7 @@ func extend*[T](s: var seq[T], minLen: int) =
   if s.len < minLen:
     s.setLen(minLen)
 
-template to_balance_checkpoint*(
-    epochRef: EpochRef, blck: BlockRef): BalanceCheckpoint =
+template to_balance_checkpoint*(epochRef: EpochRef, blck: BlockRef): BalanceCheckpoint =
   block:
     let balances = epochRef.fork_choice_balances
     BalanceCheckpoint(
@@ -223,7 +211,8 @@ template to_balance_checkpoint*(
       block_slot: blck.slot,
       total_active_balance: epochRef.total_active_balance,
       unslashed_active_balance: balances.get_unslashed_active_balance(),
-      balances: balances)
+      balances: balances,
+    )
 
 template checkpoint*(balance_source: BalanceSource): Checkpoint =
   balance_source.info.checkpoint

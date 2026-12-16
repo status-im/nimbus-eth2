@@ -27,11 +27,11 @@ import
   kzg4844/[kzg, kzg_abi]
 
 from ./altair import
-  ParticipationFlags, SyncAggregate, SyncCommittee, TrustedSyncAggregate,
-  SyncnetBits, isZero, num_active_participants
+  ParticipationFlags, SyncAggregate, SyncCommittee, TrustedSyncAggregate, SyncnetBits,
+  isZero, num_active_participants
 from ./capella import
-  ExecutionBranch, HistoricalSummary,
-  SignedBLSToExecutionChange, Withdrawal, EXECUTION_PAYLOAD_GINDEX
+  ExecutionBranch, HistoricalSummary, SignedBLSToExecutionChange, Withdrawal,
+  EXECUTION_PAYLOAD_GINDEX
 from ./deneb import Blobs
 
 export json_serialization, base
@@ -104,8 +104,7 @@ type
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/partial-columns/p2p-interface.md#modified-partialdatacolumnsidecar
   # [Modified in Gloas] Compared to Fulu, the `header` field is removed
   # (peers now key on `PartialDataColumnGroupID` out-of-band)
-  PartialDataColumnSidecar* = object
-    # [Modified in Gloas:EIP7688]
+  PartialDataColumnSidecar* = object # [Modified in Gloas:EIP7688]
     cells_present_bitmap*: CellsPresentBits
     # [Modified in Gloas:EIP7688]
     partial_column*: seq[KzgCell]
@@ -119,8 +118,9 @@ type
     requests*: BitSeq
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#executionpayload
-  ExecutionPayload* {.sszActiveFields: [
-      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
+  ExecutionPayload* {.
+    sszActiveFields: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+  .} = object
     parent_hash*: Eth2Digest
     fee_recipient*: ExecutionAddress
     state_root*: Eth2Digest
@@ -152,8 +152,7 @@ type
     executionRequests*: seq[seq[byte]]
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#executionpayloadbid
-  ExecutionPayloadBid* {.sszActiveFields: [
-      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
+  ExecutionPayloadBid* {.sszActiveFields: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
     parent_block_hash*: Eth2Digest
     parent_block_root*: Eth2Digest
     block_hash*: Eth2Digest
@@ -337,11 +336,12 @@ type
     signature*: ValidatorSig
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#beaconstate
-  BeaconState* {.sszActiveFields: [
-      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 1, 1, 1, 1].} = object
-    # Versioning
+  BeaconState* {.
+    sszActiveFields: [
+      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    ]
+  .} = object # Versioning
     genesis_time*: uint64
     genesis_validators_root*: Eth2Digest
     slot*: Slot
@@ -384,8 +384,7 @@ type
     current_epoch_participation*: EpochParticipationFlags
 
     # Finality
-    justification_bits*: JustificationBits
-      ## Bit set for every recent justified epoch
+    justification_bits*: JustificationBits ## Bit set for every recent justified epoch
 
     previous_justified_checkpoint*: Checkpoint
     current_justified_checkpoint*: Checkpoint
@@ -407,18 +406,16 @@ type
     next_withdrawal_validator_index*: uint64
 
     # Deep history valid from Capella onwards
-    historical_summaries*:
-      HashList[HistoricalSummary, Limit HISTORICAL_ROOTS_LIMIT]
+    historical_summaries*: HashList[HistoricalSummary, Limit HISTORICAL_ROOTS_LIMIT]
 
-    deposit_requests_start_index*: uint64  # [New in Electra:EIP6110]
-    deposit_balance_to_consume*: Gwei  # [New in Electra:EIP7251]
-    exit_balance_to_consume*: Gwei  # [New in Electra:EIP7251]
-    earliest_exit_epoch*: Epoch  # [New in Electra:EIP7251]
-    consolidation_balance_to_consume*: Gwei  # [New in Electra:EIP7251]
-    earliest_consolidation_epoch*: Epoch  # [New in Electra:EIP7251]
+    deposit_requests_start_index*: uint64 # [New in Electra:EIP6110]
+    deposit_balance_to_consume*: Gwei # [New in Electra:EIP7251]
+    exit_balance_to_consume*: Gwei # [New in Electra:EIP7251]
+    earliest_exit_epoch*: Epoch # [New in Electra:EIP7251]
+    consolidation_balance_to_consume*: Gwei # [New in Electra:EIP7251]
+    earliest_consolidation_epoch*: Epoch # [New in Electra:EIP7251]
     # [Modified in Gloas:EIP7688]
-    pending_deposits*: HashSeq[PendingDeposit]
-      ## [New in Electra:EIP7251]
+    pending_deposits*: HashSeq[PendingDeposit] ## [New in Electra:EIP7251]
 
     # [New in Electra:EIP7251]
     # [Modified in Gloas:EIP7688]
@@ -428,7 +425,7 @@ type
 
     # [New in Fulu:EIP7917]
     proposer_lookahead*:
-        HashArray[Limit ((MIN_SEED_LOOKAHEAD + 1) * SLOTS_PER_EPOCH), uint64]
+      HashArray[Limit ((MIN_SEED_LOOKAHEAD + 1) * SLOTS_PER_EPOCH), uint64]
 
     # [New in Gloas:EIP7732]
     builders*: HashSeq[Builder]
@@ -449,9 +446,10 @@ type
     # [New in Gloas:EIP7732]
     payload_expected_withdrawals*: HashSeq[Withdrawal]
     # [New in Gloas:EIP7732]
-    ptc_window*:
-      HashArray[Limit ((2 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH),
-        HashArray[Limit PTC_SIZE, uint64]]
+    ptc_window*: HashArray[
+      Limit ((2 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH),
+      HashArray[Limit PTC_SIZE, uint64],
+    ]
 
   # TODO Careful, not nil analysis is broken / incomplete and the semantics will
   #      likely change in future versions of the language:
@@ -471,30 +469,24 @@ type
     ## validators that will have a chance to vote on it through attestations.
     ## Each block collects attestations, or votes, on past blocks, thus a chain
     ## is formed.
-
     slot*: Slot
     proposer_index*: uint64 # `ValidatorIndex` after validation
 
-    parent_root*: Eth2Digest
-      ## Root hash of the previous block
+    parent_root*: Eth2Digest ## Root hash of the previous block
 
-    state_root*: Eth2Digest
-      ## The state root, _after_ this block has been processed
+    state_root*: Eth2Digest ## The state root, _after_ this block has been processed
 
     body*: BeaconBlockBody
 
   SigVerifiedBeaconBlock* = object
     ## A BeaconBlock that contains verified signatures
     ## but that has not been verified for state transition
-
     slot*: Slot
     proposer_index*: uint64 # `ValidatorIndex` after validation
 
-    parent_root*: Eth2Digest
-      ## Root hash of the previous block
+    parent_root*: Eth2Digest ## Root hash of the previous block
 
-    state_root*: Eth2Digest
-      ## The state root, _after_ this block has been processed
+    state_root*: Eth2Digest ## The state root, _after_ this block has been processed
 
     body*: SigVerifiedBeaconBlockBody
 
@@ -522,24 +514,19 @@ type
     body*: TrustedBeaconBlockBody
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#beaconblockbody
-  BeaconBlockBody* {.sszActiveFields: [
-      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
+  BeaconBlockBody* {.sszActiveFields: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
     randao_reveal*: ValidatorSig
-    eth1_data*: Eth1Data
-      ## Eth1 data vote
+    eth1_data*: Eth1Data ## Eth1 data vote
 
-    graffiti*: GraffitiBytes
-      ## Arbitrary data
+    graffiti*: GraffitiBytes ## Arbitrary data
 
     # Operations
     # [Modified in Gloas:EIP7688]
     proposer_slashings*: seq[ProposerSlashing]
     # [Modified in Gloas:EIP7688]
-    attester_slashings*: seq[AttesterSlashing]
-      ## [Modified in Electra:EIP7549]
+    attester_slashings*: seq[AttesterSlashing] ## [Modified in Electra:EIP7549]
     # [Modified in Gloas:EIP7688]
-    attestations*: seq[Attestation]
-      ## [Modified in Electra:EIP7549]
+    attestations*: seq[Attestation] ## [Modified in Electra:EIP7549]
     # [Modified in Gloas:EIP7688]
     deposits*: seq[Deposit]
     # [Modified in Gloas:EIP7688]
@@ -558,8 +545,9 @@ type
     # [New in Gloas:EIP7732]
     parent_execution_requests*: ExecutionRequests
 
-  SigVerifiedBeaconBlockBody* {.sszActiveFields: [
-      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
+  SigVerifiedBeaconBlockBody* {.
+    sszActiveFields: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+  .} = object
     ## A BeaconBlock body with signatures verified
     ## including:
     ## - Randao reveal
@@ -574,18 +562,14 @@ type
     ##
     ## The block state transition has NOT been verified
     randao_reveal*: TrustedSig
-    eth1_data*: Eth1Data
-      ## Eth1 data vote
+    eth1_data*: Eth1Data ## Eth1 data vote
 
-    graffiti*: GraffitiBytes
-      ## Arbitrary data
+    graffiti*: GraffitiBytes ## Arbitrary data
 
     # Operations
     proposer_slashings*: seq[TrustedProposerSlashing]
-    attester_slashings*: seq[TrustedAttesterSlashing]
-      ## [Modified in Electra:EIP7549]
-    attestations*: seq[TrustedAttestation]
-      ## [Modified in Electra:EIP7549]
+    attester_slashings*: seq[TrustedAttesterSlashing] ## [Modified in Electra:EIP7549]
+    attestations*: seq[TrustedAttestation] ## [Modified in Electra:EIP7549]
     deposits*: seq[Deposit]
     voluntary_exits*: seq[TrustedSignedVoluntaryExit]
 
@@ -601,22 +585,17 @@ type
     # [New in Gloas:EIP7732]
     parent_execution_requests*: ExecutionRequests
 
-  TrustedBeaconBlockBody* {.sszActiveFields: [
-      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
+  TrustedBeaconBlockBody* {.sszActiveFields: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
     ## A full verified block
     randao_reveal*: TrustedSig
-    eth1_data*: Eth1Data
-      ## Eth1 data vote
+    eth1_data*: Eth1Data ## Eth1 data vote
 
-    graffiti*: GraffitiBytes
-      ## Arbitrary data
+    graffiti*: GraffitiBytes ## Arbitrary data
 
     # Operations
     proposer_slashings*: seq[TrustedProposerSlashing]
-    attester_slashings*: seq[TrustedAttesterSlashing]
-      ## [Modified in Electra:EIP7549]
-    attestations*: seq[TrustedAttestation]
-      ## [Modified in Electra:EIP7549]
+    attester_slashings*: seq[TrustedAttesterSlashing] ## [Modified in Electra:EIP7549]
+    attestations*: seq[TrustedAttestation] ## [Modified in Electra:EIP7549]
     deposits*: seq[Deposit]
     voluntary_exits*: seq[TrustedSignedVoluntaryExit]
 
@@ -665,17 +644,10 @@ type
     root* {.dontSerialize.}: Eth2Digest # cached root of signed beacon block
 
   SomeSignedBeaconBlock* =
-    SignedBeaconBlock |
-    SigVerifiedSignedBeaconBlock |
-    TrustedSignedBeaconBlock
-  SomeBeaconBlock* =
-    BeaconBlock |
-    SigVerifiedBeaconBlock |
-    TrustedBeaconBlock
+    SignedBeaconBlock | SigVerifiedSignedBeaconBlock | TrustedSignedBeaconBlock
+  SomeBeaconBlock* = BeaconBlock | SigVerifiedBeaconBlock | TrustedBeaconBlock
   SomeBeaconBlockBody* =
-    BeaconBlockBody |
-    SigVerifiedBeaconBlockBody |
-    TrustedBeaconBlockBody
+    BeaconBlockBody | SigVerifiedBeaconBlockBody | TrustedBeaconBlockBody
 
   BlockContents* = object
     `block`*: gloas.BeaconBlock
@@ -727,14 +699,12 @@ func shortLog*(v: SomeBeaconBlock): auto =
     parent_hash: "",
     fee_recipient: "",
     bls_to_execution_changes_len: v.body.bls_to_execution_changes.len(),
-    blob_kzg_commitments_len: v.body.signed_execution_payload_bid.message.blob_kzg_commitments.len(),
+    blob_kzg_commitments_len:
+      v.body.signed_execution_payload_bid.message.blob_kzg_commitments.len(),
   )
 
 func shortLog*(v: SomeSignedBeaconBlock): auto =
-  (
-    blck: shortLog(v.message),
-    signature: shortLog(v.signature)
-  )
+  (blck: shortLog(v.message), signature: shortLog(v.signature))
 
 func shortLog*(v: ExecutionPayloadBid): auto =
   (
@@ -782,14 +752,14 @@ func shortLog*(v: PayloadAttestationData): auto =
     beacon_block_root: shortLog(v.beacon_block_root),
     slot: v.slot,
     payload_present: v.payload_present,
-    blob_data_available: v.blob_data_available
+    blob_data_available: v.blob_data_available,
   )
 
 func shortLog*(v: PayloadAttestationMessage): auto =
   (
     validator_index: v.validator_index,
     data: shortLog(v.data),
-    signature: shortLog(v.signature)
+    signature: shortLog(v.signature),
   )
 
 func shortLog*(v: ProposerPreferences): auto =
@@ -797,67 +767,71 @@ func shortLog*(v: ProposerPreferences): auto =
     proposal_slot: v.proposal_slot,
     validator_index: v.validator_index,
     fee_recipient: v.fee_recipient,
-    target_gas_limit: v.target_gas_limit
+    target_gas_limit: v.target_gas_limit,
   )
 
 func shortLog*(v: SignedProposerPreferences): auto =
-  (
-    message: shortLog(v.message),
-    signature: shortLog(v.signature)
-  )
+  (message: shortLog(v.message), signature: shortLog(v.signature))
 
 template asSigned*(
-    x: SigVerifiedSignedBeaconBlock |
-       TrustedSignedBeaconBlock): SignedBeaconBlock =
+    x: SigVerifiedSignedBeaconBlock | TrustedSignedBeaconBlock
+): SignedBeaconBlock =
   isomorphicCast[SignedBeaconBlock](x)
 
 template asSigned*(
-    x: TrustedSignedExecutionPayloadEnvelope): SignedExecutionPayloadEnvelope =
+    x: TrustedSignedExecutionPayloadEnvelope
+): SignedExecutionPayloadEnvelope =
   isomorphicCast[SignedExecutionPayloadEnvelope](x)
 
 template asSigVerified*(
-    x: SignedBeaconBlock |
-       TrustedSignedBeaconBlock): SigVerifiedSignedBeaconBlock =
+    x: SignedBeaconBlock | TrustedSignedBeaconBlock
+): SigVerifiedSignedBeaconBlock =
   isomorphicCast[SigVerifiedSignedBeaconBlock](x)
 
-template asSigVerified*(
-    x: BeaconBlock | TrustedBeaconBlock): SigVerifiedBeaconBlock =
+template asSigVerified*(x: BeaconBlock | TrustedBeaconBlock): SigVerifiedBeaconBlock =
   isomorphicCast[SigVerifiedBeaconBlock](x)
 
 template asTrusted*(
-    x: SignedBeaconBlock |
-       SigVerifiedSignedBeaconBlock): TrustedSignedBeaconBlock =
+    x: SignedBeaconBlock | SigVerifiedSignedBeaconBlock
+): TrustedSignedBeaconBlock =
   isomorphicCast[TrustedSignedBeaconBlock](x)
 
 template toElectraAggregationBits*(
-    bits: electra.AggregationBits): electra.AggregationBits = bits
+    bits: electra.AggregationBits
+): electra.AggregationBits =
+  bits
 
 template toElectraAggregationBits*(
-    bits: gloas.AggregationBits): electra.AggregationBits =
+    bits: gloas.AggregationBits
+): electra.AggregationBits =
   electra.AggregationBits(bits)
 
-template toGloasAggregationBits*(
-    bits: electra.AggregationBits): gloas.AggregationBits =
+template toGloasAggregationBits*(bits: electra.AggregationBits): gloas.AggregationBits =
   gloas.AggregationBits(bits)
 
-template toGloasAggregationBits*(
-    bits: gloas.AggregationBits): gloas.AggregationBits = bits
+template toGloasAggregationBits*(bits: gloas.AggregationBits): gloas.AggregationBits =
+  bits
 
 template toGloasAttestations*(
-    attestations: seq[electra.Attestation]): seq[gloas.Attestation] =
-  static: doAssert sizeof(electra.Attestation) == sizeof(gloas.Attestation)
+    attestations: seq[electra.Attestation]
+): seq[gloas.Attestation] =
+  static:
+    doAssert sizeof(electra.Attestation) == sizeof(gloas.Attestation)
   cast[seq[gloas.Attestation]](attestations)
 
 template toGloasAttestations*(
-    attestations: seq[gloas.Attestation]): seq[gloas.Attestation] =
+    attestations: seq[gloas.Attestation]
+): seq[gloas.Attestation] =
   attestations
 
 template upgrade_attester_slashing_to_gloas*(
-    pre: electra.AttesterSlashing): gloas.AttesterSlashing =
+    pre: electra.AttesterSlashing
+): gloas.AttesterSlashing =
   isomorphicCast[gloas.AttesterSlashing](pre)
 
 template downgrade_attester_slashing_to_electra*(
-    pre: gloas.AttesterSlashing): electra.AttesterSlashing =
+    pre: gloas.AttesterSlashing
+): electra.AttesterSlashing =
   isomorphicCast[electra.AttesterSlashing](pre)
 
 func shortLog*(v: AggregationBits): auto =
@@ -868,35 +842,34 @@ func shortLog*(v: gloas.Attestation | gloas.TrustedAttestation): auto =
     aggregation_bits: shortLog(v.aggregation_bits),
     committee_bits: v.committee_bits,
     data: shortLog(v.data),
-    signature: shortLog(v.signature)
+    signature: shortLog(v.signature),
   )
 
-func shortLog*(
-    v: gloas.IndexedAttestation | gloas.TrustedIndexedAttestation): auto =
+func shortLog*(v: gloas.IndexedAttestation | gloas.TrustedIndexedAttestation): auto =
   (
     attesting_indices: v.attesting_indices,
     data: shortLog(v.data),
-    signature: shortLog(v.signature)
+    signature: shortLog(v.signature),
   )
 
-func shortLog*(
-    v: gloas.AttesterSlashing | gloas.TrustedAttesterSlashing): auto =
-  (
-    attestation_1: shortLog(v.attestation_1),
-    attestation_2: shortLog(v.attestation_2),
-  )
+func shortLog*(v: gloas.AttesterSlashing | gloas.TrustedAttesterSlashing): auto =
+  (attestation_1: shortLog(v.attestation_1), attestation_2: shortLog(v.attestation_2))
 
 iterator getValidatorIndices*(
-    attester_slashing: gloas.AttesterSlashing |
-                       gloas.TrustedAttesterSlashing): uint64 =
+    attester_slashing: gloas.AttesterSlashing | gloas.TrustedAttesterSlashing
+): uint64 =
   for validator_index in commonIndices(
-      attester_slashing.attestation_1.attesting_indices.asSeq,
-      attester_slashing.attestation_2.attesting_indices.asSeq):
+    attester_slashing.attestation_1.attesting_indices.asSeq,
+    attester_slashing.attestation_2.attesting_indices.asSeq,
+  ):
     yield validator_index
 
 # Helpers to frequently used values
-template slot*(v: ExecutionPayloadEnvelope): Slot = v.payload.slot_number
-template slot*(v: SignedExecutionPayloadEnvelope): Slot = v.message.slot
+template slot*(v: ExecutionPayloadEnvelope): Slot =
+  v.payload.slot_number
+
+template slot*(v: SignedExecutionPayloadEnvelope): Slot =
+  v.message.slot
 
 template builder_index*(v: BeaconBlock | TrustedBeaconBlock): uint64 =
   if v.body.signed_execution_payload_bid.message.builder_index ==
@@ -904,26 +877,27 @@ template builder_index*(v: BeaconBlock | TrustedBeaconBlock): uint64 =
     v.proposer_index
   else:
     v.body.signed_execution_payload_bid.message.builder_index
-template builder_index*(
-    v: SignedBeaconBlock | TrustedSignedBeaconBlock): uint64 =
+
+template builder_index*(v: SignedBeaconBlock | TrustedSignedBeaconBlock): uint64 =
   v.message.builder_index
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.6/specs/electra/light-client/sync-protocol.md#new-constants
 const
-  SYNC_AGGREGATE_GINDEX_GLOAS* = get_generalized_index(
-    BeaconBlockBody, "sync_aggregate")
-  EXECUTION_BLOCK_HASH_GINDEX* = get_generalized_index(
-    capella.BeaconBlockBody, "execution_payload", "block_hash")
-  EXECUTION_BLOCK_HASH_GINDEX_DENEB* = get_generalized_index(
-    deneb.BeaconBlockBody, "execution_payload", "block_hash")
-  EXECUTION_BLOCK_HASH_GINDEX_GLOAS* = get_generalized_index(BeaconBlockBody,
-    "signed_execution_payload_bid", "message", "parent_block_hash")
-  FINALIZED_ROOT_GINDEX_GLOAS* = get_generalized_index(
-    BeaconState, "finalized_checkpoint", "root")
-  CURRENT_SYNC_COMMITTEE_GINDEX_GLOAS* = get_generalized_index(
-    BeaconState, "current_sync_committee")
-  NEXT_SYNC_COMMITTEE_GINDEX_GLOAS* = get_generalized_index(
-    BeaconState, "next_sync_committee")
+  SYNC_AGGREGATE_GINDEX_GLOAS* =
+    get_generalized_index(BeaconBlockBody, "sync_aggregate")
+  EXECUTION_BLOCK_HASH_GINDEX* =
+    get_generalized_index(capella.BeaconBlockBody, "execution_payload", "block_hash")
+  EXECUTION_BLOCK_HASH_GINDEX_DENEB* =
+    get_generalized_index(deneb.BeaconBlockBody, "execution_payload", "block_hash")
+  EXECUTION_BLOCK_HASH_GINDEX_GLOAS* = get_generalized_index(
+    BeaconBlockBody, "signed_execution_payload_bid", "message", "parent_block_hash"
+  )
+  FINALIZED_ROOT_GINDEX_GLOAS* =
+    get_generalized_index(BeaconState, "finalized_checkpoint", "root")
+  CURRENT_SYNC_COMMITTEE_GINDEX_GLOAS* =
+    get_generalized_index(BeaconState, "current_sync_committee")
+  NEXT_SYNC_COMMITTEE_GINDEX_GLOAS* =
+    get_generalized_index(BeaconState, "next_sync_committee")
 static:
   doAssert SYNC_AGGREGATE_GINDEX_GLOAS == 355.GeneralizedIndex
   doAssert EXECUTION_BLOCK_HASH_GINDEX == 412.GeneralizedIndex
@@ -934,12 +908,9 @@ static:
   doAssert NEXT_SYNC_COMMITTEE_GINDEX_GLOAS == 2946.GeneralizedIndex
 
 type
-  SyncAggregateBranch* =
-    array[log2trunc(SYNC_AGGREGATE_GINDEX_GLOAS), Eth2Digest]
-  ExecutionBranch* =
-    array[log2trunc(EXECUTION_BLOCK_HASH_GINDEX_GLOAS), Eth2Digest]
-  FinalityBranch* =
-    array[log2trunc(FINALIZED_ROOT_GINDEX_GLOAS), Eth2Digest]
+  SyncAggregateBranch* = array[log2trunc(SYNC_AGGREGATE_GINDEX_GLOAS), Eth2Digest]
+  ExecutionBranch* = array[log2trunc(EXECUTION_BLOCK_HASH_GINDEX_GLOAS), Eth2Digest]
+  FinalityBranch* = array[log2trunc(FINALIZED_ROOT_GINDEX_GLOAS), Eth2Digest]
   CurrentSyncCommitteeBranch* =
     array[log2trunc(CURRENT_SYNC_COMMITTEE_GINDEX_GLOAS), Eth2Digest]
   NextSyncCommitteeBranch* =
@@ -950,15 +921,12 @@ type
     beacon*: BeaconBlockHeader
     # [Modified in Gloas]
     # Removed `execution`
-    execution_block_hash*: Eth2Digest
-      ## [New in Gloas]
-    execution_branch*: ExecutionBranch
-      ## [Modified in Gloas]
+    execution_block_hash*: Eth2Digest ## [New in Gloas]
+    execution_branch*: ExecutionBranch ## [Modified in Gloas]
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/light-client/sync-protocol.md#lightclientbootstrap
   LightClientBootstrap* = object
-    header*: LightClientHeader
-      ## Header matching the requested beacon block root
+    header*: LightClientHeader ## Header matching the requested beacon block root
 
     current_sync_committee*: SyncCommittee
       ## Current sync committee corresponding to `header.beacon.state_root`
@@ -966,8 +934,7 @@ type
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/light-client/sync-protocol.md#lightclientupdate
   LightClientUpdate* = object
-    attested_header*: LightClientHeader
-      ## Header attested to by the sync committee
+    attested_header*: LightClientHeader ## Header attested to by the sync committee
 
     next_sync_committee*: SyncCommittee
       ## Next sync committee corresponding to
@@ -978,55 +945,42 @@ type
       ## Finalized header corresponding to `attested_header.beacon.state_root`
     finality_branch*: FinalityBranch
 
-    sync_aggregate*: SyncAggregate
-      ## Sync committee aggregate signature
+    sync_aggregate*: SyncAggregate ## Sync committee aggregate signature
     signature_slot*: Slot
       ## Slot at which the aggregate signature was created (untrusted)
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/light-client/sync-protocol.md#lightclientfinalityupdate
   LightClientFinalityUpdate* = object
-    attested_header*: LightClientHeader
-      ## Header attested to by the sync committee
+    attested_header*: LightClientHeader ## Header attested to by the sync committee
 
     finalized_header*: LightClientHeader
       ## Finalized header corresponding to `attested_header.beacon.state_root`
     finality_branch*: FinalityBranch
 
-    sync_aggregate*: SyncAggregate
-      ## Sync committee aggregate signature
+    sync_aggregate*: SyncAggregate ## Sync committee aggregate signature
     signature_slot*: Slot
       ## Slot at which the aggregate signature was created (untrusted)
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/light-client/sync-protocol.md#lightclientoptimisticupdate
   LightClientOptimisticUpdate* = object
-    attested_header*: LightClientHeader
-      ## Header attested to by the sync committee
+    attested_header*: LightClientHeader ## Header attested to by the sync committee
 
-    sync_aggregate*: SyncAggregate
-      ## Sync committee aggregate signature
+    sync_aggregate*: SyncAggregate ## Sync committee aggregate signature
     signature_slot*: Slot
       ## Slot at which the aggregate signature was created (untrusted)
 
-  SomeLightClientUpdateWithSyncCommittee* =
-    LightClientUpdate
+  SomeLightClientUpdateWithSyncCommittee* = LightClientUpdate
 
-  SomeLightClientUpdateWithFinality* =
-    LightClientUpdate |
-    LightClientFinalityUpdate
+  SomeLightClientUpdateWithFinality* = LightClientUpdate | LightClientFinalityUpdate
 
   SomeLightClientUpdate* =
-    LightClientUpdate |
-    LightClientFinalityUpdate |
-    LightClientOptimisticUpdate
+    LightClientUpdate | LightClientFinalityUpdate | LightClientOptimisticUpdate
 
-  SomeLightClientObject* =
-    LightClientBootstrap |
-    SomeLightClientUpdate
+  SomeLightClientObject* = LightClientBootstrap | SomeLightClientUpdate
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/light-client/sync-protocol.md#lightclientstore
   LightClientStore* = object
-    finalized_header*: LightClientHeader
-      ## Header that is finalized
+    finalized_header*: LightClientHeader ## Header that is finalized
 
     current_sync_committee*: SyncCommittee
       ## Sync committees corresponding to the finalized header
@@ -1036,8 +990,7 @@ type
       ## Best available header to switch finalized head to
       ## if we see nothing else
 
-    optimistic_header*: LightClientHeader
-      ## Most recent available reasonably-safe header
+    optimistic_header*: LightClientHeader ## Most recent available reasonably-safe header
 
     previous_max_active_participants*: uint64
       ## Max number of active participants in a sync committee
@@ -1086,71 +1039,80 @@ type
     finality_branch*: FinalityBranch
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/light-client/sync-protocol.md#modified-get_lc_execution_root
-func get_lc_execution_root*(
-    header: LightClientHeader, cfg: RuntimeConfig): Eth2Digest =
+func get_lc_execution_root*(header: LightClientHeader, cfg: RuntimeConfig): Eth2Digest =
   let epoch = header.beacon.slot.epoch
 
   # [New in Gloas:EIP7732]
   if epoch >= cfg.GLOAS_FORK_EPOCH:
     return header.execution_block_hash
 
-  template inner: openArray[Eth2Digest] =
+  template inner(): openArray[Eth2Digest] =
     header.execution_branch.toOpenArray(
-      0, header.execution_branch.high - log2trunc(EXECUTION_PAYLOAD_GINDEX))
+      0, header.execution_branch.high - log2trunc(EXECUTION_PAYLOAD_GINDEX)
+    )
 
   # [Modified in Gloas:EIP7732]
   if epoch >= cfg.DENEB_FORK_EPOCH:
     if header == static(default(LightClientHeader)):
       return hash_tree_root(default(deneb.ExecutionPayloadHeader))
-    const BLOCK_HASH_GINDEX = get_generalized_index(
-      deneb.ExecutionPayloadHeader, "block_hash")
+    const BLOCK_HASH_GINDEX =
+      get_generalized_index(deneb.ExecutionPayloadHeader, "block_hash")
     return compute_merkle_branch_root(
       header.execution_block_hash,
       inner.toOpenArray(inner.len - log2trunc(BLOCK_HASH_GINDEX), inner.high),
-      log2trunc(BLOCK_HASH_GINDEX), get_subtree_index(BLOCK_HASH_GINDEX))
+      log2trunc(BLOCK_HASH_GINDEX),
+      get_subtree_index(BLOCK_HASH_GINDEX),
+    )
 
   # [Modified in Gloas:EIP7732]
   if epoch >= cfg.CAPELLA_FORK_EPOCH:
     if header == static(default(LightClientHeader)):
       return hash_tree_root(default(capella.ExecutionPayloadHeader))
-    const BLOCK_HASH_GINDEX = get_generalized_index(
-      capella.ExecutionPayloadHeader, "block_hash")
+    const BLOCK_HASH_GINDEX =
+      get_generalized_index(capella.ExecutionPayloadHeader, "block_hash")
     return compute_merkle_branch_root(
       header.execution_block_hash,
       inner.toOpenArray(inner.len - log2trunc(BLOCK_HASH_GINDEX), inner.high),
-      log2trunc(BLOCK_HASH_GINDEX), get_subtree_index(BLOCK_HASH_GINDEX))
+      log2trunc(BLOCK_HASH_GINDEX),
+      get_subtree_index(BLOCK_HASH_GINDEX),
+    )
 
   ZERO_HASH
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/light-client/sync-protocol.md#modified-is_valid_light_client_header
 func is_valid_light_client_header*(
-    header: LightClientHeader, cfg: RuntimeConfig): bool =
+    header: LightClientHeader, cfg: RuntimeConfig
+): bool =
   let epoch = header.beacon.slot.epoch
 
   # [New in Gloas:EIP7732]
   if epoch >= cfg.GLOAS_FORK_EPOCH:
     return is_valid_normalized_merkle_branch(
       header.execution_block_hash, header.execution_branch,
-      EXECUTION_BLOCK_HASH_GINDEX_GLOAS, header.beacon.body_root)
+      EXECUTION_BLOCK_HASH_GINDEX_GLOAS, header.beacon.body_root,
+    )
 
   # [Modified in Gloas:EIP7732]
   if epoch >= cfg.DENEB_FORK_EPOCH:
     return is_valid_normalized_merkle_branch(
       header.execution_block_hash, header.execution_branch,
-      EXECUTION_BLOCK_HASH_GINDEX_DENEB, header.beacon.body_root)
+      EXECUTION_BLOCK_HASH_GINDEX_DENEB, header.beacon.body_root,
+    )
 
   # [Modified in Gloas:EIP7732]
   if epoch >= cfg.CAPELLA_FORK_EPOCH:
     return is_valid_normalized_merkle_branch(
-      header.execution_block_hash, header.execution_branch,
-      EXECUTION_BLOCK_HASH_GINDEX, header.beacon.body_root)
+      header.execution_block_hash, header.execution_branch, EXECUTION_BLOCK_HASH_GINDEX,
+      header.beacon.body_root,
+    )
 
   # [Modified in Gloas:EIP7732]
   header.execution_block_hash.isZero and header.execution_branch.isZero
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/light-client/fork.md#upgrading-light-client-data
 func upgrade_lc_header_to_gloas*(
-    pre: electra.LightClientHeader, cfg: RuntimeConfig): LightClientHeader =
+    pre: electra.LightClientHeader, cfg: RuntimeConfig
+): LightClientHeader =
   if pre == static(default(electra.LightClientHeader)):
     return static(default(LightClientHeader))
 
@@ -1159,18 +1121,23 @@ func upgrade_lc_header_to_gloas*(
   var header = LightClientHeader(
     beacon: pre.beacon,
     execution_block_hash: pre.execution.block_hash,
-    execution_branch: normalize_merkle_branch(
-      pre.execution_branch, EXECUTION_BLOCK_HASH_GINDEX_GLOAS))
-  template inner: openArray[Eth2Digest] =
+    execution_branch:
+      normalize_merkle_branch(pre.execution_branch, EXECUTION_BLOCK_HASH_GINDEX_GLOAS),
+  )
+  template inner(): openArray[Eth2Digest] =
     header.execution_branch.toOpenArray(
-      0, header.execution_branch.high - log2trunc(EXECUTION_PAYLOAD_GINDEX))
+      0, header.execution_branch.high - log2trunc(EXECUTION_PAYLOAD_GINDEX)
+    )
 
   if epoch >= cfg.DENEB_FORK_EPOCH:
-    const BLOCK_HASH_GINDEX = get_generalized_index(
-      deneb.ExecutionPayloadHeader, "block_hash")
-    pre.execution.build_proof(BLOCK_HASH_GINDEX, inner.toOpenArray(
-      inner.len - log2trunc(BLOCK_HASH_GINDEX), inner.high)).expect("OK")
-
+    const BLOCK_HASH_GINDEX =
+      get_generalized_index(deneb.ExecutionPayloadHeader, "block_hash")
+    pre.execution
+      .build_proof(
+        BLOCK_HASH_GINDEX,
+        inner.toOpenArray(inner.len - log2trunc(BLOCK_HASH_GINDEX), inner.high),
+      )
+      .expect("OK")
   elif epoch >= cfg.CAPELLA_FORK_EPOCH:
     let execution_header = capella.ExecutionPayloadHeader(
       parent_hash: pre.execution.parent_hash,
@@ -1187,83 +1154,88 @@ func upgrade_lc_header_to_gloas*(
       base_fee_per_gas: pre.execution.base_fee_per_gas,
       block_hash: pre.execution.block_hash,
       transactions_root: pre.execution.transactions_root,
-      withdrawals_root: pre.execution.withdrawals_root)
-    const BLOCK_HASH_GINDEX = get_generalized_index(
-      capella.ExecutionPayloadHeader, "block_hash")
-    execution_header.build_proof(BLOCK_HASH_GINDEX, inner.toOpenArray(
-      inner.len - log2trunc(BLOCK_HASH_GINDEX), inner.high)).expect("OK")
+      withdrawals_root: pre.execution.withdrawals_root,
+    )
+    const BLOCK_HASH_GINDEX =
+      get_generalized_index(capella.ExecutionPayloadHeader, "block_hash")
+    execution_header
+      .build_proof(
+        BLOCK_HASH_GINDEX,
+        inner.toOpenArray(inner.len - log2trunc(BLOCK_HASH_GINDEX), inner.high),
+      )
+      .expect("OK")
 
   header
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/light-client/fork.md#upgrading-light-client-data
 func upgrade_lc_bootstrap_to_gloas*(
-    pre: electra.LightClientBootstrap,
-    cfg: RuntimeConfig): LightClientBootstrap =
+    pre: electra.LightClientBootstrap, cfg: RuntimeConfig
+): LightClientBootstrap =
   LightClientBootstrap(
     header: upgrade_lc_header_to_gloas(pre.header, cfg),
     current_sync_committee: pre.current_sync_committee,
     # [Modified in Gloas:EIP7688]
     current_sync_committee_branch: normalize_merkle_branch(
-      pre.current_sync_committee_branch, CURRENT_SYNC_COMMITTEE_GINDEX_GLOAS))
+      pre.current_sync_committee_branch, CURRENT_SYNC_COMMITTEE_GINDEX_GLOAS
+    ),
+  )
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/light-client/fork.md#upgrading-light-client-data
 func upgrade_lc_update_to_gloas*(
-    pre: electra.LightClientUpdate,
-    cfg: RuntimeConfig): LightClientUpdate =
+    pre: electra.LightClientUpdate, cfg: RuntimeConfig
+): LightClientUpdate =
   LightClientUpdate(
     attested_header: upgrade_lc_header_to_gloas(pre.attested_header, cfg),
     next_sync_committee: pre.next_sync_committee,
     # [Modified in Gloas:EIP7688]
     next_sync_committee_branch: normalize_merkle_branch(
-      pre.next_sync_committee_branch, NEXT_SYNC_COMMITTEE_GINDEX_GLOAS),
+      pre.next_sync_committee_branch, NEXT_SYNC_COMMITTEE_GINDEX_GLOAS
+    ),
     finalized_header: upgrade_lc_header_to_gloas(pre.finalized_header, cfg),
     # [Modified in Gloas:EIP7688]
-    finality_branch: normalize_merkle_branch(
-      pre.finality_branch, FINALIZED_ROOT_GINDEX_GLOAS),
+    finality_branch:
+      normalize_merkle_branch(pre.finality_branch, FINALIZED_ROOT_GINDEX_GLOAS),
     sync_aggregate: pre.sync_aggregate,
-    signature_slot: pre.signature_slot)
+    signature_slot: pre.signature_slot,
+  )
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/light-client/fork.md#upgrading-light-client-data
 func upgrade_lc_finality_update_to_gloas*(
-    pre: electra.LightClientFinalityUpdate,
-    cfg: RuntimeConfig): LightClientFinalityUpdate =
+    pre: electra.LightClientFinalityUpdate, cfg: RuntimeConfig
+): LightClientFinalityUpdate =
   LightClientFinalityUpdate(
     attested_header: upgrade_lc_header_to_gloas(pre.attested_header, cfg),
     finalized_header: upgrade_lc_header_to_gloas(pre.finalized_header, cfg),
     # [Modified in Gloas:EIP7688]
-    finality_branch: normalize_merkle_branch(
-      pre.finality_branch, FINALIZED_ROOT_GINDEX_GLOAS),
+    finality_branch:
+      normalize_merkle_branch(pre.finality_branch, FINALIZED_ROOT_GINDEX_GLOAS),
     sync_aggregate: pre.sync_aggregate,
-    signature_slot: pre.signature_slot)
+    signature_slot: pre.signature_slot,
+  )
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/light-client/fork.md#upgrading-light-client-data
 func upgrade_lc_optimistic_update_to_gloas*(
-    pre: electra.LightClientOptimisticUpdate,
-    cfg: RuntimeConfig): LightClientOptimisticUpdate =
+    pre: electra.LightClientOptimisticUpdate, cfg: RuntimeConfig
+): LightClientOptimisticUpdate =
   LightClientOptimisticUpdate(
     attested_header: upgrade_lc_header_to_gloas(pre.attested_header, cfg),
     sync_aggregate: pre.sync_aggregate,
-    signature_slot: pre.signature_slot)
+    signature_slot: pre.signature_slot,
+  )
 
 func shortLog*(v: LightClientHeader): auto =
-  (
-    beacon: shortLog(v.beacon),
-    execution_block_hash: v.execution_block_hash
-  )
+  (beacon: shortLog(v.beacon), execution_block_hash: v.execution_block_hash)
 
 func shortLog*(v: LightClientBootstrap): auto =
-  (
-    header: shortLog(v.header)
-  )
+  (header: shortLog(v.header))
 
 func shortLog*(v: LightClientUpdate): auto =
   (
     attested: shortLog(v.attested_header),
-    has_next_sync_committee:
-      not v.next_sync_committee.isZero,
+    has_next_sync_committee: not v.next_sync_committee.isZero,
     finalized: shortLog(v.finalized_header),
     num_active_participants: v.sync_aggregate.num_active_participants,
-    signature_slot: v.signature_slot
+    signature_slot: v.signature_slot,
   )
 
 func shortLog*(v: LightClientFinalityUpdate): auto =
@@ -1271,14 +1243,14 @@ func shortLog*(v: LightClientFinalityUpdate): auto =
     attested: shortLog(v.attested_header),
     finalized: shortLog(v.finalized_header),
     num_active_participants: v.sync_aggregate.num_active_participants,
-    signature_slot: v.signature_slot
+    signature_slot: v.signature_slot,
   )
 
 func shortLog*(v: LightClientOptimisticUpdate): auto =
   (
     attested: shortLog(v.attested_header),
     num_active_participants: v.sync_aggregate.num_active_participants,
-    signature_slot: v.signature_slot
+    signature_slot: v.signature_slot,
   )
 
 func shortLog*(v: LightClientEpochData): auto =
@@ -1286,19 +1258,24 @@ func shortLog*(v: LightClientEpochData): auto =
     epoch: v.epoch,
     parent: shortLog(v.parent_block_header),
     finalized_root: shortLog(v.finalized_root),
-    has_current_sync_committee: v.bootstrap_data.current_sync_committee.len > 0
+    has_current_sync_committee: v.bootstrap_data.current_sync_committee.len > 0,
   )
 
-chronicles.formatIt LightClientBootstrap: shortLog(it)
-chronicles.formatIt LightClientUpdate: shortLog(it)
-chronicles.formatIt LightClientFinalityUpdate: shortLog(it)
-chronicles.formatIt LightClientOptimisticUpdate: shortLog(it)
-chronicles.formatIt LightClientEpochData: shortLog(it)
+chronicles.formatIt LightClientBootstrap:
+  shortLog(it)
+chronicles.formatIt LightClientUpdate:
+  shortLog(it)
+chronicles.formatIt LightClientFinalityUpdate:
+  shortLog(it)
+chronicles.formatIt LightClientOptimisticUpdate:
+  shortLog(it)
+chronicles.formatIt LightClientEpochData:
+  shortLog(it)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/light-client/fork.md#upgrading-the-store
 func upgrade_lc_store_to_gloas*(
-    pre: electra.LightClientStore,
-    cfg: RuntimeConfig): LightClientStore =
+    pre: electra.LightClientStore, cfg: RuntimeConfig
+): LightClientStore =
   let best_valid_update =
     if pre.best_valid_update.isNone:
       Opt.none(LightClientUpdate)
@@ -1311,4 +1288,5 @@ func upgrade_lc_store_to_gloas*(
     best_valid_update: best_valid_update,
     optimistic_header: upgrade_lc_header_to_gloas(pre.optimistic_header, cfg),
     previous_max_active_participants: pre.previous_max_active_participants,
-    current_max_active_participants: pre.current_max_active_participants)
+    current_max_active_participants: pre.current_max_active_participants,
+  )

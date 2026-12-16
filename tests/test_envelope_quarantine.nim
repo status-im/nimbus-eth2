@@ -19,7 +19,8 @@ suite "Envelope Quarantine":
     var quarantine = EnvelopeQuarantine.init()
     # Block root for testing
     let root1 = Eth2Digest.fromHex(
-      "0x6aaaaaaaaa5aaaaaaaaa4aaaaaaaaa3aaaaaaaaa2aaaaaaaaa1aaaaaaaaa0001")
+      "0x6aaaaaaaaa5aaaaaaaaa4aaaaaaaaa3aaaaaaaaa2aaaaaaaaa1aaaaaaaaa0001"
+    )
 
   test "Add missing":
     check root1 notin quarantine.missing
@@ -29,9 +30,9 @@ suite "Envelope Quarantine":
 
   test "Add orphan":
     let envelope = gloas.SignedExecutionPayloadEnvelope(
-      message: gloas.ExecutionPayloadEnvelope(
-        beacon_block_root: root1,
-        builder_index: 1'u64))
+      message:
+        gloas.ExecutionPayloadEnvelope(beacon_block_root: root1, builder_index: 1'u64)
+    )
     check not quarantine.hasOrphan(envelope)
     quarantine.addOrphan(Slot 0, envelope)
     check:
@@ -55,20 +56,20 @@ suite "Envelope Quarantine":
         message: gloas.ExecutionPayloadEnvelope(
           beacon_block_root: root1,
           builder_index: 1'u64,
-          payload: gloas.ExecutionPayload(slot_number: Slot(1)))
+          payload: gloas.ExecutionPayload(slot_number: Slot(1)),
+        )
       )
       blckBid = gloas.SignedExecutionPayloadBid(
-        message: gloas.ExecutionPayloadBid(
-          builder_index: 1'u64))
+        message: gloas.ExecutionPayloadBid(builder_index: 1'u64)
+      )
       blck = gloas.BeaconBlock(
-        body: gloas.BeaconBlockBody(
-          signed_execution_payload_bid: blckBid))
+        body: gloas.BeaconBlockBody(signed_execution_payload_bid: blckBid)
+      )
       signedBlck = gloas.SignedBeaconBlock(root: root1, message: blck)
 
     quarantine.addUntrustedOrphan(Slot 0, envelope)
     check:
-      quarantine.popOrphan(signedBlck) ==
-        Opt.none(gloas.SignedExecutionPayloadEnvelope)
+      quarantine.popOrphan(signedBlck) == Opt.none(gloas.SignedExecutionPayloadEnvelope)
       quarantine.popUntrustedOrphans(signedBlck) == @[envelope]
       not quarantine.hasOrphan(envelope)
 
@@ -83,18 +84,20 @@ suite "Envelope Quarantine":
     quarantine.addUntrustedOrphan(Slot 0, envelope)
     quarantine.addUntrustedOrphan(Slot 0, envelope)
     check:
-      quarantine.popOrphan(signedBlck) ==
-        Opt.none(gloas.SignedExecutionPayloadEnvelope)
+      quarantine.popOrphan(signedBlck) == Opt.none(gloas.SignedExecutionPayloadEnvelope)
       quarantine.popUntrustedOrphans(signedBlck) == @[envelope]
       not quarantine.hasOrphan(envelope)
 
     quarantine.addUntrustedOrphan(Slot 0, envelope)
     quarantine.addOrphan(Slot 0, envelope)
-    quarantine.addUntrustedOrphan(Slot 0, gloas.SignedExecutionPayloadEnvelope(
-      message: envelope.message,
-      signature: ValidatorSig.fromHex(
-        "0x" & "00".repeat(95) & "0a").expect("envelope signature")
-    ))
+    quarantine.addUntrustedOrphan(
+      Slot 0,
+      gloas.SignedExecutionPayloadEnvelope(
+        message: envelope.message,
+        signature: ValidatorSig.fromHex("0x" & "00".repeat(95) & "0a")
+          .expect("envelope signature"),
+      ),
+    )
     check:
       quarantine.popUntrustedOrphans(signedBlck) ==
         default(seq[gloas.SignedExecutionPayloadEnvelope])
@@ -113,12 +116,13 @@ suite "Envelope Quarantine":
         message: gloas.ExecutionPayloadEnvelope(
           beacon_block_root: root1,
           builder_index: 2'u64,
-          payload: gloas.ExecutionPayload(slot_number: Slot(1)))
+          payload: gloas.ExecutionPayload(slot_number: Slot(1)),
+        )
       )
       envelope2 = gloas.SignedExecutionPayloadEnvelope(
         message: envelope1.message,
-        signature: ValidatorSig.fromHex(
-          "0x" & "00".repeat(95) & "0a").expect("envelope signature")
+        signature: ValidatorSig.fromHex("0x" & "00".repeat(95) & "0a")
+          .expect("envelope signature"),
       )
 
     check:
@@ -143,9 +147,9 @@ suite "Envelope Quarantine":
 
   test "Add unviable":
     let envelope = gloas.SignedExecutionPayloadEnvelope(
-      message: gloas.ExecutionPayloadEnvelope(
-        beacon_block_root: root1,
-        builder_index: 1'u64))
+      message:
+        gloas.ExecutionPayloadEnvelope(beacon_block_root: root1, builder_index: 1'u64)
+    )
 
     quarantine.addOrphan(Slot 0, envelope)
     quarantine.addMissing(root1)
@@ -163,34 +167,37 @@ suite "Envelope Quarantine":
   test "Clean up orphans":
     let
       root2 = Eth2Digest.fromHex(
-        "0x6aaaaaaaaa5aaaaaaaaa4aaaaaaaaa3aaaaaaaaa2aaaaaaaaa1aaaaaaaaa0002")
+        "0x6aaaaaaaaa5aaaaaaaaa4aaaaaaaaa3aaaaaaaaa2aaaaaaaaa1aaaaaaaaa0002"
+      )
       root3 = Eth2Digest.fromHex(
-        "0x6aaaaaaaaa5aaaaaaaaa4aaaaaaaaa3aaaaaaaaa2aaaaaaaaa1aaaaaaaaa0003")
+        "0x6aaaaaaaaa5aaaaaaaaa4aaaaaaaaa3aaaaaaaaa2aaaaaaaaa1aaaaaaaaa0003"
+      )
       root4 = Eth2Digest.fromHex(
-        "0x6aaaaaaaaa5aaaaaaaaa4aaaaaaaaa3aaaaaaaaa2aaaaaaaaa1aaaaaaaaa0004")
+        "0x6aaaaaaaaa5aaaaaaaaa4aaaaaaaaa3aaaaaaaaa2aaaaaaaaa1aaaaaaaaa0004"
+      )
 
       envelope1 = gloas.SignedExecutionPayloadEnvelope(
         message: gloas.ExecutionPayloadEnvelope(
           beacon_block_root: root1,
-          payload: gloas.ExecutionPayload(slot_number: Slot(3))
+          payload: gloas.ExecutionPayload(slot_number: Slot(3)),
         )
       )
       envelope2 = gloas.SignedExecutionPayloadEnvelope(
         message: gloas.ExecutionPayloadEnvelope(
           beacon_block_root: root2,
-          payload: gloas.ExecutionPayload(slot_number: Slot(5))
+          payload: gloas.ExecutionPayload(slot_number: Slot(5)),
         )
       )
       envelope3 = gloas.SignedExecutionPayloadEnvelope(
         message: gloas.ExecutionPayloadEnvelope(
           beacon_block_root: root3,
-          payload: gloas.ExecutionPayload(slot_number: Slot(7))
+          payload: gloas.ExecutionPayload(slot_number: Slot(7)),
         )
       )
       envelope4 = gloas.SignedExecutionPayloadEnvelope(
         message: gloas.ExecutionPayloadEnvelope(
           beacon_block_root: root4,
-          payload: gloas.ExecutionPayload(slot_number: Slot(9))
+          payload: gloas.ExecutionPayload(slot_number: Slot(9)),
         )
       )
 

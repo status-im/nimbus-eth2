@@ -12,12 +12,16 @@ import
   ../spec/eth2_apis/rest_types,
   ../spec/[helpers, forks, network, column_map],
   ../networking/[peer_pool, eth2_network],
-  ../consensus_object_pools/[consensus_manager, block_pools_types,
-      blockchain_dag, block_quarantine, column_quarantine, envelope_quarantine],
+  ../consensus_object_pools/[
+    consensus_manager, block_pools_types, blockchain_dag, block_quarantine,
+    column_quarantine, envelope_quarantine,
+  ],
   ../gossip_processing/block_processor,
   ../[beacon_clock],
-  ./[sync_types, sync_dag, sync_queue, sync_protocol, response_utils,
-     block_buffer, validator_custody]
+  ./[
+    sync_types, sync_dag, sync_queue, sync_protocol, response_utils, block_buffer,
+    validator_custody,
+  ]
 
 from ../consensus_object_pools/spec_cache import get_attesting_indices
 
@@ -42,12 +46,11 @@ const
 
 type
   PreFuluForkySignedBlock* =
-    phase0.SignedBeaconBlock | altair.SignedBeaconBlock |
-    bellatrix.SignedBeaconBlock | capella.SignedBeaconBlock |
-    deneb.SignedBeaconBlock | electra.SignedBeaconBlock
+    phase0.SignedBeaconBlock | altair.SignedBeaconBlock | bellatrix.SignedBeaconBlock |
+    capella.SignedBeaconBlock | deneb.SignedBeaconBlock | electra.SignedBeaconBlock
 
   BlocksSource {.pure.} = enum
-    OrphansQuarantine,
+    OrphansQuarantine
     SidecarlessQuarantine
 
   ColumnsDistribution = object
@@ -77,24 +80,16 @@ type
     blocks: seq[ForkedSignedBeaconBlock]
     roots: seq[Eth2Digest]
 
-template columnsCount(
-    r: ForkedBlocksAndColumnRequest
-): int =
+template columnsCount(r: ForkedBlocksAndColumnRequest): int =
   r.fork1.columnsCount + r.fork2.columnsCount
 
-template idents(
-    r: ForkedBlocksAndColumnRequest
-): seq[DataColumnsByRootIdentifier] =
+template idents(r: ForkedBlocksAndColumnRequest): seq[DataColumnsByRootIdentifier] =
   r.fork1.idents & r.fork2.idents
 
-template columnBlocks(
-  r: ForkedBlocksAndColumnRequest
-): seq[ForkedSignedBeaconBlock] =
+template columnBlocks(r: ForkedBlocksAndColumnRequest): seq[ForkedSignedBeaconBlock] =
   r.fork1.columnBlocks & r.fork2.columnBlocks
 
-template columnBlocksCount(
-  r: ForkedBlocksAndColumnRequest
-): int =
+template columnBlocksCount(r: ForkedBlocksAndColumnRequest): int =
   len(r.fork1.columnBlocks) + len(r.fork2.columnBlocks)
 
 template slot(sidecar: ref fulu.DataColumnSidecar): Slot =
@@ -110,8 +105,7 @@ func shortLog(optblkid: Opt[BlockId]): string =
     shortLog(optblkid.get())
 
 template rsrcUnavailable(err: Eth2NetworkingError): bool =
-  (error.kind == ReceivedErrorResponse) and
-    (err.responseCode == ResourceUnavailable)
+  (error.kind == ReceivedErrorResponse) and (err.responseCode == ResourceUnavailable)
 
 func shortLog(digests: openArray[Eth2Digest]): string =
   "[" & digests.mapIt(shortLog(it)).join(",") & "]"
@@ -159,14 +153,13 @@ func slimLog(columns: openArray[ref gloas.DataColumnSidecar]): string =
   res
 
 func slimLog(blck: ForkedSignedBeaconBlock): string =
-  "(" & $blck.kind & ",slot:" & $blck.slot() &
-    ",root:" & shortLog(blck.root()) &
+  "(" & $blck.kind & ",slot:" & $blck.slot() & ",root:" & shortLog(blck.root()) &
     ",parent_root:" & shortLog(blck.parent_root()) & ")"
 
 func slimLog(envelope: ref gloas.SignedExecutionPayloadEnvelope): string =
   $envelope.message.payload.slot_number & "@" &
-  shortLog(envelope.message.beacon_block_root) & ">" &
-  shortLog(envelope.message.parent_beacon_block_root)
+    shortLog(envelope.message.beacon_block_root) & ">" &
+    shortLog(envelope.message.parent_beacon_block_root)
 
 func slimLog(blocks: openArray[ref ForkedSignedBeaconBlock]): string =
   "[" & blocks.mapIt(slimLog(it[])).join(",") & "]"
@@ -246,12 +239,11 @@ proc getColumnsDistribution(overseer: SyncOverseerRef2): ColumnsDistribution =
     outboundPeers: outbound,
     supernodePeers: supernodes,
     usefulPeers: useful,
-    uselessPeers: useless
+    uselessPeers: useless,
   )
 
 func getMissingColumnsLog(
-    overseer: SyncOverseerRef2,
-    items: openArray[SyncResponseItem]
+    overseer: SyncOverseerRef2, items: openArray[SyncResponseItem]
 ): (string, string) =
   var
     res: seq[string]
@@ -269,17 +261,16 @@ func getMissingColumnsLog(
         discard
       when consensusFork == ConsensusFork.Fulu:
         if len(forkyBlck.message.body.blob_kzg_commitments) > 0:
-          let map =
-            overseer.fuluColumnQuarantine[].getMissingColumnsMap(forkyBlck.root)
+          let map = overseer.fuluColumnQuarantine[].getMissingColumnsMap(forkyBlck.root)
           res.add(shortLog(forkyBlck.root) & ":" & $map)
           missingCount += float(len(map))
           totalCount += blocksColumnsCount
       elif consensusFork == ConsensusFork.Gloas:
-        if len(forkyBlck.message.body.signed_execution_payload_bid.
-               message.blob_kzg_commitments) > 0:
+        if len(
+          forkyBlck.message.body.signed_execution_payload_bid.message.blob_kzg_commitments
+        ) > 0:
           let map =
-            overseer.gloasColumnQuarantine[].getMissingColumnsMap(
-              forkyBlck.root)
+            overseer.gloasColumnQuarantine[].getMissingColumnsMap(forkyBlck.root)
           res.add(shortLog(forkyBlck.root) & ":" & $map)
           missingCount += float(len(map))
           totalCount += blocksColumnsCount
@@ -288,45 +279,31 @@ func getMissingColumnsLog(
 
   let missing =
     if totalCount > 0.0:
-      ((missingCount * 100.0) / totalCount).formatBiggestFloat(ffDecimal, 2) &
-        "%"
+      ((missingCount * 100.0) / totalCount).formatBiggestFloat(ffDecimal, 2) & "%"
     else:
       "0.00%"
 
   (missing, "[" & res.join(",") & "]")
 
-func getLastSeenHeadLog(
-    overseer: SyncOverseerRef2
-): string =
+func getLastSeenHeadLog(overseer: SyncOverseerRef2): string =
   if overseer.lastSeenHead.isNone():
     "[n/a]"
   else:
     shortLog(overseer.lastSeenHead.get())
 
-func getLastSeenFinalizedHeadLog(
-  overseer: SyncOverseerRef2
-): string =
+func getLastSeenFinalizedHeadLog(overseer: SyncOverseerRef2): string =
   if overseer.lastSeenCheckpoint.isNone():
     "[n/a]"
   else:
     shortLog(overseer.lastSeenCheckpoint.get())
 
-func consensusForkAtEpoch(
-    overseer: SyncOverseerRef2,
-    epoch: Epoch
-): ConsensusFork =
+func consensusForkAtEpoch(overseer: SyncOverseerRef2, epoch: Epoch): ConsensusFork =
   overseer.consensusManager.dag.cfg.consensusForkAtEpoch(epoch)
 
-template contains*(
-    buffer: BlocksRangeBuffer,
-    request: SyncRequest[Peer]
-): bool =
+template contains*(buffer: BlocksRangeBuffer, request: SyncRequest[Peer]): bool =
   buffer.contains(request.data.slot, request.data.count)
 
-func getSidecarsHorizon(
-    overseer: SyncOverseerRef2,
-    fork: ConsensusFork
-): uint64 =
+func getSidecarsHorizon(overseer: SyncOverseerRef2, fork: ConsensusFork): uint64 =
   let dag = overseer.consensusManager.dag
   withConsensusFork(fork):
     when consensusFork < ConsensusFork.Fulu:
@@ -348,10 +325,7 @@ proc getColumnsHorizon(overseer: SyncOverseerRef2): Epoch =
         currentEpoch - horizon
     tempFork = overseer.consensusForkAtEpoch(tempEpoch)
 
-  if tempFork < ConsensusFork.Fulu:
-    dag.cfg.FULU_FORK_EPOCH
-  else:
-    tempEpoch
+  if tempFork < ConsensusFork.Fulu: dag.cfg.FULU_FORK_EPOCH else: tempEpoch
 
 proc shouldGetColumns(overseer: SyncOverseerRef2, slot: Slot): bool =
   if overseer.config.historyMode == HistoryMode.ColumnArchive:
@@ -361,19 +335,12 @@ proc shouldGetColumns(overseer: SyncOverseerRef2, slot: Slot): bool =
     return false
   slot.epoch() >= overseer.getColumnsHorizon()
 
-proc checkDataAvailable(
-    peer: Peer,
-    slot: Slot
-): bool =
+proc checkDataAvailable(peer: Peer, slot: Slot): bool =
   let eaSlot = peer.getEarliestAvailableSlot().valueOr:
     return true
   slot >= eaSlot
 
-proc checkDataAvailable(
-    peer: Peer,
-    direction: SyncQueueKind,
-    srange: SyncRange
-): bool =
+proc checkDataAvailable(peer: Peer, direction: SyncQueueKind, srange: SyncRange): bool =
   let eaSlot = peer.getEarliestAvailableSlot().valueOr:
     return true
   case direction
@@ -383,27 +350,26 @@ proc checkDataAvailable(
     srange.last_slot() >= eaSlot
 
 proc startPeer(
-  overseer: SyncOverseerRef2, peer: Peer): Future[void] {.async: (raises: []).}
+  overseer: SyncOverseerRef2, peer: Peer
+): Future[void] {.async: (raises: []).}
 
 func getFrontfillSlot(overseer: SyncOverseerRef2): Slot =
   let dag = overseer.consensusManager.dag
 
   if overseer.eraBid.isSome():
-    max(max(dag.frontfill.get(BlockId()).slot, dag.horizon),
-      overseer.eraBorderSlot().get())
+    max(
+      max(dag.frontfill.get(BlockId()).slot, dag.horizon),
+      overseer.eraBorderSlot().get(),
+    )
   else:
     max(dag.frontfill.get(BlockId()).slot, dag.horizon)
 
 func getLastAddedBackfillSlot(overseer: SyncOverseerRef2): Slot =
   let dag = overseer.consensusManager.dag
-  if dag.backfill.parent_root != dag.tail.root:
-    dag.backfill.slot
-  else:
-    dag.tail.slot
+  if dag.backfill.parent_root != dag.tail.root: dag.backfill.slot else: dag.tail.slot
 
 func getMissingIndicesLog(
-    overseer: SyncOverseerRef2,
-    blck: fulu.SignedBeaconBlock
+    overseer: SyncOverseerRef2, blck: fulu.SignedBeaconBlock
 ): string =
   let map =
     if len(blck.message.body.blob_kzg_commitments) == 0:
@@ -413,20 +379,18 @@ func getMissingIndicesLog(
   shortLog(map)
 
 func getMissingIndicesLog(
-    overseer: SyncOverseerRef2,
-    blck: gloas.SignedBeaconBlock
+    overseer: SyncOverseerRef2, blck: gloas.SignedBeaconBlock
 ): string =
   let map =
-    if len(blck.message.body.signed_execution_payload_bid.
-           message.blob_kzg_commitments) == 0:
+    if len(blck.message.body.signed_execution_payload_bid.message.blob_kzg_commitments) ==
+        0:
       default(ColumnMap)
     else:
       overseer.gloasColumnQuarantine[].getMissingColumnsMap(blck.root)
   shortLog(map)
 
 func getMissingIndicesLog(
-    overseer: SyncOverseerRef2,
-    blck: ForkedSignedBeaconBlock
+    overseer: SyncOverseerRef2, blck: ForkedSignedBeaconBlock
 ): string =
   withBlck(blck):
     when consensusFork < ConsensusFork.Deneb:
@@ -441,8 +405,7 @@ func getMissingIndicesLog(
       raiseAssert "Unsupported fork"
 
 func getMissingIndicesLog(
-    overseer: SyncOverseerRef2,
-    blck: ref ForkedSignedBeaconBlock
+    overseer: SyncOverseerRef2, blck: ref ForkedSignedBeaconBlock
 ): string =
   overseer.getMissingIndicesLog(blck[])
 
@@ -486,39 +449,22 @@ proc getBackfillSidecarFinalSlot(overseer: SyncOverseerRef2): Slot =
 template isBackward(direction: SyncQueueKind): bool =
   direction == SyncQueueKind.Backward
 
-template tbsqueue(
-    overseer: SyncOverseerRef2,
-    direction: SyncQueueKind
-): untyped =
+template tbsqueue(overseer: SyncOverseerRef2, direction: SyncQueueKind): untyped =
   case direction
-  of SyncQueueKind.Forward:
-    overseer.fqueue
-  of SyncQueueKind.Backward:
-    overseer.bqueue
+  of SyncQueueKind.Forward: overseer.fqueue
+  of SyncQueueKind.Backward: overseer.bqueue
 
-template tssqueue(
-    overseer: SyncOverseerRef2,
-    direction: SyncQueueKind
-): untyped =
+template tssqueue(overseer: SyncOverseerRef2, direction: SyncQueueKind): untyped =
   case direction
-  of SyncQueueKind.Forward:
-    overseer.fsqueue
-  of SyncQueueKind.Backward:
-    overseer.bsqueue
+  of SyncQueueKind.Forward: overseer.fsqueue
+  of SyncQueueKind.Backward: overseer.bsqueue
 
-template tsbuffer(
-    overseer: SyncOverseerRef2,
-    direction: SyncQueueKind
-): untyped =
+template tsbuffer(overseer: SyncOverseerRef2, direction: SyncQueueKind): untyped =
   case direction
-  of SyncQueueKind.Forward:
-    overseer.fblockBuffer
-  of SyncQueueKind.Backward:
-    overseer.bblockBuffer
+  of SyncQueueKind.Forward: overseer.fblockBuffer
+  of SyncQueueKind.Backward: overseer.bblockBuffer
 
-proc createQueues(
-    overseer: SyncOverseerRef2
-) =
+proc createQueues(overseer: SyncOverseerRef2) =
   let
     dag = overseer.consensusManager.dag
     checkpoint = overseer.lastSeenCheckpoint.get()
@@ -556,19 +502,18 @@ proc createQueues(
     overseer.validatorCustody.getMap()
 
   template declareBlockVerifier(
-      procName: untyped,
-      direction: static SyncQueueKind
+      procName: untyped, direction: static SyncQueueKind
   ): untyped =
     proc `procName`(
-        item: SyncResponseItem,
-        maybeFinalized: bool
-    ): Future[Result[void, SyncVerifierError]] {.
-      async: (raises: [CancelledError]).} =
+        item: SyncResponseItem, maybeFinalized: bool
+    ): Future[Result[void, SyncVerifierError]] {.async: (raises: [CancelledError]).} =
       withBlck(item.signedBlock[]):
         when consensusFork < ConsensusFork.Fulu:
-          (await overseer.blockProcessor.addBlock(
-            MsgSource.sync, forkyBlck, noSidecars,
-            maybeFinalized = maybeFinalized)).mapErr(toSyncVerifierError)
+          (
+            await overseer.blockProcessor.addBlock(
+              MsgSource.sync, forkyBlck, noSidecars, maybeFinalized = maybeFinalized
+            )
+          ).mapErr(toSyncVerifierError)
         elif consensusFork == ConsensusFork.Fulu:
           if overseer.shouldGetColumns(forkyBlck.message.slot):
             # TODO (cheatfate): templates does not support `var` arguments.
@@ -585,19 +530,26 @@ proc createQueues(
                 verifier = "block"
             res.mapErr(toSyncVerifierError)
           else:
-            let commitmentsLen =
-              len(forkyBlck.message.body.blob_kzg_commitments)
+            let commitmentsLen = len(forkyBlck.message.body.blob_kzg_commitments)
 
             if commitmentsLen > 0:
-              (await overseer.blockProcessor.addBlock(
-                MsgSource.sync, forkyBlck,
-                Opt.none(fulu.DataColumnSidecarsForImport),
-                maybeFinalized = maybeFinalized)).mapErr(toSyncVerifierError)
+              (
+                await overseer.blockProcessor.addBlock(
+                  MsgSource.sync,
+                  forkyBlck,
+                  Opt.none(fulu.DataColumnSidecarsForImport),
+                  maybeFinalized = maybeFinalized,
+                )
+              ).mapErr(toSyncVerifierError)
             else:
-              (await overseer.blockProcessor.addBlock(
-                MsgSource.sync, forkyBlck,
-                Opt.some(default(fulu.DataColumnSidecarsForImport)),
-                maybeFinalized = maybeFinalized)).mapErr(toSyncVerifierError)
+              (
+                await overseer.blockProcessor.addBlock(
+                  MsgSource.sync,
+                  forkyBlck,
+                  Opt.some(default(fulu.DataColumnSidecarsForImport)),
+                  maybeFinalized = maybeFinalized,
+                )
+              ).mapErr(toSyncVerifierError)
         elif consensusFork == ConsensusFork.Gloas:
           if overseer.shouldGetColumns(forkyBlck.message.slot):
             # TODO (cheatfate): templates does not support `var` arguments.
@@ -621,18 +573,28 @@ proc createQueues(
             res.mapErr(toSyncVerifierError)
           else:
             let
-              commitmentsLen =
-                len(forkyBlck.message.body.signed_execution_payload_bid.
-                  message.blob_kzg_commitments)
+              commitmentsLen = len(
+                forkyBlck.message.body.signed_execution_payload_bid.message.blob_kzg_commitments
+              )
               bres =
                 if commitmentsLen > 0:
-                  (await overseer.blockProcessor.addBlock(MsgSource.sync,
-                    forkyBlck, Opt.none(gloas.DataColumnSidecars),
-                    maybeFinalized = maybeFinalized))
+                  (
+                    await overseer.blockProcessor.addBlock(
+                      MsgSource.sync,
+                      forkyBlck,
+                      Opt.none(gloas.DataColumnSidecars),
+                      maybeFinalized = maybeFinalized,
+                    )
+                  )
                 else:
-                  (await overseer.blockProcessor.addBlock(MsgSource.sync,
-                    forkyBlck, Opt.some(default(gloas.DataColumnSidecars)),
-                    maybeFinalized = maybeFinalized))
+                  (
+                    await overseer.blockProcessor.addBlock(
+                      MsgSource.sync,
+                      forkyBlck,
+                      Opt.some(default(gloas.DataColumnSidecars)),
+                      maybeFinalized = maybeFinalized,
+                    )
+                  )
 
             if bres.isErr() or isNil(item.signedEnvelope):
               return bres.mapErr(toSyncVerifierError)
@@ -640,17 +602,23 @@ proc createQueues(
             # In this case `addPayload` must not return
             # `MissingSidecars`, `InvalidSidecars` or `MissingEnvelope`.
             if commitmentsLen > 0:
-              (await overseer.blockProcessor.addPayload(
-                forkyBlck, item.signedEnvelope[],
-                Opt.none(gloas.DataColumnSidecars),
-                maybeFinalized = maybeFinalized)).
-                mapErr(toSyncVerifierError)
+              (
+                await overseer.blockProcessor.addPayload(
+                  forkyBlck,
+                  item.signedEnvelope[],
+                  Opt.none(gloas.DataColumnSidecars),
+                  maybeFinalized = maybeFinalized,
+                )
+              ).mapErr(toSyncVerifierError)
             else:
-              (await overseer.blockProcessor.addPayload(
-                forkyBlck, item.signedEnvelope[],
-                Opt.some(default(gloas.DataColumnSidecars)),
-                maybeFinalized = maybeFinalized)).
-                mapErr(toSyncVerifierError)
+              (
+                await overseer.blockProcessor.addPayload(
+                  forkyBlck,
+                  item.signedEnvelope[],
+                  Opt.some(default(gloas.DataColumnSidecars)),
+                  maybeFinalized = maybeFinalized,
+                )
+              ).mapErr(toSyncVerifierError)
         else:
           raiseAssert "Unsupported fork"
 
@@ -658,16 +626,16 @@ proc createQueues(
   declareBlockVerifier(backwardBlockVerifier, SyncQueueKind.Backward)
 
   proc sidecarsVerifier(
-      item: SyncResponseItem,
-      maybeFinalized: bool
-  ): Future[Result[void, SyncVerifierError]] {.
-      async: (raises: [CancelledError]).} =
+      item: SyncResponseItem, maybeFinalized: bool
+  ): Future[Result[void, SyncVerifierError]] {.async: (raises: [CancelledError]).} =
     let dag = overseer.consensusManager.dag
     withBlck(item.signedBlock[]):
       when consensusFork < ConsensusFork.Fulu:
-        (await overseer.blockProcessor.addBlock(MsgSource.sync, forkyBlck,
-          noSidecars, maybeFinalized = maybeFinalized)).
-          mapErr(toSyncVerifierError)
+        (
+          await overseer.blockProcessor.addBlock(
+            MsgSource.sync, forkyBlck, noSidecars, maybeFinalized = maybeFinalized
+          )
+        ).mapErr(toSyncVerifierError)
       elif consensusFork == ConsensusFork.Fulu:
         let
           commitmentsLen = len(forkyBlck.message.body.blob_kzg_commitments)
@@ -675,16 +643,13 @@ proc createQueues(
             if commitmentsLen > 0:
               if overseer.shouldGetColumns(forkyBlck.message.slot):
                 let res =
-                  overseer.fuluColumnQuarantine[].popSidecarsForImport(
-                    forkyBlck.root)
+                  overseer.fuluColumnQuarantine[].popSidecarsForImport(forkyBlck.root)
                 if res.isNone():
-                  debug "Block verification failed because sidecars " &
-                    "are missing",
+                  debug "Block verification failed because sidecars " & "are missing",
                     fork = consensusFork,
                     bid = shortLog(forkyBlck.toBlockId()),
                     blck = shortLog(forkyBlck),
-                    missing_sidecars =
-                      overseer.getMissingIndicesLog(item.signedBlock),
+                    missing_sidecars = overseer.getMissingIndicesLog(item.signedBlock),
                     verifier = "sidecar"
                   return err(SyncVerifierError.MissingSidecars)
                 res
@@ -693,34 +658,37 @@ proc createQueues(
             else:
               Opt.some(default(fulu.DataColumnSidecarsForImport))
 
-        if cres.isSome() and overseer.eraBid.isSome() and
-           dag.needsBackfill() and
-           (forkyBlck.message.slot <= dag.backfill.slot) and
-           (forkyBlck.message.slot < overseer.eraBid.get().slot):
+        if cres.isSome() and overseer.eraBid.isSome() and dag.needsBackfill() and
+            (forkyBlck.message.slot <= dag.backfill.slot) and
+            (forkyBlck.message.slot < overseer.eraBid.get().slot):
           # In case if sidecars present, we are in backfill mode and block's
           # slot is already present in ERA files, we going to verify sidecars
           # only and store sidecars in database.
           # TODO (cheatfate)
-          (await overseer.blockProcessor.addBlock(
-            MsgSource.sync, forkyBlck, cres,
-            maybeFinalized = maybeFinalized)).mapErr(toSyncVerifierError)
+          (
+            await overseer.blockProcessor.addBlock(
+              MsgSource.sync, forkyBlck, cres, maybeFinalized = maybeFinalized
+            )
+          ).mapErr(toSyncVerifierError)
           #overseer.blockProcessor.addBackfillSidecars(
           #  forkyBlck, cres.get(), Opt.none(SignedExecutionPayloadEnvelope))
         else:
-          (await overseer.blockProcessor.addBlock(
-            MsgSource.sync, forkyBlck, cres,
-            maybeFinalized = maybeFinalized)).mapErr(toSyncVerifierError)
+          (
+            await overseer.blockProcessor.addBlock(
+              MsgSource.sync, forkyBlck, cres, maybeFinalized = maybeFinalized
+            )
+          ).mapErr(toSyncVerifierError)
       elif consensusFork == ConsensusFork.Gloas:
         let
-          commitmentsLen =
-            len(forkyBlck.message.body.signed_execution_payload_bid.
-                message.blob_kzg_commitments)
+          commitmentsLen = len(
+            forkyBlck.message.body.signed_execution_payload_bid.message.blob_kzg_commitments
+          )
           cres =
             if commitmentsLen > 0:
               if overseer.shouldGetColumns(forkyBlck.message.slot):
-                let res =
-                  overseer.gloasColumnQuarantine[].popSidecarsOrCount(
-                    forkyBlck.root, false)
+                let res = overseer.gloasColumnQuarantine[].popSidecarsOrCount(
+                  forkyBlck.root, false
+                )
                 if res.isErr():
                   if isNil(item.signedEnvelope) and (res.error == 0):
                     Opt.none(seq[ref gloas.DataColumnSidecar])
@@ -738,13 +706,11 @@ proc createQueues(
                       return err(SyncVerifierError.MissingEnvelope)
 
                     # Missing sidecars
-                    debug "Block verification failed because sidecars " &
-                      "are missing",
+                    debug "Block verification failed because sidecars " & "are missing",
                       fork = consensusFork,
                       bid = shortLog(forkyBlck.toBlockId()),
                       blck = shortLog(forkyBlck),
-                      missing_sidecars =
-                        overseer.getMissingIndicesLog(item.signedBlock),
+                      missing_sidecars = overseer.getMissingIndicesLog(item.signedBlock),
                       sidecars_available = res.error,
                       verifier = "sidecar"
                     return err(SyncVerifierError.MissingSidecars)
@@ -755,23 +721,24 @@ proc createQueues(
             else:
               Opt.some(default(seq[ref gloas.DataColumnSidecar]))
 
-        if cres.isSome() and overseer.eraBid.isSome() and
-           dag.needsBackfill() and
-           (forkyBlck.message.slot <= dag.backfill.slot) and
-           (forkyBlck.message.slot < overseer.eraBid.get().slot):
+        if cres.isSome() and overseer.eraBid.isSome() and dag.needsBackfill() and
+            (forkyBlck.message.slot <= dag.backfill.slot) and
+            (forkyBlck.message.slot < overseer.eraBid.get().slot):
           # In case if sidecars present, we are in backfill mode and block's
           # slot is already present in ERA files, we going to verify sidecars
           # and envelope only.
           if isNil(item.signedEnvelope) and (commitmentsLen == 0):
             # Block does not have envelope and sidecars.
             return ok()
-          return (await overseer.blockProcessor.addPayload(
-            forkyBlck, item.signedEnvelope[], cres,
-            maybeFinalized = maybeFinalized)).mapErr(toSyncVerifierError)
+          return (
+            await overseer.blockProcessor.addPayload(
+              forkyBlck, item.signedEnvelope[], cres, maybeFinalized = maybeFinalized
+            )
+          ).mapErr(toSyncVerifierError)
 
         let res = await overseer.blockProcessor.addBlock(
-          MsgSource.sync, forkyBlck, noSidecars,
-          maybeFinalized = maybeFinalized)
+          MsgSource.sync, forkyBlck, noSidecars, maybeFinalized = maybeFinalized
+        )
 
         if res.isOk():
           debug "Post-gloas block verification response", reason = "ok"
@@ -785,14 +752,12 @@ proc createQueues(
           # Block does not have envelope and sidecars.
           return res.mapErr(toSyncVerifierError)
 
-        let pres =
-          await overseer.blockProcessor.addPayload(
-            forkyBlck, item.signedEnvelope[], cres,
-            maybeFinalized = maybeFinalized)
+        let pres = await overseer.blockProcessor.addPayload(
+          forkyBlck, item.signedEnvelope[], cres, maybeFinalized = maybeFinalized
+        )
 
         if pres.isOk():
-          debug "Execution payload envelope verification response",
-            reason = "ok"
+          debug "Execution payload envelope verification response", reason = "ok"
         else:
           debug "Execution payload envelope verification response",
             reason = pres.error, bid = shortLog(forkyBlck.toBlockId())
@@ -801,47 +766,68 @@ proc createQueues(
       else:
         raiseAssert "Unsupported fork"
 
-  let
-    backfillSlot = overseer.getLastAddedBackfillSlot()
+  let backfillSlot = overseer.getLastAddedBackfillSlot()
 
-  overseer.fqueue =
-    SyncQueue.init(
-      Peer, BlockCompleteness, SyncQueueKind.Forward,
-      dag.finalizedHead.slot, checkpoint.epoch.start_slot(),
-      uint64(overseer.blocksChunkSize),
-      ConcurrentRequestsCount,
-      RepeatingFailuresCount,
-      getFirstSlotAtFinalizedEpoch,
-      forwardBlockVerifier, forkAtEpoch, getPeersCount, "fblock")
-  overseer.fsqueue =
-    SyncQueue.init(
-      Peer, ColumnCompleteness, SyncQueueKind.Forward,
-      overseer.getForwardSidecarStartSlot(),
-      checkpoint.epoch.start_slot(),
-      uint64(overseer.sidecarsChunkSize),
-      ConcurrentRequestsCount,
-      RepeatingFailuresCount,
-      maxSidecars(1'u64), # 3 * SLOTS_PER_EPOCH distance
-      getFirstSidecarsSlot,
-      sidecarsVerifier, forkAtEpoch,
-      localMap, peerMap, missingMap, getPeersCount, "fsidecar")
+  overseer.fqueue = SyncQueue.init(
+    Peer,
+    BlockCompleteness,
+    SyncQueueKind.Forward,
+    dag.finalizedHead.slot,
+    checkpoint.epoch.start_slot(),
+    uint64(overseer.blocksChunkSize),
+    ConcurrentRequestsCount,
+    RepeatingFailuresCount,
+    getFirstSlotAtFinalizedEpoch,
+    forwardBlockVerifier,
+    forkAtEpoch,
+    getPeersCount,
+    "fblock",
+  )
+  overseer.fsqueue = SyncQueue.init(
+    Peer,
+    ColumnCompleteness,
+    SyncQueueKind.Forward,
+    overseer.getForwardSidecarStartSlot(),
+    checkpoint.epoch.start_slot(),
+    uint64(overseer.sidecarsChunkSize),
+    ConcurrentRequestsCount,
+    RepeatingFailuresCount,
+    maxSidecars(1'u64), # 3 * SLOTS_PER_EPOCH distance
+    getFirstSidecarsSlot,
+    sidecarsVerifier,
+    forkAtEpoch,
+    localMap,
+    peerMap,
+    missingMap,
+    getPeersCount,
+    "fsidecar",
+  )
   overseer.bqueue =
     if dag.needsBackfill():
       SyncQueue.init(
-        Peer, BlockCompleteness, SyncQueueKind.Backward,
-        backfillSlot, overseer.getFrontfillSlot(),
+        Peer,
+        BlockCompleteness,
+        SyncQueueKind.Backward,
+        backfillSlot,
+        overseer.getFrontfillSlot(),
         uint64(overseer.blocksChunkSize),
         ConcurrentRequestsCount,
         RepeatingFailuresCount,
         getLastAddedBackfillSlot,
-        backwardBlockVerifier, forkAtEpoch, getPeersCount, "bblock")
+        backwardBlockVerifier,
+        forkAtEpoch,
+        getPeersCount,
+        "bblock",
+      )
     else:
       nil
 
   overseer.bsqueue =
     if dag.needsBackfill():
       SyncQueue.init(
-        Peer, ColumnCompleteness, SyncQueueKind.Backward,
+        Peer,
+        ColumnCompleteness,
+        SyncQueueKind.Backward,
         backfillSlot,
         overseer.getBackfillSidecarFinalSlot(),
         uint64(overseer.sidecarsChunkSize),
@@ -849,14 +835,18 @@ proc createQueues(
         RepeatingFailuresCount,
         maxSidecars(1'u64), # 3 * SLOTS_PER_EPOCH distance
         getLastAddedBackfillSlot,
-        sidecarsVerifier, forkAtEpoch,
-        localMap, peerMap, missingMap, getPeersCount, "bsidecar")
+        sidecarsVerifier,
+        forkAtEpoch,
+        localMap,
+        peerMap,
+        missingMap,
+        getPeersCount,
+        "bsidecar",
+      )
     else:
       nil
 
-proc updateQueues(
-    overseer: SyncOverseerRef2
-) =
+proc updateQueues(overseer: SyncOverseerRef2) =
   let dag = overseer.consensusManager.dag
 
   block:
@@ -881,7 +871,8 @@ proc updateQueues(
       # Reset forward block buffer too.
       overseer.fblockBuffer.reset()
       debug "Forward blocks queue has been reset",
-        start_slot = dag.finalizedHead.slot, last_slot = lastSlot,
+        start_slot = dag.finalizedHead.slot,
+        last_slot = lastSlot,
         old_forward_blocks_queue = old_forward_blocks_queue,
         new_forward_blocks_queue = shortLog(overseer.fqueue)
 
@@ -896,7 +887,8 @@ proc updateQueues(
       let startSlot = overseer.getForwardSidecarStartSlot()
       overseer.fsqueue.reset(startSlot, lastSlot)
       debug "Forward sidecars queue has been reset",
-        start_slot = startSlot, last_slot = lastSlot,
+        start_slot = startSlot,
+        last_slot = lastSlot,
         old_forward_sidecars_queue = old_forward_sidecars_queue,
         new_forward_sidecars_queue = shortLog(overseer.fsqueue)
 
@@ -904,8 +896,8 @@ proc updateQueues(
     logScope:
       backward_block_buffer = shortLog(overseer.bblockBuffer)
 
-    if not(isNil(overseer.bqueue)):
-      if not(overseer.bqueue.running()):
+    if not (isNil(overseer.bqueue)):
+      if not (overseer.bqueue.running()):
         let
           startSlot = overseer.getLastAddedBackfillSlot()
           lastSlot = overseer.getFrontfillSlot()
@@ -914,27 +906,27 @@ proc updateQueues(
         # Reset backward block buffer too.
         overseer.bblockBuffer.reset()
         debug "Backfill block queue has been reset",
-          start_slot = startSlot, last_slot = lastSlot,
+          start_slot = startSlot,
+          last_slot = lastSlot,
           old_backward_blocks_queue = old_backward_blocks_queue,
           new_backward_blocks_queue = shortLog(overseer.bqueue)
 
-      if not(overseer.bsqueue.running()):
+      if not (overseer.bsqueue.running()):
         let
           startSlot = overseer.getLastAddedBackfillSlot()
           lastSlot = overseer.getBackfillSidecarFinalSlot()
           old_backward_sidecars_queue = shortLog(overseer.bsqueue)
         overseer.bsqueue.reset(startSlot, lastSlot)
         debug "Backfill sidecars queue has been reset",
-          start_slot = startSlot, last_slot = lastSlot,
+          start_slot = startSlot,
+          last_slot = lastSlot,
           old_backward_sidecars_queue = old_backward_sidecars_queue,
           new_backward_sidecars_queue = shortLog(overseer.bsqueue)
 
 proc updatePeerStatus(overseer: SyncOverseerRef2, peer: Peer) =
   let
-    blockId =
-      peer.getHeadBlockId()
-    checkpoint =
-      peer.getFinalizedCheckpoint()
+    blockId = peer.getHeadBlockId()
+    checkpoint = peer.getFinalizedCheckpoint()
     hentry = overseer.sdag.mgetOrPut(blockId)
     fentry =
       if checkpoint.isGenesis():
@@ -953,18 +945,19 @@ proc updatePeerStatus(overseer: SyncOverseerRef2, peer: Peer) =
         else:
           root
     missingFinalizedRoot =
-      if not(isNil(fentry)) and (DagEntryFlag.Pending in fentry.flags) and
-        not(DagEntryFlag.Finalized in fentry.flags):
+      if not (isNil(fentry)) and (DagEntryFlag.Pending in fentry.flags) and
+          not (DagEntryFlag.Finalized in fentry.flags):
         # Missing parent situation
         Opt.some(fentry.blockId.root)
       else:
         Opt.none(Eth2Digest)
-    pendingRoots =
-      block:
-        var res: seq[Eth2Digest]
-        if missingHeadRoot.isSome(): res.add(missingHeadRoot.get())
-        if missingFinalizedRoot.isSome(): res.add(missingFinalizedRoot.get())
-        res
+    pendingRoots = block:
+      var res: seq[Eth2Digest]
+      if missingHeadRoot.isSome():
+        res.add(missingHeadRoot.get())
+      if missingFinalizedRoot.isSome():
+        res.add(missingFinalizedRoot.get())
+      res
 
   if overseer.lastSeenCheckpoint.isNone():
     overseer.lastSeenCheckpoint = Opt.some(checkpoint)
@@ -972,7 +965,6 @@ proc updatePeerStatus(overseer: SyncOverseerRef2, peer: Peer) =
   else:
     if checkpoint.epoch > overseer.lastSeenCheckpoint.get().epoch:
       overseer.lastSeenCheckpoint = Opt.some(checkpoint)
-
 
   if overseer.lastSeenHead.isNone():
     overseer.lastSeenHead = Opt.some(blockId)
@@ -986,7 +978,7 @@ proc updatePeerStatus(overseer: SyncOverseerRef2, peer: Peer) =
 
   entry.pendingRoots.add(pendingRoots)
 
-  if not(isNil(fentry)) and (DagEntryFlag.Pending notin fentry.flags):
+  if not (isNil(fentry)) and (DagEntryFlag.Pending notin fentry.flags):
     # Finalized root is already present in SyncDag.
     fentry.flags.incl(DagEntryFlag.Finalized)
 
@@ -999,21 +991,19 @@ proc updatePeer(
     block_parent_root: Eth2Digest,
     sidecarsMissed: bool,
     envelopeMissed: bool,
-    src: DagBlockSourceType
+    src: DagBlockSourceType,
 ) =
   let peerEntry = overseer.sdag.getPeerEntry(peerId).valueOr:
     if peerMustPresent:
       return
     nil
 
-  let
-    missingParentRoot =
-      overseer.sdag.updateRoot(block_root, block_slot, block_parent_root,
-        sidecarsMissed, envelopeMissed, src)
+  let missingParentRoot = overseer.sdag.updateRoot(
+    block_root, block_slot, block_parent_root, sidecarsMissed, envelopeMissed, src
+  )
 
-  if missingParentRoot.isSome() and
-     (missingParentRoot.get() != GenesisCheckpoint.root):
-    if not(isNil(peerEntry)):
+  if missingParentRoot.isSome() and (missingParentRoot.get() != GenesisCheckpoint.root):
+    if not (isNil(peerEntry)):
       peerEntry.pendingRoots.add(missingParentRoot.get())
     else:
       if missingParentRoot.get() == block_parent_root:
@@ -1031,14 +1021,14 @@ proc updatePeer(
     blck: ref ForkedSignedBeaconBlock,
     missingSidecars: bool,
     missingEnvelope: bool,
-    src: DagBlockSourceType
+    src: DagBlockSourceType,
 ) =
-  let (slot, root, parentRoot) =
-    withBlck(blck[]):
-      (forkyBlck.message.slot, forkyBlck.root, forkyBlck.message.parent_root)
+  let (slot, root, parentRoot) = withBlck(blck[]):
+    (forkyBlck.message.slot, forkyBlck.root, forkyBlck.message.parent_root)
   overseer.updatePeer(
-    peerId, peerMustPresent, slot, root, parentRoot, missingSidecars,
-    missingEnvelope, src)
+    peerId, peerMustPresent, slot, root, parentRoot, missingSidecars, missingEnvelope,
+    src,
+  )
 
 proc updatePeer(
     overseer: SyncOverseerRef2,
@@ -1047,18 +1037,16 @@ proc updatePeer(
     blck: ForkedSignedBeaconBlock,
     missingSidecars: bool,
     missingEnvelope: bool,
-    src: DagBlockSourceType
+    src: DagBlockSourceType,
 ) =
-  let (slot, root, parentRoot) =
-    withBlck(blck):
-      (forkyBlck.message.slot, forkyBlck.root, forkyBlck.message.parent_root)
+  let (slot, root, parentRoot) = withBlck(blck):
+    (forkyBlck.message.slot, forkyBlck.root, forkyBlck.message.parent_root)
   overseer.updatePeer(
-    peerId, peerMustPresent, slot, root,  parentRoot, missingSidecars,
-    missingEnvelope, src)
+    peerId, peerMustPresent, slot, root, parentRoot, missingSidecars, missingEnvelope,
+    src,
+  )
 
-func finalizedDistance(
-    overseer: SyncOverseerRef2
-): Opt[uint64] =
+func finalizedDistance(overseer: SyncOverseerRef2): Opt[uint64] =
   let
     dag = overseer.consensusManager.dag
     checkpoint = dag.headState.finalized_checkpoint
@@ -1072,11 +1060,8 @@ func finalizedDistance(
   else:
     Opt.some(0'u64)
 
-func backfillDistance(
-    overseer: SyncOverseerRef2
-): uint64 =
-  let
-    dag = overseer.consensusManager.dag
+func backfillDistance(overseer: SyncOverseerRef2): uint64 =
+  let dag = overseer.consensusManager.dag
 
   if overseer.eraBid.isSome():
     if dag.backfill.parent_root == overseer.eraBid.get().root:
@@ -1092,19 +1077,14 @@ func backfillDistance(
     else:
       dag.backfill.slot - dag.horizon
 
-proc wallSyncDistance(
-    overseer: SyncOverseerRef2
-): uint64 =
+proc wallSyncDistance(overseer: SyncOverseerRef2): uint64 =
   let
     dag = overseer.consensusManager.dag
     wallSlot = overseer.beaconClock.currentSlot()
     headSlot = dag.head.slot
   wallSlot - headSlot
 
-proc finalizedDistance(
-  overseer: SyncOverseerRef2,
-  peer: Peer
-): uint64 =
+proc finalizedDistance(overseer: SyncOverseerRef2, peer: Peer): uint64 =
   let
     dag = overseer.consensusManager.dag
     checkpoint = dag.headState.finalized_checkpoint
@@ -1115,10 +1095,7 @@ proc finalizedDistance(
   else:
     0'u64
 
-proc syncDistance*(
-    overseer: SyncOverseerRef2,
-    peer: Peer
-): uint64 =
+proc syncDistance*(overseer: SyncOverseerRef2, peer: Peer): uint64 =
   let
     dag = overseer.consensusManager.dag
     localHead = dag.head.slot
@@ -1130,9 +1107,7 @@ proc syncDistance*(
     0'u64
 
 proc verifyBlock(
-    overseer: SyncOverseerRef2,
-    fuluBlock: fulu.SignedBeaconBlock,
-    maybeFinalized: bool
+    overseer: SyncOverseerRef2, fuluBlock: fulu.SignedBeaconBlock, maybeFinalized: bool
 ): Future[Result[void, SyncVerifierError]] {.async: (raises: [CancelledError]).} =
   if overseer.shouldGetColumns(fuluBlock.message.slot):
     let cres =
@@ -1141,37 +1116,44 @@ proc verifyBlock(
       else:
         overseer.fuluColumnQuarantine[].popSidecarsForImport(fuluBlock.root)
     if cres.isSome():
-      let res =
-        await overseer.blockProcessor.addBlock(
-          MsgSource.sync, fuluBlock, cres,
-          maybeFinalized = maybeFinalized)
+      let res = await overseer.blockProcessor.addBlock(
+        MsgSource.sync, fuluBlock, cres, maybeFinalized = maybeFinalized
+      )
       if res.isErr() and (res.error == VerifierError.MissingParent):
         # In this case block will be stored in quarantine, so we need to
         # preserve columns in column quarantine.
-        overseer.fuluColumnQuarantine[].putSidecarsForImport(
-          fuluBlock.root, cres.get())
+        overseer.fuluColumnQuarantine[].putSidecarsForImport(fuluBlock.root, cres.get())
       res.mapErr(toSyncVerifierError)
     else:
       overseer.blockQuarantine[].addSidecarless(fuluBlock)
       err(SyncVerifierError.MissingSidecars)
   else:
-    (await overseer.blockProcessor.addBlock(
-      MsgSource.sync, fuluBlock, Opt.none(fulu.DataColumnSidecarsForImport),
-      maybeFinalized = maybeFinalized)).mapErr(toSyncVerifierError)
+    (
+      await overseer.blockProcessor.addBlock(
+        MsgSource.sync,
+        fuluBlock,
+        Opt.none(fulu.DataColumnSidecarsForImport),
+        maybeFinalized = maybeFinalized,
+      )
+    ).mapErr(toSyncVerifierError)
 
 proc verifyBlock(
     overseer: SyncOverseerRef2,
     gloasBlock: gloas.SignedBeaconBlock,
-    maybeFinalized: bool
+    maybeFinalized: bool,
 ): Future[Result[void, SyncVerifierError]] {.async: (raises: [CancelledError]).} =
   # Gloas fork processes blocks without sidecars.
   let res = await overseer.blockProcessor.addBlock(
-    MsgSource.sync, gloasBlock, noSidecars, maybeFinalized = maybeFinalized)
-  if res.isOk() or
-     (res.error == VerifierError.Duplicate) or
-     (res.error == VerifierError.MissingParent):
+    MsgSource.sync, gloasBlock, noSidecars, maybeFinalized = maybeFinalized
+  )
+  if res.isOk() or (res.error == VerifierError.Duplicate) or
+      (res.error == VerifierError.MissingParent):
     overseer.rblockBuffer.add(ForkedSignedBeaconBlock.init(gloasBlock))
-    let reason = if res.isOk(): "ok" else: $res.error
+    let reason =
+      if res.isOk():
+        "ok"
+      else:
+        $res.error
     debug "Block buffered",
       bid = shortLog(gloasBlock.toBlockId()),
       blck = shortLog(gloasBlock),
@@ -1182,28 +1164,28 @@ proc verifyBlock(
 proc verifyBlock(
     overseer: SyncOverseerRef2,
     signedBlock: PreFuluForkySignedBlock,
-    maybeFinalized: bool
+    maybeFinalized: bool,
 ): Future[Result[void, SyncVerifierError]] {.async: (raises: [CancelledError]).} =
-  (await overseer.blockProcessor.addBlock(
-    MsgSource.sync, signedBlock, noSidecars, maybeFinalized = maybeFinalized)).
-    mapErr(toSyncVerifierError)
+  (
+    await overseer.blockProcessor.addBlock(
+      MsgSource.sync, signedBlock, noSidecars, maybeFinalized = maybeFinalized
+    )
+  ).mapErr(toSyncVerifierError)
 
 proc verifyBlock(
     overseer: SyncOverseerRef2,
     signedBlock: ref ForkedSignedBeaconBlock,
-    maybeFinalized: bool
+    maybeFinalized: bool,
 ): Future[Result[void, SyncVerifierError]] {.
-  async: (raw: true, raises: [CancelledError]).} =
+    async: (raw: true, raises: [CancelledError])
+.} =
   withBlck(signedBlock[]):
     when consensusFork <= ConsensusFork.Gloas:
       verifyBlock(overseer, forkyBlck, maybeFinalized)
     else:
       raiseAssert "Unsupported fork!"
 
-proc getStatusPeriod(
-    overseer: SyncOverseerRef2,
-    peer: Peer
-): chronos.Duration =
+proc getStatusPeriod(overseer: SyncOverseerRef2, peer: Peer): chronos.Duration =
   let
     dag = overseer.consensusManager.dag
     localHead = dag.head.bid
@@ -1221,7 +1203,7 @@ proc getStatusPeriod(
     return chronos.seconds(10 * secondsPerSlot)
 
   if (localHead.slot >= peerHead.slot) and
-     (localHead.slot < overseer.lastSeenHead.get.slot):
+      (localHead.slot < overseer.lastSeenHead.get.slot):
     # Peer's head slot is behind ours, but we still not in sync with network.
     # So we need to refresh status information immediately.
     return chronos.seconds(0)
@@ -1237,23 +1219,15 @@ proc getStatusPeriod(
   # Node is almost synced, but still behind peer's head.
   chronos.seconds(secondsPerSlot div 2)
 
-proc getMetadataPeriod(
-    overseer: SyncOverseerRef2,
-    peer: Peer
-): chronos.Duration =
+proc getMetadataPeriod(overseer: SyncOverseerRef2, peer: Peer): chronos.Duration =
   let
     dag = overseer.consensusManager.dag
     currentEpoch = overseer.beaconClock.currentSlot().epoch()
 
-  if currentEpoch < dag.cfg.FULU_FORK_EPOCH:
-    1.hours
-  else:
-    5.minutes
+  if currentEpoch < dag.cfg.FULU_FORK_EPOCH: 1.hours else: 5.minutes
 
 func getBlock(
-    items: openArray[SyncResponseItem],
-    root: Eth2Digest,
-    slot: Slot
+    items: openArray[SyncResponseItem], root: Eth2Digest, slot: Slot
 ): ref ForkedSignedBeaconBlock =
   for item in items:
     if (item.root == root) and (item.slot == slot):
@@ -1261,8 +1235,7 @@ func getBlock(
   nil
 
 proc getForkedBlock(
-    overseer: SyncOverseerRef2,
-    root: Eth2Digest
+    overseer: SyncOverseerRef2, root: Eth2Digest
 ): Opt[ForkedSignedBeaconBlock] =
   block:
     # All recently added blocks.
@@ -1292,8 +1265,7 @@ proc getForkedBlock(
   Opt.some(blck.asSigned())
 
 proc getForkedBlock(
-    overseer: SyncOverseerRef2,
-    bid: BlockId
+    overseer: SyncOverseerRef2, bid: BlockId
 ): Opt[ForkedSignedBeaconBlock] =
   block:
     # All recently added blocks.
@@ -1321,16 +1293,12 @@ proc getForkedBlock(
 
   Opt.some(blck.asSigned())
 
-proc isKnownRoot(
-    overseer: SyncOverseerRef2,
-    root: Eth2Digest
-): bool =
+proc isKnownRoot(overseer: SyncOverseerRef2, root: Eth2Digest): bool =
   let dag = overseer.consensusManager.dag
   (dag.finalizedHead.blck.bid.root == root) or (dag.getBlockRef(root).isSome())
 
 proc getMissingBlocksRequest(
-    overseer: SyncOverseerRef2,
-    peerEntry: PeerEntryRef
+    overseer: SyncOverseerRef2, peerEntry: PeerEntryRef
 ): seq[Eth2Digest] =
   var
     duplicates: HashSet[Eth2Digest]
@@ -1343,7 +1311,7 @@ proc getMissingBlocksRequest(
       break
     let blockRoot = peerEntry.pendingRoots.pop()
     if blockRoot notin duplicates:
-      if not(overseer.isKnownRoot(blockRoot)):
+      if not (overseer.isKnownRoot(blockRoot)):
         if overseer.sdag.downloadAvailable(blockRoot, DagEntity.Blocks):
           overseer.sdag.useDownload(blockRoot, DagEntity.Blocks)
           duplicates.incl(blockRoot)
@@ -1355,7 +1323,7 @@ proc getMissingBlocksRequest(
     if len(res) >= peerEntry.maxBlocksPerRequest:
       break
     if item notin duplicates:
-      if not(overseer.isKnownRoot(item)):
+      if not (overseer.isKnownRoot(item)):
         if overseer.sdag.downloadAvailable(item, DagEntity.Blocks):
           overseer.sdag.useDownload(item, DagEntity.Blocks)
           duplicates.incl(item)
@@ -1374,7 +1342,7 @@ proc getMissingColumnsBlocksAndRequest(
     overseer: SyncOverseerRef2,
     peer: Peer,
     peerEntry: PeerEntryRef,
-    bids: openArray[BlockId]
+    bids: openArray[BlockId],
 ): ForkedBlocksAndColumnRequest =
   var
     bres: ForkedBlocksAndColumnRequest
@@ -1387,8 +1355,7 @@ proc getMissingColumnsBlocksAndRequest(
   for bid in bids:
     let
       signedBlock = overseer.getForkedBlock(bid).valueOr:
-        debug "Block without sidecars disappeared",
-          bid = shortLog(bid)
+        debug "Block without sidecars disappeared", bid = shortLog(bid)
         overseer.missingRoots.incl(bid.root)
         continue
       bid = signedBlock.toBlockId()
@@ -1403,8 +1370,7 @@ proc getMissingColumnsBlocksAndRequest(
   for root in overseer.missingSidecars:
     let
       signedBlock = overseer.getForkedBlock(root).valueOr:
-        debug "Block without sidecars disappeared",
-          block_root = shortLog(root)
+        debug "Block without sidecars disappeared", block_root = shortLog(root)
         overseer.missingRoots.incl(root)
         continue
       bid = signedBlock.toBlockId()
@@ -1429,8 +1395,7 @@ proc getMissingColumnsBlocksAndRequest(
             if len(forkyBlck.message.body.blob_kzg_commitments) == 0:
               DataColumnsByRootIdentifier()
             else:
-              overseer.fuluColumnQuarantine[].fetchMissingSidecars(
-                blockRoot, peerMap)
+              overseer.fuluColumnQuarantine[].fetchMissingSidecars(blockRoot, peerMap)
         if len(request.indices) > 0:
           if overseer.sdag.downloadAvailable(blockRoot, DagEntity.Sidecars):
             overseer.sdag.useDownload(blockRoot, DagEntity.Sidecars)
@@ -1445,12 +1410,12 @@ proc getMissingColumnsBlocksAndRequest(
         let
           blockRoot = forkyBlck.root
           request =
-            if len(forkyBlck.message.body.signed_execution_payload_bid.
-                  message.blob_kzg_commitments) == 0:
+            if len(
+              forkyBlck.message.body.signed_execution_payload_bid.message.blob_kzg_commitments
+            ) == 0:
               DataColumnsByRootIdentifier()
             else:
-              overseer.gloasColumnQuarantine[].fetchMissingSidecars(
-                blockRoot, peerMap)
+              overseer.gloasColumnQuarantine[].fetchMissingSidecars(blockRoot, peerMap)
         if len(request.indices) > 0:
           if overseer.sdag.downloadAvailable(blockRoot, DagEntity.Sidecars):
             overseer.sdag.useDownload(blockRoot, DagEntity.Sidecars)
@@ -1471,7 +1436,7 @@ proc getMissingEnvelopeBlocksAndRequest(
     overseer: SyncOverseerRef2,
     peer: Peer,
     peerEntry: PeerEntryRef,
-    bids: openArray[BlockId]
+    bids: openArray[BlockId],
 ): BlocksAndEnvelopeRequest =
   var
     bres: BlocksAndEnvelopeRequest
@@ -1482,12 +1447,10 @@ proc getMissingEnvelopeBlocksAndRequest(
     if len(bres.blocks) >= peerEntry.maxEnvelopesPerRequest:
       break
 
-    let
-      signedBlock = overseer.getForkedBlock(bid).valueOr:
-        debug "Block without envelopes disappeared",
-          bid = shortLog(bid)
-        overseer.missingRoots.incl(bid.root)
-        continue
+    let signedBlock = overseer.getForkedBlock(bid).valueOr:
+      debug "Block without envelopes disappeared", bid = shortLog(bid)
+      overseer.missingRoots.incl(bid.root)
+      continue
 
     if bid.root notin duplicates:
       if overseer.sdag.downloadAvailable(bid.root, DagEntity.Envelopes):
@@ -1505,8 +1468,7 @@ proc getMissingEnvelopeBlocksAndRequest(
 
     let
       signedBlock = overseer.getForkedBlock(root).valueOr:
-        debug "Block without envelopes disappeared",
-          block_root = shortLog(root)
+        debug "Block without envelopes disappeared", block_root = shortLog(root)
         overseer.missingRoots.incl(root)
         continue
       bid = signedBlock.toBlockId()
@@ -1521,8 +1483,7 @@ proc getMissingEnvelopeBlocksAndRequest(
   debug "Missing envelopes roots request prepared",
     missing_peer_roots = slimLog(bres.blocks.toOpenArray(0, delim - 1)),
     missing_peer_roots_len = delim,
-    missing_global_roots =
-      slimLog(bres.blocks.toOpenArray(delim, len(bres.blocks) - 1)),
+    missing_global_roots = slimLog(bres.blocks.toOpenArray(delim, len(bres.blocks) - 1)),
     missing_global_roots_len = len(bres.blocks) - delim
 
   bres
@@ -1531,7 +1492,7 @@ proc doPeerPause(
     overseer: SyncOverseerRef2,
     peer: Peer,
     peerEntry: PeerEntryRef[Peer],
-    loopTime: chronos.Moment
+    loopTime: chronos.Moment,
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   let
     dag = overseer.consensusManager.dag
@@ -1547,10 +1508,11 @@ proc doPeerPause(
     peer_score = peer.getScore()
     peer_speed = peer.netKbps()
 
-  debug "Peer iteration", is_work_done = peerEntry.isWorking(),
+  debug "Peer iteration",
+    is_work_done = peerEntry.isWorking(),
     iteration_time = shortLog(Moment.now() - loopTime)
 
-  if not(peerEntry.isWorking()):
+  if not (peerEntry.isWorking()):
     let
       currentTime = overseer.beaconClock.now()
       currentSlot = overseer.beaconClock.currentSlot()
@@ -1558,8 +1520,7 @@ proc doPeerPause(
         if overseer.syncDistance(peer) == 0:
           let
             next = currentSlot + 1
-            nanos =
-              (next.start_beacon_time(timeParams) - currentTime).nanoseconds
+            nanos = (next.start_beacon_time(timeParams) - currentTime).nanoseconds
           if nanos <= 0:
             ZeroDuration
           else:
@@ -1589,9 +1550,7 @@ proc doPeerPause(
   true
 
 proc doPeerUpdateStatus(
-    overseer: SyncOverseerRef2,
-    peer: Peer,
-    peerEntry: PeerEntryRef[Peer]
+    overseer: SyncOverseerRef2, peer: Peer, peerEntry: PeerEntryRef[Peer]
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   let
     dag = overseer.consensusManager.dag
@@ -1615,7 +1574,7 @@ proc doPeerUpdateStatus(
     status_age = peerStatusAge,
     status_period = statusPeriod
 
-  if not(await peer.updateStatus()):
+  if not (await peer.updateStatus()):
     debug "Failed to obtain fresh status information from peer"
     peer.updateScore(PeerScoreNoStatus)
     return false
@@ -1624,8 +1583,7 @@ proc doPeerUpdateStatus(
     newPeerHead = peer.getHeadBlockId()
     newPeerFinalizedCheckpoint = peer.getFinalizedCheckpoint()
 
-  if peerHead != newPeerHead or
-      peerFinalizedCheckpoint != newPeerFinalizedCheckpoint:
+  if peerHead != newPeerHead or peerFinalizedCheckpoint != newPeerFinalizedCheckpoint:
     # Head roots and finalized checkpoints can change without slot advancement.
     overseer.updatePeerStatus(peer)
     debug "Peer status information updated",
@@ -1635,8 +1593,7 @@ proc doPeerUpdateStatus(
       status_period = overseer.getStatusPeriod(peer)
 
   if peerHead.slot >= newPeerHead.slot:
-    let stalePeriod =
-      (dag.cfg.timeParams.SLOT_DURATION * StatusStalePeriod)
+    let stalePeriod = (dag.cfg.timeParams.SLOT_DURATION * StatusStalePeriod)
     if peerStatusAge >= stalePeriod:
       peer.updateScore(PeerScoreStaleStatus)
       debug "Peer's status information is stale",
@@ -1650,9 +1607,7 @@ proc doPeerUpdateStatus(
   true
 
 proc doPeerUpdateMetadata(
-    overseer: SyncOverseerRef2,
-    peer: Peer,
-    peerEntry: PeerEntryRef[Peer]
+    overseer: SyncOverseerRef2, peer: Peer, peerEntry: PeerEntryRef[Peer]
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   let
     peerMetadataAge = Moment.now() - peer.getMetadataLastTime()
@@ -1676,7 +1631,7 @@ proc doPeerUpdateMetadata(
     cgc = cgc,
     column_map = map
 
-  if not(await peer.updateMetadata()):
+  if not (await peer.updateMetadata()):
     debug "Failed to obtain fresh metadata information from peer"
     peer.updateScore(PeerScoreNoStatus)
     return false
@@ -1690,15 +1645,12 @@ proc doPeerUpdateMetadata(
 
   if newMap != map:
     debug "Peer metadata information updated",
-      old_cgc = cgc, old_map = map,
-      new_cgc = newCgc, new_map = newMap
+      old_cgc = cgc, old_map = map, new_cgc = newCgc, new_map = newMap
 
   true
 
 proc doRootSyncStep(
-    overseer: SyncOverseerRef2,
-    peer: Peer,
-    peerEntry: PeerEntryRef[Peer]
+    overseer: SyncOverseerRef2, peer: Peer, peerEntry: PeerEntryRef[Peer]
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   let
     dag = overseer.consensusManager.dag
@@ -1728,21 +1680,19 @@ proc doRootSyncStep(
     return true
 
   debug "Requesting blocks by root from peer",
-    block_roots = shortLog(roots),
-    block_roots_count = len(roots)
+    block_roots = shortLog(roots), block_roots_count = len(roots)
 
-  let
-    blocks =
-      try:
-        (await beaconBlocksByRoot_v2(peer, BlockRootsList roots)).valueOr:
-          debug "Blocks by root request failed", reason = error, version = 2
-          if roots.countIt(it in peerKnownRoots) > 0:
-            peer.updateScore(PeerScoreNoValues)
-          restoreRoots()
-          return false
-      except CancelledError as exc:
+  let blocks =
+    try:
+      (await beaconBlocksByRoot_v2(peer, BlockRootsList roots)).valueOr:
+        debug "Blocks by root request failed", reason = error, version = 2
+        if roots.countIt(it in peerKnownRoots) > 0:
+          peer.updateScore(PeerScoreNoValues)
         restoreRoots()
-        raise exc
+        return false
+    except CancelledError as exc:
+      restoreRoots()
+      raise exc
 
   peerEntry.setWorking()
 
@@ -1752,8 +1702,7 @@ proc doRootSyncStep(
   checkResponse(roots, blocks.asSeq()).isOkOr:
     restoreRoots()
     debug "Incorrect blocks by root response received",
-      blocks = slimLog(blocks.asSeq()), blocks_count = len(blocks),
-      reason = $error
+      blocks = slimLog(blocks.asSeq()), blocks_count = len(blocks), reason = $error
     peer.updateScore(PeerScoreBadResponse)
     return false
 
@@ -1785,21 +1734,19 @@ proc doRootSyncStep(
       removeRoot(bid.root)
       continue
 
-    let
-      res =
-        try:
-          await overseer.verifyBlock(signedBlock, maybeFinalized = false)
-        except CancelledError as exc:
-          restoreRoots()
-          raise exc
+    let res =
+      try:
+        await overseer.verifyBlock(signedBlock, maybeFinalized = false)
+      except CancelledError as exc:
+        restoreRoots()
+        raise exc
 
     logScope:
       fork = signedBlock[].kind
       bid = shortLog(bid)
 
     let
-      missingSidecars =
-        res.isErr() and (res.error == SyncVerifierError.MissingSidecars)
+      missingSidecars = res.isErr() and (res.error == SyncVerifierError.MissingSidecars)
       missingEnvelope =
         # There is no way to check that block has envelope or not, so in this
         # case we assume that all blocks of Gloas+ fork has envelopes.
@@ -1881,8 +1828,13 @@ proc doRootSyncStep(
     if source.isSome():
       # Update SyncDAG with block
       overseer.updatePeer(
-        peer.getKey(), true, signedBlock, missingSidecars,
-        missingEnvelope = missingEnvelope, source.get())
+        peer.getKey(),
+        true,
+        signedBlock,
+        missingSidecars,
+        missingEnvelope = missingEnvelope,
+        source.get(),
+      )
       removeRoot(signedBlock[].root)
 
   true
@@ -1892,7 +1844,7 @@ proc doFuluRootSidecarsRequest(
     peer: Peer,
     peerEntry: PeerEntryRef[Peer],
     request: seq[DataColumnsByRootIdentifier],
-    columnsCount: int
+    columnsCount: int,
 ): Future[Result[void, bool]] {.async: (raises: [CancelledError]).} =
   let
     dag = overseer.consensusManager.dag
@@ -1914,33 +1866,28 @@ proc doFuluRootSidecarsRequest(
 
   debug "Requesting data column sidecars by root from peer"
 
-  let
-    columnSidecars =
-      (await dataColumnSidecarsByRoot(peer,
-        DataColumnsByRootIdentifierList request)).valueOr:
-          debug "Data columns by root request failed", reason = error
-          if request.countIt(it.block_root in peerKnownRoots) > 0:
-            # Apply a penalty to a peer only when the `block_root` is known.
-            peer.updateScore(PeerScoreNoValues)
-          return err(false)
+  let columnSidecars = (
+    await dataColumnSidecarsByRoot(peer, DataColumnsByRootIdentifierList request)
+  ).valueOr:
+    debug "Data columns by root request failed", reason = error
+    if request.countIt(it.block_root in peerKnownRoots) > 0:
+      # Apply a penalty to a peer only when the `block_root` is known.
+      peer.updateScore(PeerScoreNoValues)
+    return err(false)
 
   debug "Received data column sidecars by root on request",
-    columns_count = len(columnSidecars),
-    columns = slimLog(columnSidecars.asSeq())
+    columns_count = len(columnSidecars), columns = slimLog(columnSidecars.asSeq())
 
-  var
-    records =
-      groupSidecars(
-        dag.cfg, request, columnsCount, columnSidecars.asSeq()).valueOr:
-        debug "Response to data columns by root is incorrect",
-          columns = slimLog(columnSidecars.asSeq()),
-          columns_count = len(columnSidecars), reason = error
-        peer.updateScore(PeerScoreBadResponse)
-        return err(false)
+  var records = groupSidecars(dag.cfg, request, columnsCount, columnSidecars.asSeq()).valueOr:
+    debug "Response to data columns by root is incorrect",
+      columns = slimLog(columnSidecars.asSeq()),
+      columns_count = len(columnSidecars),
+      reason = error
+    peer.updateScore(PeerScoreBadResponse)
+    return err(false)
 
   for record in records:
-    overseer.fuluColumnQuarantine[].put(
-      record.block_root, record.sidecar, false)
+    overseer.fuluColumnQuarantine[].put(record.block_root, record.sidecar, false)
 
   if len(records) == 0:
     debug "Empty response received for root request"
@@ -1964,7 +1911,7 @@ proc doGloasRootSidecarsRequest(
     peer: Peer,
     peerEntry: PeerEntryRef[Peer],
     request: seq[DataColumnsByRootIdentifier],
-    columnsCount: int
+    columnsCount: int,
 ): Future[Result[void, bool]] {.async: (raises: [CancelledError]).} =
   let
     dag = overseer.consensusManager.dag
@@ -1986,32 +1933,30 @@ proc doGloasRootSidecarsRequest(
 
   debug "Requesting data column sidecars by root from peer"
 
-  let
-    columnSidecars =
-      (await dataColumnSidecarsByRootGloas(peer,
-        DataColumnsByRootIdentifierList request, columnsCount)).valueOr:
-          debug "Data columns by root request failed", reason = error
-          if request.countIt(it.block_root in peerKnownRoots) > 0:
-            # Apply a penalty to a peer only when the `block_root` is known.
-            peer.updateScore(PeerScoreNoValues)
-          return err(false)
+  let columnSidecars = (
+    await dataColumnSidecarsByRootGloas(
+      peer, DataColumnsByRootIdentifierList request, columnsCount
+    )
+  ).valueOr:
+    debug "Data columns by root request failed", reason = error
+    if request.countIt(it.block_root in peerKnownRoots) > 0:
+      # Apply a penalty to a peer only when the `block_root` is known.
+      peer.updateScore(PeerScoreNoValues)
+    return err(false)
 
   debug "Received data column sidecars by root on request",
-    columns_count = len(columnSidecars),
-    columns = slimLog(columnSidecars.asSeq())
+    columns_count = len(columnSidecars), columns = slimLog(columnSidecars.asSeq())
 
-  var
-    records =
-      groupSidecars(request, columnsCount, columnSidecars.asSeq()).valueOr:
-        debug "Response to data columns by root is incorrect",
-          columns = slimLog(columnSidecars.asSeq()),
-          columns_count = len(columnSidecars), reason = error
-        peer.updateScore(PeerScoreBadResponse)
-        return err(false)
+  var records = groupSidecars(request, columnsCount, columnSidecars.asSeq()).valueOr:
+    debug "Response to data columns by root is incorrect",
+      columns = slimLog(columnSidecars.asSeq()),
+      columns_count = len(columnSidecars),
+      reason = error
+    peer.updateScore(PeerScoreBadResponse)
+    return err(false)
 
   for record in records:
-    overseer.gloasColumnQuarantine[].put(
-      record.block_root, record.sidecar, false)
+    overseer.gloasColumnQuarantine[].put(record.block_root, record.sidecar, false)
 
   if len(records) == 0:
     debug "Empty response received for root request"
@@ -2037,7 +1982,7 @@ proc handleEnvelopeVerificationErrors(
     reason: SyncVerifierError,
     signedBlock: gloas.SignedBeaconBlock,
     signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
-    sidecars: Opt[gloas.DataColumnSidecars]
+    sidecars: Opt[gloas.DataColumnSidecars],
 ) =
   let
     dag = overseer.consensusManager.dag
@@ -2054,33 +1999,28 @@ proc handleEnvelopeVerificationErrors(
     entry.flags.incl(DagEntryFlag.MissingEnvelope)
     overseer.gloasEnvelopeQuarantine[].remove(signedBlock.root)
     overseer.missingEnvelopes.incl(signedBlock.root)
-
   of SyncVerifierError.InvalidSidecars, SyncVerifierError.MissingSidecars:
     if peer.isSome() and (reason == SyncVerifierError.InvalidSidecars):
-        peer.get().updateScore(PeerScoreBadValues)
+      peer.get().updateScore(PeerScoreBadValues)
 
     # Preserve envelope only.
-    overseer.gloasEnvelopeQuarantine[].addOrphan(
-      dag.finalizedHead.slot, signedEnvelope)
+    overseer.gloasEnvelopeQuarantine[].addOrphan(dag.finalizedHead.slot, signedEnvelope)
     entry.flags.incl(DagEntryFlag.MissingSidecars)
     entry.flags.excl(DagEntryFlag.MissingEnvelope)
     overseer.missingEnvelopes.excl(signedBlock.root)
     overseer.missingSidecars.incl(signedBlock.root)
-
   of SyncVerifierError.MissingParent:
     if peer.isSome():
       peer.get().updateScore(PeerScoreGoodValues)
 
     # Preserve envelope and sidecars.
-    overseer.gloasEnvelopeQuarantine[].addOrphan(
-      dag.finalizedHead.slot, signedEnvelope)
+    overseer.gloasEnvelopeQuarantine[].addOrphan(dag.finalizedHead.slot, signedEnvelope)
     if sidecars.isSome() and (len(sidecars.get()) > 0):
       overseer.gloasColumnQuarantine[].put(bid.root, sidecars.get(), false)
     entry.flags.excl(DagEntryFlag.MissingSidecars)
     entry.flags.excl(DagEntryFlag.MissingEnvelope)
     overseer.missingEnvelopes.excl(signedBlock.root)
     overseer.missingSidecars.excl(signedBlock.root)
-
   of SyncVerifierError.UnviableFork:
     if peer.isSome():
       peer.get().updateScore(PeerScoreGoodValues)
@@ -2090,7 +2030,6 @@ proc handleEnvelopeVerificationErrors(
     entry.flags.incl(DagEntryFlag.Unviable)
     overseer.missingEnvelopes.excl(signedBlock.root)
     overseer.missingSidecars.excl(signedBlock.root)
-
   of SyncVerifierError.Duplicate:
     raiseAssert("Duplicate error should be handled earlier")
 
@@ -2099,14 +2038,14 @@ proc doGloasEnvelopeVerification(
     peer: Peer,
     entry: SyncDagEntryRef,
     signedBlock: gloas.SignedBeaconBlock,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
 ): Future[void] {.async: (raises: [CancelledError]).} =
   let
     dag = overseer.consensusManager.dag
     bid = signedBlock.toBlockId()
-    commitmentsLen =
-      len(signedBlock.message.body.signed_execution_payload_bid.
-        message.blob_kzg_commitments)
+    commitmentsLen = len(
+      signedBlock.message.body.signed_execution_payload_bid.message.blob_kzg_commitments
+    )
     sidecars =
       if overseer.shouldGetColumns(bid.slot):
         if commitmentsLen == 0:
@@ -2115,11 +2054,13 @@ proc doGloasEnvelopeVerification(
           let sres = overseer.gloasColumnQuarantine[].popSidecars(bid.root)
           if sres.isNone():
             debug "Envelope and sidecars by root processor response",
-              reason = SyncVerifierError.MissingSidecars, bid = shortLog(bid),
+              reason = SyncVerifierError.MissingSidecars,
+              bid = shortLog(bid),
               missing_sidecars = overseer.getMissingIndicesLog(signedBlock)
             overseer.blockQuarantine[].addSidecarless(signedBlock)
             overseer.gloasEnvelopeQuarantine[].addOrphan(
-              dag.finalizedHead.slot, signedEnvelope)
+              dag.finalizedHead.slot, signedEnvelope
+            )
             entry.restoreDownload(DagEntity.Sidecars)
             entry.restoreDownload(DagEntity.Envelopes)
             entry.flags.incl(DagEntryFlag.MissingSidecars)
@@ -2127,10 +2068,11 @@ proc doGloasEnvelopeVerification(
           sres
       else:
         Opt.none(gloas.DataColumnSidecars)
-    res =
-      (await overseer.blockProcessor.addPayload(
-        signedBlock, signedEnvelope, sidecars,
-        maybeFinalized = false)).mapErr(toSyncVerifierError)
+    res = (
+      await overseer.blockProcessor.addPayload(
+        signedBlock, signedEnvelope, sidecars, maybeFinalized = false
+      )
+    ).mapErr(toSyncVerifierError)
 
   entry.restoreDownload(DagEntity.Sidecars)
   entry.restoreDownload(DagEntity.Envelopes)
@@ -2148,12 +2090,11 @@ proc doGloasEnvelopeVerification(
     debug "Envelope and sidecars by root processor response",
       reason = res.error, bid = shortLog(bid)
     overseer.handleEnvelopeVerificationErrors(
-      Opt.some(peer), entry, res.error, signedBlock, signedEnvelope, sidecars)
+      Opt.some(peer), entry, res.error, signedBlock, signedEnvelope, sidecars
+    )
 
 proc doRootSidecarsSyncStep(
-    overseer: SyncOverseerRef2,
-    peer: Peer,
-    peerEntry: PeerEntryRef[Peer]
+    overseer: SyncOverseerRef2, peer: Peer, peerEntry: PeerEntryRef[Peer]
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   let
     dag = overseer.consensusManager.dag
@@ -2181,32 +2122,35 @@ proc doRootSidecarsSyncStep(
   debug "Preparing sidecars by root for peer",
     block_ids = shortLog(bids), block_ids_count = len(bids)
 
-  let request =
-    overseer.getMissingColumnsBlocksAndRequest(peer, peerEntry, bids)
+  let request = overseer.getMissingColumnsBlocksAndRequest(peer, peerEntry, bids)
 
   block:
     if len(request.fork1.idents) == 0:
       debug "No pending data column sidecars available for peer",
         fork = ConsensusFork.Fulu
     else:
-      (await overseer.doFuluRootSidecarsRequest(
-        peer, peerEntry, request.fork1.idents,
-        request.fork1.columnsCount)).isOkOr:
-          for ident in request.fork1.idents:
-            overseer.sdag.restoreDownload(ident.block_root, DagEntity.Sidecars)
-          return error
+      (
+        await overseer.doFuluRootSidecarsRequest(
+          peer, peerEntry, request.fork1.idents, request.fork1.columnsCount
+        )
+      ).isOkOr:
+        for ident in request.fork1.idents:
+          overseer.sdag.restoreDownload(ident.block_root, DagEntity.Sidecars)
+        return error
 
   block:
     if len(request.fork2.idents) == 0:
       debug "No pending data column sidecars available for peer",
         fork = ConsensusFork.Gloas
     else:
-      (await overseer.doGloasRootSidecarsRequest(
-        peer, peerEntry, request.fork2.idents,
-        request.fork2.columnsCount)).isOkOr:
-          for ident in request.fork2.idents:
-            overseer.sdag.restoreDownload(ident.block_root, DagEntity.Sidecars)
-          return error
+      (
+        await overseer.doGloasRootSidecarsRequest(
+          peer, peerEntry, request.fork2.idents, request.fork2.columnsCount
+        )
+      ).isOkOr:
+        for ident in request.fork2.idents:
+          overseer.sdag.restoreDownload(ident.block_root, DagEntity.Sidecars)
+        return error
 
   if len(request.idents) == 0:
     return true
@@ -2221,8 +2165,7 @@ proc doRootSidecarsSyncStep(
 
   peerEntry.setWorking()
 
-  debug "Processing blocks and sidecars by root",
-    blocks = slimLog(columnBlocks)
+  debug "Processing blocks and sidecars by root", blocks = slimLog(columnBlocks)
 
   for signedBlock in columnBlocks:
     withBlck(signedBlock):
@@ -2235,7 +2178,8 @@ proc doRootSidecarsSyncStep(
         let res = await overseer.verifyBlock(forkyBlck, false)
         if res.isErr():
           debug "Block and sidecars by root processor response",
-            reason = res.error, blck = slimLog(signedBlock),
+            reason = res.error,
+            blck = slimLog(signedBlock),
             missing_sidecars = overseer.getMissingIndicesLog(signedBlock)
           case res.error
           of SyncVerifierError.Invalid:
@@ -2268,8 +2212,7 @@ proc doRootSidecarsSyncStep(
           of SyncVerifierError.MissingSidecars:
             # We still missing sidecars.
             discard
-          of SyncVerifierError.InvalidSidecars,
-             SyncVerifierError.MissingEnvelope:
+          of SyncVerifierError.InvalidSidecars, SyncVerifierError.MissingEnvelope:
             raiseAssert("This errors must not happen in Fulu fork")
         else:
           peer.updateScore(PeerScoreGoodValues)
@@ -2284,19 +2227,15 @@ proc doRootSidecarsSyncStep(
         if DagEntryFlag.MissingEnvelope notin entry.flags:
           # For Gloas fork we do processing only in case where sidecars was
           # downloaded later than envelope.
-          let envelope =
-            overseer.gloasEnvelopeQuarantine[].popOrphan(forkyBlck).valueOr:
-              continue
-          await overseer.doGloasEnvelopeVerification(
-            peer, entry, forkyBlck, envelope)
+          let envelope = overseer.gloasEnvelopeQuarantine[].popOrphan(forkyBlck).valueOr:
+            continue
+          await overseer.doGloasEnvelopeVerification(peer, entry, forkyBlck, envelope)
       else:
         raiseAssert "Should not be happen!"
   true
 
 proc doRootEnvelopeSyncStep(
-    overseer: SyncOverseerRef2,
-    peer: Peer,
-    peerEntry: PeerEntryRef[Peer]
+    overseer: SyncOverseerRef2, peer: Peer, peerEntry: PeerEntryRef[Peer]
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   let
     dag = overseer.consensusManager.dag
@@ -2318,8 +2257,7 @@ proc doRootEnvelopeSyncStep(
     debug "No pending envelopes available for peer"
     return true
 
-  let request =
-    overseer.getMissingEnvelopeBlocksAndRequest(peer, peerEntry, bids)
+  let request = overseer.getMissingEnvelopeBlocksAndRequest(peer, peerEntry, bids)
 
   if len(request.roots) == 0:
     debug "No pending envelopes available for peer"
@@ -2328,22 +2266,22 @@ proc doRootEnvelopeSyncStep(
   debug "Preparing envelopes by root for peer",
     roots = shortLog(request.roots), roots_count = len(request.roots)
 
-  let
-    envelopes =
-      (await executionPayloadEnvelopesByRoot(peer,
-        BlockRootsList request.roots)).valueOr:
-          debug "Envelopes by root request failed", reason = error
-          peer.updateScore(PeerScoreNoValues)
-          for root in request.roots:
-            overseer.sdag.restoreDownload(root, DagEntity.Envelopes)
-          return false
+  let envelopes = (
+    await executionPayloadEnvelopesByRoot(peer, BlockRootsList request.roots)
+  ).valueOr:
+    debug "Envelopes by root request failed", reason = error
+    peer.updateScore(PeerScoreNoValues)
+    for root in request.roots:
+      overseer.sdag.restoreDownload(root, DagEntity.Envelopes)
+    return false
 
   debug "Received envelopes by root on request",
     envelopes = slimLog(envelopes.asSeq()), envelopes_count = len(envelopes)
 
   checkResponse(request.roots, envelopes.asSeq()).isOkOr:
     debug "Incorrect envelopes by root received",
-      envelopes = slimLog(envelopes.asSeq()), envelopes_count = len(envelopes),
+      envelopes = slimLog(envelopes.asSeq()),
+      envelopes_count = len(envelopes),
       reason = $error
     peer.updateScore(PeerScoreBadResponse)
     for root in request.roots:
@@ -2380,9 +2318,10 @@ proc doRootEnvelopeSyncStep(
           debug "Envelope block verification response",
             reason = "ok", bid = shortLog(forkyBlck.toBlockId())
           let entry = overseer.sdag.getRootEntry(forkyBlck.root).valueOr:
-            if not(isNil(record.signedEnvelope)):
+            if not (isNil(record.signedEnvelope)):
               overseer.gloasEnvelopeQuarantine[].addOrphan(
-                dag.finalizedHead.slot, record.signedEnvelope[])
+                dag.finalizedHead.slot, record.signedEnvelope[]
+              )
             continue
 
           if record.signedEnvelope.isNil():
@@ -2395,14 +2334,16 @@ proc doRootEnvelopeSyncStep(
             continue
 
           await overseer.doGloasEnvelopeVerification(
-            peer, entry, forkyBlck, record.signedEnvelope[])
+            peer, entry, forkyBlck, record.signedEnvelope[]
+          )
         else:
           debug "Envelope block verification response",
             reason = bres.error, bid = shortLog(forkyBlck.toBlockId())
-          if not(isNil(record.signedEnvelope)):
+          if not (isNil(record.signedEnvelope)):
             peer.updateScore(PeerScoreGoodValues)
             overseer.gloasEnvelopeQuarantine[].addOrphan(
-              dag.finalizedHead.slot, record.signedEnvelope[])
+              dag.finalizedHead.slot, record.signedEnvelope[]
+            )
           let entry = overseer.sdag.getRootEntry(forkyBlck.root).valueOr:
             continue
           entry.restoreDownload(DagEntity.Sidecars)
@@ -2415,13 +2356,12 @@ proc doRangeSyncStep(
     overseer: SyncOverseerRef2,
     peer: Peer,
     peerEntry: PeerEntryRef[Peer],
-    direction: SyncQueueKind
+    direction: SyncQueueKind,
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   let
     dag = overseer.consensusManager.dag
     checkpoint = peer.getFinalizedCheckpoint()
-    request =
-      overseer.tbsqueue(direction).pop(checkpoint.epoch.start_slot(), peer)
+    request = overseer.tbsqueue(direction).pop(checkpoint.epoch.start_slot(), peer)
 
   logScope:
     peer = peer
@@ -2441,12 +2381,10 @@ proc doRangeSyncStep(
     direction = direction
 
   if request.isEmpty():
-    debug "Empty request received from blocks queue",
-      reason = request.reason
+    debug "Empty request received from blocks queue", reason = request.reason
     return true
 
-  let consensusFork = dag.cfg.consensusForkAtEpoch(
-    request.data.start_slot().epoch)
+  let consensusFork = dag.cfg.consensusForkAtEpoch(request.data.start_slot().epoch)
 
   if direction.isBackward() and peerEntry.minBackBlockSlot.isSome():
     if request.data.slot <= peerEntry.minBackBlockSlot.get():
@@ -2458,25 +2396,23 @@ proc doRangeSyncStep(
   debug "New blocks range request"
 
   try:
-    let
-      blocks =
-        (await beaconBlocksByRange_v2(
-          peer, request.data.slot, request.data.count, 1'u64)).valueOr:
-            debug "Failed to get block range from peer", reason = error
-            overseer.tbsqueue(direction).push(request)
-            if direction.isBackward() and rsrcUnavailable(error):
-              # `ResourceUnavailable` is not critical for backfilling.
-              if peerEntry.minBackBlockSlot.isNone() or
-                request.data.slot < peerEntry.minBackBlockSlot.get():
-                peerEntry.minBackBlockSlot = Opt.some(request.data.slot)
-              return true
-            else:
-              peer.updateScore(PeerScoreNoValues)
-              return false
+    let blocks = (
+      await beaconBlocksByRange_v2(peer, request.data.slot, request.data.count, 1'u64)
+    ).valueOr:
+      debug "Failed to get block range from peer", reason = error
+      overseer.tbsqueue(direction).push(request)
+      if direction.isBackward() and rsrcUnavailable(error):
+        # `ResourceUnavailable` is not critical for backfilling.
+        if peerEntry.minBackBlockSlot.isNone() or
+            request.data.slot < peerEntry.minBackBlockSlot.get():
+          peerEntry.minBackBlockSlot = Opt.some(request.data.slot)
+        return true
+      else:
+        peer.updateScore(PeerScoreNoValues)
+        return false
 
     debug "Received blocks range on request",
-      blocks_count = len(blocks),
-      blocks_map = getShortMap(request, blocks.asSeq())
+      blocks_count = len(blocks), blocks_map = getShortMap(request, blocks.asSeq())
 
     checkResponse(request.data, consensusFork, blocks.asSeq()).isOkOr:
       debug "Incorrect range of blocks received",
@@ -2489,66 +2425,65 @@ proc doRangeSyncStep(
 
     peerEntry.setWorking()
 
-    let items =
-      withConsensusFork(consensusFork):
-        when consensusFork < ConsensusFork.Gloas:
-          toResponse(blocks.asSeq())
-        elif consensusFork == ConsensusFork.Gloas:
-          let
-            payloads =
-              (await executionPayloadEnvelopesByRange(
-                peer, request.data.slot, request.data.count)).valueOr:
-                  debug "Failed to get payloads range from peer", reason = error
-                  overseer.tbsqueue(direction).push(request)
-                  if direction.isBackward() and rsrcUnavailable(error):
-                    # `ResourceUnavailable` is not critical for backfilling.
-                    return true
-                  else:
-                    peer.updateScore(PeerScoreNoValues)
-                    return false
+    let items = withConsensusFork(consensusFork):
+      when consensusFork < ConsensusFork.Gloas:
+        toResponse(blocks.asSeq())
+      elif consensusFork == ConsensusFork.Gloas:
+        let payloads = (
+          await executionPayloadEnvelopesByRange(
+            peer, request.data.slot, request.data.count
+          )
+        ).valueOr:
+          debug "Failed to get payloads range from peer", reason = error
+          overseer.tbsqueue(direction).push(request)
+          if direction.isBackward() and rsrcUnavailable(error):
+            # `ResourceUnavailable` is not critical for backfilling.
+            return true
+          else:
+            peer.updateScore(PeerScoreNoValues)
+            return false
 
-          debug "Received payloads range on request",
+        debug "Received payloads range on request",
+          payloads_count = len(payloads),
+          payloads_map = getShortMap(request, payloads.asSeq()),
+          payloads = slimLog(payloads.asSeq())
+
+        checkResponse(request.data, payloads.asSeq()).isOkOr:
+          debug "Incorrect range of payloads received",
+            reason = $error,
+            blocks_count = len(payloads),
+            blocks_map = getShortMap(request, payloads.asSeq()),
+            blocks = slimLog(blocks.asSeq()),
+            payloads = slimLog(payloads.asSeq())
+          peer.updateScore(PeerScoreBadResponse)
+          overseer.tbsqueue(direction).push(request)
+          return false
+
+        combineResponse(request.data, blocks.asSeq(), payloads.asSeq()).valueOr:
+          debug "Incorrect range of blocks/envelopes received",
+            reason = error,
+            blocks_count = len(blocks),
+            blocks_map = getShortMap(request, blocks.asSeq()),
+            blocks = slimLog(blocks.asSeq()),
             payloads_count = len(payloads),
             payloads_map = getShortMap(request, payloads.asSeq()),
             payloads = slimLog(payloads.asSeq())
-
-          checkResponse(request.data, payloads.asSeq()).isOkOr:
-            debug "Incorrect range of payloads received",
-              reason = $error,
-              blocks_count = len(payloads),
-              blocks_map = getShortMap(request, payloads.asSeq()),
-              blocks = slimLog(blocks.asSeq()),
-              payloads = slimLog(payloads.asSeq())
-            peer.updateScore(PeerScoreBadResponse)
-            overseer.tbsqueue(direction).push(request)
-            return false
-
-          combineResponse(
-            request.data, blocks.asSeq(), payloads.asSeq()).valueOr:
-            debug "Incorrect range of blocks/envelopes received",
-              reason = error,
-              blocks_count = len(blocks),
-              blocks_map = getShortMap(request, blocks.asSeq()),
-              blocks = slimLog(blocks.asSeq()),
-              payloads_count = len(payloads),
-              payloads_map = getShortMap(request, payloads.asSeq()),
-              payloads = slimLog(payloads.asSeq())
-            peer.updateScore(PeerScoreBadResponse)
-            overseer.tbsqueue(direction).push(request)
-            return false
-        else:
-          raiseAssert("Unsupported fork!")
+          peer.updateScore(PeerScoreBadResponse)
+          overseer.tbsqueue(direction).push(request)
+          return false
+      else:
+        raiseAssert("Unsupported fork!")
 
     debug "Sending blocks range to processor",
-      items_count = len(items),
-      items_map = getShortMap(request, items)
+      items_count = len(items), items_map = getShortMap(request, items)
 
     let resp =
-      await overseer.tbsqueue(direction).push(
-        request, items, maybeFinalized = true)
+      await overseer.tbsqueue(direction).push(request, items, maybeFinalized = true)
 
     debug "Blocks queue response",
-      code = resp.code, count = resp.count, blck = shortLog(resp.blck),
+      code = resp.code,
+      count = resp.count,
+      blck = shortLog(resp.blck),
       blocks_count = len(items),
       blocks_map = getShortMap(request, items),
       block_buffer = shortLog(overseer.tsbuffer(direction)),
@@ -2580,14 +2515,12 @@ proc doRangeSyncStep(
       debug "Blocks queue rewind detected, invalidating block buffer",
         block_buffer_before = before
       true
-
   except CancelledError as exc:
     overseer.tbsqueue(direction).push(request)
     raise exc
 
 proc peekBackfillRange(
-    overseer: SyncOverseerRef2,
-    srange: SyncRange
+    overseer: SyncOverseerRef2, srange: SyncRange
 ): seq[SyncResponseItem] =
   var
     res: seq[SyncResponseItem]
@@ -2596,8 +2529,7 @@ proc peekBackfillRange(
   let
     dag = overseer.consensusManager.dag
     endIndex = int(srange.count) - 1
-    startIndex =
-      dag.getBlockRange(srange.slot, bids.toOpenArray(0, endIndex))
+    startIndex = dag.getBlockRange(srange.slot, bids.toOpenArray(0, endIndex))
 
   for i in startIndex .. endIndex:
     withConsensusFork(dag.cfg.consensusForkAtEpoch(bids[i].slot.epoch())):
@@ -2610,9 +2542,7 @@ proc peekBackfillRange(
   res
 
 proc peekRange(
-    overseer: SyncOverseerRef2,
-    direction: SyncQueueKind,
-    srange: SyncRange
+    overseer: SyncOverseerRef2, direction: SyncQueueKind, srange: SyncRange
 ): seq[SyncResponseItem] =
   if direction == SyncQueueKind.Forward:
     return overseer.tsbuffer(direction).peekRange(srange)
@@ -2634,7 +2564,7 @@ proc checkPeerColumnSidecars(
     peer: Peer,
     items: var seq[SyncResponseItem],
     request: SyncRequest[Peer],
-    direction: SyncQueueKind
+    direction: SyncQueueKind,
 ): Result[PeerColumnData, bool] =
   let
     dag = overseer.consensusManager.dag
@@ -2663,9 +2593,8 @@ proc checkPeerColumnSidecars(
   # Here we perform check if remote peer has compatible columns or not.
   if len(intersectMap) == 0:
     debug "Peer does not have compatible columns",
-      custody_map = shortLog(custodyMap),
-      peer_map = shortLog(peerMap)
-    if not(direction.isBackward()):
+      custody_map = shortLog(custodyMap), peer_map = shortLog(peerMap)
+    if not (direction.isBackward()):
       # Backfilling is optional, so we not penalize peers which does not
       # have compatible sidecars.
       peer.updateScore(PeerScoreNoValues)
@@ -2679,30 +2608,27 @@ proc checkPeerColumnSidecars(
         res1 = false
         res2 = false
       for item in items:
-        let
-          missingMap =
-            withBlck(item.signedBlock[]):
-              when consensusFork == ConsensusFork.Fulu:
-                if len(forkyBlck.message.body.blob_kzg_commitments) == 0:
-                  ColumnMap()
-                else:
-                  overseer.fuluColumnQuarantine[].getMissingColumnsMap(
-                    forkyBlck.root)
-              elif consensusFork == ConsensusFork.Gloas:
-                if len(forkyBlck.message.body.signed_execution_payload_bid.
-                       message.blob_kzg_commitments) == 0:
-                  ColumnMap()
-                else:
-                  overseer.gloasColumnQuarantine[].getMissingColumnsMap(
-                    forkyBlck.root)
-              else:
-                raiseAssert "Unsupported fork!"
+        let missingMap = withBlck(item.signedBlock[]):
+          when consensusFork == ConsensusFork.Fulu:
+            if len(forkyBlck.message.body.blob_kzg_commitments) == 0:
+              ColumnMap()
+            else:
+              overseer.fuluColumnQuarantine[].getMissingColumnsMap(forkyBlck.root)
+          elif consensusFork == ConsensusFork.Gloas:
+            if len(
+              forkyBlck.message.body.signed_execution_payload_bid.message.blob_kzg_commitments
+            ) == 0:
+              ColumnMap()
+            else:
+              overseer.gloasColumnQuarantine[].getMissingColumnsMap(forkyBlck.root)
+          else:
+            raiseAssert "Unsupported fork!"
 
-        if not(missingMap.empty()):
+        if not (missingMap.empty()):
           # We have missing columns.
           res1 = true
           let newOnlyMap = missingMap and intersectMap
-          if not(newOnlyMap.empty()):
+          if not (newOnlyMap.empty()):
             # Peer has something that we don't have.
             res2 = true
             break
@@ -2715,13 +2641,13 @@ proc checkPeerColumnSidecars(
   let (missingCount, missingLog) = overseer.getMissingColumnsLog(items)
 
   debug "Peer columns compatibility",
-     custody_map = shortLog(custodyMap),
-     peer_map = shortLog(peerMap),
-     intersect_map = shortLog(intersectMap),
-     missing_count = missingCount,
-     missing_log = missingLog
+    custody_map = shortLog(custodyMap),
+    peer_map = shortLog(peerMap),
+    intersect_map = shortLog(intersectMap),
+    missing_count = missingCount,
+    missing_log = missingLog
 
-  if (len(items) > 0) and (columnsNeeded and not(columnsHave)):
+  if (len(items) > 0) and (columnsNeeded and not (columnsHave)):
     debug "Peer has compatible columns that we already have",
       custody_map = shortLog(custodyMap),
       peer_map = shortLog(peerMap),
@@ -2732,9 +2658,9 @@ proc checkPeerColumnSidecars(
 
   ok(
     PeerColumnData(
-      intersectMap: intersectMap,
-      missingCount: missingCount,
-      missingLog: missingLog))
+      intersectMap: intersectMap, missingCount: missingCount, missingLog: missingLog
+    )
+  )
 
 proc doRewindBlocksQueue(
     overseer: SyncOverseerRef2,
@@ -2790,7 +2716,7 @@ proc doFuluRangeSidecarsRequest(
     request: SyncRequest[Peer],
     pdata: PeerColumnData,
     items: seq[SyncResponseItem],
-    direction: SyncQueueKind
+    direction: SyncQueueKind,
 ): Future[Result[void, bool]] {.async: (raises: [CancelledError]).} =
   let
     dag = overseer.consensusManager.dag
@@ -2814,24 +2740,25 @@ proc doFuluRangeSidecarsRequest(
     peer_speed = peer.netKbps()
     direction = direction
 
-  let
-    data =
-      (await dataColumnSidecarsByRange(
-        peer, request.data.slot, request.data.count,
-        List[ColumnIndex, NUMBER_OF_COLUMNS](
-          pdata.intersectMap.items().toSeq()))).valueOr:
-        debug "Failed to get data column sidecars range from peer",
-          reason = $error
-        overseer.tssqueue(direction).push(request)
-        if direction.isBackward() and rsrcUnavailable(error):
-          # `ResourceUnavailable` is not critical for backfilling.
-          if peerEntry.minBackCarSlot.isNone() or
-            request.data.slot < peerEntry.minBackCarSlot.get():
-            peerEntry.minBackCarSlot = Opt.some(request.data.slot)
-          return err(true)
-        else:
-          peer.updateScore(PeerScoreNoValues)
-          return err(false)
+  let data = (
+    await dataColumnSidecarsByRange(
+      peer,
+      request.data.slot,
+      request.data.count,
+      List[ColumnIndex, NUMBER_OF_COLUMNS](pdata.intersectMap.items().toSeq()),
+    )
+  ).valueOr:
+    debug "Failed to get data column sidecars range from peer", reason = $error
+    overseer.tssqueue(direction).push(request)
+    if direction.isBackward() and rsrcUnavailable(error):
+      # `ResourceUnavailable` is not critical for backfilling.
+      if peerEntry.minBackCarSlot.isNone() or
+          request.data.slot < peerEntry.minBackCarSlot.get():
+        peerEntry.minBackCarSlot = Opt.some(request.data.slot)
+      return err(true)
+    else:
+      peer.updateScore(PeerScoreNoValues)
+      return err(false)
 
   debug "Received data columns sidecars range from peer",
     columns_map = getShortMap(request, pdata.intersectMap, data.toSeq()),
@@ -2839,17 +2766,15 @@ proc doFuluRangeSidecarsRequest(
     columns = slimLog(data.asSeq()),
     missing_log = pdata.missingLog
 
-  var
-    grouped =
-      groupSidecars(
-        dag.cfg, request.data, pdata.intersectMap, data.asSeq()).valueOr:
-        peer.updateScore(PeerScoreBadResponse)
-        debug "Received invalid data column sidecars range",
-          reason = $error, columns_count = len(data),
-          map = shortLog(pdata.intersectMap),
-          columns = slimLog(data.asSeq())
-        overseer.tssqueue(direction).push(request)
-        return err(false)
+  var grouped = groupSidecars(dag.cfg, request.data, pdata.intersectMap, data.asSeq()).valueOr:
+    peer.updateScore(PeerScoreBadResponse)
+    debug "Received invalid data column sidecars range",
+      reason = $error,
+      columns_count = len(data),
+      map = shortLog(pdata.intersectMap),
+      columns = slimLog(data.asSeq())
+    overseer.tssqueue(direction).push(request)
+    return err(false)
 
   defer:
     # Preemptively cleanup sidecar records list on exit
@@ -2860,7 +2785,8 @@ proc doFuluRangeSidecarsRequest(
   validateBlocks(request.data, items, grouped).isOkOr:
     peer.updateScore(PeerScoreMissingValues)
     debug "Received non-complete data column sidecars range",
-      reason = $error, columns_count = len(data),
+      reason = $error,
+      columns_count = len(data),
       map = shortLog(pdata.intersectMap),
       blocks = shortLog(items),
       columns = shortLog(grouped)
@@ -2877,8 +2803,7 @@ proc doFuluRangeSidecarsRequest(
     return err(true)
 
   for record in grouped:
-    overseer.fuluColumnQuarantine[].put(
-      record.block_root, record.sidecar, false)
+    overseer.fuluColumnQuarantine[].put(record.block_root, record.sidecar, false)
 
   peer.updateScore(PeerScoreGoodValues)
   ok()
@@ -2890,7 +2815,7 @@ proc doGloasRangeSidecarsRequest(
     request: SyncRequest[Peer],
     pdata: PeerColumnData,
     items: seq[SyncResponseItem],
-    direction: SyncQueueKind
+    direction: SyncQueueKind,
 ): Future[Result[void, bool]] {.async: (raises: [CancelledError]).} =
   let
     dag = overseer.consensusManager.dag
@@ -2916,23 +2841,26 @@ proc doGloasRangeSidecarsRequest(
 
   let
     maxResponseItems = int(request.data.count) * len(pdata.intersectMap)
-    data =
-      (await dataColumnSidecarsByRangeGloas(
-        peer, request.data.slot, request.data.count,
-        List[ColumnIndex, NUMBER_OF_COLUMNS](
-          pdata.intersectMap.items().toSeq()), maxResponseItems)).valueOr:
-        debug "Failed to get data column sidecars range from peer",
-          reason = $error
-        overseer.tssqueue(direction).push(request)
-        if direction.isBackward() and rsrcUnavailable(error):
-          # `ResourceUnavailable` is not critical for backfilling.
-          if peerEntry.minBackCarSlot.isNone() or
+    data = (
+      await dataColumnSidecarsByRangeGloas(
+        peer,
+        request.data.slot,
+        request.data.count,
+        List[ColumnIndex, NUMBER_OF_COLUMNS](pdata.intersectMap.items().toSeq()),
+        maxResponseItems,
+      )
+    ).valueOr:
+      debug "Failed to get data column sidecars range from peer", reason = $error
+      overseer.tssqueue(direction).push(request)
+      if direction.isBackward() and rsrcUnavailable(error):
+        # `ResourceUnavailable` is not critical for backfilling.
+        if peerEntry.minBackCarSlot.isNone() or
             request.data.slot < peerEntry.minBackCarSlot.get():
-            peerEntry.minBackCarSlot = Opt.some(request.data.slot)
-          return err(true)
-        else:
-          peer.updateScore(PeerScoreNoValues)
-          return err(false)
+          peerEntry.minBackCarSlot = Opt.some(request.data.slot)
+        return err(true)
+      else:
+        peer.updateScore(PeerScoreNoValues)
+        return err(false)
 
   debug "Received data columns sidecars range from peer",
     columns_map = getShortMap(request, pdata.intersectMap, data.toSeq()),
@@ -2941,16 +2869,15 @@ proc doGloasRangeSidecarsRequest(
     columns = slimLog(data.asSeq()),
     missing_log = pdata.missingLog
 
-  var
-    grouped =
-      groupSidecars(request.data, pdata.intersectMap, data.asSeq()).valueOr:
-        peer.updateScore(PeerScoreBadResponse)
-        debug "Received invalid data column sidecars range",
-          reason = $error, columns_count = len(data),
-          map = shortLog(pdata.intersectMap),
-          columns = slimLog(data.asSeq())
-        overseer.tssqueue(direction).push(request)
-        return err(false)
+  var grouped = groupSidecars(request.data, pdata.intersectMap, data.asSeq()).valueOr:
+    peer.updateScore(PeerScoreBadResponse)
+    debug "Received invalid data column sidecars range",
+      reason = $error,
+      columns_count = len(data),
+      map = shortLog(pdata.intersectMap),
+      columns = slimLog(data.asSeq())
+    overseer.tssqueue(direction).push(request)
+    return err(false)
 
   defer:
     # Preemptively cleanup sidecar records list on exit
@@ -2961,7 +2888,8 @@ proc doGloasRangeSidecarsRequest(
   validateBlocks(request.data, items, grouped).isOkOr:
     peer.updateScore(PeerScoreMissingValues)
     debug "Received non-complete data column sidecars range",
-      reason = $error, columns_count = len(data),
+      reason = $error,
+      columns_count = len(data),
       map = shortLog(pdata.intersectMap),
       blocks = shortLog(items),
       columns = shortLog(grouped)
@@ -2971,8 +2899,7 @@ proc doGloasRangeSidecarsRequest(
       return err(false)
 
     for record in grouped:
-      overseer.gloasColumnQuarantine[].put(
-        record.block_root, record.sidecar, false)
+      overseer.gloasColumnQuarantine[].put(record.block_root, record.sidecar, false)
 
     # We either missed a few blocks or envelopes, and got a number of sidecars
     # that prove it, so we need to rewind blocks queue back.
@@ -2982,16 +2909,13 @@ proc doGloasRangeSidecarsRequest(
     return err(true)
 
   for record in grouped:
-    overseer.gloasColumnQuarantine[].put(
-      record.block_root, record.sidecar, false)
+    overseer.gloasColumnQuarantine[].put(record.block_root, record.sidecar, false)
 
   peer.updateScore(PeerScoreGoodValues)
   ok()
 
 proc doCheckBlocksAndSidecarsRace(
-    overseer: SyncOverseerRef2,
-    direction: SyncQueueKind,
-    srange: SyncRange
+    overseer: SyncOverseerRef2, direction: SyncQueueKind, srange: SyncRange
 ): bool =
   # This procedure returns `true` if sidecars range `srange` is after last
   # block processed by blocks queue. In this case there no way for sidecars
@@ -3009,7 +2933,7 @@ proc doRangeSidecarsStep(
     overseer: SyncOverseerRef2,
     peer: Peer,
     peerEntry: PeerEntryRef[Peer],
-    direction: SyncQueueKind
+    direction: SyncQueueKind,
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   let
     dag = overseer.consensusManager.dag
@@ -3019,8 +2943,7 @@ proc doRangeSidecarsStep(
   block:
     let
       blockSlot = overseer.tbsqueue(direction).inpSlot
-      blockRange =
-        SyncRange.init(blockSlot, uint64(overseer.blocksChunkSize))
+      blockRange = SyncRange.init(blockSlot, uint64(overseer.blocksChunkSize))
 
     logScope:
       peer = peer
@@ -3045,8 +2968,7 @@ proc doRangeSidecarsStep(
       debug "Sidecars queue is not in range, skipping step"
       return true
 
-  let request =
-    overseer.tssqueue(direction).pop(checkpoint.epoch.start_slot(), peer)
+  let request = overseer.tssqueue(direction).pop(checkpoint.epoch.start_slot(), peer)
 
   logScope:
     request = request
@@ -3066,8 +2988,7 @@ proc doRangeSidecarsStep(
     direction = direction
 
   if request.isEmpty():
-    debug "Empty request received from sidecars queue",
-      reason = request.reason
+    debug "Empty request received from sidecars queue", reason = request.reason
     return true
 
   if overseer.doCheckBlocksAndSidecarsRace(direction, request.data):
@@ -3094,18 +3015,17 @@ proc doRangeSidecarsStep(
 
   debug "New sidecars range request"
 
-  if not(peer.checkDataAvailable(direction, request.data)):
+  if not (peer.checkDataAvailable(direction, request.data)):
     debug "Request cannot be satisfied by the peer",
       peer_ea_slot = peer.getEarliestAvailableSlot().get()
     overseer.tssqueue(direction).push(request)
-    if not(direction.isBackward()):
+    if not (direction.isBackward()):
       # Backfilling is optional, so we not penalize peers which does not have
       # enough sidecars.
       peer.updateScore(PeerScoreNoValues)
     return true
 
-  let fork = dag.cfg.consensusForkAtEpoch(
-    request.data.start_slot().epoch)
+  let fork = dag.cfg.consensusForkAtEpoch(request.data.start_slot().epoch)
 
   var items = overseer.peekRange(direction, request.data)
 
@@ -3115,35 +3035,35 @@ proc doRangeSidecarsStep(
         when consensusFork < ConsensusFork.Fulu:
           discard
         elif consensusFork == ConsensusFork.Fulu:
-          let pdata =
-            overseer.checkPeerColumnSidecars(
-              peer, items, request, direction).valueOr:
-              for mitem in items.mitems():
-                mitem = default(SyncResponseItem)
-              overseer.tssqueue(direction).push(request)
-              return error
+          let pdata = overseer.checkPeerColumnSidecars(peer, items, request, direction).valueOr:
+            for mitem in items.mitems():
+              mitem = default(SyncResponseItem)
+            overseer.tssqueue(direction).push(request)
+            return error
 
-          (await overseer.doFuluRangeSidecarsRequest(
-            peer, peerEntry, request, pdata, items, direction)).isOkOr:
+          (
+            await overseer.doFuluRangeSidecarsRequest(
+              peer, peerEntry, request, pdata, items, direction
+            )
+          ).isOkOr:
             return error
 
           peerEntry.setWorking()
-
         elif consensusFork == ConsensusFork.Gloas:
-          let pdata =
-            overseer.checkPeerColumnSidecars(
-              peer, items, request, direction).valueOr:
-              for mitem in items.mitems():
-                mitem = default(SyncResponseItem)
-              overseer.tssqueue(direction).push(request)
-              return error
+          let pdata = overseer.checkPeerColumnSidecars(peer, items, request, direction).valueOr:
+            for mitem in items.mitems():
+              mitem = default(SyncResponseItem)
+            overseer.tssqueue(direction).push(request)
+            return error
 
-          (await overseer.doGloasRangeSidecarsRequest(
-            peer, peerEntry, request, pdata, items, direction)).isOkOr:
+          (
+            await overseer.doGloasRangeSidecarsRequest(
+              peer, peerEntry, request, pdata, items, direction
+            )
+          ).isOkOr:
             return error
 
           peerEntry.setWorking()
-
         else:
           raiseAssert("Unsupported fork!")
 
@@ -3152,25 +3072,23 @@ proc doRangeSidecarsStep(
         blocks_count = len(items),
         blocks_map = getShortMap(request, items)
 
-      (await overseer.tssqueue(direction).push(
-        request, items, maybeFinalized = true))
+      (await overseer.tssqueue(direction).push(request, items, maybeFinalized = true))
     except CancelledError as exc:
       overseer.tssqueue(direction).push(request)
       raise exc
 
   debug "Sidecars queue response",
-    code = response.code, count = response.count,
+    code = response.code,
+    count = response.count,
     bid = shortLog(response.blck),
     blocks_count = len(items),
     blocks_map = getShortMap(request, items)
 
   if response.code == SyncProcessError.MissingSidecars:
-    let
-      blck = getBlock(items, response.blck.get().root, response.blck.get().slot)
-    doAssert(not(isNil(blck)), "Should not be nil")
+    let blck = getBlock(items, response.blck.get().root, response.blck.get().slot)
+    doAssert(not (isNil(blck)), "Should not be nil")
     debug "Sidecars range still missing items",
-      blck = slimLog(blck[]),
-      missing_sidecars = overseer.getMissingIndicesLog(blck)
+      blck = slimLog(blck[]), missing_sidecars = overseer.getMissingIndicesLog(blck)
 
   # In case we not advance - we should cleanup column quarantines on
   # fatal errors.
@@ -3181,15 +3099,13 @@ proc doRangeSidecarsStep(
     case direction
     of SyncQueueKind.Forward:
       let advanceSlot =
-        min(overseer.tbsqueue(direction).inpSlot,
-          overseer.tssqueue(direction).inpSlot)
+        min(overseer.tbsqueue(direction).inpSlot, overseer.tssqueue(direction).inpSlot)
       debug "Pruning sync data structures",
         advance_slot = advanceSlot, prune_epoch = advanceSlot.epoch()
       overseer.fblockBuffer.advance(advanceSlot)
     of SyncQueueKind.Backward:
       let advanceSlot =
-        max(overseer.tbsqueue(direction).inpSlot,
-          overseer.tssqueue(direction).inpSlot)
+        max(overseer.tbsqueue(direction).inpSlot, overseer.tssqueue(direction).inpSlot)
       debug "Pruning sync data structures",
         advance_slot = advanceSlot, prune_epoch = advanceSlot.epoch()
       overseer.bblockBuffer.advance(advanceSlot)
@@ -3198,9 +3114,10 @@ proc doRangeSidecarsStep(
     peer.updateScore(PeerScoreGoodValues)
     true
   else:
-    if response.code in [SyncProcessError.Invalid,
-                         SyncProcessError.UnviableFork,
-                         SyncProcessError.NoRelevant]:
+    if response.code in [
+      SyncProcessError.Invalid, SyncProcessError.UnviableFork,
+      SyncProcessError.NoRelevant,
+    ]:
       for item in items:
         withConsensusFork(fork):
           when consensusFork == ConsensusFork.Fulu:
@@ -3239,7 +3156,6 @@ proc doRangeSidecarsStep(
       debug "Sidecars queue got rewind, syncing blocks queue"
       await overseer.tbsqueue(direction).resetWait(rewindPoint)
       debug "Sync queues are in sync"
-
     of SyncQueueKind.Backward:
       if rewindPoint > overseer.tbsqueue(direction).startSlot:
         debug "Sidecars queue is not in range yet, no syncing needed"
@@ -3255,23 +3171,18 @@ proc doRangeSidecarsStep(
 
     false
 
-func getLastSeenFinalizedEpoch(
-    overseer: SyncOverseerRef2,
-): Epoch =
+func getLastSeenFinalizedEpoch(overseer: SyncOverseerRef2): Epoch =
   if overseer.lastSeenCheckpoint.isNone():
     return GENESIS_EPOCH
   overseer.lastSeenCheckpoint.get().epoch
 
-func getLastSeenHeadSlot(
-    overseer: SyncOverseerRef2
-): Slot =
+func getLastSeenHeadSlot(overseer: SyncOverseerRef2): Slot =
   if overseer.lastSeenHead.isNone():
     return GENESIS_SLOT
   overseer.lastSeenHead.get().slot
 
 proc startPeer(
-    overseer: SyncOverseerRef2,
-    peer: Peer
+    overseer: SyncOverseerRef2, peer: Peer
 ): Future[void] {.async: (raises: []).} =
   let dag = overseer.consensusManager.dag
 
@@ -3294,30 +3205,30 @@ proc startPeer(
 
       peerEntry.clearWorking()
 
-      if not(await overseer.doPeerUpdateStatus(peer, peerEntry)):
+      if not (await overseer.doPeerUpdateStatus(peer, peerEntry)):
         break
-      if not(overseer.pool.checkPeerScore(peer)):
+      if not (overseer.pool.checkPeerScore(peer)):
         break
 
-      if not(await overseer.doPeerUpdateMetadata(peer, peerEntry)):
+      if not (await overseer.doPeerUpdateMetadata(peer, peerEntry)):
         break
-      if not(overseer.pool.checkPeerScore(peer)):
+      if not (overseer.pool.checkPeerScore(peer)):
         break
 
       if overseer.finalizedDistance().get() < RootSyncEpochsActivationCount:
-        if not(await overseer.doRootSyncStep(peer, peerEntry)):
+        if not (await overseer.doRootSyncStep(peer, peerEntry)):
           break
-        if not(overseer.pool.checkPeerScore(peer)):
-          break
-
-        if not(await overseer.doRootSidecarsSyncStep(peer, peerEntry)):
-          break
-        if not(overseer.pool.checkPeerScore(peer)):
+        if not (overseer.pool.checkPeerScore(peer)):
           break
 
-        if not(await overseer.doRootEnvelopeSyncStep(peer, peerEntry)):
+        if not (await overseer.doRootSidecarsSyncStep(peer, peerEntry)):
           break
-        if not(overseer.pool.checkPeerScore(peer)):
+        if not (overseer.pool.checkPeerScore(peer)):
+          break
+
+        if not (await overseer.doRootEnvelopeSyncStep(peer, peerEntry)):
+          break
+        if not (overseer.pool.checkPeerScore(peer)):
           break
 
       let checkpoint = dag.headState.finalized_checkpoint
@@ -3330,19 +3241,19 @@ proc startPeer(
           finalized_distance = overseer.finalizedDistance().get(),
           forward_block_buffer = shortLog(overseer.fblockBuffer)
 
-        if not(overseer.fblockBuffer.almostFull()):
-          if not(
-            await overseer.doRangeSyncStep(
-              peer, peerEntry, SyncQueueKind.Forward)):
+        if not (overseer.fblockBuffer.almostFull()):
+          if not (
+            await overseer.doRangeSyncStep(peer, peerEntry, SyncQueueKind.Forward)
+          ):
             break
-          if not(overseer.pool.checkPeerScore(peer)):
+          if not (overseer.pool.checkPeerScore(peer)):
             break
 
-        if not(
-          await overseer.doRangeSidecarsStep(
-            peer, peerEntry, SyncQueueKind.Forward)):
+        if not (
+          await overseer.doRangeSidecarsStep(peer, peerEntry, SyncQueueKind.Forward)
+        ):
           break
-        if not(overseer.pool.checkPeerScore(peer)):
+        if not (overseer.pool.checkPeerScore(peer)):
           break
 
       if dag.needsBackfill():
@@ -3352,34 +3263,30 @@ proc startPeer(
           backfill_distance = overseer.backfillDistance(),
           backward_block_buffer = shortLog(overseer.bblockBuffer)
         if overseer.wallSyncDistance() <= SyncDeviationSlotsCount:
-          if not(overseer.bblockBuffer.almostFull()):
-            if not(
-              await overseer.doRangeSyncStep(
-                peer, peerEntry, SyncQueueKind.Backward)):
+          if not (overseer.bblockBuffer.almostFull()):
+            if not (
+              await overseer.doRangeSyncStep(peer, peerEntry, SyncQueueKind.Backward)
+            ):
               break
-            if not(overseer.pool.checkPeerScore(peer)):
+            if not (overseer.pool.checkPeerScore(peer)):
               break
 
       if dag.needsBackfill() or overseer.bsqueue.running():
         if overseer.wallSyncDistance() <= SyncDeviationSlotsCount:
-          if not(
-            await overseer.doRangeSidecarsStep(
-              peer, peerEntry, SyncQueueKind.Backward)):
+          if not (
+            await overseer.doRangeSidecarsStep(peer, peerEntry, SyncQueueKind.Backward)
+          ):
             break
-          if not(overseer.pool.checkPeerScore(peer)):
+          if not (overseer.pool.checkPeerScore(peer)):
             break
 
-      if not(await overseer.doPeerPause(peer, peerEntry, loopTime)):
+      if not (await overseer.doPeerPause(peer, peerEntry, loopTime)):
         break
-
   except CancelledError:
     discard
 
   let reason =
-    if not(overseer.pool.checkPeerScore(peer)):
-      PeerScoreLow
-    else:
-      CommunicationTimeout
+    if not (overseer.pool.checkPeerScore(peer)): PeerScoreLow else: CommunicationTimeout
 
   var entry: PeerEntryRef[Peer]
   if overseer.sdag.peers.pop(peer.getKey(), entry):
@@ -3393,8 +3300,7 @@ proc startPeer(
   debug "Peer loop stopped", reason = reason
 
 proc speed(
-    startslot, lastslot: Slot,
-    starttime, lasttime: chronos.Moment
+    startslot, lastslot: Slot, starttime, lasttime: chronos.Moment
 ): float {.inline.} =
   ## Returns number of slots per second.
   if (lastslot <= startslot) or (lasttime <= starttime):
@@ -3402,12 +3308,11 @@ proc speed(
   else:
     float(lastslot - startslot) / toFloatSeconds(lasttime - starttime)
 
-type
-  SyncPerformance = object
-    average: float
-    count: int
-    done: float
-    timeLeft: chronos.Duration
+type SyncPerformance = object
+  average: float
+  count: int
+  done: float
+  timeLeft: chronos.Duration
 
 func init(t: typedesc[SyncPerformance]): SyncPerformance =
   SyncPerformance()
@@ -3417,7 +3322,7 @@ func update(
     slota, slotb: Slot,
     timea, timeb: chronos.Moment,
     total: uint64,
-    remains: uint64
+    remains: uint64,
 ) =
   let
     forwardSlotsPerSec = speed(slota, slotb, timea, timeb)
@@ -3426,7 +3331,7 @@ func update(
   inc(performance.count)
   performance.average =
     performance.average +
-      (forwardSlotsPerSec - performance.average) / float(performance.count)
+    (forwardSlotsPerSec - performance.average) / float(performance.count)
   performance.done =
     if totalFloat == 0.0:
       0.0
@@ -3473,10 +3378,17 @@ proc timeMonitoringLoop(
         return 0'u64
       slot - dag.horizon()
 
-  template forwardRemains(): uint64 = forwardRemains(dag.head.slot)
-  template forwardTotal(): uint64 = forwardRemains(bootForwardSlot)
-  template backwardRemains(): uint64 = backwardRemains(dag.backfill.slot)
-  template backwardTotal(): uint64 = backwardRemains(bootBackwardSlot)
+  template forwardRemains(): uint64 =
+    forwardRemains(dag.head.slot)
+
+  template forwardTotal(): uint64 =
+    forwardRemains(bootForwardSlot)
+
+  template backwardRemains(): uint64 =
+    backwardRemains(dag.backfill.slot)
+
+  template backwardTotal(): uint64 =
+    backwardRemains(bootBackwardSlot)
 
   try:
     debug "Time/performance monitoring established"
@@ -3500,13 +3412,23 @@ proc timeMonitoringLoop(
 
       if overseer.fqueue.running() or overseer.fsqueue.running():
         forwardPerf.update(
-          startForwardSlot, lastForwardSlot, startTime, lastTime,
-          forwardTotal(), forwardRemains())
+          startForwardSlot,
+          lastForwardSlot,
+          startTime,
+          lastTime,
+          forwardTotal(),
+          forwardRemains(),
+        )
       if overseer.bqueue.running() or overseer.bsqueue.running():
         # Reverse order of slots here for a reason.
         backwardPerf.update(
-          lastBackwardSlot, startBackwardSlot, startTime, lastTime,
-          backwardTotal(), backwardRemains())
+          lastBackwardSlot,
+          startBackwardSlot,
+          startTime,
+          lastTime,
+          backwardTotal(),
+          backwardRemains(),
+        )
 
       let
         finalizedDistance =
@@ -3521,15 +3443,14 @@ proc timeMonitoringLoop(
           else:
             overseer.sdag.getShortRootMap(overseer.lastSeenHead.get().root)
         dist = overseer.getColumnsDistribution()
-        stabilityDistance =
-          block:
-            let res =
-              overseer.validatorCustody.getStabilityDistance(
-                overseer.beaconClock.currentSlot())
-            if res.isNone():
-              "not available"
-            else:
-              $res.get()
+        stabilityDistance = block:
+          let res = overseer.validatorCustody.getStabilityDistance(
+            overseer.beaconClock.currentSlot()
+          )
+          if res.isNone():
+            "not available"
+          else:
+            $res.get()
         eraBid =
           if overseer.eraBid.isSome():
             shortLog(overseer.eraBid.get())
@@ -3547,7 +3468,7 @@ proc timeMonitoringLoop(
           else:
             "[finished]"
       overseer.statusMessages[1] =
-        if not(dag.needsBackfill()):
+        if not (dag.needsBackfill()):
           "[finished]"
         else:
           if overseer.backfillDistance() > 0'u64:
@@ -3587,8 +3508,7 @@ proc timeMonitoringLoop(
         backfill_sidecars_queue = shortLog(overseer.bsqueue),
         sidecarless_quarantine = len(overseer.blockQuarantine.sidecarless),
         blocks_quarantine = len(overseer.blockQuarantine.missing),
-        envelopeless_quarantine =
-          len(overseer.gloasEnvelopeQuarantine[].missing),
+        envelopeless_quarantine = len(overseer.gloasEnvelopeQuarantine[].missing),
         fulu_column_quarantine = shortLog(overseer.fuluColumnQuarantine[]),
         gloas_column_quarantine = shortLog(overseer.gloasColumnQuarantine[]),
         useful_peers = dist.usefulPeers,
@@ -3603,7 +3523,6 @@ proc timeMonitoringLoop(
         custody_state = shortLog(overseer.validatorCustody.getCurrentState()),
         custody_stability = stabilityDistance,
         last_seen_syncdag_path = lastSeenSyncDagPath
-
   except CancelledError:
     discard
 
@@ -3620,50 +3539,48 @@ proc gossipMonitoringLoop(
         event = events[0]
 
         consensusFork = event.blck.kind
-        (blockId, missingSidecars, missingEnvelope) =
-          withBlck(event.blck):
-            when consensusFork < ConsensusFork.Fulu:
-              (forkyBlck.toBlockId(), false, false)
-            elif consensusFork == ConsensusFork.Fulu:
-              let res =
-                if len(forkyBlck.message.body.blob_kzg_commitments) == 0:
-                  false
+        (blockId, missingSidecars, missingEnvelope) = withBlck(event.blck):
+          when consensusFork < ConsensusFork.Fulu:
+            (forkyBlck.toBlockId(), false, false)
+          elif consensusFork == ConsensusFork.Fulu:
+            let res =
+              if len(forkyBlck.message.body.blob_kzg_commitments) == 0:
+                false
+              else:
+                if forkyBlck.root in overseer.blockQuarantine[].sidecarless:
+                  not (overseer.fuluColumnQuarantine[].hasSidecars(forkyBlck.root))
                 else:
-                  if forkyBlck.root in overseer.blockQuarantine[].sidecarless:
-                    not(overseer.fuluColumnQuarantine[].hasSidecars(
-                      forkyBlck.root))
-                  else:
-                    false
-              (forkyBlck.toBlockId(), res, false)
-            elif consensusFork == ConsensusFork.Gloas:
-              let res =
-                if len(forkyBlck.message.body.signed_execution_payload_bid.
-                  message.blob_kzg_commitments) == 0:
                   false
+            (forkyBlck.toBlockId(), res, false)
+          elif consensusFork == ConsensusFork.Gloas:
+            let res =
+              if len(
+                forkyBlck.message.body.signed_execution_payload_bid.message.blob_kzg_commitments
+              ) == 0:
+                false
+              else:
+                if forkyBlck.root in overseer.blockQuarantine[].sidecarless:
+                  not (overseer.gloasColumnQuarantine[].hasSidecars(forkyBlck.root))
                 else:
-                  if forkyBlck.root in overseer.blockQuarantine[].sidecarless:
-                    not(overseer.gloasColumnQuarantine[].hasSidecars(
-                      forkyBlck.root))
-                  else:
-                    false
-              (forkyBlck.toBlockId(), res, true)
-            else:
-              raiseAssert "Unsupported fork"
+                  false
+            (forkyBlck.toBlockId(), res, true)
+          else:
+            raiseAssert "Unsupported fork"
 
       let src =
-        if missingSidecars:
-          DagBlockSourceType.Sidecarless
-        else:
-          DagBlockSourceType.Dag
+        if missingSidecars: DagBlockSourceType.Sidecarless else: DagBlockSourceType.Dag
 
-      debug "Got block from gossip event", bid = shortLog(blockId),
-        fork = consensusFork, missing_sidecars = missingSidecars, source = src
+      debug "Got block from gossip event",
+        bid = shortLog(blockId),
+        fork = consensusFork,
+        missing_sidecars = missingSidecars,
+        source = src
 
       discard overseer.sdag.mgetOrPut(blockId)
 
       overseer.updatePeer(
-        event.src, false, event.blck, missingSidecars,
-        missingEnvelope, src)
+        event.src, false, event.blck, missingSidecars, missingEnvelope, src
+      )
   except AsyncEventQueueFullError:
     raiseAssert "Unlimited AsyncEventQueue should not raise exception"
   except CancelledError:
@@ -3699,7 +3616,7 @@ proc blockMonitoringLoop(
         # block, because if event received, it means that block is validated and
         # stored in DAG, so the block and all its ancestors has all the sidecars
         # with it.
-        if not(isNil(entry)):
+        if not (isNil(entry)):
           debug "Block processed, cleaning flags"
           cleanMissingSidecarsRoots(entry)
 
@@ -3721,8 +3638,8 @@ proc blockMonitoringLoop(
 
       overseer.updatePeer(
         overseer.localPeerId, false, slot, blockRoot, parentRoot, false, false,
-        DagBlockSourceType.Dag)
-
+        DagBlockSourceType.Dag,
+      )
   except AsyncEventQueueFullError:
     raiseAssert "Unlimited AsyncEventQueue should not raise exception"
   except CancelledError:
@@ -3750,25 +3667,30 @@ proc finalMonitoringLoop(
       let
         slot = fblck.slot
         blockRoot = fblck.root
-        parentRoot =
-          block:
-            let parentBid = dag.getBlockIdAtSlot(slot - 1)
-            doAssert(parentBid.isSome(),
-              "Parent block of recently finalized block should be available")
-            parentBid.get().bid.root
+        parentRoot = block:
+          let parentBid = dag.getBlockIdAtSlot(slot - 1)
+          doAssert(
+            parentBid.isSome(),
+            "Parent block of recently finalized block should be available",
+          )
+          parentBid.get().bid.root
 
       debug "Got finalized head event",
         block_root = shortLog(event.block_root),
-        state_root = shortLog(event.state_root), epoch = event.epoch,
-        checkpoint = shortLog(checkpoint), parent_root = shortLog(parentRoot),
+        state_root = shortLog(event.state_root),
+        epoch = event.epoch,
+        checkpoint = shortLog(checkpoint),
+        parent_root = shortLog(parentRoot),
         block_slot = slot,
         last_seen_epoch = overseer.getLastSeenFinalizedEpoch()
 
       if event.epoch > overseer.getLastSeenFinalizedEpoch():
         debug "Got finalized head event, which is not known",
           block_root = shortLog(event.block_root),
-          state_root = shortLog(event.state_root), epoch = event.epoch,
-          checkpoint = shortLog(checkpoint), parent_root = shortLog(parentRoot),
+          state_root = shortLog(event.state_root),
+          epoch = event.epoch,
+          checkpoint = shortLog(checkpoint),
+          parent_root = shortLog(parentRoot),
           block_slot = slot
 
         let fentry = overseer.sdag.mgetOrPut(checkpoint)
@@ -3779,14 +3701,14 @@ proc finalMonitoringLoop(
         # sidecarsMissing == false in this case because this block was recently
         # selected as finalized head, so it is sure has sidecars already.
         overseer.updatePeer(
-          overseer.localPeerId, false, slot, blockRoot, parentRoot,
-          false, false, DagBlockSourceType.Dag)
+          overseer.localPeerId, false, slot, blockRoot, parentRoot, false, false,
+          DagBlockSourceType.Dag,
+        )
 
       # Pruning SyncDag.
       overseer.sdag.prune(event.epoch)
       # Pruning BlocksRootBuffer
       overseer.rblockBuffer.prune(event.epoch)
-
   except AsyncEventQueueFullError:
     raiseAssert "Unlimited AsyncEventQueue should not raise exception"
   except CancelledError:
@@ -3811,7 +3733,6 @@ proc addMissingEnvelopeRoot(overseer: SyncOverseerRef2, root: Eth2Digest) =
 proc missingBlocksMonitoringLoop(
     overseer: SyncOverseerRef2
 ): Future[void] {.async: (raises: []).} =
-
   debug "Block quarantine monitoring established"
 
   try:
@@ -3835,7 +3756,6 @@ proc missingBlocksMonitoringLoop(
 proc missingSidecarsMonitoringLoop(
     overseer: SyncOverseerRef2
 ): Future[void] {.async: (raises: []).} =
-
   debug "Sidecarless quarantine monitoring established"
 
   try:
@@ -3859,7 +3779,6 @@ proc missingSidecarsMonitoringLoop(
 proc missingEnvelopesMonitoringLoop(
     overseer: SyncOverseerRef2
 ): Future[void] {.async: (raises: []).} =
-
   debug "Envelope quarantine monitoring established"
 
   try:
@@ -3867,8 +3786,7 @@ proc missingEnvelopesMonitoringLoop(
       var roots: seq[Eth2Digest]
       await overseer.gloasEnvelopeQuarantine[].missingEvent.wait()
       overseer.missingEnvelopes.clear()
-      let missingRoots =
-        overseer.gloasEnvelopeQuarantine[].checkMissing(high(int))
+      let missingRoots = overseer.gloasEnvelopeQuarantine[].checkMissing(high(int))
       for record in missingRoots:
         overseer.addMissingEnvelopeRoot(record.root)
         roots.add(record.root)
@@ -3882,12 +3800,9 @@ proc missingEnvelopesMonitoringLoop(
   debug "Envelope quarantine monitoring stopped"
 
 iterator popBlocks(
-    overseer: SyncOverseerRef2,
-    src: BlocksSource,
-    root: Eth2Digest
+    overseer: SyncOverseerRef2, src: BlocksSource, root: Eth2Digest
 ): ForkedSignedBeaconBlock =
-  let
-    quarantine = overseer.consensusManager.quarantine
+  let quarantine = overseer.consensusManager.quarantine
 
   case src
   of BlocksSource.OrphansQuarantine:
@@ -3898,9 +3813,7 @@ iterator popBlocks(
       yield blck
 
 proc doLateBlockProcessing(
-    overseer: SyncOverseerRef2,
-    preFuluBlock: PreFuluForkySignedBlock,
-    src: BlocksSource
+    overseer: SyncOverseerRef2, preFuluBlock: PreFuluForkySignedBlock, src: BlocksSource
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   let
     bid = preFuluBlock.toBlockId()
@@ -3915,35 +3828,31 @@ proc doLateBlockProcessing(
   else:
     debug "Late block processor response", reason = "ok"
 
-  let
-    dagSrc =
-      case src
-      of BlocksSource.OrphansQuarantine:
-        DagBlockSourceType.Orphan
-      of BlocksSource.SidecarlessQuarantine:
-        DagBlockSourceType.Sidecarless
+  let dagSrc =
+    case src
+    of BlocksSource.OrphansQuarantine: DagBlockSourceType.Orphan
+    of BlocksSource.SidecarlessQuarantine: DagBlockSourceType.Sidecarless
 
   overseer.updatePeer(
     overseer.localPeerId,
     peerMustPresent = false,
-    bid.slot, bid.root,
+    bid.slot,
+    bid.root,
     preFuluBlock.message.parent_root,
     sidecarsMissed = false,
     envelopeMissed = false,
-    dagSrc)
+    dagSrc,
+  )
 
   pres.isOk() or ((pres.isErr() and pres.error == SyncVerifierError.Duplicate))
 
 proc doLateBlockProcessing(
-    overseer: SyncOverseerRef2,
-    fuluBlock: fulu.SignedBeaconBlock,
-    src: BlocksSource
+    overseer: SyncOverseerRef2, fuluBlock: fulu.SignedBeaconBlock, src: BlocksSource
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   let
     bid = fuluBlock.toBlockId()
     commitmentsLen = len(fuluBlock.message.body.blob_kzg_commitments)
-    pres =
-      await overseer.verifyBlock(fuluBlock, maybeFinalized = false)
+    pres = await overseer.verifyBlock(fuluBlock, maybeFinalized = false)
 
   logScope:
     bid = shortLog(bid)
@@ -3957,10 +3866,8 @@ proc doLateBlockProcessing(
   let
     dagSrc =
       case src
-      of BlocksSource.OrphansQuarantine:
-        DagBlockSourceType.Orphan
-      of BlocksSource.SidecarlessQuarantine:
-        DagBlockSourceType.Sidecarless
+      of BlocksSource.OrphansQuarantine: DagBlockSourceType.Orphan
+      of BlocksSource.SidecarlessQuarantine: DagBlockSourceType.Sidecarless
     missingSidecars =
       if pres.isOk():
         false
@@ -3968,40 +3875,38 @@ proc doLateBlockProcessing(
         if commitmentsLen == 0:
           false
         else:
-          not(overseer.fuluColumnQuarantine[].hasSidecars(fuluBlock.root))
+          not (overseer.fuluColumnQuarantine[].hasSidecars(fuluBlock.root))
 
   overseer.updatePeer(
     overseer.localPeerId,
     peerMustPresent = false,
-    bid.slot, bid.root,
+    bid.slot,
+    bid.root,
     fuluBlock.message.parent_root,
     sidecarsMissed = missingSidecars,
     envelopeMissed = false,
-    dagSrc)
+    dagSrc,
+  )
 
   pres.isOk() or (pres.isErr() and (pres.error == SyncVerifierError.Duplicate))
 
 proc doLateBlockProcessing(
-    overseer: SyncOverseerRef2,
-    gloasBlock: gloas.SignedBeaconBlock,
-    src: BlocksSource
+    overseer: SyncOverseerRef2, gloasBlock: gloas.SignedBeaconBlock, src: BlocksSource
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   let
     dag = overseer.consensusManager.dag
     bid = gloasBlock.toBlockId()
     entry = overseer.sdag.mgetOrPut(bid)
-    commitmentsLen =
-      len(gloasBlock.message.body.signed_execution_payload_bid.message.
-        blob_kzg_commitments)
-    pres =
-      await overseer.verifyBlock(gloasBlock, maybeFinalized = false)
+    commitmentsLen = len(
+      gloasBlock.message.body.signed_execution_payload_bid.message.blob_kzg_commitments
+    )
+    pres = await overseer.verifyBlock(gloasBlock, maybeFinalized = false)
     sidecars =
       if commitmentsLen == 0:
         Opt.some(default(gloas.DataColumnSidecars))
       else:
         overseer.gloasColumnQuarantine[].popSidecars(gloasBlock.root)
-    envelope =
-      overseer.gloasEnvelopeQuarantine[].popOrphan(gloasBlock)
+    envelope = overseer.gloasEnvelopeQuarantine[].popOrphan(gloasBlock)
 
   logScope:
     bid = shortLog(bid)
@@ -4013,31 +3918,30 @@ proc doLateBlockProcessing(
     debug "Late block processor response", reason = "ok"
 
   let eres =
-    if pres.isOk() or
-       (pres.isErr() and pres.error == SyncVerifierError.Duplicate):
+    if pres.isOk() or (pres.isErr() and pres.error == SyncVerifierError.Duplicate):
       if envelope.isSome():
         if sidecars.isSome():
-          let eres =
-            (await overseer.blockProcessor.addPayload(
-              gloasBlock, envelope.get(),
-              sidecars, maybeFinalized = false)).mapErr(toSyncVerifierError)
+          let eres = (
+            await overseer.blockProcessor.addPayload(
+              gloasBlock, envelope.get(), sidecars, maybeFinalized = false
+            )
+          ).mapErr(toSyncVerifierError)
           if eres.isOk() or (eres.error == SyncVerifierError.Duplicate):
-            debug "Late envelope and sidecars processor response",
-              reason = "ok"
+            debug "Late envelope and sidecars processor response", reason = "ok"
             true
           else:
-            debug "Late envelope and sidecars processor response",
-              reason = eres.error
+            debug "Late envelope and sidecars processor response", reason = eres.error
             overseer.handleEnvelopeVerificationErrors(
-              Opt.none(Peer), entry, eres.error, gloasBlock, envelope.get(),
-              sidecars)
+              Opt.none(Peer), entry, eres.error, gloasBlock, envelope.get(), sidecars
+            )
             false
         else:
           overseer.missingSidecars.incl(gloasBlock.root)
           entry.flags.incl(DagEntryFlag.MissingSidecars)
           # Preserve envelope
           overseer.gloasEnvelopeQuarantine[].addOrphan(
-            dag.finalizedHead.slot, envelope.get())
+            dag.finalizedHead.slot, envelope.get()
+          )
           false
       else:
         if commitmentsLen > 0:
@@ -4046,26 +3950,23 @@ proc doLateBlockProcessing(
           entry.flags.incl(DagEntryFlag.MissingEnvelope)
           if sidecars.isSome():
             # Preserve sidecars
-            overseer.gloasColumnQuarantine[].put(
-              gloasBlock.root, sidecars.get(), false)
+            overseer.gloasColumnQuarantine[].put(gloasBlock.root, sidecars.get(), false)
           false
         else:
           true
     else:
       if envelope.isSome():
         overseer.gloasEnvelopeQuarantine[].addOrphan(
-          dag.finalizedHead.slot, envelope.get())
+          dag.finalizedHead.slot, envelope.get()
+        )
       if sidecars.isSome():
-        overseer.gloasColumnQuarantine[].put(
-          gloasBlock.root, sidecars.get(), false)
+        overseer.gloasColumnQuarantine[].put(gloasBlock.root, sidecars.get(), false)
       false
   let
     dagSrc =
       case src
-      of BlocksSource.OrphansQuarantine:
-        DagBlockSourceType.Orphan
-      of BlocksSource.SidecarlessQuarantine:
-        DagBlockSourceType.Sidecarless
+      of BlocksSource.OrphansQuarantine: DagBlockSourceType.Orphan
+      of BlocksSource.SidecarlessQuarantine: DagBlockSourceType.Sidecarless
     missingSidecars =
       if eres:
         false
@@ -4073,30 +3974,28 @@ proc doLateBlockProcessing(
         if commitmentsLen == 0:
           false
         else:
-          not(overseer.gloasColumnQuarantine[].hasSidecars(gloasBlock.root))
+          not (overseer.gloasColumnQuarantine[].hasSidecars(gloasBlock.root))
 
   overseer.updatePeer(
     overseer.localPeerId,
     peerMustPresent = false,
-    bid.slot, bid.root,
+    bid.slot,
+    bid.root,
     gloasBlock.message.parent_root,
     sidecarsMissed = missingSidecars,
     envelopeMissed = false,
-    dagSrc)
+    dagSrc,
+  )
 
   eres
 
 proc doLateBlockProcessing(
-    overseer: SyncOverseerRef2,
-    gloasBlock: heze.SignedBeaconBlock,
-    src: BlocksSource
+    overseer: SyncOverseerRef2, gloasBlock: heze.SignedBeaconBlock, src: BlocksSource
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   raiseAssert("TODO: Unsupported fork")
 
 proc checkData(
-    overseer: SyncOverseerRef2,
-    head: BlockId,
-    src: BlocksSource
+    overseer: SyncOverseerRef2, head: BlockId, src: BlocksSource
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   let
     dag = overseer.consensusManager.dag
@@ -4120,8 +4019,7 @@ proc checkData(
       for blck in recovery:
         withBlck(blck):
           when consensusFork >= ConsensusFork.Deneb:
-            discard quarantine[].addSidecarless(
-              dag.finalizedHead.slot, forkyBlck)
+            discard quarantine[].addSidecarless(dag.finalizedHead.slot, forkyBlck)
           else:
             raiseAssert "Incorrect block's fork"
 
@@ -4135,18 +4033,14 @@ proc checkData(
         fork = consensusFork
 
       debug "Processing late block"
-      if not(await overseer.doLateBlockProcessing(forkyBlck, src)):
+      if not (await overseer.doLateBlockProcessing(forkyBlck, src)):
         recovery.add(signedBlock)
       else:
         res = true
 
   res
 
-proc recoverBlocks(
-    overseer: SyncOverseerRef2,
-    head: BlockId,
-) =
-
+proc recoverBlocks(overseer: SyncOverseerRef2, head: BlockId) =
   logScope:
     source = "syncdag"
     local_head = shortLog(head)
@@ -4160,8 +4054,7 @@ proc recoverBlocks(
 proc lateBlockMonitoringLoop(
     overseer: SyncOverseerRef2
 ): Future[void] {.async: (raises: []).} =
-  let
-    dag = overseer.consensusManager.dag
+  let dag = overseer.consensusManager.dag
 
   debug "Late block monitoring established"
 
@@ -4175,16 +4068,13 @@ proc lateBlockMonitoringLoop(
         head = dag.head.bid
 
       if wallSlot > dag.head.slot:
-        if not(await overseer.checkData(
-          head, BlocksSource.OrphansQuarantine)):
-          if not(await overseer.checkData(
-            head, BlocksSource.SidecarlessQuarantine)):
+        if not (await overseer.checkData(head, BlocksSource.OrphansQuarantine)):
+          if not (await overseer.checkData(head, BlocksSource.SidecarlessQuarantine)):
             # Recover missing blocks from the network.
             overseer.recoverBlocks(head)
         await sleepAsync(500.milliseconds)
       else:
         await sleepAsync(1.seconds)
-
   except CancelledError:
     discard
 
@@ -4192,14 +4082,9 @@ proc lateBlockMonitoringLoop(
 
 proc peerPoolFilter(peer: Peer): bool {.gcsafe, raises: [].} =
   # We use this callback because `nim-libp2p` does not disconnect immediately.
-  if peer.connectionState in [Disconnecting, Disconnected]:
-    false
-  else:
-    true
+  if peer.connectionState in [Disconnecting, Disconnected]: false else: true
 
-proc mainLoop*(
-    overseer: SyncOverseerRef2
-): Future[void] {.async: (raises: []).} =
+proc mainLoop*(overseer: SyncOverseerRef2): Future[void] {.async: (raises: []).} =
   let dag = overseer.consensusManager.dag
 
   logScope:
@@ -4210,10 +4095,8 @@ proc mainLoop*(
     fulu_fork_epoch = dag.cfg.FULU_FORK_EPOCH
     backfill_slot = dag.backfill.slot
 
-  overseer.fblockBuffer =
-    BlocksRangeBuffer.init(SyncQueueKind.Forward, 320)
-  overseer.bblockBuffer =
-    BlocksRangeBuffer.init(SyncQueueKind.Backward, 320)
+  overseer.fblockBuffer = BlocksRangeBuffer.init(SyncQueueKind.Forward, 320)
+  overseer.bblockBuffer = BlocksRangeBuffer.init(SyncQueueKind.Backward, 320)
 
   info "Sync overseer started"
 
@@ -4225,8 +4108,7 @@ proc mainLoop*(
     lateBlockMonitoringLoopFut = overseer.lateBlockMonitoringLoop()
     missingBlocksMonitoringLoopFut = overseer.missingBlocksMonitoringLoop()
     missingSidecarsMonitoringLoopFut = overseer.missingSidecarsMonitoringLoop()
-    missingEnvelopesMonitoringLoopFut =
-      overseer.missingEnvelopesMonitoringLoop()
+    missingEnvelopesMonitoringLoopFut = overseer.missingEnvelopesMonitoringLoop()
 
   while true:
     let peer =
@@ -4239,10 +4121,11 @@ proc mainLoop*(
           pending.add(entry.peerLoopFut)
         await cancelAndWait(pending)
         await cancelAndWait(
-          gossipMonitoringLoopFut, blockMonitoringLoopFut,
-          finalMonitoringLoopFut, timeMonitoringLoopFut,
-          lateBlockMonitoringLoopFut, missingBlocksMonitoringLoopFut,
-          missingSidecarsMonitoringLoopFut, missingEnvelopesMonitoringLoopFut)
+          gossipMonitoringLoopFut, blockMonitoringLoopFut, finalMonitoringLoopFut,
+          timeMonitoringLoopFut, lateBlockMonitoringLoopFut,
+          missingBlocksMonitoringLoopFut, missingSidecarsMonitoringLoopFut,
+          missingEnvelopesMonitoringLoopFut,
+        )
         return
     var entry = overseer.sdag.mgetOrPut(peer)
     overseer.updatePeerStatus(peer)
@@ -4282,21 +4165,18 @@ proc initEraInformation(overseer: SyncOverseerRef2) =
     lastEra = era
 
   if bid.isSome():
-    debug "Latest ERA head has been found",
-      latest_block_id = shortLog(bid.get())
+    debug "Latest ERA head has been found", latest_block_id = shortLog(bid.get())
     overseer.eraBid = Opt.some(bid.get())
   else:
-    warn "Unable to find latest ERA head",
-      latest_era = latestEra, last_era = lastEra
+    warn "Unable to find latest ERA head", latest_era = latestEra, last_era = lastEra
 
 proc start*(overseer: SyncOverseerRef2) =
   overseer.initEraInformation()
   overseer.loopFuture = overseer.mainLoop()
 
 proc stop*(overseer: SyncOverseerRef2) {.async: (raises: []).} =
-  doAssert(not(isNil(overseer.loopFuture)),
-           "SyncOverseer was not started yet")
-  if not(overseer.loopFuture.finished()):
+  doAssert(not (isNil(overseer.loopFuture)), "SyncOverseer was not started yet")
+  if not (overseer.loopFuture.finished()):
     await cancelAndWait(overseer.loopFuture)
 
 proc syncDistance*(overseer: SyncOverseerRef2): uint64 =
@@ -4304,10 +4184,7 @@ proc syncDistance*(overseer: SyncOverseerRef2): uint64 =
     wallSlot = overseer.beaconClock.currentSlot()
     dag = overseer.consensusManager.dag
     syncedSlot =
-      if overseer.lastSeenHead.isNone():
-        wallSlot
-      else:
-        overseer.lastSeenHead.get.slot
+      if overseer.lastSeenHead.isNone(): wallSlot else: overseer.lastSeenHead.get.slot
 
   if syncedSlot < dag.head.slot:
     return 0'u64
@@ -4320,13 +4197,11 @@ proc syncDistance*(overseer: SyncOverseerRef2): uint64 =
 proc syncInProgress*(overseer: SyncOverseerRef2): bool =
   overseer.syncDistance() > 0
 
-proc syncStatusMessage*(
-    overseer: SyncOverseerRef2,
-): string =
+proc syncStatusMessage*(overseer: SyncOverseerRef2): string =
   let
     dag = overseer.consensusManager.dag
     wallSlot = overseer.beaconClock.currentSlot()
-    optimistic = not(dag.head.executionValid)
+    optimistic = not (dag.head.executionValid)
     optSuffix = if optimistic: " [opt]" else: ""
     lcSuffix =
       if overseer.consensusManager[].shouldSyncViaLightClient(wallSlot):
@@ -4354,8 +4229,7 @@ proc debugRootSyncJsonDump*(overseer: SyncOverseerRef2): string =
       return "{\"roots\":{}}"
 
   func currentHead(entry: SyncDagEntryRef): bool =
-    (entry.blockId.slot == localHead.slot) and
-      (entry.blockId.root == localHead.root)
+    (entry.blockId.slot == localHead.slot) and (entry.blockId.root == localHead.root)
 
   func getSource(entry: SyncDagEntryRef): string =
     var res: seq[string]
@@ -4386,16 +4260,13 @@ proc debugRootSyncJsonDump*(overseer: SyncOverseerRef2): string =
     if currentHead(entry):
       "[]"
     else:
-      withConsensusFork(
-        overseer.consensusForkAtEpoch(entry.blockId.slot.epoch())):
+      withConsensusFork(overseer.consensusForkAtEpoch(entry.blockId.slot.epoch())):
         when consensusFork < ConsensusFork.Fulu:
           "[]"
         elif consensusFork == ConsensusFork.Fulu:
-          $(overseer.fuluColumnQuarantine[].getMissingColumnsMap(
-            entry.blockId.root))
+          $(overseer.fuluColumnQuarantine[].getMissingColumnsMap(entry.blockId.root))
         elif consensusFork == ConsensusFork.Gloas:
-          $(overseer.gloasColumnQuarantine[].getMissingColumnsMap(
-            entry.blockId.root))
+          $(overseer.gloasColumnQuarantine[].getMissingColumnsMap(entry.blockId.root))
         else:
           raiseAssert "Unsupported fork!"
 
@@ -4425,13 +4296,10 @@ proc debugRootSyncJsonDump*(overseer: SyncOverseerRef2): string =
       getBid(entry.parent)
 
   func getItem(entry: SyncDagEntryRef): string =
-    "\"" & getBid(entry) & "\":{" &
-      "\"flags\":" & getFlags(entry) & "," &
-      "\"source\":" & getSource(entry) & "," &
-      "\"missing_map\":" & getMissingMap(entry) & "," &
-      "\"locations\":" & getLocation(entry) & "," &
-      "\"parent_root\":\"" & getParent(entry) & "\"" &
-    "}"
+    "\"" & getBid(entry) & "\":{" & "\"flags\":" & getFlags(entry) & "," & "\"source\":" &
+      getSource(entry) & "," & "\"missing_map\":" & getMissingMap(entry) & "," &
+      "\"locations\":" & getLocation(entry) & "," & "\"parent_root\":\"" &
+      getParent(entry) & "\"" & "}"
 
   var items: seq[string]
   items.add(getItem(entry))

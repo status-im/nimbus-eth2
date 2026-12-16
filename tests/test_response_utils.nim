@@ -9,9 +9,9 @@
 {.used.}
 
 import unittest2
-import ../beacon_chain/sync/[sync_range, response_utils],
-       ../beacon_chain/spec/[forks, column_map]
-
+import
+  ../beacon_chain/sync/[sync_range, response_utils],
+  ../beacon_chain/spec/[forks, column_map]
 
 type
   GloasBlockChainItem =
@@ -20,8 +20,7 @@ type
   GloasBlockChainResultItem =
     tuple[fork: ConsensusFork, slot, root, parentRoot, commitments, env: int]
 
-  GloasEnvelopeChainItem =
-    tuple[slot, root, parentRoot: int]
+  GloasEnvelopeChainItem = tuple[slot, root, parentRoot: int]
 
 func init(t: typedesc[SyncRange], srange: Slice[Slot]): SyncRange =
   SyncRange(slot: srange.a, count: uint64(len(srange)))
@@ -51,17 +50,11 @@ func genDenebKzgCommitments(count: int): deneb.KzgCommitments =
   deneb.KzgCommitments(res)
 
 func createFuluDataColumnSidecar(
-    slot: Slot,
-    index: ColumnIndex,
-    blobsCount = 1
+    slot: Slot, index: ColumnIndex, blobsCount = 1
 ): ref fulu.DataColumnSidecar =
   var res = fulu.DataColumnSidecar(
     index: index,
-    signed_block_header: SignedBeaconBlockHeader(
-      message: BeaconBlockHeader(
-        slot: slot
-      )
-    )
+    signed_block_header: SignedBeaconBlockHeader(message: BeaconBlockHeader(slot: slot)),
   )
   for i in 0 ..< blobsCount:
     discard res.column.add(default(KzgCell))
@@ -70,65 +63,51 @@ func createFuluDataColumnSidecar(
   newClone res
 
 func createGloasDataColumnSidecar(
-    slot: Slot,
-    index: ColumnIndex,
-    root: Eth2Digest
+    slot: Slot, index: ColumnIndex, root: Eth2Digest
 ): ref gloas.DataColumnSidecar =
-  newClone gloas.DataColumnSidecar(
-    index: index,
-    slot: slot,
-    beacon_block_root: root
-  )
+  newClone gloas.DataColumnSidecar(index: index, slot: slot, beacon_block_root: root)
 
 func createFuluColumnSidecarResponseRecordList(
-    slot: Slot,
-    root: Eth2Digest,
-    map: ColumnMap
+    slot: Slot, root: Eth2Digest, map: ColumnMap
 ): seq[FuluColumnSidecarResponseRecord] =
   var res: seq[FuluColumnSidecarResponseRecord]
   for index in map:
     let record = FuluColumnSidecarResponseRecord(
-      block_root: root,
-      sidecar: createFuluDataColumnSidecar(slot, index))
+      block_root: root, sidecar: createFuluDataColumnSidecar(slot, index)
+    )
     res.add(record)
   res
 
 func createGloasColumnSidecarResponseRecordList(
-    slot: Slot,
-    root: Eth2Digest,
-    map: ColumnMap
+    slot: Slot, root: Eth2Digest, map: ColumnMap
 ): seq[GloasColumnSidecarResponseRecord] =
   var res: seq[GloasColumnSidecarResponseRecord]
   for index in map:
     let record = GloasColumnSidecarResponseRecord(
-      block_root: root,
-      sidecar: createGloasDataColumnSidecar(slot, index, root))
+      block_root: root, sidecar: createGloasDataColumnSidecar(slot, index, root)
+    )
     res.add(record)
   res
 
 func createFuluDataColumnsByRootIdentifier(
-    slot: Slot,
-    map: ColumnMap,
-): tuple[ident: DataColumnsByRootIdentifier,
-         list: seq[ref fulu.DataColumnSidecar]] =
-    var
-      res1: DataColumnsByRootIdentifier
-      res2: seq[ref fulu.DataColumnSidecar]
-      res3: seq[ColumnIndex]
-    for index in map:
-      let sidecar = createFuluDataColumnSidecar(slot, index)
-      if res1.block_root.isZero():
-        res1.block_root = hash_tree_root(sidecar[].signed_block_header.message)
-      res3.add(sidecar[].index)
-      res2.add(sidecar)
-    res1.indices = List[ColumnIndex, Limit(NUMBER_OF_COLUMNS)](res3)
-    (res1, res2)
+    slot: Slot, map: ColumnMap
+): tuple[ident: DataColumnsByRootIdentifier, list: seq[ref fulu.DataColumnSidecar]] =
+  var
+    res1: DataColumnsByRootIdentifier
+    res2: seq[ref fulu.DataColumnSidecar]
+    res3: seq[ColumnIndex]
+  for index in map:
+    let sidecar = createFuluDataColumnSidecar(slot, index)
+    if res1.block_root.isZero():
+      res1.block_root = hash_tree_root(sidecar[].signed_block_header.message)
+    res3.add(sidecar[].index)
+    res2.add(sidecar)
+  res1.indices = List[ColumnIndex, Limit(NUMBER_OF_COLUMNS)](res3)
+  (res1, res2)
 
 func createGloasDataColumnsByRootIdentifier(
-    slot: Slot,
-    map: ColumnMap,
-): tuple[ident: DataColumnsByRootIdentifier,
-         list: seq[ref gloas.DataColumnSidecar]] =
+    slot: Slot, map: ColumnMap
+): tuple[ident: DataColumnsByRootIdentifier, list: seq[ref gloas.DataColumnSidecar]] =
   var
     res1: DataColumnsByRootIdentifier
     res2: seq[ref gloas.DataColumnSidecar]
@@ -144,8 +123,7 @@ func createGloasDataColumnsByRootIdentifier(
   (res1, res2)
 
 func createFuluDataColumnSidecarList(
-    sslice: Slice[Slot],
-    map: ColumnMap
+    sslice: Slice[Slot], map: ColumnMap
 ): seq[ref fulu.DataColumnSidecar] =
   var res: seq[ref fulu.DataColumnSidecar]
   for slot in sslice:
@@ -154,21 +132,16 @@ func createFuluDataColumnSidecarList(
   res
 
 func createGloasDataColumnSidecarList(
-    sslice: Slice[Slot],
-    map: ColumnMap
+    sslice: Slice[Slot], map: ColumnMap
 ): seq[ref gloas.DataColumnSidecar] =
   var res: seq[ref gloas.DataColumnSidecar]
   for slot in sslice:
     for index in map:
-      res.add(createGloasDataColumnSidecar(
-        slot, index, createDigest(int(slot))))
+      res.add(createGloasDataColumnSidecar(slot, index, createDigest(int(slot))))
   res
 
 func createFuluBlock(
-    slot: Slot,
-    root: Eth2Digest,
-    parentRoot: Eth2Digest,
-    commitmentsLength: int
+    slot: Slot, root: Eth2Digest, parentRoot: Eth2Digest, commitmentsLength: int
 ): ref ForkedSignedBeaconBlock =
   newClone ForkedSignedBeaconBlock(
     kind: ConsensusFork.Fulu,
@@ -177,14 +150,15 @@ func createFuluBlock(
         slot: slot,
         parent_root: parentRoot,
         body: fulu.BeaconBlockBody(
-          blob_kzg_commitments: genDenebKzgCommitments(commitmentsLength))),
-      root: root))
+          blob_kzg_commitments: genDenebKzgCommitments(commitmentsLength)
+        ),
+      ),
+      root: root,
+    ),
+  )
 
 func createGloasBlock(
-    slot: Slot,
-    root: Eth2Digest,
-    parentRoot: Eth2Digest,
-    commitmentsLength: int
+    slot: Slot, root: Eth2Digest, parentRoot: Eth2Digest, commitmentsLength: int
 ): ref ForkedSignedBeaconBlock =
   newClone ForkedSignedBeaconBlock(
     kind: ConsensusFork.Gloas,
@@ -195,35 +169,37 @@ func createGloasBlock(
         body: gloas.BeaconBlockBody(
           signed_execution_payload_bid: gloas.SignedExecutionPayloadBid(
             message: gloas.ExecutionPayloadBid(
-              blob_kzg_commitments: genGloasKzgCommitments(commitmentsLength))))),
-      root: root))
+              blob_kzg_commitments: genGloasKzgCommitments(commitmentsLength)
+            )
+          )
+        ),
+      ),
+      root: root,
+    ),
+  )
 
 func createGloasEnvelope(
-    slot: Slot,
-    root: Eth2Digest,
-    parentRoot: Eth2Digest
+    slot: Slot, root: Eth2Digest, parentRoot: Eth2Digest
 ): ref gloas.SignedExecutionPayloadEnvelope =
   newClone gloas.SignedExecutionPayloadEnvelope(
     message: gloas.ExecutionPayloadEnvelope(
       beacon_block_root: root,
       parent_beacon_block_root: parentRoot,
-      payload: gloas.ExecutionPayload(slot_number: slot)))
+      payload: gloas.ExecutionPayload(slot_number: slot),
+    )
+  )
 
 func createFuluItem(
-    slot: Slot,
-    root: Eth2Digest,
-    parentRoot: Eth2Digest,
-    commitmentsLength: int,
+    slot: Slot, root: Eth2Digest, parentRoot: Eth2Digest, commitmentsLength: int
 ): SyncResponseItem =
-  SyncResponseItem.init(
-    createFuluBlock(slot, root, parentRoot, commitmentsLength))
+  SyncResponseItem.init(createFuluBlock(slot, root, parentRoot, commitmentsLength))
 
 func createGloasItem(
     slot: Slot,
     root: Eth2Digest,
     parentRoot: Eth2Digest,
     commitmentsLength: int,
-    env: int
+    env: int,
 ): SyncResponseItem =
   let
     blck = createGloasBlock(slot, root, parentRoot, commitmentsLength)
@@ -244,22 +220,21 @@ func createGloasItemChain(
       blockParentRoot = createDigest(item.parentRoot)
     res.add(
       createGloasItem(
-        Slot(item.slot), blockRoot, blockParentRoot, item.commitments,
-        item.env))
+        Slot(item.slot), blockRoot, blockParentRoot, item.commitments, item.env
+      )
+    )
   res
 
 func createForkedBlock(
-    fork: ConsensusFork,
-    slot: Slot,
-    root: Eth2Digest,
-    parentRoot: Eth2Digest
+    fork: ConsensusFork, slot: Slot, root: Eth2Digest, parentRoot: Eth2Digest
 ): ref ForkedSignedBeaconBlock =
   withConsensusFork(fork):
     newClone ForkedSignedBeaconBlock.init(
       SignedBeaconBlock(consensusFork)(
-        message: BeaconBlock(consensusFork)(
-          slot: slot, parent_root: parentRoot),
-        root: root))
+        message: BeaconBlock(consensusFork)(slot: slot, parent_root: parentRoot),
+        root: root,
+      )
+    )
 
 func createGloasBlockChain(
     items: openArray[GloasBlockChainItem]
@@ -271,11 +246,11 @@ func createGloasBlockChain(
       blockParentRoot = createDigest(item.parentRoot)
 
     if item.fork == ConsensusFork.Gloas:
-      res.add(createGloasBlock(
-        Slot(item.slot), blockRoot, blockParentRoot, item.commitments))
+      res.add(
+        createGloasBlock(Slot(item.slot), blockRoot, blockParentRoot, item.commitments)
+      )
     else:
-      res.add(createForkedBlock(
-        item.fork, Slot(item.slot), blockRoot, blockParentRoot))
+      res.add(createForkedBlock(item.fork, Slot(item.slot), blockRoot, blockParentRoot))
   res
 
 func createGloasEnvelopeChain(
@@ -289,9 +264,7 @@ func createGloasEnvelopeChain(
     res.add(createGloasEnvelope(Slot(item.slot), blockRoot, blockParentRoot))
   res
 
-func createBlockChain(
-    slots: openArray[Slot]
-): seq[ref ForkedSignedBeaconBlock] =
+func createBlockChain(slots: openArray[Slot]): seq[ref ForkedSignedBeaconBlock] =
   var
     res: seq[ref ForkedSignedBeaconBlock]
     root = 0
@@ -314,7 +287,7 @@ func createBlockChain(
 func compareBlock(a, b: ref ForkedSignedBeaconBlock): bool =
   if isNil(a) and isNil(b):
     return true
-  if isNil(a) and not(isNil(b)) or (isNil(b) and not(isNil(a))):
+  if isNil(a) and not (isNil(b)) or (isNil(b) and not (isNil(a))):
     return false
   let
     abid = a[].toBlockHid()
@@ -330,7 +303,7 @@ func compareBlock(a, b: ref ForkedSignedBeaconBlock): bool =
 func compareEnvelope(a, b: ref gloas.SignedExecutionPayloadEnvelope): bool =
   if isNil(a) and isNil(b):
     return true
-  if isNil(a) and not(isNil(b)) or (isNil(b) and not(isNil(a))):
+  if isNil(a) and not (isNil(b)) or (isNil(b) and not (isNil(a))):
     return false
   let
     abid = a[].toEnvelopeHid()
@@ -347,9 +320,9 @@ func compareResponseItem(a, b: openArray[SyncResponseItem]): bool =
   if len(a) == 0:
     return true
   for index, value in a.pairs():
-    if not(compareBlock(value.signedBlock, b[index].signedBlock)):
+    if not (compareBlock(value.signedBlock, b[index].signedBlock)):
       return false
-    if not(compareEnvelope(value.signedEnvelope, b[index].signedEnvelope)):
+    if not (compareEnvelope(value.signedEnvelope, b[index].signedEnvelope)):
       return false
   true
 
@@ -365,88 +338,59 @@ suite "Response utilities test suite":
       fork = ConsensusFork.Fulu
 
     check:
-      checkResponse(r1, fork,
-        createBlockChain([Slot(11)])).isOk() == true
-      checkResponse(r1, fork,
-        createBlockChain(@[])).isOk() == true
-      checkResponse(r1, fork,
-        createBlockChain(@[Slot(11), Slot(11)])).isOk() == false
-      checkResponse(r1, fork,
-        createBlockChain([Slot(10)])).isOk() == false
-      checkResponse(r1, fork,
-        createBlockChain([Slot(12)])).isOk() == false
+      checkResponse(r1, fork, createBlockChain([Slot(11)])).isOk() == true
+      checkResponse(r1, fork, createBlockChain(@[])).isOk() == true
+      checkResponse(r1, fork, createBlockChain(@[Slot(11), Slot(11)])).isOk() == false
+      checkResponse(r1, fork, createBlockChain([Slot(10)])).isOk() == false
+      checkResponse(r1, fork, createBlockChain([Slot(12)])).isOk() == false
 
-      checkResponse(r2, fork,
-        createBlockChain([Slot(11)])).isOk() == true
-      checkResponse(r2, fork,
-        createBlockChain([Slot(12)])).isOk() == true
-      checkResponse(r2, fork,
-        createBlockChain(@[])).isOk() == true
-      checkResponse(r2, fork,
-        createBlockChain([Slot(11), Slot(12)])).isOk() == true
-      checkResponse(r2, fork,
-        createBlockChain([Slot(12)])).isOk() == true
-      checkResponse(r2, fork,
-        createBlockChain([Slot(11), Slot(12), Slot(13)])).isOk() == false
-      checkResponse(r2, fork,
-        createBlockChain([Slot(10), Slot(11)])).isOk() == false
-      checkResponse(r2, fork,
-        createBlockChain([Slot(10)])).isOk() == false
-      checkResponse(r2, fork,
-        createBlockChain([Slot(12), Slot(11)])).isOk() == false
-      checkResponse(r2, fork,
-        createBlockChain([Slot(12), Slot(13)])).isOk() == false
-      checkResponse(r2, fork,
-        createBlockChain([Slot(13)])).isOk() == false
+      checkResponse(r2, fork, createBlockChain([Slot(11)])).isOk() == true
+      checkResponse(r2, fork, createBlockChain([Slot(12)])).isOk() == true
+      checkResponse(r2, fork, createBlockChain(@[])).isOk() == true
+      checkResponse(r2, fork, createBlockChain([Slot(11), Slot(12)])).isOk() == true
+      checkResponse(r2, fork, createBlockChain([Slot(12)])).isOk() == true
+      checkResponse(r2, fork, createBlockChain([Slot(11), Slot(12), Slot(13)])).isOk() ==
+        false
+      checkResponse(r2, fork, createBlockChain([Slot(10), Slot(11)])).isOk() == false
+      checkResponse(r2, fork, createBlockChain([Slot(10)])).isOk() == false
+      checkResponse(r2, fork, createBlockChain([Slot(12), Slot(11)])).isOk() == false
+      checkResponse(r2, fork, createBlockChain([Slot(12), Slot(13)])).isOk() == false
+      checkResponse(r2, fork, createBlockChain([Slot(13)])).isOk() == false
 
-      checkResponse(r2, fork,
-        createBlockChain([Slot(11), Slot(11)])).isOk() == false
-      checkResponse(r2, fork,
-        createBlockChain([Slot(12), Slot(12)])).isOk() == false
+      checkResponse(r2, fork, createBlockChain([Slot(11), Slot(11)])).isOk() == false
+      checkResponse(r2, fork, createBlockChain([Slot(12), Slot(12)])).isOk() == false
 
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(11)])).isOk() == true
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(12)])).isOk() == true
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(13)])).isOk() == true
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(11), Slot(12)])).isOk() == true
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(11), Slot(13)])).isOk() == true
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(12), Slot(13)])).isOk() == true
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(11), Slot(13), Slot(12)])).isOk() == false
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(12), Slot(13), Slot(11)])).isOk() == false
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(13), Slot(12), Slot(11)])).isOk() == false
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(13), Slot(11)])).isOk() == false
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(13), Slot(12)])).isOk() == false
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(12), Slot(11)])).isOk() == false
+      checkResponse(r3, fork, createBlockChain(@[Slot(11)])).isOk() == true
+      checkResponse(r3, fork, createBlockChain(@[Slot(12)])).isOk() == true
+      checkResponse(r3, fork, createBlockChain(@[Slot(13)])).isOk() == true
+      checkResponse(r3, fork, createBlockChain(@[Slot(11), Slot(12)])).isOk() == true
+      checkResponse(r3, fork, createBlockChain(@[Slot(11), Slot(13)])).isOk() == true
+      checkResponse(r3, fork, createBlockChain(@[Slot(12), Slot(13)])).isOk() == true
+      checkResponse(r3, fork, createBlockChain(@[Slot(11), Slot(13), Slot(12)])).isOk() ==
+        false
+      checkResponse(r3, fork, createBlockChain(@[Slot(12), Slot(13), Slot(11)])).isOk() ==
+        false
+      checkResponse(r3, fork, createBlockChain(@[Slot(13), Slot(12), Slot(11)])).isOk() ==
+        false
+      checkResponse(r3, fork, createBlockChain(@[Slot(13), Slot(11)])).isOk() == false
+      checkResponse(r3, fork, createBlockChain(@[Slot(13), Slot(12)])).isOk() == false
+      checkResponse(r3, fork, createBlockChain(@[Slot(12), Slot(11)])).isOk() == false
 
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(11), Slot(11), Slot(11)])).isOk() == false
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(11), Slot(12), Slot(12)])).isOk() == false
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(11), Slot(13), Slot(13)])).isOk() == false
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(12), Slot(13), Slot(13)])).isOk() == false
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(12), Slot(12), Slot(12)])).isOk() == false
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(13), Slot(13), Slot(13)])).isOk() == false
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(11), Slot(11)])).isOk() == false
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(12), Slot(12)])).isOk() == false
-      checkResponse(r3, fork,
-        createBlockChain(@[Slot(13), Slot(13)])).isOk() == false
+      checkResponse(r3, fork, createBlockChain(@[Slot(11), Slot(11), Slot(11)])).isOk() ==
+        false
+      checkResponse(r3, fork, createBlockChain(@[Slot(11), Slot(12), Slot(12)])).isOk() ==
+        false
+      checkResponse(r3, fork, createBlockChain(@[Slot(11), Slot(13), Slot(13)])).isOk() ==
+        false
+      checkResponse(r3, fork, createBlockChain(@[Slot(12), Slot(13), Slot(13)])).isOk() ==
+        false
+      checkResponse(r3, fork, createBlockChain(@[Slot(12), Slot(12), Slot(12)])).isOk() ==
+        false
+      checkResponse(r3, fork, createBlockChain(@[Slot(13), Slot(13), Slot(13)])).isOk() ==
+        false
+      checkResponse(r3, fork, createBlockChain(@[Slot(11), Slot(11)])).isOk() == false
+      checkResponse(r3, fork, createBlockChain(@[Slot(12), Slot(12)])).isOk() == false
+      checkResponse(r3, fork, createBlockChain(@[Slot(13), Slot(13)])).isOk() == false
 
     var
       chain1 = createBlockChain(@[Slot(11), Slot(12), Slot(13), Slot(14)])
@@ -467,24 +411,18 @@ suite "Response utilities test suite":
       checkResponse(r4, fork, chain3).isOk() == false
       checkResponse(r4, fork, chain4).isOk() == false
 
-  const
-    TestMaps = [ColumnMap.init([ColumnIndex(13), 51, 98, 110]), supernodeMap]
+  const TestMaps = [ColumnMap.init([ColumnIndex(13), 51, 98, 110]), supernodeMap]
 
   for columnMap in TestMaps:
-    let testName =
-      if len(columnMap) == NUMBER_OF_COLUMNS:
-        "[supernode]"
-      else:
-        "[node]"
+    let testName = if len(columnMap) == NUMBER_OF_COLUMNS: "[supernode]" else: "[node]"
 
-    test "groupSidecars(SyncRange, ColumnMap, fulu.DataColumnSidecar) " & testName & " test":
-      let chain =
-        createFuluDataColumnSidecarList(Slot(99)..Slot(131), columnMap)
+    test "groupSidecars(SyncRange, ColumnMap, fulu.DataColumnSidecar) " & testName &
+      " test":
+      let chain = createFuluDataColumnSidecarList(Slot(99) .. Slot(131), columnMap)
 
       block:
-        let res = groupSidecars(
-          cfg, SyncRange.init(Slot(100)..Slot(131)),
-          columnMap, chain)
+        let res =
+          groupSidecars(cfg, SyncRange.init(Slot(100) .. Slot(131)), columnMap, chain)
         check:
           res.isErr() == true
           res.error == "Invalid data column sidecar slot"
@@ -496,32 +434,30 @@ suite "Response utilities test suite":
 
         chain[0].index = ColumnIndex(127)
 
-        let res = groupSidecars(
-          cfg, SyncRange.init(Slot(99)..Slot(131)),
-          columnMap, chain)
+        let res =
+          groupSidecars(cfg, SyncRange.init(Slot(99) .. Slot(131)), columnMap, chain)
         check:
           res.isErr() == true
           res.error == "Invalid data column index"
 
       block:
-        let res = groupSidecars(
-          cfg, SyncRange.init(Slot(99)..Slot(131)),
-          columnMap, chain)
+        let res =
+          groupSidecars(cfg, SyncRange.init(Slot(99) .. Slot(131)), columnMap, chain)
         check:
           res.isErr() == true
           res.error == "DataColumnSidecar: Inclusion proof is invalid"
 
       block:
-        let
-          maxBlobs = int(cfg.get_blob_parameters(
-            Slot(99).epoch()).MAX_BLOBS_PER_BLOCK)
+        let maxBlobs =
+          int(cfg.get_blob_parameters(Slot(99).epoch()).MAX_BLOBS_PER_BLOCK)
         var bad = chain
         bad[0] = createFuluDataColumnSidecar(
-          chain[0][].signed_block_header.message.slot, chain[0][].index,
-          blobsCount = maxBlobs + 1)
-        let res = groupSidecars(
-          cfg, SyncRange.init(Slot(99)..Slot(131)),
-          columnMap, bad)
+          chain[0][].signed_block_header.message.slot,
+          chain[0][].index,
+          blobsCount = maxBlobs + 1,
+        )
+        let res =
+          groupSidecars(cfg, SyncRange.init(Slot(99) .. Slot(131)), columnMap, bad)
         check:
           res.isErr() == true
           res.error == "Data column contains too many blobs"
@@ -529,23 +465,21 @@ suite "Response utilities test suite":
       block:
         var bad = chain
         bad[0] = createFuluDataColumnSidecar(
-          chain[0][].signed_block_header.message.slot, chain[0][].index,
-          blobsCount = 0)
-        let res = groupSidecars(
-          cfg, SyncRange.init(Slot(99)..Slot(131)),
-          columnMap, bad)
+          chain[0][].signed_block_header.message.slot, chain[0][].index, blobsCount = 0
+        )
+        let res =
+          groupSidecars(cfg, SyncRange.init(Slot(99) .. Slot(131)), columnMap, bad)
         check:
           res.isErr() == true
           res.error == "Data column contains zero blobs"
 
-    test "groupSidecars(SyncRange, ColumnMap, gloas.DataColumnSidecar) " & testName & " test":
-      let chain =
-        createGloasDataColumnSidecarList(Slot(99)..Slot(131), columnMap)
+    test "groupSidecars(SyncRange, ColumnMap, gloas.DataColumnSidecar) " & testName &
+      " test":
+      let chain = createGloasDataColumnSidecarList(Slot(99) .. Slot(131), columnMap)
 
       block:
-        let res = groupSidecars(
-          SyncRange.init(Slot(100)..Slot(131)),
-          columnMap, chain)
+        let res =
+          groupSidecars(SyncRange.init(Slot(100) .. Slot(131)), columnMap, chain)
         check:
           res.isErr() == true
           res.error == "Invalid data column sidecar slot"
@@ -557,9 +491,7 @@ suite "Response utilities test suite":
 
         chain[0].index = ColumnIndex(127)
 
-        let res = groupSidecars(
-          SyncRange.init(Slot(99)..Slot(131)),
-          columnMap, chain)
+        let res = groupSidecars(SyncRange.init(Slot(99) .. Slot(131)), columnMap, chain)
         check:
           res.isErr() == true
           res.error == "Invalid data column index"
@@ -573,21 +505,18 @@ suite "Response utilities test suite":
           chain[1][].index = chain[0][].index
           chain[0][].index = tmp
 
-        let res = groupSidecars(
-          SyncRange.init(Slot(99)..Slot(131)),
-          columnMap, chain)
+        let res = groupSidecars(SyncRange.init(Slot(99) .. Slot(131)), columnMap, chain)
         check:
           res.isErr() == true
           res.error == "Invalid order or duplicate data column sidecars found"
 
       block:
-        let res = groupSidecars(
-          SyncRange.init(Slot(99)..Slot(131)),
-          columnMap, chain)
+        let res = groupSidecars(SyncRange.init(Slot(99) .. Slot(131)), columnMap, chain)
         check:
           res.isOk() == true
 
-    test "groupSidecars(DataColumnsByRootIdentifier, fulu.DataColumnSidecar) " & testName & " test":
+    test "groupSidecars(DataColumnsByRootIdentifier, fulu.DataColumnSidecar) " & testName &
+      " test":
       let
         s0 = createFuluDataColumnsByRootIdentifier(Slot(100), columnMap)
         s1 = createFuluDataColumnsByRootIdentifier(Slot(101), columnMap)
@@ -600,7 +529,8 @@ suite "Response utilities test suite":
           res = groupSidecars(cfg, idents, len(sidecars) - 1, sidecars)
         check:
           res.isErr() == true
-          res.error == "Number of data columns received is greater than number of requested"
+          res.error ==
+            "Number of data columns received is greater than number of requested"
 
       block:
         let
@@ -640,20 +570,21 @@ suite "Response utilities test suite":
 
       block:
         let
-          maxBlobs = int(cfg.get_blob_parameters(
-            Slot(100).epoch()).MAX_BLOBS_PER_BLOCK)
+          maxBlobs = int(cfg.get_blob_parameters(Slot(100).epoch()).MAX_BLOBS_PER_BLOCK)
           sidecar = createFuluDataColumnSidecar(
-            Slot(100), ColumnIndex(13), blobsCount = maxBlobs + 1)
+            Slot(100), ColumnIndex(13), blobsCount = maxBlobs + 1
+          )
           ident = DataColumnsByRootIdentifier(
             block_root: hash_tree_root(sidecar[].signed_block_header.message),
-            indices: List[ColumnIndex, Limit(NUMBER_OF_COLUMNS)](
-              @[sidecar[].index]))
+            indices: List[ColumnIndex, Limit(NUMBER_OF_COLUMNS)](@[sidecar[].index]),
+          )
           res = groupSidecars(cfg, [ident], 1, [sidecar])
         check:
           res.isErr() == true
           res.error == "Data column contains too many blobs"
 
-    test "groupSidecars(DataColumnsByRootIdentifier, gloas.DataColumnSidecar) " & testName & " test":
+    test "groupSidecars(DataColumnsByRootIdentifier, gloas.DataColumnSidecar) " &
+      testName & " test":
       let
         s0 = createGloasDataColumnsByRootIdentifier(Slot(100), columnMap)
         s1 = createGloasDataColumnsByRootIdentifier(Slot(101), columnMap)
@@ -666,7 +597,8 @@ suite "Response utilities test suite":
           res = groupSidecars(idents, len(sidecars) - 1, sidecars)
         check:
           res.isErr() == true
-          res.error == "Number of data columns received is greater than number of requested"
+          res.error ==
+            "Number of data columns received is greater than number of requested"
 
       block:
         let
@@ -712,110 +644,136 @@ suite "Response utilities test suite":
           res = groupSidecars(idents, len(sidecars), sidecars)
         check res.isOk() == true
 
-    test "validateBlocks(SyncRange, SyncResponseItem, FuluColumnSidecarResponseRecord) " & testName & " test":
+    test "validateBlocks(SyncRange, SyncResponseItem, FuluColumnSidecarResponseRecord) " &
+      testName & " test":
       let
         i1 = createFuluItem(Slot(100), createDigest(100), createDigest(0), 5)
         i2 = createFuluItem(Slot(101), createDigest(101), createDigest(100), 5)
         i3 = createFuluItem(Slot(102), createDigest(102), createDigest(101), 0)
         i4 = createFuluItem(Slot(103), createDigest(103), createDigest(102), 5)
-        c1 = createFuluColumnSidecarResponseRecordList(Slot(100), createDigest(100), columnMap)
-        c2 = createFuluColumnSidecarResponseRecordList(Slot(101), createDigest(101), columnMap)
-        c3 = createFuluColumnSidecarResponseRecordList(Slot(102), createDigest(102), columnMap)
-        c4 = createFuluColumnSidecarResponseRecordList(Slot(103), createDigest(103), columnMap)
+        c1 = createFuluColumnSidecarResponseRecordList(
+          Slot(100), createDigest(100), columnMap
+        )
+        c2 = createFuluColumnSidecarResponseRecordList(
+          Slot(101), createDigest(101), columnMap
+        )
+        c3 = createFuluColumnSidecarResponseRecordList(
+          Slot(102), createDigest(102), columnMap
+        )
+        c4 = createFuluColumnSidecarResponseRecordList(
+          Slot(103), createDigest(103), columnMap
+        )
 
       block:
         let res = validateBlocks(
-          SyncRange.init(Slot(100)..Slot(103)), [i1, i2, i3, i4], c1 & c2 & c4)
+          SyncRange.init(Slot(100) .. Slot(103)), [i1, i2, i3, i4], c1 & c2 & c4
+        )
         check res.isOk() == true
 
       block:
         let res = validateBlocks(
-          SyncRange.init(Slot(100)..Slot(103)), [i1, i2, i3, i4], c1 & c2 & c3 & c4)
+          SyncRange.init(Slot(100) .. Slot(103)), [i1, i2, i3, i4], c1 & c2 & c3 & c4
+        )
         check res.isOk() == true
 
       block:
         let res = validateBlocks(
-          SyncRange.init(Slot(100)..Slot(103)), [i2, i3, i4], c1 & c2 & c4)
+          SyncRange.init(Slot(100) .. Slot(103)), [i2, i3, i4], c1 & c2 & c4
+        )
         check:
           res.isErr() == true
           res.error == MissingErrorKind.Blocks
 
       block:
         let res = validateBlocks(
-          SyncRange.init(Slot(100)..Slot(103)), [i1, i3, i4], c1 & c2 & c4)
+          SyncRange.init(Slot(100) .. Slot(103)), [i1, i3, i4], c1 & c2 & c4
+        )
         check:
           res.isErr() == true
           res.error == MissingErrorKind.Blocks
 
       block:
-        let res = validateBlocks(
-          SyncRange.init(Slot(100)..Slot(103)), [i1, i2, i4], c2 & c4)
+        let res =
+          validateBlocks(SyncRange.init(Slot(100) .. Slot(103)), [i1, i2, i4], c2 & c4)
         check:
           res.isErr() == true
           res.error == MissingErrorKind.Sidecars
 
       block:
-        let res = validateBlocks(
-          SyncRange.init(Slot(100)..Slot(103)), [i1, i2, i4], c1 & c2)
+        let res =
+          validateBlocks(SyncRange.init(Slot(100) .. Slot(103)), [i1, i2, i4], c1 & c2)
         check:
           res.isErr() == true
           res.error == MissingErrorKind.Sidecars
 
-    test "validateBlocks(SyncRange, SyncResponseItem, GloasColumnSidecarResponseRecord) " & testName & " test":
+    test "validateBlocks(SyncRange, SyncResponseItem, GloasColumnSidecarResponseRecord) " &
+      testName & " test":
       let
         i1 = createGloasItem(Slot(100), createDigest(100), createDigest(0), 5, 1)
         i2 = createGloasItem(Slot(101), createDigest(101), createDigest(100), 5, 1)
         i3 = createGloasItem(Slot(102), createDigest(102), createDigest(101), 0, 0)
         i4 = createGloasItem(Slot(103), createDigest(103), createDigest(102), 5, 1)
         i5 = createGloasItem(Slot(104), createDigest(104), createDigest(103), 5, 0)
-        c1 = createGloasColumnSidecarResponseRecordList(Slot(100), createDigest(100), columnMap)
-        c2 = createGloasColumnSidecarResponseRecordList(Slot(101), createDigest(101), columnMap)
-        c3 = createGloasColumnSidecarResponseRecordList(Slot(102), createDigest(102), columnMap)
-        c4 = createGloasColumnSidecarResponseRecordList(Slot(103), createDigest(103), columnMap)
+        c1 = createGloasColumnSidecarResponseRecordList(
+          Slot(100), createDigest(100), columnMap
+        )
+        c2 = createGloasColumnSidecarResponseRecordList(
+          Slot(101), createDigest(101), columnMap
+        )
+        c3 = createGloasColumnSidecarResponseRecordList(
+          Slot(102), createDigest(102), columnMap
+        )
+        c4 = createGloasColumnSidecarResponseRecordList(
+          Slot(103), createDigest(103), columnMap
+        )
 
       block:
         let res = validateBlocks(
-          SyncRange.init(Slot(100)..Slot(103)), [i1, i2, i3, i4], c1 & c2 & c4)
+          SyncRange.init(Slot(100) .. Slot(103)), [i1, i2, i3, i4], c1 & c2 & c4
+        )
         check res.isOk() == true
 
       block:
         let res = validateBlocks(
-          SyncRange.init(Slot(100)..Slot(103)), [i1, i2, i3, i4], c1 & c2 & c3 & c4)
+          SyncRange.init(Slot(100) .. Slot(103)), [i1, i2, i3, i4], c1 & c2 & c3 & c4
+        )
         check:
           res.isErr() == true
           res.error == MissingErrorKind.Envelopes
 
       block:
         let res = validateBlocks(
-          SyncRange.init(Slot(100)..Slot(103)), [i2, i3, i4], c1 & c2 & c4)
+          SyncRange.init(Slot(100) .. Slot(103)), [i2, i3, i4], c1 & c2 & c4
+        )
         check:
           res.isErr() == true
           res.error == MissingErrorKind.Blocks
 
       block:
         let res = validateBlocks(
-          SyncRange.init(Slot(100)..Slot(103)), [i1, i3, i4], c1 & c2 & c4)
+          SyncRange.init(Slot(100) .. Slot(103)), [i1, i3, i4], c1 & c2 & c4
+        )
         check:
           res.isErr() == true
           res.error == MissingErrorKind.Blocks
 
       block:
-        let res = validateBlocks(
-          SyncRange.init(Slot(100)..Slot(103)), [i1, i2, i4], c2 & c4)
+        let res =
+          validateBlocks(SyncRange.init(Slot(100) .. Slot(103)), [i1, i2, i4], c2 & c4)
         check:
           res.isErr() == true
           res.error == MissingErrorKind.Sidecars
 
       block:
-        let res = validateBlocks(
-          SyncRange.init(Slot(100)..Slot(103)), [i1, i2, i4], c1 & c2)
+        let res =
+          validateBlocks(SyncRange.init(Slot(100) .. Slot(103)), [i1, i2, i4], c1 & c2)
         check:
           res.isErr() == true
           res.error == MissingErrorKind.Sidecars
 
       block:
-        let res = validateBlocks(
-          SyncRange.init(Slot(102)..Slot(104)), [i3, i4, i5], c4)
+        let res =
+          validateBlocks(SyncRange.init(Slot(102) .. Slot(104)), [i3, i4, i5], c4)
         check:
           res.isOk() == true
 
@@ -823,7 +781,8 @@ suite "Response utilities test suite":
         var i5 = i1
         i5.signedEnvelope = nil
         let res = validateBlocks(
-          SyncRange.init(Slot(100)..Slot(103)), [i5, i2, i3, i4], c1 & c2 & c4)
+          SyncRange.init(Slot(100) .. Slot(103)), [i5, i2, i3, i4], c1 & c2 & c4
+        )
         check:
           res.isErr() == true
           res.error == MissingErrorKind.Envelopes
@@ -838,26 +797,29 @@ suite "Response utilities test suite":
 
     check:
       checkResponse(
-        SyncRange.init(Slot(100)..Slot(104)),
+        SyncRange.init(Slot(100) .. Slot(104)),
         ConsensusFork.Gloas,
-        default(seq[ref ForkedSignedBeaconBlock])).isOk() == true
+        default(seq[ref ForkedSignedBeaconBlock]),
+      )
+        .isOk() == true
       checkResponse(
-        SyncRange.init(Slot(100)..Slot(104)),
+        SyncRange.init(Slot(100) .. Slot(104)),
         ConsensusFork.Gloas,
-        [b1, b2, b3, b4, b5]).isOk() == true
+        [b1, b2, b3, b4, b5],
+      )
+        .isOk() == true
 
     block:
       let
-        srange = SyncRange.init(Slot(100)..Slot(103))
-        res = checkResponse(srange, ConsensusFork.Gloas,
-          [b1, b2, b3, b4, b5])
+        srange = SyncRange.init(Slot(100) .. Slot(103))
+        res = checkResponse(srange, ConsensusFork.Gloas, [b1, b2, b3, b4, b5])
       check:
         res.isErr() == true
         res.error == "Number of received blocks greater than number of requested"
 
     block:
       let
-        srange = SyncRange.init(Slot(100)..Slot(100))
+        srange = SyncRange.init(Slot(100) .. Slot(100))
         res = checkResponse(srange, ConsensusFork.Fulu, [b1])
       check:
         res.isErr() == true
@@ -865,7 +827,7 @@ suite "Response utilities test suite":
 
     block:
       let
-        srange = SyncRange.init(Slot(100)..Slot(103))
+        srange = SyncRange.init(Slot(100) .. Slot(103))
         res = checkResponse(srange, ConsensusFork.Gloas, [b1, b2, b3, b5])
       check:
         res.isErr() == true
@@ -873,7 +835,7 @@ suite "Response utilities test suite":
 
     block:
       let
-        srange = SyncRange.init(Slot(100)..Slot(103))
+        srange = SyncRange.init(Slot(100) .. Slot(103))
         res = checkResponse(srange, ConsensusFork.Gloas, [b1, b2, b2, b4])
       check:
         res.isErr() == true
@@ -881,7 +843,7 @@ suite "Response utilities test suite":
 
     block:
       let
-        srange = SyncRange.init(Slot(100)..Slot(103))
+        srange = SyncRange.init(Slot(100) .. Slot(103))
         res = checkResponse(srange, ConsensusFork.Gloas, [b1, b3, b2, b4])
       check:
         res.isErr() == true
@@ -898,15 +860,16 @@ suite "Response utilities test suite":
     block:
       check:
         checkResponse(
-          SyncRange.init(Slot(100)..Slot(104)),
-          default(seq[ref gloas.SignedExecutionPayloadEnvelope])).isOk() == true
-        checkResponse(
-          SyncRange.init(Slot(100)..Slot(104)),
-          [e1, e2, e3, e4, e5]).isOk() == true
+          SyncRange.init(Slot(100) .. Slot(104)),
+          default(seq[ref gloas.SignedExecutionPayloadEnvelope]),
+        )
+          .isOk() == true
+        checkResponse(SyncRange.init(Slot(100) .. Slot(104)), [e1, e2, e3, e4, e5])
+          .isOk() == true
 
     block:
       let
-        srange = SyncRange.init(Slot(100)..Slot(103))
+        srange = SyncRange.init(Slot(100) .. Slot(103))
         res = checkResponse(srange, [e1, e2, e3, e4, e5])
       check:
         res.isErr() == true
@@ -914,7 +877,7 @@ suite "Response utilities test suite":
 
     block:
       let
-        srange = SyncRange.init(Slot(100)..Slot(103))
+        srange = SyncRange.init(Slot(100) .. Slot(103))
         res = checkResponse(srange, [e1, e2, e3, e5])
       check:
         res.isErr() == true
@@ -922,7 +885,7 @@ suite "Response utilities test suite":
 
     block:
       let
-        srange = SyncRange.init(Slot(100)..Slot(103))
+        srange = SyncRange.init(Slot(100) .. Slot(103))
         res = checkResponse(srange, [e1, e2, e2, e4])
       check:
         res.isErr() == true
@@ -930,7 +893,7 @@ suite "Response utilities test suite":
 
     block:
       let
-        srange = SyncRange.init(Slot(100)..Slot(103))
+        srange = SyncRange.init(Slot(100) .. Slot(103))
         res = checkResponse(srange, [e1, e3, e2, e4])
       check:
         res.isErr() == true
@@ -946,8 +909,11 @@ suite "Response utilities test suite":
 
     block:
       let roots = [
-        createDigest(100), createDigest(101), createDigest(102),
-        createDigest(103), createDigest(104)
+        createDigest(100),
+        createDigest(101),
+        createDigest(102),
+        createDigest(103),
+        createDigest(104),
       ]
       check:
         checkResponse(roots, [b1, b2, b3, b4, b5]).isOk()
@@ -958,10 +924,8 @@ suite "Response utilities test suite":
         checkResponse(roots, default(seq[ref ForkedSignedBeaconBlock])).isOk()
 
     block:
-      let roots = [
-        createDigest(100), createDigest(101), createDigest(102),
-        createDigest(103)
-      ]
+      let roots =
+        [createDigest(100), createDigest(101), createDigest(102), createDigest(103)]
       check:
         checkResponse(roots, [b1, b2, b3, b4]).isOk()
       let res1 = checkResponse(roots, [b1, b2, b3, b4, b5])
@@ -987,8 +951,11 @@ suite "Response utilities test suite":
 
     block:
       let roots = [
-        createDigest(100), createDigest(101), createDigest(102),
-        createDigest(103), createDigest(104)
+        createDigest(100),
+        createDigest(101),
+        createDigest(102),
+        createDigest(103),
+        createDigest(104),
       ]
       check:
         checkResponse(roots, [e1, e2, e3, e4, e5]).isOk()
@@ -996,13 +963,12 @@ suite "Response utilities test suite":
         checkResponse(roots, [e1]).isOk()
         checkResponse(roots, [e3]).isOk()
         checkResponse(roots, [e5]).isOk()
-        checkResponse(roots, default(seq[ref gloas.SignedExecutionPayloadEnvelope])).isOk()
+        checkResponse(roots, default(seq[ref gloas.SignedExecutionPayloadEnvelope]))
+          .isOk()
 
     block:
-      let roots = [
-        createDigest(100), createDigest(101), createDigest(102),
-        createDigest(103)
-      ]
+      let roots =
+        [createDigest(100), createDigest(101), createDigest(102), createDigest(103)]
       check:
         checkResponse(roots, [e1, e2, e3, e4]).isOk()
       let res1 = checkResponse(roots, [e1, e2, e3, e4, e5])
@@ -1021,108 +987,106 @@ suite "Response utilities test suite":
   test "combineResponse() test":
     let TestVectors = [
       (
-        Slot(31)..Slot(36),
+        Slot(31) .. Slot(36),
         default(seq[GloasBlockChainItem]),
         default(seq[GloasEnvelopeChainItem]),
-         Result[seq[GloasBlockChainResultItem], string].ok(default(seq[GloasBlockChainResultItem]))
+        Result[seq[GloasBlockChainResultItem], string].ok(
+          default(seq[GloasBlockChainResultItem])
+        ),
       ),
       (
-        Slot(31)..Slot(36),
+        Slot(31) .. Slot(36),
         @[
           (ConsensusFork.Gloas, 31, 31, 0, 0),
           (ConsensusFork.Gloas, 32, 32, 31, 0),
-          (ConsensusFork.Gloas, 33, 33, 32, 0)
+          (ConsensusFork.Gloas, 33, 33, 32, 0),
         ],
         @[(31, 31, 0), (32, 32, 31), (36, 36, 32)],
-         Result[seq[GloasBlockChainResultItem], string].err("Some blocks are missing in range")
+        Result[seq[GloasBlockChainResultItem], string].err(
+          "Some blocks are missing in range"
+        ),
       ),
       (
-        Slot(31)..Slot(36),
-        @[
-          (ConsensusFork.Gloas, 32, 32, 31, 0),
-          (ConsensusFork.Gloas, 33, 33, 32, 0)
-        ],
+        Slot(31) .. Slot(36),
+        @[(ConsensusFork.Gloas, 32, 32, 31, 0), (ConsensusFork.Gloas, 33, 33, 32, 0)],
         @[(31, 31, 0), (32, 32, 31), (36, 36, 32)],
-         Result[seq[GloasBlockChainResultItem], string].err("Some blocks are missing in range")
+        Result[seq[GloasBlockChainResultItem], string].err(
+          "Some blocks are missing in range"
+        ),
       ),
       (
-        Slot(31)..Slot(36),
-        @[
-          (ConsensusFork.Gloas, 31, 31, 0, 0),
-          (ConsensusFork.Gloas, 33, 33, 32, 0)
-        ],
+        Slot(31) .. Slot(36),
+        @[(ConsensusFork.Gloas, 31, 31, 0, 0), (ConsensusFork.Gloas, 33, 33, 32, 0)],
         @[(31, 31, 0), (32, 32, 31), (36, 36, 32)],
-         Result[seq[GloasBlockChainResultItem], string].err("Some blocks are missing in range")
+        Result[seq[GloasBlockChainResultItem], string].err(
+          "Some blocks are missing in range"
+        ),
       ),
       (
-        Slot(31)..Slot(36),
-        @[
-          (ConsensusFork.Gloas, 31, 31, 0, 0),
-          (ConsensusFork.Fulu, 32, 32, 31, 1)
-        ],
+        Slot(31) .. Slot(36),
+        @[(ConsensusFork.Gloas, 31, 31, 0, 0), (ConsensusFork.Fulu, 32, 32, 31, 1)],
         @[(31, 31, 0), (32, 32, 31)],
-         Result[seq[GloasBlockChainResultItem], string].err("Received block from incorrect fork")
+        Result[seq[GloasBlockChainResultItem], string].err(
+          "Received block from incorrect fork"
+        ),
       ),
       (
-        Slot(31)..Slot(36),
-        @[
-          (ConsensusFork.Gloas, 31, 31, 0, 0),
-          (ConsensusFork.Gloas, 32, 32, 31, 1)
-        ],
+        Slot(31) .. Slot(36),
+        @[(ConsensusFork.Gloas, 31, 31, 0, 0), (ConsensusFork.Gloas, 32, 32, 31, 1)],
         @[(31, 31, 0), (32, 33, 31)],
-         Result[seq[GloasBlockChainResultItem], string].err("The root of the block and the root of the envelope do not match")
+        Result[seq[GloasBlockChainResultItem], string].err(
+          "The root of the block and the root of the envelope do not match"
+        ),
       ),
       (
-        Slot(31)..Slot(36),
-        @[
-          (ConsensusFork.Gloas, 31, 31, 0, 0),
-          (ConsensusFork.Gloas, 32, 32, 31, 1)
-        ],
+        Slot(31) .. Slot(36),
+        @[(ConsensusFork.Gloas, 31, 31, 0, 0), (ConsensusFork.Gloas, 32, 32, 31, 1)],
         @[(31, 31, 0), (32, 32, 30)],
-         Result[seq[GloasBlockChainResultItem], string].err("The parent root of the envelope and the root of the parent envelope do not match")
+        Result[seq[GloasBlockChainResultItem], string].err(
+          "The parent root of the envelope and the root of the parent envelope do not match"
+        ),
       ),
       (
-        Slot(31)..Slot(36),
-        @[
-          (ConsensusFork.Gloas, 33, 33, 0, 0),
-          (ConsensusFork.Gloas, 34, 34, 33, 0)
-        ],
+        Slot(31) .. Slot(36),
+        @[(ConsensusFork.Gloas, 33, 33, 0, 0), (ConsensusFork.Gloas, 34, 34, 33, 0)],
         @[(33, 33, 0), (34, 34, 33)],
-         Result[seq[GloasBlockChainResultItem], string].ok(
+        Result[seq[GloasBlockChainResultItem], string].ok(
           @[
             (ConsensusFork.Gloas, 33, 33, 0, 0, 1),
-            (ConsensusFork.Gloas, 34, 34, 33, 0, 1)
-          ])
+            (ConsensusFork.Gloas, 34, 34, 33, 0, 1),
+          ]
+        ),
       ),
       (
-        Slot(31)..Slot(36),
+        Slot(31) .. Slot(36),
         @[
           (ConsensusFork.Gloas, 31, 31, 0, 1),
           (ConsensusFork.Gloas, 32, 32, 31, 0),
           (ConsensusFork.Gloas, 33, 33, 32, 0),
           (ConsensusFork.Gloas, 34, 34, 33, 1),
           (ConsensusFork.Gloas, 35, 35, 34, 0),
-          (ConsensusFork.Gloas, 36, 36, 35, 0)
+          (ConsensusFork.Gloas, 36, 36, 35, 0),
         ],
         @[(31, 31, 0), (34, 34, 33)],
-         Result[seq[GloasBlockChainResultItem], string].ok(
+        Result[seq[GloasBlockChainResultItem], string].ok(
           @[
             (ConsensusFork.Gloas, 31, 31, 0, 1, 1),
             (ConsensusFork.Gloas, 32, 32, 31, 0, 0),
             (ConsensusFork.Gloas, 33, 33, 32, 0, 0),
             (ConsensusFork.Gloas, 34, 34, 33, 1, 1),
             (ConsensusFork.Gloas, 35, 35, 34, 0, 0),
-            (ConsensusFork.Gloas, 36, 36, 35, 0, 0)
-          ])
+            (ConsensusFork.Gloas, 36, 36, 35, 0, 0),
+          ]
+        ),
       ),
-
     ]
 
     for vector in TestVectors:
       let res = combineResponse(
         SyncRange.init(vector[0]),
         createGloasBlockChain(vector[1]),
-        createGloasEnvelopeChain(vector[2]))
+        createGloasEnvelopeChain(vector[2]),
+      )
       if res.isOk():
         check vector[3].isOk()
         let chain = createGloasItemChain(vector[3].get())

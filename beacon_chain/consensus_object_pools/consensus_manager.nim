@@ -8,11 +8,11 @@
 {.push raises: [], gcsafe.}
 
 import
-  chronicles, chronos,
+  chronicles,
+  chronos,
   ../spec/datatypes/base,
   ../spec/beaconstate,
-  ../consensus_object_pools/[
-    blockchain_dag, block_quarantine, attestation_pool],
+  ../consensus_object_pools/[blockchain_dag, block_quarantine, attestation_pool],
   ../el/el_manager,
   ../beacon_clock,
   ./common_tools
@@ -21,7 +21,8 @@ from ../spec/eth2_apis/dynamic_fee_recipients import
   DynamicFeeRecipientsStore, getDynamicFeeRecipient
 from ../validators/action_tracker import ActionTracker, getNextProposalSlot
 
-logScope: topics = "cman"
+logScope:
+  topics = "cman"
 
 type
   ForkchoiceUpdate = object
@@ -66,24 +67,24 @@ type
     lightClientHeadStatus: OptimisticStatus
       ## forkchoiceUpdated response about the light client head
 
-    forkchoiceInflight: bool
-      ## True when there's an async `forkchoiceUpdated` in flight
+    forkchoiceInflight: bool ## True when there's an async `forkchoiceUpdated` in flight
     latestFcu: ForkchoiceUpdate
 
 # Initialization
 # ------------------------------------------------------------------------------
 
-func new*(T: type ConsensusManager,
-          dag: ChainDAGRef,
-          attestationPool: ref AttestationPool,
-          quarantine: ref Quarantine,
-          elManager: ELManager,
-          actionTracker: ActionTracker,
-          dynamicFeeRecipientsStore: ref DynamicFeeRecipientsStore,
-          validatorsDir: string,
-          defaultFeeRecipient: Opt[Eth1Address],
-          defaultGasLimit: uint64
-         ): ref ConsensusManager =
+func new*(
+    T: type ConsensusManager,
+    dag: ChainDAGRef,
+    attestationPool: ref AttestationPool,
+    quarantine: ref Quarantine,
+    elManager: ELManager,
+    actionTracker: ActionTracker,
+    dynamicFeeRecipientsStore: ref DynamicFeeRecipientsStore,
+    validatorsDir: string,
+    defaultFeeRecipient: Opt[Eth1Address],
+    defaultGasLimit: uint64,
+): ref ConsensusManager =
   (ref ConsensusManager)(
     dag: dag,
     attestationPool: attestationPool,
@@ -93,7 +94,7 @@ func new*(T: type ConsensusManager,
     dynamicFeeRecipientsStore: dynamicFeeRecipientsStore,
     validatorsDir: validatorsDir,
     defaultFeeRecipient: defaultFeeRecipient,
-    defaultGasLimit: defaultGasLimit
+    defaultGasLimit: defaultGasLimit,
   )
 
 # Consensus Management
@@ -121,8 +122,9 @@ proc checkExpectedBlock(self: var ConsensusManager) =
   self.expectedBlockReceived.complete(true)
   self.expectedBlockReceived = nil # Don't keep completed futures around!
 
-proc expectBlock*(self: var ConsensusManager, expectedSlot: Slot): Future[bool]
-    {.async: (raises: [CancelledError], raw: true).} =
+proc expectBlock*(
+    self: var ConsensusManager, expectedSlot: Slot
+): Future[bool] {.async: (raises: [CancelledError], raw: true).} =
   ## Return a future that will complete when a head is selected whose slot is
   ## equal or greater than the given slot, or a new expectation is created
   if self.expectedBlockReceived != nil:
@@ -152,8 +154,9 @@ proc checkExpectedEnvelope*(self: var ConsensusManager, blockRoot: Eth2Digest) =
   self.expectedEnvelopeReceived.complete(true)
   self.expectedEnvelopeReceived = nil # Don't keep completed futures around!
 
-proc expectEnvelope*(self: var ConsensusManager, blockRoot: Eth2Digest):
-    Future[bool] {.async: (raises: [CancelledError], raw: true).} =
+proc expectEnvelope*(
+    self: var ConsensusManager, blockRoot: Eth2Digest
+): Future[bool] {.async: (raises: [CancelledError], raw: true).} =
   ## Return a future that will complete when the execution payload envelope for
   ## ``blockRoot`` has been received, or a new expectation is created.
   if self.expectedEnvelopeReceived != nil:
@@ -172,18 +175,17 @@ proc expectEnvelope*(self: var ConsensusManager, blockRoot: Eth2Digest):
 
   fut
 
-func shouldSyncViaLightClient*(
-    lightClientSlot, dagSlot, wallSlot: Slot): bool =
+func shouldSyncViaLightClient*(lightClientSlot, dagSlot, wallSlot: Slot): bool =
   ## Determine whether the execution block hash reported to the EL client
   ## should be reported based off the light client instead of fork choice.
 
   # Check whether light client head is sufficiently ahead of DAG
-  const minProgress = 8 * SLOTS_PER_EPOCH  # Set arbitrarily
+  const minProgress = 8 * SLOTS_PER_EPOCH # Set arbitrarily
   if lightClientSlot < dagSlot or lightClientSlot - dagSlot < minProgress:
     return false
 
   # Check whether light client head has synced sufficiently close to wall slot
-  const maxAge = 2 * SLOTS_PER_EPOCH  # Set arbitrarily
+  const maxAge = 2 * SLOTS_PER_EPOCH # Set arbitrarily
   if lightClientSlot < max(wallSlot, maxAge.Slot) - maxAge:
     return false
 
@@ -197,14 +199,15 @@ func shouldSyncViaLightClient*(self: ConsensusManager, wallSlot: Slot): bool =
   shouldSyncViaLightClient(
     lightClientSlot = self.lightClientHead.bid.slot,
     dagSlot = self.dag.headState.slot,
-    wallSlot = wallSlot)
+    wallSlot = wallSlot,
+  )
 
 func lightClientHead*(self: ConsensusManager): BlockId =
   self.lightClientHead.bid
 
 proc setLightClientHead*(
-    self: var ConsensusManager,
-    bid: BlockId, execution_block_hash: Eth2Digest) =
+    self: var ConsensusManager, bid: BlockId, execution_block_hash: Eth2Digest
+) =
   if self.lightClientHeadStatus == OptimisticStatus.invalidated:
     # If the light client was wrong in the past, either the execution client or
     # the light client has been compromised and we shouldn't trust either until
@@ -218,13 +221,15 @@ proc setLightClientHead*(
       self.lightClientHeadStatus = OptimisticStatus.notValidated
 
 func getKnownValidatorsForBlsChangeTracking(
-    self: ConsensusManager, newHead: BlockRef): seq[ValidatorIndex] =
+    self: ConsensusManager, newHead: BlockRef
+): seq[ValidatorIndex] =
   # Ensure that large nodes won't be overwhelmed by a nice-to-have, but
   # inessential cosmetic feature.
   const MAX_CHECKED_INDICES = 32
 
-  var res = newSeqOfCap[ValidatorIndex](min(
-    len(self.actionTracker.knownValidators), MAX_CHECKED_INDICES))
+  var res = newSeqOfCap[ValidatorIndex](
+    min(len(self.actionTracker.knownValidators), MAX_CHECKED_INDICES)
+  )
   for vi in self.actionTracker.knownValidators.keys():
     res.add vi
     if res.len >= MAX_CHECKED_INDICES:
@@ -240,10 +245,9 @@ proc updateHead(self: var ConsensusManager, newHead: BlockRef) =
   # justified and finalized.
   # `willSelectNewHead` (part of `selectOptimisticHead`) required before this
   self.dag.updateHead(
-    newHead, self.quarantine[],
-    self.getKnownValidatorsForBlsChangeTracking(newHead))
-  updateSafeBlockMetrics(
-    self.attestationPool[].forkChoice.retrieve_fast_confirmed_bid)
+    newHead, self.quarantine[], self.getKnownValidatorsForBlsChangeTracking(newHead)
+  )
+  updateSafeBlockMetrics(self.attestationPool[].forkChoice.retrieve_fast_confirmed_bid)
   self.checkExpectedBlock()
 
 proc updateHead*(self: var ConsensusManager, wallSlot: Slot) =
@@ -278,10 +282,11 @@ func isSynced(dag: ChainDAGRef, wallSlot: Slot): bool =
     dag.head.executionValid
 
 proc checkNextProposer(
-    dag: ChainDAGRef, actionTracker: ActionTracker,
+    dag: ChainDAGRef,
+    actionTracker: ActionTracker,
     dynamicFeeRecipientsStore: ref DynamicFeeRecipientsStore,
-    wallSlot: Slot):
-    Opt[(ValidatorIndex, ValidatorPubKey)] =
+    wallSlot: Slot,
+): Opt[(ValidatorIndex, ValidatorPubKey)] =
   let nextWallSlot = wallSlot + 1
 
   # Avoid long rewinds during syncing, when it's not going to propose. Though
@@ -290,24 +295,27 @@ proc checkNextProposer(
   if not dag.isSynced(wallSlot):
     return Opt.none((ValidatorIndex, ValidatorPubKey))
 
-  let proposer = ? dag.getProposer(dag.head, nextWallSlot)
+  let proposer = ?dag.getProposer(dag.head, nextWallSlot)
 
-  if  actionTracker.getNextProposalSlot(wallSlot) != nextWallSlot and
-      dynamicFeeRecipientsStore[].getDynamicFeeRecipient(
-        proposer, nextWallSlot.epoch).isNone:
+  if actionTracker.getNextProposalSlot(wallSlot) != nextWallSlot and
+      dynamicFeeRecipientsStore[].getDynamicFeeRecipient(proposer, nextWallSlot.epoch).isNone:
     return Opt.none((ValidatorIndex, ValidatorPubKey))
   let proposerKey = dag.validatorKey(proposer).get().toPubKey
   Opt.some((proposer, proposerKey))
 
-proc checkNextProposer*(self: ref ConsensusManager, wallSlot: Slot):
-    Opt[(ValidatorIndex, ValidatorPubKey)] =
+proc checkNextProposer*(
+    self: ref ConsensusManager, wallSlot: Slot
+): Opt[(ValidatorIndex, ValidatorPubKey)] =
   self.dag.checkNextProposer(
-    self.actionTracker, self.dynamicFeeRecipientsStore, wallSlot)
+    self.actionTracker, self.dynamicFeeRecipientsStore, wallSlot
+  )
 
 proc getFeeRecipient*(
-    self: ConsensusManager, pubkey: ValidatorPubKey,
-    validatorIdx: Opt[ValidatorIndex], epoch: Epoch): Eth1Address =
-
+    self: ConsensusManager,
+    pubkey: ValidatorPubKey,
+    validatorIdx: Opt[ValidatorIndex],
+    epoch: Epoch,
+): Eth1Address =
   let validator =
     if validatorIdx.isSome():
       withState(self.dag.headState):
@@ -318,9 +326,10 @@ proc getFeeRecipient*(
     else:
       Opt.none Validator
 
-  getFeeRecipient(self.dynamicFeeRecipientsStore, pubkey, validatorIdx,
-                  validator, self.defaultFeeRecipient, self.validatorsDir,
-                  epoch)
+  getFeeRecipient(
+    self.dynamicFeeRecipientsStore, pubkey, validatorIdx, validator,
+    self.defaultFeeRecipient, self.validatorsDir, epoch,
+  )
 
 proc getGasLimit*(self: ConsensusManager, pubkey: ValidatorPubKey): uint64 =
   getGasLimit(self.validatorsDir, self.defaultGasLimit, pubkey)
@@ -329,12 +338,17 @@ func pendingBuilderPayment(
     state: gloas.BeaconState | heze.BeaconState
 ): Opt[BuilderPendingWithdrawal] =
   ## The `BuilderPendingPayment` from `process_execution_payload_bid`
-  template bid: untyped = state.latest_execution_payload_bid
+  template bid(): untyped =
+    state.latest_execution_payload_bid
+
   if bid.value > 0.Gwei:
-    Opt.some(BuilderPendingWithdrawal(
-      fee_recipient: bid.fee_recipient,
-      amount: bid.value,
-      builder_index: bid.builder_index))
+    Opt.some(
+      BuilderPendingWithdrawal(
+        fee_recipient: bid.fee_recipient,
+        amount: bid.value,
+        builder_index: bid.builder_index,
+      )
+    )
   else:
     Opt.none(BuilderPendingWithdrawal)
 
@@ -389,12 +403,12 @@ proc prepareNextSlot*(
     when consensusFork >= ConsensusFork.Electra:
       debug "Sending proposal fcU", proposalSlot, validatorIndex, nextProposer
       when consensusFork >= ConsensusFork.Gloas:
-        let shouldExtend = self.attestationPool[].forkChoice
-          .should_build_on_full(
-            dag, head, dag.headPayloadFull, proposalSlot)
+        let shouldExtend = self.attestationPool[].forkChoice.should_build_on_full(
+          dag, head, dag.headPayloadFull, proposalSlot
+        )
       let
-        timestamp = dag.timeParams
-          .compute_timestamp_at_slot(forkyState.data, proposalSlot)
+        timestamp =
+          dag.timeParams.compute_timestamp_at_slot(forkyState.data, proposalSlot)
         # If the current head block still forms the basis of the eventual proposal
         # state, then its `get_randao_mix` will remain unchanged as well, as it is
         # constant until the next block.
@@ -437,13 +451,20 @@ proc prepareNextSlot*(
         )
         attributes =
           when consensusFork >= ConsensusFork.Gloas:
-            PayloadAttributesV4.init(timestamp, prevRandao, feeRecipient,
-              withdrawals, beaconHead.blck.bid.root, proposalSlot,
-              self[].getGasLimit(nextProposer))
+            PayloadAttributesV4.init(
+              timestamp,
+              prevRandao,
+              feeRecipient,
+              withdrawals,
+              beaconHead.blck.bid.root,
+              proposalSlot,
+              self[].getGasLimit(nextProposer),
+            )
           else:
             # https://github.com/ethereum/execution-apis/blob/v1.0.0-beta.4/src/engine/cancun.md#payloadattributesv3
-            PayloadAttributesV3.init(timestamp, prevRandao, feeRecipient,
-              withdrawals, beaconHead.blck.bid.root)
+            PayloadAttributesV3.init(
+              timestamp, prevRandao, feeRecipient, withdrawals, beaconHead.blck.bid.root
+            )
 
         (status, _) = await self.elManager.forkchoiceUpdated(
           state, Opt.some(attributes), deadline, false
@@ -453,21 +474,26 @@ proc prepareNextSlot*(
       # https://github.com/ethereum/beacon-APIs/blob/v5.0.0-alpha.2/apis/eventstream/index.yaml#L132
       when consensusFork >= ConsensusFork.Gloas:
         if dag.onPayloadAttributes != nil:
-          dag.onPayloadAttributes(EventPayloadAttributesObject(
-            version: consensusFork.toString(),
-            data: PayloadAttributesEventData(
-              proposer_index: uint64(validatorIndex),
-              proposal_slot: proposalSlot,
-              parent_block_root: beaconHead.blck.bid.root,
-              parent_block_hash: executionHead,
-              payload_attributes: RestPayloadAttributes(
-                timestamp: timestamp,
-                prev_randao: prevRandao,
-                suggested_fee_recipient: feeRecipient,
-                withdrawals: withdrawals,
-                parent_beacon_block_root: beaconHead.blck.bid.root,
-                slot_number: uint64(proposalSlot),
-                target_gas_limit: self[].getGasLimit(nextProposer)))))
+          dag.onPayloadAttributes(
+            EventPayloadAttributesObject(
+              version: consensusFork.toString(),
+              data: PayloadAttributesEventData(
+                proposer_index: uint64(validatorIndex),
+                proposal_slot: proposalSlot,
+                parent_block_root: beaconHead.blck.bid.root,
+                parent_block_hash: executionHead,
+                payload_attributes: RestPayloadAttributes(
+                  timestamp: timestamp,
+                  prev_randao: prevRandao,
+                  suggested_fee_recipient: feeRecipient,
+                  withdrawals: withdrawals,
+                  parent_beacon_block_root: beaconHead.blck.bid.root,
+                  slot_number: uint64(proposalSlot),
+                  target_gas_limit: self[].getGasLimit(nextProposer),
+                ),
+              ),
+            )
+          )
     elif consensusFork in ConsensusFork.Phase0 .. ConsensusFork.Deneb:
       debug "Not producing blocks in pre-Electra fork"
     else:
@@ -492,18 +518,17 @@ proc forkchoiceUpdated*(
         # Merge not yet activated
         PayloadExecutionStatus.valid
       else:
-        let state = ForkchoiceStateV1.init(
-          headBlockHash, safeBlockHash, finalizedBlockHash)
-        if wallSlot == self.latestFcu.wallSlot and
-            state == self.latestFcu.state:
-          debug "Skipping fcU, state unchanged this slot",
-            headBlockHash, wallSlot
+        let state =
+          ForkchoiceStateV1.init(headBlockHash, safeBlockHash, finalizedBlockHash)
+        if wallSlot == self.latestFcu.wallSlot and state == self.latestFcu.state:
+          debug "Skipping fcU, state unchanged this slot", headBlockHash, wallSlot
           return self.latestFcu.status
 
         let (status, _) = await self.elManager.forkchoiceUpdated(
-          state, Opt.none consensusFork.PayloadAttributes, deadline, retry)
-        self.latestFcu = ForkchoiceUpdate(
-          wallSlot: wallSlot, state: state, status: status)
+          state, Opt.none consensusFork.PayloadAttributes, deadline, retry
+        )
+        self.latestFcu =
+          ForkchoiceUpdate(wallSlot: wallSlot, state: state, status: status)
         status
     else:
       PayloadExecutionStatus.valid
@@ -521,17 +546,21 @@ proc lightClientForkchoiceUpdated(
     # No point retrying for light client sync since there will be a new attempt
     # "soon". However, we call even if the light client head hasn't changed
     # since the last slot since the finalized / safe blocks might have changed
-    lightClientHead = self.lightClientHead  # Mutable during `await`
+    lightClientHead = self.lightClientHead # Mutable during `await`
     status = await self.forkchoiceUpdated(
-      lightClientHead.bid.slot, lightClientHead.execution_block_hash,
-      head.safeExecutionBlockHash, head.finalizedExecutionBlockHash,
-      wallSlot, deadline, retry = false)
+      lightClientHead.bid.slot,
+      lightClientHead.execution_block_hash,
+      head.safeExecutionBlockHash,
+      head.finalizedExecutionBlockHash,
+      wallSlot,
+      deadline,
+      retry = false,
+    )
 
   self.lightClientHeadStatus = status.to(OptimisticStatus)
 
   case self.lightClientHeadStatus
-  of OptimisticStatus.valid, OptimisticStatus.notValidated,
-      OptimisticStatus.missing:
+  of OptimisticStatus.valid, OptimisticStatus.notValidated, OptimisticStatus.missing:
     true
   of OptimisticStatus.invalidated:
     warn "Light client execution payload invalid - " &
@@ -544,7 +573,8 @@ proc updateLightClientExecutionHead*(
     self: ref ConsensusManager,
     head: BeaconHead,
     wallSlot: Slot,
-    deadline: DeadlineFuture) {.async: (raises: [CancelledError]).} =
+    deadline: DeadlineFuture,
+) {.async: (raises: [CancelledError]).} =
   ## Report the light client head to the execution client,
   ## unless another `forkchoiceUpdated` is already in flight
 
@@ -586,7 +616,8 @@ proc forkchoiceUpdated(
         return true
       status = await self.forkchoiceUpdated(
         head.blck.slot, headExecutionBlockHash, head.safeExecutionBlockHash,
-        head.finalizedExecutionBlockHash, wallSlot, deadline, retry)
+        head.finalizedExecutionBlockHash, wallSlot, deadline, retry,
+      )
 
     case status.to(OptimisticStatus)
     of OptimisticStatus.valid:
@@ -611,16 +642,14 @@ proc forkchoiceUpdated(
           prevStatus = head.blck.optimisticStatus,
           payloadExecutionStatus = status
 
-      if self.dag.cfg.consensusForkAtEpoch(head.blck.slot.epoch) >=
-          ConsensusFork.Gloas:
+      if self.dag.cfg.consensusForkAtEpoch(head.blck.slot.epoch) >= ConsensusFork.Gloas:
         # Only the payload is invalid, mark the `FULL` fork-choice variant
         # invalid and let the next head selection fall back to `EMPTY`
         self.attestationPool[].forkChoice.mark_payload_invalid(head.blck.root)
       else:
         self.attestationPool[].forkChoice.mark_root_invalid(head.blck.root)
         # TODO differentiate invalid execution from invalid consensus
-        discard self.quarantine[].addUnviable(
-          head.blck.root, UnviableKind.Invalid)
+        discard self.quarantine[].addUnviable(head.blck.root, UnviableKind.Invalid)
       head.blck.markExecutionValid(false)
       false
 
@@ -650,8 +679,12 @@ proc updateExecutionHead*(
     wallTime = getBeaconTimeFn()
     head = self.attestationPool[].getBeaconHead(self.dag.head)
 
-  while not (await self.forkchoiceUpdated(
-      head, wallTime.slotOrZero(self.dag.timeParams), deadline, retry)):
+  while not (
+    await self.forkchoiceUpdated(
+      head, wallTime.slotOrZero(self.dag.timeParams), deadline, retry
+    )
+  )
+  :
     # Each failed call to forkchoiceUpdated that fails should reveal new
     # information about the suggested new head - a side effect of the failure is
     # that the block should be marked as invalid and removed from fork choice
@@ -669,8 +702,7 @@ proc updateExecutionHead*(
 
     # Select new head for next attempt
     wallTime = getBeaconTimeFn()
-    let nextHead = self.attestationPool[]
-        .selectOptimisticHead(wallTime).valueOr:
+    let nextHead = self.attestationPool[].selectOptimisticHead(wallTime).valueOr:
       warn "Head selection failed after invalid block, using previous head",
         head, wallSlot = wallTime.slotOrZero(self.dag.timeParams)
       break

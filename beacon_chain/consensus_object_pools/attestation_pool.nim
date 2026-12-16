@@ -10,7 +10,8 @@
 import
   # Status libraries
   metrics,
-  chronicles, stew/[assign2, byteutils],
+  chronicles,
+  stew/[assign2, byteutils],
   # Internal
   ../spec/[eth2_merkleization, forks, validator],
   ./[spec_cache, blockchain_dag, block_quarantine],
@@ -32,8 +33,7 @@ const
     ## that potentially could be added to a newly created block
 
 type
-  OnSingleAttestationCallback =
-    proc(data: SingleAttestation) {.gcsafe, raises: [].}
+  OnSingleAttestationCallback = proc(data: SingleAttestation) {.gcsafe, raises: [].}
 
   Validation = object
     ## Validations collect a set of signatures for a distinct attestation - in
@@ -54,8 +54,7 @@ type
     source*: Checkpoint
     target*: Checkpoint
 
-    committee_len: int
-      ## Size of the committee, for initializing aggregates from singles
+    committee_len: int ## Size of the committee, for initializing aggregates from singles
     singles: Table[int, CookedSig]
       ## On the attestation subnets, only attestations with a single vote are
       ## allowed - these are collected separately to top up aggregates -
@@ -73,8 +72,8 @@ type
     ## These attestations also contribute to the fork choice, which combines
     ## "free" attestations with those found in past blocks - these votes
     ## are tracked separately in the fork choice.
-
-    candidates: array[ATTESTATION_LOOKBACK.int, AttestationTable] ## \
+    candidates: array[ATTESTATION_LOOKBACK.int, AttestationTable]
+      ## \
       ## We keep one item per slot such that indexing matches slot number
       ## together with startingSlot
 
@@ -92,7 +91,8 @@ type
 
     onSingleAttestationAdded: OnSingleAttestationCallback
 
-logScope: topics = "attpool"
+logScope:
+  topics = "attpool"
 
 declareGauge attestation_pool_block_attestation_packing_time,
   "Time it took to create list of attestations for block"
@@ -122,8 +122,7 @@ func init(T: type AttestationData, entry: AttestationEntry): T =
     target: entry.target,
   )
 
-func collectShallowAncestors(
-    shallow: var HashSet[BlockRef], head: BlockRef) =
+func collectShallowAncestors(shallow: var HashSet[BlockRef], head: BlockRef) =
   # When the chain is finalizing, the votes between the head block and the
   # finalized checkpoint should be enough for a stable fork choice - when the
   # chain is not finalizing, we want to seed it with as many votes as possible
@@ -141,8 +140,11 @@ func collectShallowAncestors(
     inc i
 
 proc loadHead(
-    forkChoice: var ForkChoice, dag: ChainDAGRef,
-    head: BlockRef, shallow: HashSet[BlockRef]) =
+    forkChoice: var ForkChoice,
+    dag: ChainDAGRef,
+    head: BlockRef,
+    shallow: HashSet[BlockRef],
+) =
   var
     blocks: seq[BlockRef]
     cur = head
@@ -169,13 +171,14 @@ proc loadHead(
       status =
         if areInaccurateCheckpointsAcceptable:
           forkChoice.backend.process_block(
-            blckRef.bid, blckRef.parent.root, epochRef.checkpoints)
+            blckRef.bid, blckRef.parent.root, epochRef.checkpoints
+          )
         else:
-          epochRef = dag.getEpochRef(blckRef, blckRef.slot.epoch, false).expect(
-            "Getting an EpochRef should always work for non-finalized blocks")
+          epochRef = dag.getEpochRef(blckRef, blckRef.slot.epoch, false)
+            .expect("Getting an EpochRef should always work for non-finalized blocks")
           let
-            blck = dag.getForkedBlock(blckRef.bid).expect(
-              "Should be able to load initial fork choice blocks")
+            blck = dag.getForkedBlock(blckRef.bid)
+              .expect("Should be able to load initial fork choice blocks")
             unrealized =
               if blckRef == dag.head:
                 withState(dag.headState):
@@ -183,7 +186,8 @@ proc loadHead(
                     let (checkpoints, balances) =
                       forkyState.data.compute_unrealized_finality()
                     dag.putParticipatingBalances CachedParticipatingBalances(
-                      bid: blckRef.bid, balances: balances)
+                      bid: blckRef.bid, balances: balances
+                    )
                     checkpoints
                   else:
                     var cache: StateCache
@@ -192,8 +196,13 @@ proc loadHead(
                 default(FinalityCheckpoints)
           withBlck(blck):
             forkChoice.process_block(
-              dag, epochRef, blckRef, unrealized, forkyBlck.message,
-              blckRef.slot.start_beacon_time(dag.timeParams))
+              dag,
+              epochRef,
+              blckRef,
+              unrealized,
+              forkyBlck.message,
+              blckRef.slot.start_beacon_time(dag.timeParams),
+            )
 
     doAssert status.isOk(), "Error preloading the fork choice: " & $status.error
 
@@ -201,15 +210,17 @@ proc loadHead(
     if not areInaccurateCheckpointsAcceptable and
         blckRef.slot.epoch >= dag.cfg.GLOAS_FORK_EPOCH and
         dag.db.containsExecutionPayloadEnvelope(blckRef.root):
-      let payloadStatus =
-        forkChoice.backend.proto_array.onPayloadVerified(blckRef.root)
+      let payloadStatus = forkChoice.backend.proto_array.onPayloadVerified(blckRef.root)
       doAssert payloadStatus.isOk(),
         "Error preloading the fork choice: " & $payloadStatus.error
 
 proc init*(
-    T: type AttestationPool, dag: ChainDAGRef,
-    quarantine: ref Quarantine, wallTime = default(BeaconTime),
-    onSingleAttestation: OnSingleAttestationCallback = nil): T =
+    T: type AttestationPool,
+    dag: ChainDAGRef,
+    quarantine: ref Quarantine,
+    wallTime = default(BeaconTime),
+    onSingleAttestation: OnSingleAttestationCallback = nil,
+): T =
   ## Initialize an AttestationPool from the dag `headState`.
   ## Fork choice is anchored at `dag.finalizedHead.blck` rather than the
   ## state's `finalized_checkpoint`, whose root is zero at genesis.
@@ -218,8 +229,9 @@ proc init*(
     currentSlot = wallTime.slotOrZero(dag.timeParams)
     finalizedEpochRef = dag.getFinalizedEpochRef()
   var forkChoice = ForkChoice.init(
-    dag.cfg.CONFIRMATION_BYZANTINE_THRESHOLD,
-    finalizedEpochRef, dag.finalizedHead.blck, currentSlot, wallTime)
+    dag.cfg.CONFIRMATION_BYZANTINE_THRESHOLD, finalizedEpochRef, dag.finalizedHead.blck,
+    currentSlot, wallTime,
+  )
 
   # Feed fork choice with unfinalized history
   info "Initializing fork choice", head = dag.head, heads = dag.heads
@@ -240,21 +252,28 @@ proc init*(
     dag: dag,
     quarantine: quarantine,
     forkChoice: forkChoice,
-    onSingleAttestationAdded: onSingleAttestation
+    onSingleAttestationAdded: onSingleAttestation,
   )
 
 proc addForkChoiceVotes(
-    pool: var AttestationPool, slot: Slot,
-    attesting_indices: openArray[ValidatorIndex], block_root: Eth2Digest,
-    committee_index: CommitteeIndex, wallTime: BeaconTime) =
+    pool: var AttestationPool,
+    slot: Slot,
+    attesting_indices: openArray[ValidatorIndex],
+    block_root: Eth2Digest,
+    committee_index: CommitteeIndex,
+    wallTime: BeaconTime,
+) =
   # Add attestation votes to fork choice
-  if (let v = pool.forkChoice.on_attestation(
-    pool.dag, slot, block_root, attesting_indices, committee_index, wallTime);
-    v.isErr):
-      # This indicates that the fork choice and the chain dag are out of sync -
-      # this is most likely the result of a bug, but we'll try to keep going -
-      # hopefully the fork choice will heal itself over time.
-      error "Couldn't add attestation to fork choice, bug?", err = v.error()
+  if (
+    let v = pool.forkChoice.on_attestation(
+      pool.dag, slot, block_root, attesting_indices, committee_index, wallTime
+    )
+    v.isErr
+  ):
+    # This indicates that the fork choice and the chain dag are out of sync -
+    # this is most likely the result of a bug, but we'll try to keep going -
+    # hopefully the fork choice will heal itself over time.
+    error "Couldn't add attestation to fork choice, bug?", err = v.error()
 
 func candidateIdx(pool: AttestationPool, slot: Slot): Opt[int] =
   const poolLength = pool.candidates.lenu64
@@ -283,7 +302,7 @@ proc updateCurrent(pool: var AttestationPool, wallSlot: Slot) =
     # the same indices over and over
     pool.candidates.reset()
   else:
-    for i in pool.startingSlot..newStartingSlot:
+    for i in pool.startingSlot .. newStartingSlot:
       pool.candidates[i.uint64 mod pool.candidates.lenu64].reset()
 
   pool.startingSlot = newStartingSlot
@@ -291,7 +310,7 @@ proc updateCurrent(pool: var AttestationPool, wallSlot: Slot) =
 func oneIndex(bits: electra.AggregationBits | gloas.AggregationBits): Opt[int] =
   # Find the index of the set bit, iff one bit is set
   var res = Opt.none(int)
-  for idx in 0..<bits.len():
+  for idx in 0 ..< bits.len():
     if bits[idx]:
       if res.isNone():
         res = Opt.some(idx)
@@ -309,7 +328,7 @@ func toElectraAttestation(
     aggregation_bits: toElectraAggregationBits(validation.aggregation_bits),
     committee_bits: committee_bits,
     data: AttestationData.init(entry),
-    signature: (? validation.aggregate_signature.finish()).toValidatorSig(),
+    signature: (?validation.aggregate_signature.finish()).toValidatorSig(),
   )
 
 func toGloasAttestation(
@@ -322,7 +341,7 @@ func toGloasAttestation(
     aggregation_bits: validation.aggregation_bits,
     committee_bits: committee_bits,
     data: AttestationData.init(entry),
-    signature: (? validation.aggregate_signature.finish()).toValidatorSig(),
+    signature: (?validation.aggregate_signature.finish()).toValidatorSig(),
   )
 
 func updateAggregates(entry: var AttestationEntry) =
@@ -371,8 +390,10 @@ func updateAggregates(entry: var AttestationEntry) =
       while i < entry.aggregates.len():
         var j = 0
         while j < entry.aggregates.len():
-          if i != j and entry.aggregates[i].aggregation_bits.isSubsetOf(
-              entry.aggregates[j].aggregation_bits):
+          if i != j and
+              entry.aggregates[i].aggregation_bits.isSubsetOf(
+                entry.aggregates[j].aggregation_bits
+              ):
             entry.aggregates[i] = entry.aggregates[j]
             entry.aggregates.del(j)
             dec i # Rerun checks on the new `i` item
@@ -393,36 +414,38 @@ func updateAggregates(entry: var AttestationEntry) =
     entry.singles.reset()
 
 func covers(
-    entry: AttestationEntry,
-    bits: electra.AggregationBits | gloas.AggregationBits): bool =
-  entry.aggregates.anyIt(
-    toGloasAggregationBits(bits).isSubsetOf(it.aggregation_bits))
+    entry: AttestationEntry, bits: electra.AggregationBits | gloas.AggregationBits
+): bool =
+  entry.aggregates.anyIt(toGloasAggregationBits(bits).isSubsetOf(it.aggregation_bits))
 
 proc addAttestation(
-    entry: var AttestationEntry, attestation: SingleAttestation,
-    index_in_committee: int, signature: CookedSig): bool =
+    entry: var AttestationEntry,
+    attestation: SingleAttestation,
+    index_in_committee: int,
+    signature: CookedSig,
+): bool =
   logScope:
     attestation = shortLog(attestation)
 
   if index_in_committee in entry.singles:
     trace "SingleAttestation already seen",
-      singles = entry.singles.len(),
-      aggregates = entry.aggregates.len()
+      singles = entry.singles.len(), aggregates = entry.aggregates.len()
 
     return false
 
   entry.singles[index_in_committee] = signature
 
   debug "SingleAttestation resolved",
-    singles = entry.singles.len(),
-    aggregates = entry.aggregates.len()
+    singles = entry.singles.len(), aggregates = entry.aggregates.len()
 
   true
 
 proc addAttestation(
     entry: var AttestationEntry,
     attestation: electra.Attestation | gloas.Attestation,
-    _: int, signature: CookedSig): bool =
+    _: int,
+    signature: CookedSig,
+): bool =
   logScope:
     attestation = shortLog(attestation)
 
@@ -432,8 +455,7 @@ proc addAttestation(
     # An aggregate that contains only a single vote can be stored as a single
     if singleIndex.get() in entry.singles:
       trace "Aggregate already seen",
-        singles = entry.singles.len(),
-        aggregates = entry.aggregates.len()
+        singles = entry.singles.len(), aggregates = entry.aggregates.len()
 
       return false
 
@@ -442,16 +464,15 @@ proc addAttestation(
     # More than one vote in this attestation
     if entry.covers(attestation.aggregation_bits):
       trace "Aggregate already covered",
-        singles = entry.singles.len(),
-        aggregates = entry.aggregates.len()
+        singles = entry.singles.len(), aggregates = entry.aggregates.len()
       return false
 
     # Since we're adding a new aggregate, we can now remove existing
     # aggregates that don't add any new votes
-    template aggregation_bits: gloas.AggregationBits =
+    template aggregation_bits(): gloas.AggregationBits =
       toGloasAggregationBits(attestation.aggregation_bits)
-    entry.aggregates.keepItIf(
-      not it.aggregation_bits.isSubsetOf(aggregation_bits))
+
+    entry.aggregates.keepItIf(not it.aggregation_bits.isSubsetOf(aggregation_bits))
 
     entry.aggregates.add Validation(
       aggregation_bits: aggregation_bits,
@@ -459,8 +480,7 @@ proc addAttestation(
     )
 
   debug "Aggregate resolved",
-    singles = entry.singles.len(),
-    aggregates = entry.aggregates.len()
+    singles = entry.singles.len(), aggregates = entry.aggregates.len()
 
   true
 
@@ -508,9 +528,8 @@ proc addAttestation*(
       when attestation is SingleAttestation:
         attestation.committee_index
       else:
-        uint64 get_committee_index_one(attestation.committee_bits).expect(
-          "Gossip validation requires this"
-        )
+        uint64 get_committee_index_one(attestation.committee_bits)
+          .expect("Gossip validation requires this")
     candidateKey = getAttestationCandidateKey(attestation.data, committee_index)
 
   # Add or update an attestation entry in the candidate list but return early
@@ -530,8 +549,11 @@ proc addAttestation*(
     pool.candidates[candidateIdx][candidateKey] = move(entry)
 
   pool.addForkChoiceVotes(
-    attestation.data.slot, attesting_indices, attestation.data.beacon_block_root,
-    CommitteeIndex(attestation.data.index), wallTime,
+    attestation.data.slot,
+    attesting_indices,
+    attestation.data.beacon_block_root,
+    CommitteeIndex(attestation.data.index),
+    wallTime,
   )
 
   # There does not seem to be an SSE stream event corresponding to Attestation,
@@ -541,7 +563,7 @@ proc addAttestation*(
 
   when attestation is SingleAttestation:
     # Send notification about new attestation via callback.
-    if not(isNil(pool.onSingleAttestationAdded)):
+    if not (isNil(pool.onSingleAttestationAdded)):
       pool.onSingleAttestationAdded(attestation)
 
 func covers*(
@@ -565,15 +587,18 @@ func covers*(
 
   false
 
-proc addForkChoice*(pool: var AttestationPool,
-                    epochRef: EpochRef,
-                    blckRef: BlockRef,
-                    unrealized: FinalityCheckpoints,
-                    blck: ForkyTrustedBeaconBlock,
-                    wallTime: BeaconTime) =
+proc addForkChoice*(
+    pool: var AttestationPool,
+    epochRef: EpochRef,
+    blckRef: BlockRef,
+    unrealized: FinalityCheckpoints,
+    blck: ForkyTrustedBeaconBlock,
+    wallTime: BeaconTime,
+) =
   ## Add a verified block to the fork choice context
   let state = pool.forkChoice.process_block(
-    pool.dag, epochRef, blckRef, unrealized, blck, wallTime)
+    pool.dag, epochRef, blckRef, unrealized, blck, wallTime
+  )
 
   if state.isErr:
     # This indicates that the fork choice and the chain dag are out of sync -
@@ -583,7 +608,8 @@ proc addForkChoice*(pool: var AttestationPool,
       blck = shortLog(blck), err = state.error
 
 template iterAttestations(
-    pool, slot, committee_index, Att, AggBits, toAtt: untyped): untyped =
+    pool, slot, committee_index, Att, AggBits, toAtt: untyped
+): untyped =
   let candidateIndices =
     if slot.isSome():
       let candidateIdx = pool.candidateIdx(slot.get())
@@ -617,23 +643,26 @@ template iterAttestations(
             yield value
 
 iterator electraAttestations*(
-    pool: AttestationPool, slot: Opt[Slot],
-    committee_index: Opt[CommitteeIndex]): electra.Attestation =
-  iterAttestations(pool, slot, committee_index,
-    electra.Attestation, electra.AggregationBits, toElectraAttestation)
+    pool: AttestationPool, slot: Opt[Slot], committee_index: Opt[CommitteeIndex]
+): electra.Attestation =
+  iterAttestations(
+    pool, slot, committee_index, electra.Attestation, electra.AggregationBits,
+    toElectraAttestation,
+  )
 
 iterator gloasAttestations*(
-    pool: AttestationPool, slot: Opt[Slot],
-    committee_index: Opt[CommitteeIndex]): gloas.Attestation =
-  iterAttestations(pool, slot, committee_index,
-    gloas.Attestation, gloas.AggregationBits, toGloasAttestation)
+    pool: AttestationPool, slot: Opt[Slot], committee_index: Opt[CommitteeIndex]
+): gloas.Attestation =
+  iterAttestations(
+    pool, slot, committee_index, gloas.Attestation, gloas.AggregationBits,
+    toGloasAttestation,
+  )
 
 type
   AttestationCacheKey = (Slot, uint64)
-  AttestationCache =
-    Table[AttestationCacheKey, gloas.AggregationBits]
-      ## Cache for quick lookup during beacon block construction of attestations
-      ## which have already been included, and therefore should be skipped.
+  AttestationCache = Table[AttestationCacheKey, gloas.AggregationBits]
+    ## Cache for quick lookup during beacon block construction of attestations
+    ## which have already been included, and therefore should be skipped.
 
 func getAttestationCacheKey(entry: AttestationEntry): AttestationCacheKey =
   # The committee is unique per slot and committee index which means we can use
@@ -641,27 +670,29 @@ func getAttestationCacheKey(entry: AttestationEntry): AttestationCacheKey =
   (entry.slot, entry.index)
 
 func add(
-    attCache: var AttestationCache, key: AttestationCacheKey,
-    aggregation_bits: gloas.AggregationBits) =
-  attCache.withValue(key, v) do:
+    attCache: var AttestationCache,
+    key: AttestationCacheKey,
+    aggregation_bits: gloas.AggregationBits,
+) =
+  attCache.withValue(key, v):
     v[].incl(aggregation_bits)
   do:
     attCache[key] = aggregation_bits
 
 func init(
     T: type AttestationCache,
-    state: electra.HashedBeaconState | fulu.HashedBeaconState |
-           gloas.HashedBeaconState | heze.HashedBeaconState,
-    cache: var StateCache): T =
+    state:
+      electra.HashedBeaconState | fulu.HashedBeaconState | gloas.HashedBeaconState |
+      heze.HashedBeaconState,
+    cache: var StateCache,
+): T =
   # Load attestations that are scheduled for being given rewards for
   let
     prev_epoch = state.data.get_previous_epoch()
     cur_epoch = state.data.get_current_epoch()
 
-  template update_attestation_pool_cache(
-      epoch: Epoch, participation_bitmap: untyped) =
-    let committees_per_slot = get_committee_count_per_slot(
-      state.data, epoch, cache)
+  template update_attestation_pool_cache(epoch: Epoch, participation_bitmap: untyped) =
+    let committees_per_slot = get_committee_count_per_slot(state.data, epoch, cache)
     for committee_index in get_committee_indices(committees_per_slot):
       for slot in epoch.slots():
         let committee_len =
@@ -676,14 +707,14 @@ func init(
         result[(slot, committee_index.uint64)] = validator_bits
 
   # This treats all types of rewards as equivalent, which isn't ideal
-  update_attestation_pool_cache(
-    prev_epoch, state.data.previous_epoch_participation)
-  update_attestation_pool_cache(
-    cur_epoch, state.data.current_epoch_participation)
+  update_attestation_pool_cache(prev_epoch, state.data.previous_epoch_participation)
+  update_attestation_pool_cache(cur_epoch, state.data.current_epoch_participation)
 
 func score(
-    attCache: var AttestationCache, key: AttestationCacheKey,
-    aggregation_bits: gloas.AggregationBits): int =
+    attCache: var AttestationCache,
+    key: AttestationCacheKey,
+    aggregation_bits: gloas.AggregationBits,
+): int =
   # The score of an attestation is loosely based on how many new votes it brings
   # to the state - a more accurate score function would also look at inclusion
   # distance and effective balance.
@@ -703,8 +734,8 @@ func score(
 func check_attestation_compatible*(
     dag: ChainDAGRef,
     state: ForkyHashedBeaconState,
-    attestation: electra.Attestation | electra.TrustedAttestation):
-    Result[void, cstring] =
+    attestation: electra.Attestation | electra.TrustedAttestation,
+): Result[void, cstring] =
   let
     targetEpoch = attestation.data.target.epoch
     compatibleRoot = state.dependent_root(targetEpoch.get_previous_epoch)
@@ -722,8 +753,9 @@ func check_attestation_compatible*(
 
 proc getAttestationsForBlock*(
     pool: var AttestationPool,
-    state: electra.HashedBeaconState | fulu.HashedBeaconState |
-           gloas.HashedBeaconState | heze.HashedBeaconState,
+    state:
+      electra.HashedBeaconState | fulu.HashedBeaconState | gloas.HashedBeaconState |
+      heze.HashedBeaconState,
     cache: var StateCache,
 ): seq[electra.Attestation] =
   let newBlockSlot = state.data.slot.uint64
@@ -742,7 +774,7 @@ proc getAttestationsForBlock*(
       seq[tuple[score: int, slot: Slot, entry: ptr AttestationEntry, validation: int]]
     attCache = AttestationCache.init(state, cache)
 
-  for i in 0..<ATTESTATION_LOOKBACK:
+  for i in 0 ..< ATTESTATION_LOOKBACK:
     if i > maxAttestationSlot: # Around genesis..
       break
 
@@ -756,7 +788,7 @@ proc getAttestationsForBlock*(
     for _, entry in pool.candidates[candidateIdx].mpairs():
       entry.updateAggregates()
 
-      for j in 0..<entry.aggregates.len():
+      for j in 0 ..< entry.aggregates.len():
         entry.toElectraAttestation(entry.aggregates[j]).isErrOr:
           # Filter out attestations that were created with a different
           # shuffling. As we don't re-check signatures, this needs to be done
@@ -767,13 +799,12 @@ proc getAttestationsForBlock*(
           # Attestations are checked based on the state that we're adding the
           # attestation to - there might have been a fork between when we first
           # saw the attestation and the time that we added it
-          if not check_attestation(
-                state.data, value, {skipBlsValidation}, cache).isOk():
+          if not check_attestation(state.data, value, {skipBlsValidation}, cache).isOk():
             continue
 
           let score = attCache.score(
-            entry.getAttestationCacheKey(),
-            entry.aggregates[j].aggregation_bits)
+            entry.getAttestationCacheKey(), entry.aggregates[j].aggregation_bits
+          )
           if score == 0:
             # 0 score means the attestation would not bring any votes - discard
             # it early
@@ -805,8 +836,8 @@ proc getAttestationsForBlock*(
   var candidatesPerBlock: OrderedTable[Eth2Digest, seq[electra.Attestation]]
 
   let totalCandidates = candidates.len()
-  while candidates.len > 0 and candidatesPerBlock.lenu64() <
-      MAX_ATTESTATIONS_ELECTRA * MAX_COMMITTEES_PER_SLOT:
+  while candidates.len > 0 and
+      candidatesPerBlock.lenu64() < MAX_ATTESTATIONS_ELECTRA * MAX_COMMITTEES_PER_SLOT:
     let entryCacheKey = block:
       let (_, _, entry, j) =
         # Fast path for when all remaining candidates fit
@@ -839,8 +870,8 @@ proc getAttestationsForBlock*(
           continue
 
         it.score = attCache.score(
-          entryCacheKey,
-          it.entry[].aggregates[it.validation].aggregation_bits)
+          entryCacheKey, it.entry[].aggregates[it.validation].aggregation_bits
+        )
 
       candidates.keepItIf:
         # Only keep candidates that might add coverage
@@ -868,8 +899,7 @@ proc getAttestationsForBlock*(
 
   debug "Packed attestations for block",
     newBlockSlot, packingDur, totalCandidates, attestations = res.len()
-  attestation_pool_block_attestation_packing_time.set(
-    packingDur.toFloatSeconds())
+  attestation_pool_block_attestation_packing_time.set(packingDur.toFloatSeconds())
 
   res
 
@@ -881,7 +911,7 @@ func bestValidation(aggregates: openArray[Validation]): (int, int) =
     bestIndex = 0
     best = aggregates[bestIndex].aggregation_bits.countOnes()
 
-  for i in 1..<aggregates.len():
+  for i in 1 ..< aggregates.len():
     let count = aggregates[i].aggregation_bits.countOnes()
     if count > best:
       best = count
@@ -907,8 +937,7 @@ template getAggregatedAttestationByRoot(
 
   Opt.none(Att)
 
-template getBestAggregatedAttestation(
-    pool, slot, index, Att, toAtt: untyped): untyped =
+template getBestAggregatedAttestation(pool, slot, index, Att, toAtt: untyped): untyped =
   ## Select the attestation that has the most votes going for it in the given
   ## slot/index
   # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/electra/validator.md#construct-aggregate
@@ -938,50 +967,56 @@ template getBestAggregatedAttestation(
   res
 
 func getElectraAggregatedAttestation*(
-    pool: var AttestationPool, slot: Slot,
-    attestationDataRoot: Eth2Digest, committee_index: CommitteeIndex):
-    Opt[electra.Attestation] =
-  getAggregatedAttestationByRoot(pool, slot, attestationDataRoot,
-    committee_index, electra.Attestation, toElectraAttestation)
+    pool: var AttestationPool,
+    slot: Slot,
+    attestationDataRoot: Eth2Digest,
+    committee_index: CommitteeIndex,
+): Opt[electra.Attestation] =
+  getAggregatedAttestationByRoot(
+    pool, slot, attestationDataRoot, committee_index, electra.Attestation,
+    toElectraAttestation,
+  )
 
 func getElectraAggregatedAttestation*(
-    pool: var AttestationPool, slot: Slot, index: CommitteeIndex):
-    Opt[electra.Attestation] =
+    pool: var AttestationPool, slot: Slot, index: CommitteeIndex
+): Opt[electra.Attestation] =
   getBestAggregatedAttestation(
-    pool, slot, index, electra.Attestation, toElectraAttestation)
+    pool, slot, index, electra.Attestation, toElectraAttestation
+  )
 
 func getGloasAggregatedAttestation*(
-    pool: var AttestationPool, slot: Slot,
-    attestationDataRoot: Eth2Digest, committee_index: CommitteeIndex):
-    Opt[gloas.Attestation] =
-  getAggregatedAttestationByRoot(pool, slot, attestationDataRoot,
-    committee_index, gloas.Attestation, toGloasAttestation)
+    pool: var AttestationPool,
+    slot: Slot,
+    attestationDataRoot: Eth2Digest,
+    committee_index: CommitteeIndex,
+): Opt[gloas.Attestation] =
+  getAggregatedAttestationByRoot(
+    pool, slot, attestationDataRoot, committee_index, gloas.Attestation,
+    toGloasAttestation,
+  )
 
 func getGloasAggregatedAttestation*(
-    pool: var AttestationPool, slot: Slot, index: CommitteeIndex):
-    Opt[gloas.Attestation] =
-  getBestAggregatedAttestation(
-    pool, slot, index, gloas.Attestation, toGloasAttestation)
+    pool: var AttestationPool, slot: Slot, index: CommitteeIndex
+): Opt[gloas.Attestation] =
+  getBestAggregatedAttestation(pool, slot, index, gloas.Attestation, toGloasAttestation)
 
 type BeaconHead* = object
   blck*: BlockRef
   full*: bool
   safeExecutionBlockHash*, finalizedExecutionBlockHash*: Eth2Digest
 
-proc getBeaconHead*(
-    pool: AttestationPool, headBlock: BlockRef): BeaconHead =
+proc getBeaconHead*(pool: AttestationPool, headBlock: BlockRef): BeaconHead =
   # In Gloas a bid's `block_hash` is only on the EL's canonical chain when fork
   # choice marked the slot's block full; the bid's `parent_block` must be on it.
   let
-    isGloas =
-      pool.dag.finalizedHead.slot.epoch >= pool.dag.cfg.GLOAS_FORK_EPOCH
+    isGloas = pool.dag.finalizedHead.slot.epoch >= pool.dag.cfg.GLOAS_FORK_EPOCH
     finalizedExecutionBlockHash =
       if isGloas:
-        pool.dag.loadExecutionAndParentBlockHash(pool.dag.finalizedHead.blck)
-          .parentHash.get(ZERO_HASH)
-      else:
-        pool.dag.loadExecutionBlockHash(pool.dag.finalizedHead.blck)
+        pool.dag
+          .loadExecutionAndParentBlockHash(pool.dag.finalizedHead.blck).parentHash
           .get(ZERO_HASH)
+      else:
+        pool.dag.loadExecutionBlockHash(pool.dag.finalizedHead.blck).get(ZERO_HASH)
 
     # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/fork_choice/safe-block.md#get_safe_execution_block_hash
     safeBlockRoot = pool.forkChoice.retrieve_fast_confirmed_root()
@@ -994,20 +1029,21 @@ proc getBeaconHead*(
         # report the finalized execution payload hash instead.
         finalizedExecutionBlockHash
       elif safeBlock.get.slot.epoch >= pool.dag.cfg.GLOAS_FORK_EPOCH:
-        pool.dag.loadExecutionAndParentBlockHash(safeBlock.get)
-          .parentHash.get(finalizedExecutionBlockHash)
+        pool.dag.loadExecutionAndParentBlockHash(safeBlock.get).parentHash.get(
+            finalizedExecutionBlockHash
+          )
       else:
-        pool.dag.loadExecutionBlockHash(safeBlock.get)
-          .get(finalizedExecutionBlockHash)
+        pool.dag.loadExecutionBlockHash(safeBlock.get).get(finalizedExecutionBlockHash)
 
   BeaconHead(
     blck: headBlock,
     safeExecutionBlockHash: safeExecutionBlockHash,
-    finalizedExecutionBlockHash: finalizedExecutionBlockHash)
+    finalizedExecutionBlockHash: finalizedExecutionBlockHash,
+  )
 
 proc willSelectNewHead*(
-    pool: var AttestationPool,
-    headBlock: BlockRef, wallTime: BeaconTime): Opt[void] =
+    pool: var AttestationPool, headBlock: BlockRef, wallTime: BeaconTime
+): Opt[void] =
   ## Informs fork choice that a new head will be selected.
   ## This may affect `retrieve_fast_confirmed_root`; must call this before that.
   pool.forkChoice.will_select_head(pool.dag, headBlock, wallTime).isOkOr:
@@ -1016,12 +1052,14 @@ proc willSelectNewHead*(
   ok()
 
 proc selectOptimisticHead*(
-    pool: var AttestationPool, wallTime: BeaconTime): Opt[BeaconHead] =
+    pool: var AttestationPool, wallTime: BeaconTime
+): Opt[BeaconHead] =
   ## Trigger fork choice and returns the new head block.
   let newHead = pool.forkChoice.get_head(pool.dag, wallTime).valueOr:
     error "Couldn't select head", err = error
     return Opt.none(BeaconHead)
-  template newHeadRoot: Eth2Digest = newHead.root
+  template newHeadRoot(): Eth2Digest =
+    newHead.root
 
   let headBlock = pool.dag.getBlockRef(newHeadRoot).valueOr:
     # This should normally not happen, but if the chain dag and fork choice
@@ -1031,8 +1069,7 @@ proc selectOptimisticHead*(
     pool.quarantine[].addMissing(newHeadRoot).isOkOr:
       # The newly selected head is unviable for some reason - the only way out
       # here is that fork choice gets information about some other head
-      warn "Fork choice selected unviable head - cannot sync",
-        newHeadRoot, err = error
+      warn "Fork choice selected unviable head - cannot sync", newHeadRoot, err = error
       return Opt.none(BeaconHead)
 
     warn "Fork choice selected unknown head, trying to sync", newHeadRoot
@@ -1041,7 +1078,7 @@ proc selectOptimisticHead*(
   debug "Fork choice selected head",
     head = shortLog(headBlock), payloadFull = newHead.full
 
-  ? pool.willSelectNewHead(headBlock, wallTime)
+  ?pool.willSelectNewHead(headBlock, wallTime)
   var beaconHead = pool.getBeaconHead(headBlock)
   beaconHead.full = newHead.full
   ok beaconHead
@@ -1052,8 +1089,9 @@ proc prune*(pool: var AttestationPool, dag: ChainDAGRef) =
     # but we'll keep running hoping that the fork choice will recover eventually
     error "Couldn't prune fork choice, bug?", err = v.error()
 
-func validatorSeenAtEpoch*(pool: AttestationPool, epoch: Epoch,
-                           vindex: ValidatorIndex): bool =
+func validatorSeenAtEpoch*(
+    pool: AttestationPool, epoch: Epoch, vindex: ValidatorIndex
+): bool =
   if uint64(vindex) < lenu64(pool.nextAttestationEpoch):
     let mark = pool.nextAttestationEpoch[vindex]
     (mark.subnet > epoch) or (mark.aggregate > epoch)

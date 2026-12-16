@@ -46,8 +46,8 @@ import
   stew/objects,
   ../extras,
   ./[
-    beaconstate, eth2_merkleization, forks, helpers, signatures,
-    state_transition_block, state_transition_epoch, validator,
+    beaconstate, eth2_merkleization, forks, helpers, signatures, state_transition_block,
+    state_transition_epoch, validator,
   ]
 
 export results, extras, state_transition_block
@@ -57,26 +57,28 @@ logScope:
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/beacon-chain.md#beacon-chain-state-transition-function
 proc verify_block_signature(
-    state: ForkyBeaconState, signed_block: SomeForkySignedBeaconBlock):
-    Result[void, cstring] =
-  let
-    proposer_index = signed_block.message.proposer_index
+    state: ForkyBeaconState, signed_block: SomeForkySignedBeaconBlock
+): Result[void, cstring] =
+  let proposer_index = signed_block.message.proposer_index
   if proposer_index >= state.validators.lenu64:
-   return err("block: invalid proposer index")
+    return err("block: invalid proposer index")
 
   if not verify_block_signature(
-      state.fork, state.genesis_validators_root, signed_block.message.slot,
-      signed_block.root, state.validators[proposer_index].pubkey,
-      signed_block.signature):
+    state.fork,
+    state.genesis_validators_root,
+    signed_block.message.slot,
+    signed_block.root,
+    state.validators[proposer_index].pubkey,
+    signed_block.signature,
+  ):
     return err("block: signature verification failed")
 
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/phase0/beacon-chain.md#beacon-chain-state-transition-function
 func verifyStateRoot(
-    state: ForkyBeaconState,
-    blck: ForkyBeaconBlock | ForkySigVerifiedBeaconBlock):
-    Result[void, cstring] =
+    state: ForkyBeaconState, blck: ForkyBeaconBlock | ForkySigVerifiedBeaconBlock
+): Result[void, cstring] =
   # This is inlined in state_transition(...) in spec.
   let state_root = hash_tree_root(state)
   if state_root != blck.state_root:
@@ -85,8 +87,8 @@ func verifyStateRoot(
     ok()
 
 func verifyStateRoot(
-    state: ForkyBeaconState, blck: ForkyTrustedBeaconBlock):
-    Result[void, cstring] =
+    state: ForkyBeaconState, blck: ForkyTrustedBeaconBlock
+): Result[void, cstring] =
   # This is inlined in state_transition(...) in spec.
   ok()
 
@@ -103,10 +105,13 @@ func noRollback*() =
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-alpha.3/specs/phase0/beacon-chain.md#beacon-chain-state-transition-function
 func process_slot*(
-    state: var (phase0.BeaconState | altair.BeaconState |
-                bellatrix.BeaconState | capella.BeaconState |
-                deneb.BeaconState | electra.BeaconState | fulu.BeaconState),
-    pre_state_root: Eth2Digest) =
+    state:
+      var (
+        phase0.BeaconState | altair.BeaconState | bellatrix.BeaconState |
+        capella.BeaconState | deneb.BeaconState | electra.BeaconState | fulu.BeaconState
+      ),
+    pre_state_root: Eth2Digest,
+) =
   # `process_slot` is the first stage of per-slot processing - it is run for
   # every slot, including epoch slots - it does not however update the slot
   # number! `pre_state_root` refers to the state root of the incoming
@@ -125,8 +130,8 @@ func process_slot*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.6/specs/gloas/beacon-chain.md#modified-process_slot
 func process_slot*(
-    state: var (gloas.BeaconState | heze.BeaconState),
-    pre_state_root: Eth2Digest) =
+    state: var (gloas.BeaconState | heze.BeaconState), pre_state_root: Eth2Digest
+) =
   # `process_slot` is the first stage of per-slot processing - it is run for
   # every slot, including epoch slots - it does not however update the slot
   # number! `pre_state_root` refers to the state root of the incoming
@@ -146,8 +151,8 @@ func process_slot*(
   # [New in Gloas:EIP7732]
   # Unset the next payload availability
   clearBit(
-    state.execution_payload_availability,
-    (state.slot + 1) mod SLOTS_PER_HISTORICAL_ROOT)
+    state.execution_payload_availability, (state.slot + 1) mod SLOTS_PER_HISTORICAL_ROOT
+  )
 
 func clear_epoch_from_cache(cache: var StateCache, epoch: Epoch) =
   cache.total_active_balance.del epoch
@@ -159,9 +164,12 @@ func clear_epoch_from_cache(cache: var StateCache, epoch: Epoch) =
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.6/specs/phase0/beacon-chain.md#beacon-chain-state-transition-function
 proc advance_slot(
     cfg: RuntimeConfig,
-    state: var ForkyBeaconState, previous_slot_state_root: Eth2Digest,
-    flags: UpdateFlags, cache: var StateCache, info: var ForkyEpochInfo):
-    Result[void, cstring] =
+    state: var ForkyBeaconState,
+    previous_slot_state_root: Eth2Digest,
+    flags: UpdateFlags,
+    cache: var StateCache,
+    info: var ForkyEpochInfo,
+): Result[void, cstring] =
   # Do the per-slot and potentially the per-epoch processing, then bump the
   # slot number - we've now arrived at the slot state on top of which a block
   # optionally can be applied.
@@ -173,14 +181,14 @@ proc advance_slot(
   let is_epoch_transition = (state.slot + 1).is_epoch
   if is_epoch_transition:
     # Note: Genesis epoch = 0, no need to test if before Genesis
-    ? process_epoch(cfg, state, flags, cache, info)
+    ?process_epoch(cfg, state, flags, cache, info)
     clear_epoch_from_cache(cache, (state.slot + 1).epoch)
 
   state.slot += 1
 
   ok()
 
-{.push warning[ProveField]:off.}  # https://github.com/nim-lang/Nim/issues/22060
+{.push warning[ProveField]: off.} # https://github.com/nim-lang/Nim/issues/22060
 func maybeUpgradeState*(
     cfg: RuntimeConfig, state: var ForkedHashedBeaconState, cache: var StateCache
 ) =
@@ -203,11 +211,15 @@ func maybeUpgradeState*(
       forkyState.root = hash_tree_root(forkyState.data)
 {.pop.}
 
-{.push warning[ProveField]:off.}  # https://github.com/nim-lang/Nim/issues/22060
+{.push warning[ProveField]: off.} # https://github.com/nim-lang/Nim/issues/22060
 proc process_slots*(
-    cfg: RuntimeConfig, state: var ForkedHashedBeaconState, slot: Slot,
-    cache: var StateCache, info: var ForkedEpochInfo, flags: UpdateFlags):
-    Result[void, cstring] =
+    cfg: RuntimeConfig,
+    state: var ForkedHashedBeaconState,
+    slot: Slot,
+    cache: var StateCache,
+    info: var ForkedEpochInfo,
+    flags: UpdateFlags,
+): Result[void, cstring] =
   if not (state.slot < slot):
     if slotProcessed notin flags or state.slot != slot:
       return err("process_slots: cannot rewind state to past slot")
@@ -216,11 +228,9 @@ proc process_slots*(
   while state.slot < slot:
     withState(state):
       withEpochInfo(forkyState.data, info):
-        ? advance_slot(
-          cfg, forkyState.data, forkyState.root, flags, cache, info)
+        ?advance_slot(cfg, forkyState.data, forkyState.root, flags, cache, info)
 
-      if skipLastStateRootCalculation notin flags or
-          forkyState.data.slot < slot:
+      if skipLastStateRootCalculation notin flags or forkyState.data.slot < slot:
         # Don't update state root for the slot of the block if going to process
         # block after
         forkyState.root = hash_tree_root(forkyState.data)
@@ -228,29 +238,30 @@ proc process_slots*(
     maybeUpgradeState(cfg, state, cache)
 
   ok()
+
 {.pop.}
 
 proc state_transition_block_aux(
     cfg: RuntimeConfig,
     state: var ForkyHashedBeaconState,
     signedBlock: SomeForkySignedBeaconBlock | ForkySignedBlindedBeaconBlock,
-    cache: var StateCache, flags: UpdateFlags): Result[BlockRewards, cstring] =
+    cache: var StateCache,
+    flags: UpdateFlags,
+): Result[BlockRewards, cstring] =
   # Block updates - these happen when there's a new block being suggested
   # by the block proposer. Every actor in the network will update its state
   # according to the contents of this block - but first they will validate
   # that the block is sane.
   if skipBlsValidation notin flags:
-    ? verify_block_signature(state.data, signedBlock)
+    ?verify_block_signature(state.data, signedBlock)
 
   trace "state_transition: processing block, signature passed",
-    signature = shortLog(signedBlock.signature),
-    blockRoot = shortLog(signedBlock.root)
+    signature = shortLog(signedBlock.signature), blockRoot = shortLog(signedBlock.root)
 
-  let blockRewards =
-    ? process_block(cfg, state.data, signedBlock.message, flags, cache)
+  let blockRewards = ?process_block(cfg, state.data, signedBlock.message, flags, cache)
 
   if skipStateRootValidation notin flags:
-    ? verifyStateRoot(state.data, signedBlock.message)
+    ?verifyStateRoot(state.data, signedBlock.message)
 
   # only blocks currently being produced have an empty state root - we use a
   # separate function for those
@@ -267,8 +278,10 @@ proc state_transition_block*(
     cfg: RuntimeConfig,
     state: var ForkedHashedBeaconState,
     signedBlock: SomeForkySignedBeaconBlock | ForkySignedBlindedBeaconBlock,
-    cache: var StateCache, flags: UpdateFlags,
-    rollback: RollbackForkedHashedProc): Result[BlockRewards, cstring] =
+    cache: var StateCache,
+    flags: UpdateFlags,
+    rollback: RollbackForkedHashedProc,
+): Result[BlockRewards, cstring] =
   ## `rollback` is called if the transition fails and the given state has been
   ## partially changed. If a temporary state was given to `state_transition`,
   ## it is safe to use `noRollback` and leave it broken, else the state
@@ -291,8 +304,11 @@ proc state_transition*(
     cfg: RuntimeConfig,
     state: var ForkedHashedBeaconState,
     signedBlock: SomeForkySignedBeaconBlock | ForkySignedBlindedBeaconBlock,
-    cache: var StateCache, info: var ForkedEpochInfo, flags: UpdateFlags,
-    rollback: RollbackForkedHashedProc): Result[BlockRewards, cstring] =
+    cache: var StateCache,
+    info: var ForkedEpochInfo,
+    flags: UpdateFlags,
+    rollback: RollbackForkedHashedProc,
+): Result[BlockRewards, cstring] =
   ## Apply a block to the state, advancing the slot counter as necessary. The
   ## given state must be of a lower slot, or, in case the `slotProcessed` flag
   ## is set, can be the slot state of the same slot as the block (where the
@@ -308,9 +324,14 @@ proc state_transition*(
   ## it is safe to use `noRollback` and leave it broken, else the state
   ## object should be rolled back to a consistent state. If the transition fails
   ## before the state has been updated, `rollback` will not be called.
-  ? process_slots(
-      cfg, state, signedBlock.message.slot, cache, info,
-      flags + {skipLastStateRootCalculation})
+  ?process_slots(
+    cfg,
+    state,
+    signedBlock.message.slot,
+    cache,
+    info,
+    flags + {skipLastStateRootCalculation},
+  )
 
   state_transition_block(cfg, state, signedBlock, cache, flags, rollback)
 
@@ -323,13 +344,14 @@ template toList[A](attestations: seq[A]): auto =
     {.error: "Unknown attestation type".}
 
 template toAttesterSlashings(
-    changes: BeaconBlockValidatorChanges, consensusFork): auto =
+    changes: BeaconBlockValidatorChanges, consensusFork
+): auto =
   when consensusFork >= ConsensusFork.Gloas:
     changes.attester_slashings
   elif consensusFork >= ConsensusFork.Electra:
     List[electra.AttesterSlashing, Limit MAX_ATTESTER_SLASHINGS_ELECTRA](
-      changes.attester_slashings.mapIt(
-        downgrade_attester_slashing_to_electra(it)))
+      changes.attester_slashings.mapIt(downgrade_attester_slashing_to_electra(it))
+    )
   else:
     default(List[phase0.AttesterSlashing, Limit MAX_ATTESTER_SLASHINGS])
 
@@ -349,8 +371,7 @@ proc makeBeaconBlockWithRewards*(
     eth1_data: Eth1Data,
     graffiti: GraffitiBytes,
     attestations:
-      seq[phase0.Attestation] | seq[electra.Attestation] |
-      seq[gloas.Attestation],
+      seq[phase0.Attestation] | seq[electra.Attestation] | seq[gloas.Attestation],
     deposits: seq[Deposit],
     validator_changes: BeaconBlockValidatorChanges,
     sync_aggregate: SyncAggregate,
@@ -361,11 +382,11 @@ proc makeBeaconBlockWithRewards*(
     signed_execution_payload_bid: gloas.SignedExecutionPayloadBid,
     payload_attestations: seq[PayloadAttestation],
     parent_execution_requests: consensusFork.ExecutionRequests =
-      default(consensusFork.ExecutionRequests)
+      default(consensusFork.ExecutionRequests),
 ): Result[
     tuple[
-      blck: consensusFork.BeaconBlock(typeof(execution_payload)),
-      rewards: BlockRewards],
+      blck: consensusFork.BeaconBlock(typeof(execution_payload)), rewards: BlockRewards
+    ],
     cstring,
 ] =
   ## Create a block for the given state. The latest block applied to it will
@@ -389,9 +410,9 @@ proc makeBeaconBlockWithRewards*(
           validator_changes.proposer_slashings
         else:
           List[ProposerSlashing, Limit MAX_PROPOSER_SLASHINGS](
-            validator_changes.proposer_slashings),
-      attester_slashings:
-        validator_changes.toAttesterSlashings(consensusFork),
+            validator_changes.proposer_slashings
+          ),
+      attester_slashings: validator_changes.toAttesterSlashings(consensusFork),
       attestations:
         when consensusFork >= ConsensusFork.Gloas:
           toGloasAttestations(attestations)
@@ -402,7 +423,8 @@ proc makeBeaconBlockWithRewards*(
           validator_changes.voluntary_exits
         else:
           List[SignedVoluntaryExit, Limit MAX_VOLUNTARY_EXITS](
-            validator_changes.voluntary_exits),
+            validator_changes.voluntary_exits
+          ),
     ),
   )
 
@@ -419,8 +441,7 @@ proc makeBeaconBlockWithRewards*(
     blck.body.sync_aggregate = sync_aggregate
 
   # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/bellatrix/validator.md#block-proposal
-  when consensusFork >= ConsensusFork.Bellatrix and
-      consensusFork < ConsensusFork.Gloas:
+  when consensusFork >= ConsensusFork.Bellatrix and consensusFork < ConsensusFork.Gloas:
     when execution_payload is ForkyExecutionPayloadHeader:
       blck.body.execution_payload_header = execution_payload
     else:
@@ -431,21 +452,17 @@ proc makeBeaconBlockWithRewards*(
     blck.body.bls_to_execution_changes = validator_changes.bls_to_execution_changes
   elif consensusFork >= ConsensusFork.Capella:
     blck.body.bls_to_execution_changes =
-      capella.SignedBLSToExecutionChangeList(
-        validator_changes.bls_to_execution_changes)
+      capella.SignedBLSToExecutionChangeList(validator_changes.bls_to_execution_changes)
 
   # https://github.com/ethereum/consensus-specs/blob/v1.3.0/specs/deneb/validator.md#constructing-the-beaconblockbody
-  when consensusFork >= ConsensusFork.Deneb and
-      consensusFork < ConsensusFork.Gloas:
+  when consensusFork >= ConsensusFork.Deneb and consensusFork < ConsensusFork.Gloas:
     blck.body.blob_kzg_commitments = kzg_commitments
 
-  when consensusFork >= ConsensusFork.Electra and
-      consensusFork < ConsensusFork.Gloas:
+  when consensusFork >= ConsensusFork.Electra and consensusFork < ConsensusFork.Gloas:
     blck.body.execution_requests = execution_requests
 
   when consensusFork >= ConsensusFork.Gloas:
-    blck.body.signed_execution_payload_bid =
-      signed_execution_payload_bid
+    blck.body.signed_execution_payload_bid = signed_execution_payload_bid
 
   when consensusFork >= ConsensusFork.Gloas:
     blck.body.payload_attestations = payload_attestations
@@ -472,8 +489,7 @@ proc makeBeaconBlock*[EP: ForkyExecutionPayload | ForkyExecutionPayloadHeader](
     eth1_data: Eth1Data,
     graffiti: GraffitiBytes,
     attestations:
-      seq[phase0.Attestation] | seq[electra.Attestation] |
-      seq[gloas.Attestation],
+      seq[phase0.Attestation] | seq[electra.Attestation] | seq[gloas.Attestation],
     deposits: seq[Deposit],
     validator_changes: BeaconBlockValidatorChanges,
     sync_aggregate: SyncAggregate,
@@ -484,15 +500,14 @@ proc makeBeaconBlock*[EP: ForkyExecutionPayload | ForkyExecutionPayloadHeader](
     signed_execution_payload_bid: gloas.SignedExecutionPayloadBid,
     payload_attestations: seq[PayloadAttestation],
     parent_execution_requests: consensusFork.ExecutionRequests =
-      default(consensusFork.ExecutionRequests)
+      default(consensusFork.ExecutionRequests),
 ): Result[consensusFork.BeaconBlock, cstring] =
   ok (
     ?makeBeaconBlockWithRewards(
       cfg, consensusFork, state, cache, proposer_index, randao_reveal, eth1_data,
       graffiti, attestations, deposits, validator_changes, sync_aggregate,
-      execution_payload, verificationFlags, kzg_commitments,
-      execution_requests, signed_execution_payload_bid, payload_attestations,
-      parent_execution_requests
+      execution_payload, verificationFlags, kzg_commitments, execution_requests,
+      signed_execution_payload_bid, payload_attestations, parent_execution_requests,
     )
   ).blck
 
@@ -506,8 +521,7 @@ proc makeBeaconBlock*(
     eth1_data: Eth1Data,
     graffiti: GraffitiBytes,
     attestations:
-      seq[phase0.Attestation] | seq[electra.Attestation] |
-      seq[gloas.Attestation],
+      seq[phase0.Attestation] | seq[electra.Attestation] | seq[gloas.Attestation],
     deposits: seq[Deposit],
     validator_changes: BeaconBlockValidatorChanges,
     sync_aggregate: SyncAggregate,
@@ -518,12 +532,11 @@ proc makeBeaconBlock*(
     signed_execution_payload_bid: gloas.SignedExecutionPayloadBid,
     payload_attestations: seq[PayloadAttestation],
     parent_execution_requests: consensusFork.ExecutionRequests =
-      default(consensusFork.ExecutionRequests)
+      default(consensusFork.ExecutionRequests),
 ): Result[consensusFork.BeaconBlock, cstring] =
   makeBeaconBlock(
     cfg, consensusFork, state, cache, proposer_index, randao_reveal, eth1_data,
     graffiti, attestations, deposits, validator_changes, sync_aggregate,
-    eps.executionPayload, verificationFlags, eps.kzg_commitments,
-    execution_requests, signed_execution_payload_bid, payload_attestations,
-    parent_execution_requests
+    eps.executionPayload, verificationFlags, eps.kzg_commitments, execution_requests,
+    signed_execution_payload_bid, payload_attestations, parent_execution_requests,
   )

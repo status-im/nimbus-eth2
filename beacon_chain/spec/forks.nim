@@ -12,11 +12,8 @@ import
   stew/[assign2, staticcase],
   chronicles,
   ../extras,
-  ./[
-    block_id, eth2_merkleization, eth2_ssz_serialization,
-    forks_light_client, presets],
-  ./datatypes/[phase0, altair, bellatrix, capella, deneb, electra, fulu, gloas,
-               heze],
+  ./[block_id, eth2_merkleization, eth2_ssz_serialization, forks_light_client, presets],
+  ./datatypes/[phase0, altair, bellatrix, capella, deneb, electra, fulu, gloas, heze],
   ./mev/[bellatrix_mev, capella_mev, deneb_mev, electra_mev, fulu_mev, gloas_mev]
 
 from std/algorithm import sort
@@ -25,8 +22,7 @@ from stew/staticfor import staticFor
 
 export
   extras, block_id, eth2_merkleization, eth2_ssz_serialization, forks_light_client,
-  presets,
-  phase0, altair, bellatrix, capella, deneb, electra, fulu, gloas, heze,
+  presets, phase0, altair, bellatrix, capella, deneb, electra, fulu, gloas, heze,
   bellatrix_mev, capella_mev, deneb_mev, electra_mev, fulu_mev, gloas_mev
 
 # This file contains helpers for dealing with forks - we have two ways we can
@@ -59,201 +55,134 @@ type
     Heze = "heze"
 
   ForkyBeaconState* =
-    phase0.BeaconState |
-    altair.BeaconState |
-    bellatrix.BeaconState |
-    capella.BeaconState |
-    deneb.BeaconState |
-    electra.BeaconState |
-    fulu.BeaconState |
-    gloas.BeaconState |
+    phase0.BeaconState | altair.BeaconState | bellatrix.BeaconState | capella.BeaconState |
+    deneb.BeaconState | electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
     heze.BeaconState
 
   ForkyHashedBeaconState* =
-    phase0.HashedBeaconState |
-    altair.HashedBeaconState |
-    bellatrix.HashedBeaconState |
-    capella.HashedBeaconState |
-    deneb.HashedBeaconState |
-    electra.HashedBeaconState |
-    fulu.HashedBeaconState |
-    gloas.HashedBeaconState |
-    heze.HashedBeaconState
+    phase0.HashedBeaconState | altair.HashedBeaconState | bellatrix.HashedBeaconState |
+    capella.HashedBeaconState | deneb.HashedBeaconState | electra.HashedBeaconState |
+    fulu.HashedBeaconState | gloas.HashedBeaconState | heze.HashedBeaconState
 
   ForkedHashedBeaconState* = object
     case kind*: ConsensusFork
-    of ConsensusFork.Phase0:    phase0Data*:    phase0.HashedBeaconState
-    of ConsensusFork.Altair:    altairData*:    altair.HashedBeaconState
+    of ConsensusFork.Phase0: phase0Data*: phase0.HashedBeaconState
+    of ConsensusFork.Altair: altairData*: altair.HashedBeaconState
     of ConsensusFork.Bellatrix: bellatrixData*: bellatrix.HashedBeaconState
-    of ConsensusFork.Capella:   capellaData*:   capella.HashedBeaconState
-    of ConsensusFork.Deneb:     denebData*:     deneb.HashedBeaconState
-    of ConsensusFork.Electra:   electraData*:   electra.HashedBeaconState
-    of ConsensusFork.Fulu:      fuluData*:      fulu.HashedBeaconState
-    of ConsensusFork.Gloas:     gloasData*:     gloas.HashedBeaconState
-    of ConsensusFork.Heze:      hezeData*:      heze.HashedBeaconState
+    of ConsensusFork.Capella: capellaData*: capella.HashedBeaconState
+    of ConsensusFork.Deneb: denebData*: deneb.HashedBeaconState
+    of ConsensusFork.Electra: electraData*: electra.HashedBeaconState
+    of ConsensusFork.Fulu: fuluData*: fulu.HashedBeaconState
+    of ConsensusFork.Gloas: gloasData*: gloas.HashedBeaconState
+    of ConsensusFork.Heze: hezeData*: heze.HashedBeaconState
 
   ForkyExecutionPayload* =
-    bellatrix.ExecutionPayload |
-    capella.ExecutionPayload |
-    deneb.ExecutionPayload |
+    bellatrix.ExecutionPayload | capella.ExecutionPayload | deneb.ExecutionPayload |
     gloas.ExecutionPayload
 
   ForkyExecutionPayloadHeader* =
-    bellatrix.ExecutionPayloadHeader |
-    capella.ExecutionPayloadHeader |
+    bellatrix.ExecutionPayloadHeader | capella.ExecutionPayloadHeader |
     deneb.ExecutionPayloadHeader
 
-  ForkyExecutionPayloadOrHeader* =
-    ForkyExecutionPayload | ForkyExecutionPayloadHeader
+  ForkyExecutionPayloadOrHeader* = ForkyExecutionPayload | ForkyExecutionPayloadHeader
 
   ForkyBeaconBlockBody* =
-    phase0.BeaconBlockBody |
-    altair.BeaconBlockBody |
-    bellatrix.BeaconBlockBody |
-    capella.BeaconBlockBody |
-    deneb.BeaconBlockBody |
-    electra.BeaconBlockBody |
-    fulu.BeaconBlockBody |
-    gloas.BeaconBlockBody |
-    heze.BeaconBlockBody
+    phase0.BeaconBlockBody | altair.BeaconBlockBody | bellatrix.BeaconBlockBody |
+    capella.BeaconBlockBody | deneb.BeaconBlockBody | electra.BeaconBlockBody |
+    fulu.BeaconBlockBody | gloas.BeaconBlockBody | heze.BeaconBlockBody
 
   ForkySigVerifiedBeaconBlockBody* =
-    phase0.SigVerifiedBeaconBlockBody |
-    altair.SigVerifiedBeaconBlockBody |
-    bellatrix.SigVerifiedBeaconBlockBody |
-    capella.SigVerifiedBeaconBlockBody |
-    deneb.SigVerifiedBeaconBlockBody |
-    electra.SigVerifiedBeaconBlockBody |
-    fulu.SigVerifiedBeaconBlockBody |
-    gloas.SigVerifiedBeaconBlockBody |
+    phase0.SigVerifiedBeaconBlockBody | altair.SigVerifiedBeaconBlockBody |
+    bellatrix.SigVerifiedBeaconBlockBody | capella.SigVerifiedBeaconBlockBody |
+    deneb.SigVerifiedBeaconBlockBody | electra.SigVerifiedBeaconBlockBody |
+    fulu.SigVerifiedBeaconBlockBody | gloas.SigVerifiedBeaconBlockBody |
     heze.SigVerifiedBeaconBlockBody
 
   ForkyTrustedBeaconBlockBody* =
-    phase0.TrustedBeaconBlockBody |
-    altair.TrustedBeaconBlockBody |
-    bellatrix.TrustedBeaconBlockBody |
-    capella.TrustedBeaconBlockBody |
-    deneb.TrustedBeaconBlockBody |
-    electra.TrustedBeaconBlockBody |
-    fulu.TrustedBeaconBlockBody |
-    gloas.TrustedBeaconBlockBody |
+    phase0.TrustedBeaconBlockBody | altair.TrustedBeaconBlockBody |
+    bellatrix.TrustedBeaconBlockBody | capella.TrustedBeaconBlockBody |
+    deneb.TrustedBeaconBlockBody | electra.TrustedBeaconBlockBody |
+    fulu.TrustedBeaconBlockBody | gloas.TrustedBeaconBlockBody |
     heze.TrustedBeaconBlockBody
 
   SomeForkyBeaconBlockBody* =
-    ForkyBeaconBlockBody |
-    ForkySigVerifiedBeaconBlockBody |
-    ForkyTrustedBeaconBlockBody
+    ForkyBeaconBlockBody | ForkySigVerifiedBeaconBlockBody | ForkyTrustedBeaconBlockBody
 
   ForkyBeaconBlock* =
-    phase0.BeaconBlock |
-    altair.BeaconBlock |
-    bellatrix.BeaconBlock |
-    capella.BeaconBlock |
-    deneb.BeaconBlock |
-    electra.BeaconBlock |
-    fulu.BeaconBlock |
-    gloas.BeaconBlock |
+    phase0.BeaconBlock | altair.BeaconBlock | bellatrix.BeaconBlock | capella.BeaconBlock |
+    deneb.BeaconBlock | electra.BeaconBlock | fulu.BeaconBlock | gloas.BeaconBlock |
     heze.BeaconBlock
 
   ForkySigVerifiedBeaconBlock* =
-    phase0.SigVerifiedBeaconBlock |
-    altair.SigVerifiedBeaconBlock |
-    bellatrix.SigVerifiedBeaconBlock |
-    capella.SigVerifiedBeaconBlock |
-    deneb.SigVerifiedBeaconBlock |
-    electra.SigVerifiedBeaconBlock |
-    fulu.SigVerifiedBeaconBlock |
-    gloas.SigVerifiedBeaconBlock |
+    phase0.SigVerifiedBeaconBlock | altair.SigVerifiedBeaconBlock |
+    bellatrix.SigVerifiedBeaconBlock | capella.SigVerifiedBeaconBlock |
+    deneb.SigVerifiedBeaconBlock | electra.SigVerifiedBeaconBlock |
+    fulu.SigVerifiedBeaconBlock | gloas.SigVerifiedBeaconBlock |
     heze.SigVerifiedBeaconBlock
 
   ForkyTrustedBeaconBlock* =
-    phase0.TrustedBeaconBlock |
-    altair.TrustedBeaconBlock |
-    bellatrix.TrustedBeaconBlock |
-    capella.TrustedBeaconBlock |
-    deneb.TrustedBeaconBlock |
-    electra.TrustedBeaconBlock |
-    fulu.TrustedBeaconBlock |
-    gloas.TrustedBeaconBlock |
-    heze.TrustedBeaconBlock
+    phase0.TrustedBeaconBlock | altair.TrustedBeaconBlock | bellatrix.TrustedBeaconBlock |
+    capella.TrustedBeaconBlock | deneb.TrustedBeaconBlock | electra.TrustedBeaconBlock |
+    fulu.TrustedBeaconBlock | gloas.TrustedBeaconBlock | heze.TrustedBeaconBlock
 
   SomeForkyBeaconBlock* =
-    ForkyBeaconBlock |
-    ForkySigVerifiedBeaconBlock |
-    ForkyTrustedBeaconBlock
+    ForkyBeaconBlock | ForkySigVerifiedBeaconBlock | ForkyTrustedBeaconBlock
 
   ForkyExecutionPayloadForSigning* =
-    bellatrix.ExecutionPayloadForSigning |
-    capella.ExecutionPayloadForSigning |
-    deneb.ExecutionPayloadForSigning |
-    electra.ExecutionPayloadForSigning |
-    fulu.ExecutionPayloadForSigning |
-    gloas.ExecutionPayloadForSigning
+    bellatrix.ExecutionPayloadForSigning | capella.ExecutionPayloadForSigning |
+    deneb.ExecutionPayloadForSigning | electra.ExecutionPayloadForSigning |
+    fulu.ExecutionPayloadForSigning | gloas.ExecutionPayloadForSigning
 
-  ForkyBlindedBeaconBlock* =
-    fulu_mev.BlindedBeaconBlock
+  ForkyBlindedBeaconBlock* = fulu_mev.BlindedBeaconBlock
 
   SomeForkyBlindedBeaconBlock* =
-    ForkyBlindedBeaconBlock |
-    fulu_mev.SigVerifiedBlindedBeaconBlock
+    ForkyBlindedBeaconBlock | fulu_mev.SigVerifiedBlindedBeaconBlock
 
   SomeForkyBlindedBeaconBlockBody* =
-    fulu_mev.BlindedBeaconBlockBody |
-    fulu_mev.SigVerifiedBlindedBeaconBlockBody
+    fulu_mev.BlindedBeaconBlockBody | fulu_mev.SigVerifiedBlindedBeaconBlockBody
 
-  ForkyBuilderBid* =
-    fulu_mev.BuilderBid
+  ForkyBuilderBid* = fulu_mev.BuilderBid
 
-  ForkyBlobsBundle* =
-    fulu.BlobsBundle
+  ForkyBlobsBundle* = fulu.BlobsBundle
 
-  ForkySignedBuilderBid* =
-    fulu_mev.SignedBuilderBid
+  ForkySignedBuilderBid* = fulu_mev.SignedBuilderBid
 
   ForkyBlockContents* =
-    deneb.BlockContents |
-    electra.BlockContents |
-    fulu.BlockContents |
-    gloas.BlockContents |
-    heze.BlockContents
+    deneb.BlockContents | electra.BlockContents | fulu.BlockContents |
+    gloas.BlockContents | heze.BlockContents
 
   ForkyAggregateAndProof* =
-    phase0.AggregateAndProof |
-    electra.AggregateAndProof |
-    gloas.AggregateAndProof
+    phase0.AggregateAndProof | electra.AggregateAndProof | gloas.AggregateAndProof
 
   ForkySignedAggregateAndProof* =
-    phase0.SignedAggregateAndProof |
-    electra.SignedAggregateAndProof |
+    phase0.SignedAggregateAndProof | electra.SignedAggregateAndProof |
     gloas.SignedAggregateAndProof
 
-  ForkyAttestation* =
-    phase0.Attestation |
-    electra.SingleAttestation
+  ForkyAttestation* = phase0.Attestation | electra.SingleAttestation
 
   ForkedAttestation* = object
     case kind*: ConsensusFork
-    of ConsensusFork.Phase0:    phase0Data*:    phase0.Attestation
-    of ConsensusFork.Altair:    altairData*:    phase0.Attestation
+    of ConsensusFork.Phase0: phase0Data*: phase0.Attestation
+    of ConsensusFork.Altair: altairData*: phase0.Attestation
     of ConsensusFork.Bellatrix: bellatrixData*: phase0.Attestation
-    of ConsensusFork.Capella:   capellaData*:   phase0.Attestation
-    of ConsensusFork.Deneb:     denebData*:     phase0.Attestation
-    of ConsensusFork.Electra:   electraData*:   electra.Attestation
-    of ConsensusFork.Fulu:      fuluData*:      electra.Attestation
-    of ConsensusFork.Gloas:     gloasData*:     gloas.Attestation
-    of ConsensusFork.Heze:      hezeData*:      gloas.Attestation
+    of ConsensusFork.Capella: capellaData*: phase0.Attestation
+    of ConsensusFork.Deneb: denebData*: phase0.Attestation
+    of ConsensusFork.Electra: electraData*: electra.Attestation
+    of ConsensusFork.Fulu: fuluData*: electra.Attestation
+    of ConsensusFork.Gloas: gloasData*: gloas.Attestation
+    of ConsensusFork.Heze: hezeData*: gloas.Attestation
 
   ForkedBeaconBlock* = object
     case kind*: ConsensusFork
-    of ConsensusFork.Phase0:    phase0Data*:    phase0.BeaconBlock
-    of ConsensusFork.Altair:    altairData*:    altair.BeaconBlock
+    of ConsensusFork.Phase0: phase0Data*: phase0.BeaconBlock
+    of ConsensusFork.Altair: altairData*: altair.BeaconBlock
     of ConsensusFork.Bellatrix: bellatrixData*: bellatrix.BeaconBlock
-    of ConsensusFork.Capella:   capellaData*:   capella.BeaconBlock
-    of ConsensusFork.Deneb:     denebData*:     deneb.BeaconBlock
-    of ConsensusFork.Electra:   electraData*:   electra.BeaconBlock
-    of ConsensusFork.Fulu:      fuluData*:      fulu.BeaconBlock
-    of ConsensusFork.Gloas:     gloasData*:     gloas.BeaconBlock
-    of ConsensusFork.Heze:      hezeData*:      heze.BeaconBlock
+    of ConsensusFork.Capella: capellaData*: capella.BeaconBlock
+    of ConsensusFork.Deneb: denebData*: deneb.BeaconBlock
+    of ConsensusFork.Electra: electraData*: electra.BeaconBlock
+    of ConsensusFork.Fulu: fuluData*: fulu.BeaconBlock
+    of ConsensusFork.Gloas: gloasData*: gloas.BeaconBlock
+    of ConsensusFork.Heze: hezeData*: heze.BeaconBlock
 
   ForkedMaybeBlindedBeaconBlock* = object
     case kind*: ConsensusFork
@@ -280,8 +209,7 @@ type
 
   Web3SignerForkedBeaconBlock* = object
     kind*: ConsensusFork
-    data*: BeaconBlockHeader
-      ## From Bellatrix onwards, a header is all that's needed
+    data*: BeaconBlockHeader ## From Bellatrix onwards, a header is all that's needed
 
   Web3SignerForkedAggregateAndProof* = object
     case kind*: ConsensusFork
@@ -293,91 +221,72 @@ type
       discard
 
   ForkySignedBeaconBlock* =
-    phase0.SignedBeaconBlock |
-    altair.SignedBeaconBlock |
-    bellatrix.SignedBeaconBlock |
-    capella.SignedBeaconBlock |
-    deneb.SignedBeaconBlock |
-    electra.SignedBeaconBlock |
-    fulu.SignedBeaconBlock |
-    gloas.SignedBeaconBlock |
-    heze.SignedBeaconBlock
+    phase0.SignedBeaconBlock | altair.SignedBeaconBlock | bellatrix.SignedBeaconBlock |
+    capella.SignedBeaconBlock | deneb.SignedBeaconBlock | electra.SignedBeaconBlock |
+    fulu.SignedBeaconBlock | gloas.SignedBeaconBlock | heze.SignedBeaconBlock
 
   ForkedSignedBeaconBlock* = object
     case kind*: ConsensusFork
-    of ConsensusFork.Phase0:    phase0Data*:    phase0.SignedBeaconBlock
-    of ConsensusFork.Altair:    altairData*:    altair.SignedBeaconBlock
+    of ConsensusFork.Phase0: phase0Data*: phase0.SignedBeaconBlock
+    of ConsensusFork.Altair: altairData*: altair.SignedBeaconBlock
     of ConsensusFork.Bellatrix: bellatrixData*: bellatrix.SignedBeaconBlock
-    of ConsensusFork.Capella:   capellaData*:   capella.SignedBeaconBlock
-    of ConsensusFork.Deneb:     denebData*:     deneb.SignedBeaconBlock
-    of ConsensusFork.Electra:   electraData*:   electra.SignedBeaconBlock
-    of ConsensusFork.Fulu:      fuluData*:      fulu.SignedBeaconBlock
-    of ConsensusFork.Gloas:     gloasData*:     gloas.SignedBeaconBlock
-    of ConsensusFork.Heze:      hezeData*:      heze.SignedBeaconBlock
+    of ConsensusFork.Capella: capellaData*: capella.SignedBeaconBlock
+    of ConsensusFork.Deneb: denebData*: deneb.SignedBeaconBlock
+    of ConsensusFork.Electra: electraData*: electra.SignedBeaconBlock
+    of ConsensusFork.Fulu: fuluData*: fulu.SignedBeaconBlock
+    of ConsensusFork.Gloas: gloasData*: gloas.SignedBeaconBlock
+    of ConsensusFork.Heze: hezeData*: heze.SignedBeaconBlock
 
   ForkySignedBlindedBeaconBlock* =
-    phase0.SignedBeaconBlock |
-    altair.SignedBeaconBlock |
-    bellatrix_mev.SignedBlindedBeaconBlock |
-    capella_mev.SignedBlindedBeaconBlock |
-    deneb_mev.SignedBlindedBeaconBlock |
-    electra_mev.SignedBlindedBeaconBlock |
+    phase0.SignedBeaconBlock | altair.SignedBeaconBlock |
+    bellatrix_mev.SignedBlindedBeaconBlock | capella_mev.SignedBlindedBeaconBlock |
+    deneb_mev.SignedBlindedBeaconBlock | electra_mev.SignedBlindedBeaconBlock |
     fulu_mev.SignedBlindedBeaconBlock
 
   ForkedSignedBlindedBeaconBlock* = object
     case kind*: ConsensusFork
-    of ConsensusFork.Phase0:    phase0Data*:    phase0.SignedBeaconBlock
-    of ConsensusFork.Altair:    altairData*:    altair.SignedBeaconBlock
+    of ConsensusFork.Phase0: phase0Data*: phase0.SignedBeaconBlock
+    of ConsensusFork.Altair: altairData*: altair.SignedBeaconBlock
     of ConsensusFork.Bellatrix: bellatrixData*: bellatrix_mev.SignedBlindedBeaconBlock
-    of ConsensusFork.Capella:   capellaData*:   capella_mev.SignedBlindedBeaconBlock
-    of ConsensusFork.Deneb:     denebData*:     deneb_mev.SignedBlindedBeaconBlock
-    of ConsensusFork.Electra:   electraData*:   electra_mev.SignedBlindedBeaconBlock
-    of ConsensusFork.Fulu:      fuluData*:      fulu_mev.SignedBlindedBeaconBlock
-    of ConsensusFork.Gloas:     gloasData*:     fulu_mev.SignedBlindedBeaconBlock
-    of ConsensusFork.Heze:      hezeData*:      fulu_mev.SignedBlindedBeaconBlock
+    of ConsensusFork.Capella: capellaData*: capella_mev.SignedBlindedBeaconBlock
+    of ConsensusFork.Deneb: denebData*: deneb_mev.SignedBlindedBeaconBlock
+    of ConsensusFork.Electra: electraData*: electra_mev.SignedBlindedBeaconBlock
+    of ConsensusFork.Fulu: fuluData*: fulu_mev.SignedBlindedBeaconBlock
+    of ConsensusFork.Gloas: gloasData*: fulu_mev.SignedBlindedBeaconBlock
+    of ConsensusFork.Heze: hezeData*: fulu_mev.SignedBlindedBeaconBlock
 
   ForkySigVerifiedSignedBeaconBlock* =
-    phase0.SigVerifiedSignedBeaconBlock |
-    altair.SigVerifiedSignedBeaconBlock |
-    bellatrix.SigVerifiedSignedBeaconBlock |
-    capella.SigVerifiedSignedBeaconBlock |
-    deneb.SigVerifiedSignedBeaconBlock |
-    electra.SigVerifiedSignedBeaconBlock |
-    fulu.SigVerifiedSignedBeaconBlock |
-    gloas.SigVerifiedSignedBeaconBlock |
+    phase0.SigVerifiedSignedBeaconBlock | altair.SigVerifiedSignedBeaconBlock |
+    bellatrix.SigVerifiedSignedBeaconBlock | capella.SigVerifiedSignedBeaconBlock |
+    deneb.SigVerifiedSignedBeaconBlock | electra.SigVerifiedSignedBeaconBlock |
+    fulu.SigVerifiedSignedBeaconBlock | gloas.SigVerifiedSignedBeaconBlock |
     heze.SigVerifiedSignedBeaconBlock
 
   ForkyTrustedSignedBeaconBlock* =
-    phase0.TrustedSignedBeaconBlock |
-    altair.TrustedSignedBeaconBlock |
-    bellatrix.TrustedSignedBeaconBlock |
-    capella.TrustedSignedBeaconBlock |
-    deneb.TrustedSignedBeaconBlock |
-    electra.TrustedSignedBeaconBlock |
-    fulu.TrustedSignedBeaconBlock |
-    gloas.TrustedSignedBeaconBlock |
+    phase0.TrustedSignedBeaconBlock | altair.TrustedSignedBeaconBlock |
+    bellatrix.TrustedSignedBeaconBlock | capella.TrustedSignedBeaconBlock |
+    deneb.TrustedSignedBeaconBlock | electra.TrustedSignedBeaconBlock |
+    fulu.TrustedSignedBeaconBlock | gloas.TrustedSignedBeaconBlock |
     heze.TrustedSignedBeaconBlock
 
   ForkedTrustedSignedBeaconBlock* = object
     case kind*: ConsensusFork
-    of ConsensusFork.Phase0:    phase0Data*:    phase0.TrustedSignedBeaconBlock
-    of ConsensusFork.Altair:    altairData*:    altair.TrustedSignedBeaconBlock
+    of ConsensusFork.Phase0: phase0Data*: phase0.TrustedSignedBeaconBlock
+    of ConsensusFork.Altair: altairData*: altair.TrustedSignedBeaconBlock
     of ConsensusFork.Bellatrix: bellatrixData*: bellatrix.TrustedSignedBeaconBlock
-    of ConsensusFork.Capella:   capellaData*:   capella.TrustedSignedBeaconBlock
-    of ConsensusFork.Deneb:     denebData*:     deneb.TrustedSignedBeaconBlock
-    of ConsensusFork.Electra:   electraData*:   electra.TrustedSignedBeaconBlock
-    of ConsensusFork.Fulu:      fuluData*:      fulu.TrustedSignedBeaconBlock
-    of ConsensusFork.Gloas:     gloasData*:     gloas.TrustedSignedBeaconBlock
-    of ConsensusFork.Heze:      hezeData*:      heze.TrustedSignedBeaconBlock
+    of ConsensusFork.Capella: capellaData*: capella.TrustedSignedBeaconBlock
+    of ConsensusFork.Deneb: denebData*: deneb.TrustedSignedBeaconBlock
+    of ConsensusFork.Electra: electraData*: electra.TrustedSignedBeaconBlock
+    of ConsensusFork.Fulu: fuluData*: fulu.TrustedSignedBeaconBlock
+    of ConsensusFork.Gloas: gloasData*: gloas.TrustedSignedBeaconBlock
+    of ConsensusFork.Heze: hezeData*: heze.TrustedSignedBeaconBlock
 
   SomeForkySignedBeaconBlock* =
-    ForkySignedBeaconBlock |
-    ForkySigVerifiedSignedBeaconBlock |
+    ForkySignedBeaconBlock | ForkySigVerifiedSignedBeaconBlock |
     ForkyTrustedSignedBeaconBlock
 
   SomeForkedSignedBeaconBlock* =
-    ForkedSignedBeaconBlock |
-    ForkedTrustedSignedBeaconBlock |
+    ForkedSignedBeaconBlock | ForkedTrustedSignedBeaconBlock |
     ForkedSignedBlindedBeaconBlock
 
   EpochInfoFork* {.pure.} = enum
@@ -392,13 +301,13 @@ type
   ForkyEpochInfo* = phase0.EpochInfo | altair.EpochInfo
 
   ForkDigests* = object
-    phase0*:   ForkDigest
-    altair*:   ForkDigest
+    phase0*: ForkDigest
+    altair*: ForkDigest
     bellatrix: ForkDigest
-    capella:   ForkDigest
-    deneb:     ForkDigest
-    electra:   ForkDigest
-    bpos:      seq[(Epoch, ConsensusFork, ForkDigest)]
+    capella: ForkDigest
+    deneb: ForkDigest
+    electra: ForkDigest
+    bpos: seq[(Epoch, ConsensusFork, ForkDigest)]
 
   NoEnvelope* = typeof(())
 
@@ -406,152 +315,109 @@ const noEnvelope* = default(NoEnvelope)
 
 template kind*(
     x: typedesc[
-      phase0.BeaconState |
-      phase0.HashedBeaconState |
-      phase0.BeaconBlock |
-      phase0.SignedBeaconBlock |
-      phase0.TrustedBeaconBlock |
-      phase0.BeaconBlockBody |
-      phase0.SigVerifiedBeaconBlockBody |
-      phase0.TrustedBeaconBlockBody |
-      phase0.SigVerifiedSignedBeaconBlock |
-      phase0.TrustedSignedBeaconBlock |
-      phase0.AggregateAndProof |
-      phase0.SignedAggregateAndProof]): ConsensusFork =
+      phase0.BeaconState | phase0.HashedBeaconState | phase0.BeaconBlock |
+        phase0.SignedBeaconBlock | phase0.TrustedBeaconBlock | phase0.BeaconBlockBody |
+        phase0.SigVerifiedBeaconBlockBody | phase0.TrustedBeaconBlockBody |
+        phase0.SigVerifiedSignedBeaconBlock | phase0.TrustedSignedBeaconBlock |
+        phase0.AggregateAndProof | phase0.SignedAggregateAndProof
+    ]
+): ConsensusFork =
   ConsensusFork.Phase0
 
 template kind*(
     x: typedesc[
-      altair.BeaconState |
-      altair.HashedBeaconState |
-      altair.BeaconBlock |
-      altair.SignedBeaconBlock |
-      altair.TrustedBeaconBlock |
-      altair.BeaconBlockBody |
-      altair.SigVerifiedBeaconBlockBody |
-      altair.TrustedBeaconBlockBody |
-      altair.SigVerifiedSignedBeaconBlock |
-      altair.TrustedSignedBeaconBlock]): ConsensusFork =
+      altair.BeaconState | altair.HashedBeaconState | altair.BeaconBlock |
+        altair.SignedBeaconBlock | altair.TrustedBeaconBlock | altair.BeaconBlockBody |
+        altair.SigVerifiedBeaconBlockBody | altair.TrustedBeaconBlockBody |
+        altair.SigVerifiedSignedBeaconBlock | altair.TrustedSignedBeaconBlock
+    ]
+): ConsensusFork =
   ConsensusFork.Altair
 
 template kind*(
-    x: typedesc[
-      bellatrix.BeaconState |
-      bellatrix.HashedBeaconState |
-      bellatrix.ExecutionPayloadForSigning |
-      bellatrix.BeaconBlock |
-      bellatrix.SignedBeaconBlock |
-      bellatrix.TrustedBeaconBlock |
-      bellatrix.BeaconBlockBody |
-      bellatrix.SigVerifiedBeaconBlockBody |
-      bellatrix.TrustedBeaconBlockBody |
-      bellatrix.SigVerifiedSignedBeaconBlock |
-      bellatrix.TrustedSignedBeaconBlock] |
-      bellatrix_mev.SignedBlindedBeaconBlock): ConsensusFork =
+    x:
+      typedesc[
+        bellatrix.BeaconState | bellatrix.HashedBeaconState |
+          bellatrix.ExecutionPayloadForSigning | bellatrix.BeaconBlock |
+          bellatrix.SignedBeaconBlock | bellatrix.TrustedBeaconBlock |
+          bellatrix.BeaconBlockBody | bellatrix.SigVerifiedBeaconBlockBody |
+          bellatrix.TrustedBeaconBlockBody | bellatrix.SigVerifiedSignedBeaconBlock |
+          bellatrix.TrustedSignedBeaconBlock
+      ] | bellatrix_mev.SignedBlindedBeaconBlock
+): ConsensusFork =
   ConsensusFork.Bellatrix
 
 template kind*(
     x: typedesc[
-      capella.BeaconState |
-      capella.HashedBeaconState |
-      capella.ExecutionPayloadForSigning |
-      capella.BeaconBlock |
-      capella.SignedBeaconBlock |
-      capella.TrustedBeaconBlock |
-      capella.BeaconBlockBody |
-      capella.SigVerifiedBeaconBlockBody |
-      capella.TrustedBeaconBlockBody |
-      capella.SigVerifiedSignedBeaconBlock |
-      capella.TrustedSignedBeaconBlock |
-      capella_mev.SignedBlindedBeaconBlock]): ConsensusFork =
+      capella.BeaconState | capella.HashedBeaconState |
+        capella.ExecutionPayloadForSigning | capella.BeaconBlock |
+        capella.SignedBeaconBlock | capella.TrustedBeaconBlock | capella.BeaconBlockBody |
+        capella.SigVerifiedBeaconBlockBody | capella.TrustedBeaconBlockBody |
+        capella.SigVerifiedSignedBeaconBlock | capella.TrustedSignedBeaconBlock |
+        capella_mev.SignedBlindedBeaconBlock
+    ]
+): ConsensusFork =
   ConsensusFork.Capella
 
 template kind*(
     x: typedesc[
-      deneb.BeaconState |
-      deneb.HashedBeaconState |
-      deneb.ExecutionPayloadForSigning |
-      deneb.BeaconBlock |
-      deneb.SignedBeaconBlock |
-      deneb.TrustedBeaconBlock |
-      deneb.BeaconBlockBody |
-      deneb.SigVerifiedBeaconBlockBody |
-      deneb.TrustedBeaconBlockBody |
-      deneb.SigVerifiedSignedBeaconBlock |
-      deneb.TrustedSignedBeaconBlock |
-      deneb_mev.SignedBlindedBeaconBlock]): ConsensusFork =
+      deneb.BeaconState | deneb.HashedBeaconState | deneb.ExecutionPayloadForSigning |
+        deneb.BeaconBlock | deneb.SignedBeaconBlock | deneb.TrustedBeaconBlock |
+        deneb.BeaconBlockBody | deneb.SigVerifiedBeaconBlockBody |
+        deneb.TrustedBeaconBlockBody | deneb.SigVerifiedSignedBeaconBlock |
+        deneb.TrustedSignedBeaconBlock | deneb_mev.SignedBlindedBeaconBlock
+    ]
+): ConsensusFork =
   ConsensusFork.Deneb
 
 template kind*(
     x: typedesc[
-      electra.BeaconState |
-      electra.HashedBeaconState |
-      electra.ExecutionPayloadForSigning |
-      electra.BeaconBlock |
-      electra.SignedBeaconBlock |
-      electra.TrustedBeaconBlock |
-      electra.BeaconBlockBody |
-      electra.SigVerifiedBeaconBlockBody |
-      electra.TrustedBeaconBlockBody |
-      electra.SigVerifiedSignedBeaconBlock |
-      electra.TrustedSignedBeaconBlock |
-      electra.AggregateAndProof |
-      electra.SignedAggregateAndProof |
-      electra_mev.SignedBlindedBeaconBlock]): ConsensusFork =
+      electra.BeaconState | electra.HashedBeaconState |
+        electra.ExecutionPayloadForSigning | electra.BeaconBlock |
+        electra.SignedBeaconBlock | electra.TrustedBeaconBlock | electra.BeaconBlockBody |
+        electra.SigVerifiedBeaconBlockBody | electra.TrustedBeaconBlockBody |
+        electra.SigVerifiedSignedBeaconBlock | electra.TrustedSignedBeaconBlock |
+        electra.AggregateAndProof | electra.SignedAggregateAndProof |
+        electra_mev.SignedBlindedBeaconBlock
+    ]
+): ConsensusFork =
   ConsensusFork.Electra
 
 template kind*(
     x: typedesc[
-      fulu.BeaconState |
-      fulu.HashedBeaconState |
-      fulu.ExecutionPayloadForSigning |
-      fulu.BeaconBlock |
-      fulu.SignedBeaconBlock |
-      fulu.TrustedBeaconBlock |
-      fulu.BeaconBlockBody |
-      fulu.SigVerifiedBeaconBlockBody |
-      fulu.TrustedBeaconBlockBody |
-      fulu.SigVerifiedSignedBeaconBlock |
-      fulu.TrustedSignedBeaconBlock |
-      fulu_mev.BlindedBeaconBlock |
-      fulu_mev.SignedBlindedBeaconBlock |
-      fulu_mev.SignedBuilderBid]): ConsensusFork =
+      fulu.BeaconState | fulu.HashedBeaconState | fulu.ExecutionPayloadForSigning |
+        fulu.BeaconBlock | fulu.SignedBeaconBlock | fulu.TrustedBeaconBlock |
+        fulu.BeaconBlockBody | fulu.SigVerifiedBeaconBlockBody |
+        fulu.TrustedBeaconBlockBody | fulu.SigVerifiedSignedBeaconBlock |
+        fulu.TrustedSignedBeaconBlock | fulu_mev.BlindedBeaconBlock |
+        fulu_mev.SignedBlindedBeaconBlock | fulu_mev.SignedBuilderBid
+    ]
+): ConsensusFork =
   ConsensusFork.Fulu
 
 template kind*(
     x: typedesc[
-      gloas.BeaconState |
-      gloas.HashedBeaconState |
-      gloas.ExecutionPayloadForSigning |
-      gloas.BeaconBlock |
-      gloas.SignedBeaconBlock |
-      gloas.TrustedBeaconBlock |
-      gloas.BeaconBlockBody |
-      gloas.SigVerifiedBeaconBlockBody |
-      gloas.TrustedBeaconBlockBody |
-      gloas.SigVerifiedSignedBeaconBlock |
-      gloas.TrustedSignedBeaconBlock |
-      gloas.SignedExecutionPayloadBid |
-      gloas.AggregateAndProof |
-      gloas.SignedExecutionPayloadEnvelope |
-      gloas.TrustedSignedExecutionPayloadEnvelope |
-      gloas.ExecutionPayloadEnvelope |
-      gloas.TrustedExecutionPayloadEnvelope]): ConsensusFork =
+      gloas.BeaconState | gloas.HashedBeaconState | gloas.ExecutionPayloadForSigning |
+        gloas.BeaconBlock | gloas.SignedBeaconBlock | gloas.TrustedBeaconBlock |
+        gloas.BeaconBlockBody | gloas.SigVerifiedBeaconBlockBody |
+        gloas.TrustedBeaconBlockBody | gloas.SigVerifiedSignedBeaconBlock |
+        gloas.TrustedSignedBeaconBlock | gloas.SignedExecutionPayloadBid |
+        gloas.AggregateAndProof | gloas.SignedExecutionPayloadEnvelope |
+        gloas.TrustedSignedExecutionPayloadEnvelope | gloas.ExecutionPayloadEnvelope |
+        gloas.TrustedExecutionPayloadEnvelope
+    ]
+): ConsensusFork =
   ConsensusFork.Gloas
 
 template kind*(
     x: typedesc[
-      heze.BeaconState |
-      heze.HashedBeaconState |
-      heze.BeaconBlock |
-      heze.SignedBeaconBlock |
-      heze.SigVerifiedBeaconBlock |
-      heze.TrustedBeaconBlock |
-      heze.BeaconBlockBody |
-      heze.SigVerifiedBeaconBlockBody |
-      heze.TrustedBeaconBlockBody |
-      heze.SigVerifiedSignedBeaconBlock |
-      heze.TrustedSignedBeaconBlock]): ConsensusFork =
+      heze.BeaconState | heze.HashedBeaconState | heze.BeaconBlock |
+        heze.SignedBeaconBlock | heze.SigVerifiedBeaconBlock | heze.TrustedBeaconBlock |
+        heze.BeaconBlockBody | heze.SigVerifiedBeaconBlockBody |
+        heze.TrustedBeaconBlockBody | heze.SigVerifiedSignedBeaconBlock |
+        heze.TrustedSignedBeaconBlock
+    ]
+): ConsensusFork =
   ConsensusFork.Heze
 
 template BeaconState*(kind: static ConsensusFork): typedesc =
@@ -699,10 +565,7 @@ template ExecutionRequests*(kind: static ConsensusFork): typedesc =
     electra.ExecutionRequests
 
 template KzgCommitments*(kind: static ConsensusFork): typedesc =
-  when kind >= ConsensusFork.Gloas:
-    gloas.KzgCommitments
-  else:
-    deneb.KzgCommitments
+  when kind >= ConsensusFork.Gloas: gloas.KzgCommitments else: deneb.KzgCommitments
 
 template BlindedBeaconBlock*(kind: static ConsensusFork): auto =
   when kind == ConsensusFork.Fulu:
@@ -743,13 +606,13 @@ template BlobsBundle*(kind: static ConsensusFork): typedesc =
     {.error: "BlobsBundle unsupported in " & $kind.}
 
 template Forky*(
-    x: typedesc[ForkedSignedBeaconBlock],
-    kind: static ConsensusFork): auto =
+    x: typedesc[ForkedSignedBeaconBlock], kind: static ConsensusFork
+): auto =
   kind.SignedBeaconBlock
 
-template withAll*(
-    x: typedesc[ConsensusFork], body: untyped): untyped =
-  static: doAssert ConsensusFork.high == ConsensusFork.Heze
+template withAll*(x: typedesc[ConsensusFork], body: untyped): untyped =
+  static:
+    doAssert ConsensusFork.high == ConsensusFork.Heze
   block:
     const consensusFork {.inject, used.} = ConsensusFork.Heze
     body
@@ -805,8 +668,7 @@ template BlockContents*(kind: static ConsensusFork): typedesc =
   else:
     {.error: "BlockContents unsupported in " & $kind.}
 
-template BlindedBlockContents*(
-    kind: static ConsensusFork): auto =
+template BlindedBlockContents*(kind: static ConsensusFork): auto =
   when kind == ConsensusFork.Fulu:
     fulu_mev.BlindedBeaconBlock
   elif kind == ConsensusFork.Electra:
@@ -814,8 +676,7 @@ template BlindedBlockContents*(
   else:
     {.error: "BlindedBlockContents unsupported in " & $kind.}
 
-template PayloadAttributes*(
-    kind: static ConsensusFork): typedesc =
+template PayloadAttributes*(kind: static ConsensusFork): typedesc =
   # This also determines what `engine_forkchoiceUpdated` version will be used.
   when kind >= ConsensusFork.Gloas:
     PayloadAttributesV4
@@ -835,100 +696,169 @@ template PayloadAttributes*(
 
 # `eth2_merkleization` cannot import `forks` (circular), so the check is here
 debugHezeComment "actually verify this"
-static: doAssert ConsensusFork.high == ConsensusFork.Heze,
-  "eth2_merkleization has been checked and `hash_tree_root` is up to date"
+static:
+  doAssert ConsensusFork.high == ConsensusFork.Heze,
+    "eth2_merkleization has been checked and `hash_tree_root` is up to date"
 
 # TODO when https://github.com/nim-lang/Nim/issues/21086 fixed, use return type
 # `ref T`
-func new*(T: type ForkedHashedBeaconState, data: phase0.BeaconState):
-    ref ForkedHashedBeaconState =
-  (ref T)(kind: ConsensusFork.Phase0, phase0Data: phase0.HashedBeaconState(
-    data: data, root: hash_tree_root(data)))
-func new*(T: type ForkedHashedBeaconState, data: altair.BeaconState):
-    ref ForkedHashedBeaconState =
-  (ref T)(kind: ConsensusFork.Altair, altairData: altair.HashedBeaconState(
-    data: data, root: hash_tree_root(data)))
-func new*(T: type ForkedHashedBeaconState, data: bellatrix.BeaconState):
-    ref ForkedHashedBeaconState =
-  (ref T)(kind: ConsensusFork.Bellatrix, bellatrixData: bellatrix.HashedBeaconState(
-    data: data, root: hash_tree_root(data)))
-func new*(T: type ForkedHashedBeaconState, data: capella.BeaconState):
-    ref ForkedHashedBeaconState =
-  (ref T)(kind: ConsensusFork.Capella, capellaData: capella.HashedBeaconState(
-    data: data, root: hash_tree_root(data)))
-func new*(T: type ForkedHashedBeaconState, data: deneb.BeaconState):
-    ref ForkedHashedBeaconState =
-  (ref T)(kind: ConsensusFork.Deneb, denebData: deneb.HashedBeaconState(
-    data: data, root: hash_tree_root(data)))
-func new*(T: type ForkedHashedBeaconState, data: electra.BeaconState):
-    ref ForkedHashedBeaconState =
-  (ref T)(kind: ConsensusFork.Electra, electraData: electra.HashedBeaconState(
-    data: data, root: hash_tree_root(data)))
-func new*(T: type ForkedHashedBeaconState, data: fulu.BeaconState):
-    ref ForkedHashedBeaconState =
-  (ref T)(kind: ConsensusFork.Fulu, fuluData: fulu.HashedBeaconState(
-    data: data, root: hash_tree_root(data)))
-func new*(T: type ForkedHashedBeaconState, data: gloas.BeaconState):
-    ref ForkedHashedBeaconState =
-  (ref T)(kind: ConsensusFork.Gloas, gloasData: gloas.HashedBeaconState(
-    data: data, root: hash_tree_root(data)))
-func new*(T: type ForkedHashedBeaconState, data: heze.BeaconState):
-    ref ForkedHashedBeaconState =
-  (ref T)(kind: ConsensusFork.Heze, hezeData: heze.HashedBeaconState(
-    data: data, root: hash_tree_root(data)))
+func new*(
+    T: type ForkedHashedBeaconState, data: phase0.BeaconState
+): ref ForkedHashedBeaconState =
+  (ref T)(
+    kind: ConsensusFork.Phase0,
+    phase0Data: phase0.HashedBeaconState(data: data, root: hash_tree_root(data)),
+  )
+func new*(
+    T: type ForkedHashedBeaconState, data: altair.BeaconState
+): ref ForkedHashedBeaconState =
+  (ref T)(
+    kind: ConsensusFork.Altair,
+    altairData: altair.HashedBeaconState(data: data, root: hash_tree_root(data)),
+  )
+func new*(
+    T: type ForkedHashedBeaconState, data: bellatrix.BeaconState
+): ref ForkedHashedBeaconState =
+  (ref T)(
+    kind: ConsensusFork.Bellatrix,
+    bellatrixData: bellatrix.HashedBeaconState(data: data, root: hash_tree_root(data)),
+  )
+func new*(
+    T: type ForkedHashedBeaconState, data: capella.BeaconState
+): ref ForkedHashedBeaconState =
+  (ref T)(
+    kind: ConsensusFork.Capella,
+    capellaData: capella.HashedBeaconState(data: data, root: hash_tree_root(data)),
+  )
+func new*(
+    T: type ForkedHashedBeaconState, data: deneb.BeaconState
+): ref ForkedHashedBeaconState =
+  (ref T)(
+    kind: ConsensusFork.Deneb,
+    denebData: deneb.HashedBeaconState(data: data, root: hash_tree_root(data)),
+  )
+func new*(
+    T: type ForkedHashedBeaconState, data: electra.BeaconState
+): ref ForkedHashedBeaconState =
+  (ref T)(
+    kind: ConsensusFork.Electra,
+    electraData: electra.HashedBeaconState(data: data, root: hash_tree_root(data)),
+  )
+func new*(
+    T: type ForkedHashedBeaconState, data: fulu.BeaconState
+): ref ForkedHashedBeaconState =
+  (ref T)(
+    kind: ConsensusFork.Fulu,
+    fuluData: fulu.HashedBeaconState(data: data, root: hash_tree_root(data)),
+  )
+func new*(
+    T: type ForkedHashedBeaconState, data: gloas.BeaconState
+): ref ForkedHashedBeaconState =
+  (ref T)(
+    kind: ConsensusFork.Gloas,
+    gloasData: gloas.HashedBeaconState(data: data, root: hash_tree_root(data)),
+  )
+func new*(
+    T: type ForkedHashedBeaconState, data: heze.BeaconState
+): ref ForkedHashedBeaconState =
+  (ref T)(
+    kind: ConsensusFork.Heze,
+    hezeData: heze.HashedBeaconState(data: data, root: hash_tree_root(data)),
+  )
 
 template init*(T: type ForkedBeaconBlock, blck: electra.BeaconBlock): T =
   T(kind: ConsensusFork.Electra, electraData: blck)
+
 template init*(T: type ForkedBeaconBlock, blck: fulu.BeaconBlock): T =
   T(kind: ConsensusFork.Fulu, fuluData: blck)
+
 template init*(T: type ForkedBeaconBlock, blck: gloas.BeaconBlock): T =
   T(kind: ConsensusFork.Gloas, gloasData: blck)
+
 template init*(T: type ForkedBeaconBlock, blck: heze.BeaconBlock): T =
   T(kind: ConsensusFork.Heze, hezeData: blck)
 
 template init*(T: type ForkedSignedBeaconBlock, blck: phase0.SignedBeaconBlock): T =
   T(kind: ConsensusFork.Phase0, phase0Data: blck)
+
 template init*(T: type ForkedSignedBeaconBlock, blck: altair.SignedBeaconBlock): T =
   T(kind: ConsensusFork.Altair, altairData: blck)
+
 template init*(T: type ForkedSignedBeaconBlock, blck: bellatrix.SignedBeaconBlock): T =
   T(kind: ConsensusFork.Bellatrix, bellatrixData: blck)
+
 template init*(T: type ForkedSignedBeaconBlock, blck: capella.SignedBeaconBlock): T =
   T(kind: ConsensusFork.Capella, capellaData: blck)
+
 template init*(T: type ForkedSignedBeaconBlock, blck: deneb.SignedBeaconBlock): T =
   T(kind: ConsensusFork.Deneb, denebData: blck)
+
 template init*(T: type ForkedSignedBeaconBlock, blck: electra.SignedBeaconBlock): T =
   T(kind: ConsensusFork.Electra, electraData: blck)
+
 template init*(T: type ForkedSignedBeaconBlock, blck: fulu.SignedBeaconBlock): T =
   T(kind: ConsensusFork.Fulu, fuluData: blck)
+
 template init*(T: type ForkedSignedBeaconBlock, blck: gloas.SignedBeaconBlock): T =
   T(kind: ConsensusFork.Gloas, gloasData: blck)
+
 template init*(T: type ForkedSignedBeaconBlock, blck: heze.SignedBeaconBlock): T =
   T(kind: ConsensusFork.Heze, hezeData: blck)
 
-template init*(T: type ForkedSignedBlindedBeaconBlock,
-               blck: fulu_mev.BlindedBeaconBlock, blockRoot: Eth2Digest,
-               signature: ValidatorSig): T =
-  T(kind: ConsensusFork.Fulu,
-    fuluData: fulu_mev.SignedBlindedBeaconBlock(
-      message: blck, signature: signature))
+template init*(
+    T: type ForkedSignedBlindedBeaconBlock,
+    blck: fulu_mev.BlindedBeaconBlock,
+    blockRoot: Eth2Digest,
+    signature: ValidatorSig,
+): T =
+  T(
+    kind: ConsensusFork.Fulu,
+    fuluData: fulu_mev.SignedBlindedBeaconBlock(message: blck, signature: signature),
+  )
 
-template init*(T: type ForkedTrustedSignedBeaconBlock, blck: phase0.TrustedSignedBeaconBlock): T =
+template init*(
+    T: type ForkedTrustedSignedBeaconBlock, blck: phase0.TrustedSignedBeaconBlock
+): T =
   T(kind: ConsensusFork.Phase0, phase0Data: blck)
-template init*(T: type ForkedTrustedSignedBeaconBlock, blck: altair.TrustedSignedBeaconBlock): T =
+
+template init*(
+    T: type ForkedTrustedSignedBeaconBlock, blck: altair.TrustedSignedBeaconBlock
+): T =
   T(kind: ConsensusFork.Altair, altairData: blck)
-template init*(T: type ForkedTrustedSignedBeaconBlock, blck: bellatrix.TrustedSignedBeaconBlock): T =
+
+template init*(
+    T: type ForkedTrustedSignedBeaconBlock, blck: bellatrix.TrustedSignedBeaconBlock
+): T =
   T(kind: ConsensusFork.Bellatrix, bellatrixData: blck)
-template init*(T: type ForkedTrustedSignedBeaconBlock, blck: capella.TrustedSignedBeaconBlock): T =
+
+template init*(
+    T: type ForkedTrustedSignedBeaconBlock, blck: capella.TrustedSignedBeaconBlock
+): T =
   T(kind: ConsensusFork.Capella, capellaData: blck)
-template init*(T: type ForkedTrustedSignedBeaconBlock, blck: deneb.TrustedSignedBeaconBlock): T =
-  T(kind: ConsensusFork.Deneb,   denebData: blck)
-template init*(T: type ForkedTrustedSignedBeaconBlock, blck: electra.TrustedSignedBeaconBlock): T =
+
+template init*(
+    T: type ForkedTrustedSignedBeaconBlock, blck: deneb.TrustedSignedBeaconBlock
+): T =
+  T(kind: ConsensusFork.Deneb, denebData: blck)
+
+template init*(
+    T: type ForkedTrustedSignedBeaconBlock, blck: electra.TrustedSignedBeaconBlock
+): T =
   T(kind: ConsensusFork.Electra, electraData: blck)
-template init*(T: type ForkedTrustedSignedBeaconBlock, blck: fulu.TrustedSignedBeaconBlock): T =
+
+template init*(
+    T: type ForkedTrustedSignedBeaconBlock, blck: fulu.TrustedSignedBeaconBlock
+): T =
   T(kind: ConsensusFork.Fulu, fuluData: blck)
-template init*(T: type ForkedTrustedSignedBeaconBlock, blck: gloas.TrustedSignedBeaconBlock): T =
+
+template init*(
+    T: type ForkedTrustedSignedBeaconBlock, blck: gloas.TrustedSignedBeaconBlock
+): T =
   T(kind: ConsensusFork.Gloas, gloasData: blck)
-template init*(T: type ForkedTrustedSignedBeaconBlock, blck: heze.TrustedSignedBeaconBlock): T =
+
+template init*(
+    T: type ForkedTrustedSignedBeaconBlock, blck: heze.TrustedSignedBeaconBlock
+): T =
   T(kind: ConsensusFork.Heze, hezeData: blck)
 
 template toString*(kind: ConsensusFork): string =
@@ -967,11 +897,9 @@ template withState*(
   body
 
 template forky*(
-    x:
-      ForkedBeaconBlock |
-      ForkedSignedBeaconBlock |
-      ForkedHashedBeaconState,
-    kind: static ConsensusFork): untyped =
+    x: ForkedBeaconBlock | ForkedSignedBeaconBlock | ForkedHashedBeaconState,
+    kind: static ConsensusFork,
+): untyped =
   when kind == ConsensusFork.Heze:
     x.hezeData
   elif kind == ConsensusFork.Gloas:
@@ -999,65 +927,126 @@ template withEpochInfo*(
   body
 
 template withEpochInfo*(
-    state: phase0.BeaconState, x: var ForkedEpochInfo, body: untyped): untyped =
+    state: phase0.BeaconState, x: var ForkedEpochInfo, body: untyped
+): untyped =
   if x.kind != EpochInfoFork.Phase0:
     # Rare, should never happen even, so efficiency a non-issue
     x = ForkedEpochInfo(kind: EpochInfoFork.Phase0)
-  template info: untyped {.inject.} = x.phase0Data
+  template info(): untyped {.inject.} =
+    x.phase0Data
+
   body
 
 template withEpochInfo*(
-    state: altair.BeaconState | bellatrix.BeaconState | capella.BeaconState |
-           deneb.BeaconState | electra.BeaconState | fulu.BeaconState |
-           gloas.BeaconState | heze.BeaconState,
-    x: var ForkedEpochInfo, body: untyped): untyped =
+    state:
+      altair.BeaconState | bellatrix.BeaconState | capella.BeaconState |
+      deneb.BeaconState | electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
+      heze.BeaconState,
+    x: var ForkedEpochInfo,
+    body: untyped,
+): untyped =
   if x.kind != EpochInfoFork.Altair:
     # Rare, so efficiency not critical
     x = ForkedEpochInfo(kind: EpochInfoFork.Altair)
-  template info: untyped {.inject.} = x.altairData
+  template info(): untyped {.inject.} =
+    x.altairData
+
   body
 
 func root*(state: ForkedHashedBeaconState): lent Eth2Digest =
-  (block: withState(state): addr forkyState.root)[]
+  (
+    block:
+      withState(state):
+        addr forkyState.root
+  )[]
 
 func genesis_time*(state: ForkedHashedBeaconState): uint64 =
-  withState(state): forkyState.data.genesis_time
+  withState(state):
+    forkyState.data.genesis_time
 
 func genesis_validators_root*(state: ForkedHashedBeaconState): lent Eth2Digest =
-  (block: withState(state): addr forkyState.data.genesis_validators_root)[]
+  (
+    block:
+      withState(state):
+        addr forkyState.data.genesis_validators_root
+  )[]
 
 func slot*(state: ForkedHashedBeaconState): Slot =
-  withState(state): forkyState.data.slot
+  withState(state):
+    forkyState.data.slot
 
 func fork*(state: ForkedHashedBeaconState): Fork =
-  withState(state): forkyState.data.fork
+  withState(state):
+    forkyState.data.fork
 
 func latest_block_header*(state: ForkedHashedBeaconState): lent BeaconBlockHeader =
-  (block: withState(state): addr forkyState.data.latest_block_header)[]
+  (
+    block:
+      withState(state):
+        addr forkyState.data.latest_block_header
+  )[]
 
-func block_roots*(state: ForkedHashedBeaconState): lent HashArray[Limit SLOTS_PER_HISTORICAL_ROOT, Eth2Digest] =
-  (block: withState(state): addr forkyState.data.block_roots)[]
+func block_roots*(
+    state: ForkedHashedBeaconState
+): lent HashArray[Limit SLOTS_PER_HISTORICAL_ROOT, Eth2Digest] =
+  (
+    block:
+      withState(state):
+        addr forkyState.data.block_roots
+  )[]
 
-func state_roots*(state: ForkedHashedBeaconState): lent HashArray[Limit SLOTS_PER_HISTORICAL_ROOT, Eth2Digest] =
-  (block: withState(state): addr forkyState.data.state_roots)[]
+func state_roots*(
+    state: ForkedHashedBeaconState
+): lent HashArray[Limit SLOTS_PER_HISTORICAL_ROOT, Eth2Digest] =
+  (
+    block:
+      withState(state):
+        addr forkyState.data.state_roots
+  )[]
 
-func historical_roots*(state: ForkedHashedBeaconState): lent HashList[Eth2Digest, Limit HISTORICAL_ROOTS_LIMIT] =
-  (block: withState(state): addr forkyState.data.historical_roots)[]
+func historical_roots*(
+    state: ForkedHashedBeaconState
+): lent HashList[Eth2Digest, Limit HISTORICAL_ROOTS_LIMIT] =
+  (
+    block:
+      withState(state):
+        addr forkyState.data.historical_roots
+  )[]
 
 func validators*(state: ForkedHashedBeaconState): lent seq[Validator] =
-  (block: withState(state): addr forkyState.data.validators.asSeq)[]
+  (
+    block:
+      withState(state):
+        addr forkyState.data.validators.asSeq
+  )[]
 
 func balances*(state: ForkedHashedBeaconState): lent seq[Gwei] =
-  (block: withState(state): addr forkyState.data.balances.asSeq)[]
+  (
+    block:
+      withState(state):
+        addr forkyState.data.balances.asSeq
+  )[]
 
 func previous_justified_checkpoint*(state: ForkedHashedBeaconState): lent Checkpoint =
-  (block: withState(state): addr forkyState.data.previous_justified_checkpoint)[]
+  (
+    block:
+      withState(state):
+        addr forkyState.data.previous_justified_checkpoint
+  )[]
 
 func current_justified_checkpoint*(state: ForkedHashedBeaconState): lent Checkpoint =
-  (block: withState(state): addr forkyState.data.current_justified_checkpoint)[]
+  (
+    block:
+      withState(state):
+        addr forkyState.data.current_justified_checkpoint
+  )[]
 
 func finalized_checkpoint*(state: ForkedHashedBeaconState): lent Checkpoint =
-  (block: withState(state): addr forkyState.data.finalized_checkpoint)[]
+  (
+    block:
+      withState(state):
+        addr forkyState.data.finalized_checkpoint
+  )[]
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.2/specs/fulu/beacon-chain.md#new-get_blob_parameters
 func get_blob_parameters*(cfg: RuntimeConfig, epoch: Epoch): BlobParameters =
@@ -1066,59 +1055,59 @@ func get_blob_parameters*(cfg: RuntimeConfig, epoch: Epoch): BlobParameters =
     if epoch >= entry.EPOCH:
       return entry
   BlobParameters(
-    EPOCH: cfg.ELECTRA_FORK_EPOCH,
-    MAX_BLOBS_PER_BLOCK: cfg.MAX_BLOBS_PER_BLOCK_ELECTRA)
+    EPOCH: cfg.ELECTRA_FORK_EPOCH, MAX_BLOBS_PER_BLOCK: cfg.MAX_BLOBS_PER_BLOCK_ELECTRA
+  )
 
-func consensusForkEpoch*(
-    cfg: RuntimeConfig, consensusFork: ConsensusFork): Epoch =
+func consensusForkEpoch*(cfg: RuntimeConfig, consensusFork: ConsensusFork): Epoch =
   case consensusFork
-  of ConsensusFork.Heze:
-    cfg.HEZE_FORK_EPOCH
-  of ConsensusFork.Gloas:
-    cfg.GLOAS_FORK_EPOCH
-  of ConsensusFork.Fulu:
-    cfg.FULU_FORK_EPOCH
-  of ConsensusFork.Electra:
-    cfg.ELECTRA_FORK_EPOCH
-  of ConsensusFork.Deneb:
-    cfg.DENEB_FORK_EPOCH
-  of ConsensusFork.Capella:
-    cfg.CAPELLA_FORK_EPOCH
-  of ConsensusFork.Bellatrix:
-    cfg.BELLATRIX_FORK_EPOCH
-  of ConsensusFork.Altair:
-    cfg.ALTAIR_FORK_EPOCH
-  of ConsensusFork.Phase0:
-    GENESIS_EPOCH
+  of ConsensusFork.Heze: cfg.HEZE_FORK_EPOCH
+  of ConsensusFork.Gloas: cfg.GLOAS_FORK_EPOCH
+  of ConsensusFork.Fulu: cfg.FULU_FORK_EPOCH
+  of ConsensusFork.Electra: cfg.ELECTRA_FORK_EPOCH
+  of ConsensusFork.Deneb: cfg.DENEB_FORK_EPOCH
+  of ConsensusFork.Capella: cfg.CAPELLA_FORK_EPOCH
+  of ConsensusFork.Bellatrix: cfg.BELLATRIX_FORK_EPOCH
+  of ConsensusFork.Altair: cfg.ALTAIR_FORK_EPOCH
+  of ConsensusFork.Phase0: GENESIS_EPOCH
 
 func consensusForkAtEpoch*(cfg: RuntimeConfig, epoch: Epoch): ConsensusFork =
   ## Return the current fork for the given epoch.
   static:
     doAssert high(ConsensusFork) == ConsensusFork.Heze
-    doAssert ConsensusFork.Heze      > ConsensusFork.Gloas
-    doAssert ConsensusFork.Gloas     > ConsensusFork.Fulu
-    doAssert ConsensusFork.Fulu      > ConsensusFork.Electra
-    doAssert ConsensusFork.Electra   > ConsensusFork.Deneb
-    doAssert ConsensusFork.Deneb     > ConsensusFork.Capella
-    doAssert ConsensusFork.Capella   > ConsensusFork.Bellatrix
+    doAssert ConsensusFork.Heze > ConsensusFork.Gloas
+    doAssert ConsensusFork.Gloas > ConsensusFork.Fulu
+    doAssert ConsensusFork.Fulu > ConsensusFork.Electra
+    doAssert ConsensusFork.Electra > ConsensusFork.Deneb
+    doAssert ConsensusFork.Deneb > ConsensusFork.Capella
+    doAssert ConsensusFork.Capella > ConsensusFork.Bellatrix
     doAssert ConsensusFork.Bellatrix > ConsensusFork.Altair
-    doAssert ConsensusFork.Altair    > ConsensusFork.Phase0
+    doAssert ConsensusFork.Altair > ConsensusFork.Phase0
     doAssert GENESIS_EPOCH == 0
 
-  if   epoch >= cfg.HEZE_FORK_EPOCH:      ConsensusFork.Heze
-  elif epoch >= cfg.GLOAS_FORK_EPOCH:     ConsensusFork.Gloas
-  elif epoch >= cfg.FULU_FORK_EPOCH:      ConsensusFork.Fulu
-  elif epoch >= cfg.ELECTRA_FORK_EPOCH:   ConsensusFork.Electra
-  elif epoch >= cfg.DENEB_FORK_EPOCH:     ConsensusFork.Deneb
-  elif epoch >= cfg.CAPELLA_FORK_EPOCH:   ConsensusFork.Capella
-  elif epoch >= cfg.BELLATRIX_FORK_EPOCH: ConsensusFork.Bellatrix
-  elif epoch >= cfg.ALTAIR_FORK_EPOCH:    ConsensusFork.Altair
-  else:                                   ConsensusFork.Phase0
+  if epoch >= cfg.HEZE_FORK_EPOCH:
+    ConsensusFork.Heze
+  elif epoch >= cfg.GLOAS_FORK_EPOCH:
+    ConsensusFork.Gloas
+  elif epoch >= cfg.FULU_FORK_EPOCH:
+    ConsensusFork.Fulu
+  elif epoch >= cfg.ELECTRA_FORK_EPOCH:
+    ConsensusFork.Electra
+  elif epoch >= cfg.DENEB_FORK_EPOCH:
+    ConsensusFork.Deneb
+  elif epoch >= cfg.CAPELLA_FORK_EPOCH:
+    ConsensusFork.Capella
+  elif epoch >= cfg.BELLATRIX_FORK_EPOCH:
+    ConsensusFork.Bellatrix
+  elif epoch >= cfg.ALTAIR_FORK_EPOCH:
+    ConsensusFork.Altair
+  else:
+    ConsensusFork.Phase0
 
 func consensusForkForDigest*(
-    forkDigests: ForkDigests, forkDigest: ForkDigest): Opt[ConsensusFork] =
+    forkDigests: ForkDigests, forkDigest: ForkDigest
+): Opt[ConsensusFork] =
   # For Fulu and later forks, all information is in bpos
-  if   forkDigest == forkDigests.electra:
+  if forkDigest == forkDigests.electra:
     ok ConsensusFork.Electra
   elif forkDigest == forkDigests.deneb:
     ok ConsensusFork.Deneb
@@ -1137,7 +1126,8 @@ func consensusForkForDigest*(
     err()
 
 func atConsensusFork(
-    forkDigests: ForkDigests, consensusFork: ConsensusFork): ForkDigest =
+    forkDigests: ForkDigests, consensusFork: ConsensusFork
+): ForkDigest =
   case consensusFork
   of ConsensusFork.Electra:
     forkDigests.electra
@@ -1162,7 +1152,8 @@ func atConsensusFork(
     raiseAssert "post-Electra forks should always be part of BPO list"
 
 template atEpoch*(
-    forkDigests: ForkDigests, epoch: Epoch, cfg: RuntimeConfig): ForkDigest =
+    forkDigests: ForkDigests, epoch: Epoch, cfg: RuntimeConfig
+): ForkDigest =
   if epoch >= cfg.FULU_FORK_EPOCH:
     var res: Opt[ForkDigest]
     for (bpoEpoch, _, forkDigest) in forkDigests.bpos:
@@ -1176,7 +1167,8 @@ template atEpoch*(
     forkDigests.atConsensusFork(cfg.consensusForkAtEpoch(epoch))
 
 iterator forkDigests*(
-    consensusFork: ConsensusFork, forkDigests: ForkDigests): ForkDigest =
+    consensusFork: ConsensusFork, forkDigests: ForkDigests
+): ForkDigest =
   # In Fulu and newer, all forkdigests live in bpos;
   # don't refer to legacy fields at all
   if consensusFork < ConsensusFork.Fulu:
@@ -1186,123 +1178,168 @@ iterator forkDigests*(
       if bpoAndConsensusFork == consensusFork:
         yield forkDigest
 
-template asSigned*(
-    x: ForkedTrustedSignedBeaconBlock): ForkedSignedBeaconBlock =
+template asSigned*(x: ForkedTrustedSignedBeaconBlock): ForkedSignedBeaconBlock =
   isomorphicCast[ForkedSignedBeaconBlock](x)
 
-template asTrusted*(
-    x: ForkedSignedBeaconBlock): ForkedTrustedSignedBeaconBlock =
+template asTrusted*(x: ForkedSignedBeaconBlock): ForkedTrustedSignedBeaconBlock =
   isomorphicCast[ForkedTrustedSignedBeaconBlock](x)
 
 template withBlck*(
-    x: ForkedBeaconBlock | ForkedSignedBeaconBlock |
-       ForkedTrustedSignedBeaconBlock | ForkedSignedBlindedBeaconBlock,
-    body: untyped
+    x:
+      ForkedBeaconBlock | ForkedSignedBeaconBlock | ForkedTrustedSignedBeaconBlock |
+      ForkedSignedBlindedBeaconBlock,
+    body: untyped,
 ): untyped {.staticCase(consensusFork, forkyBlck).} =
   body
 
 func hash_tree_root*(x: ForkedBeaconBlock): Eth2Digest =
-  withBlck(x): hash_tree_root(forkyBlck)
+  withBlck(x):
+    hash_tree_root(forkyBlck)
 
 func hash_tree_root*(x: Web3SignerForkedBeaconBlock): Eth2Digest =
   hash_tree_root(x.data)
 
 func hash_tree_root*(_: Opt[auto]) {.error.}
 
-func signature*(x: ForkedSignedBeaconBlock | ForkedSignedBlindedBeaconBlock): ValidatorSig =
-  withBlck(x): forkyBlck.signature
+func signature*(
+    x: ForkedSignedBeaconBlock | ForkedSignedBlindedBeaconBlock
+): ValidatorSig =
+  withBlck(x):
+    forkyBlck.signature
 
 func signature*(x: ForkedTrustedSignedBeaconBlock): TrustedSig =
-  withBlck(x): forkyBlck.signature
+  withBlck(x):
+    forkyBlck.signature
 
 func root*(x: SomeForkedSignedBeaconBlock): lent Eth2Digest =
-  (block: withBlck(x): addr forkyBlck.root)[]
+  (
+    block:
+      withBlck(x):
+        addr forkyBlck.root
+  )[]
 
 func slot*(x: SomeForkedSignedBeaconBlock): Slot =
-  withBlck(x): forkyBlck.message.slot
+  withBlck(x):
+    forkyBlck.message.slot
 
 func proposer_index*(x: SomeForkedSignedBeaconBlock): uint64 =
-  withBlck(x): forkyBlck.message.proposer_index
+  withBlck(x):
+    forkyBlck.message.proposer_index
 
 func parent_root*(x: SomeForkedSignedBeaconBlock): lent Eth2Digest =
-  (block: withBlck(x): addr forkyBlck.message.parent_root)[]
+  (
+    block:
+      withBlck(x):
+        addr forkyBlck.message.parent_root
+  )[]
 
 func state_root*(x: SomeForkedSignedBeaconBlock): lent Eth2Digest =
-  (block: withBlck(x): addr forkyBlck.message.state_root)[]
+  (
+    block:
+      withBlck(x):
+        addr forkyBlck.message.state_root
+  )[]
 
 func shortLog*(x: ForkedBeaconBlock): auto =
-  withBlck(x): shortLog(forkyBlck)
+  withBlck(x):
+    shortLog(forkyBlck)
 
 func shortLog*(x: SomeForkedSignedBeaconBlock): auto =
-  withBlck(x): shortLog(forkyBlck)
+  withBlck(x):
+    shortLog(forkyBlck)
 
-chronicles.formatIt ForkedBeaconBlock: it.shortLog
-chronicles.formatIt ForkedSignedBeaconBlock: it.shortLog
-chronicles.formatIt ForkedTrustedSignedBeaconBlock: it.shortLog
+chronicles.formatIt ForkedBeaconBlock:
+  it.shortLog
+chronicles.formatIt ForkedSignedBeaconBlock:
+  it.shortLog
+chronicles.formatIt ForkedTrustedSignedBeaconBlock:
+  it.shortLog
 
 template withForkyMaybeBlindedBlck*(
-    b: ForkedMaybeBlindedBeaconBlock,
-    body: untyped): untyped =
+    b: ForkedMaybeBlindedBeaconBlock, body: untyped
+): untyped =
   case b.kind
   of ConsensusFork.Heze:
     const
       consensusFork {.inject, used.} = ConsensusFork.Heze
       isBlinded {.inject, used.} = false
-    template forkyMaybeBlindedBlck: untyped {.inject, used.} = b.hezeData
+    template forkyMaybeBlindedBlck(): untyped {.inject, used.} =
+      b.hezeData
+
     body
   of ConsensusFork.Gloas:
     const
       consensusFork {.inject, used.} = ConsensusFork.Gloas
       isBlinded {.inject, used.} = false
-    template forkyMaybeBlindedBlck: untyped {.inject, used.} = b.gloasData
+    template forkyMaybeBlindedBlck(): untyped {.inject, used.} =
+      b.gloasData
+
     body
   of ConsensusFork.Fulu:
     const consensusFork {.inject, used.} = ConsensusFork.Fulu
-    template d: untyped = b.fuluData
-    case d.isBlinded:
+    template d(): untyped =
+      b.fuluData
+
+    case d.isBlinded
     of true:
       const isBlinded {.inject, used.} = true
-      template forkyMaybeBlindedBlck: untyped {.inject, used.} = d.blindedData
+      template forkyMaybeBlindedBlck(): untyped {.inject, used.} =
+        d.blindedData
+
       body
     of false:
       const isBlinded {.inject, used.} = false
-      template forkyMaybeBlindedBlck: untyped {.inject, used.} = d.data
+      template forkyMaybeBlindedBlck(): untyped {.inject, used.} =
+        d.data
+
       body
   of ConsensusFork.Electra:
     const
       consensusFork {.inject, used.} = ConsensusFork.Electra
       isBlinded {.inject, used.} = false
-    template forkyMaybeBlindedBlck: untyped {.inject, used.} = b.electraData
+    template forkyMaybeBlindedBlck(): untyped {.inject, used.} =
+      b.electraData
+
     body
   of ConsensusFork.Deneb:
     const
       consensusFork {.inject, used.} = ConsensusFork.Deneb
       isBlinded {.inject, used.} = false
-    template forkyMaybeBlindedBlck: untyped {.inject, used.} = b.denebData
+    template forkyMaybeBlindedBlck(): untyped {.inject, used.} =
+      b.denebData
+
     body
   of ConsensusFork.Capella:
     const
       consensusFork {.inject, used.} = ConsensusFork.Capella
       isBlinded {.inject, used.} = false
-    template forkyMaybeBlindedBlck: untyped {.inject, used.} = b.capellaData
+    template forkyMaybeBlindedBlck(): untyped {.inject, used.} =
+      b.capellaData
+
     body
   of ConsensusFork.Bellatrix:
     const
       consensusFork {.inject, used.} = ConsensusFork.Bellatrix
       isBlinded {.inject, used.} = false
-    template forkyMaybeBlindedBlck: untyped {.inject, used.} = b.bellatrixData
+    template forkyMaybeBlindedBlck(): untyped {.inject, used.} =
+      b.bellatrixData
+
     body
   of ConsensusFork.Altair:
     const
       consensusFork {.inject, used.} = ConsensusFork.Altair
       isBlinded {.inject, used.} = false
-    template forkyMaybeBlindedBlck: untyped {.inject, used.} = b.altairData
+    template forkyMaybeBlindedBlck(): untyped {.inject, used.} =
+      b.altairData
+
     body
   of ConsensusFork.Phase0:
     const
       consensusFork {.inject, used.} = ConsensusFork.Phase0
       isBlinded {.inject, used.} = false
-    template forkyMaybeBlindedBlck: untyped {.inject, used.} = b.phase0Data
+    template forkyMaybeBlindedBlck(): untyped {.inject, used.} =
+      b.phase0Data
+
     body
 
 template shortLog*(x: ForkedMaybeBlindedBeaconBlock): auto =
@@ -1317,9 +1354,8 @@ template shortLog*(x: ForkedMaybeBlindedBeaconBlock): auto =
 
 template withStateAndBlck*(
     s: ForkedHashedBeaconState,
-    b: ForkedBeaconBlock | ForkedSignedBeaconBlock |
-       ForkedTrustedSignedBeaconBlock,
-    body: untyped
+    b: ForkedBeaconBlock | ForkedSignedBeaconBlock | ForkedTrustedSignedBeaconBlock,
+    body: untyped,
 ): untyped {.staticCase(consensusFork, forkyState, forkyBlck).} =
   body
 
@@ -1330,120 +1366,136 @@ template withAttestation*(
 
 func toBeaconBlockHeader*(
     blck: SomeForkyBeaconBlock | ForkyBlindedBeaconBlock,
-    body_root = Opt.none(Eth2Digest)): BeaconBlockHeader =
+    body_root = Opt.none(Eth2Digest),
+): BeaconBlockHeader =
   ## Reduce a given `BeaconBlock` to its `BeaconBlockHeader`.
   BeaconBlockHeader(
     slot: blck.slot,
     proposer_index: blck.proposer_index,
     parent_root: blck.parent_root,
     state_root: blck.state_root,
-    body_root: body_root.valueOr(blck.body.hash_tree_root()))
+    body_root: body_root.valueOr(blck.body.hash_tree_root()),
+  )
 
 template toBeaconBlockHeader*(
-    blck: SomeForkyBeaconBlock | ForkyBlindedBeaconBlock,
-    body_root: Eth2Digest): BeaconBlockHeader =
+    blck: SomeForkyBeaconBlock | ForkyBlindedBeaconBlock, body_root: Eth2Digest
+): BeaconBlockHeader =
   blck.toBeaconBlockHeader(Opt.some(body_root))
 
-template toBeaconBlockHeader*(
-    blck: SomeForkySignedBeaconBlock): BeaconBlockHeader =
+template toBeaconBlockHeader*(blck: SomeForkySignedBeaconBlock): BeaconBlockHeader =
   ## Reduce a given `SignedBeaconBlock` to its `BeaconBlockHeader`.
   blck.message.toBeaconBlockHeader()
 
 func toSignedBeaconBlockHeader*(
-    signedBlock: SomeForkySignedBeaconBlock |
-                 deneb_mev.SignedBlindedBeaconBlock): SignedBeaconBlockHeader =
+    signedBlock: SomeForkySignedBeaconBlock | deneb_mev.SignedBlindedBeaconBlock
+): SignedBeaconBlockHeader =
   ## Reduce a given `SignedBeaconBlock` to its `SignedBeaconBlockHeader`.
   SignedBeaconBlockHeader(
-    message: signedBlock.message.toBeaconBlockHeader(),
-    signature: signedBlock.signature)
+    message: signedBlock.message.toBeaconBlockHeader(), signature: signedBlock.signature
+  )
 
 func genesisFork*(cfg: RuntimeConfig): Fork =
   Fork(
     previous_version: cfg.GENESIS_FORK_VERSION,
     current_version: cfg.GENESIS_FORK_VERSION,
-    epoch: GENESIS_EPOCH)
+    epoch: GENESIS_EPOCH,
+  )
 
 func altairFork*(cfg: RuntimeConfig): Fork =
   Fork(
     previous_version: cfg.GENESIS_FORK_VERSION,
     current_version: cfg.ALTAIR_FORK_VERSION,
-    epoch: cfg.ALTAIR_FORK_EPOCH)
+    epoch: cfg.ALTAIR_FORK_EPOCH,
+  )
 
 func bellatrixFork*(cfg: RuntimeConfig): Fork =
   Fork(
     previous_version: cfg.ALTAIR_FORK_VERSION,
     current_version: cfg.BELLATRIX_FORK_VERSION,
-    epoch: cfg.BELLATRIX_FORK_EPOCH)
+    epoch: cfg.BELLATRIX_FORK_EPOCH,
+  )
 
 func capellaFork*(cfg: RuntimeConfig): Fork =
   Fork(
     previous_version: cfg.BELLATRIX_FORK_VERSION,
     current_version: cfg.CAPELLA_FORK_VERSION,
-    epoch: cfg.CAPELLA_FORK_EPOCH)
+    epoch: cfg.CAPELLA_FORK_EPOCH,
+  )
 
 func denebFork*(cfg: RuntimeConfig): Fork =
   Fork(
     previous_version: cfg.CAPELLA_FORK_VERSION,
     current_version: cfg.DENEB_FORK_VERSION,
-    epoch: cfg.DENEB_FORK_EPOCH)
+    epoch: cfg.DENEB_FORK_EPOCH,
+  )
 
 func electraFork*(cfg: RuntimeConfig): Fork =
   Fork(
     previous_version: cfg.DENEB_FORK_VERSION,
     current_version: cfg.ELECTRA_FORK_VERSION,
-    epoch: cfg.ELECTRA_FORK_EPOCH)
+    epoch: cfg.ELECTRA_FORK_EPOCH,
+  )
 
 func fuluFork*(cfg: RuntimeConfig): Fork =
   Fork(
     previous_version: cfg.ELECTRA_FORK_VERSION,
     current_version: cfg.FULU_FORK_VERSION,
-    epoch: cfg.FULU_FORK_EPOCH)
+    epoch: cfg.FULU_FORK_EPOCH,
+  )
 
 func gloasFork*(cfg: RuntimeConfig): Fork =
   Fork(
     previous_version: cfg.FULU_FORK_VERSION,
     current_version: cfg.GLOAS_FORK_VERSION,
-    epoch: cfg.GLOAS_FORK_EPOCH)
+    epoch: cfg.GLOAS_FORK_EPOCH,
+  )
 
 func hezeFork*(cfg: RuntimeConfig): Fork =
   Fork(
     previous_version: cfg.GLOAS_FORK_VERSION,
     current_version: cfg.HEZE_FORK_VERSION,
-    epoch: cfg.HEZE_FORK_EPOCH)
+    epoch: cfg.HEZE_FORK_EPOCH,
+  )
 
 func forkAtEpoch*(cfg: RuntimeConfig, epoch: Epoch): Fork =
   case cfg.consensusForkAtEpoch(epoch)
-  of ConsensusFork.Heze:      cfg.hezeFork
-  of ConsensusFork.Gloas:     cfg.gloasFork
-  of ConsensusFork.Fulu:      cfg.fuluFork
-  of ConsensusFork.Electra:   cfg.electraFork
-  of ConsensusFork.Deneb:     cfg.denebFork
-  of ConsensusFork.Capella:   cfg.capellaFork
+  of ConsensusFork.Heze: cfg.hezeFork
+  of ConsensusFork.Gloas: cfg.gloasFork
+  of ConsensusFork.Fulu: cfg.fuluFork
+  of ConsensusFork.Electra: cfg.electraFork
+  of ConsensusFork.Deneb: cfg.denebFork
+  of ConsensusFork.Capella: cfg.capellaFork
   of ConsensusFork.Bellatrix: cfg.bellatrixFork
-  of ConsensusFork.Altair:    cfg.altairFork
-  of ConsensusFork.Phase0:    cfg.genesisFork
+  of ConsensusFork.Altair: cfg.altairFork
+  of ConsensusFork.Phase0: cfg.genesisFork
 
 func forkVersionAtEpoch*(cfg: RuntimeConfig, epoch: Epoch): Version =
   case cfg.consensusForkAtEpoch(epoch)
-  of ConsensusFork.Heze:      cfg.HEZE_FORK_VERSION
-  of ConsensusFork.Gloas:     cfg.GLOAS_FORK_VERSION
-  of ConsensusFork.Fulu:      cfg.FULU_FORK_VERSION
-  of ConsensusFork.Electra:   cfg.ELECTRA_FORK_VERSION
-  of ConsensusFork.Deneb:     cfg.DENEB_FORK_VERSION
-  of ConsensusFork.Capella:   cfg.CAPELLA_FORK_VERSION
+  of ConsensusFork.Heze: cfg.HEZE_FORK_VERSION
+  of ConsensusFork.Gloas: cfg.GLOAS_FORK_VERSION
+  of ConsensusFork.Fulu: cfg.FULU_FORK_VERSION
+  of ConsensusFork.Electra: cfg.ELECTRA_FORK_VERSION
+  of ConsensusFork.Deneb: cfg.DENEB_FORK_VERSION
+  of ConsensusFork.Capella: cfg.CAPELLA_FORK_VERSION
   of ConsensusFork.Bellatrix: cfg.BELLATRIX_FORK_VERSION
-  of ConsensusFork.Altair:    cfg.ALTAIR_FORK_VERSION
-  of ConsensusFork.Phase0:    cfg.GENESIS_FORK_VERSION
+  of ConsensusFork.Altair: cfg.ALTAIR_FORK_VERSION
+  of ConsensusFork.Phase0: cfg.GENESIS_FORK_VERSION
 
 func nextForkEpochAtEpoch*(cfg: RuntimeConfig, epoch: Epoch): Epoch =
   ## Used to construct the eth2 field of ENRs
   case cfg.consensusForkAtEpoch(epoch)
-  of ConsensusFork.Electra:   cfg.FULU_FORK_EPOCH
-  of ConsensusFork.Deneb:     cfg.ELECTRA_FORK_EPOCH
-  of ConsensusFork.Capella:   cfg.DENEB_FORK_EPOCH
-  of ConsensusFork.Bellatrix: cfg.CAPELLA_FORK_EPOCH
-  of ConsensusFork.Altair:    cfg.BELLATRIX_FORK_EPOCH
-  of ConsensusFork.Phase0:    cfg.ALTAIR_FORK_EPOCH
+  of ConsensusFork.Electra:
+    cfg.FULU_FORK_EPOCH
+  of ConsensusFork.Deneb:
+    cfg.ELECTRA_FORK_EPOCH
+  of ConsensusFork.Capella:
+    cfg.DENEB_FORK_EPOCH
+  of ConsensusFork.Bellatrix:
+    cfg.CAPELLA_FORK_EPOCH
+  of ConsensusFork.Altair:
+    cfg.BELLATRIX_FORK_EPOCH
+  of ConsensusFork.Phase0:
+    cfg.ALTAIR_FORK_EPOCH
   else:
     # New post-Fulu forks are picked up automatically via the enum.
     var res = FAR_FUTURE_EPOCH
@@ -1458,7 +1510,8 @@ func nextForkEpochAtEpoch*(cfg: RuntimeConfig, epoch: Epoch): Epoch =
     res
 
 func nextForkDigestAtEpoch*(
-    cfg: RuntimeConfig, forkDigests: ForkDigests, epoch: Epoch): ForkDigest =
+    cfg: RuntimeConfig, forkDigests: ForkDigests, epoch: Epoch
+): ForkDigest =
   ## Compute the next fork digest for ENR `nfd` field.
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/fulu/p2p-interface.md#next-fork-digest
   let nextForkEpoch = cfg.nextForkEpochAtEpoch(epoch)
@@ -1468,9 +1521,9 @@ func nextForkDigestAtEpoch*(
   else:
     forkDigests.atEpoch(nextForkEpoch, cfg)
 
-func lcDataForkAtConsensusFork*(
-    consensusFork: ConsensusFork): LightClientDataFork =
-  static: doAssert LightClientDataFork.high == LightClientDataFork.Gloas
+func lcDataForkAtConsensusFork*(consensusFork: ConsensusFork): LightClientDataFork =
+  static:
+    doAssert LightClientDataFork.high == LightClientDataFork.Gloas
   if consensusFork >= ConsensusFork.Gloas:
     LightClientDataFork.Gloas
   elif consensusFork >= ConsensusFork.Electra:
@@ -1492,22 +1545,20 @@ static:
         template check(gindex, T: untyped, path: varargs[untyped]): untyped =
           doAssert gindex == consensusFork.T.get_generalized_index(path)
 
-        check lcDataFork.sync_aggregate_gindex,
-          BeaconBlockBody, "sync_aggregate"
+        check lcDataFork.sync_aggregate_gindex, BeaconBlockBody, "sync_aggregate"
         check lcDataFork.finalized_root_gindex,
           BeaconState, "finalized_checkpoint", "root"
         check lcDataFork.current_sync_committee_gindex,
           BeaconState, "current_sync_committee"
-        check lcDataFork.next_sync_committee_gindex,
-          BeaconState, "next_sync_committee"
+        check lcDataFork.next_sync_committee_gindex, BeaconState, "next_sync_committee"
 
         when lcDataFork >= LightClientDataFork.Capella:
           when consensusFork >= ConsensusFork.Gloas:
-            check EXECUTION_BLOCK_HASH_GINDEX_GLOAS, BeaconBlockBody,
-              "signed_execution_payload_bid", "message", "parent_block_hash"
+            check EXECUTION_BLOCK_HASH_GINDEX_GLOAS,
+              BeaconBlockBody, "signed_execution_payload_bid", "message",
+              "parent_block_hash"
           else:
-            check EXECUTION_PAYLOAD_GINDEX,
-              BeaconBlockBody, "execution_payload"
+            check EXECUTION_PAYLOAD_GINDEX, BeaconBlockBody, "execution_payload"
             const latest_block_hash_gindex =
               when consensusFork >= ConsensusFork.Deneb:
                 EXECUTION_BLOCK_HASH_GINDEX_DENEB
@@ -1516,7 +1567,7 @@ static:
             check latest_block_hash_gindex,
               BeaconBlockBody, "execution_payload", "block_hash"
         else:
-          discard  # Light client data does not track execution data
+          discard # Light client data does not track execution data
 
 func getForkSchedule*(cfg: RuntimeConfig): array[8, Fork] =
   ## This procedure returns list of known and/or scheduled forks.
@@ -1525,9 +1576,18 @@ func getForkSchedule*(cfg: RuntimeConfig): array[8, Fork] =
   ##
   ## NOTE: Update this procedure when new fork will be scheduled.
   debugHezeComment "add hezeFork to getForkSchedule"
-  static: doAssert high(ConsensusFork) == ConsensusFork.Heze
-  [cfg.genesisFork(), cfg.altairFork(), cfg.bellatrixFork(), cfg.capellaFork(),
-   cfg.denebFork(), cfg.electraFork(), cfg.fuluFork(), cfg.gloasFork()]
+  static:
+    doAssert high(ConsensusFork) == ConsensusFork.Heze
+  [
+    cfg.genesisFork(),
+    cfg.altairFork(),
+    cfg.bellatrixFork(),
+    cfg.capellaFork(),
+    cfg.denebFork(),
+    cfg.electraFork(),
+    cfg.fuluFork(),
+    cfg.gloasFork(),
+  ]
 
 type
   # The first few fields of a state, shared across all forks
@@ -1537,8 +1597,8 @@ type
     slot*: Slot
 
 func readSszForkedHashedBeaconState*(
-    consensusFork: ConsensusFork, data: openArray[byte]):
-    ForkedHashedBeaconState {.raises: [SszError].} =
+    consensusFork: ConsensusFork, data: openArray[byte]
+): ForkedHashedBeaconState {.raises: [SszError].} =
   # TODO https://github.com/nim-lang/Nim/issues/19357
   result = ForkedHashedBeaconState(kind: consensusFork)
 
@@ -1547,74 +1607,76 @@ func readSszForkedHashedBeaconState*(
     forkyState.root = hash_tree_root(forkyState.data)
 
 template readSszForkedHashedBeaconState*(
-    cfg: RuntimeConfig, slot: Slot, data: openArray[byte]):
-    ForkedHashedBeaconState =
+    cfg: RuntimeConfig, slot: Slot, data: openArray[byte]
+): ForkedHashedBeaconState =
   cfg.consensusForkAtEpoch(slot.epoch()).readSszForkedHashedBeaconState(data)
 
-func readSszForkedHashedBeaconState*(cfg: RuntimeConfig, data: openArray[byte]):
-    ForkedHashedBeaconState {.raises: [SerializationError].} =
+func readSszForkedHashedBeaconState*(
+    cfg: RuntimeConfig, data: openArray[byte]
+): ForkedHashedBeaconState {.raises: [SerializationError].} =
   ## Read a state picking the right fork by first reading the slot from the byte
   ## source
   const numHeaderBytes = fixedPortionSize(BeaconStateHeader)
   if data.len() < numHeaderBytes:
     raise (ref MalformedSszError)(msg: "Incomplete BeaconState header")
-  let header = SSZ.decode(
-    data.toOpenArray(0, numHeaderBytes - 1), BeaconStateHeader)
+  let header = SSZ.decode(data.toOpenArray(0, numHeaderBytes - 1), BeaconStateHeader)
 
   # TODO https://github.com/nim-lang/Nim/issues/19357
   result = readSszForkedHashedBeaconState(cfg, header.slot, data)
 
-type
-  ForkedBeaconBlockHeader = object
-    message: uint32 # message offset
-    signature: ValidatorSig
-    slot: Slot # start of BeaconBlock
+type ForkedBeaconBlockHeader = object
+  message: uint32 # message offset
+  signature: ValidatorSig
+  slot: Slot # start of BeaconBlock
 
 func readSszForkedSignedBeaconBlock*(
-    cfg: RuntimeConfig, data: openArray[byte]):
-    ForkedSignedBeaconBlock {.raises: [SerializationError].} =
+    cfg: RuntimeConfig, data: openArray[byte]
+): ForkedSignedBeaconBlock {.raises: [SerializationError].} =
   ## Helper to read a header from bytes when it's not certain what kind of block
   ## it is
   const numHeaderBytes = fixedPortionSize(ForkedBeaconBlockHeader)
   if data.len() < numHeaderBytes:
     raise (ref MalformedSszError)(msg: "Incomplete SignedBeaconBlock header")
-  let header = SSZ.decode(
-    data.toOpenArray(0, numHeaderBytes - 1), ForkedBeaconBlockHeader)
+  let header =
+    SSZ.decode(data.toOpenArray(0, numHeaderBytes - 1), ForkedBeaconBlockHeader)
 
   # TODO https://github.com/nim-lang/Nim/issues/19357
-  result = ForkedSignedBeaconBlock(
-    kind: cfg.consensusForkAtEpoch(header.slot.epoch()))
+  result = ForkedSignedBeaconBlock(kind: cfg.consensusForkAtEpoch(header.slot.epoch()))
 
   withBlck(result):
     readSszBytes(data, forkyBlck)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/phase0/beacon-chain.md#compute_fork_data_root
-func compute_fork_data_root*(current_version: Version,
-    genesis_validators_root: Eth2Digest): Eth2Digest =
+func compute_fork_data_root*(
+    current_version: Version, genesis_validators_root: Eth2Digest
+): Eth2Digest =
   ## Return the 32-byte fork data root for the ``current_version`` and
   ## ``genesis_validators_root``.
   ## This is used primarily in signature domains to avoid collisions across
   ## forks/chains.
-  hash_tree_root(ForkData(
-    current_version: current_version,
-    genesis_validators_root: genesis_validators_root
-  ))
+  hash_tree_root(
+    ForkData(
+      current_version: current_version, genesis_validators_root: genesis_validators_root
+    )
+  )
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/phase0/beacon-chain.md#compute_fork_digest
-func compute_fork_digest*(current_version: Version,
-                          genesis_validators_root: Eth2Digest): ForkDigest =
+func compute_fork_digest*(
+    current_version: Version, genesis_validators_root: Eth2Digest
+): ForkDigest =
   ## Return the 4-byte fork digest for the ``current_version`` and
   ## ``genesis_validators_root``.
   ## This is a digest primarily used for domain separation on the p2p layer.
   ## 4-bytes suffices for practical separation of forks/chains.
-  array[4, byte](result)[0..3] =
-    compute_fork_data_root(
-      current_version, genesis_validators_root).data.toOpenArray(0, 3)
+  array[4, byte](result)[0 .. 3] = compute_fork_data_root(
+      current_version, genesis_validators_root
+    ).data
+    .toOpenArray(0, 3)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.2/specs/fulu/beacon-chain.md#modified-compute_fork_digest
 func compute_fork_digest_fulu*(
-    cfg: RuntimeConfig, genesis_validators_root: Eth2Digest, epoch: Epoch):
-    ForkDigest =
+    cfg: RuntimeConfig, genesis_validators_root: Eth2Digest, epoch: Epoch
+): ForkDigest =
   ## Return the 4-byte fork digest for the ``version`` and
   ## ``genesis_validators_root`` XOR'd with the hash of the blob parameters for
   ## ``epoch``.
@@ -1635,43 +1697,54 @@ func compute_fork_digest_fulu*(
     res[i] = base_digest.data[i] xor bpo_digest.data[i]
   ForkDigest(res)
 
-func init*(T: type ForkDigests,
-           cfg: RuntimeConfig,
-           genesis_validators_root: Eth2Digest): T =
+func init*(
+    T: type ForkDigests, cfg: RuntimeConfig, genesis_validators_root: Eth2Digest
+): T =
   T(
-    phase0:
-      compute_fork_digest(cfg.GENESIS_FORK_VERSION, genesis_validators_root),
-    altair:
-      compute_fork_digest(cfg.ALTAIR_FORK_VERSION, genesis_validators_root),
-    bellatrix:
-      compute_fork_digest(cfg.BELLATRIX_FORK_VERSION, genesis_validators_root),
-    capella:
-      compute_fork_digest(cfg.CAPELLA_FORK_VERSION, genesis_validators_root),
-    deneb:
-      compute_fork_digest(cfg.DENEB_FORK_VERSION, genesis_validators_root),
-    electra:
-      compute_fork_digest(cfg.ELECTRA_FORK_VERSION, genesis_validators_root),
-    bpos:
-      block:
-        var bpos =
-          @[(cfg.FULU_FORK_EPOCH, ConsensusFork.Fulu, compute_fork_digest_fulu(
-            cfg, genesis_validators_root, cfg.FULU_FORK_EPOCH)),
-           (cfg.GLOAS_FORK_EPOCH, ConsensusFork.Gloas, compute_fork_digest_fulu(
-            cfg, genesis_validators_root, cfg.GLOAS_FORK_EPOCH)),
-           (cfg.HEZE_FORK_EPOCH, ConsensusFork.Heze, compute_fork_digest_fulu(
-            cfg, genesis_validators_root, cfg.HEZE_FORK_EPOCH))]
-            .filterIt(it[0] != FAR_FUTURE_EPOCH and
-                      consensusForkAtEpoch(cfg, it[0]) == it[1]) &
-          mapIt(cfg.BLOB_SCHEDULE, (
+    phase0: compute_fork_digest(cfg.GENESIS_FORK_VERSION, genesis_validators_root),
+    altair: compute_fork_digest(cfg.ALTAIR_FORK_VERSION, genesis_validators_root),
+    bellatrix: compute_fork_digest(cfg.BELLATRIX_FORK_VERSION, genesis_validators_root),
+    capella: compute_fork_digest(cfg.CAPELLA_FORK_VERSION, genesis_validators_root),
+    deneb: compute_fork_digest(cfg.DENEB_FORK_VERSION, genesis_validators_root),
+    electra: compute_fork_digest(cfg.ELECTRA_FORK_VERSION, genesis_validators_root),
+    bpos: block:
+      var bpos =
+        @[
+          (
+            cfg.FULU_FORK_EPOCH,
+            ConsensusFork.Fulu,
+            compute_fork_digest_fulu(cfg, genesis_validators_root, cfg.FULU_FORK_EPOCH),
+          ),
+          (
+            cfg.GLOAS_FORK_EPOCH,
+            ConsensusFork.Gloas,
+            compute_fork_digest_fulu(cfg, genesis_validators_root, cfg.GLOAS_FORK_EPOCH),
+          ),
+          (
+            cfg.HEZE_FORK_EPOCH,
+            ConsensusFork.Heze,
+            compute_fork_digest_fulu(cfg, genesis_validators_root, cfg.HEZE_FORK_EPOCH),
+          ),
+        ].filterIt(
+          it[0] != FAR_FUTURE_EPOCH and consensusForkAtEpoch(cfg, it[0]) == it[1]
+        ) &
+        mapIt(
+          cfg.BLOB_SCHEDULE,
+          (
             it.EPOCH,
             consensusForkAtEpoch(cfg, it.EPOCH),
-            compute_fork_digest_fulu(cfg, genesis_validators_root, it.EPOCH)))
+            compute_fork_digest_fulu(cfg, genesis_validators_root, it.EPOCH),
+          ),
+        )
 
-        # BPOs need to be reverse-epoch sorted
-        bpos.sort(cmp = proc(x, y: auto): int = system.cmp(y[0], x[0]))
-        # A fork-list entry at the same epoch as a BLOB_SCHEDULE entry
-        # produces an identical tuple.
-        bpos.deduplicate
+      # BPOs need to be reverse-epoch sorted
+      bpos.sort(
+        cmp = proc(x, y: auto): int =
+          system.cmp(y[0], x[0])
+      )
+      # A fork-list entry at the same epoch as a BLOB_SCHEDULE entry
+      # produces an identical tuple.
+      bpos.deduplicate,
   )
 
 func toBlockId*(header: BeaconBlockHeader): BlockId =
@@ -1680,105 +1753,114 @@ func toBlockId*(header: BeaconBlockHeader): BlockId =
 func toBlockId*(blck: SomeForkySignedBeaconBlock): BlockId =
   BlockId(root: blck.root, slot: blck.message.slot)
 
-func toBlockId*(blck: ForkedSignedBeaconBlock |
-                      ForkedTrustedSignedBeaconBlock): BlockId =
-  withBlck(blck): BlockId(root: forkyBlck.root, slot: forkyBlck.message.slot)
+func toBlockId*(
+    blck: ForkedSignedBeaconBlock | ForkedTrustedSignedBeaconBlock
+): BlockId =
+  withBlck(blck):
+    BlockId(root: forkyBlck.root, slot: forkyBlck.message.slot)
 
-func historical_summaries*(state: ForkedHashedBeaconState):
-    HashList[HistoricalSummary, Limit HISTORICAL_ROOTS_LIMIT] =
+func historical_summaries*(
+    state: ForkedHashedBeaconState
+): HashList[HistoricalSummary, Limit HISTORICAL_ROOTS_LIMIT] =
   withState(state):
     when consensusFork >= ConsensusFork.Capella:
       forkyState.data.historical_summaries
     else:
       HashList[HistoricalSummary, Limit HISTORICAL_ROOTS_LIMIT]()
 
-template init*(T: type ForkedMaybeBlindedBeaconBlock,
-               blck: phase0.BeaconBlock): T =
-  ForkedMaybeBlindedBeaconBlock(
-    kind: ConsensusFork.Phase0,
-    phase0Data: blck)
+template init*(T: type ForkedMaybeBlindedBeaconBlock, blck: phase0.BeaconBlock): T =
+  ForkedMaybeBlindedBeaconBlock(kind: ConsensusFork.Phase0, phase0Data: blck)
 
-template init*(T: type ForkedMaybeBlindedBeaconBlock,
-               blck: altair.BeaconBlock): T =
-  ForkedMaybeBlindedBeaconBlock(
-    kind: ConsensusFork.Altair,
-    altairData: blck)
+template init*(T: type ForkedMaybeBlindedBeaconBlock, blck: altair.BeaconBlock): T =
+  ForkedMaybeBlindedBeaconBlock(kind: ConsensusFork.Altair, altairData: blck)
 
-template init*(T: type ForkedMaybeBlindedBeaconBlock,
-               blck: bellatrix.BeaconBlock,
-               evalue: Opt[UInt256], cvalue: Opt[UInt256]): T =
+template init*(
+    T: type ForkedMaybeBlindedBeaconBlock,
+    blck: bellatrix.BeaconBlock,
+    evalue: Opt[UInt256],
+    cvalue: Opt[UInt256],
+): T =
   ForkedMaybeBlindedBeaconBlock(
     kind: ConsensusFork.Bellatrix,
     bellatrixData: blck,
     consensusValue: cvalue,
-    executionValue: evalue)
+    executionValue: evalue,
+  )
 
-template init*(T: type ForkedMaybeBlindedBeaconBlock,
-               blck: capella.BeaconBlock,
-               evalue: Opt[UInt256], cvalue: Opt[UInt256]): T =
+template init*(
+    T: type ForkedMaybeBlindedBeaconBlock,
+    blck: capella.BeaconBlock,
+    evalue: Opt[UInt256],
+    cvalue: Opt[UInt256],
+): T =
   ForkedMaybeBlindedBeaconBlock(
     kind: ConsensusFork.Capella,
     capellaData: blck,
     consensusValue: cvalue,
-    executionValue: evalue)
+    executionValue: evalue,
+  )
 
-template init*(T: type ForkedMaybeBlindedBeaconBlock,
-               blck: deneb.BlockContents,
-               evalue: Opt[UInt256], cvalue: Opt[UInt256]): T =
+template init*(
+    T: type ForkedMaybeBlindedBeaconBlock,
+    blck: deneb.BlockContents,
+    evalue: Opt[UInt256],
+    cvalue: Opt[UInt256],
+): T =
   ForkedMaybeBlindedBeaconBlock(
     kind: ConsensusFork.Deneb,
     denebData: blck,
     consensusValue: cvalue,
-    executionValue: evalue)
+    executionValue: evalue,
+  )
 
-template init*(T: type ForkedMaybeBlindedBeaconBlock,
-               blck: electra.BlockContents,
-               evalue: Opt[UInt256], cvalue: Opt[UInt256]): T =
+template init*(
+    T: type ForkedMaybeBlindedBeaconBlock,
+    blck: electra.BlockContents,
+    evalue: Opt[UInt256],
+    cvalue: Opt[UInt256],
+): T =
   ForkedMaybeBlindedBeaconBlock(
     kind: ConsensusFork.Electra,
     electraData: blck,
     consensusValue: cvalue,
-    executionValue: evalue)
-
-
-template init*(T: type ForkedMaybeBlindedBeaconBlock,
-               blck: fulu.BlockContents,
-               evalue: Opt[UInt256], cvalue: Opt[UInt256]): T =
-  ForkedMaybeBlindedBeaconBlock(
-    kind: ConsensusFork.Fulu,
-    fuluData: fulu_mev.MaybeBlindedBeaconBlock(
-      isBlinded: false,
-      data: blck),
-    consensusValue: cvalue,
-    executionValue: evalue)
-
-template init*(T: type ForkedMaybeBlindedBeaconBlock,
-               blck: gloas.BlockContents): T =
-  ForkedMaybeBlindedBeaconBlock(
-    kind: ConsensusFork.Gloas,
-    gloasData: blck)
-
-template init*(T: type ForkedMaybeBlindedBeaconBlock,
-               blck: heze.BlockContents): T =
-  ForkedMaybeBlindedBeaconBlock(
-    kind: ConsensusFork.Heze,
-    hezeData: blck)
-
-template init*(T: type ForkedMaybeBlindedBeaconBlock,
-               blck: fulu_mev.BlindedBeaconBlock,
-               evalue: Opt[UInt256], cvalue: Opt[UInt256]): T =
-  ForkedMaybeBlindedBeaconBlock(
-    kind: ConsensusFork.Fulu,
-    fuluData: fulu_mev.MaybeBlindedBeaconBlock(
-      isBlinded: true,
-      blindedData: blck),
-    consensusValue: cvalue,
-    executionValue: evalue)
+    executionValue: evalue,
+  )
 
 template init*(
-    T: type ForkedAttestation,
-    attestation: electra.Attestation,
-    fork: ConsensusFork): T =
+    T: type ForkedMaybeBlindedBeaconBlock,
+    blck: fulu.BlockContents,
+    evalue: Opt[UInt256],
+    cvalue: Opt[UInt256],
+): T =
+  ForkedMaybeBlindedBeaconBlock(
+    kind: ConsensusFork.Fulu,
+    fuluData: fulu_mev.MaybeBlindedBeaconBlock(isBlinded: false, data: blck),
+    consensusValue: cvalue,
+    executionValue: evalue,
+  )
+
+template init*(T: type ForkedMaybeBlindedBeaconBlock, blck: gloas.BlockContents): T =
+  ForkedMaybeBlindedBeaconBlock(kind: ConsensusFork.Gloas, gloasData: blck)
+
+template init*(T: type ForkedMaybeBlindedBeaconBlock, blck: heze.BlockContents): T =
+  ForkedMaybeBlindedBeaconBlock(kind: ConsensusFork.Heze, hezeData: blck)
+
+template init*(
+    T: type ForkedMaybeBlindedBeaconBlock,
+    blck: fulu_mev.BlindedBeaconBlock,
+    evalue: Opt[UInt256],
+    cvalue: Opt[UInt256],
+): T =
+  ForkedMaybeBlindedBeaconBlock(
+    kind: ConsensusFork.Fulu,
+    fuluData: fulu_mev.MaybeBlindedBeaconBlock(isBlinded: true, blindedData: blck),
+    consensusValue: cvalue,
+    executionValue: evalue,
+  )
+
+template init*(
+    T: type ForkedAttestation, attestation: electra.Attestation, fork: ConsensusFork
+): T =
   case fork
   of ConsensusFork.Phase0 .. ConsensusFork.Deneb:
     raiseAssert $fork & " fork should not be used for this type of attestation"
@@ -1790,9 +1872,8 @@ template init*(
     raiseAssert $fork & " fork should not be used for this type of attestation"
 
 template init*(
-    T: type ForkedAttestation,
-    attestation: gloas.Attestation,
-    fork: ConsensusFork): T =
+    T: type ForkedAttestation, attestation: gloas.Attestation, fork: ConsensusFork
+): T =
   case fork
   of ConsensusFork.Phase0 .. ConsensusFork.Fulu:
     raiseAssert $fork & " fork should not be used for this type of attestation"

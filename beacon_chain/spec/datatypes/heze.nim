@@ -26,10 +26,9 @@ import
   kzg4844/[kzg, kzg_abi]
 
 from ./altair import
-  ParticipationFlags, SyncAggregate, SyncCommittee, TrustedSyncAggregate,
-  SyncnetBits, num_active_participants
-from ./capella import
-  HistoricalSummary, SignedBLSToExecutionChange, Withdrawal
+  ParticipationFlags, SyncAggregate, SyncCommittee, TrustedSyncAggregate, SyncnetBits,
+  num_active_participants
+from ./capella import HistoricalSummary, SignedBLSToExecutionChange, Withdrawal
 from ./deneb import Blobs
 from ./gloas import
   Builder, BuilderDepositRequests, BuilderExitRequests, BuilderPendingPayment,
@@ -88,11 +87,12 @@ type
     builder_pq_registrations*: BuilderPQRegistrationRequests
 
   # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#beaconstate
-  BeaconState* {.sszActiveFields: [
-      1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 1, 1, 1, 1, 1, 1].} = object
-    # Versioning
+  BeaconState* {.
+    sszActiveFields: [
+      1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+      1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    ]
+  .} = object # Versioning
     genesis_time*: uint64
     genesis_validators_root*: Eth2Digest
     slot*: Slot
@@ -125,8 +125,7 @@ type
     current_epoch_participation*: gloas.EpochParticipationFlags
 
     # Finality
-    justification_bits*: JustificationBits
-      ## Bit set for every recent justified epoch
+    justification_bits*: JustificationBits ## Bit set for every recent justified epoch
 
     previous_justified_checkpoint*: Checkpoint
     current_justified_checkpoint*: Checkpoint
@@ -146,8 +145,7 @@ type
     next_withdrawal_validator_index*: uint64
 
     # Deep history valid from Capella onwards
-    historical_summaries*:
-      HashList[HistoricalSummary, Limit HISTORICAL_ROOTS_LIMIT]
+    historical_summaries*: HashList[HistoricalSummary, Limit HISTORICAL_ROOTS_LIMIT]
 
     deposit_balance_to_consume*: Gwei
     exit_balance_to_consume*: Gwei
@@ -159,7 +157,7 @@ type
     pending_consolidations*: HashSeq[PendingConsolidation]
 
     proposer_lookahead*:
-        HashArray[Limit ((MIN_SEED_LOOKAHEAD + 1) * SLOTS_PER_EPOCH), uint64]
+      HashArray[Limit ((MIN_SEED_LOOKAHEAD + 1) * SLOTS_PER_EPOCH), uint64]
 
     builders*: HashSeq[Builder]
     next_withdrawal_builder_index*: uint64
@@ -172,9 +170,10 @@ type
     latest_execution_payload_bid*: gloas.ExecutionPayloadBid
 
     payload_expected_withdrawals*: HashSeq[Withdrawal]
-    ptc_window*:
-      HashArray[Limit ((2 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH),
-        HashArray[Limit PTC_SIZE, uint64]]
+    ptc_window*: HashArray[
+      Limit ((2 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH),
+      HashArray[Limit PTC_SIZE, uint64],
+    ]
 
     # [New in Heze:EIP8483]
     validator_pq_registrations*: ValidatorPQRegistrations
@@ -199,30 +198,24 @@ type
     ## validators that will have a chance to vote on it through attestations.
     ## Each block collects attestations, or votes, on past blocks, thus a chain
     ## is formed.
-
     slot*: Slot
     proposer_index*: uint64 # `ValidatorIndex` after validation
 
-    parent_root*: Eth2Digest
-      ## Root hash of the previous block
+    parent_root*: Eth2Digest ## Root hash of the previous block
 
-    state_root*: Eth2Digest
-      ## The state root, _after_ this block has been processed
+    state_root*: Eth2Digest ## The state root, _after_ this block has been processed
 
     body*: BeaconBlockBody
 
   SigVerifiedBeaconBlock* = object
     ## A BeaconBlock that contains verified signatures
     ## but that has not been verified for state transition
-
     slot*: Slot
     proposer_index*: uint64 # `ValidatorIndex` after validation
 
-    parent_root*: Eth2Digest
-      ## Root hash of the previous block
+    parent_root*: Eth2Digest ## Root hash of the previous block
 
-    state_root*: Eth2Digest
-      ## The state root, _after_ this block has been processed
+    state_root*: Eth2Digest ## The state root, _after_ this block has been processed
 
     body*: SigVerifiedBeaconBlockBody
 
@@ -250,11 +243,9 @@ type
     body*: TrustedBeaconBlockBody
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/beacon-chain.md#beaconblockbody
-  BeaconBlockBody* {.sszActiveFields: [
-      1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1].} = object
+  BeaconBlockBody* {.sszActiveFields: [1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1].} = object
     randao_reveal*: ValidatorSig
-    graffiti*: GraffitiBytes
-      ## Arbitrary data
+    graffiti*: GraffitiBytes ## Arbitrary data
 
     # Operations
     proposer_slashings*: seq[ProposerSlashing]
@@ -271,8 +262,9 @@ type
     payload_attestations*: seq[PayloadAttestation]
     parent_execution_requests*: gloas.ExecutionRequests
 
-  SigVerifiedBeaconBlockBody* {.sszActiveFields: [
-      1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1].} = object
+  SigVerifiedBeaconBlockBody* {.
+    sszActiveFields: [1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1]
+  .} = object
     ## A BeaconBlock body with signatures verified
     ## including:
     ## - Randao reveal
@@ -287,8 +279,7 @@ type
     ##
     ## The block state transition has NOT been verified
     randao_reveal*: TrustedSig
-    graffiti*: GraffitiBytes
-      ## Arbitrary data
+    graffiti*: GraffitiBytes ## Arbitrary data
 
     # Operations
     proposer_slashings*: seq[TrustedProposerSlashing]
@@ -305,12 +296,10 @@ type
     payload_attestations*: seq[PayloadAttestation]
     parent_execution_requests*: gloas.ExecutionRequests
 
-  TrustedBeaconBlockBody* {.sszActiveFields: [
-      1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1].} = object
+  TrustedBeaconBlockBody* {.sszActiveFields: [1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1].} = object
     ## A full verified block
     randao_reveal*: TrustedSig
-    graffiti*: GraffitiBytes
-      ## Arbitrary data
+    graffiti*: GraffitiBytes ## Arbitrary data
 
     # Operations
     proposer_slashings*: seq[TrustedProposerSlashing]
@@ -360,17 +349,10 @@ type
     root* {.dontSerialize.}: Eth2Digest # cached root of signed beacon block
 
   SomeSignedBeaconBlock* =
-    SignedBeaconBlock |
-    SigVerifiedSignedBeaconBlock |
-    TrustedSignedBeaconBlock
-  SomeBeaconBlock* =
-    BeaconBlock |
-    SigVerifiedBeaconBlock |
-    TrustedBeaconBlock
+    SignedBeaconBlock | SigVerifiedSignedBeaconBlock | TrustedSignedBeaconBlock
+  SomeBeaconBlock* = BeaconBlock | SigVerifiedBeaconBlock | TrustedBeaconBlock
   SomeBeaconBlockBody* =
-    BeaconBlockBody |
-    SigVerifiedBeaconBlockBody |
-    TrustedBeaconBlockBody
+    BeaconBlockBody | SigVerifiedBeaconBlockBody | TrustedBeaconBlockBody
 
   BlockContents* = object
     `block`*: heze.BeaconBlock
@@ -397,32 +379,29 @@ func shortLog*(v: SomeBeaconBlock): auto =
     parent_hash: "",
     fee_recipient: "",
     bls_to_execution_changes_len: v.body.bls_to_execution_changes.len(),
-    blob_kzg_commitments_len: v.body.signed_execution_payload_bid.message.blob_kzg_commitments.len(),
+    blob_kzg_commitments_len:
+      v.body.signed_execution_payload_bid.message.blob_kzg_commitments.len(),
   )
 
 func shortLog*(v: SomeSignedBeaconBlock): auto =
-  (
-    blck: shortLog(v.message),
-    signature: shortLog(v.signature)
-  )
+  (blck: shortLog(v.message), signature: shortLog(v.signature))
 
 template asSigned*(
-    x: SigVerifiedSignedBeaconBlock |
-       TrustedSignedBeaconBlock): SignedBeaconBlock =
+    x: SigVerifiedSignedBeaconBlock | TrustedSignedBeaconBlock
+): SignedBeaconBlock =
   isomorphicCast[SignedBeaconBlock](x)
 
 template asSigVerified*(
-    x: SignedBeaconBlock |
-       TrustedSignedBeaconBlock): SigVerifiedSignedBeaconBlock =
+    x: SignedBeaconBlock | TrustedSignedBeaconBlock
+): SigVerifiedSignedBeaconBlock =
   isomorphicCast[SigVerifiedSignedBeaconBlock](x)
 
-template asSigVerified*(
-    x: BeaconBlock | TrustedBeaconBlock): SigVerifiedBeaconBlock =
+template asSigVerified*(x: BeaconBlock | TrustedBeaconBlock): SigVerifiedBeaconBlock =
   isomorphicCast[SigVerifiedBeaconBlock](x)
 
 template asTrusted*(
-    x: SignedBeaconBlock |
-       SigVerifiedSignedBeaconBlock): TrustedSignedBeaconBlock =
+    x: SignedBeaconBlock | SigVerifiedSignedBeaconBlock
+): TrustedSignedBeaconBlock =
   isomorphicCast[TrustedSignedBeaconBlock](x)
 
 # Helpers to frequently used values
@@ -432,6 +411,6 @@ template builder_index*(v: BeaconBlock | TrustedBeaconBlock): uint64 =
     v.proposer_index
   else:
     v.body.signed_execution_payload_bid.message.builder_index
-template builder_index*(
-    v: SignedBeaconBlock | TrustedSignedBeaconBlock): uint64 =
+
+template builder_index*(v: SignedBeaconBlock | TrustedSignedBeaconBlock): uint64 =
   v.message.builder_index

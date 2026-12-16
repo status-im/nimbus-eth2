@@ -9,7 +9,10 @@
 
 import
   std/os,
-  chronicles, chronos, metrics, stew/io2,
+  chronicles,
+  chronos,
+  metrics,
+  stew/io2,
   eth/db/kvstore_sqlite3,
   ./el/el_manager,
   ./gossip_processing/block_processor_light_client,
@@ -18,7 +21,8 @@ import
   ./spec/datatypes/[phase0, altair, bellatrix, capella, deneb, gloas],
   ./[
     beacon_clock, buildinfo, filepath, light_client, light_client_db,
-    nimbus_binary_common, nimbus_rest_common, process_state, version]
+    nimbus_binary_common, nimbus_rest_common, process_state, version,
+  ]
 
 from ./consensus_object_pools/blockchain_dag import
   updateFinalizedBlockMetrics, updateHeadBlockMetrics
@@ -29,9 +33,7 @@ from ./gossip_processing/eth2_processor import toValidationResult
 ## other components (e.g. an execution client in the same process) can drive it
 ## directly: they parse and adjust the config themselves, install their own stop
 ## handlers, and signal shutdown through `ProcessState.scheduleStop`.
-proc runLightClient*(
-    config: LightClientConf
-) {.raises: [CatchableError].} =
+proc runLightClient*(config: LightClientConf) {.raises: [CatchableError].} =
   var config = config
 
   let dbDir = config.databaseDir
@@ -40,25 +42,34 @@ proc runLightClient*(
       path = dbDir, err = ioErrorMsg(res.error)
     quit 1
   let backend = SqStoreRef.init(dbDir, "nlc").expect("Database OK")
-  defer: backend.close()
-  let db = backend.initLightClientDB(LightClientDBNames(
-    legacyAltairHeaders: "altair_lc_headers",
-    headers: "lc_headers",
-    altairSyncCommittees: "altair_sync_committees")).expect("Database OK")
-  defer: db.close()
+  defer:
+    backend.close()
+  let db = backend
+    .initLightClientDB(
+      LightClientDBNames(
+        legacyAltairHeaders: "altair_lc_headers",
+        headers: "lc_headers",
+        altairSyncCommittees: "altair_sync_committees",
+      )
+    )
+    .expect("Database OK")
+  defer:
+    db.close()
 
   let metadata = loadEth2Network(config.eth2Network)
   for node in metadata.bootstrapNodes:
     config.bootstrapNodes.add node
-  template cfg(): auto = metadata.cfg
+  template cfg(): auto =
+    metadata.cfg
 
   let
-    genesisState = try: waitFor metadata.fetchGenesisState()
-                   except CatchableError as err:
-                     error "Failed to obtain genesis state",
-                            source = metadata.genesis.sourceDesc,
-                            err = err.msg
-                     quit 1
+    genesisState =
+      try:
+        waitFor metadata.fetchGenesisState()
+      except CatchableError as err:
+        error "Failed to obtain genesis state",
+          source = metadata.genesis.sourceDesc, err = err.msg
+        quit 1
     genesisTime = genesisState[].genesis_time
     beaconClock = BeaconClock.init(cfg.timeParams, genesisTime).valueOr:
       error "Invalid genesis time in state", genesisTime
@@ -90,24 +101,27 @@ proc runLightClient*(
       withBlck(signedBlock):
         when consensusFork in ConsensusFork.Bellatrix ..< ConsensusFork.Gloas:
           if forkyBlck.message.is_execution_block:
-            template payload(): auto = forkyBlck.message.body.execution_payload
+            template payload(): auto =
+              forkyBlck.message.body.execution_payload
+
             if elManager != nil and not payload.block_hash.isZero:
               discard await elManager.newExecutionPayload(forkyBlck.message)
 
     lightEnvelopeHandler = proc(
         signedEnvelope: gloas.SignedExecutionPayloadEnvelope
     ): Future[void] {.async: (raises: [CancelledError]).} =
-      if elManager != nil and
-          not signedEnvelope.message.payload.block_hash.isZero:
+      if elManager != nil and not signedEnvelope.message.payload.block_hash.isZero:
         discard await elManager.newExecutionPayload(signedEnvelope.message)
 
     lightBlockProcessor = initLightBlockProcessor(
-      cfg.timeParams, cfg.gossipClockDisparityDuration,
-      getBeaconTime, lightBlockHandler, lightEnvelopeHandler)
+      cfg.timeParams, cfg.gossipClockDisparityDuration, getBeaconTime,
+      lightBlockHandler, lightEnvelopeHandler,
+    )
 
     lightClient = createLightClient(
-      network, rng, config, cfg, forkDigests, getBeaconTime,
-      genesis_validators_root, LightClientFinalizationMode.Optimistic)
+      network, rng, config, cfg, forkDigests, getBeaconTime, genesis_validators_root,
+      LightClientFinalizationMode.Optimistic,
+    )
 
   # Nim GC metrics (for the main thread) will be collected in onSecond(), but
   # we disable piggy-backing on other metrics here.
@@ -115,7 +129,8 @@ proc runLightClient*(
 
   let metricsServer = waitFor(config.initMetricsServer()).valueOr:
     quit QuitFailure
-  defer: waitFor metricsServer.stopMetricsServer()
+  defer:
+    waitFor metricsServer.stopMetricsServer()
 
   # Run `exchangeTransitionConfiguration` loop
   if elManager != nil:
@@ -123,29 +138,34 @@ proc runLightClient*(
 
   info "Listening to incoming network requests"
   network.registerProtocol(
-    PeerSync, PeerSync.NetworkState.init(
-      cfg, forkDigests, genesisBlockRoot, getBeaconTime))
+    PeerSync,
+    PeerSync.NetworkState.init(cfg, forkDigests, genesisBlockRoot, getBeaconTime),
+  )
 
   for consensusFork in ConsensusFork:
     for forkDigest in consensusFork.forkDigests(forkDigests[]):
       withConsensusFork(consensusFork):
         when consensusFork >= ConsensusFork.Electra:
           network.addValidator(
-            getBeaconBlocksTopic(forkDigest), proc (
-                signedBlock: consensusFork.SignedBeaconBlock,
-                src: PeerId
+            getBeaconBlocksTopic(forkDigest),
+            proc(
+                signedBlock: consensusFork.SignedBeaconBlock, src: PeerId
             ): ValidationResult =
               toValidationResult(
-                lightBlockProcessor.processSignedBeaconBlock(signedBlock)))
+                lightBlockProcessor.processSignedBeaconBlock(signedBlock)
+              ),
+          )
 
         when consensusFork >= ConsensusFork.Gloas:
           network.addValidator(
-            getExecutionPayloadTopic(forkDigest), proc (
-                signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
-                src: PeerId): ValidationResult =
+            getExecutionPayloadTopic(forkDigest),
+            proc(
+                signedEnvelope: gloas.SignedExecutionPayloadEnvelope, src: PeerId
+            ): ValidationResult =
               toValidationResult(
-                lightBlockProcessor.processExecutionPayloadEnvelope(
-                  signedEnvelope)))
+                lightBlockProcessor.processExecutionPayloadEnvelope(signedEnvelope)
+              ),
+          )
   lightClient.installMessageValidators()
   waitFor network.startListening()
   waitFor network.start()
@@ -156,11 +176,11 @@ proc runLightClient*(
     lightClientSlot >= max(wallSlot, maxAge.Slot) - maxAge
 
   proc onFinalizedHeader(
-      lightClient: LightClient, finalizedHeader: ForkedLightClientHeader) =
+      lightClient: LightClient, finalizedHeader: ForkedLightClientHeader
+  ) =
     withForkyHeader(finalizedHeader):
       when lcDataFork > LightClientDataFork.None:
-        info "New LC finalized header",
-          finalized_header = shortLog(forkyHeader)
+        info "New LC finalized header", finalized_header = shortLog(forkyHeader)
         updateFinalizedBlockMetrics(forkyHeader.beacon.toBlockId())
         let
           period = forkyHeader.beacon.slot.sync_committee_period
@@ -168,16 +188,18 @@ proc runLightClient*(
         db.putSyncCommittee(period, syncCommittee)
         db.putLatestFinalizedHeader(finalizedHeader)
 
-  var lightClientFcuFut: Future[(PayloadExecutionStatus, Opt[Hash32])]
-    .Raising([CancelledError])
+  var lightClientFcuFut:
+    Future[(PayloadExecutionStatus, Opt[Hash32])].Raising([CancelledError])
   proc onOptimisticHeader(
-      lightClient: LightClient, optimisticHeader: ForkedLightClientHeader) =
+      lightClient: LightClient, optimisticHeader: ForkedLightClientHeader
+  ) =
     if lightClientFcuFut != nil:
       return
     withForkyHeader(optimisticHeader):
       when lcDataFork > LightClientDataFork.None:
         updateHeadBlockMetrics(forkyHeader.beacon.toBlockId())
-        logScope: optimistic_header = shortLog(forkyHeader)
+        logScope:
+          optimistic_header = shortLog(forkyHeader)
         when lcDataFork >= LightClientDataFork.Capella:
           let
             bid = forkyHeader.beacon.toBlockId()
@@ -202,18 +224,17 @@ proc runLightClient*(
 
           withConsensusFork(consensusFork):
             when lcDataForkAtConsensusFork(consensusFork) == lcDataFork:
-              debug "Sending forkchoiceUpdated",
-                finalizedBlockHash = finalizedBlockHash
+              debug "Sending forkchoiceUpdated", finalizedBlockHash = finalizedBlockHash
 
               let state = ForkchoiceStateV1.init(
                 blockHash,
                 finalizedBlockHash, # justified not available
-                finalizedBlockHash
+                finalizedBlockHash,
               )
               lightClientFcuFut = elManager.forkchoiceUpdated(
                 state, payloadAttributes = Opt.none(consensusFork.PayloadAttributes)
               )
-              lightClientFcuFut.addCallback do (future: pointer):
+              lightClientFcuFut.addCallback do(future: pointer):
                 lightClientFcuFut = nil
         else:
           info "Ignoring new LC optimistic header until Capella"
@@ -262,9 +283,10 @@ proc runLightClient*(
   template updateNewPayloadGossipStatus(
       currentGossipState: var GossipState,
       name: static string,
-      getTopic: proc (forkDigest: ForkDigest): string {.noSideEffect.},
+      getTopic: proc(forkDigest: ForkDigest): string {.noSideEffect.},
       topicParams: TopicParams,
-      enableTopicMetrics = false): untyped =
+      enableTopicMetrics = false,
+  ): untyped =
     let
       isBehind = not shouldSyncViaLightClient(slot)
       targetGossipState = getTargetGossipState(slot.epoch, cfg, isBehind)
@@ -275,8 +297,7 @@ proc runLightClient*(
       debug "Enabling " & name & " topic subscriptions",
         wallSlot = slot, targetGossipState
     elif currentGossipState.card > 0 and targetGossipState.card == 0:
-      debug "Disabling " & name & " topic subscriptions",
-        wallSlot = slot
+      debug "Disabling " & name & " topic subscriptions", wallSlot = slot
     else:
       # Individual forks added / removed
       discard
@@ -298,13 +319,17 @@ proc runLightClient*(
   var blocksGossipState: GossipState
   proc updateBlocksGossipStatus(slot: Slot) =
     blocksGossipState.updateNewPayloadGossipStatus(
-      "blocks", getBeaconBlocksTopic,
-      getBlockTopicParams(cfg.timeParams), enableTopicMetrics = true)
+      "blocks",
+      getBeaconBlocksTopic,
+      getBlockTopicParams(cfg.timeParams),
+      enableTopicMetrics = true,
+    )
 
   var envelopeGossipState: GossipState
   proc updateEnvelopeGossipStatus(slot: Slot) =
     envelopeGossipState.updateNewPayloadGossipStatus(
-      "envelope", getExecutionPayloadTopic, basicParams())
+      "envelope", getExecutionPayloadTopic, basicParams()
+    )
 
   proc onSlot(wallTime: BeaconTime, lastSlot: Slot) =
     let
@@ -350,8 +375,7 @@ proc runLightClient*(
     var
       curSlot = beaconClock.currentSlot
       nextSlot = curSlot + 1
-      timeToNextSlot =
-        nextSlot.start_beacon_time(cfg.timeParams) - beaconClock.now()
+      timeToNextSlot = nextSlot.start_beacon_time(cfg.timeParams) - beaconClock.now()
     while true:
       await sleepAsync(timeToNextSlot)
 
@@ -363,8 +387,7 @@ proc runLightClient*(
 
       curSlot = wallSlot
       nextSlot = wallSlot + 1
-      timeToNextSlot =
-        nextSlot.start_beacon_time(cfg.timeParams) - beaconClock.now()
+      timeToNextSlot = nextSlot.start_beacon_time(cfg.timeParams) - beaconClock.now()
 
   proc onSecond(time: Moment) =
     # Nim GC metrics (for the main thread)

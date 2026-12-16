@@ -9,9 +9,7 @@
 
 {.used.}
 
-import std/[sequtils, strutils],
-       unittest2,
-       ../beacon_chain/sync/sync_range
+import std/[sequtils, strutils], unittest2, ../beacon_chain/sync/sync_range
 
 suite "SyncRange test suite":
   test "init() test":
@@ -24,7 +22,7 @@ suite "SyncRange test suite":
         (Slot(64), 64, "[64:127]", Slot(127)),
         (Slot(32000000), 64, "[32000000:32000063]", Slot(32000063)),
         (Slot(500000), 1, "[500000:500000]", Slot(500000)),
-        (Slot(500), 0, "[empty]", FAR_FUTURE_SLOT)
+        (Slot(500), 0, "[empty]", FAR_FUTURE_SLOT),
       ]
       TestVectors2 = [
         (Slot(0), Slot(31), "[0:31]", Slot(31)),
@@ -33,12 +31,12 @@ suite "SyncRange test suite":
         (Slot(0), Slot(63), "[0:63]", Slot(63)),
         (Slot(64), Slot(127), "[64:127]", Slot(127)),
         (Slot(32000000), Slot(32000063), "[32000000:32000063]", Slot(32000063)),
-        (Slot(50000), Slot(50000), "[50000:50000]", Slot(50000))
+        (Slot(50000), Slot(50000), "[50000:50000]", Slot(50000)),
       ]
     for vector in TestVectors1:
       let sr = SyncRange.init(vector[0], uint64(vector[1]))
       check $sr == vector[2]
-      if not(sr.isEmpty()):
+      if not (sr.isEmpty()):
         check:
           sr.start_slot() == vector[0]
           sr.last_slot() == vector[3]
@@ -53,17 +51,20 @@ suite "SyncRange test suite":
     check $SyncRange.init() == "[empty]"
 
   test "contains() test":
-    const
-      TestVectors = [
-        (Slot(0), Slot(31),
-          @[(0 .. 31, true), (32 .. 64, false)]),
-        (Slot(128), Slot(159),
-          @[(128 .. 159, true), (96 .. 127, false), (160 .. 191, false)]),
-        (Slot(0), Slot(127),
-          @[(0 .. 127, true), (128 .. 192, false)]),
-        (Slot(128), Slot(255),
-          @[(128 .. 255, true), (0 .. 127, false), (256 .. 512, false)])
-      ]
+    const TestVectors = [
+      (Slot(0), Slot(31), @[(0 .. 31, true), (32 .. 64, false)]),
+      (
+        Slot(128),
+        Slot(159),
+        @[(128 .. 159, true), (96 .. 127, false), (160 .. 191, false)],
+      ),
+      (Slot(0), Slot(127), @[(0 .. 127, true), (128 .. 192, false)]),
+      (
+        Slot(128),
+        Slot(255),
+        @[(128 .. 255, true), (0 .. 127, false), (256 .. 512, false)],
+      ),
+    ]
 
     for vector in TestVectors:
       let srange = SyncRange.init(vector[0], vector[1])
@@ -89,7 +90,7 @@ suite "SyncRange test suite":
       (Slot(10), Slot(13), Slot(10), "[10:10]", "[11:13]"),
       (Slot(10), Slot(13), Slot(11), "[10:11]", "[12:13]"),
       (Slot(10), Slot(13), Slot(12), "[10:12]", "[13:13]"),
-      (Slot(10), Slot(13), Slot(13), "[10:13]", "[empty]")
+      (Slot(10), Slot(13), Slot(13), "[10:13]", "[empty]"),
     ]
     for vector in TestVectors:
       let
@@ -106,8 +107,7 @@ suite "SyncRange test suite":
       (Slot(100), Slot(100), "[100]"),
     ]
     for vector in TestVectors:
-      let
-        msr = SyncRange.init(vector[0], vector[1])
+      let msr = SyncRange.init(vector[0], vector[1])
       check:
         "[" & msr.items().toSeq().mapIt($int(it)).join(",") & "]" == vector[2]
 

@@ -10,13 +10,14 @@
 
 import
   unittest2,
-  ./testutil, ./testdbutil, ./teststateutil,
+  ./testutil,
+  ./testdbutil,
+  ./teststateutil,
   ../beacon_chain/spec/forks,
   ../beacon_chain/consensus_object_pools/[blockchain_dag, block_quarantine]
 
 from std/sequtils import mapIt
-from ../beacon_chain/statediff import
-  applyDiff, diffStates, getBeaconStateDiffSummary
+from ../beacon_chain/statediff import applyDiff, diffStates, getBeaconStateDiffSummary
 
 # In live usage, it's unnecessary and excessive to keep both states in memory
 # at once, but it simplifies testing so treat this explicitly as testing-only
@@ -30,8 +31,7 @@ func diffStates(state0, state1: capella.BeaconState): BeaconStateDiff =
   doAssert state0.genesis_validators_root == state1.genesis_validators_root
   doAssert state0.fork == state1.fork
   doAssert state1.historical_roots == state0.historical_roots
-  doAssert state1.historical_summaries.len -
-    state0.historical_summaries.len in [0, 1]
+  doAssert state1.historical_summaries.len - state0.historical_summaries.len in [0, 1]
 
   diffStates(getBeaconStateDiffSummary(state0), state1)
 
@@ -50,25 +50,25 @@ suite "state diff tests" & preset():
     let testStates = getTestStates(dag.headState, ConsensusFork.Capella)
 
     for i in 0 ..< testStates.len:
-      for j in (i+1) ..< testStates.len:
-        doAssert testStates[i][].slot <
-          testStates[j][].slot
-        if  testStates[i][].slot + SLOTS_PER_EPOCH !=
-            testStates[j][].slot:
+      for j in (i + 1) ..< testStates.len:
+        doAssert testStates[i][].slot < testStates[j][].slot
+        if testStates[i][].slot + SLOTS_PER_EPOCH != testStates[j][].slot:
           continue
         let
           tmpStateApplyBase = assignClone(testStates[i].capellaData.data)
-          diff = diffStates(
-            testStates[i].capellaData.data, testStates[j].capellaData.data)
+          diff =
+            diffStates(testStates[i].capellaData.data, testStates[j].capellaData.data)
         # Immutable parts of validators stored separately, so aren't part of
         # the state diff. Synthesize required portion here for testing.
         applyDiff(
           tmpStateApplyBase[],
           mapIt(
             testStates[j][].validators[
-              testStates[i][].validators.len ..
-              testStates[j][].validators.len - 1],
-            it.getImmutableValidatorData),
-          diff)
+              testStates[i][].validators.len .. testStates[j][].validators.len - 1
+            ],
+            it.getImmutableValidatorData,
+          ),
+          diff,
+        )
         check hash_tree_root(testStates[j][].capellaData.data) ==
           hash_tree_root(tmpStateApplyBase[])

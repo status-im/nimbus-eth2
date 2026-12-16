@@ -24,11 +24,13 @@ const
   # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/phase0/p2p-interface.md#configuration
   ATTESTATION_SUBNET_COUNT*: uint64 = 64
   ATTESTATION_SUBNET_EXTRA_BITS* = 0'u64
-  ATTESTATION_SUBNET_PREFIX_BITS* = 6'u64 ## \
+  ATTESTATION_SUBNET_PREFIX_BITS* = 6'u64
+    ## \
     ## int(ceillog2(ATTESTATION_SUBNET_COUNT) + ATTESTATION_SUBNET_EXTRA_BITS)
 
-static: doAssert 1 shl (ATTESTATION_SUBNET_PREFIX_BITS - ATTESTATION_SUBNET_EXTRA_BITS) ==
-  ATTESTATION_SUBNET_COUNT
+static:
+  doAssert 1 shl (ATTESTATION_SUBNET_PREFIX_BITS - ATTESTATION_SUBNET_EXTRA_BITS) ==
+    ATTESTATION_SUBNET_COUNT
 
 const
   # 2^64 - 1 in spec

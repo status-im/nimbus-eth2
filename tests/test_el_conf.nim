@@ -9,30 +9,30 @@
 {.used.}
 
 import
-  unittest2, confutils,
+  unittest2,
+  confutils,
   stew/byteutils,
   ../beacon_chain/el/el_conf,
   ../beacon_chain/spec/engine_authentication
 
-type
-  ExampleConfigFile = object
-    dataDir* {.name: "data-dir".}: string
-    el* {.name: "el".}: seq[EngineApiUrlConfigValue]
+type ExampleConfigFile = object
+  dataDir* {.name: "data-dir".}: string
+  el* {.name: "el".}: seq[EngineApiUrlConfigValue]
 
 proc loadExampleConfig(
-    content: string,
-    cmdLine = newSeq[string]()
+    content: string, cmdLine = newSeq[string]()
 ): ExampleConfigFile {.raises: [ConfigurationError].} =
   ExampleConfigFile.load(
     cmdLine = cmdLine,
-    secondarySources = proc (
-        config: ExampleConfigFile,
-        sources: ref SecondarySources) {.raises: [ConfigurationError].} =
-      sources.addConfigFileContent(Toml, content))
+    secondarySources = proc(
+        config: ExampleConfigFile, sources: ref SecondarySources
+    ) {.raises: [ConfigurationError].} =
+      sources.addConfigFileContent(Toml, content),
+  )
 
-const
-  validJwtToken = parseJwtSharedKey(
-    "aa95565a2cc95553d4bf2185f58658939ba3074ce5695cbabfab4a1eaf7098cc").get
+const validJwtToken = parseJwtSharedKey(
+  "aa95565a2cc95553d4bf2185f58658939ba3074ce5695cbabfab4a1eaf7098cc"
+).get
 
 suite "EL Configuration":
   test "URL parsing":
@@ -56,23 +56,27 @@ suite "EL Configuration":
       url1Final2.get.jwtSecret.isNone
 
     let url2 = EngineApiUrlConfigValue.parseCmdArg(
-      "https://eth-node.io:2020#jwt-secret-file=tests/media/jwt.hex")
+      "https://eth-node.io:2020#jwt-secret-file=tests/media/jwt.hex"
+    )
     check:
       url2.url == "https://eth-node.io:2020"
       url2.jwtSecret.isNone
       url2.jwtSecretFile.get.string == "tests/media/jwt.hex"
 
     let url3 = EngineApiUrlConfigValue.parseCmdArg(
-      "http://localhost/#jwt-secret=ee95565a2cc95553d4bf2185f58658939ba3074ce5695cbabfab4a1eaf7098ba")
+      "http://localhost/#jwt-secret=ee95565a2cc95553d4bf2185f58658939ba3074ce5695cbabfab4a1eaf7098ba"
+    )
     check:
       url3.url == "http://localhost/"
-      url3.jwtSecret == some("ee95565a2cc95553d4bf2185f58658939ba3074ce5695cbabfab4a1eaf7098ba")
+      url3.jwtSecret ==
+        some("ee95565a2cc95553d4bf2185f58658939ba3074ce5695cbabfab4a1eaf7098ba")
       url3.jwtSecretFile.isNone
 
     let url3Final = url3.toFinalUrl(Opt.some validJwtToken)
     check:
       url3Final.isOk
-      url3Final.get.jwtSecret.get.toHex == "ee95565a2cc95553d4bf2185f58658939ba3074ce5695cbabfab4a1eaf7098ba"
+      url3Final.get.jwtSecret.get.toHex ==
+        "ee95565a2cc95553d4bf2185f58658939ba3074ce5695cbabfab4a1eaf7098ba"
 
   test "Old style config files":
     let cfg = loadExampleConfig """
@@ -116,7 +120,8 @@ suite "EL Configuration":
       cfg.el[1].jwtSecretFile.isNone
 
       cfg.el[2].url == "wss://eth-nodes.io/21312432"
-      cfg.el[2].jwtSecret.get == "0xee95565a2cc95553d4bf2185f58658939ba3074ce5695cbabfab4a1eaf7098ba"
+      cfg.el[2].jwtSecret.get ==
+        "0xee95565a2cc95553d4bf2185f58658939ba3074ce5695cbabfab4a1eaf7098ba"
       cfg.el[2].jwtSecretFile.isNone
 
   test "Empty config file":

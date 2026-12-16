@@ -9,7 +9,8 @@
 
 import
   std/[hashes, sequtils],
-  minilru, results,
+  minilru,
+  results,
   kzg4844/[kzg, kzg_abi],
   ssz_serialization/bitseqs,
   ../spec/[datatypes/base, digest, presets]
@@ -35,10 +36,8 @@ type
     cellsReceived*: BitSeq
       ## Per-blob cell presence tracking, indexed by blob index. A slot in
       ## `cells`/`proofs` is only meaningful once its bit here is set.
-    cells*: seq[KzgCell]
-      ## Accumulated cell data, indexed by blob index.
-    proofs*: seq[KzgProof]
-      ## Accumulated KZG proofs, indexed by blob index.
+    cells*: seq[KzgCell] ## Accumulated cell data, indexed by blob index.
+    proofs*: seq[KzgProof] ## Accumulated KZG proofs, indexed by blob index.
 
   PartialColumnEntryRef* = ref PartialColumnEntry
 
@@ -77,26 +76,28 @@ func init*(T: typedesc[PartialColumnEntryRef], numBlobs: int): T =
   PartialColumnEntryRef(
     cellsReceived: BitSeq.init(numBlobs),
     cells: newSeq[KzgCell](numBlobs),
-    proofs: newSeq[KzgProof](numBlobs))
+    proofs: newSeq[KzgProof](numBlobs),
+  )
 
 func init*(T: typedesc[PartialColumnQuarantine]): T =
   T(
     groupIds: LruCache[PartialDataColumnGroupID, PartialDataColumnGroupID].init(
-      MaxPartialGroupIds),
-    entries: LruCache[PartialColumnKey, PartialColumnEntryRef].init(
-      MaxPartialEntries),
-    noCells: BitSeq.init(0))
+      MaxPartialGroupIds
+    ),
+    entries: LruCache[PartialColumnKey, PartialColumnEntryRef].init(MaxPartialEntries),
+    noCells: BitSeq.init(0),
+  )
 
 # --- Group ID management ---
 
 func hasGroupId*(
-    quarantine: var PartialColumnQuarantine,
-    groupId: PartialDataColumnGroupID): bool =
+    quarantine: var PartialColumnQuarantine, groupId: PartialDataColumnGroupID
+): bool =
   groupId in quarantine.groupIds
 
 func putGroupId*(
-    quarantine: var PartialColumnQuarantine,
-    groupId: PartialDataColumnGroupID) =
+    quarantine: var PartialColumnQuarantine, groupId: PartialDataColumnGroupID
+) =
   ## The group ID is both the key and the stored metadata, since it carries
   ## everything needed to assemble a sidecar.
   quarantine.groupIds.put(groupId, groupId)
@@ -106,32 +107,34 @@ func putGroupId*(
 func hasEntry*(
     quarantine: var PartialColumnQuarantine,
     groupId: PartialDataColumnGroupID,
-    columnIndex: ColumnIndex): bool =
-  PartialColumnKey(groupId: groupId, columnIndex: columnIndex) in
-    quarantine.entries
+    columnIndex: ColumnIndex,
+): bool =
+  PartialColumnKey(groupId: groupId, columnIndex: columnIndex) in quarantine.entries
 
 func getEntry*(
     quarantine: var PartialColumnQuarantine,
     groupId: PartialDataColumnGroupID,
-    columnIndex: ColumnIndex): Opt[PartialColumnEntryRef] =
-  quarantine.entries.get(
-    PartialColumnKey(groupId: groupId, columnIndex: columnIndex))
+    columnIndex: ColumnIndex,
+): Opt[PartialColumnEntryRef] =
+  quarantine.entries.get(PartialColumnKey(groupId: groupId, columnIndex: columnIndex))
 
 func putEntry*(
     quarantine: var PartialColumnQuarantine,
     groupId: PartialDataColumnGroupID,
     columnIndex: ColumnIndex,
-    entry: PartialColumnEntryRef) =
-
+    entry: PartialColumnEntryRef,
+) =
   doAssert not entry.isNil, "partial column entries are never nil"
   quarantine.entries.put(
-    PartialColumnKey(groupId: groupId, columnIndex: columnIndex), entry)
+    PartialColumnKey(groupId: groupId, columnIndex: columnIndex), entry
+  )
 
 func getOrCreateEntry*(
     quarantine: var PartialColumnQuarantine,
     groupId: PartialDataColumnGroupID,
     columnIndex: ColumnIndex,
-    numBlobs: int): PartialColumnEntryRef =
+    numBlobs: int,
+): PartialColumnEntryRef =
   let key = PartialColumnKey(groupId: groupId, columnIndex: columnIndex)
   quarantine.entries.get(key).isErrOr:
     return value
@@ -144,9 +147,11 @@ func markCellReceived*(
     quarantine: var PartialColumnQuarantine,
     groupId: PartialDataColumnGroupID,
     columnIndex: ColumnIndex,
-    blobIndex: int) =
+    blobIndex: int,
+) =
   let entry = quarantine.entries.get(
-      PartialColumnKey(groupId: groupId, columnIndex: columnIndex)).valueOr:
+    PartialColumnKey(groupId: groupId, columnIndex: columnIndex)
+  ).valueOr:
     return
   if blobIndex < entry.cellsReceived.len:
     entry.cellsReceived.setBit(blobIndex)
@@ -157,10 +162,12 @@ func markCellReceived*(
     columnIndex: ColumnIndex,
     blobIndex: int,
     cell: KzgCell,
-    proof: KzgProof) =
+    proof: KzgProof,
+) =
   ## Mark a cell as received, storing the cell data and proof.
   let entry = quarantine.entries.get(
-      PartialColumnKey(groupId: groupId, columnIndex: columnIndex)).valueOr:
+    PartialColumnKey(groupId: groupId, columnIndex: columnIndex)
+  ).valueOr:
     return
   if blobIndex < entry.cellsReceived.len:
     entry.cellsReceived.setBit(blobIndex)
@@ -171,9 +178,11 @@ func hasCellReceived*(
     quarantine: var PartialColumnQuarantine,
     groupId: PartialDataColumnGroupID,
     columnIndex: ColumnIndex,
-    blobIndex: int): bool =
+    blobIndex: int,
+): bool =
   let entry = quarantine.entries.get(
-      PartialColumnKey(groupId: groupId, columnIndex: columnIndex)).valueOr:
+    PartialColumnKey(groupId: groupId, columnIndex: columnIndex)
+  ).valueOr:
     return false
   if blobIndex < entry.cellsReceived.len:
     return entry.cellsReceived[blobIndex]
@@ -184,10 +193,12 @@ func hasCellReceived*(
 func receivedCells*(
     quarantine: var PartialColumnQuarantine,
     groupId: PartialDataColumnGroupID,
-    columnIndex: ColumnIndex): lent BitSeq =
+    columnIndex: ColumnIndex,
+): lent BitSeq =
   ## Blob indices whose cells are already stored, and so already KZG-verified.
   let entry = quarantine.entries.get(
-      PartialColumnKey(groupId: groupId, columnIndex: columnIndex)).valueOr:
+    PartialColumnKey(groupId: groupId, columnIndex: columnIndex)
+  ).valueOr:
     return quarantine.noCells
   entry.cellsReceived
 
@@ -195,21 +206,23 @@ func cellsConsistent*(
     quarantine: var PartialColumnQuarantine,
     groupId: PartialDataColumnGroupID,
     columnIndex: ColumnIndex,
-    sidecar: ref PartialDataColumnSidecar): bool =
+    sidecar: ref PartialDataColumnSidecar,
+): bool =
   ## Every cell in `sidecar` that is already populated locally must match
   ## the stored copy. True when no entry exists yet or all overlaps agree.
   let entry = quarantine.entries.get(
-      PartialColumnKey(groupId: groupId, columnIndex: columnIndex)).valueOr:
+    PartialColumnKey(groupId: groupId, columnIndex: columnIndex)
+  ).valueOr:
     return true
 
-  template s: untyped = sidecar[]
+  template s(): untyped =
+    sidecar[]
+
   var cellIdx = 0
   for blobIdx in 0 ..< s.cells_present_bitmap.len:
     if s.cells_present_bitmap[Natural(blobIdx)]:
-      if cellIdx < s.partial_column.len and
-         cellIdx < s.kzg_proofs.len and
-         blobIdx < entry.cellsReceived.len and
-         entry.cellsReceived[blobIdx]:
+      if cellIdx < s.partial_column.len and cellIdx < s.kzg_proofs.len and
+          blobIdx < entry.cellsReceived.len and entry.cellsReceived[blobIdx]:
         if entry.cells[blobIdx] != s.partial_column[cellIdx]:
           return false
         if entry.proofs[blobIdx] != s.kzg_proofs[cellIdx]:
@@ -221,19 +234,22 @@ func addCells*(
     quarantine: var PartialColumnQuarantine,
     groupId: PartialDataColumnGroupID,
     columnIndex: ColumnIndex,
-    sidecar: ref PartialDataColumnSidecar) =
+    sidecar: ref PartialDataColumnSidecar,
+) =
   ## Ingest cells and proofs from a validated partial data column sidecar.
   let entry = quarantine.entries.get(
-      PartialColumnKey(groupId: groupId, columnIndex: columnIndex)).valueOr:
+    PartialColumnKey(groupId: groupId, columnIndex: columnIndex)
+  ).valueOr:
     return
 
-  template s: untyped = sidecar[]
+  template s(): untyped =
+    sidecar[]
+
   var cellIdx = 0
   for blobIdx in 0 ..< s.cells_present_bitmap.len:
     if s.cells_present_bitmap[Natural(blobIdx)]:
-      if cellIdx < s.partial_column.len and
-         cellIdx < s.kzg_proofs.len and
-         blobIdx < entry.cellsReceived.len:
+      if cellIdx < s.partial_column.len and cellIdx < s.kzg_proofs.len and
+          blobIdx < entry.cellsReceived.len:
         entry.cellsReceived.setBit(blobIdx)
         entry.cells[blobIdx] = s.partial_column[cellIdx]
         entry.proofs[blobIdx] = s.kzg_proofs[cellIdx]
@@ -242,12 +258,14 @@ func addCells*(
 func isComplete*(
     quarantine: var PartialColumnQuarantine,
     groupId: PartialDataColumnGroupID,
-    columnIndex: ColumnIndex): bool =
+    columnIndex: ColumnIndex,
+): bool =
   ## True once the group ID is validated and every cell has been received.
   if not quarantine.hasGroupId(groupId):
     return false
   let entry = quarantine.entries.get(
-      PartialColumnKey(groupId: groupId, columnIndex: columnIndex)).valueOr:
+    PartialColumnKey(groupId: groupId, columnIndex: columnIndex)
+  ).valueOr:
     return false
   entry.cellsReceived.allIt(it)
 
@@ -255,7 +273,8 @@ func isComplete*(
 func assembleDataColumnSidecar*(
     quarantine: var PartialColumnQuarantine,
     groupId: PartialDataColumnGroupID,
-    columnIndex: ColumnIndex): Opt[ref DataColumnSidecar] =
+    columnIndex: ColumnIndex,
+): Opt[ref DataColumnSidecar] =
   ## Assemble a full DataColumnSidecar from accumulated partial cells. The
   ## sidecar is returned by reference, as the rest of the column plumbing
   ## passes them around. None if the entry is incomplete or the group ID is
@@ -264,47 +283,53 @@ func assembleDataColumnSidecar*(
     return Opt.none(ref DataColumnSidecar)
 
   let entry = quarantine.entries.get(
-      PartialColumnKey(groupId: groupId, columnIndex: columnIndex)).valueOr:
+    PartialColumnKey(groupId: groupId, columnIndex: columnIndex)
+  ).valueOr:
     return Opt.none(ref DataColumnSidecar)
 
   if not entry.cellsReceived.allIt(it):
     return Opt.none(ref DataColumnSidecar)
 
   # The cells stay in quarantine until the block is pruned.
-  Opt.some((ref DataColumnSidecar)(
-    index: columnIndex,
-    column: entry.cells,
-    kzg_proofs: entry.proofs,
-    slot: groupId.slot,
-    beacon_block_root: groupId.beacon_block_root))
+  Opt.some(
+    (ref DataColumnSidecar)(
+      index: columnIndex,
+      column: entry.cells,
+      kzg_proofs: entry.proofs,
+      slot: groupId.slot,
+      beacon_block_root: groupId.beacon_block_root,
+    )
+  )
 
 # --- Cleanup ---
 
 func removeGroupId*(
-    quarantine: var PartialColumnQuarantine,
-    groupId: PartialDataColumnGroupID) =
+    quarantine: var PartialColumnQuarantine, groupId: PartialDataColumnGroupID
+) =
   quarantine.groupIds.del(groupId)
 
 func removeEntry*(
     quarantine: var PartialColumnQuarantine,
     groupId: PartialDataColumnGroupID,
-    columnIndex: ColumnIndex) =
-  quarantine.entries.del(
-    PartialColumnKey(groupId: groupId, columnIndex: columnIndex))
+    columnIndex: ColumnIndex,
+) =
+  quarantine.entries.del(PartialColumnKey(groupId: groupId, columnIndex: columnIndex))
 
 func pruneForBlock*(
-    quarantine: var PartialColumnQuarantine,
-    groupId: PartialDataColumnGroupID) =
+    quarantine: var PartialColumnQuarantine, groupId: PartialDataColumnGroupID
+) =
   ## Drop the group ID and every per-column entry for it. Called once full
   ## DataColumnSidecars for the block have been promoted into the normal
   ## column quarantine, so the accumulated cells are redundant.
   quarantine.groupIds.del(groupId)
   for columnIndex in 0'u64 ..< NUMBER_OF_COLUMNS:
     quarantine.entries.del(
-      PartialColumnKey(groupId: groupId, columnIndex: ColumnIndex(columnIndex)))
+      PartialColumnKey(groupId: groupId, columnIndex: ColumnIndex(columnIndex))
+    )
 
 func pruneAfterFinalization*(
-    quarantine: var PartialColumnQuarantine, finalizedEpoch: Epoch) =
+    quarantine: var PartialColumnQuarantine, finalizedEpoch: Epoch
+) =
   ## Drop everything from finalized slots; those columns have either been
   ## imported already or are no longer of interest.
   let cutoff = finalizedEpoch.start_slot()

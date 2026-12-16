@@ -9,7 +9,8 @@
 
 import
   std/strformat,
-  chronos, presto/client,
+  chronos,
+  presto/client,
   ../forks,
   ./[rest_common, rest_types, eth2_rest_serialization]
 
@@ -17,15 +18,17 @@ export chronos, client, rest_types, eth2_rest_serialization
 export ProgressFunc
 
 proc getDebugChainHeadsV2*(): RestResponse[GetDebugChainHeadsV2Response] {.
-     rest, endpoint: "/eth/v2/debug/beacon/heads",
-     meth: MethodGet.}
-  ## https://ethereum.github.io/beacon-APIs/#/Beacon/getDebugChainHeadsV2
+  rest, endpoint: "/eth/v2/debug/beacon/heads", meth: MethodGet
+.} ## https://ethereum.github.io/beacon-APIs/#/Beacon/getDebugChainHeadsV2
 
-proc getStateV2Plain(state_id: StateIdent): RestHttpResponseRef {.
-     rest, endpoint: "/eth/v2/debug/beacon/states/{state_id}",
-     accept: preferSSZ,
-     meth: MethodGet.}
-  ## https://ethereum.github.io/beacon-APIs/#/Debug/getStateV2
+proc getStateV2Plain(
+  state_id: StateIdent
+): RestHttpResponseRef {.
+  rest,
+  endpoint: "/eth/v2/debug/beacon/states/{state_id}",
+  accept: preferSSZ,
+  meth: MethodGet
+.} ## https://ethereum.github.io/beacon-APIs/#/Debug/getStateV2
 
 proc getStateV2*(
     client: RestClientRef,
@@ -33,9 +36,8 @@ proc getStateV2*(
     cfg: RuntimeConfig,
     timeout: Duration,
     progressCallback: ProgressFunc,
-    restAccept = ""
-): Future[ref ForkedHashedBeaconState] {.
-  async: (raises: [CancelledError, RestError]).} =
+    restAccept = "",
+): Future[ref ForkedHashedBeaconState] {.async: (raises: [CancelledError, RestError]).} =
   # nil is returned if the state is not found due to a 404 - `ref` is needed
   # to manage stack usage
   let resp =
@@ -52,9 +54,9 @@ proc getStateV2*(
 
     const maxBodyBytes = int32.high.int
     let
-      data =
-        (await resp.getBodyInChunks(chunkSize, maxBodyBytes,
-          timeout, progressCallback)).valueOr:
+      data = (
+        await resp.getBodyInChunks(chunkSize, maxBodyBytes, timeout, progressCallback)
+      ).valueOr:
         raise newException(RestError, error)
       mediaType = resp.contentType.get().mediaType
       state =
@@ -89,18 +91,17 @@ proc getStateV2*(
   of 400, 500:
     const maxBodyBytes = 128 * 1024
     let
-      data =
-        (await resp.getBodyInChunks(chunkSize, maxBodyBytes,
-          timeout, progressCallback)).valueOr:
+      data = (
+        await resp.getBodyInChunks(chunkSize, maxBodyBytes, timeout, progressCallback)
+      ).valueOr:
         let msg = &"Error response too long ({resp.status})"
         raise (ref RestResponseError)(msg: msg, status: resp.status)
       error = decodeBytes(RestErrorMessage, data, resp.contentType).valueOr:
         let msg = &"Incorrect response error format ({resp.status}) [{error}]"
         raise (ref RestResponseError)(msg: msg, status: resp.status)
     let msg = &"Error response ({resp.status}) [{error.message}]"
-    raise (ref RestResponseError)(
-      msg: msg, status: error.code, message: error.message)
+    raise (ref RestResponseError)(msg: msg, status: error.code, message: error.message)
   else:
-    raiseRestResponseError(RestPlainResponse(
-      status: resp.status,
-      contentType: resp.contentType))
+    raiseRestResponseError(
+      RestPlainResponse(status: resp.status, contentType: resp.contentType)
+    )

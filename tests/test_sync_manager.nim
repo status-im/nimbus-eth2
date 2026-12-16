@@ -9,13 +9,14 @@
 {.used.}
 
 import unittest2, std/strutils
-import chronos, stew/base10, chronos/unittest2/asynctests, libp2p/peerid,
-       libp2p/crypto/rng
+import
+  chronos, stew/base10, chronos/unittest2/asynctests, libp2p/peerid, libp2p/crypto/rng
 import kzg4844/[kzg, kzg_abi]
 import ../beacon_chain/networking/[peer_scores, eth2_agents]
-import ../beacon_chain/gossip_processing/block_processor,
-       ../beacon_chain/sync/[sync_queue, response_utils],
-       ../beacon_chain/spec/[forks, column_map]
+import
+  ../beacon_chain/gossip_processing/block_processor,
+  ../beacon_chain/sync/[sync_queue, response_utils],
+  ../beacon_chain/spec/[forks, column_map]
 
 from std/sequtils import repeat, mapIt
 
@@ -79,8 +80,7 @@ type
     block_root*: Eth2Digest
     map: ColumnMap
 
-  GloasEnvelopeChainItem* =
-    tuple[slot, root, parentRoot: int]
+  GloasEnvelopeChainItem* = tuple[slot, root, parentRoot: int]
 
 func createChain(slots: Slice[Slot]): seq[SyncResponseItem] =
   var res = newSeqOfCap[SyncResponseItem](len(slots))
@@ -96,27 +96,29 @@ func createGloasChain(slots: Slice[Slot]): seq[SyncResponseItem] =
     let blck = newClone ForkedSignedBeaconBlock(kind: ConsensusFork.Gloas)
     blck[].gloasData.message.slot = slot
     let envelope = newClone gloas.SignedExecutionPayloadEnvelope(
-      message: gloas.ExecutionPayloadEnvelope(payload: gloas.ExecutionPayload(
-        slot_number: slot)))
+      message: gloas.ExecutionPayloadEnvelope(
+        payload: gloas.ExecutionPayload(slot_number: slot)
+      )
+    )
     res.add(SyncResponseItem.init(blck, envelope))
   res
 
 func createFuluSidecarsChain(
-    slots: Slice[Slot],
-    map: ColumnMap
+    slots: Slice[Slot], map: ColumnMap
 ): seq[ref fulu.DataColumnSidecar] =
   var res = newSeqOfCap[ref fulu.DataColumnSidecar](len(slots) * len(map))
   for slot in slots:
     for index in map:
       let sidecar = newClone fulu.DataColumnSidecar(
-        index: index, signed_block_header: SignedBeaconBlockHeader(
-          message: BeaconBlockHeader(slot: slot)))
+        index: index,
+        signed_block_header:
+          SignedBeaconBlockHeader(message: BeaconBlockHeader(slot: slot)),
+      )
       res.add(sidecar)
   res
 
 func createGloasSidecarsChain(
-    slots: Slice[Slot],
-    map: ColumnMap
+    slots: Slice[Slot], map: ColumnMap
 ): seq[ref gloas.DataColumnSidecar] =
   var res = newSeqOfCap[ref gloas.DataColumnSidecar](len(slots) * len(map))
   for slot in slots:
@@ -132,8 +134,7 @@ func createDigest(data: int): Eth2Digest =
   res
 
 func createFuluChain(
-    slots: Slice[Slot],
-    map: ColumnMap
+    slots: Slice[Slot], map: ColumnMap
 ): tuple[blocks: seq[SyncResponseItem], columns: seq[FuluColumnData]] =
   var
     res1 = newSeqOfCap[SyncResponseItem](len(slots))
@@ -153,38 +154,35 @@ proc getManyPeersCount(): int =
   high(int)
 
 proc createFuluChain(
-    request: SyncRequest[SomeTPeer],
-    map: ColumnMap
-): tuple[blocks: seq[SyncResponseItem],
-         columns: seq[FuluColumnData]] =
+    request: SyncRequest[SomeTPeer], map: ColumnMap
+): tuple[blocks: seq[SyncResponseItem], columns: seq[FuluColumnData]] =
   let srange = request.data
   createFuluChain(srange.slot .. (srange.slot + srange.count - 1), map)
 
 func cmp(request: SyncRequest[SomeTPeer], srange: Slice[Slot]): bool =
-  (request.data.start_slot() == srange.a) and
-  (request.data.last_slot() == srange.b)
+  (request.data.start_slot() == srange.a) and (request.data.last_slot() == srange.b)
 
 func collector(queue: AsyncQueue[BlockEntry]): BlockVerifier =
   proc verify(
-      ritem: SyncResponseItem,
-      maybeFinalized: bool
+      ritem: SyncResponseItem, maybeFinalized: bool
   ): Future[Result[void, SyncVerifierError]] {.
-    async: (raises: [CancelledError], raw: true).} =
-    let fut =
-      Future[Result[void, SyncVerifierError]].Raising([CancelledError]).init()
+      async: (raises: [CancelledError], raw: true)
+  .} =
+    let fut = Future[Result[void, SyncVerifierError]].Raising([CancelledError]).init()
     try:
       queue.addLastNoWait(BlockEntry(ritem: ritem, resfut: fut))
     except CatchableError as exc:
       raiseAssert exc.msg
     fut
+
   verify
 
 func compareRange(a: SyncRange, b: Slice[Slot]): bool =
   (a.start_slot() == b.a) and (a.last_slot() == b.b)
 
 proc setupVerifier(
-  skind: SyncQueueKind,
-  sc: openArray[tuple[slots: Slice[Slot], code: Opt[SyncVerifierError]]]
+    skind: SyncQueueKind,
+    sc: openArray[tuple[slots: Slice[Slot], code: Opt[SyncVerifierError]]],
 ): tuple[collector: BlockVerifier, verifier: Future[void]] =
   doAssert(len(sc) > 0, "Empty scenarios are not allowed")
 
@@ -194,8 +192,10 @@ proc setupVerifier(
 
   template done(b: BlockEntry) =
     b.resfut.complete(Result[void, SyncVerifierError].ok())
+
   template fail(b: BlockEntry, e: untyped) =
     b.resfut.complete(Result[void, SyncVerifierError].err(e))
+
   template verifyBlock(i, e, s, v: untyped): untyped =
     let item = await queue.popFirst()
     if item.ritem.slot == s:
@@ -204,10 +204,8 @@ proc setupVerifier(
       else:
         item.done()
     else:
-      raiseAssert "Verifier got block from incorrect slot, " &
-                  "expected " & $s & ", got " &
-                  $item.ritem.slot & ", position [" &
-                  $i & ", " & $s & "]"
+      raiseAssert "Verifier got block from incorrect slot, " & "expected " & $s &
+        ", got " & $item.ritem.slot & ", position [" & $i & ", " & $s & "]"
     inc(v)
 
   proc verifier(queue: AsyncQueue[BlockEntry]) {.async: (raises: []).} =
@@ -222,17 +220,16 @@ proc setupVerifier(
           for slot in countdown(entry.slots.b, entry.slots.a):
             verifyBlock(index, entry, slot, slotsVerified)
     except CancelledError:
-      raiseAssert "Scenario is not completed, " &
-                  "number of slots passed " & $slotsVerified
+      raiseAssert "Scenario is not completed, " & "number of slots passed " &
+        $slotsVerified
 
   (collector(aq), verifier(aq))
 
 proc setupColumnsVerifier(
-  skind: SyncQueueKind,
-  scenarioMap: ColumnMap,
-  sc: openArray[tuple[slots: Slice[Slot], code: Opt[SyncVerifierError]]]
-): tuple[quarantine: ColQuarantine, collector: BlockVerifier,
-         verifier: Future[void]] =
+    skind: SyncQueueKind,
+    scenarioMap: ColumnMap,
+    sc: openArray[tuple[slots: Slice[Slot], code: Opt[SyncVerifierError]]],
+): tuple[quarantine: ColQuarantine, collector: BlockVerifier, verifier: Future[void]] =
   var
     quarantine = newTable[Eth2Digest, ColumnMap]()
     scenario = @sc
@@ -240,8 +237,10 @@ proc setupColumnsVerifier(
 
   template done(b: BlockEntry) =
     b.resfut.complete(Result[void, SyncVerifierError].ok())
+
   template fail(b: BlockEntry, e: untyped) =
     b.resfut.complete(Result[void, SyncVerifierError].err(e))
+
   template verifyBlock(i, e, s, v: untyped): untyped =
     let item = await queue.popFirst()
     if item.ritem.slot == s:
@@ -254,25 +253,23 @@ proc setupColumnsVerifier(
         else:
           item.fail(SyncVerifierError.MissingSidecars)
     else:
-      raiseAssert "Verifier got block from incorrect slot, " &
-                  "expected " & $s & ", got " &
-                  $item.ritem.slot & ", position [" &
-                  $i & ", " & $s & "]"
+      raiseAssert "Verifier got block from incorrect slot, " & "expected " & $s &
+        ", got " & $item.ritem.slot & ", position [" & $i & ", " & $s & "]"
     inc(v)
 
   func collector2(queue: AsyncQueue[BlockEntry]): BlockVerifier =
     proc verify(
-        ritem: SyncResponseItem,
-        maybeFinalized: bool
+        ritem: SyncResponseItem, maybeFinalized: bool
     ): Future[Result[void, SyncVerifierError]] {.
-      async: (raises: [CancelledError], raw: true).} =
-      let fut =
-        Future[Result[void, SyncVerifierError]].Raising([CancelledError]).init()
+        async: (raises: [CancelledError], raw: true)
+    .} =
+      let fut = Future[Result[void, SyncVerifierError]].Raising([CancelledError]).init()
       try:
         queue.addLastNoWait(BlockEntry(ritem: ritem, resfut: fut))
       except CatchableError as exc:
         raiseAssert exc.msg
       fut
+
     verify
 
   proc verifier2(queue: AsyncQueue[BlockEntry]) {.async: (raises: []).} =
@@ -286,10 +283,9 @@ proc setupColumnsVerifier(
         of SyncQueueKind.Backward:
           for slot in countdown(entry.slots.b, entry.slots.a):
             verifyBlock(index, entry, slot, slotsVerified)
-
     except CancelledError:
-      raiseAssert "Scenario is not completed, " &
-                  "number of slots passed " & $slotsVerified
+      raiseAssert "Scenario is not completed, " & "number of slots passed " &
+        $slotsVerified
 
   (quarantine, collector2(aq), verifier2(aq))
 
@@ -299,13 +295,19 @@ suite "SyncManager test suite":
       let
         localMap = ColumnMap.init([4])
         firstSlot =
-          if kind == SyncQueueKind.Forward: Slot(0) else: Slot(1)
+          if kind == SyncQueueKind.Forward:
+            Slot(0)
+          else:
+            Slot(1)
         nextSlot =
-          if kind == SyncQueueKind.Forward: Slot(1) else: Slot(0)
+          if kind == SyncQueueKind.Forward:
+            Slot(1)
+          else:
+            Slot(0)
         scenario = @[
           (firstSlot .. firstSlot, Opt.none(SyncVerifierError)),
           (firstSlot .. firstSlot, Opt.none(SyncVerifierError)),
-          (firstSlot .. firstSlot, Opt.none(SyncVerifierError))
+          (firstSlot .. firstSlot, Opt.none(SyncVerifierError)),
         ]
         verifier = setupColumnsVerifier(kind, localMap, scenario)
 
@@ -313,14 +315,18 @@ suite "SyncManager test suite":
         localMap
 
       func getMissingMap(bid: BlockId): ColumnMap =
-        localMap and not(localMap and verifier.quarantine.getOrDefault(bid.root))
+        localMap and not (localMap and verifier.quarantine.getOrDefault(bid.root))
 
       func getPeerMap(peer: SomeTPeer): ColumnMap =
         peer.map
 
       let
         sq = SyncQueue.init(
-          SomeTPeer, ColumnCompleteness, kind, firstSlot, nextSlot,
+          SomeTPeer,
+          ColumnCompleteness,
+          kind,
+          firstSlot,
+          nextSlot,
           1'u64, # one slot per request
           3, # requests per peer
           2, # failures allowed
@@ -331,7 +337,8 @@ suite "SyncManager test suite":
           getLocalMap,
           getPeerMap,
           getMissingMap,
-          getManyPeersCount)
+          getManyPeersCount,
+        )
         peer = SomeTPeer.init("stalled", localMap)
 
       for _ in 0 ..< 3:
@@ -355,32 +362,40 @@ suite "SyncManager test suite":
     asyncTest "[SyncQueue#" & $kind & "] Smoke [single peer] test":
       # Four ranges was distributed to single peer only.
       let
-        scenario = [
-          (Slot(0) .. Slot(127), Opt.none(SyncVerifierError))
-        ]
+        scenario = [(Slot(0) .. Slot(127), Opt.none(SyncVerifierError))]
         verifier = setupVerifier(kind, scenario)
         sq =
           case kind
           of SyncQueueKind.Forward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness,
-                           kind, Slot(0), Slot(127),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           getStaticSlotCb(Slot(0)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(0),
+              Slot(127),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(0)),
+              verifier.collector,
+              testforkAtEpoch,
+              getManyPeersCount,
+            )
           of SyncQueueKind.Backward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness,
-                           kind, Slot(127), Slot(0),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           getStaticSlotCb(Slot(127)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(127),
+              Slot(0),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(127)),
+              verifier.collector,
+              testforkAtEpoch,
+              getManyPeersCount,
+            )
         peer = SomeTPeer.init("1")
         r1 = sq.pop(Slot(127), peer)
         r2 = sq.pop(Slot(127), peer)
@@ -443,32 +458,40 @@ suite "SyncManager test suite":
       # Three ranges was distributed between 3 peers, every range is going to
       # be pushed by all peers.
       let
-        scenario = [
-          (Slot(0) .. Slot(127), Opt.none(SyncVerifierError))
-        ]
+        scenario = [(Slot(0) .. Slot(127), Opt.none(SyncVerifierError))]
         verifier = setupVerifier(kind, scenario)
         sq =
           case kind
           of SyncQueueKind.Forward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness,
-                           kind, Slot(0), Slot(127),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           getStaticSlotCb(Slot(0)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(0),
+              Slot(127),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(0)),
+              verifier.collector,
+              testforkAtEpoch,
+              getManyPeersCount,
+            )
           of SyncQueueKind.Backward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness,
-                           kind, Slot(127), Slot(0),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           getStaticSlotCb(Slot(127)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(127),
+              Slot(0),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(127)),
+              verifier.collector,
+              testforkAtEpoch,
+              getManyPeersCount,
+            )
         peer1 = SomeTPeer.init("1")
         peer2 = SomeTPeer.init("2")
         peer3 = SomeTPeer.init("3")
@@ -573,36 +596,46 @@ suite "SyncManager test suite":
           of SyncQueueKind.Forward:
             [
               (Slot(0) .. Slot(31), Opt.none(SyncVerifierError)),
-              (Slot(32) .. Slot(63), Opt.none(SyncVerifierError))
+              (Slot(32) .. Slot(63), Opt.none(SyncVerifierError)),
             ]
           of SyncQueueKind.Backward:
             [
               (Slot(32) .. Slot(63), Opt.none(SyncVerifierError)),
-              (Slot(0) .. Slot(31), Opt.none(SyncVerifierError))
+              (Slot(0) .. Slot(31), Opt.none(SyncVerifierError)),
             ]
         verifier = setupVerifier(kind, scenario)
         sq =
           case kind
           of SyncQueueKind.Forward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness,
-                           kind, Slot(0), Slot(63),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           getStaticSlotCb(Slot(0)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(0),
+              Slot(63),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(0)),
+              verifier.collector,
+              testforkAtEpoch,
+              getManyPeersCount,
+            )
           of SyncQueueKind.Backward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness,
-                           kind, Slot(63), Slot(0),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           getStaticSlotCb(Slot(63)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(63),
+              Slot(0),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(63)),
+              verifier.collector,
+              testforkAtEpoch,
+              getManyPeersCount,
+            )
         peer1 = SomeTPeer.init("1")
         peer2 = SomeTPeer.init("2")
         peer3 = SomeTPeer.init("3")
@@ -674,7 +707,7 @@ suite "SyncManager test suite":
               (Slot(0) .. Slot(31), Opt.some(SyncVerifierError.Duplicate)),
               (Slot(32) .. Slot(40), Opt.some(SyncVerifierError.Duplicate)),
               (Slot(41) .. Slot(41), Opt.none(SyncVerifierError)),
-              (Slot(42) .. Slot(63), Opt.none(SyncVerifierError))
+              (Slot(42) .. Slot(63), Opt.none(SyncVerifierError)),
             ]
           of SyncQueueKind.Backward:
             [
@@ -692,25 +725,35 @@ suite "SyncManager test suite":
         sq =
           case kind
           of SyncQueueKind.Forward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness,
-                           kind, Slot(0), Slot(63),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           getStaticSlotCb(Slot(0)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(0),
+              Slot(63),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(0)),
+              verifier.collector,
+              testforkAtEpoch,
+              getManyPeersCount,
+            )
           of SyncQueueKind.Backward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness,
-                           kind, Slot(63), Slot(0),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           getStaticSlotCb(Slot(63)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(63),
+              Slot(0),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(63)),
+              verifier.collector,
+              testforkAtEpoch,
+              getManyPeersCount,
+            )
         peer1 = SomeTPeer.init("1")
         peer2 = SomeTPeer.init("2")
         peer3 = SomeTPeer.init("3")
@@ -836,7 +879,7 @@ suite "SyncManager test suite":
               (Slot(41) .. Slot(63), Opt.some(SyncVerifierError.UnviableFork)),
               (Slot(0) .. Slot(31), Opt.some(SyncVerifierError.Duplicate)),
               (Slot(32) .. Slot(40), Opt.some(SyncVerifierError.Duplicate)),
-              (Slot(41) .. Slot(63), Opt.none(SyncVerifierError))
+              (Slot(41) .. Slot(63), Opt.none(SyncVerifierError)),
             ]
           of SyncQueueKind.Backward:
             [
@@ -847,31 +890,41 @@ suite "SyncManager test suite":
               (Slot(0) .. Slot(21), Opt.some(SyncVerifierError.UnviableFork)),
               (Slot(32) .. Slot(63), Opt.some(SyncVerifierError.Duplicate)),
               (Slot(22) .. Slot(31), Opt.some(SyncVerifierError.Duplicate)),
-              (Slot(0) .. Slot(21), Opt.none(SyncVerifierError))
+              (Slot(0) .. Slot(21), Opt.none(SyncVerifierError)),
             ]
         verifier = setupVerifier(kind, scenario)
         sq =
           case kind
           of SyncQueueKind.Forward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness,
-                           kind, Slot(0), Slot(63),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           getStaticSlotCb(Slot(0)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(0),
+              Slot(63),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(0)),
+              verifier.collector,
+              testforkAtEpoch,
+              getManyPeersCount,
+            )
           of SyncQueueKind.Backward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness,
-                           kind, Slot(63), Slot(0),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           getStaticSlotCb(Slot(63)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(63),
+              Slot(0),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(63)),
+              verifier.collector,
+              testforkAtEpoch,
+              getManyPeersCount,
+            )
         peer1 = SomeTPeer.init("1")
         peer2 = SomeTPeer.init("2")
         peer3 = SomeTPeer.init("3")
@@ -979,58 +1032,104 @@ suite "SyncManager test suite":
       await noCancel wait(verifier.verifier, 2.seconds)
 
     asyncTest "[SyncQueue#" & $kind & "] finish test":
-      const
-        TestScenarios =
-          [
-            (
-              Slot(0), Slot(127),
-              (Slot(0) .. Slot(127), Opt.none(SyncVerifierError)), 4, false, 32
-            ),
-            (
-              Slot(0), Slot(127),
-              (Slot(0) .. Slot(127), Opt.none(SyncVerifierError)), 5, true, 32
-            ),
-            (
-              Slot(0), Slot(120),
-              (Slot(0) .. Slot(120), Opt.none(SyncVerifierError)), 4, false, 25
-            ),
-            (
-              Slot(0), Slot(120),
-              (Slot(0) .. Slot(120), Opt.none(SyncVerifierError)), 5, true, 25
-            ),
-            (
-              Slot(32), Slot(159),
-              (Slot(32) .. Slot(159), Opt.none(SyncVerifierError)), 4, false, 32
-            ),
-            (
-              Slot(32), Slot(159),
-              (Slot(32) .. Slot(159), Opt.none(SyncVerifierError)), 5, true, 32
-            ),
-            (
-              Slot(32), Slot(150),
-              (Slot(32) .. Slot(150), Opt.none(SyncVerifierError)), 4, false, 23
-            ),
-            (
-              Slot(32), Slot(150),
-              (Slot(32) .. Slot(150), Opt.none(SyncVerifierError)), 5, true, 23
-            ),
-            (
-              Slot(13), Slot(120),
-              (Slot(13) .. Slot(120), Opt.none(SyncVerifierError)), 4, false, 12
-            ),
-            (
-              Slot(13), Slot(120),
-              (Slot(13) .. Slot(120), Opt.none(SyncVerifierError)), 5, true, 12
-            ),
-            (
-              Slot(43), Slot(150),
-              (Slot(43) .. Slot(150), Opt.none(SyncVerifierError)), 4, false, 12
-            ),
-            (
-              Slot(43), Slot(150),
-              (Slot(43) .. Slot(150), Opt.none(SyncVerifierError)), 5, true, 12
-            )
-          ]
+      const TestScenarios = [
+        (
+          Slot(0),
+          Slot(127),
+          (Slot(0) .. Slot(127), Opt.none(SyncVerifierError)),
+          4,
+          false,
+          32,
+        ),
+        (
+          Slot(0),
+          Slot(127),
+          (Slot(0) .. Slot(127), Opt.none(SyncVerifierError)),
+          5,
+          true,
+          32,
+        ),
+        (
+          Slot(0),
+          Slot(120),
+          (Slot(0) .. Slot(120), Opt.none(SyncVerifierError)),
+          4,
+          false,
+          25,
+        ),
+        (
+          Slot(0),
+          Slot(120),
+          (Slot(0) .. Slot(120), Opt.none(SyncVerifierError)),
+          5,
+          true,
+          25,
+        ),
+        (
+          Slot(32),
+          Slot(159),
+          (Slot(32) .. Slot(159), Opt.none(SyncVerifierError)),
+          4,
+          false,
+          32,
+        ),
+        (
+          Slot(32),
+          Slot(159),
+          (Slot(32) .. Slot(159), Opt.none(SyncVerifierError)),
+          5,
+          true,
+          32,
+        ),
+        (
+          Slot(32),
+          Slot(150),
+          (Slot(32) .. Slot(150), Opt.none(SyncVerifierError)),
+          4,
+          false,
+          23,
+        ),
+        (
+          Slot(32),
+          Slot(150),
+          (Slot(32) .. Slot(150), Opt.none(SyncVerifierError)),
+          5,
+          true,
+          23,
+        ),
+        (
+          Slot(13),
+          Slot(120),
+          (Slot(13) .. Slot(120), Opt.none(SyncVerifierError)),
+          4,
+          false,
+          12,
+        ),
+        (
+          Slot(13),
+          Slot(120),
+          (Slot(13) .. Slot(120), Opt.none(SyncVerifierError)),
+          5,
+          true,
+          12,
+        ),
+        (
+          Slot(43),
+          Slot(150),
+          (Slot(43) .. Slot(150), Opt.none(SyncVerifierError)),
+          4,
+          false,
+          12,
+        ),
+        (
+          Slot(43),
+          Slot(150),
+          (Slot(43) .. Slot(150), Opt.none(SyncVerifierError)),
+          5,
+          true,
+          12,
+        ),
+      ]
 
       for scenario in TestScenarios:
         let
@@ -1039,24 +1138,34 @@ suite "SyncManager test suite":
             case kind
             of SyncQueueKind.Forward:
               SyncQueue.init(
-                SomeTPeer, BlockCompleteness, kind, scenario[0], scenario[1],
+                SomeTPeer,
+                BlockCompleteness,
+                kind,
+                scenario[0],
+                scenario[1],
                 32'u64, # 32 slots per request
                 scenario[3], # N concurrent requests
                 2, # 2 failures allowed
                 getStaticSlotCb(scenario[0]),
                 verifier.collector,
                 testforkAtEpoch,
-                getManyPeersCount)
+                getManyPeersCount,
+              )
             of SyncQueueKind.Backward:
               SyncQueue.init(
-                SomeTPeer, BlockCompleteness, kind, scenario[1], scenario[0],
+                SomeTPeer,
+                BlockCompleteness,
+                kind,
+                scenario[1],
+                scenario[0],
                 32'u64, # 32 slots per request
                 scenario[3], # N concurrent requests
                 2, # 2 failures allowed
                 getStaticSlotCb(scenario[1]),
                 verifier.collector,
                 testforkAtEpoch,
-                getManyPeersCount)
+                getManyPeersCount,
+              )
 
           peer = SomeTPeer.init("1")
           r11 = sq.pop(Slot(1000), peer)
@@ -1068,7 +1177,7 @@ suite "SyncManager test suite":
           d13 = createChain(r13.data)
           d14 = createChain(r14.data)
 
-        if not(scenario[4]):
+        if not (scenario[4]):
           let
             f11 = await sq.push(r11, d11)
             f12 = await sq.push(r12, d12)
@@ -1106,16 +1215,14 @@ suite "SyncManager test suite":
             isEmpty(sq.pop(Slot(20000), peer)) == true
             isEmpty(sq.pop(Slot(30000), peer)) == true
 
-          let
-            f14 = await sq.push(r14, d14)
+          let f14 = await sq.push(r14, d14)
           check:
             f14.count == scenario[5]
 
         await noCancel wait(verifier.verifier, 2.seconds)
 
     asyncTest "[SyncQueue#" & $kind & "] Empty responses should not " &
-              "advance queue until other peers will not confirm [3 peers] " &
-              "test":
+      "advance queue until other peers will not confirm [3 peers] " & "test":
       var emptyResponse: seq[SyncResponseItem]
 
       let
@@ -1129,29 +1236,41 @@ suite "SyncManager test suite":
           of SyncQueueKind.Backward:
             [
               (Slot(32) .. Slot(63), Opt.none(SyncVerifierError)),
-              (Slot(0) .. Slot(31), Opt.none(SyncVerifierError))
+              (Slot(0) .. Slot(31), Opt.none(SyncVerifierError)),
             ]
         verifier = setupVerifier(kind, scenario)
         sq =
           case kind
           of SyncQueueKind.Forward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness, kind, Slot(0), Slot(95),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           getStaticSlotCb(Slot(0)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(0),
+              Slot(95),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(0)),
+              verifier.collector,
+              testforkAtEpoch,
+              getManyPeersCount,
+            )
           of SyncQueueKind.Backward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness, kind, Slot(95), Slot(0),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           getStaticSlotCb(Slot(127)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(95),
+              Slot(0),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(127)),
+              verifier.collector,
+              testforkAtEpoch,
+              getManyPeersCount,
+            )
         peer1 = SomeTPeer.init("1")
         peer2 = SomeTPeer.init("2")
         peer3 = SomeTPeer.init("3")
@@ -1184,8 +1303,7 @@ suite "SyncManager test suite":
         sq.inpSlot == startSlot
         sq.outSlot == startSlot
 
-      let
-        r11 = sq.pop(Slot(127), peer1)
+      let r11 = sq.pop(Slot(127), peer1)
       check:
         (await sq.push(r11, emptyResponse)).count == 0
       check:
@@ -1193,8 +1311,7 @@ suite "SyncManager test suite":
         sq.inpSlot == startSlot
         sq.outSlot == startSlot
 
-      let
-        r12 = sq.pop(Slot(127), peer2)
+      let r12 = sq.pop(Slot(127), peer2)
       check:
         (await sq.push(r12, emptyResponse)).count == 0
       check:
@@ -1202,8 +1319,7 @@ suite "SyncManager test suite":
         sq.inpSlot == startSlot
         sq.outSlot == startSlot
 
-      let
-        r13 = sq.pop(Slot(127), peer3)
+      let r13 = sq.pop(Slot(127), peer3)
       check:
         (await sq.push(r13, emptyResponse)).count == 32
       check:
@@ -1211,8 +1327,7 @@ suite "SyncManager test suite":
         sq.inpSlot == middleSlot1
         sq.outSlot == middleSlot1
 
-      let
-        r21 = sq.pop(Slot(127), peer1)
+      let r21 = sq.pop(Slot(127), peer1)
       check:
         (await sq.push(r21, emptyResponse)).count == 0
       check:
@@ -1220,8 +1335,7 @@ suite "SyncManager test suite":
         sq.inpSlot == middleSlot1
         sq.outSlot == middleSlot1
 
-      let
-        r22 = sq.pop(Slot(127), peer2)
+      let r22 = sq.pop(Slot(127), peer2)
       check:
         (await sq.push(r22, emptyResponse)).count == 0
       check:
@@ -1240,8 +1354,7 @@ suite "SyncManager test suite":
         sq.inpSlot == middleSlot2
         sq.outSlot == middleSlot2
 
-      let
-        r31 = sq.pop(Slot(127), peer1)
+      let r31 = sq.pop(Slot(127), peer1)
       check:
         (await sq.push(r31, emptyResponse)).count == 0
       check:
@@ -1260,7 +1373,7 @@ suite "SyncManager test suite":
         sq.outSlot == finishSlot
 
     asyncTest "[SyncQueue#" & $kind & "] Empty responses should not " &
-              "be accounted [3 peers] test":
+      "be accounted [3 peers] test":
       var emptyResponse: seq[SyncResponseItem]
       let
         scenario =
@@ -1271,7 +1384,7 @@ suite "SyncManager test suite":
               (Slot(32) .. Slot(63), Opt.none(SyncVerifierError)),
               (Slot(64) .. Slot(95), Opt.none(SyncVerifierError)),
               (Slot(96) .. Slot(127), Opt.none(SyncVerifierError)),
-              (Slot(128) .. Slot(159), Opt.none(SyncVerifierError))
+              (Slot(128) .. Slot(159), Opt.none(SyncVerifierError)),
             ]
           of SyncQueueKind.Backward:
             [
@@ -1279,31 +1392,41 @@ suite "SyncManager test suite":
               (Slot(96) .. Slot(127), Opt.none(SyncVerifierError)),
               (Slot(64) .. Slot(95), Opt.none(SyncVerifierError)),
               (Slot(32) .. Slot(63), Opt.none(SyncVerifierError)),
-              (Slot(0) .. Slot(31), Opt.none(SyncVerifierError))
+              (Slot(0) .. Slot(31), Opt.none(SyncVerifierError)),
             ]
         verifier = setupVerifier(kind, scenario)
         sq =
           case kind
           of SyncQueueKind.Forward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness,
-                           kind, Slot(0), Slot(159),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           getStaticSlotCb(Slot(0)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(0),
+              Slot(159),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(0)),
+              verifier.collector,
+              testforkAtEpoch,
+              getManyPeersCount,
+            )
           of SyncQueueKind.Backward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness,
-                           kind, Slot(159), Slot(0),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           getStaticSlotCb(Slot(159)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(159),
+              Slot(0),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(159)),
+              verifier.collector,
+              testforkAtEpoch,
+              getManyPeersCount,
+            )
         slots =
           case kind
           of SyncQueueKind.Forward:
@@ -1354,7 +1477,7 @@ suite "SyncManager test suite":
       await noCancel wait(verifier.verifier, 2.seconds)
 
     asyncTest "[SyncQueue#" & $kind & "] Combination of missing parent " &
-              "and good blocks [3 peers] test":
+      "and good blocks [3 peers] test":
       let
         scenario =
           case kind
@@ -1366,7 +1489,7 @@ suite "SyncManager test suite":
               (Slot(32) .. Slot(40), Opt.some(SyncVerifierError.Duplicate)),
               (Slot(41) .. Slot(41), Opt.some(SyncVerifierError.MissingParent)),
               (Slot(32) .. Slot(40), Opt.some(SyncVerifierError.Duplicate)),
-              (Slot(41) .. Slot(63), Opt.none(SyncVerifierError))
+              (Slot(41) .. Slot(63), Opt.none(SyncVerifierError)),
             ]
           of SyncQueueKind.Backward:
             [
@@ -1376,31 +1499,41 @@ suite "SyncManager test suite":
               (Slot(22) .. Slot(31), Opt.some(SyncVerifierError.Duplicate)),
               (Slot(21) .. Slot(21), Opt.some(SyncVerifierError.MissingParent)),
               (Slot(22) .. Slot(31), Opt.some(SyncVerifierError.Duplicate)),
-              (Slot(0) .. Slot(21), Opt.none(SyncVerifierError))
+              (Slot(0) .. Slot(21), Opt.none(SyncVerifierError)),
             ]
         verifier = setupVerifier(kind, scenario)
         sq =
           case kind
           of SyncQueueKind.Forward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness,
-                           kind, Slot(0), Slot(63),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           3, # 3 failures allowed
-                           getStaticSlotCb(Slot(0)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(0),
+              Slot(63),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              3, # 3 failures allowed
+              getStaticSlotCb(Slot(0)),
+              verifier.collector,
+              testforkAtEpoch,
+              getManyPeersCount,
+            )
           of SyncQueueKind.Backward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness,
-                           kind, Slot(63), Slot(0),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           3, # 3 failures allowed
-                           getStaticSlotCb(Slot(63)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(63),
+              Slot(0),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              3, # 3 failures allowed
+              getStaticSlotCb(Slot(63)),
+              verifier.collector,
+              testforkAtEpoch,
+              getManyPeersCount,
+            )
         peer1 = SomeTPeer.init("1")
         peer2 = SomeTPeer.init("2")
         peer3 = SomeTPeer.init("3")
@@ -1462,32 +1595,40 @@ suite "SyncManager test suite":
 
     asyncTest "[SyncQueue#" & $kind & "] block completeness test":
       let
-        scenario = [
-          (Slot(0) .. Slot(127), Opt.none(SyncVerifierError))
-        ]
+        scenario = [(Slot(0) .. Slot(127), Opt.none(SyncVerifierError))]
         verifier = setupVerifier(kind, scenario)
         sq =
           case kind
           of SyncQueueKind.Forward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness,
-                           kind, Slot(0), Slot(127),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           getStaticSlotCb(Slot(0)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(0),
+              Slot(127),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(0)),
+              verifier.collector,
+              testforkAtEpoch,
+              getManyPeersCount,
+            )
           of SyncQueueKind.Backward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness,
-                           kind, Slot(127), Slot(0),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           getStaticSlotCb(Slot(127)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(127),
+              Slot(0),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(127)),
+              verifier.collector,
+              testforkAtEpoch,
+              getManyPeersCount,
+            )
         peer1 = SomeTPeer.init("1")
         peer2 = SomeTPeer.init("2")
         peer3 = SomeTPeer.init("3")
@@ -1546,9 +1687,9 @@ suite "SyncManager test suite":
         r19.isEmpty() == true
 
       let
-        d1 = createChain(r1.data)  # peer1
-        d5 = createChain(r5.data)  # peer2
-        d9 = createChain(r9.data)  # peer3
+        d1 = createChain(r1.data) # peer1
+        d5 = createChain(r5.data) # peer2
+        d9 = createChain(r9.data) # peer3
         d13 = createChain(r13.data) # peer6
 
       discard await sq.push(r1, d1)
@@ -1593,7 +1734,7 @@ suite "SyncManager test suite":
               (Slot(32) .. Slot(63), Opt.none(SyncVerifierError)),
               (Slot(32) .. Slot(63), Opt.none(SyncVerifierError)),
               (Slot(64) .. Slot(95), Opt.none(SyncVerifierError)),
-              (Slot(96) .. Slot(127), Opt.none(SyncVerifierError))
+              (Slot(96) .. Slot(127), Opt.none(SyncVerifierError)),
             ]
           of SyncQueueKind.Backward:
             @[
@@ -1607,7 +1748,7 @@ suite "SyncManager test suite":
               (Slot(64) .. Slot(95), Opt.none(SyncVerifierError)),
               (Slot(64) .. Slot(95), Opt.none(SyncVerifierError)),
               (Slot(32) .. Slot(63), Opt.none(SyncVerifierError)),
-              (Slot(0) .. Slot(31), Opt.none(SyncVerifierError))
+              (Slot(0) .. Slot(31), Opt.none(SyncVerifierError)),
             ]
         localMap = ColumnMap.init([4, 13, 18, 23])
         verifier = setupColumnsVerifier(kind, localMap, scenario)
@@ -1619,7 +1760,7 @@ suite "SyncManager test suite":
         let
           map = verifier.quarantine.getOrDefault(bid.root)
           localMap = getLocalMap()
-        localMap and not(localMap and map)
+        localMap and not (localMap and map)
 
       func getPeerMap(peer: SomeTPeer): ColumnMap =
         peer.map
@@ -1631,15 +1772,13 @@ suite "SyncManager test suite":
           sq: SyncQueue[SomeTPeer, ColumnCompleteness],
           sr: SyncRequest[SomeTPeer],
           data: seq[SyncResponseItem],
-          columns: seq[FuluColumnData]
-      ): Future[SyncPushResponse] {.
-          async: (raises: [CancelledError], raw: true).} =
+          columns: seq[FuluColumnData],
+      ): Future[SyncPushResponse] {.async: (raises: [CancelledError], raw: true).} =
         let localMap = getLocalMap()
         # Add all columns into "quarantine".
         for item in columns:
           let map = localMap and item.map
-          verifier.quarantine.mgetOrPut(
-            item.block_root, ColumnMap()).updateMap(map)
+          verifier.quarantine.mgetOrPut(item.block_root, ColumnMap()).updateMap(map)
         # Start processing blocks.
         push(sq, sr, data)
 
@@ -1647,33 +1786,43 @@ suite "SyncManager test suite":
         sq =
           case kind
           of SyncQueueKind.Forward:
-            SyncQueue.init(SomeTPeer, ColumnCompleteness,
-                           kind, Slot(0), Slot(127),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           128, # maximum allowed distance
-                           getStaticSlotCb(Slot(0)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getLocalMap,
-                           getPeerMap,
-                           getMissingMap,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              ColumnCompleteness,
+              kind,
+              Slot(0),
+              Slot(127),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              128, # maximum allowed distance
+              getStaticSlotCb(Slot(0)),
+              verifier.collector,
+              testforkAtEpoch,
+              getLocalMap,
+              getPeerMap,
+              getMissingMap,
+              getManyPeersCount,
+            )
           of SyncQueueKind.Backward:
-            SyncQueue.init(SomeTPeer, ColumnCompleteness,
-                           kind, Slot(127), Slot(0),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           128, # maximum allowed distance
-                           getStaticSlotCb(Slot(127)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getLocalMap,
-                           getPeerMap,
-                           getMissingMap,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              ColumnCompleteness,
+              kind,
+              Slot(127),
+              Slot(0),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              128, # maximum allowed distance
+              getStaticSlotCb(Slot(127)),
+              verifier.collector,
+              testforkAtEpoch,
+              getLocalMap,
+              getPeerMap,
+              getMissingMap,
+              getManyPeersCount,
+            )
         peer1 = SomeTPeer.init("1", ColumnMap.init([0, 1, 2, 3]))
         peer2 = SomeTPeer.init("2", ColumnMap.init([4, 5, 6, 7]))
         peer3 = SomeTPeer.init("3", ColumnMap.init([8, 9, 10, 11]))
@@ -1740,8 +1889,10 @@ suite "SyncManager test suite":
 
       var columns8 =
         case kind
-        of SyncQueueKind.Forward: @(c8.toOpenArray(0, 0))
-        of SyncQueueKind.Backward: @(c8.toOpenArray(31, 31))
+        of SyncQueueKind.Forward:
+          @(c8.toOpenArray(0, 0))
+        of SyncQueueKind.Backward:
+          @(c8.toOpenArray(31, 31))
 
       # We are giving only one block of columns
       let p8 = await sq.push(r8, d8, columns8)
@@ -1753,8 +1904,10 @@ suite "SyncManager test suite":
 
       var columns9 =
         case kind
-        of SyncQueueKind.Forward: @(c9.toOpenArray(0, 30))
-        of SyncQueueKind.Backward: @(c9.toOpenArray(1, 31))
+        of SyncQueueKind.Forward:
+          @(c9.toOpenArray(0, 30))
+        of SyncQueueKind.Backward:
+          @(c9.toOpenArray(1, 31))
 
       # We are giving 31 blocks of columns
       let p9 = await sq.push(r9, d9, columns9)
@@ -1831,7 +1984,7 @@ suite "SyncManager test suite":
               (Slot(96) .. Slot(96), Opt.none(SyncVerifierError)),
               (Slot(96) .. Slot(96), Opt.none(SyncVerifierError)),
               (Slot(96) .. Slot(96), Opt.none(SyncVerifierError)),
-              (Slot(96) .. Slot(127), Opt.none(SyncVerifierError))
+              (Slot(96) .. Slot(127), Opt.none(SyncVerifierError)),
             ]
           of SyncQueueKind.Backward:
             @[
@@ -1850,7 +2003,7 @@ suite "SyncManager test suite":
               (Slot(31) .. Slot(31), Opt.none(SyncVerifierError)),
               (Slot(31) .. Slot(31), Opt.none(SyncVerifierError)),
               (Slot(31) .. Slot(31), Opt.none(SyncVerifierError)),
-              (Slot(0) .. Slot(31), Opt.none(SyncVerifierError))
+              (Slot(0) .. Slot(31), Opt.none(SyncVerifierError)),
             ]
         localMap = ColumnMap.init([4, 13, 38, 56])
         verifier = setupColumnsVerifier(kind, localMap, scenario)
@@ -1862,7 +2015,7 @@ suite "SyncManager test suite":
         let
           map = verifier.quarantine.getOrDefault(bid.root)
           localMap = getLocalMap()
-        localMap and not(localMap and map)
+        localMap and not (localMap and map)
 
       func getPeerMap(peer: SomeTPeer): ColumnMap =
         peer.map
@@ -1874,15 +2027,13 @@ suite "SyncManager test suite":
           sq: SyncQueue[SomeTPeer, ColumnCompleteness],
           sr: SyncRequest[SomeTPeer],
           data: seq[SyncResponseItem],
-          columns: seq[FuluColumnData]
-      ): Future[SyncPushResponse] {.
-          async: (raises: [CancelledError], raw: true).} =
+          columns: seq[FuluColumnData],
+      ): Future[SyncPushResponse] {.async: (raises: [CancelledError], raw: true).} =
         let localMap = getLocalMap()
         # Add all columns into "quarantine".
         for item in columns:
           let map = localMap and item.map
-          verifier.quarantine.mgetOrPut(
-            item.block_root, ColumnMap()).updateMap(map)
+          verifier.quarantine.mgetOrPut(item.block_root, ColumnMap()).updateMap(map)
         # Start processing blocks.
         push(sq, sr, data)
 
@@ -1890,33 +2041,43 @@ suite "SyncManager test suite":
         sq =
           case kind
           of SyncQueueKind.Forward:
-            SyncQueue.init(SomeTPeer, ColumnCompleteness,
-                           kind, Slot(0), Slot(127),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           5, # 2 failures allowed
-                           64, # maximum allowed distance
-                           getStaticSlotCb(Slot(0)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getLocalMap,
-                           getPeerMap,
-                           getMissingMap,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              ColumnCompleteness,
+              kind,
+              Slot(0),
+              Slot(127),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              5, # 2 failures allowed
+              64, # maximum allowed distance
+              getStaticSlotCb(Slot(0)),
+              verifier.collector,
+              testforkAtEpoch,
+              getLocalMap,
+              getPeerMap,
+              getMissingMap,
+              getManyPeersCount,
+            )
           of SyncQueueKind.Backward:
-            SyncQueue.init(SomeTPeer, ColumnCompleteness,
-                           kind, Slot(127), Slot(0),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           5, # 2 failures allowed
-                           64, # maximum allowed distance
-                           getStaticSlotCb(Slot(127)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getLocalMap,
-                           getPeerMap,
-                           getMissingMap,
-                           getManyPeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              ColumnCompleteness,
+              kind,
+              Slot(127),
+              Slot(0),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              5, # 2 failures allowed
+              64, # maximum allowed distance
+              getStaticSlotCb(Slot(127)),
+              verifier.collector,
+              testforkAtEpoch,
+              getLocalMap,
+              getPeerMap,
+              getMissingMap,
+              getManyPeersCount,
+            )
         peer1 = SomeTPeer.init("1", ColumnMap.init([0, 1, 2, 4]))
         peer2 = SomeTPeer.init("2", ColumnMap.init([13, 15, 16, 17]))
         peer3 = SomeTPeer.init("3", ColumnMap.init([38, 39, 40, 41]))
@@ -2064,83 +2225,168 @@ suite "SyncManager test suite":
           of SyncQueueKind.Forward:
             @[
               (
-                Slot(0), 128, 13,
-                @[ConsensusFork.Phase0, ConsensusFork.Altair,
-                  ConsensusFork.Bellatrix],
-                @[Slot(0)..Slot(12), Slot(13)..Slot(25), Slot(26)..Slot(31),
-                  Slot(32)..Slot(44), Slot(45)..Slot(57), Slot(58)..Slot(63),
-                  Slot(64)..Slot(76)]
+                Slot(0),
+                128,
+                13,
+                @[ConsensusFork.Phase0, ConsensusFork.Altair, ConsensusFork.Bellatrix],
+                @[
+                  Slot(0) .. Slot(12),
+                  Slot(13) .. Slot(25),
+                  Slot(26) .. Slot(31),
+                  Slot(32) .. Slot(44),
+                  Slot(45) .. Slot(57),
+                  Slot(58) .. Slot(63),
+                  Slot(64) .. Slot(76),
+                ],
               ),
               (
-                Slot(0), 128, 31,
-                @[ConsensusFork.Phase0, ConsensusFork.Altair,
-                  ConsensusFork.Bellatrix, ConsensusFork.Capella],
-                @[Slot(0)..Slot(30), Slot(31)..Slot(31), Slot(32)..Slot(62),
-                  Slot(63)..Slot(63), Slot(64)..Slot(94), Slot(95)..Slot(95),
-                  Slot(96)..Slot(126)]
+                Slot(0),
+                128,
+                31,
+                @[
+                  ConsensusFork.Phase0, ConsensusFork.Altair, ConsensusFork.Bellatrix,
+                  ConsensusFork.Capella,
+                ],
+                @[
+                  Slot(0) .. Slot(30),
+                  Slot(31) .. Slot(31),
+                  Slot(32) .. Slot(62),
+                  Slot(63) .. Slot(63),
+                  Slot(64) .. Slot(94),
+                  Slot(95) .. Slot(95),
+                  Slot(96) .. Slot(126),
+                ],
               ),
               (
-                Slot(0), 128, 32, # Size of chunk equal to SLOTS_PER_EPOCH
-                @[ConsensusFork.Phase0, ConsensusFork.Altair,
-                  ConsensusFork.Bellatrix, ConsensusFork.Capella],
-                @[Slot(0)..Slot(31), Slot(32)..Slot(63), Slot(64)..Slot(95),
-                  Slot(96)..Slot(127)]
+                Slot(0),
+                128,
+                32, # Size of chunk equal to SLOTS_PER_EPOCH
+                @[
+                  ConsensusFork.Phase0, ConsensusFork.Altair, ConsensusFork.Bellatrix,
+                  ConsensusFork.Capella,
+                ],
+                @[
+                  Slot(0) .. Slot(31),
+                  Slot(32) .. Slot(63),
+                  Slot(64) .. Slot(95),
+                  Slot(96) .. Slot(127),
+                ],
               ),
               (
-                Slot(0), 192, 33, # Size of chunk bigger than SLOTS_PER_EPOCH
-                @[ConsensusFork.Phase0, ConsensusFork.Altair,
-                  ConsensusFork.Bellatrix, ConsensusFork.Capella],
-                @[Slot(0)..Slot(31), Slot(32)..Slot(63), Slot(64)..Slot(95),
-                  Slot(96)..Slot(128), Slot(129)..Slot(161)]
+                Slot(0),
+                192,
+                33, # Size of chunk bigger than SLOTS_PER_EPOCH
+                @[
+                  ConsensusFork.Phase0, ConsensusFork.Altair, ConsensusFork.Bellatrix,
+                  ConsensusFork.Capella,
+                ],
+                @[
+                  Slot(0) .. Slot(31),
+                  Slot(32) .. Slot(63),
+                  Slot(64) .. Slot(95),
+                  Slot(96) .. Slot(128),
+                  Slot(129) .. Slot(161),
+                ],
               ),
               (
-                Slot(0), 192, 192, # Size of chunk bigger than SLOTS_PER_EPOCH
-                @[ConsensusFork.Phase0, ConsensusFork.Altair,
-                  ConsensusFork.Bellatrix, ConsensusFork.Capella,
-                  ConsensusFork.Deneb, ConsensusFork.Electra],
-                @[Slot(0)..Slot(31), Slot(32)..Slot(63), Slot(64)..Slot(95),
-                  Slot(96)..Slot(127)]
-              )
+                Slot(0),
+                192,
+                192, # Size of chunk bigger than SLOTS_PER_EPOCH
+                @[
+                  ConsensusFork.Phase0, ConsensusFork.Altair, ConsensusFork.Bellatrix,
+                  ConsensusFork.Capella, ConsensusFork.Deneb, ConsensusFork.Electra,
+                ],
+                @[
+                  Slot(0) .. Slot(31),
+                  Slot(32) .. Slot(63),
+                  Slot(64) .. Slot(95),
+                  Slot(96) .. Slot(127),
+                ],
+              ),
             ]
           of SyncQueueKind.Backward:
             @[
               (
-                Slot(95), 96, 13,
-                @[ConsensusFork.Phase0, ConsensusFork.Altair,
-                  ConsensusFork.Bellatrix],
-                @[Slot(83)..Slot(95), Slot(70)..Slot(82), Slot(64)..Slot(69),
-                  Slot(51)..Slot(63), Slot(38)..Slot(50), Slot(32)..Slot(37),
-                  Slot(19)..Slot(31), Slot(6)..Slot(18), Slot(0)..Slot(5)]
+                Slot(95),
+                96,
+                13,
+                @[ConsensusFork.Phase0, ConsensusFork.Altair, ConsensusFork.Bellatrix],
+                @[
+                  Slot(83) .. Slot(95),
+                  Slot(70) .. Slot(82),
+                  Slot(64) .. Slot(69),
+                  Slot(51) .. Slot(63),
+                  Slot(38) .. Slot(50),
+                  Slot(32) .. Slot(37),
+                  Slot(19) .. Slot(31),
+                  Slot(6) .. Slot(18),
+                  Slot(0) .. Slot(5),
+                ],
               ),
               (
-                Slot(127), 128, 31,
-                @[ConsensusFork.Phase0, ConsensusFork.Altair,
-                  ConsensusFork.Bellatrix, ConsensusFork.Capella],
-                @[Slot(97)..Slot(127), Slot(96)..Slot(96), Slot(65)..Slot(95),
-                  Slot(64)..Slot(64), Slot(33)..Slot(63), Slot(32)..Slot(32),
-                  Slot(1)..Slot(31), Slot(0)..Slot(0)]
+                Slot(127),
+                128,
+                31,
+                @[
+                  ConsensusFork.Phase0, ConsensusFork.Altair, ConsensusFork.Bellatrix,
+                  ConsensusFork.Capella,
+                ],
+                @[
+                  Slot(97) .. Slot(127),
+                  Slot(96) .. Slot(96),
+                  Slot(65) .. Slot(95),
+                  Slot(64) .. Slot(64),
+                  Slot(33) .. Slot(63),
+                  Slot(32) .. Slot(32),
+                  Slot(1) .. Slot(31),
+                  Slot(0) .. Slot(0),
+                ],
               ),
               (
-                Slot(127), 128, 32, # Size of chunk equal to SLOTS_PER_EPOCH
-                @[ConsensusFork.Phase0, ConsensusFork.Altair,
-                  ConsensusFork.Bellatrix, ConsensusFork.Capella],
-                @[Slot(96)..Slot(127), Slot(64)..Slot(95), Slot(32)..Slot(63),
-                  Slot(0)..Slot(31)]
+                Slot(127),
+                128,
+                32, # Size of chunk equal to SLOTS_PER_EPOCH
+                @[
+                  ConsensusFork.Phase0, ConsensusFork.Altair, ConsensusFork.Bellatrix,
+                  ConsensusFork.Capella,
+                ],
+                @[
+                  Slot(96) .. Slot(127),
+                  Slot(64) .. Slot(95),
+                  Slot(32) .. Slot(63),
+                  Slot(0) .. Slot(31),
+                ],
               ),
               (
-                Slot(127), 128, 33, # Size of chunk bigger than SLOTS_PER_EPOCH
-                @[ConsensusFork.Phase0, ConsensusFork.Altair,
-                  ConsensusFork.Bellatrix, ConsensusFork.Capella],
-                @[Slot(96)..Slot(127), Slot(64)..Slot(95), Slot(32)..Slot(63),
-                  Slot(0)..Slot(31)]
+                Slot(127),
+                128,
+                33, # Size of chunk bigger than SLOTS_PER_EPOCH
+                @[
+                  ConsensusFork.Phase0, ConsensusFork.Altair, ConsensusFork.Bellatrix,
+                  ConsensusFork.Capella,
+                ],
+                @[
+                  Slot(96) .. Slot(127),
+                  Slot(64) .. Slot(95),
+                  Slot(32) .. Slot(63),
+                  Slot(0) .. Slot(31),
+                ],
               ),
               (
-                Slot(127), 128, 128, # Size of chunk bigger than SLOTS_PER_EPOCH
-                @[ConsensusFork.Phase0, ConsensusFork.Altair,
-                  ConsensusFork.Bellatrix, ConsensusFork.Capella],
-                @[Slot(96)..Slot(127), Slot(64)..Slot(95), Slot(32)..Slot(63),
-                  Slot(0)..Slot(31)]
-              )
+                Slot(127),
+                128,
+                128, # Size of chunk bigger than SLOTS_PER_EPOCH
+                @[
+                  ConsensusFork.Phase0, ConsensusFork.Altair, ConsensusFork.Bellatrix,
+                  ConsensusFork.Capella,
+                ],
+                @[
+                  Slot(96) .. Slot(127),
+                  Slot(64) .. Slot(95),
+                  Slot(32) .. Slot(63),
+                  Slot(0) .. Slot(31),
+                ],
+              ),
             ]
 
       func epochManager(epochs: openArray[ConsensusFork]): ForkAtEpochCallback =
@@ -2160,16 +2406,20 @@ suite "SyncManager test suite":
         of SyncQueueKind.Forward:
           let
             maxSlot = vector[0] + uint64(vector[1]) - 1'u64
-            sq =
-              SyncQueue.init(SomeTPeer, BlockCompleteness,
-                             kind, vector[0], maxSlot,
-                             uint64(vector[2]),
-                             9, # 8 concurrent requests
-                             2, # 2 failures allowed
-                             getStaticSlotCb(Slot(0)),
-                             collector(aq),
-                             epochManager(vector[3]),
-                             getManyPeersCount)
+            sq = SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              vector[0],
+              maxSlot,
+              uint64(vector[2]),
+              9, # 8 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(0)),
+              collector(aq),
+              epochManager(vector[3]),
+              getManyPeersCount,
+            )
             peer = SomeTPeer.init("1")
           for srange in vector[4]:
             let request = sq.pop(maxSlot, peer)
@@ -2178,71 +2428,84 @@ suite "SyncManager test suite":
           let
             minSlot = vector[0] + 1'u64 - uint64(vector[1])
             maxSlot = vector[0]
-            sq =
-              SyncQueue.init(SomeTPeer, BlockCompleteness,
-                             kind, vector[0], minSlot,
-                             uint64(vector[2]),
-                             9, # 8 concurrent requests
-                             2, # 2 failures allowed
-                             getStaticSlotCb(Slot(0)),
-                             collector(aq),
-                             epochManager(vector[3]),
-                             getManyPeersCount)
+            sq = SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              vector[0],
+              minSlot,
+              uint64(vector[2]),
+              9, # 8 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(0)),
+              collector(aq),
+              epochManager(vector[3]),
+              getManyPeersCount,
+            )
             peer = SomeTPeer.init("1")
           for srange in vector[4]:
             let request = sq.pop(maxSlot, peer)
             check cmp(request, srange)
 
     asyncTest "[SyncQueue#" & $kind & "] partial ranges test":
-      let
-        TestVectors = [
-          (
-            (Slot(0), Slot(64), Slot(0)),
-            (Slot(64), Slot(0), Slot(64)),
-            [(Slot(0) .. Slot(64), Opt.none(SyncVerifierError))],
-            @[Slot(0) .. Slot(31), Slot(32) .. Slot(63), Slot(64) .. Slot(64)],
-            @[Slot(33) .. Slot(64), Slot(1) .. Slot(32), Slot(0) .. Slot(0)]
-          ),
-          (
-            (Slot(64), Slot(128), Slot(64)),
-            (Slot(128), Slot(64), Slot(128)),
-            [(Slot(64) .. Slot(128), Opt.none(SyncVerifierError))],
-            @[Slot(64) .. Slot(95), Slot(96) .. Slot(127), Slot(128) .. Slot(128)],
-            @[Slot(97) .. Slot(128), Slot(65) .. Slot(96), Slot(64) .. Slot(64)]
-          ),
-          (
-            (Slot(57), Slot(129), Slot(57)),
-            (Slot(129), Slot(61), Slot(129)),
-            [(Slot(57) .. Slot(64), Opt.none(SyncVerifierError))],
-            @[Slot(57) .. Slot(88), Slot(89) .. Slot(120), Slot(121) .. Slot(129)],
-            @[Slot(98) .. Slot(129), Slot(66) .. Slot(97), Slot(61) .. Slot(65)]
-          )
-        ]
+      let TestVectors = [
+        (
+          (Slot(0), Slot(64), Slot(0)),
+          (Slot(64), Slot(0), Slot(64)),
+          [(Slot(0) .. Slot(64), Opt.none(SyncVerifierError))],
+          @[Slot(0) .. Slot(31), Slot(32) .. Slot(63), Slot(64) .. Slot(64)],
+          @[Slot(33) .. Slot(64), Slot(1) .. Slot(32), Slot(0) .. Slot(0)],
+        ),
+        (
+          (Slot(64), Slot(128), Slot(64)),
+          (Slot(128), Slot(64), Slot(128)),
+          [(Slot(64) .. Slot(128), Opt.none(SyncVerifierError))],
+          @[Slot(64) .. Slot(95), Slot(96) .. Slot(127), Slot(128) .. Slot(128)],
+          @[Slot(97) .. Slot(128), Slot(65) .. Slot(96), Slot(64) .. Slot(64)],
+        ),
+        (
+          (Slot(57), Slot(129), Slot(57)),
+          (Slot(129), Slot(61), Slot(129)),
+          [(Slot(57) .. Slot(64), Opt.none(SyncVerifierError))],
+          @[Slot(57) .. Slot(88), Slot(89) .. Slot(120), Slot(121) .. Slot(129)],
+          @[Slot(98) .. Slot(129), Slot(66) .. Slot(97), Slot(61) .. Slot(65)],
+        ),
+      ]
       for vector in TestVectors:
         let
           verifier = setupVerifier(kind, vector[2])
           sq =
             case kind
             of SyncQueueKind.Forward:
-              SyncQueue.init(SomeTPeer, BlockCompleteness, kind,
-                             vector[0][0], vector[0][1],
-                             32'u64, # 32 slots per request
-                             4, # 4 concurrent requests
-                             2, # 2 failures allowed
-                             getStaticSlotCb(vector[0][2]),
-                             verifier.collector,
-                             testforkAtEpoch,
-                             getManyPeersCount)
+              SyncQueue.init(
+                SomeTPeer,
+                BlockCompleteness,
+                kind,
+                vector[0][0],
+                vector[0][1],
+                32'u64, # 32 slots per request
+                4, # 4 concurrent requests
+                2, # 2 failures allowed
+                getStaticSlotCb(vector[0][2]),
+                verifier.collector,
+                testforkAtEpoch,
+                getManyPeersCount,
+              )
             of SyncQueueKind.Backward:
-              SyncQueue.init(SomeTPeer, BlockCompleteness, kind,
-                             vector[1][0], vector[1][1],
-                             32'u64, # 32 slots per request
-                             4, # 4 concurrent requests
-                             2, # 2 failures allowed
-                             getStaticSlotCb(vector[1][2]),
-                             verifier.collector,
-                             testforkAtEpoch,
-                             getManyPeersCount)
+              SyncQueue.init(
+                SomeTPeer,
+                BlockCompleteness,
+                kind,
+                vector[1][0],
+                vector[1][1],
+                32'u64, # 32 slots per request
+                4, # 4 concurrent requests
+                2, # 2 failures allowed
+                getStaticSlotCb(vector[1][2]),
+                verifier.collector,
+                testforkAtEpoch,
+                getManyPeersCount,
+              )
           peer = SomeTPeer.init("1")
           r1 = sq.pop(Slot(256), peer)
           r2 = sq.pop(Slot(256), peer)
@@ -2271,32 +2534,40 @@ suite "SyncManager test suite":
         peersCount
 
       let
-        scenario = [
-          (Slot(0) .. Slot(127), Opt.none(SyncVerifierError))
-        ]
+        scenario = [(Slot(0) .. Slot(127), Opt.none(SyncVerifierError))]
         verifier = setupVerifier(kind, scenario)
         sq =
           case kind
           of SyncQueueKind.Forward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness,
-                           kind, Slot(0), Slot(127),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           getStaticSlotCb(Slot(0)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getSomePeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(0),
+              Slot(127),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(0)),
+              verifier.collector,
+              testforkAtEpoch,
+              getSomePeersCount,
+            )
           of SyncQueueKind.Backward:
-            SyncQueue.init(SomeTPeer, BlockCompleteness,
-                           kind, Slot(127), Slot(0),
-                           32'u64, # 32 slots per request
-                           3, # 3 concurrent requests
-                           2, # 2 failures allowed
-                           getStaticSlotCb(Slot(127)),
-                           verifier.collector,
-                           testforkAtEpoch,
-                           getSomePeersCount)
+            SyncQueue.init(
+              SomeTPeer,
+              BlockCompleteness,
+              kind,
+              Slot(127),
+              Slot(0),
+              32'u64, # 32 slots per request
+              3, # 3 concurrent requests
+              2, # 2 failures allowed
+              getStaticSlotCb(Slot(127)),
+              verifier.collector,
+              testforkAtEpoch,
+              getSomePeersCount,
+            )
         peer1 = SomeTPeer.init2("1")
         peer2 = SomeTPeer.init2("2")
         peer3 = SomeTPeer.init2("3")
@@ -2386,37 +2657,42 @@ suite "SyncManager test suite":
       await noCancel wait(verifier.verifier, 2.seconds)
 
   asyncTest "[SyncQueue#Forward] Missing parent and exponential rewind " &
-            "[3 peers] test":
+    "[3 peers] test":
     let
-      scenario =
-        [
-          (Slot(0) .. Slot(31), Opt.none(SyncVerifierError)),
-          # .. 3 ranges are empty
-          (Slot(128) .. Slot(128), Opt.some(SyncVerifierError.MissingParent)),
-          (Slot(128) .. Slot(128), Opt.some(SyncVerifierError.MissingParent)),
-          # 1st rewind should be to (failed_slot - 1 * epoch) = 96
-          (Slot(128) .. Slot(128), Opt.some(SyncVerifierError.MissingParent)),
-          (Slot(128) .. Slot(128), Opt.some(SyncVerifierError.MissingParent)),
-          # 2nd rewind should be to (failed_slot - 2 * epoch) = 64
-          (Slot(128) .. Slot(128), Opt.some(SyncVerifierError.MissingParent)),
-          (Slot(128) .. Slot(128), Opt.some(SyncVerifierError.MissingParent)),
-          # 3rd rewind should be to (failed_slot - 4 * epoch) = 0
-          (Slot(0) .. Slot(31), Opt.some(SyncVerifierError.Duplicate)),
-          (Slot(32) .. Slot(63), Opt.none(SyncVerifierError)),
-          (Slot(64) .. Slot(95), Opt.none(SyncVerifierError)),
-          (Slot(96) .. Slot(127), Opt.none(SyncVerifierError)),
-          (Slot(128) .. Slot(159), Opt.none(SyncVerifierError)),
-        ]
+      scenario = [
+        (Slot(0) .. Slot(31), Opt.none(SyncVerifierError)),
+        # .. 3 ranges are empty
+        (Slot(128) .. Slot(128), Opt.some(SyncVerifierError.MissingParent)),
+        (Slot(128) .. Slot(128), Opt.some(SyncVerifierError.MissingParent)),
+        # 1st rewind should be to (failed_slot - 1 * epoch) = 96
+        (Slot(128) .. Slot(128), Opt.some(SyncVerifierError.MissingParent)),
+        (Slot(128) .. Slot(128), Opt.some(SyncVerifierError.MissingParent)),
+        # 2nd rewind should be to (failed_slot - 2 * epoch) = 64
+        (Slot(128) .. Slot(128), Opt.some(SyncVerifierError.MissingParent)),
+        (Slot(128) .. Slot(128), Opt.some(SyncVerifierError.MissingParent)),
+        # 3rd rewind should be to (failed_slot - 4 * epoch) = 0
+        (Slot(0) .. Slot(31), Opt.some(SyncVerifierError.Duplicate)),
+        (Slot(32) .. Slot(63), Opt.none(SyncVerifierError)),
+        (Slot(64) .. Slot(95), Opt.none(SyncVerifierError)),
+        (Slot(96) .. Slot(127), Opt.none(SyncVerifierError)),
+        (Slot(128) .. Slot(159), Opt.none(SyncVerifierError)),
+      ]
       kind = SyncQueueKind.Forward
       verifier = setupVerifier(kind, scenario)
-      sq = SyncQueue.init(SomeTPeer, BlockCompleteness, kind, Slot(0), Slot(159),
-                          32'u64, # 32 slots per request
-                          3, # 3 concurrent requests
-                          2, # 2 failures allowed
-                          getStaticSlotCb(Slot(0)),
-                          verifier.collector,
-                          testforkAtEpoch,
-                          getManyPeersCount)
+      sq = SyncQueue.init(
+        SomeTPeer,
+        BlockCompleteness,
+        kind,
+        Slot(0),
+        Slot(159),
+        32'u64, # 32 slots per request
+        3, # 3 concurrent requests
+        2, # 2 failures allowed
+        getStaticSlotCb(Slot(0)),
+        verifier.collector,
+        testforkAtEpoch,
+        getManyPeersCount,
+      )
       peer1 = SomeTPeer.init("1")
       peer2 = SomeTPeer.init("2")
       peer3 = SomeTPeer.init("3")
@@ -2551,41 +2827,46 @@ suite "SyncManager test suite":
     await noCancel wait(verifier.verifier, 2.seconds)
 
   asyncTest "[SyncQueue#Backward] Missing parent and exponential rewind " &
-             "[3 peers] test":
+    "[3 peers] test":
     let
-      scenario =
-        [
-          (Slot(128) .. Slot(159), Opt.none(SyncVerifierError)),
-          # .. 3 ranges are empty
-          (Slot(31) .. Slot(31), Opt.some(SyncVerifierError.MissingParent)),
-          (Slot(31) .. Slot(31), Opt.some(SyncVerifierError.MissingParent)),
-          (Slot(128) .. Slot(159), Opt.some(SyncVerifierError.Duplicate)),
-          (Slot(96) .. Slot(127), Opt.none(SyncVerifierError)),
-          # .. 2 ranges are empty
-          (Slot(31) .. Slot(31), Opt.some(SyncVerifierError.MissingParent)),
-          (Slot(31) .. Slot(31), Opt.some(SyncVerifierError.MissingParent)),
-          (Slot(128) .. Slot(159), Opt.some(SyncVerifierError.Duplicate)),
-          (Slot(96) .. Slot(127), Opt.some(SyncVerifierError.Duplicate)),
-          (Slot(64) .. Slot(95), Opt.none(SyncVerifierError)),
-          # .. 1 range is empty
-          (Slot(31) .. Slot(31), Opt.some(SyncVerifierError.MissingParent)),
-          (Slot(31) .. Slot(31), Opt.some(SyncVerifierError.MissingParent)),
-          (Slot(128) .. Slot(159), Opt.some(SyncVerifierError.Duplicate)),
-          (Slot(96) .. Slot(127), Opt.some(SyncVerifierError.Duplicate)),
-          (Slot(64) .. Slot(95), Opt.some(SyncVerifierError.Duplicate)),
-          (Slot(32) .. Slot(63), Opt.none(SyncVerifierError)),
-          (Slot(0) .. Slot(31), Opt.none(SyncVerifierError))
-        ]
+      scenario = [
+        (Slot(128) .. Slot(159), Opt.none(SyncVerifierError)),
+        # .. 3 ranges are empty
+        (Slot(31) .. Slot(31), Opt.some(SyncVerifierError.MissingParent)),
+        (Slot(31) .. Slot(31), Opt.some(SyncVerifierError.MissingParent)),
+        (Slot(128) .. Slot(159), Opt.some(SyncVerifierError.Duplicate)),
+        (Slot(96) .. Slot(127), Opt.none(SyncVerifierError)),
+        # .. 2 ranges are empty
+        (Slot(31) .. Slot(31), Opt.some(SyncVerifierError.MissingParent)),
+        (Slot(31) .. Slot(31), Opt.some(SyncVerifierError.MissingParent)),
+        (Slot(128) .. Slot(159), Opt.some(SyncVerifierError.Duplicate)),
+        (Slot(96) .. Slot(127), Opt.some(SyncVerifierError.Duplicate)),
+        (Slot(64) .. Slot(95), Opt.none(SyncVerifierError)),
+        # .. 1 range is empty
+        (Slot(31) .. Slot(31), Opt.some(SyncVerifierError.MissingParent)),
+        (Slot(31) .. Slot(31), Opt.some(SyncVerifierError.MissingParent)),
+        (Slot(128) .. Slot(159), Opt.some(SyncVerifierError.Duplicate)),
+        (Slot(96) .. Slot(127), Opt.some(SyncVerifierError.Duplicate)),
+        (Slot(64) .. Slot(95), Opt.some(SyncVerifierError.Duplicate)),
+        (Slot(32) .. Slot(63), Opt.none(SyncVerifierError)),
+        (Slot(0) .. Slot(31), Opt.none(SyncVerifierError)),
+      ]
       kind = SyncQueueKind.Backward
       verifier = setupVerifier(kind, scenario)
-      sq = SyncQueue.init(SomeTPeer, BlockCompleteness, kind, Slot(159), Slot(0),
-                          32'u64, # 32 slots per request
-                          3, # 3 concurrent requests
-                          2, # 2 failures allowed
-                          getStaticSlotCb(Slot(159)),
-                          verifier.collector,
-                          testforkAtEpoch,
-                          getManyPeersCount)
+      sq = SyncQueue.init(
+        SomeTPeer,
+        BlockCompleteness,
+        kind,
+        Slot(159),
+        Slot(0),
+        32'u64, # 32 slots per request
+        3, # 3 concurrent requests
+        2, # 2 failures allowed
+        getStaticSlotCb(Slot(159)),
+        verifier.collector,
+        testforkAtEpoch,
+        getManyPeersCount,
+      )
       peer1 = SomeTPeer.init("1")
       peer2 = SomeTPeer.init("2")
       peer3 = SomeTPeer.init("3")
@@ -2755,17 +3036,22 @@ suite "SyncManager test suite":
 
   asyncTest "[SyncQueue#Backward] partial range real-case test":
     let
-      scenario = [
-        (Slot(3129344) .. Slot(3133504), Opt.none(SyncVerifierError))
-      ]
+      scenario = [(Slot(3129344) .. Slot(3133504), Opt.none(SyncVerifierError))]
       verifier = setupVerifier(SyncQueueKind.Backward, scenario)
-      queue = SyncQueue.init(SomeTPeer, BlockCompleteness,
-                             SyncQueueKind.Backward,
-                             Slot(3133504), Slot(3129344),
-                             32'u64, 5000, 3,
-                             getStaticSlotCb(Slot(3133504)),
-                             verifier.collector, testforkAtEpoch,
-                             getManyPeersCount)
+      queue = SyncQueue.init(
+        SomeTPeer,
+        BlockCompleteness,
+        SyncQueueKind.Backward,
+        Slot(3133504),
+        Slot(3129344),
+        32'u64,
+        5000,
+        3,
+        getStaticSlotCb(Slot(3133504)),
+        verifier.collector,
+        testforkAtEpoch,
+        getManyPeersCount,
+      )
       peer = SomeTPeer.init("1")
 
     var requests: seq[SyncRequest[SomeTPeer]]
@@ -2777,7 +3063,7 @@ suite "SyncManager test suite":
       discard await queue.push(request, createChain(request.data))
 
     check:
-      compareRange(requests[^1].data, Slot(3129344)..Slot(3129344)) == true
+      compareRange(requests[^1].data, Slot(3129344) .. Slot(3129344)) == true
 
     await noCancel wait(verifier.verifier, 2.seconds)
 
@@ -2785,12 +3071,20 @@ suite "SyncManager test suite":
     let aq = newAsyncQueue[BlockEntry]()
     block:
       let
-        queue = SyncQueue.init(SomeTPeer, BlockCompleteness,
-                               SyncQueueKind.Forward,
-                               Slot(0), Slot(0xFFFF_FFFF_FFFF_FFFF'u64),
-                               1'u64, 3, 2, getStaticSlotCb(Slot(0)),
-                               collector(aq), testforkAtEpoch,
-                               getManyPeersCount)
+        queue = SyncQueue.init(
+          SomeTPeer,
+          BlockCompleteness,
+          SyncQueueKind.Forward,
+          Slot(0),
+          Slot(0xFFFF_FFFF_FFFF_FFFF'u64),
+          1'u64,
+          3,
+          2,
+          getStaticSlotCb(Slot(0)),
+          collector(aq),
+          testforkAtEpoch,
+          getManyPeersCount,
+        )
         finalizedSlot = start_slot(Epoch(0'u64))
         epochStartSlot = start_slot(Epoch(0'u64)) + 1'u64
         finishSlot = start_slot(Epoch(2'u64))
@@ -2800,27 +3094,43 @@ suite "SyncManager test suite":
 
     block:
       let
-        queue = SyncQueue.init(SomeTPeer, BlockCompleteness,
-                               SyncQueueKind.Forward,
-                               Slot(0), Slot(0xFFFF_FFFF_FFFF_FFFF'u64),
-                               1'u64, 3, 2, getStaticSlotCb(Slot(0)),
-                               collector(aq), testforkAtEpoch,
-                               getManyPeersCount)
+        queue = SyncQueue.init(
+          SomeTPeer,
+          BlockCompleteness,
+          SyncQueueKind.Forward,
+          Slot(0),
+          Slot(0xFFFF_FFFF_FFFF_FFFF'u64),
+          1'u64,
+          3,
+          2,
+          getStaticSlotCb(Slot(0)),
+          collector(aq),
+          testforkAtEpoch,
+          getManyPeersCount,
+        )
         finalizedSlot = start_slot(Epoch(1'u64))
         epochStartSlot = start_slot(Epoch(1'u64)) + 1'u64
         finishSlot = start_slot(Epoch(3'u64))
 
-      for i in uint64(epochStartSlot) ..< uint64(finishSlot) :
+      for i in uint64(epochStartSlot) ..< uint64(finishSlot):
         check queue.getRewindPoint(Slot(i), finalizedSlot) == finalizedSlot
 
     block:
       let
-        queue = SyncQueue.init(SomeTPeer, BlockCompleteness,
-                               SyncQueueKind.Forward,
-                               Slot(0), Slot(0xFFFF_FFFF_FFFF_FFFF'u64),
-                               1'u64, 3, 2, getStaticSlotCb(Slot(0)),
-                               collector(aq), testforkAtEpoch,
-                               getManyPeersCount)
+        queue = SyncQueue.init(
+          SomeTPeer,
+          BlockCompleteness,
+          SyncQueueKind.Forward,
+          Slot(0),
+          Slot(0xFFFF_FFFF_FFFF_FFFF'u64),
+          1'u64,
+          3,
+          2,
+          getStaticSlotCb(Slot(0)),
+          collector(aq),
+          testforkAtEpoch,
+          getManyPeersCount,
+        )
         finalizedSlot = start_slot(Epoch(0'u64))
         failSlot = Slot(0xFFFF_FFFF_FFFF_FFFF'u64)
         failEpoch = epoch(failSlot)
@@ -2835,13 +3145,20 @@ suite "SyncManager test suite":
         counter = counter shl 1
 
     block:
-      let
-        queue = SyncQueue.init(SomeTPeer, BlockCompleteness,
-                               SyncQueueKind.Forward,
-                               Slot(0), Slot(0xFFFF_FFFF_FFFF_FFFF'u64),
-                               1'u64, 3, 2, getStaticSlotCb(Slot(0)),
-                               collector(aq), testforkAtEpoch,
-                               getManyPeersCount)
+      let queue = SyncQueue.init(
+        SomeTPeer,
+        BlockCompleteness,
+        SyncQueueKind.Forward,
+        Slot(0),
+        Slot(0xFFFF_FFFF_FFFF_FFFF'u64),
+        1'u64,
+        3,
+        2,
+        getStaticSlotCb(Slot(0)),
+        collector(aq),
+        testforkAtEpoch,
+        getManyPeersCount,
+      )
       let
         finalizedSlot = start_slot(Epoch(1'u64))
         failSlot = Slot(0xFFFF_FFFF_FFFF_FFFF'u64)
@@ -2862,11 +3179,20 @@ suite "SyncManager test suite":
     block:
       let
         getSafeSlot = getStaticSlotCb(Slot(1024))
-        queue = SyncQueue.init(SomeTPeer, BlockCompleteness,
-                               SyncQueueKind.Backward,
-                               Slot(1024), Slot(0),
-                               1'u64, 3, 2, getSafeSlot, collector(aq),
-                               testforkAtEpoch, getManyPeersCount)
+        queue = SyncQueue.init(
+          SomeTPeer,
+          BlockCompleteness,
+          SyncQueueKind.Backward,
+          Slot(1024),
+          Slot(0),
+          1'u64,
+          3,
+          2,
+          getSafeSlot,
+          collector(aq),
+          testforkAtEpoch,
+          getManyPeersCount,
+        )
         safeSlot = getSafeSlot()
 
       for i in countdown(1023, 0):
@@ -2906,10 +3232,7 @@ suite "SyncManager test suite":
         inc(counter)
       res
 
-    proc filter2(
-        src: openArray[SyncResponseItem],
-        x: int
-    ): seq[SyncResponseItem] =
+    proc filter2(src: openArray[SyncResponseItem], x: int): seq[SyncResponseItem] =
       var
         res: seq[SyncResponseItem]
         counter = 0
@@ -2925,10 +3248,8 @@ suite "SyncManager test suite":
         "................................"
       getShortMap(request, default(seq[ref gloas.SignedExecutionPayloadEnvelope])) ==
         "................................"
-      getShortMap(request, blocks) ==
-        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-      getShortMap(request, envelopes) ==
-        "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      getShortMap(request, blocks) == "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      getShortMap(request, envelopes) == "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
 
     for i in 0 ..< 32:
       check:
@@ -2942,31 +3263,21 @@ suite "SyncManager test suite":
           repeat('.', 31 - i) & repeat('e', i + 1)
 
     const TestVectors = [
-      "x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.",
-      "xx..xx..xx..xx..xx..xx..xx..xx..",
-      "xxx...xxx...xxx...xxx...xxx...xx",
-      "xxxx....xxxx....xxxx....xxxx....",
-      "xxxxx.....xxxxx.....xxxxx.....xx",
-      "xxxxxx......xxxxxx......xxxxxx..",
-      "xxxxxxx.......xxxxxxx.......xxxx",
-      "xxxxxxxx........xxxxxxxx........",
-      "xxxxxxxxx.........xxxxxxxxx.....",
-      "xxxxxxxxxx..........xxxxxxxxxx..",
-      "xxxxxxxxxxx...........xxxxxxxxxx",
-      "xxxxxxxxxxxx............xxxxxxxx",
-      "xxxxxxxxxxxxx.............xxxxxx",
-      "xxxxxxxxxxxxxx..............xxxx",
-      "xxxxxxxxxxxxxxx...............xx",
-      "xxxxxxxxxxxxxxxx................"
+      "x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.", "xx..xx..xx..xx..xx..xx..xx..xx..",
+      "xxx...xxx...xxx...xxx...xxx...xx", "xxxx....xxxx....xxxx....xxxx....",
+      "xxxxx.....xxxxx.....xxxxx.....xx", "xxxxxx......xxxxxx......xxxxxx..",
+      "xxxxxxx.......xxxxxxx.......xxxx", "xxxxxxxx........xxxxxxxx........",
+      "xxxxxxxxx.........xxxxxxxxx.....", "xxxxxxxxxx..........xxxxxxxxxx..",
+      "xxxxxxxxxxx...........xxxxxxxxxx", "xxxxxxxxxxxx............xxxxxxxx",
+      "xxxxxxxxxxxxx.............xxxxxx", "xxxxxxxxxxxxxx..............xxxx",
+      "xxxxxxxxxxxxxxx...............xx", "xxxxxxxxxxxxxxxx................",
     ]
 
     for index, vector in TestVectors.pairs():
       check:
         getShortMap(request, blocks.filter(index + 1)) == vector
-        getShortMap(request, envelopes.filter(index + 1)) ==
-          vector.replace('x', 'e')
-        getShortMap(request, chain.filter2(index + 1)) ==
-          vector.replace('.', 'X')
+        getShortMap(request, envelopes.filter(index + 1)) == vector.replace('x', 'e')
+        getShortMap(request, chain.filter2(index + 1)) == vector.replace('.', 'X')
 
     block:
       var invalidBlocks = blocks
@@ -2997,11 +3308,7 @@ suite "SyncManager test suite":
         inc(counter)
       res
 
-    proc filter2[T](
-        src: openArray[T],
-        origMap, filterMap: ColumnMap,
-        x: int
-    ): seq[T] =
+    proc filter2[T](src: openArray[T], origMap, filterMap: ColumnMap, x: int): seq[T] =
       var
         res: seq[T]
         counter = 0
@@ -3020,10 +3327,8 @@ suite "SyncManager test suite":
         "................................"
       getShortMap(request, map, default(seq[ref gloas.DataColumnSidecar])) ==
         "................................"
-      getShortMap(request, map, chain1) ==
-        "++++++++++++++++++++++++++++++++"
-      getShortMap(request, map, chain2) ==
-        "++++++++++++++++++++++++++++++++"
+      getShortMap(request, map, chain1) == "++++++++++++++++++++++++++++++++"
+      getShortMap(request, map, chain2) == "++++++++++++++++++++++++++++++++"
 
     for i in 0 ..< 32:
       let
@@ -3041,22 +3346,14 @@ suite "SyncManager test suite":
           repeat('.', 31 - i) & repeat('+', i + 1)
 
     const TestVectors = [
-      "+.+.+.+.+.+.+.+.+.+.+.+.+.+.+.+.",
-      "++..++..++..++..++..++..++..++..",
-      "+++...+++...+++...+++...+++...++",
-      "++++....++++....++++....++++....",
-      "+++++.....+++++.....+++++.....++",
-      "++++++......++++++......++++++..",
-      "+++++++.......+++++++.......++++",
-      "++++++++........++++++++........",
-      "+++++++++.........+++++++++.....",
-      "++++++++++..........++++++++++..",
-      "+++++++++++...........++++++++++",
-      "++++++++++++............++++++++",
-      "+++++++++++++.............++++++",
-      "++++++++++++++..............++++",
-      "+++++++++++++++...............++",
-      "++++++++++++++++................"
+      "+.+.+.+.+.+.+.+.+.+.+.+.+.+.+.+.", "++..++..++..++..++..++..++..++..",
+      "+++...+++...+++...+++...+++...++", "++++....++++....++++....++++....",
+      "+++++.....+++++.....+++++.....++", "++++++......++++++......++++++..",
+      "+++++++.......+++++++.......++++", "++++++++........++++++++........",
+      "+++++++++.........+++++++++.....", "++++++++++..........++++++++++..",
+      "+++++++++++...........++++++++++", "++++++++++++............++++++++",
+      "+++++++++++++.............++++++", "++++++++++++++..............++++",
+      "+++++++++++++++...............++", "++++++++++++++++................",
     ]
 
     for index, vector in TestVectors.pairs():

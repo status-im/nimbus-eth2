@@ -28,9 +28,8 @@ func mockPubkey(index: uint64): ValidatorPubKey =
 
 func builder(index: uint64, withdrawable_epoch: Epoch, balance: Gwei): Builder =
   Builder(
-    pubkey: mockPubkey(index),
-    balance: balance,
-    withdrawable_epoch: withdrawable_epoch)
+    pubkey: mockPubkey(index), balance: balance, withdrawable_epoch: withdrawable_epoch
+  )
 
 func depositRequest(index: uint64): BuilderDepositRequest =
   let
@@ -39,27 +38,30 @@ func depositRequest(index: uint64): BuilderDepositRequest =
       DepositMessage(
         pubkey: pubkey,
         withdrawal_credentials: builderCredentials,
-        amount: depositAmount),
-      compute_domain(
-        DOMAIN_BUILDER_DEPOSIT, defaultRuntimeConfig.GENESIS_FORK_VERSION))
+        amount: depositAmount,
+      ),
+      compute_domain(DOMAIN_BUILDER_DEPOSIT, defaultRuntimeConfig.GENESIS_FORK_VERSION),
+    )
   BuilderDepositRequest(
     pubkey: pubkey,
     withdrawal_credentials: builderCredentials,
     amount: depositAmount,
-    signature: blsSign(MockPrivKeys[index], signing_root.data).toValidatorSig())
+    signature: blsSign(MockPrivKeys[index], signing_root.data).toValidatorSig(),
+  )
 
 proc applyRequests(
-    builders: seq[Builder],
-    requests: seq[BuilderDepositRequest]): ref gloas.BeaconState =
+    builders: seq[Builder], requests: seq[BuilderDepositRequest]
+): ref gloas.BeaconState =
   let
     state = (ref gloas.BeaconState)(
-      slot: currentEpoch.start_slot,
-      builders: HashSeq[Builder].init(builders))
+      slot: currentEpoch.start_slot, builders: HashSeq[Builder].init(builders)
+    )
     bsb = sortValidatorBuckets(state[].builders.asSeq)
   var next_index: BuilderIndex
   for request in requests:
     process_builder_deposit_request(
-      defaultRuntimeConfig, state[], bsb[], request, next_index)
+      defaultRuntimeConfig, state[], bsb[], request, next_index
+    )
   state
 
 suite "Gloas builder deposit requests within a block":
@@ -71,13 +73,16 @@ suite "Gloas builder deposit requests within a block":
         builder(2, currentEpoch + 1, 0.Gwei),
         builder(3, currentEpoch, 0.Gwei),
         builder(4, currentEpoch - 1, depositAmount),
-        builder(5, currentEpoch - 1, 0.Gwei)],
+        builder(5, currentEpoch - 1, 0.Gwei),
+      ],
       @[
         depositRequest(10),
         depositRequest(3),
         depositRequest(11),
         depositRequest(12),
-        depositRequest(13)])
+        depositRequest(13),
+      ],
+    )
     check:
       state[].builders.len == 8
       state[].builders.item(0).pubkey == mockPubkey(0)

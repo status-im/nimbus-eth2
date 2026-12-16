@@ -11,12 +11,15 @@ import
   # Standard library
   std/[tables, hashes],
   # Status libraries
-  chronicles, libp2p/peerid, results,
+  chronicles,
+  libp2p/peerid,
+  results,
   # Internals
   ../spec/[signatures_batch, forks, helpers],
   ../[beacon_chain_db, era_db],
   ../validators/validator_monitor,
-  ./block_dag, block_pools_types_light_client
+  ./block_dag,
+  block_pools_types_light_client
 
 from ./vanity_logs/vanity_logs import LogProc, VanityLogs
 
@@ -32,50 +35,36 @@ type
     Invalid
       ## Value is broken / doesn't apply cleanly - whoever sent it is fishy (or
       ## we're buggy)
-
     MissingParent
       ## We don't know the parent of this value so we can't tell if it's valid
       ## or not - it'll go into the quarantine and be reexamined when the parent
       ## appears or be discarded if finality obsoletes it
-
     UnviableFork
       ## Value is from a history / fork that does not include our most current
       ## finalized checkpoint
-
-    Duplicate
-      ## We've seen this value already, can't add again
+    Duplicate ## We've seen this value already, can't add again
 
   PayloadVerifierError* {.pure.} = enum
     Invalid
       ## Some value in the payload is broken or it doesn't match with the block
       ## provided.
-
     MissingParent
       ## We know the parent block of the block as it is a valid block, but we
       ## don't know the parent payload/envelope yet.
-
     UnviableFork
       ## Value is from a history / fork that does not include our most current
       ## finalized checkpoint
-
-    Duplicate
-      ## We've seen this value already, can't add again
-
+    Duplicate ## We've seen this value already, can't add again
     InvalidSidecars
       ## Payload is verified along with sidecars. It is one of the Invalid
       ## status from payload processing but helps syncer to distinguish which
       ## should be discarded.
 
-  OnBlockCallback* =
-    proc(data: ForkedTrustedSignedBeaconBlock) {.gcsafe, raises: [].}
-  OnBlockGossipCallback* =
-    proc(data: ForkedSignedBeaconBlock) {.gcsafe, raises: [].}
-  OnHeadCallback* =
-    proc(data: HeadChangeInfoObject) {.gcsafe, raises: [].}
-  OnHeadV2Callback* =
-    proc(data: HeadV2ChangeInfoObject) {.gcsafe, raises: [].}
-  OnReorgCallback* =
-    proc(data: ReorgInfoObject) {.gcsafe, raises: [].}
+  OnBlockCallback* = proc(data: ForkedTrustedSignedBeaconBlock) {.gcsafe, raises: [].}
+  OnBlockGossipCallback* = proc(data: ForkedSignedBeaconBlock) {.gcsafe, raises: [].}
+  OnHeadCallback* = proc(data: HeadChangeInfoObject) {.gcsafe, raises: [].}
+  OnHeadV2Callback* = proc(data: HeadV2ChangeInfoObject) {.gcsafe, raises: [].}
+  OnReorgCallback* = proc(data: ReorgInfoObject) {.gcsafe, raises: [].}
   OnFastConfirmationCallback* =
     proc(data: FastConfirmationInfoObject) {.gcsafe, raises: [].}
   OnPayloadAttributesCallback* =
@@ -158,7 +147,6 @@ type
     ## from `backfill` to `finalizedHead`. Finalized blocks are generally not
     ## needed for day-to-day validation work - rather, they're used for
     ## auxiliary functionality such as historical state access and replays.
-
     db*: BeaconChainDB
       ## Database of recent chain history as well as the state and metadata
       ## needed to pick up where we left off after a restart - in particular,
@@ -213,8 +201,7 @@ type
       ## A temporary cache of blocks that we could load from era files, once
       ## backfilling reaches this point - empty when not backfilling.
 
-    heads*: seq[BlockRef]
-      ## Candidate heads of candidate chains
+    heads*: seq[BlockRef] ## Candidate heads of candidate chains
 
     finalizedHead*: BlockSlot
       ## The latest block that was finalized according to the block in head
@@ -222,7 +209,6 @@ type
 
     # -----------------------------------
     # Pruning metadata
-
     lastPrunePoint*: BlockSlotId
       ## The last prune point
       ## We can prune up to finalizedHead
@@ -230,12 +216,10 @@ type
     lastHistoryPruneHorizon*: Slot
       ## The horizon when we last pruned, for horizon diff computation
 
-    lastHistoryPruneBlockHorizon*: Slot
-      ## Block pruning progress at the last call
+    lastHistoryPruneBlockHorizon*: Slot ## Block pruning progress at the last call
 
     # -----------------------------------
     # Rewinder - Mutable state processing
-
     headState*: ForkedHashedBeaconState
       ## State given by the head block - must only be updated in `updateHead` -
       ## always matches dag.head
@@ -267,40 +251,28 @@ type
       ## value with other components which don't have access to the
       ## full ChainDAG.
 
-    vanityLogs*: VanityLogs
-      ## Logs for celebratory events, typically featuring ANSI art.
+    vanityLogs*: VanityLogs ## Logs for celebratory events, typically featuring ANSI art.
 
     # -----------------------------------
     # Light client data
-
     lcDataStore*: LightClientDataStore
       # Data store to enable light clients to sync with the network
 
     # -----------------------------------
     # Callbacks
-
-    onBlockAdded*: OnBlockCallback
-      ## On block added callback
-    onBlockGossipAdded*: OnBlockGossipCallback
-      ## On block gossip added callback
-    onHeadChanged*: OnHeadCallback
-      ## On head changed callback
-    onHeadV2Changed*: OnHeadV2Callback
-      ## On head_v2 changed callback
-    onReorgHappened*: OnReorgCallback
-      ## On beacon chain reorganization
-    onFastConfirmation*: OnFastConfirmationCallback
-      ## On fast confirmation callback
+    onBlockAdded*: OnBlockCallback ## On block added callback
+    onBlockGossipAdded*: OnBlockGossipCallback ## On block gossip added callback
+    onHeadChanged*: OnHeadCallback ## On head changed callback
+    onHeadV2Changed*: OnHeadV2Callback ## On head_v2 changed callback
+    onReorgHappened*: OnReorgCallback ## On beacon chain reorganization
+    onFastConfirmation*: OnFastConfirmationCallback ## On fast confirmation callback
     onPayloadAttributes*: OnPayloadAttributesCallback
       ## On proposal payload attributes callback
-    onFinHappened*: OnFinalizedCallback
-      ## On finalization callback
-    onEnvelopeAdded*: OnExecutionPayloadCallback
-      ## On envelope added callback
+    onFinHappened*: OnFinalizedCallback ## On finalization callback
+    onEnvelopeAdded*: OnExecutionPayloadCallback ## On envelope added callback
     onEnvelopeGossipAdded*: OnExecutionPayloadCallback
       ## On envelope gossip added callback
-    onEnvelopeAvailable*: OnExecutionPayloadCallback
-      ## On envelope available callback
+    onEnvelopeAvailable*: OnExecutionPayloadCallback ## On envelope available callback
     onExecutionPayloadBidAdded*: OnExecutionPayloadBidCallback
       ## On execution payload bid gossip added callback
     onPayloadAttestationMessageAdded*: OnPayloadAttestationMessageCallback
@@ -355,12 +327,14 @@ type
     blck*: ForkedSignedBeaconBlock
 
   OnBlockAdded*[consensusFork: static ConsensusFork] = proc(
-    blckRef: BlockRef, blck: consensusFork.TrustedSignedBeaconBlock,
-    state: consensusFork.BeaconState, epochRef: EpochRef,
-    unrealized: FinalityCheckpoints) {.gcsafe, raises: [].}
+    blckRef: BlockRef,
+    blck: consensusFork.TrustedSignedBeaconBlock,
+    state: consensusFork.BeaconState,
+    epochRef: EpochRef,
+    unrealized: FinalityCheckpoints,
+  ) {.gcsafe, raises: [].}
 
-  OnStateUpdated* = proc(
-    slot: Slot): Result[void, VerifierError] {.gcsafe, raises: [].}
+  OnStateUpdated* = proc(slot: Slot): Result[void, VerifierError] {.gcsafe, raises: [].}
 
   HeadChangeInfoObject* = object
     slot*: Slot
@@ -474,7 +448,8 @@ template frontfill*(dagParam: ChainDAGRef): Opt[BlockId] =
   let dag = dagParam
   if dag.frontfillBlocks.lenu64 > 0:
     Opt.some BlockId(
-      slot: Slot(dag.frontfillBlocks.lenu64 - 1), root: dag.frontfillBlocks[^1])
+      slot: Slot(dag.frontfillBlocks.lenu64 - 1), root: dag.frontfillBlocks[^1]
+    )
   else:
     dag.genesis
 
@@ -491,7 +466,8 @@ func horizon*(dag: ChainDAGRef): Slot =
 func earliestAvailableSlot*(dag: ChainDAGRef): Slot =
   dag.eaSlot
 
-template epoch*(e: EpochRef): Epoch = e.key.epoch
+template epoch*(e: EpochRef): Epoch =
+  e.key.epoch
 
 func shortLog*(v: EpochKey): string =
   # epoch:root when logging epoch, root:slot when logging slot!
@@ -515,12 +491,10 @@ template setHeadV2Cb*(dag: ChainDAGRef, cb: OnHeadV2Callback) =
 template setReorgCb*(dag: ChainDAGRef, cb: OnReorgCallback) =
   dag.onReorgHappened = cb
 
-template setFastConfirmationCb*(
-    dag: ChainDAGRef, cb: OnFastConfirmationCallback) =
+template setFastConfirmationCb*(dag: ChainDAGRef, cb: OnFastConfirmationCallback) =
   dag.onFastConfirmation = cb
 
-template setPayloadAttributesCb*(
-    dag: ChainDAGRef, cb: OnPayloadAttributesCallback) =
+template setPayloadAttributesCb*(dag: ChainDAGRef, cb: OnPayloadAttributesCallback) =
   dag.onPayloadAttributes = cb
 
 template setEnvelopeCb*(dag: ChainDAGRef, cb: OnExecutionPayloadCallback) =
@@ -533,15 +507,18 @@ template setEnvelopeAvailableCb*(dag: ChainDAGRef, cb: OnExecutionPayloadCallbac
   dag.onEnvelopeAvailable = cb
 
 template setExecutionPayloadBidCb*(
-    dag: ChainDAGRef, cb: OnExecutionPayloadBidCallback) =
+    dag: ChainDAGRef, cb: OnExecutionPayloadBidCallback
+) =
   dag.onExecutionPayloadBidAdded = cb
 
 template setPayloadAttestationMessageCb*(
-    dag: ChainDAGRef, cb: OnPayloadAttestationMessageCallback) =
+    dag: ChainDAGRef, cb: OnPayloadAttestationMessageCallback
+) =
   dag.onPayloadAttestationMessageAdded = cb
 
 template setProposerPreferencesCb*(
-    dag: ChainDAGRef, cb: OnProposerPreferencesCallback) =
+    dag: ChainDAGRef, cb: OnProposerPreferencesCallback
+) =
   dag.onProposerPreferencesAdded = cb
 
 func shortLog*(v: EpochRef): string =
@@ -551,8 +528,10 @@ func shortLog*(v: EpochRef): string =
   else:
     shortLog(v.key)
 
-chronicles.formatIt EpochKey: shortLog(it)
-chronicles.formatIt EpochRef: shortLog(it)
+chronicles.formatIt EpochKey:
+  shortLog(it)
+chronicles.formatIt EpochRef:
+  shortLog(it)
 
 func hash*(key: KeyedBlockRef): Hash =
   hash(key.data.root)
@@ -570,17 +549,22 @@ func init*(T: type KeyedBlockRef, blck: BlockRef): KeyedBlockRef =
 func blockRef*(key: KeyedBlockRef): BlockRef =
   key.data
 
-func init*(t: typedesc[HeadChangeInfoObject], slot: Slot, blockRoot: Eth2Digest,
-           stateRoot: Eth2Digest, epochTransition: bool,
-           previousDutyDepRoot: Eth2Digest,
-           currentDutyDepRoot: Eth2Digest): HeadChangeInfoObject =
+func init*(
+    t: typedesc[HeadChangeInfoObject],
+    slot: Slot,
+    blockRoot: Eth2Digest,
+    stateRoot: Eth2Digest,
+    epochTransition: bool,
+    previousDutyDepRoot: Eth2Digest,
+    currentDutyDepRoot: Eth2Digest,
+): HeadChangeInfoObject =
   HeadChangeInfoObject(
     slot: slot,
     block_root: blockRoot,
     state_root: stateRoot,
     epoch_transition: epochTransition,
     previous_duty_dependent_root: previousDutyDepRoot,
-    current_duty_dependent_root: currentDutyDepRoot
+    current_duty_dependent_root: currentDutyDepRoot,
   )
 
 func init*(
@@ -592,7 +576,7 @@ func init*(
     payloadFull: bool,
     epochTransition: bool,
     currentEpochDepRoot: Eth2Digest,
-    nextEpochDepRoot: Eth2Digest
+    nextEpochDepRoot: Eth2Digest,
 ): HeadV2ChangeInfoObject =
   HeadV2ChangeInfoObject(
     version: $version,
@@ -603,65 +587,65 @@ func init*(
       payload_status: if payloadFull: "full" else: "empty",
       epoch_transition: epochTransition,
       current_epoch_dependent_root: currentEpochDepRoot,
-      next_epoch_dependent_root: nextEpochDepRoot
-    )
+      next_epoch_dependent_root: nextEpochDepRoot,
+    ),
   )
 
-func init*(t: typedesc[ReorgInfoObject], slot: Slot, depth: uint64,
-           oldHeadBlockRoot: Eth2Digest, newHeadBlockRoot: Eth2Digest,
-           oldHeadStateRoot: Eth2Digest,
-           newHeadStateRoot: Eth2Digest): ReorgInfoObject =
+func init*(
+    t: typedesc[ReorgInfoObject],
+    slot: Slot,
+    depth: uint64,
+    oldHeadBlockRoot: Eth2Digest,
+    newHeadBlockRoot: Eth2Digest,
+    oldHeadStateRoot: Eth2Digest,
+    newHeadStateRoot: Eth2Digest,
+): ReorgInfoObject =
   ReorgInfoObject(
     slot: slot,
     depth: depth,
     old_head_block: oldHeadBlockRoot,
     new_head_block: newHeadBlockRoot,
     old_head_state: oldHeadStateRoot,
-    new_head_state: newHeadStateRoot
-  )
-
-func init*(t: typedesc[FinalizationInfoObject], blockRoot: Eth2Digest,
-           stateRoot: Eth2Digest, epoch: Epoch): FinalizationInfoObject =
-  FinalizationInfoObject(
-    block_root: blockRoot,
-    state_root: stateRoot,
-    epoch: epoch
+    new_head_state: newHeadStateRoot,
   )
 
 func init*(
-    t: typedesc[FastConfirmationInfoObject],
-    bid: BlockId, current_slot: Slot): FastConfirmationInfoObject =
+    t: typedesc[FinalizationInfoObject],
+    blockRoot: Eth2Digest,
+    stateRoot: Eth2Digest,
+    epoch: Epoch,
+): FinalizationInfoObject =
+  FinalizationInfoObject(block_root: blockRoot, state_root: stateRoot, epoch: epoch)
+
+func init*(
+    t: typedesc[FastConfirmationInfoObject], bid: BlockId, current_slot: Slot
+): FastConfirmationInfoObject =
   FastConfirmationInfoObject(
-    block_root: bid.root, slot: bid.slot, current_slot: current_slot)
+    block_root: bid.root, slot: bid.slot, current_slot: current_slot
+  )
 
 func init*(
     t: typedesc[EventBeaconBlockObject],
     v: ForkedTrustedSignedBeaconBlock,
-    optimistic: Opt[bool]): EventBeaconBlockObject =
+    optimistic: Opt[bool],
+): EventBeaconBlockObject =
   withBlck(v):
     EventBeaconBlockObject(
-      slot: forkyBlck.message.slot,
-      block_root: forkyBlck.root,
-      optimistic: optimistic
-    )
-
-func init*(t: typedesc[EventBeaconBlockGossipObject],
-           v: ForkedSignedBeaconBlock): EventBeaconBlockGossipObject =
-  withBlck(v):
-    EventBeaconBlockGossipObject(
-      slot: forkyBlck.message.slot,
-      block_root: forkyBlck.root
+      slot: forkyBlck.message.slot, block_root: forkyBlck.root, optimistic: optimistic
     )
 
 func init*(
-    t: typedesc[EventBeaconBlockGossipPeerObject],
-    v: ForkySignedBeaconBlock,
-    s: PeerId
+    t: typedesc[EventBeaconBlockGossipObject], v: ForkedSignedBeaconBlock
+): EventBeaconBlockGossipObject =
+  withBlck(v):
+    EventBeaconBlockGossipObject(
+      slot: forkyBlck.message.slot, block_root: forkyBlck.root
+    )
+
+func init*(
+    t: typedesc[EventBeaconBlockGossipPeerObject], v: ForkySignedBeaconBlock, s: PeerId
 ): EventBeaconBlockGossipPeerObject =
-  EventBeaconBlockGossipPeerObject(
-    blck: ForkedSignedBeaconBlock.init(v),
-    src: s
-  )
+  EventBeaconBlockGossipPeerObject(blck: ForkedSignedBeaconBlock.init(v), src: s)
 
 func init*(
     T: typedesc[EventExecutionPayloadObject],
@@ -692,6 +676,5 @@ func init*(
     v: gloas.SignedExecutionPayloadEnvelope,
 ): EventExecutionPayloadAvailableObject =
   EventExecutionPayloadAvailableObject(
-    slot: v.message.slot,
-    block_root: v.message.beacon_block_root,
+    slot: v.message.slot, block_root: v.message.beacon_block_root
   )

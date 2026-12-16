@@ -12,81 +12,81 @@ import
   chronicles,
   yaml,
   ../../beacon_chain/spec/[state_transition, forks],
-  ./fixtures_utils, ./os_ops
+  ./fixtures_utils,
+  ./os_ops
 
 from std/sequtils import countIt
 from std/streams import close, openFileStream
 from ../testutil import preset, suite, test
 
-type
-  TransitionInfo = object
-    post_fork: string
-    fork_epoch: int
-    blocks_count: int
-    fork_block {.defaultVal: -1.}: int
-    bls_setting {.defaultVal: 1.}: int
+type TransitionInfo = object
+  post_fork: string
+  fork_epoch: int
+  blocks_count: int
+  fork_block {.defaultVal: -1.}: int
+  bls_setting {.defaultVal: 1.}: int
 
-proc getTransitionInfo(testPath: string): TransitionInfo
-    {.raises: [IOError, OSError, YamlConstructionError, YamlParserError].} =
+proc getTransitionInfo(
+    testPath: string
+): TransitionInfo {.raises: [IOError, OSError, YamlConstructionError, YamlParserError].} =
   var transitionInfo: TransitionInfo
-  let s = openFileStream(testPath/"meta.yaml")
-  defer: close(s)
+  let s = openFileStream(testPath / "meta.yaml")
+  defer:
+    close(s)
   yaml.load(s, transitionInfo)
   transitionInfo
 
 proc runTest(
     AnteBeaconState, PostBeaconState, AnteBeaconBlock, PostBeaconBlock: type,
-    cfg: RuntimeConfig, testName, testDir: static[string],
-    suiteName, unitTestName: string, fork_block: int) =
+    cfg: RuntimeConfig,
+    testName, testDir: static[string],
+    suiteName, unitTestName: string,
+    fork_block: int,
+) =
   let testPath = testDir / unitTestName
 
   test testName & " - " & unitTestName & preset():
     var
-      fhPreState = loadForkedState(
-        testPath/"pre.ssz_snappy", AnteBeaconState.kind)
+      fhPreState = loadForkedState(testPath / "pre.ssz_snappy", AnteBeaconState.kind)
       cache = StateCache()
       info = ForkedEpochInfo()
 
     # In test cases with more than 10 blocks the first 10 aren't 0-prefixed,
     # so purely lexicographic sorting wouldn't sort properly.
     let
-      numBlocks = walkPattern(testPath/"blocks_*.ssz_snappy").countIt(true)
-      hasPostState = fileExists(testPath/"post.ssz_snappy")
+      numBlocks = walkPattern(testPath / "blocks_*.ssz_snappy").countIt(true)
+      hasPostState = fileExists(testPath / "post.ssz_snappy")
     template checkResult(res: untyped, i: int) =
       if hasPostState or i + 1 < numBlocks:
         # The return value is the block rewards, which aren't tested here;
         # the .expect() already handles the validaty check.
         discard res.expect("no failure when applying block " & $i)
       else:
-        doAssert res.isErr(),
-          "We didn't expect this invalid block to be processed"
+        doAssert res.isErr(), "We didn't expect this invalid block to be processed"
 
     for i in 0 ..< numBlocks:
       if i <= fork_block:
         let
-          blck = loadBlock(
-            testPath/"blocks_" & $i & ".ssz_snappy", AnteBeaconBlock.kind)
-          res = state_transition(
-            cfg, fhPreState[], blck, cache, info, {}, noRollback)
+          blck =
+            loadBlock(testPath / "blocks_" & $i & ".ssz_snappy", AnteBeaconBlock.kind)
+          res = state_transition(cfg, fhPreState[], blck, cache, info, {}, noRollback)
         checkResult(res, i)
       else:
         let
-          blck = loadBlock(
-            testPath/"blocks_" & $i & ".ssz_snappy", PostBeaconBlock.kind)
-          res = state_transition(
-            cfg, fhPreState[], blck, cache, info, {}, noRollback)
+          blck =
+            loadBlock(testPath / "blocks_" & $i & ".ssz_snappy", PostBeaconBlock.kind)
+          res = state_transition(cfg, fhPreState[], blck, cache, info, {}, noRollback)
         checkResult(res, i)
 
     if hasPostState:
-      let postState =
-        parseTest(testPath/"post.ssz_snappy", SSZ, ref PostBeaconState)
+      let postState = parseTest(testPath / "post.ssz_snappy", SSZ, ref PostBeaconState)
       when false:
         reportDiff(fhPreState.data, postState)
       doAssert fhPreState[].root == postState[].hash_tree_root()
 
 suite "EF - Altair - Transition " & preset():
   const TransitionDir =
-    SszTestsDir/const_preset/"altair"/"transition"/"core"/"pyspec_tests"
+    SszTestsDir / const_preset / "altair" / "transition" / "core" / "pyspec_tests"
 
   for kind, path in walkDir(TransitionDir, relative = true, checkDir = true):
     let transitionInfo = getTransitionInfo(TransitionDir / path)
@@ -95,11 +95,12 @@ suite "EF - Altair - Transition " & preset():
     runTest(
       phase0.BeaconState, altair.BeaconState, phase0.SignedBeaconBlock,
       altair.SignedBeaconBlock, cfg, "EF - Altair - Transition", TransitionDir,
-      suiteName, path, transitionInfo.fork_block)
+      suiteName, path, transitionInfo.fork_block,
+    )
 
 suite "EF - Bellatrix - Transition " & preset():
   const TransitionDir =
-    SszTestsDir/const_preset/"bellatrix"/"transition"/"core"/"pyspec_tests"
+    SszTestsDir / const_preset / "bellatrix" / "transition" / "core" / "pyspec_tests"
 
   for kind, path in walkDir(TransitionDir, relative = true, checkDir = true):
     let transitionInfo = getTransitionInfo(TransitionDir / path)
@@ -107,12 +108,13 @@ suite "EF - Bellatrix - Transition " & preset():
     cfg.BELLATRIX_FORK_EPOCH = transitionInfo.fork_epoch.Epoch
     runTest(
       altair.BeaconState, bellatrix.BeaconState, altair.SignedBeaconBlock,
-      bellatrix.SignedBeaconBlock, cfg, "EF - Bellatrix - Transition",
-      TransitionDir, suiteName, path, transitionInfo.fork_block)
+      bellatrix.SignedBeaconBlock, cfg, "EF - Bellatrix - Transition", TransitionDir,
+      suiteName, path, transitionInfo.fork_block,
+    )
 
 suite "EF - Capella - Transition " & preset():
   const TransitionDir =
-    SszTestsDir/const_preset/"capella"/"transition"/"core"/"pyspec_tests"
+    SszTestsDir / const_preset / "capella" / "transition" / "core" / "pyspec_tests"
 
   for kind, path in walkDir(TransitionDir, relative = true, checkDir = true):
     let transitionInfo = getTransitionInfo(TransitionDir / path)
@@ -120,12 +122,13 @@ suite "EF - Capella - Transition " & preset():
     cfg.CAPELLA_FORK_EPOCH = transitionInfo.fork_epoch.Epoch
     runTest(
       bellatrix.BeaconState, capella.BeaconState, bellatrix.SignedBeaconBlock,
-      capella.SignedBeaconBlock, cfg, "EF - Capella - Transition",
-      TransitionDir, suiteName, path, transitionInfo.fork_block)
+      capella.SignedBeaconBlock, cfg, "EF - Capella - Transition", TransitionDir,
+      suiteName, path, transitionInfo.fork_block,
+    )
 
 suite "EF - Deneb - Transition " & preset():
   const TransitionDir =
-    SszTestsDir/const_preset/"deneb"/"transition"/"core"/"pyspec_tests"
+    SszTestsDir / const_preset / "deneb" / "transition" / "core" / "pyspec_tests"
 
   for kind, path in walkDir(TransitionDir, relative = true, checkDir = true):
     let transitionInfo = getTransitionInfo(TransitionDir / path)
@@ -133,12 +136,13 @@ suite "EF - Deneb - Transition " & preset():
     cfg.DENEB_FORK_EPOCH = transitionInfo.fork_epoch.Epoch
     runTest(
       capella.BeaconState, deneb.BeaconState, capella.SignedBeaconBlock,
-      deneb.SignedBeaconBlock, cfg, "EF - Deneb - Transition",
-      TransitionDir, suiteName, path, transitionInfo.fork_block)
+      deneb.SignedBeaconBlock, cfg, "EF - Deneb - Transition", TransitionDir, suiteName,
+      path, transitionInfo.fork_block,
+    )
 
 suite "EF - Electra - Transition " & preset():
   const TransitionDir =
-    SszTestsDir/const_preset/"electra"/"transition"/"core"/"pyspec_tests"
+    SszTestsDir / const_preset / "electra" / "transition" / "core" / "pyspec_tests"
 
   for kind, path in walkDir(TransitionDir, relative = true, checkDir = true):
     let transitionInfo = getTransitionInfo(TransitionDir / path)
@@ -146,12 +150,13 @@ suite "EF - Electra - Transition " & preset():
     cfg.ELECTRA_FORK_EPOCH = transitionInfo.fork_epoch.Epoch
     runTest(
       deneb.BeaconState, electra.BeaconState, deneb.SignedBeaconBlock,
-      electra.SignedBeaconBlock, cfg, "EF - Electra - Transition",
-      TransitionDir, suiteName, path, transitionInfo.fork_block)
+      electra.SignedBeaconBlock, cfg, "EF - Electra - Transition", TransitionDir,
+      suiteName, path, transitionInfo.fork_block,
+    )
 
 suite "EF - Fulu - Transition " & preset():
   const TransitionDir =
-    SszTestsDir/const_preset/"fulu"/"transition"/"core"/"pyspec_tests"
+    SszTestsDir / const_preset / "fulu" / "transition" / "core" / "pyspec_tests"
 
   for kind, path in walkDir(TransitionDir, relative = true, checkDir = true):
     let transitionInfo = getTransitionInfo(TransitionDir / path)
@@ -159,12 +164,13 @@ suite "EF - Fulu - Transition " & preset():
     cfg.FULU_FORK_EPOCH = transitionInfo.fork_epoch.Epoch
     runTest(
       electra.BeaconState, fulu.BeaconState, electra.SignedBeaconBlock,
-      fulu.SignedBeaconBlock, cfg, "EF - Fulu - Transition",
-      TransitionDir, suiteName, path, transitionInfo.fork_block)
+      fulu.SignedBeaconBlock, cfg, "EF - Fulu - Transition", TransitionDir, suiteName,
+      path, transitionInfo.fork_block,
+    )
 
 suite "EF - Gloas - Transition " & preset():
   const TransitionDir =
-    SszTestsDir/const_preset/"gloas"/"transition"/"core"/"pyspec_tests"
+    SszTestsDir / const_preset / "gloas" / "transition" / "core" / "pyspec_tests"
 
   for kind, path in walkDir(TransitionDir, relative = true, checkDir = true):
     let transitionInfo = getTransitionInfo(TransitionDir / path)
@@ -172,19 +178,22 @@ suite "EF - Gloas - Transition " & preset():
     cfg.GLOAS_FORK_EPOCH = transitionInfo.fork_epoch.Epoch
     runTest(
       fulu.BeaconState, gloas.BeaconState, fulu.SignedBeaconBlock,
-      gloas.SignedBeaconBlock, cfg, "EF - Gloas - Transition",
-      TransitionDir, suiteName, path, transitionInfo.fork_block)
+      gloas.SignedBeaconBlock, cfg, "EF - Gloas - Transition", TransitionDir, suiteName,
+      path, transitionInfo.fork_block,
+    )
 
 suite "EF - Heze - Transition " & preset():
   const TransitionDir =
-    SszTestsDir/const_preset/"heze"/"transition"/"core"/"pyspec_tests"
+    SszTestsDir / const_preset / "heze" / "transition" / "core" / "pyspec_tests"
 
   for kind, path in walkDir(TransitionDir, relative = true, checkDir = true):
-    if ConsensusFork.Heze.hasStaleFixtures: continue
+    if ConsensusFork.Heze.hasStaleFixtures:
+      continue
     let transitionInfo = getTransitionInfo(TransitionDir / path)
     var cfg = defaultRuntimeConfig
     cfg.HEZE_FORK_EPOCH = transitionInfo.fork_epoch.Epoch
     runTest(
       gloas.BeaconState, heze.BeaconState, gloas.SignedBeaconBlock,
-      heze.SignedBeaconBlock, cfg, "EF - Heze - Transition",
-      TransitionDir, suiteName, path, transitionInfo.fork_block)
+      heze.SignedBeaconBlock, cfg, "EF - Heze - Transition", TransitionDir, suiteName,
+      path, transitionInfo.fork_block,
+    )

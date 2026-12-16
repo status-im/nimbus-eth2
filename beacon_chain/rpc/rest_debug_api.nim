@@ -8,9 +8,7 @@
 {.push raises: [], gcsafe.}
 
 import chronicles, metrics
-import ../beacon_node,
-       ../spec/forks,
-       ./[rest_beacon_api, rest_utils, state_ttl_cache]
+import ../beacon_node, ../spec/forks, ./[rest_beacon_api, rest_utils, state_ttl_cache]
 
 from std/sequtils import mapIt
 from ../fork_choice/proto_array import ProtoArrayItem, items
@@ -18,60 +16,56 @@ from ../fork_choice/fork_choice_epbs import getPtcTally
 
 export rest_utils
 
-logScope: topics = "rest_debug"
+logScope:
+  topics = "rest_debug"
 
 proc installDebugApiHandlers*(router: var RestRouter, node: BeaconNode) =
   # https://ethereum.github.io/beacon-APIs/?urls.primaryName=dev#/Debug/getDebugDataColumnSidecars
   # https://github.com/ethereum/beacon-APIs/blob/v4.0.0-alpha.0/apis/debug/data_column_sidecars.yaml
-  router.api2(
-      MethodGet, "/eth/v1/debug/beacon/data_column_sidecars/{block_id}") do (
-      block_id: BlockIdent, indices: seq[uint64]) -> RestApiResponse:
+  router.api2(MethodGet, "/eth/v1/debug/beacon/data_column_sidecars/{block_id}") do(
+    block_id: BlockIdent, indices: seq[uint64]
+  ) -> RestApiResponse:
     let
       blockIdent = block_id.valueOr:
-        return RestApiResponse.jsonError(Http400, InvalidBlockIdValueError,
-                                         $error)
+        return RestApiResponse.jsonError(Http400, InvalidBlockIdValueError, $error)
       bid = node.getBlockId(blockIdent).valueOr:
         return RestApiResponse.jsonError(Http404, BlockNotFoundError)
     if bid.slot.epoch >= node.dag.cfg.GLOAS_FORK_EPOCH:
       handleDataSidecarRequest[
         InvalidDataColumnSidecarIndexValueError,
         List[gloas.DataColumnSidecar, NUMBER_OF_COLUMNS],
-      ](
-        node, preferredContentType(jsonMediaType, sszMediaType),
-        block_id, indices)
+      ](node, preferredContentType(jsonMediaType, sszMediaType), block_id, indices)
     else:
       handleDataSidecarRequest[
         InvalidDataColumnSidecarIndexValueError,
         List[fulu.DataColumnSidecar, NUMBER_OF_COLUMNS],
-      ](
-        node, preferredContentType(jsonMediaType, sszMediaType),
-        block_id, indices)
+      ](node, preferredContentType(jsonMediaType, sszMediaType), block_id, indices)
 
   # https://ethereum.github.io/beacon-APIs/#/Debug/getState
-  router.api2(MethodGet, "/eth/v1/debug/beacon/states/{state_id}") do (
-    state_id: StateIdent) -> RestApiResponse:
-    RestApiResponse.jsonError(
-      Http410, DeprecatedRemovalBeaconBlocksDebugStateV1)
+  router.api2(MethodGet, "/eth/v1/debug/beacon/states/{state_id}") do(
+    state_id: StateIdent
+  ) -> RestApiResponse:
+    RestApiResponse.jsonError(Http410, DeprecatedRemovalBeaconBlocksDebugStateV1)
 
   # https://ethereum.github.io/beacon-APIs/?urls.primaryName=v3.1.0#/Debug/getStateV2
   # https://github.com/ethereum/beacon-APIs/blob/v4.0.0-alpha.0/apis/debug/state.v2.yaml
   router.metricsApi2(
-    MethodGet, "/eth/v2/debug/beacon/states/{state_id}",
-    {RestServerMetricsType.Status, Response}) do (
-    state_id: StateIdent) -> RestApiResponse:
+    MethodGet,
+    "/eth/v2/debug/beacon/states/{state_id}",
+    {RestServerMetricsType.Status, Response},
+  ) do(state_id: StateIdent) -> RestApiResponse:
     let
       bslot = block:
         if state_id.isErr():
-          return RestApiResponse.jsonError(Http400, InvalidStateIdValueError,
-                                           $state_id.error())
+          return RestApiResponse.jsonError(
+            Http400, InvalidStateIdValueError, $state_id.error()
+          )
         let bres = node.getBlockSlotId(state_id.get())
         if bres.isErr():
-          return RestApiResponse.jsonError(Http404, StateNotFoundError,
-                                           $bres.error())
+          return RestApiResponse.jsonError(Http404, StateNotFoundError, $bres.error())
         bres.get()
       contentType = block:
-        let res = preferredContentType(jsonMediaType,
-                                       sszMediaType)
+        let res = preferredContentType(jsonMediaType, sszMediaType)
         if res.isErr():
           return RestApiResponse.jsonError(Http406, ContentNotAcceptableError)
         res.get()
@@ -80,40 +74,39 @@ proc installDebugApiHandlers*(router: var RestRouter, node: BeaconNode) =
       return
         if contentType == jsonMediaType:
           RestApiResponse.jsonResponseState(
-            state, node.getStateOptimistic(state),
+            state,
+            node.getStateOptimistic(state),
             node.dag.isFinalized(bslot.bid),
-            node.hasRestAllowedOrigin)
+            node.hasRestAllowedOrigin,
+          )
         elif contentType == sszMediaType:
           withState(state):
             RestApiResponse.sszResponse(
-              forkyState.data, state.kind, node.hasRestAllowedOrigin)
+              forkyState.data, state.kind, node.hasRestAllowedOrigin
+            )
         else:
           RestApiResponse.jsonError(Http500, InvalidAcceptError)
 
     RestApiResponse.jsonError(Http404, StateNotFoundError)
 
   # https://ethereum.github.io/beacon-APIs/#/Debug/getDebugChainHeads
-  router.api2(MethodGet,
-              "/eth/v1/debug/beacon/heads") do () -> RestApiResponse:
-    RestApiResponse.jsonError(
-      Http410, DeprecatedRemovalGetDebugChainHeadsV1)
+  router.api2(MethodGet, "/eth/v1/debug/beacon/heads") do() -> RestApiResponse:
+    RestApiResponse.jsonError(Http410, DeprecatedRemovalGetDebugChainHeadsV1)
 
   # https://ethereum.github.io/beacon-APIs/#/Debug/getDebugChainHeadsV2
-  router.api2(MethodGet,
-              "/eth/v2/debug/beacon/heads") do () -> RestApiResponse:
+  router.api2(MethodGet, "/eth/v2/debug/beacon/heads") do() -> RestApiResponse:
     RestApiResponse.jsonResponse(
       node.dag.heads.mapIt(
         RestChainHeadV2(
-          root: it.root,
-          slot: it.slot,
-          execution_optimistic: not it.executionValid
+          root: it.root, slot: it.slot, execution_optimistic: not it.executionValid
         )
       )
     )
 
   # https://ethereum.github.io/beacon-APIs/?urls.primaryName=dev#/Debug/getDebugForkChoice
-  router.api2(MethodGet, "/eth/v1/debug/fork_choice") do () -> RestApiResponse:
-    template forkChoice: auto = node.attestationPool[].forkChoice
+  router.api2(MethodGet, "/eth/v1/debug/fork_choice") do() -> RestApiResponse:
+    template forkChoice(): auto =
+      node.attestationPool[].forkChoice
 
     var response = GetForkChoiceResponse(
       justified_checkpoint: forkChoice.checkpoints.justified.checkpoint,
@@ -125,7 +118,9 @@ proc installDebugApiHandlers*(router: var RestRouter, node: BeaconNode) =
         previous_epoch_greatest_unrealized_checkpoint:
           forkChoice.backend.previous_epoch_greatest_unrealized_checkpoint,
         previous_slot_head: forkChoice.backend.previous_slot_head,
-        current_slot_head: forkChoice.backend.current_slot_head))
+        current_slot_head: forkChoice.backend.current_slot_head,
+      ),
+    )
 
     for item in forkChoice.backend.proto_array:
       let
@@ -162,21 +157,23 @@ proc installDebugApiHandlers*(router: var RestRouter, node: BeaconNode) =
               RestNodeValidity.optimistic
             else:
               RestNodeValidity.valid,
-        execution_block_hash:
-          node.dag.loadExecutionBlockHash(item.bid).get(ZERO_HASH),
+        execution_block_hash: node.dag.loadExecutionBlockHash(item.bid).get(ZERO_HASH),
         extra_data: Opt.some RestNodeExtraData(
           justified_root: item.checkpoints.justified.root,
           finalized_root: item.checkpoints.finalized.root,
           u_justified_checkpoint: u_justified_checkpoint,
           u_finalized_checkpoint: u_finalized_checkpoint,
           best_child: item.bestChild,
-          best_descendant: item.bestDescendant))
+          best_descendant: item.bestDescendant,
+        ),
+      )
 
     RestApiResponse.jsonResponsePlain(response)
 
   # https://github.com/ethereum/beacon-APIs/blob/v5.0.0-beta.0/apis/debug/fork_choice.v2.yaml
-  router.api2(MethodGet, "/eth/v2/debug/fork_choice") do () -> RestApiResponse:
-    template forkChoice: auto = node.attestationPool[].forkChoice
+  router.api2(MethodGet, "/eth/v2/debug/fork_choice") do() -> RestApiResponse:
+    template forkChoice(): auto =
+      node.attestationPool[].forkChoice
 
     var response = GetForkChoiceResponseV2(
       justified_checkpoint: forkChoice.checkpoints.justified.checkpoint,
@@ -188,7 +185,9 @@ proc installDebugApiHandlers*(router: var RestRouter, node: BeaconNode) =
         previous_epoch_greatest_unrealized_checkpoint:
           forkChoice.backend.previous_epoch_greatest_unrealized_checkpoint,
         previous_slot_head: forkChoice.backend.previous_slot_head,
-        current_slot_head: forkChoice.backend.current_slot_head))
+        current_slot_head: forkChoice.backend.current_slot_head,
+      ),
+    )
 
     # `proto_array` keeps one base node per block (which is the EMPTY variant
     # for post-Gloas blocks, which also accumulates same-slot PENDING votes) and
@@ -232,7 +231,8 @@ proc installDebugApiHandlers*(router: var RestRouter, node: BeaconNode) =
             else:
               Opt.none(Checkpoint),
           best_child: src.bestChild,
-          best_descendant: src.bestDescendant)
+          best_descendant: src.bestDescendant,
+        )
 
     for item in forkChoice.backend.proto_array:
       if item.isFull:
@@ -276,7 +276,8 @@ proc installDebugApiHandlers*(router: var RestRouter, node: BeaconNode) =
           weight: item.weight,
           validity: nodeValidity(item.invalid),
           execution_block_hash: blockHash.get(ZERO_HASH),
-          extra_data: nodeExtraData(item))
+          extra_data: nodeExtraData(item),
+        )
         continue
 
       let
@@ -300,7 +301,8 @@ proc installDebugApiHandlers*(router: var RestRouter, node: BeaconNode) =
           nodeWeight: uint64,
           isInvalid: bool,
           execHash: Opt[Eth2Digest],
-          src: ProtoArrayItem) =
+          src: ProtoArrayItem,
+      ) =
         response.fork_choice_nodes.add RestNodeV2(
           slot: item.bid.slot,
           block_root: root,
@@ -315,7 +317,8 @@ proc installDebugApiHandlers*(router: var RestRouter, node: BeaconNode) =
           payload_attester_count: attesterCount,
           payload_availability_yes_count: availability,
           payload_data_availability_yes_count: dataAvailability,
-          extra_data: nodeExtraData(src))
+          extra_data: nodeExtraData(src),
+        )
 
       let
         fullWeight = if hasFull: fullItem.weight else: 0'u64
@@ -324,20 +327,27 @@ proc installDebugApiHandlers*(router: var RestRouter, node: BeaconNode) =
             uint64(forkChoice.backend.proto_array.previousProposerBoostScore)
           else:
             0'u64
-        emptyWeight =
-          item.weight - min(item.weight, item.pendingWeight + boost)
+        emptyWeight = item.weight - min(item.weight, item.pendingWeight + boost)
 
       addGloasNode(
-        RestPayloadStatus.pending, item.parent, parentStatus,
-        item.weight + fullWeight, item.invalid, parentHash, item)
+        RestPayloadStatus.pending,
+        item.parent,
+        parentStatus,
+        item.weight + fullWeight,
+        item.invalid,
+        parentHash,
+        item,
+      )
 
       addGloasNode(
-        RestPayloadStatus.empty, root, pendingStatus,
-        emptyWeight, item.invalid, parentHash, item)
+        RestPayloadStatus.empty, root, pendingStatus, emptyWeight, item.invalid,
+        parentHash, item,
+      )
 
       if hasFull:
         addGloasNode(
-          RestPayloadStatus.full, root, pendingStatus,
-          fullItem.weight, fullItem.invalid, blockHash, fullItem)
+          RestPayloadStatus.full, root, pendingStatus, fullItem.weight,
+          fullItem.invalid, blockHash, fullItem,
+        )
 
     RestApiResponse.jsonResponse(response)

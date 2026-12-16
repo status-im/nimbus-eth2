@@ -18,17 +18,16 @@ import
 type
   LightClientDataImportMode* {.pure.} = enum
     ## Controls which classes of light client data are imported.
-    None = "none"
-      ## Do not import new light client data.
-    OnlyNew = "only-new"
-      ## Incrementally import new light client data.
-    Full = "full"
-      ## Import historic light client data (slow startup).
-    OnDemand = "on-demand"
-      ## Like `full`, but import on demand instead of on start.
+    None = "none" ## Do not import new light client data.
+    OnlyNew = "only-new" ## Incrementally import new light client data.
+    Full = "full" ## Import historic light client data (slow startup).
+    OnDemand = "on-demand" ## Like `full`, but import on demand instead of on start.
 
   LightClientVerifierError* {.pure.} = enum
-    Invalid, MissingParent, UnviableFork, Duplicate
+    Invalid
+    MissingParent
+    UnviableFork
+    Duplicate
 
   OnLightClientFinalityUpdateCallback* =
     proc(data: ForkedLightClientFinalityUpdate) {.gcsafe, raises: [].}
@@ -55,16 +54,14 @@ type
       ## Tracks light client data for the latest slot that was signed by
       ## at least `MIN_SYNC_COMMITTEE_PARTICIPANTS`. May be older than head.
 
-    tailSlot*: Slot
-      ## The earliest slot for which light client data is imported.
+    tailSlot*: Slot ## The earliest slot for which light client data is imported.
 
     recentHeaders*: LruCache[BlockId, ForkedLightClientHeader]
     recentBlockData*: LruCache[BlockId, LatestLightClientBlockData]
     recentSyncAggregates*: LruCache[BlockId, SyncAggregate]
 
   LightClientDataConfig* = object
-    serve*: bool
-      ## Whether to make local light client data available or not
+    serve*: bool ## Whether to make local light client data available or not
     importMode*: LightClientDataImportMode
       ## Which classes of light client data to import
     importBackfill*: bool
@@ -79,17 +76,13 @@ type
   LightClientDataStore* = object
     # -----------------------------------
     # Light client data
-
-    cache*: LightClientDataCache
-      ## Cached data to accelerate creating light client data
+    cache*: LightClientDataCache ## Cached data to accelerate creating light client data
     db*: LightClientDataDB
       ## Persistent light client data to avoid expensive recomputations
 
     # -----------------------------------
     # Config
-
-    serve*: bool
-      ## Whether to make local light client data available or not
+    serve*: bool ## Whether to make local light client data available or not
     importMode*: LightClientDataImportMode
       ## Which classes of light client data to import
     importBackfill*: bool
@@ -99,7 +92,6 @@ type
 
     # -----------------------------------
     # Callbacks
-
     onLightClientFinalityUpdate*: OnLightClientFinalityUpdateCallback
       ## On new `LightClientFinalityUpdate` callback
     onLightClientOptimisticUpdate*: OnLightClientOptimisticUpdateCallback

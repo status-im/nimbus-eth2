@@ -169,7 +169,9 @@ func setupMockEngineAPI(server: RpcServer, state: MockEngineState) =
           Opt.none(Bytes8),
     )
 
-  server.rpc("engine_getPayloadV5", EthJson) do(payloadId: Bytes8) -> GetPayloadV5Response:
+  server.rpc("engine_getPayloadV5", EthJson) do(
+    payloadId: Bytes8
+  ) -> GetPayloadV5Response:
     inc state.getPayloadCallCount
     if state.responseDelay > 0.milliseconds:
       await sleepAsync(state.responseDelay)
@@ -180,7 +182,9 @@ func setupMockEngineAPI(server: RpcServer, state: MockEngineState) =
 
     GetPayloadV5Response()
 
-  server.rpc("engine_getPayloadV6", EthJson) do(payloadId: Bytes8) -> GetPayloadV6Response:
+  server.rpc("engine_getPayloadV6", EthJson) do(
+    payloadId: Bytes8
+  ) -> GetPayloadV6Response:
     inc state.getPayloadV6CallCount
     if state.responseDelay > 0.milliseconds:
       await sleepAsync(state.responseDelay)
@@ -244,7 +248,7 @@ func createEngineApiUrl(
   let urlStr = "http://127.0.0.1:" & $port.uint16
   EngineApiUrl.init(urlStr, jwtSecret)
 
-proc mockSetup(): MockSetup {.raises: [CatchableError].}  =
+proc mockSetup(): MockSetup {.raises: [CatchableError].} =
   let
     port = allocatePort()
     state = createMockEngineState()
@@ -285,12 +289,10 @@ proc pipeData(src, dst: StreamTransport) {.async: (raises: []).} =
   # Propagate the close to the other side of the pipe
   await noCancel allFutures(src.closeWait(), dst.closeWait())
 
-proc startTcpProxy(target: TransportAddress): TcpProxy {.
-    raises: [TransportOsError].} =
+proc startTcpProxy(target: TransportAddress): TcpProxy {.raises: [TransportOsError].} =
   let proxy = TcpProxy(target: target)
 
-  proc handler(server: StreamServer, client: StreamTransport) {.
-      async: (raises: []).} =
+  proc handler(server: StreamServer, client: StreamTransport) {.async: (raises: []).} =
     let upstream =
       try:
         await connect(proxy.target)
@@ -306,7 +308,8 @@ proc startTcpProxy(target: TransportAddress): TcpProxy {.
     asyncSpawn pipeData(upstream, client)
 
   proxy.server = createStreamServer(
-    static(initTAddress("127.0.0.1:0")), handler, {ServerFlags.ReuseAddr})
+    static(initTAddress("127.0.0.1:0")), handler, {ServerFlags.ReuseAddr}
+  )
   proxy.server.start()
   proxy
 
@@ -323,9 +326,11 @@ proc wsMockSetup(): WsMockSetup {.raises: [TransportError, JsonRpcError].} =
 
   let proxy = startTcpProxy(server.localAddress())
   WsMockSetup(
-    state: state, server: server, proxy: proxy,
-    url: EngineApiUrl.init(
-      "ws://127.0.0.1:" & $proxy.server.localAddress().port.uint16))
+    state: state,
+    server: server,
+    proxy: proxy,
+    url: EngineApiUrl.init("ws://127.0.0.1:" & $proxy.server.localAddress().port.uint16),
+  )
 
 proc close(setup: WsMockSetup) =
   waitFor setup.proxy.severConnections()
@@ -343,7 +348,9 @@ proc fcuValid(
   let (status, _) = await manager.forkchoiceUpdated(
     ForkchoiceStateV1.init(ZERO_HASH, ZERO_HASH, ZERO_HASH),
     Opt.none(PayloadAttributesV3),
-    sleepAsync(deadlineMs.milliseconds), false)
+    sleepAsync(deadlineMs.milliseconds),
+    false,
+  )
   status == PayloadExecutionStatus.valid
 
 proc fcuValidEventually(
@@ -521,12 +528,14 @@ suite "EL Manager - forkchoiceUpdated":
       deadline = 2.seconds
       overhead = 2.seconds
       testTimeout = 30.seconds
-    static: doAssert deadline + overhead < testTimeout
+    static:
+      doAssert deadline + overhead < testTimeout
     let
       state = ForkchoiceStateV1.init(ZERO_HASH, ZERO_HASH, ZERO_HASH)
       startTime = Moment.now()
       fut = manager.forkchoiceUpdated(
-        state, Opt.none(PayloadAttributesV3), sleepAsync(deadline), true)
+        state, Opt.none(PayloadAttributesV3), sleepAsync(deadline), true
+      )
       completed = waitFor fut.withTimeout(testTimeout)
       elapsed = Moment.now() - startTime
 
@@ -552,10 +561,13 @@ suite "EL Manager - getPayload":
       manager = createELManager(@[setup.url])
       state = ForkchoiceStateV1.init(ZERO_HASH, ZERO_HASH, ZERO_HASH)
       attrs = PayloadAttributesV3.init(
-        0'u64, ZERO_HASH, default(Eth1Address),
-        default(seq[capella.Withdrawal]), ZERO_HASH)
-      resp =
-        waitFor manager.getPayload(fulu.ExecutionPayloadForSigning, state, attrs)
+        0'u64,
+        ZERO_HASH,
+        default(Eth1Address),
+        default(seq[capella.Withdrawal]),
+        ZERO_HASH,
+      )
+      resp = waitFor manager.getPayload(fulu.ExecutionPayloadForSigning, state, attrs)
 
     check:
       setup.state.getPayloadCallCount == 1
@@ -566,10 +578,15 @@ suite "EL Manager - getPayload":
       manager = createELManager(@[setup.url])
       state = ForkchoiceStateV1.init(ZERO_HASH, ZERO_HASH, ZERO_HASH)
       attrs = PayloadAttributesV4.init(
-        0'u64, ZERO_HASH, default(Eth1Address),
-        default(seq[capella.Withdrawal]), ZERO_HASH, Slot(1), 60_000_000'u64)
-      resp =
-        waitFor manager.getPayload(gloas.ExecutionPayloadForSigning, state, attrs)
+        0'u64,
+        ZERO_HASH,
+        default(Eth1Address),
+        default(seq[capella.Withdrawal]),
+        ZERO_HASH,
+        Slot(1),
+        60_000_000'u64,
+      )
+      resp = waitFor manager.getPayload(gloas.ExecutionPayloadForSigning, state, attrs)
 
     check:
       setup.state.getPayloadV6CallCount == 1
@@ -599,8 +616,10 @@ suite "EL Manager - newPayload":
       manager = createELManager(@[setup.url])
 
       resp = waitFor manager.newPayload(
-        default(gloas.BeaconBlock), default(gloas.ExecutionPayloadEnvelope),
-        sleepAsync(10.seconds), false
+        default(gloas.BeaconBlock),
+        default(gloas.ExecutionPayloadEnvelope),
+        sleepAsync(10.seconds),
+        false,
       )
 
     check:
@@ -616,11 +635,12 @@ suite "EL Manager - newPayload":
       deadline = 2.seconds
       overhead = 2.seconds
       testTimeout = 30.seconds
-    static: doAssert deadline + overhead < testTimeout
+    static:
+      doAssert deadline + overhead < testTimeout
     let
       startTime = Moment.now()
-      fut = manager.newPayload(
-        fulu.BeaconBlock(), noEnvelope, sleepAsync(deadline), true)
+      fut =
+        manager.newPayload(fulu.BeaconBlock(), noEnvelope, sleepAsync(deadline), true)
       completed = waitFor fut.withTimeout(testTimeout)
       elapsed = Moment.now() - startTime
 
@@ -686,8 +706,7 @@ suite "EL Manager - getBlobsV4":
   test "block without blobs":
     let
       manager = createELManager(@[setup.url])
-      resp = waitFor manager.getBlobsV4(
-        default(gloas.SignedBeaconBlock), supernodeMap)
+      resp = waitFor manager.getBlobsV4(default(gloas.SignedBeaconBlock), supernodeMap)
 
     check:
       resp.isSome()
@@ -698,6 +717,7 @@ suite "EL Manager - getBlobsV4":
     var blck: gloas.SignedBeaconBlock
     template commitments(): untyped =
       blck.message.body.signed_execution_payload_bid.message.blob_kzg_commitments
+
     for _ in 0 ..< 2:
       commitments.add(default(typeof(commitments[0])))
 
@@ -715,8 +735,7 @@ suite "EL Manager - getBlobsV4":
     setup.state.shouldFailGetBlobs = true
     let
       manager = createELManager(@[setup.url])
-      resp = waitFor manager.getBlobsV4(
-        default(gloas.SignedBeaconBlock), supernodeMap)
+      resp = waitFor manager.getBlobsV4(default(gloas.SignedBeaconBlock), supernodeMap)
 
     check:
       resp.isNone()
@@ -727,7 +746,8 @@ suite "EL Manager - getBlobsV4":
 
     let resp = waitFor manager.getBlobsV4(
       default(gloas.SignedBeaconBlock),
-      ColumnMap.init([ColumnIndex(0), ColumnIndex(9), ColumnIndex(127)]))
+      ColumnMap.init([ColumnIndex(0), ColumnIndex(9), ColumnIndex(127)]),
+    )
 
     var expected: array[16, byte]
     expected[0] = 0x01
@@ -920,9 +940,8 @@ suite "EL Manager - Payload Request Caching":
     let attrsGet1 = PayloadAttributesV3.init(
       1000, Eth2Digest.default, Eth1Address.default, withdrawals, Eth2Digest.default
     )
-    discard waitFor manager.getPayload(
-      fulu.ExecutionPayloadForSigning, stateGet1, attrsGet1
-    )
+    discard
+      waitFor manager.getPayload(fulu.ExecutionPayloadForSigning, stateGet1, attrsGet1)
 
     check setup.state.forkchoiceCallCount == 1 # Should still be 1
 
@@ -945,9 +964,8 @@ suite "EL Manager - Payload Request Caching":
     let attrsGet2b = PayloadAttributesV3.init(
       2000, Eth2Digest.default, Eth1Address.default, withdrawals, Eth2Digest.default
     )
-    discard waitFor manager.getPayload(
-      fulu.ExecutionPayloadForSigning, stateGet2, attrsGet2b
-    )
+    discard
+      waitFor manager.getPayload(fulu.ExecutionPayloadForSigning, stateGet2, attrsGet2b)
 
     check setup.state.forkchoiceCallCount == 2 # Should still be 2
 

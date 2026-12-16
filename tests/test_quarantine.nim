@@ -8,12 +8,13 @@
 {.push raises: [], gcsafe.}
 {.used.}
 
-import stew/endians2,
-       unittest2,
-       ./testutil,
-       ../beacon_chain/[beacon_chain_db, beacon_chain_db_quarantine],
-       ../beacon_chain/spec/[column_map, helpers],
-       ../beacon_chain/consensus_object_pools/column_quarantine
+import
+  stew/endians2,
+  unittest2,
+  ./testutil,
+  ../beacon_chain/[beacon_chain_db, beacon_chain_db_quarantine],
+  ../beacon_chain/spec/[column_map, helpers],
+  ../beacon_chain/consensus_object_pools/column_quarantine
 
 from std/sequtils import allIt, mapIt, toSeq
 
@@ -34,34 +35,29 @@ func genKzgCommitment(index: int): KzgCommitment =
   res
 
 func genFuluDataColumnSidecar(
-    index: int,
-    slot: int,
-    proposer_index: int
+    index: int, slot: int, proposer_index: int
 ): fulu.DataColumnSidecar =
   fulu.DataColumnSidecar(
     index: ColumnIndex(index),
     signed_block_header: SignedBeaconBlockHeader(
-      message: BeaconBlockHeader(
-        slot: Slot(slot),
-        proposer_index: uint64(proposer_index))))
+      message:
+        BeaconBlockHeader(slot: Slot(slot), proposer_index: uint64(proposer_index))
+    ),
+  )
 
-func genGloasDataColumnSidecar(
-    index: int,
-    slot: int,
-): gloas.DataColumnSidecar =
-  gloas.DataColumnSidecar(
-    index: ColumnIndex(index),
-    slot: Slot(slot))
+func genGloasDataColumnSidecar(index: int, slot: int): gloas.DataColumnSidecar =
+  gloas.DataColumnSidecar(index: ColumnIndex(index), slot: Slot(slot))
 
 func genFuluSignedBeaconBlock(
-    blockRoot: Eth2Digest,
-    commitments: openArray[KzgCommitment]
+    blockRoot: Eth2Digest, commitments: openArray[KzgCommitment]
 ): fulu.SignedBeaconBlock =
   fulu.SignedBeaconBlock(
     message: fulu.BeaconBlock(
-      body: fulu.BeaconBlockBody(
-        blob_kzg_commitments: deneb.KzgCommitments(@commitments))),
-    root: blockRoot)
+      body:
+        fulu.BeaconBlockBody(blob_kzg_commitments: deneb.KzgCommitments(@commitments))
+    ),
+    root: blockRoot,
+  )
 
 func genGloasSignedExecutionPayloadEnvelope(
     blockRoot: Eth2Digest
@@ -69,8 +65,8 @@ func genGloasSignedExecutionPayloadEnvelope(
   # The Gloas envelope carries no blob kzg commitments, and the
   # column quarantine keys off the beacon block root only.
   gloas.SignedExecutionPayloadEnvelope(
-    message: gloas.ExecutionPayloadEnvelope(
-      beacon_block_root: blockRoot))
+    message: gloas.ExecutionPayloadEnvelope(beacon_block_root: blockRoot)
+  )
 
 func compareSidecars(
     a, b: openArray[ref fulu.DataColumnSidecar | ref gloas.DataColumnSidecar]
@@ -85,20 +81,20 @@ func compareSidecarsByValue(
 func compareSidecars(
     blockRoot: Eth2Digest,
     a: openArray[ref fulu.DataColumnSidecar | ref gloas.DataColumnSidecar],
-    b: DataColumnsByRootIdentifier
+    b: DataColumnsByRootIdentifier,
 ): bool =
   len(a) == len(b.indices) and b.block_root == blockRoot and
     (0 ..< len(a)).allIt(a[it][].index == b.indices[it])
 
-func compareIdentifiers(
-    a, b: DataColumnsByRootIdentifier): bool =
+func compareIdentifiers(a, b: DataColumnsByRootIdentifier): bool =
   len(a.indices) == len(b.indices) and a.block_root == b.block_root and
     (0 ..< len(a.indices)).allIt(a.indices[it] == b.indices[it])
 
 proc update(
     quarantine: var SomeColumnQuarantine,
     cfg: RuntimeConfig,
-    custodyColumns: openArray[ColumnIndex]) =
+    custodyColumns: openArray[ColumnIndex],
+) =
   quarantine.update(cfg, ColumnMap.init(custodyColumns))
 
 suite "ColumnQuarantine data structure test suite " & preset():
@@ -112,8 +108,7 @@ suite "ColumnQuarantine data structure test suite " & preset():
     db.close()
 
   test "put()/hasSidecar(index, slot, proposer_index)/remove() test":
-    let custodyColumns =
-      [0, 31, 32, 63, 64, 95, 96, 127].mapIt(ColumnIndex(it))
+    let custodyColumns = [0, 31, 32, 63, 64, 95, 96, 127].mapIt(ColumnIndex(it))
     var bq = FuluColumnQuarantine.init(cfg, custodyColumns, quarantine, 0, nil)
     let
       broot1 = genBlockRoot(1)
@@ -122,23 +117,17 @@ suite "ColumnQuarantine data structure test suite " & preset():
       broot4 = genBlockRoot(4)
       broot5 = genBlockRoot(5)
       sidecar1 =
-        newClone(genFuluDataColumnSidecar(
-          index = 0, slot = 1, proposer_index = 5))
+        newClone(genFuluDataColumnSidecar(index = 0, slot = 1, proposer_index = 5))
       sidecar2 =
-        newClone(genFuluDataColumnSidecar(
-          index = 31, slot = 1, proposer_index = 5))
+        newClone(genFuluDataColumnSidecar(index = 31, slot = 1, proposer_index = 5))
       sidecar3 =
-        newClone(genFuluDataColumnSidecar(
-          index = 32, slot = 1, proposer_index = 5))
+        newClone(genFuluDataColumnSidecar(index = 32, slot = 1, proposer_index = 5))
       sidecar4 =
-        newClone(genFuluDataColumnSidecar(
-          index = 127, slot = 2, proposer_index = 6))
+        newClone(genFuluDataColumnSidecar(index = 127, slot = 2, proposer_index = 6))
       sidecar5 =
-        newClone(genFuluDataColumnSidecar(
-          index = 0, slot = 3, proposer_index = 7))
+        newClone(genFuluDataColumnSidecar(index = 0, slot = 3, proposer_index = 7))
       sidecar6 =
-        newClone(genFuluDataColumnSidecar(
-          index = 31, slot = 3, proposer_index = 8))
+        newClone(genFuluDataColumnSidecar(index = 31, slot = 3, proposer_index = 8))
 
     check:
       bq.hasSidecar(broot1, Slot(1), uint64(5), ColumnIndex(0)) == false
@@ -261,32 +250,35 @@ suite "ColumnQuarantine data structure test suite " & preset():
       len(bq) == 0
 
   test "put(sidecar)/put([sidecars])/hasSidecars/popSidecars/remove() [node] test":
-    let custodyColumns =
-      [0, 31, 32, 63, 64, 95, 96, 127].mapIt(ColumnIndex(it))
+    let custodyColumns = [0, 31, 32, 63, 64, 95, 96, 127].mapIt(ColumnIndex(it))
     var bq = FuluColumnQuarantine.init(cfg, custodyColumns, quarantine, 0, nil)
     let
       broot1 = genBlockRoot(1)
       broot2 = genBlockRoot(2)
-      sidecars1 =
-        block:
-          var res: seq[ref fulu.DataColumnSidecar]
-          for i in 0 ..< len(custodyColumns):
-            res.add(newClone(genFuluDataColumnSidecar(
-              index = int(custodyColumns[i]), slot = 1, proposer_index = 5)))
-          res
-      sidecars2 =
-        block:
-          var res: seq[ref fulu.DataColumnSidecar]
-          for i in 0 ..< len(custodyColumns):
-            res.add(newClone(genFuluDataColumnSidecar(
-              index = int(custodyColumns[i]), slot = 1, proposer_index = 6)))
-          res
-      commitments1 = [
-        genKzgCommitment(1), genKzgCommitment(2), genKzgCommitment(3)
-      ]
-      commitments2 = [
-        genKzgCommitment(4), genKzgCommitment(5), genKzgCommitment(6)
-      ]
+      sidecars1 = block:
+        var res: seq[ref fulu.DataColumnSidecar]
+        for i in 0 ..< len(custodyColumns):
+          res.add(
+            newClone(
+              genFuluDataColumnSidecar(
+                index = int(custodyColumns[i]), slot = 1, proposer_index = 5
+              )
+            )
+          )
+        res
+      sidecars2 = block:
+        var res: seq[ref fulu.DataColumnSidecar]
+        for i in 0 ..< len(custodyColumns):
+          res.add(
+            newClone(
+              genFuluDataColumnSidecar(
+                index = int(custodyColumns[i]), slot = 1, proposer_index = 6
+              )
+            )
+          )
+        res
+      commitments1 = [genKzgCommitment(1), genKzgCommitment(2), genKzgCommitment(3)]
+      commitments2 = [genKzgCommitment(4), genKzgCommitment(5), genKzgCommitment(6)]
       fuluBlock1 = genFuluSignedBeaconBlock(broot1, commitments1)
       fuluBlock2 = genFuluSignedBeaconBlock(broot2, commitments2)
 
@@ -351,20 +343,22 @@ suite "ColumnQuarantine data structure test suite " & preset():
     let
       broot1 = genBlockRoot(1)
       broot2 = genBlockRoot(2)
-      sidecars1 =
-        (0 ..< len(supernodeColumns) div 2).mapIt(newClone(
+      sidecars1 = (0 ..< len(supernodeColumns) div 2).mapIt(
+        newClone(
           genFuluDataColumnSidecar(
-            index = int(supernodeColumns[it]), slot = 1, proposer_index = 5)))
-      sidecars2 =
-        (0 ..< len(supernodeColumns) div 2).mapIt(newClone(
+            index = int(supernodeColumns[it]), slot = 1, proposer_index = 5
+          )
+        )
+      )
+      sidecars2 = (0 ..< len(supernodeColumns) div 2).mapIt(
+        newClone(
           genFuluDataColumnSidecar(
-            index = int(supernodeColumns[it]), slot = 1, proposer_index = 6)))
-      commitments1 = [
-        genKzgCommitment(1), genKzgCommitment(2), genKzgCommitment(3)
-      ]
-      commitments2 = [
-        genKzgCommitment(4), genKzgCommitment(5), genKzgCommitment(6)
-      ]
+            index = int(supernodeColumns[it]), slot = 1, proposer_index = 6
+          )
+        )
+      )
+      commitments1 = [genKzgCommitment(1), genKzgCommitment(2), genKzgCommitment(3)]
+      commitments2 = [genKzgCommitment(4), genKzgCommitment(5), genKzgCommitment(6)]
       fuluBlock1 = genFuluSignedBeaconBlock(broot1, commitments1)
       fuluBlock2 = genFuluSignedBeaconBlock(broot2, commitments2)
 
@@ -418,8 +412,7 @@ suite "ColumnQuarantine data structure test suite " & preset():
     check len(bq) == 0
 
   test "popSidecars tolerates partial custody at DA threshold [node]":
-    const custodyColumns =
-      (0 ..< (NUMBER_OF_COLUMNS div 2 + 32)).mapIt(it.ColumnIndex)
+    const custodyColumns = (0 ..< (NUMBER_OF_COLUMNS div 2 + 32)).mapIt(it.ColumnIndex)
     var bq = FuluColumnQuarantine.init(cfg, custodyColumns, quarantine, 0, nil)
     let broot = genBlockRoot(1)
 
@@ -428,8 +421,11 @@ suite "ColumnQuarantine data structure test suite " & preset():
     # Empty.
     var present: seq[ref fulu.DataColumnSidecar]
     for i in 0 ..< (NUMBER_OF_COLUMNS div 2):
-      let sc = newClone(genFuluDataColumnSidecar(
-        index = int(custodyColumns[i]), slot = 1, proposer_index = 5))
+      let sc = newClone(
+        genFuluDataColumnSidecar(
+          index = int(custodyColumns[i]), slot = 1, proposer_index = 5
+        )
+      )
       bq.put(broot, sc, verified = false)
       present.add(sc)
 
@@ -444,12 +440,9 @@ suite "ColumnQuarantine data structure test suite " & preset():
 
   test "put()/fetchMissingSidecars/remove test [node]":
     let
-      custodyColumns =
-        [0, 31, 32, 63, 64, 95, 96, 127].mapIt(ColumnIndex(it))
-      peerCustodyColumns1 =
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
-      peerCustodyColumns2 =
-        [1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it))
+      custodyColumns = [0, 31, 32, 63, 64, 95, 96, 127].mapIt(ColumnIndex(it))
+      peerCustodyColumns1 = [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
+      peerCustodyColumns2 = [1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it))
 
     var bq = FuluColumnQuarantine.init(cfg, custodyColumns, quarantine, 0, nil)
     let
@@ -457,56 +450,56 @@ suite "ColumnQuarantine data structure test suite " & preset():
       broot2 = genBlockRoot(2)
       expected1 = [
         DataColumnsByRootIdentifier(
-          block_root: broot1,
-          indices: DataColumnIndices @[ColumnIndex(63), 64, 95, 96]),
+          block_root: broot1, indices: DataColumnIndices @[ColumnIndex(63), 64, 95, 96]
+        ),
         DataColumnsByRootIdentifier(
-          block_root: broot1,
-          indices: DataColumnIndices @[ColumnIndex(63), 64, 95, 96]),
+          block_root: broot1, indices: DataColumnIndices @[ColumnIndex(63), 64, 95, 96]
+        ),
         DataColumnsByRootIdentifier(
-          block_root: broot1,
-          indices: DataColumnIndices @[ColumnIndex(63), 64, 95, 96]),
+          block_root: broot1, indices: DataColumnIndices @[ColumnIndex(63), 64, 95, 96]
+        ),
         DataColumnsByRootIdentifier(
-          block_root: broot1,
-          indices: DataColumnIndices @[ColumnIndex(63), 64, 95, 96]),
+          block_root: broot1, indices: DataColumnIndices @[ColumnIndex(63), 64, 95, 96]
+        ),
         DataColumnsByRootIdentifier(
-          block_root: broot1,
-          indices: DataColumnIndices @[ColumnIndex(64), 95, 96]),
+          block_root: broot1, indices: DataColumnIndices @[ColumnIndex(64), 95, 96]
+        ),
         DataColumnsByRootIdentifier(
-          block_root: broot1,
-          indices: DataColumnIndices @[ColumnIndex(95), 96]),
+          block_root: broot1, indices: DataColumnIndices @[ColumnIndex(95), 96]
+        ),
         DataColumnsByRootIdentifier(
-          block_root: broot1,
-          indices: DataColumnIndices @[ColumnIndex(96)]),
-        DataColumnsByRootIdentifier(
-          block_root: broot1,
-          indices: DataColumnIndices @[]),
-        DataColumnsByRootIdentifier(
-          block_root: broot1,
-          indices: DataColumnIndices @[])
+          block_root: broot1, indices: DataColumnIndices @[ColumnIndex(96)]
+        ),
+        DataColumnsByRootIdentifier(block_root: broot1, indices: DataColumnIndices @[]),
+        DataColumnsByRootIdentifier(block_root: broot1, indices: DataColumnIndices @[]),
       ]
-      sidecars1 =
-        (0 ..< len(custodyColumns)).mapIt(newClone(genFuluDataColumnSidecar(
-          index = int(custodyColumns[it]), slot = 1, proposer_index = 5)))
-      sidecars2 =
-        (0 ..< len(custodyColumns)).mapIt(newClone(genFuluDataColumnSidecar(
-          index = int(custodyColumns[it]), slot = 2, proposer_index = 50)))
+      sidecars1 = (0 ..< len(custodyColumns)).mapIt(
+        newClone(
+          genFuluDataColumnSidecar(
+            index = int(custodyColumns[it]), slot = 1, proposer_index = 5
+          )
+        )
+      )
+      sidecars2 = (0 ..< len(custodyColumns)).mapIt(
+        newClone(
+          genFuluDataColumnSidecar(
+            index = int(custodyColumns[it]), slot = 2, proposer_index = 50
+          )
+        )
+      )
 
     for i in 0 ..< len(sidecars1) + 1:
       let
         missing1 = bq.fetchMissingSidecars(broot1)
         missing2 = bq.fetchMissingSidecars(broot2)
-        missing3 =
-          bq.fetchMissingSidecars(broot1, peerCustodyColumns1)
-        missing4 =
-          bq.fetchMissingSidecars(broot2, peerCustodyColumns2)
+        missing3 = bq.fetchMissingSidecars(broot1, peerCustodyColumns1)
+        missing4 = bq.fetchMissingSidecars(broot2, peerCustodyColumns2)
 
       check:
-        compareSidecars(
-          broot1,
-          sidecars1.toOpenArray(i, len(sidecars1) - 1), missing1) == true
-        compareSidecars(
-          broot2,
-          sidecars2.toOpenArray(i, len(sidecars2) - 1), missing2) == true
+        compareSidecars(broot1, sidecars1.toOpenArray(i, len(sidecars1) - 1), missing1) ==
+          true
+        compareSidecars(broot2, sidecars2.toOpenArray(i, len(sidecars2) - 1), missing2) ==
+          true
 
       check:
         compareIdentifiers(expected1[i], missing3)
@@ -523,32 +516,37 @@ suite "ColumnQuarantine data structure test suite " & preset():
     check len(bq) == 0
 
   test "put()/fetchMissingSidecars/remove test [supernode]":
-    let peerCustodyColumns1 =
-      [15, 20, 33, 41, 42, 97, 100, 126].mapIt(ColumnIndex(it))
+    let peerCustodyColumns1 = [15, 20, 33, 41, 42, 97, 100, 126].mapIt(ColumnIndex(it))
 
     var bq = FuluColumnQuarantine.init(cfg, supernodeColumns, quarantine, 0, nil)
     let
       broot1 = genBlockRoot(1)
       broot2 = genBlockRoot(2)
-      sidecars1 =
-        block:
-          var res: seq[ref fulu.DataColumnSidecar]
-          for i in 0 ..< len(supernodeColumns):
-            res.add(newClone(genFuluDataColumnSidecar(
-              index = int(supernodeColumns[i]), slot = 1, proposer_index = 5)))
-          res
-      sidecars2 =
-        block:
-          var res: seq[ref fulu.DataColumnSidecar]
-          for i in 0 ..< len(supernodeColumns):
-            res.add(newClone(genFuluDataColumnSidecar(
-              index = int(supernodeColumns[i]), slot = 2, proposer_index = 50)))
-          res
+      sidecars1 = block:
+        var res: seq[ref fulu.DataColumnSidecar]
+        for i in 0 ..< len(supernodeColumns):
+          res.add(
+            newClone(
+              genFuluDataColumnSidecar(
+                index = int(supernodeColumns[i]), slot = 1, proposer_index = 5
+              )
+            )
+          )
+        res
+      sidecars2 = block:
+        var res: seq[ref fulu.DataColumnSidecar]
+        for i in 0 ..< len(supernodeColumns):
+          res.add(
+            newClone(
+              genFuluDataColumnSidecar(
+                index = int(supernodeColumns[i]), slot = 2, proposer_index = 50
+              )
+            )
+          )
+        res
 
     func checkSupernodeExpected(
-      root: Eth2Digest,
-      index: int,
-      missing: DataColumnsByRootIdentifier
+        root: Eth2Digest, index: int, missing: DataColumnsByRootIdentifier
     ): bool =
       const ExpectedVectors = [
         (@[15, 20, 33, 41, 42, 97, 100, 126], 0 .. 15),
@@ -556,7 +554,7 @@ suite "ColumnQuarantine data structure test suite " & preset():
         (@[33, 41, 42, 97, 100, 126], 21 .. 33),
         (@[41, 42, 97, 100, 126], 34 .. 41),
         (@[42, 97, 100, 126], 42 .. 42),
-        (@[97, 100, 126], 43 .. 63)
+        (@[97, 100, 126], 43 .. 63),
       ]
 
       doAssert(index in 0 .. 63)
@@ -576,15 +574,12 @@ suite "ColumnQuarantine data structure test suite " & preset():
       let
         missing1 = bq.fetchMissingSidecars(broot1)
         missing2 = bq.fetchMissingSidecars(broot2)
-        missing3 =
-          bq.fetchMissingSidecars(broot1, peerCustodyColumns1)
+        missing3 = bq.fetchMissingSidecars(broot1, peerCustodyColumns1)
       check:
-        compareSidecars(
-          broot1,
-          sidecars1.toOpenArray(i, len(sidecars1) - 1), missing1) == true
-        compareSidecars(
-          broot2,
-          sidecars2.toOpenArray(i, len(sidecars2) - 1), missing2) == true
+        compareSidecars(broot1, sidecars1.toOpenArray(i, len(sidecars1) - 1), missing1) ==
+          true
+        compareSidecars(broot2, sidecars2.toOpenArray(i, len(sidecars2) - 1), missing2) ==
+          true
         checkSupernodeExpected(broot1, i, missing3) == true
 
       bq.put(broot1, sidecars1[i], verified = false)
@@ -599,8 +594,7 @@ suite "ColumnQuarantine data structure test suite " & preset():
 
     var
       bq = FuluColumnQuarantine.init(cfg, custodyColumns, quarantine, 0, nil)
-      sidecars: seq[tuple[sidecar: ref fulu.DataColumnSidecar,
-                          blockRoot: Eth2Digest]]
+      sidecars: seq[tuple[sidecar: ref fulu.DataColumnSidecar, blockRoot: Eth2Digest]]
 
     for i in 0 ..< maxSidecars:
       let
@@ -608,8 +602,10 @@ suite "ColumnQuarantine data structure test suite " & preset():
         slot = i div len(custodyColumns) + 100
         blockRoot = genBlockRoot(slot)
         sidecar = newClone(
-          genFuluDataColumnSidecar(index = int(custodyColumns[index]),
-                                   slot, proposer_index = i))
+          genFuluDataColumnSidecar(
+            index = int(custodyColumns[index]), slot, proposer_index = i
+          )
+        )
       sidecars.add((sidecar, blockRoot))
 
     for item in sidecars:
@@ -623,51 +619,58 @@ suite "ColumnQuarantine data structure test suite " & preset():
       check:
         bq.hasSidecar(
           blockRoot =
-            genBlockRoot(
-              int(sidecars[i].sidecar[].signed_block_header.message.slot)),
-          slot =
-            sidecars[i].sidecar[].signed_block_header.message.slot,
+            genBlockRoot(int(sidecars[i].sidecar[].signed_block_header.message.slot)),
+          slot = sidecars[i].sidecar[].signed_block_header.message.slot,
           proposer_index =
             sidecars[i].sidecar[].signed_block_header.message.proposer_index,
-          index = sidecars[i].sidecar[].index
+          index = sidecars[i].sidecar[].index,
         ) == true
 
     let
       sidecar = newClone(
-        genFuluDataColumnSidecar(index = int(custodyColumns[0]),
-                                 slot = 10000, proposer_index = 1000000))
+        genFuluDataColumnSidecar(
+          index = int(custodyColumns[0]), slot = 10000, proposer_index = 1000000
+        )
+      )
       blockRoot = genBlockRoot(10000)
     check:
-      bq.hasSidecar(blockRoot = blockRoot, slot = Slot(10000),
-                    proposer_index = 1000000'u64,
-                    index = custodyColumns[0]) == false
+      bq.hasSidecar(
+        blockRoot = blockRoot,
+        slot = Slot(10000),
+        proposer_index = 1000000'u64,
+        index = custodyColumns[0],
+      ) == false
     bq.put(blockRoot, sidecar, verified = false)
     check:
       len(bq) == (len(sidecars) - len(custodyColumns) + 1)
-      bq.hasSidecar(blockRoot = blockRoot, slot = Slot(10000),
-                    proposer_index = 1000000'u64,
-                    index = custodyColumns[0]) == true
+      bq.hasSidecar(
+        blockRoot = blockRoot,
+        slot = Slot(10000),
+        proposer_index = 1000000'u64,
+        index = custodyColumns[0],
+      ) == true
 
     for i in 0 ..< len(custodyColumns):
       check:
         bq.hasSidecar(
           blockRoot =
-            genBlockRoot(
-              int(sidecars[i].sidecar[].signed_block_header.message.slot)),
-          slot =
-            sidecars[i].sidecar[].signed_block_header.message.slot,
+            genBlockRoot(int(sidecars[i].sidecar[].signed_block_header.message.slot)),
+          slot = sidecars[i].sidecar[].signed_block_header.message.slot,
           proposer_index =
             sidecars[i].sidecar[].signed_block_header.message.proposer_index,
-          index = sidecars[i].sidecar[].index
+          index = sidecars[i].sidecar[].index,
         ) == false
 
     # put(openArray[sidecar]) test
 
     let
-      msidecars =
-        (0 ..< len(custodyColumns)).mapIt(newClone(genFuluDataColumnSidecar(
-          index = int(custodyColumns[it]), slot = 100_000,
-          proposer_index = 2000000)))
+      msidecars = (0 ..< len(custodyColumns)).mapIt(
+        newClone(
+          genFuluDataColumnSidecar(
+            index = int(custodyColumns[it]), slot = 100_000, proposer_index = 2000000
+          )
+        )
+      )
       mblockRoot = genBlockRoot(20000)
 
     check:
@@ -677,33 +680,31 @@ suite "ColumnQuarantine data structure test suite " & preset():
 
     for s in msidecars:
       check:
-        bq.hasSidecar(mblockRoot,
-                      s.signed_block_header.message.slot,
-                      s.signed_block_header.message.proposer_index,
-                      s.index) == false
+        bq.hasSidecar(
+          mblockRoot, s.signed_block_header.message.slot,
+          s.signed_block_header.message.proposer_index, s.index,
+        ) == false
 
     bq.put(mblockRoot, msidecars, verified = false)
     check len(bq) == beforeLength
 
     for s in msidecars:
       check:
-        bq.hasSidecar(mblockRoot,
-                      s.signed_block_header.message.slot,
-                      s.signed_block_header.message.proposer_index,
-                      s.index) == true
+        bq.hasSidecar(
+          mblockRoot, s.signed_block_header.message.slot,
+          s.signed_block_header.message.proposer_index, s.index,
+        ) == true
 
     for i in 0 ..< len(custodyColumns):
       let j = len(custodyColumns) + i
       check:
         bq.hasSidecar(
           blockRoot =
-            genBlockRoot(
-              int(sidecars[j].sidecar[].signed_block_header.message.slot)),
-          slot =
-            sidecars[j].sidecar[].signed_block_header.message.slot,
+            genBlockRoot(int(sidecars[j].sidecar[].signed_block_header.message.slot)),
+          slot = sidecars[j].sidecar[].signed_block_header.message.slot,
           proposer_index =
             sidecars[j].sidecar[].signed_block_header.message.proposer_index,
-          index = sidecars[j].sidecar[].index
+          index = sidecars[j].sidecar[].index,
         ) == false
 
   test "put() duplicate items should not affect counters [node]":
@@ -732,38 +733,36 @@ suite "ColumnQuarantine data structure test suite " & preset():
 
     check:
       len(bq) == 0
-      len(bq.fetchMissingSidecars(
-        broot1, custodyColumns).indices) == len(custodyColumns)
-      len(bq.fetchMissingSidecars(
-        broot2, custodyColumns).indices) == len(custodyColumns)
+      len(bq.fetchMissingSidecars(broot1, custodyColumns).indices) == len(
+        custodyColumns
+      )
+      len(bq.fetchMissingSidecars(broot2, custodyColumns).indices) == len(
+        custodyColumns
+      )
 
     for index in 0 ..< len(custodyColumns):
       bq.put(broot1, sidecars1[index], verified = false)
       check:
         len(bq) == (index + 1)
-        len(bq.fetchMissingSidecars(
-          broot1, custodyColumns).indices) ==
-            len(custodyColumns) - (index + 1)
+        len(bq.fetchMissingSidecars(broot1, custodyColumns).indices) ==
+          len(custodyColumns) - (index + 1)
       bq.put(broot1, sidecars1d[index], verified = false)
       check:
         len(bq) == (index + 1)
-        len(bq.fetchMissingSidecars(
-          broot1, custodyColumns).indices) ==
-            len(custodyColumns) - (index + 1)
+        len(bq.fetchMissingSidecars(broot1, custodyColumns).indices) ==
+          len(custodyColumns) - (index + 1)
 
     for index in 0 ..< len(custodyColumns):
       bq.put(broot2, sidecars2[index], verified = false)
       check:
         len(bq) == len(custodyColumns) + (index + 1)
-        len(bq.fetchMissingSidecars(
-          broot2, custodyColumns).indices) ==
-            len(custodyColumns) - (index + 1)
+        len(bq.fetchMissingSidecars(broot2, custodyColumns).indices) ==
+          len(custodyColumns) - (index + 1)
       bq.put(broot2, sidecars2d[index], verified = false)
       check:
         len(bq) == len(custodyColumns) + (index + 1)
-        len(bq.fetchMissingSidecars(
-          broot2, custodyColumns).indices) ==
-            len(custodyColumns) - (index + 1)
+        len(bq.fetchMissingSidecars(broot2, custodyColumns).indices) ==
+          len(custodyColumns) - (index + 1)
 
     bq.remove(broot2)
     check len(bq) == len(custodyColumns)
@@ -771,8 +770,7 @@ suite "ColumnQuarantine data structure test suite " & preset():
     check len(bq) == 0
 
   test "pruneAfterFinalization() test [node]":
-    let custodyColumns =
-      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
+    let custodyColumns = [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
 
     const TestVectors = [
       (root: 1, slot: 1, index: 63, proposer_index: 20),
@@ -814,15 +812,16 @@ suite "ColumnQuarantine data structure test suite " & preset():
       (root: 11, slot: 140, index: 65, proposer_index: 30),
       (root: 11, slot: 140, index: 66, proposer_index: 30),
       (root: 11, slot: 140, index: 95, proposer_index: 30),
-      (root: 11, slot: 140, index: 96, proposer_index: 30)
+      (root: 11, slot: 140, index: 96, proposer_index: 30),
     ]
 
     var bq = FuluColumnQuarantine.init(cfg, custodyColumns, quarantine, 0, nil)
     for item in TestVectors:
-      let sidecar =
-        newClone(
-          genFuluDataColumnSidecar(index = item.index, slot = item.slot,
-                                   proposer_index = item.proposer_index))
+      let sidecar = newClone(
+        genFuluDataColumnSidecar(
+          index = item.index, slot = item.slot, proposer_index = item.proposer_index
+        )
+      )
       bq.put(genBlockRoot(item.root), sidecar, verified = false)
 
     check:
@@ -831,8 +830,11 @@ suite "ColumnQuarantine data structure test suite " & preset():
     for item in TestVectors:
       check:
         bq.hasSidecar(
-          genBlockRoot(item.root), Slot(item.slot),
-          uint64(item.proposer_index), ColumnIndex(item.index)) == true
+          genBlockRoot(item.root),
+          Slot(item.slot),
+          uint64(item.proposer_index),
+          ColumnIndex(item.index),
+        ) == true
 
     bq.pruneAfterFinalization(Epoch(0), Opt.none(Slot))
     check:
@@ -841,68 +843,67 @@ suite "ColumnQuarantine data structure test suite " & preset():
     for item in TestVectors:
       check:
         bq.hasSidecar(
-          genBlockRoot(item.root), Slot(item.slot),
-          uint64(item.proposer_index), ColumnIndex(item.index)) == true
+          genBlockRoot(item.root),
+          Slot(item.slot),
+          uint64(item.proposer_index),
+          ColumnIndex(item.index),
+        ) == true
 
     bq.pruneAfterFinalization(Epoch(1), Opt.none(Slot))
     check:
       len(bq) == len(TestVectors) - 5
 
     for item in TestVectors:
-      let res =
-        if item.root in [1]:
-          false
-        else:
-          true
+      let res = if item.root in [1]: false else: true
       check:
         bq.hasSidecar(
-          genBlockRoot(item.root), Slot(item.slot),
-          uint64(item.proposer_index), ColumnIndex(item.index)) == res
+          genBlockRoot(item.root),
+          Slot(item.slot),
+          uint64(item.proposer_index),
+          ColumnIndex(item.index),
+        ) == res
 
     bq.pruneAfterFinalization(Epoch(2), Opt.none(Slot))
     check:
       len(bq) == len(TestVectors) - 5 - 6
 
     for item in TestVectors:
-      let res =
-        if item.root in [1, 2, 3, 4]:
-          false
-        else:
-          true
+      let res = if item.root in [1, 2, 3, 4]: false else: true
       check:
         bq.hasSidecar(
-          genBlockRoot(item.root), Slot(item.slot),
-          uint64(item.proposer_index), ColumnIndex(item.index)) == res
+          genBlockRoot(item.root),
+          Slot(item.slot),
+          uint64(item.proposer_index),
+          ColumnIndex(item.index),
+        ) == res
 
     bq.pruneAfterFinalization(Epoch(3), Opt.none(Slot))
     check:
       len(bq) == len(TestVectors) - 5 - 6 - 12
 
     for item in TestVectors:
-      let res =
-        if item.root in [1, 2, 3, 4, 5, 6, 7, 8]:
-          false
-        else:
-          true
+      let res = if item.root in [1, 2, 3, 4, 5, 6, 7, 8]: false else: true
       check:
         bq.hasSidecar(
-          genBlockRoot(item.root), Slot(item.slot),
-          uint64(item.proposer_index), ColumnIndex(item.index)) == res
+          genBlockRoot(item.root),
+          Slot(item.slot),
+          uint64(item.proposer_index),
+          ColumnIndex(item.index),
+        ) == res
 
     bq.pruneAfterFinalization(Epoch(5), Opt.some(Slot(127)))
     check:
       len(bq) == len(TestVectors) - 5 - 6 - 12 - 6
 
     for item in TestVectors:
-      let res =
-        if item.root in [1, 2, 3, 4, 5, 6, 7, 8, 11]:
-          false
-        else:
-          true
+      let res = if item.root in [1, 2, 3, 4, 5, 6, 7, 8, 11]: false else: true
       check:
         bq.hasSidecar(
-          genBlockRoot(item.root), Slot(item.slot),
-          uint64(item.proposer_index), ColumnIndex(item.index)) == res
+          genBlockRoot(item.root),
+          Slot(item.slot),
+          uint64(item.proposer_index),
+          ColumnIndex(item.index),
+        ) == res
 
     bq.pruneAfterFinalization(Epoch(5), Opt.none(Slot))
     check:
@@ -911,24 +912,28 @@ suite "ColumnQuarantine data structure test suite " & preset():
     for item in TestVectors:
       check:
         bq.hasSidecar(
-          genBlockRoot(item.root), Slot(item.slot),
-          uint64(item.proposer_index), ColumnIndex(item.index)) == false
+          genBlockRoot(item.root),
+          Slot(item.slot),
+          uint64(item.proposer_index),
+          ColumnIndex(item.index),
+        ) == false
 
   test "database unload/load test [node]":
     let custodyColumns = [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
 
     var
       bq = FuluColumnQuarantine.init(cfg, custodyColumns, quarantine, 2, nil)
-      sidecars: seq[tuple[sidecar: ref fulu.DataColumnSidecar,
-                          blockRoot: Eth2Digest]]
+      sidecars: seq[tuple[sidecar: ref fulu.DataColumnSidecar, blockRoot: Eth2Digest]]
 
     for i in 0 ..< maxSidecars:
       let
         index = i mod len(custodyColumns)
         slot = i div len(custodyColumns) + 100
         sidecar = newClone(
-          genFuluDataColumnSidecar(index = int(custodyColumns[index]),
-                                   slot, proposer_index = i))
+          genFuluDataColumnSidecar(
+            index = int(custodyColumns[index]), slot, proposer_index = i
+          )
+        )
       sidecars.add((sidecar, genBlockRoot(slot)))
 
     for item in sidecars:
@@ -946,56 +951,57 @@ suite "ColumnQuarantine data structure test suite " & preset():
       check:
         bq.hasSidecar(
           blockRoot =
-            genBlockRoot(
-              int(sidecars[i].sidecar[].signed_block_header.message.slot)),
-          slot =
-            sidecars[i].sidecar[].signed_block_header.message.slot,
+            genBlockRoot(int(sidecars[i].sidecar[].signed_block_header.message.slot)),
+          slot = sidecars[i].sidecar[].signed_block_header.message.slot,
           proposer_index =
             sidecars[i].sidecar[].signed_block_header.message.proposer_index,
-          index = sidecars[i].sidecar[].index
+          index = sidecars[i].sidecar[].index,
         ) == true
 
     let
       sidecar = newClone(
-        genFuluDataColumnSidecar(index = int(custodyColumns[0]), slot = 10000,
-                                 proposer_index = 1000000))
+        genFuluDataColumnSidecar(
+          index = int(custodyColumns[0]), slot = 10000, proposer_index = 1000000
+        )
+      )
       blockRoot1 = genBlockRoot(10000)
     check:
       bq.hasSidecar(
-        blockRoot = blockRoot1, slot = Slot(10000),
-        proposer_index = 1000000'u64, index = custodyColumns[0]) == false
+        blockRoot = blockRoot1,
+        slot = Slot(10000),
+        proposer_index = 1000000'u64,
+        index = custodyColumns[0],
+      ) == false
 
     bq.put(blockRoot1, sidecar, verified = false)
 
     check:
       len(bq) == len(sidecars) + 1
       lenDisk(bq) == len(custodyColumns)
-      quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) ==
-        len(custodyColumns)
+      quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) == len(custodyColumns)
       lenMemory(bq) == len(sidecars) - len(custodyColumns) + 1
       bq.hasSidecar(
-        blockRoot = blockRoot1, slot = Slot(10000),
-        proposer_index = 1000000'u64, index = custodyColumns[0]) == true
+        blockRoot = blockRoot1,
+        slot = Slot(10000),
+        proposer_index = 1000000'u64,
+        index = custodyColumns[0],
+      ) == true
 
     for i in 0 ..< len(custodyColumns):
       check:
         bq.hasSidecar(
           blockRoot =
-            genBlockRoot(
-              int(sidecars[i].sidecar[].signed_block_header.message.slot)),
-          slot =
-            sidecars[i].sidecar[].signed_block_header.message.slot,
+            genBlockRoot(int(sidecars[i].sidecar[].signed_block_header.message.slot)),
+          slot = sidecars[i].sidecar[].signed_block_header.message.slot,
           proposer_index =
             sidecars[i].sidecar[].signed_block_header.message.proposer_index,
-          index = sidecars[i].sidecar[].index
+          index = sidecars[i].sidecar[].index,
         ) == true
 
     let
       blockRoot2 =
-        genBlockRoot(
-          int(sidecars[0].sidecar[].signed_block_header.message.slot))
-      sidecars2 =
-        sidecars.toOpenArray(0, len(custodyColumns) - 1).mapIt(it.sidecar)
+        genBlockRoot(int(sidecars[0].sidecar[].signed_block_header.message.slot))
+      sidecars2 = sidecars.toOpenArray(0, len(custodyColumns) - 1).mapIt(it.sidecar)
       dres = bq.popSidecars(blockRoot2)
 
     check:
@@ -1008,17 +1014,16 @@ suite "ColumnQuarantine data structure test suite " & preset():
     # put(openArray[sidecar]) test
 
     let
-      msidecars =
-        block:
-          var res: seq[ref fulu.DataColumnSidecar]
-          for i in 0 ..< len(custodyColumns):
-            let sidecar =
-              newClone(
-                genFuluDataColumnSidecar(
-                  index = int(custodyColumns[i]), slot = 100_000,
-                  proposer_index = 2000000))
-            res.add(sidecar)
-          res
+      msidecars = block:
+        var res: seq[ref fulu.DataColumnSidecar]
+        for i in 0 ..< len(custodyColumns):
+          let sidecar = newClone(
+            genFuluDataColumnSidecar(
+              index = int(custodyColumns[i]), slot = 100_000, proposer_index = 2000000
+            )
+          )
+          res.add(sidecar)
+        res
       mblockRoot = genBlockRoot(20000)
 
     check:
@@ -1026,48 +1031,43 @@ suite "ColumnQuarantine data structure test suite " & preset():
 
     for s in msidecars:
       check:
-        bq.hasSidecar(mblockRoot,
-                      s.signed_block_header.message.slot,
-                      s.signed_block_header.message.proposer_index,
-                      s.index) == false
+        bq.hasSidecar(
+          mblockRoot, s.signed_block_header.message.slot,
+          s.signed_block_header.message.proposer_index, s.index,
+        ) == false
 
     bq.put(mblockRoot, msidecars, verified = false)
 
     check:
       lenDisk(bq) == len(custodyColumns)
-      quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) ==
-        len(custodyColumns)
+      quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) == len(custodyColumns)
       len(bq) == len(sidecars) + 1
 
     for s in msidecars:
       check:
-        bq.hasSidecar(mblockRoot,
-                      s.signed_block_header.message.slot,
-                      s.signed_block_header.message.proposer_index,
-                      s.index) == true
+        bq.hasSidecar(
+          mblockRoot, s.signed_block_header.message.slot,
+          s.signed_block_header.message.proposer_index, s.index,
+        ) == true
 
     for i in 0 ..< len(custodyColumns):
       let j = len(custodyColumns) + i
       check:
         bq.hasSidecar(
           blockRoot =
-            genBlockRoot(
-              int(sidecars[j].sidecar[].signed_block_header.message.slot)),
-          slot =
-            sidecars[j].sidecar[].signed_block_header.message.slot,
+            genBlockRoot(int(sidecars[j].sidecar[].signed_block_header.message.slot)),
+          slot = sidecars[j].sidecar[].signed_block_header.message.slot,
           proposer_index =
             sidecars[j].sidecar[].signed_block_header.message.proposer_index,
-          index = sidecars[j].sidecar[].index
+          index = sidecars[j].sidecar[].index,
         ) == true
 
     let
       i3 = len(custodyColumns)
       blockRoot3 =
-        genBlockRoot(
-          int(sidecars[i3].sidecar[].signed_block_header.message.slot))
+        genBlockRoot(int(sidecars[i3].sidecar[].signed_block_header.message.slot))
       sidecars3 =
-        sidecars.toOpenArray(i3, i3 + len(custodyColumns) - 1).
-          mapIt(it.sidecar)
+        sidecars.toOpenArray(i3, i3 + len(custodyColumns) - 1).mapIt(it.sidecar)
       dres3 = bq.popSidecars(blockRoot3)
 
     check:
@@ -1082,16 +1082,17 @@ suite "ColumnQuarantine data structure test suite " & preset():
 
     var
       bq = FuluColumnQuarantine.init(cfg, custodyColumns, quarantine, 2, nil)
-      sidecars: seq[tuple[sidecar: ref fulu.DataColumnSidecar,
-                          blockRoot: Eth2Digest]]
+      sidecars: seq[tuple[sidecar: ref fulu.DataColumnSidecar, blockRoot: Eth2Digest]]
 
     for i in 0 ..< maxSidecars:
       let
         index = i mod len(custodyColumns)
         slot = i div len(custodyColumns) + 100
         sidecar = newClone(
-          genFuluDataColumnSidecar(index = int(custodyColumns[index]),
-                                   slot, proposer_index = i))
+          genFuluDataColumnSidecar(
+            index = int(custodyColumns[index]), slot, proposer_index = i
+          )
+        )
       sidecars.add((sidecar, genBlockRoot(slot)))
 
     # Fill the in-memory quarantine to capacity with `verified` sidecars.
@@ -1107,16 +1108,17 @@ suite "ColumnQuarantine data structure test suite " & preset():
     # be offloaded to disk.
     let
       extra = newClone(
-        genFuluDataColumnSidecar(index = int(custodyColumns[0]), slot = 10000,
-                                 proposer_index = 1000000))
+        genFuluDataColumnSidecar(
+          index = int(custodyColumns[0]), slot = 10000, proposer_index = 1000000
+        )
+      )
       extraRoot = genBlockRoot(10000)
     bq.put(extraRoot, extra, verified = true)
 
     let offloadedRoot = genBlockRoot(100)
     check:
       lenDisk(bq) == len(custodyColumns)
-      quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) ==
-        len(custodyColumns)
+      quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) == len(custodyColumns)
 
     # Popping reloads the offloaded columns from disk. Because the `verified`
     # flag is now carried through the unload/load cycle, none of them should be
@@ -1132,10 +1134,8 @@ suite "ColumnQuarantine data structure test suite " & preset():
     let custodyColumns = [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
     var
       bq = FuluColumnQuarantine.init(cfg, custodyColumns, quarantine, 1, nil)
-      sidecars1: seq[tuple[sidecar: ref fulu.DataColumnSidecar,
-                           blockRoot: Eth2Digest]]
-      sidecars2: seq[tuple[sidecar: ref fulu.DataColumnSidecar,
-                           blockRoot: Eth2Digest]]
+      sidecars1: seq[tuple[sidecar: ref fulu.DataColumnSidecar, blockRoot: Eth2Digest]]
+      sidecars2: seq[tuple[sidecar: ref fulu.DataColumnSidecar, blockRoot: Eth2Digest]]
       epochs1: seq[Epoch]
       epochs2: seq[Epoch]
 
@@ -1149,11 +1149,15 @@ suite "ColumnQuarantine data structure test suite " & preset():
         blockRoot1 = genBlockRoot(slot1)
         blockRoot2 = genBlockRoot(slot2)
         sidecar1 = newClone(
-          genFuluDataColumnSidecar(int(custodyColumns[index]), slot1,
-            proposer_index = i))
+          genFuluDataColumnSidecar(
+            int(custodyColumns[index]), slot1, proposer_index = i
+          )
+        )
         sidecar2 = newClone(
-          genFuluDataColumnSidecar(int(custodyColumns[index]), slot2,
-            proposer_index = 100 + i))
+          genFuluDataColumnSidecar(
+            int(custodyColumns[index]), slot2, proposer_index = 100 + i
+          )
+        )
 
       sidecars1.add((sidecar1, blockRoot1))
       sidecars2.add((sidecar2, blockRoot2))
@@ -1181,46 +1185,46 @@ suite "ColumnQuarantine data structure test suite " & preset():
     check:
       len(bq) == len(sidecars1) + len(sidecars2)
       lenDisk(bq) == len(sidecars1)
-      quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) ==
-        len(sidecars1)
+      quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) == len(sidecars1)
       lenMemory(bq) == len(sidecars2)
 
     for i in 0 ..< len(sidecars1):
       check:
         bq.hasSidecar(
           blockRoot =
-            genBlockRoot(
-              int(sidecars1[i].sidecar[].signed_block_header.message.slot)),
-          slot =
-            sidecars1[i].sidecar[].signed_block_header.message.slot,
+            genBlockRoot(int(sidecars1[i].sidecar[].signed_block_header.message.slot)),
+          slot = sidecars1[i].sidecar[].signed_block_header.message.slot,
           proposer_index =
             sidecars1[i].sidecar[].signed_block_header.message.proposer_index,
-          index = sidecars1[i].sidecar[].index
+          index = sidecars1[i].sidecar[].index,
         ) == true
 
     for i in 0 ..< len(sidecars2):
       check:
         bq.hasSidecar(
           blockRoot =
-            genBlockRoot(
-              int(sidecars2[i].sidecar[].signed_block_header.message.slot)),
-          slot =
-            sidecars2[i].sidecar[].signed_block_header.message.slot,
+            genBlockRoot(int(sidecars2[i].sidecar[].signed_block_header.message.slot)),
+          slot = sidecars2[i].sidecar[].signed_block_header.message.slot,
           proposer_index =
             sidecars2[i].sidecar[].signed_block_header.message.proposer_index,
-          index = sidecars2[i].sidecar[].index
+          index = sidecars2[i].sidecar[].index,
         ) == true
 
     let
-      sidecar = newClone(genFuluDataColumnSidecar(
-        index = int(custodyColumns[0]), slot = 1000000,
-        proposer_index = 2000000))
+      sidecar = newClone(
+        genFuluDataColumnSidecar(
+          index = int(custodyColumns[0]), slot = 1000000, proposer_index = 2000000
+        )
+      )
       blockRoot = genBlockRoot(1000000)
 
     check:
-      bq.hasSidecar(blockRoot = blockRoot, slot = Slot(1000000),
-                    proposer_index = 2000000'u64,
-                    index = custodyColumns[0]) == false
+      bq.hasSidecar(
+        blockRoot = blockRoot,
+        slot = Slot(1000000),
+        proposer_index = 2000000'u64,
+        index = custodyColumns[0],
+      ) == false
 
     bq.put(blockRoot, sidecar, verified = false)
 
@@ -1230,46 +1234,43 @@ suite "ColumnQuarantine data structure test suite " & preset():
       quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) == len(sidecars1)
       lenMemory(bq) == len(sidecars2) - len(custodyColumns) + 1
       bq.hasSidecar(
-        blockRoot = blockRoot, slot = Slot(1000000),
-        proposer_index = 2000000'u64, index = custodyColumns[0]) == true
+        blockRoot = blockRoot,
+        slot = Slot(1000000),
+        proposer_index = 2000000'u64,
+        index = custodyColumns[0],
+      ) == true
 
     for i in 0 ..< len(custodyColumns):
       check:
         bq.hasSidecar(
           blockRoot =
-            genBlockRoot(
-              int(sidecars1[i].sidecar[].signed_block_header.message.slot)),
-          slot =
-            sidecars1[i].sidecar[].signed_block_header.message.slot,
+            genBlockRoot(int(sidecars1[i].sidecar[].signed_block_header.message.slot)),
+          slot = sidecars1[i].sidecar[].signed_block_header.message.slot,
           proposer_index =
             sidecars1[i].sidecar[].signed_block_header.message.proposer_index,
-          index = sidecars1[i].sidecar[].index
+          index = sidecars1[i].sidecar[].index,
         ) == false
 
     for i in len(custodyColumns) ..< len(sidecars1):
       check:
         bq.hasSidecar(
           blockRoot =
-            genBlockRoot(
-              int(sidecars1[i].sidecar[].signed_block_header.message.slot)),
-          slot =
-            sidecars1[i].sidecar[].signed_block_header.message.slot,
+            genBlockRoot(int(sidecars1[i].sidecar[].signed_block_header.message.slot)),
+          slot = sidecars1[i].sidecar[].signed_block_header.message.slot,
           proposer_index =
             sidecars1[i].sidecar[].signed_block_header.message.proposer_index,
-          index = sidecars1[i].sidecar[].index
+          index = sidecars1[i].sidecar[].index,
         ) == true
 
     for i in 0 ..< len(sidecars2):
       check:
         bq.hasSidecar(
           blockRoot =
-            genBlockRoot(
-              int(sidecars2[i].sidecar[].signed_block_header.message.slot)),
-          slot =
-            sidecars2[i].sidecar[].signed_block_header.message.slot,
+            genBlockRoot(int(sidecars2[i].sidecar[].signed_block_header.message.slot)),
+          slot = sidecars2[i].sidecar[].signed_block_header.message.slot,
           proposer_index =
             sidecars2[i].sidecar[].signed_block_header.message.proposer_index,
-          index = sidecars2[i].sidecar[].index
+          index = sidecars2[i].sidecar[].index,
         ) == true
 
     # Pruning memory and database
@@ -1289,7 +1290,7 @@ suite "ColumnQuarantine data structure test suite " & preset():
 
   const ColumnsVectors = [
     ("node", [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))),
-    ("supernode", supernodeColumns)
+    ("supernode", supernodeColumns),
   ]
 
   for cvec in ColumnsVectors:
@@ -1297,8 +1298,7 @@ suite "ColumnQuarantine data structure test suite " & preset():
       let custodyColumns = cvec[1]
       var
         bq = FuluColumnQuarantine.init(cfg, custodyColumns, quarantine, 2, nil)
-        sidecars: seq[tuple[sidecar: ref fulu.DataColumnSidecar,
-                            blockRoot: Eth2Digest]]
+        sidecars: seq[tuple[sidecar: ref fulu.DataColumnSidecar, blockRoot: Eth2Digest]]
 
       let maximumSidecars = bq.size * 2
 
@@ -1306,8 +1306,11 @@ suite "ColumnQuarantine data structure test suite " & preset():
         let
           index = i mod len(custodyColumns)
           slot = i div len(custodyColumns) + 100
-          sidecar = newClone(genFuluDataColumnSidecar(int(custodyColumns[index]),
-            slot, proposer_index = i))
+          sidecar = newClone(
+            genFuluDataColumnSidecar(
+              int(custodyColumns[index]), slot, proposer_index = i
+            )
+          )
         sidecars.add((sidecar, genBlockRoot(slot)))
 
       for item in sidecars:
@@ -1320,42 +1323,39 @@ suite "ColumnQuarantine data structure test suite " & preset():
 
       for i in startPosition ..< maximumSidecars:
         let
-          item =
-            sidecars[i]
-          slot =
-            item.sidecar[].signed_block_header.message.slot
-          proposerIndex =
-            item.sidecar[].signed_block_header.message.proposer_index
-          index =
-            item.sidecar[].index
+          item = sidecars[i]
+          slot = item.sidecar[].signed_block_header.message.slot
+          proposerIndex = item.sidecar[].signed_block_header.message.proposer_index
+          index = item.sidecar[].index
 
         check:
           bq.hasSidecar(
-            blockRoot = item.blockRoot, slot = slot,
-            proposer_index = proposerIndex, index = index) == true
+            blockRoot = item.blockRoot,
+            slot = slot,
+            proposer_index = proposerIndex,
+            index = index,
+          ) == true
 
       for i in 0 ..< startPosition:
         let
-          item =
-            sidecars[i]
-          slot =
-            item.sidecar[].signed_block_header.message.slot
-          proposerIndex =
-            item.sidecar[].signed_block_header.message.proposer_index
-          index =
-            item.sidecar[].index
+          item = sidecars[i]
+          slot = item.sidecar[].signed_block_header.message.slot
+          proposerIndex = item.sidecar[].signed_block_header.message.proposer_index
+          index = item.sidecar[].index
 
         check:
           bq.hasSidecar(
-            blockRoot = item.blockRoot, slot = slot,
-            proposer_index = proposerIndex, index = index) == false
+            blockRoot = item.blockRoot,
+            slot = slot,
+            proposer_index = proposerIndex,
+            index = index,
+          ) == false
 
     test "Empty in-memory scenario test [" & cvec[0] & "]":
       let custodyColumns = cvec[1]
       var
         bq = FuluColumnQuarantine.init(cfg, custodyColumns, quarantine, 2, nil)
-        sidecars: seq[tuple[sidecar: ref fulu.DataColumnSidecar,
-                            blockRoot: Eth2Digest]]
+        sidecars: seq[tuple[sidecar: ref fulu.DataColumnSidecar, blockRoot: Eth2Digest]]
 
       let size = bq.sizeMemory * 2
         # full size of quarantine is bq.sizeMemory + bq.sizeMemory * 2
@@ -1363,8 +1363,11 @@ suite "ColumnQuarantine data structure test suite " & preset():
         let
           index = i mod len(custodyColumns)
           slot = i div len(custodyColumns) + 100
-          sidecar = newClone(genFuluDataColumnSidecar(int(custodyColumns[index]),
-            slot, proposer_index = i))
+          sidecar = newClone(
+            genFuluDataColumnSidecar(
+              int(custodyColumns[index]), slot, proposer_index = i
+            )
+          )
         sidecars.add((sidecar, genBlockRoot(slot)))
 
       for item in sidecars:
@@ -1384,16 +1387,18 @@ suite "ColumnQuarantine data structure test suite " & preset():
         bq.lenMemory() == 0
         bq.lenDisk() == bq.sizeMemory()
 
-      var
-        sidecars2: seq[tuple[sidecar: ref fulu.DataColumnSidecar,
-                             blockRoot: Eth2Digest]]
+      var sidecars2:
+        seq[tuple[sidecar: ref fulu.DataColumnSidecar, blockRoot: Eth2Digest]]
 
       for i in 0 ..< len(custodyColumns):
         let
           index = i mod len(custodyColumns)
           slot = i div len(custodyColumns) + 1000000
-          sidecar = newClone(genFuluDataColumnSidecar(int(custodyColumns[index]),
-            slot, proposer_index = i))
+          sidecar = newClone(
+            genFuluDataColumnSidecar(
+              int(custodyColumns[index]), slot, proposer_index = i
+            )
+          )
         sidecars2.add((sidecar, genBlockRoot(slot)))
 
       # Now we should be able to add new columns to in-memory storage.
@@ -1408,8 +1413,7 @@ suite "ColumnQuarantine data structure test suite " & preset():
       let custodyColumns = cvec[1]
       var
         bq = FuluColumnQuarantine.init(cfg, custodyColumns, quarantine, 2, nil)
-        sidecars: seq[tuple[sidecar: ref fulu.DataColumnSidecar,
-                            blockRoot: Eth2Digest]]
+        sidecars: seq[tuple[sidecar: ref fulu.DataColumnSidecar, blockRoot: Eth2Digest]]
 
       let maximumSidecars = bq.size * 2
 
@@ -1417,8 +1421,11 @@ suite "ColumnQuarantine data structure test suite " & preset():
         let
           index = i mod len(custodyColumns)
           slot = i div len(custodyColumns) + 100
-          sidecar = newClone(genFuluDataColumnSidecar(int(custodyColumns[index]),
-            slot, proposer_index = i))
+          sidecar = newClone(
+            genFuluDataColumnSidecar(
+              int(custodyColumns[index]), slot, proposer_index = i
+            )
+          )
         sidecars.add((sidecar, genBlockRoot(slot)))
 
       case cvec[0]
@@ -1477,7 +1484,7 @@ suite "ColumnQuarantine data structure test suite " & preset():
               sidecars[i].blockRoot,
               sidecars[i].sidecar[].signed_block_header.message.slot,
               sidecars[i].sidecar[].signed_block_header.message.proposer_index,
-              sidecars[i].sidecar[].index
+              sidecars[i].sidecar[].index,
             ) == true
         for i in [3, 4, 5, 6, 7, 13, 14, 15]:
           check:
@@ -1485,7 +1492,7 @@ suite "ColumnQuarantine data structure test suite " & preset():
               sidecars[i].blockRoot,
               sidecars[i].sidecar[].signed_block_header.message.slot,
               sidecars[i].sidecar[].signed_block_header.message.proposer_index,
-              sidecars[i].sidecar[].index
+              sidecars[i].sidecar[].index,
             ) == false
       of "supernode":
         for i in 0 ..< 64:
@@ -1494,7 +1501,7 @@ suite "ColumnQuarantine data structure test suite " & preset():
               sidecars[i].blockRoot,
               sidecars[i].sidecar[].signed_block_header.message.slot,
               sidecars[i].sidecar[].signed_block_header.message.proposer_index,
-              sidecars[i].sidecar[].index
+              sidecars[i].sidecar[].index,
             ) == true
 
         for i in 128 ..< 192:
@@ -1503,7 +1510,7 @@ suite "ColumnQuarantine data structure test suite " & preset():
               sidecars[i].blockRoot,
               sidecars[i].sidecar[].signed_block_header.message.slot,
               sidecars[i].sidecar[].signed_block_header.message.proposer_index,
-              sidecars[i].sidecar[].index
+              sidecars[i].sidecar[].index,
             ) == true
 
         for i in 64 ..< 128:
@@ -1512,7 +1519,7 @@ suite "ColumnQuarantine data structure test suite " & preset():
               sidecars[i].blockRoot,
               sidecars[i].sidecar[].signed_block_header.message.slot,
               sidecars[i].sidecar[].signed_block_header.message.proposer_index,
-              sidecars[i].sidecar[].index
+              sidecars[i].sidecar[].index,
             ) == false
 
         for i in 192 ..< 256:
@@ -1521,19 +1528,17 @@ suite "ColumnQuarantine data structure test suite " & preset():
               sidecars[i].blockRoot,
               sidecars[i].sidecar[].signed_block_header.message.slot,
               sidecars[i].sidecar[].signed_block_header.message.proposer_index,
-              sidecars[i].sidecar[].index
+              sidecars[i].sidecar[].index,
             ) == false
 
       let
-        commitments = [
-          genKzgCommitment(1), genKzgCommitment(2), genKzgCommitment(3)
-        ]
-        block1 = genFuluSignedBeaconBlock(
-          sidecars[0].blockRoot, commitments)
+        commitments = [genKzgCommitment(1), genKzgCommitment(2), genKzgCommitment(3)]
+        block1 = genFuluSignedBeaconBlock(sidecars[0].blockRoot, commitments)
         block2 = genFuluSignedBeaconBlock(
-          sidecars[0 + len(custodyColumns)].blockRoot, commitments)
+          sidecars[0 + len(custodyColumns)].blockRoot, commitments
+        )
 
-      case cvec[0]:
+      case cvec[0]
       of "node":
         check:
           bq.hasSidecars(block1) == false
@@ -1619,29 +1624,32 @@ suite "ColumnQuarantine data structure test suite " & preset():
         compareSidecarsByValue(sidecars1.get(), expect1) == true
         compareSidecarsByValue(sidecars2.get(), expect2) == true
 
-  const
-    EmptyTests = [
-      (
-        "empty:grow", "node->node",
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
-        [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it))
-      ),
-      (
-        "empty:grow", "node->supernode",
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
-        supernodeColumns
-      ),
-      (
-        "empty:shrink", "node->node",
-        [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it)),
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
-      ),
-      (
-        "empty:shrink", "supernode->node",
-        supernodeColumns,
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
-      )
-    ]
+  const EmptyTests = [
+    (
+      "empty:grow",
+      "node->node",
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+      [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it)),
+    ),
+    (
+      "empty:grow",
+      "node->supernode",
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+      supernodeColumns,
+    ),
+    (
+      "empty:shrink",
+      "node->node",
+      [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it)),
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+    ),
+    (
+      "empty:shrink",
+      "supernode->node",
+      supernodeColumns,
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+    ),
+  ]
 
   for vtest in EmptyTests:
     test "ColumnQuarantine: update(" & vtest[0] & ") [" & vtest[1] & "] test":
@@ -1665,37 +1673,38 @@ suite "ColumnQuarantine data structure test suite " & preset():
         bq.custodyMap == ColumnMap.init(vtest[3])
         bq.custodyColumns == toSeq(ColumnMap.init(vtest[3]).items())
 
-  const
-    MemoryTests = [
-      (
-        "memory:grow", "node->node",
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
-        [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it))
-      ),
-      (
-        "memory:grow", "node->supernode",
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
-        supernodeColumns
-      ),
-      (
-        "memory:shrink", "node->node",
-        [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it)),
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
-      ),
-      (
-        "memory:shrink", "supernode->node",
-        supernodeColumns,
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
-      )
-    ]
-
+  const MemoryTests = [
+    (
+      "memory:grow",
+      "node->node",
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+      [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it)),
+    ),
+    (
+      "memory:grow",
+      "node->supernode",
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+      supernodeColumns,
+    ),
+    (
+      "memory:shrink",
+      "node->node",
+      [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it)),
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+    ),
+    (
+      "memory:shrink",
+      "supernode->node",
+      supernodeColumns,
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+    ),
+  ]
 
   for vtest in MemoryTests:
     test "ColumnQuarantine: update(" & vtest[0] & ") [" & vtest[1] & "] test":
       var
         bq = FuluColumnQuarantine.init(cfg, vtest[2], quarantine, 2, nil)
-        sidecars: seq[tuple[sidecar: ref fulu.DataColumnSidecar,
-                            blockRoot: Eth2Digest]]
+        sidecars: seq[tuple[sidecar: ref fulu.DataColumnSidecar, blockRoot: Eth2Digest]]
 
       check:
         len(bq) == 0
@@ -1710,8 +1719,11 @@ suite "ColumnQuarantine data structure test suite " & preset():
           index = i mod len(bq.custodyColumns)
           slot = i div len(bq.custodyColumns) + 100
           blockRoot = genBlockRoot(slot)
-          sidecar = newClone(genFuluDataColumnSidecar(
-            int(bq.custodyColumns[index]), slot, proposer_index = i))
+          sidecar = newClone(
+            genFuluDataColumnSidecar(
+              int(bq.custodyColumns[index]), slot, proposer_index = i
+            )
+          )
         sidecars.add((sidecar, blockRoot))
         bq.put(blockRoot, sidecar, verified = false)
 
@@ -1748,48 +1760,50 @@ suite "ColumnQuarantine data structure test suite " & preset():
         if item.sidecar[].index in bq.custodyMap:
           check:
             bq.hasSidecar(
-              item.blockRoot,
-              item.sidecar[].signed_block_header.message.slot,
+              item.blockRoot, item.sidecar[].signed_block_header.message.slot,
               item.sidecar[].signed_block_header.message.proposer_index,
-              item.sidecar[].index) == true
+              item.sidecar[].index,
+            ) == true
         else:
           check:
             bq.hasSidecar(
-              item.blockRoot,
-              item.sidecar[].signed_block_header.message.slot,
+              item.blockRoot, item.sidecar[].signed_block_header.message.slot,
               item.sidecar[].signed_block_header.message.proposer_index,
-              item.sidecar[].index) == false
+              item.sidecar[].index,
+            ) == false
 
-  const
-    MemoryDiskTests = [
-      (
-        "memory+disk:grow", "node->node",
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
-        [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it))
-      ),
-      (
-        "memory+disk:grow", "node->supernode",
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
-        supernodeColumns
-      ),
-      (
-        "memory+disk:shrink", "node->node",
-        [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it)),
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
-      ),
-      (
-        "memory+disk:shrink", "supernode->node",
-        supernodeColumns,
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
-      )
-    ]
+  const MemoryDiskTests = [
+    (
+      "memory+disk:grow",
+      "node->node",
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+      [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it)),
+    ),
+    (
+      "memory+disk:grow",
+      "node->supernode",
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+      supernodeColumns,
+    ),
+    (
+      "memory+disk:shrink",
+      "node->node",
+      [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it)),
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+    ),
+    (
+      "memory+disk:shrink",
+      "supernode->node",
+      supernodeColumns,
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+    ),
+  ]
 
   for vtest in MemoryDiskTests:
     test "ColumnQuarantine: update(" & vtest[0] & ") [" & vtest[1] & "] test":
       var
         bq = FuluColumnQuarantine.init(cfg, vtest[2], quarantine, 2, nil)
-        sidecars: seq[tuple[sidecar: ref fulu.DataColumnSidecar,
-                            blockRoot: Eth2Digest]]
+        sidecars: seq[tuple[sidecar: ref fulu.DataColumnSidecar, blockRoot: Eth2Digest]]
 
       check:
         len(bq) == 0
@@ -1804,8 +1818,11 @@ suite "ColumnQuarantine data structure test suite " & preset():
           index = i mod len(bq.custodyColumns)
           slot = i div len(bq.custodyColumns) + 100
           blockRoot = genBlockRoot(slot)
-          sidecar = newClone(genFuluDataColumnSidecar(
-            int(bq.custodyColumns[index]), slot, proposer_index = i))
+          sidecar = newClone(
+            genFuluDataColumnSidecar(
+              int(bq.custodyColumns[index]), slot, proposer_index = i
+            )
+          )
         sidecars.add((sidecar, blockRoot))
         bq.put(blockRoot, sidecar, verified = false)
 
@@ -1815,8 +1832,7 @@ suite "ColumnQuarantine data structure test suite " & preset():
         len(bq) == bq.sizeMemory() * 2
         lenDisk(bq) == bq.sizeMemory()
         lenMemory(bq) == bq.sizeMemory()
-        quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) ==
-          lenDisk(bq)
+        quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) == lenDisk(bq)
         bq.custodyMap == ColumnMap.init(vtest[2])
         bq.custodyColumns == toSeq(ColumnMap.init(vtest[2]).items())
 
@@ -1827,8 +1843,7 @@ suite "ColumnQuarantine data structure test suite " & preset():
           len(bq) == bq.sizeMemory() * 2
           lenDisk(bq) == bq.sizeMemory()
           lenMemory(bq) == bq.sizeMemory()
-          quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) ==
-            bq.sizeMemory()
+          quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) == bq.sizeMemory()
           bq.custodyMap == ColumnMap.init(vtest[3])
           bq.custodyColumns == toSeq(ColumnMap.init(vtest[3]).items())
       else:
@@ -1839,8 +1854,7 @@ suite "ColumnQuarantine data structure test suite " & preset():
         # Because we do not do database cleanup immediately database actually
         # holds all the values which was present before update.
         check:
-          quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) ==
-            bq.sizeMemory()
+          quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) == bq.sizeMemory()
         check:
           bq.custodyMap == ColumnMap.init(vtest[3])
           bq.custodyColumns == toSeq(ColumnMap.init(vtest[3]).items())
@@ -1849,21 +1863,20 @@ suite "ColumnQuarantine data structure test suite " & preset():
         if item.sidecar[].index in bq.custodyMap:
           check:
             bq.hasSidecar(
-              item.blockRoot,
-              item.sidecar[].signed_block_header.message.slot,
+              item.blockRoot, item.sidecar[].signed_block_header.message.slot,
               item.sidecar[].signed_block_header.message.proposer_index,
-              item.sidecar[].index) == true
+              item.sidecar[].index,
+            ) == true
         else:
           check:
             bq.hasSidecar(
-              item.blockRoot,
-              item.sidecar[].signed_block_header.message.slot,
+              item.blockRoot, item.sidecar[].signed_block_header.message.slot,
               item.sidecar[].signed_block_header.message.proposer_index,
-              item.sidecar[].index) == false
+              item.sidecar[].index,
+            ) == false
 
       # Re-add pre-update set (new root to force newSidecarsCount > 0)
-      bq.put(
-        genBlockRoot(int.high), sidecars.mapIt(it.sidecar), verified = false)
+      bq.put(genBlockRoot(int.high), sidecars.mapIt(it.sidecar), verified = false)
 
   test "ColumnQuarantine: update() database reload test [node]":
     let
@@ -1878,26 +1891,29 @@ suite "ColumnQuarantine data structure test suite " & preset():
       let
         index = i mod len(bq.custodyColumns)
         slot = i div len(bq.custodyColumns) + 100
-      bq.put(genBlockRoot(slot), newClone(genFuluDataColumnSidecar(
-        int(bq.custodyColumns[index]), slot, proposer_index = i)),
-        verified = false)
+      bq.put(
+        genBlockRoot(slot),
+        newClone(
+          genFuluDataColumnSidecar(
+            int(bq.custodyColumns[index]), slot, proposer_index = i
+          )
+        ),
+        verified = false,
+      )
 
     check:
       lenDisk(bq) == bq.sizeMemory()
-      quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) ==
-        bq.sizeMemory()
+      quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) == bq.sizeMemory()
 
     # Non-custodied columns remain in database.
     bq.update(cfg, limitedColumns)
 
     check:
-      quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) ==
-        bq.sizeMemory()
+      quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar]) == bq.sizeMemory()
 
     let
       diskCount1 = lenDisk(bq)
-      databaseCount1 =
-        quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar])
+      databaseCount1 = quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar])
       # Reloads from database, ignoring non-custodied columns.
       res1 = bq.popSidecars(genBlockRoot(100))
 
@@ -1912,12 +1928,14 @@ suite "ColumnQuarantine data structure test suite " & preset():
 
     let blockRoot = genBlockRoot(101)
     for i, column in droppedColumns.pairs():
-      bq.put(blockRoot, newClone(genFuluDataColumnSidecar(
-        int(column), slot = 101, proposer_index = i)), verified = false)
+      bq.put(
+        blockRoot,
+        newClone(genFuluDataColumnSidecar(int(column), slot = 101, proposer_index = i)),
+        verified = false,
+      )
 
     let
-      databaseCount2 =
-        quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar])
+      databaseCount2 = quarantine.sidecarsCount(typedesc[fulu.DataColumnSidecar])
       # Columns in memory again, so popping ignores stale database copies.
       res2 = bq.popSidecars(genBlockRoot(101))
 
@@ -1937,8 +1955,7 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
     db.close()
 
   test "put()/hasSidecar(index, slot, proposer_index)/remove() test":
-    let custodyColumns =
-      [0, 31, 32, 63, 64, 95, 96, 127].mapIt(ColumnIndex(it))
+    let custodyColumns = [0, 31, 32, 63, 64, 95, 96, 127].mapIt(ColumnIndex(it))
     var bq = GloasColumnQuarantine.init(cfg, custodyColumns, quarantine, 0, nil)
     let
       broot1 = genBlockRoot(1)
@@ -1946,18 +1963,12 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
       broot3 = genBlockRoot(3)
       broot4 = genBlockRoot(4)
       broot5 = genBlockRoot(5)
-      sidecar1 =
-        newClone(genGloasDataColumnSidecar(index = 0, slot = 1))
-      sidecar2 =
-        newClone(genGloasDataColumnSidecar(index = 31, slot = 1))
-      sidecar3 =
-        newClone(genGloasDataColumnSidecar(index = 32, slot = 1))
-      sidecar4 =
-        newClone(genGloasDataColumnSidecar(index = 127, slot = 2))
-      sidecar5 =
-        newClone(genGloasDataColumnSidecar(index = 0, slot = 3))
-      sidecar6 =
-        newClone(genGloasDataColumnSidecar(index = 31, slot = 3))
+      sidecar1 = newClone(genGloasDataColumnSidecar(index = 0, slot = 1))
+      sidecar2 = newClone(genGloasDataColumnSidecar(index = 31, slot = 1))
+      sidecar3 = newClone(genGloasDataColumnSidecar(index = 32, slot = 1))
+      sidecar4 = newClone(genGloasDataColumnSidecar(index = 127, slot = 2))
+      sidecar5 = newClone(genGloasDataColumnSidecar(index = 0, slot = 3))
+      sidecar6 = newClone(genGloasDataColumnSidecar(index = 31, slot = 3))
 
     check:
       bq.hasSidecar(broot1, ColumnIndex(0)) == false
@@ -2080,15 +2091,14 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
       len(bq) == 0
 
   test "put(sidecar)/put([sidecars])/hasSidecars/popSidecars/remove() [node] test":
-    let custodyColumns =
-      [0, 31, 32, 63, 64, 95, 96, 127].mapIt(ColumnIndex(it))
+    let custodyColumns = [0, 31, 32, 63, 64, 95, 96, 127].mapIt(ColumnIndex(it))
     var bq = GloasColumnQuarantine.init(cfg, custodyColumns, quarantine, 0, nil)
     let
       broot1 = genBlockRoot(1)
       broot2 = genBlockRoot(2)
-      sidecars =
-        (0 ..< len(custodyColumns)).mapIt(newClone(genGloasDataColumnSidecar(
-          index = int(custodyColumns[it]), slot = 1)))
+      sidecars = (0 ..< len(custodyColumns)).mapIt(
+        newClone(genGloasDataColumnSidecar(index = int(custodyColumns[it]), slot = 1))
+      )
       envl1 = genGloasSignedExecutionPayloadEnvelope(broot1)
       envl2 = genGloasSignedExecutionPayloadEnvelope(broot2)
 
@@ -2153,9 +2163,9 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
     let
       broot1 = genBlockRoot(1)
       broot2 = genBlockRoot(2)
-      sidecars =
-        (0 ..< len(supernodeColumns) div 2).mapIt(newClone(
-          genGloasDataColumnSidecar(index = int(supernodeColumns[it]), slot = 1)))
+      sidecars = (0 ..< len(supernodeColumns) div 2).mapIt(
+        newClone(genGloasDataColumnSidecar(index = int(supernodeColumns[it]), slot = 1))
+      )
       envl1 = genGloasSignedExecutionPayloadEnvelope(broot1)
       envl2 = genGloasSignedExecutionPayloadEnvelope(broot2)
 
@@ -2209,15 +2219,14 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
     check len(bq) == 0
 
   test "popSidecars tolerates partial custody at DA threshold [node]":
-    const custodyColumns =
-      (0 ..< (NUMBER_OF_COLUMNS div 2 + 32)).mapIt(it.ColumnIndex)
+    const custodyColumns = (0 ..< (NUMBER_OF_COLUMNS div 2 + 32)).mapIt(it.ColumnIndex)
     var bq = GloasColumnQuarantine.init(cfg, custodyColumns, quarantine, 0, nil)
     let broot = genBlockRoot(1)
 
     var present: seq[ref gloas.DataColumnSidecar]
     for i in 0 ..< (NUMBER_OF_COLUMNS div 2):
-      let sc = newClone(genGloasDataColumnSidecar(
-        index = int(custodyColumns[i]), slot = 1))
+      let sc =
+        newClone(genGloasDataColumnSidecar(index = int(custodyColumns[i]), slot = 1))
       bq.put(broot, sc, verified = false)
       present.add(sc)
 
@@ -2230,12 +2239,9 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
 
   test "put()/fetchMissingSidecars/remove test [node]":
     let
-      custodyColumns =
-        [0, 31, 32, 63, 64, 95, 96, 127].mapIt(ColumnIndex(it))
-      peerCustodyColumns1 =
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
-      peerCustodyColumns2 =
-        [1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it))
+      custodyColumns = [0, 31, 32, 63, 64, 95, 96, 127].mapIt(ColumnIndex(it))
+      peerCustodyColumns1 = [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
+      peerCustodyColumns2 = [1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it))
 
     var bq = GloasColumnQuarantine.init(cfg, custodyColumns, quarantine, 0, nil)
     let
@@ -2243,56 +2249,48 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
       broot2 = genBlockRoot(2)
       expected1 = [
         DataColumnsByRootIdentifier(
-          block_root: broot1,
-          indices: DataColumnIndices @[ColumnIndex(63), 64, 95, 96]),
+          block_root: broot1, indices: DataColumnIndices @[ColumnIndex(63), 64, 95, 96]
+        ),
         DataColumnsByRootIdentifier(
-          block_root: broot1,
-          indices: DataColumnIndices @[ColumnIndex(63), 64, 95, 96]),
+          block_root: broot1, indices: DataColumnIndices @[ColumnIndex(63), 64, 95, 96]
+        ),
         DataColumnsByRootIdentifier(
-          block_root: broot1,
-          indices: DataColumnIndices @[ColumnIndex(63), 64, 95, 96]),
+          block_root: broot1, indices: DataColumnIndices @[ColumnIndex(63), 64, 95, 96]
+        ),
         DataColumnsByRootIdentifier(
-          block_root: broot1,
-          indices: DataColumnIndices @[ColumnIndex(63), 64, 95, 96]),
+          block_root: broot1, indices: DataColumnIndices @[ColumnIndex(63), 64, 95, 96]
+        ),
         DataColumnsByRootIdentifier(
-          block_root: broot1,
-          indices: DataColumnIndices @[ColumnIndex(64), 95, 96]),
+          block_root: broot1, indices: DataColumnIndices @[ColumnIndex(64), 95, 96]
+        ),
         DataColumnsByRootIdentifier(
-          block_root: broot1,
-          indices: DataColumnIndices @[ColumnIndex(95), 96]),
+          block_root: broot1, indices: DataColumnIndices @[ColumnIndex(95), 96]
+        ),
         DataColumnsByRootIdentifier(
-          block_root: broot1,
-          indices: DataColumnIndices @[ColumnIndex(96)]),
-        DataColumnsByRootIdentifier(
-          block_root: broot1,
-          indices: DataColumnIndices @[]),
-        DataColumnsByRootIdentifier(
-          block_root: broot1,
-          indices: DataColumnIndices @[])
+          block_root: broot1, indices: DataColumnIndices @[ColumnIndex(96)]
+        ),
+        DataColumnsByRootIdentifier(block_root: broot1, indices: DataColumnIndices @[]),
+        DataColumnsByRootIdentifier(block_root: broot1, indices: DataColumnIndices @[]),
       ]
-      sidecars1 =
-        (0 ..< len(custodyColumns)).mapIt(newClone(genGloasDataColumnSidecar(
-          index = int(custodyColumns[it]), slot = 1)))
-      sidecars2 =
-        (0 ..< len(custodyColumns)).mapIt(newClone(genGloasDataColumnSidecar(
-          index = int(custodyColumns[it]), slot = 2)))
+      sidecars1 = (0 ..< len(custodyColumns)).mapIt(
+        newClone(genGloasDataColumnSidecar(index = int(custodyColumns[it]), slot = 1))
+      )
+      sidecars2 = (0 ..< len(custodyColumns)).mapIt(
+        newClone(genGloasDataColumnSidecar(index = int(custodyColumns[it]), slot = 2))
+      )
 
     for i in 0 ..< len(sidecars1) + 1:
       let
         missing1 = bq.fetchMissingSidecars(broot1)
         missing2 = bq.fetchMissingSidecars(broot2)
-        missing3 =
-          bq.fetchMissingSidecars(broot1, peerCustodyColumns1)
-        missing4 =
-          bq.fetchMissingSidecars(broot2, peerCustodyColumns2)
+        missing3 = bq.fetchMissingSidecars(broot1, peerCustodyColumns1)
+        missing4 = bq.fetchMissingSidecars(broot2, peerCustodyColumns2)
 
       check:
-        compareSidecars(
-          broot1,
-          sidecars1.toOpenArray(i, len(sidecars1) - 1), missing1) == true
-        compareSidecars(
-          broot2,
-          sidecars2.toOpenArray(i, len(sidecars2) - 1), missing2) == true
+        compareSidecars(broot1, sidecars1.toOpenArray(i, len(sidecars1) - 1), missing1) ==
+          true
+        compareSidecars(broot2, sidecars2.toOpenArray(i, len(sidecars2) - 1), missing2) ==
+          true
 
       check:
         compareIdentifiers(expected1[i], missing3)
@@ -2309,24 +2307,21 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
     check len(bq) == 0
 
   test "put()/fetchMissingSidecars/remove test [supernode]":
-    let peerCustodyColumns1 =
-      [15, 20, 33, 41, 42, 97, 100, 126].mapIt(ColumnIndex(it))
+    let peerCustodyColumns1 = [15, 20, 33, 41, 42, 97, 100, 126].mapIt(ColumnIndex(it))
 
     var bq = GloasColumnQuarantine.init(cfg, supernodeColumns, quarantine, 0, nil)
     let
       broot1 = genBlockRoot(1)
       broot2 = genBlockRoot(2)
-      sidecars1 =
-        (0 ..< len(supernodeColumns)).mapIt(newClone(
-          genGloasDataColumnSidecar(index = int(supernodeColumns[it]), slot = 1)))
-      sidecars2 =
-        (0 ..< len(supernodeColumns)).mapIt(newClone(
-          genGloasDataColumnSidecar(index = int(supernodeColumns[it]), slot = 2)))
+      sidecars1 = (0 ..< len(supernodeColumns)).mapIt(
+        newClone(genGloasDataColumnSidecar(index = int(supernodeColumns[it]), slot = 1))
+      )
+      sidecars2 = (0 ..< len(supernodeColumns)).mapIt(
+        newClone(genGloasDataColumnSidecar(index = int(supernodeColumns[it]), slot = 2))
+      )
 
     func checkSupernodeExpected(
-      root: Eth2Digest,
-      index: int,
-      missing: DataColumnsByRootIdentifier
+        root: Eth2Digest, index: int, missing: DataColumnsByRootIdentifier
     ): bool =
       const ExpectedVectors = [
         (@[15, 20, 33, 41, 42, 97, 100, 126], 0 .. 15),
@@ -2334,34 +2329,30 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
         (@[33, 41, 42, 97, 100, 126], 21 .. 33),
         (@[41, 42, 97, 100, 126], 34 .. 41),
         (@[42, 97, 100, 126], 42 .. 42),
-        (@[97, 100, 126], 43 .. 63)
+        (@[97, 100, 126], 43 .. 63),
       ]
 
       doAssert(index in 0 .. 63)
       for expect in ExpectedVectors:
         if index in expect[1]:
-          return len(expect[0]) == len(missing.indices) and
-            missing.block_root == root and
+          return
+            len(expect[0]) == len(missing.indices) and missing.block_root == root and
             (0 ..< len(missing.indices)).allIt(
-              int(missing.indices[it]) == expect[0][it])
+              int(missing.indices[it]) == expect[0][it]
+            )
       false
 
     for i in 0 ..< len(sidecars1) div 2:
       let
         missing1 = bq.fetchMissingSidecars(broot1)
         missing2 = bq.fetchMissingSidecars(broot2)
-        missing3 =
-          bq.fetchMissingSidecars(broot1, peerCustodyColumns1)
+        missing3 = bq.fetchMissingSidecars(broot1, peerCustodyColumns1)
       check:
-        compareSidecars(
-          broot1,
-          sidecars1.toOpenArray(i, len(sidecars1) - 1), missing1) == true
-        compareSidecars(
-          broot2,
-          sidecars2.toOpenArray(i, len(sidecars2) - 1), missing2) == true
-        checkSupernodeExpected(
-          broot1,
-          i, missing3) == true
+        compareSidecars(broot1, sidecars1.toOpenArray(i, len(sidecars1) - 1), missing1) ==
+          true
+        compareSidecars(broot2, sidecars2.toOpenArray(i, len(sidecars2) - 1), missing2) ==
+          true
+        checkSupernodeExpected(broot1, i, missing3) == true
 
       bq.put(broot1, sidecars1[i], verified = false)
       bq.put(broot2, sidecars2[i], verified = false)
@@ -2375,16 +2366,14 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
 
     var
       bq = GloasColumnQuarantine.init(cfg, custodyColumns, quarantine, 0, nil)
-      sidecars: seq[tuple[sidecar: ref gloas.DataColumnSidecar,
-                          blockRoot: Eth2Digest]]
+      sidecars: seq[tuple[sidecar: ref gloas.DataColumnSidecar, blockRoot: Eth2Digest]]
 
     for i in 0 ..< maxSidecars:
       let
         index = i mod len(custodyColumns)
         slot = i div len(custodyColumns) + 100
-        sidecar = newClone(
-          genGloasDataColumnSidecar(
-            index = int(custodyColumns[index]), slot))
+        sidecar =
+          newClone(genGloasDataColumnSidecar(index = int(custodyColumns[index]), slot))
       sidecars.add((sidecar, genBlockRoot(slot)))
 
     for item in sidecars:
@@ -2399,41 +2388,41 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
         bq.hasSidecar(
           blockRoot = genBlockRoot(int(sidecars[i].sidecar[].slot)),
           slot = sidecars[i].sidecar[].slot,
-          index = sidecars[i].sidecar[].index
+          index = sidecars[i].sidecar[].index,
         ) == true
 
     let
       sidecar = newClone(
-        genGloasDataColumnSidecar(
-          index = int(custodyColumns[0]),
-          slot = 10000))
+        genGloasDataColumnSidecar(index = int(custodyColumns[0]), slot = 10000)
+      )
       blockRoot = genBlockRoot(10000)
     check:
-      bq.hasSidecar(blockRoot = blockRoot, slot = Slot(10000),
-                    index = custodyColumns[0]) == false
+      bq.hasSidecar(
+        blockRoot = blockRoot, slot = Slot(10000), index = custodyColumns[0]
+      ) == false
     bq.put(blockRoot, sidecar, verified = false)
     check:
       len(bq) == (len(sidecars) - len(custodyColumns) + 1)
-      bq.hasSidecar(blockRoot = blockRoot, slot = Slot(10000),
-                    index = custodyColumns[0]) == true
+      bq.hasSidecar(
+        blockRoot = blockRoot, slot = Slot(10000), index = custodyColumns[0]
+      ) == true
 
     for i in 0 ..< len(custodyColumns):
       check:
         bq.hasSidecar(
-          blockRoot =
-            genBlockRoot(
-              int(sidecars[i].sidecar[].slot)),
-          slot =
-            sidecars[i].sidecar[].slot,
-          index = sidecars[i].sidecar[].index
+          blockRoot = genBlockRoot(int(sidecars[i].sidecar[].slot)),
+          slot = sidecars[i].sidecar[].slot,
+          index = sidecars[i].sidecar[].index,
         ) == false
 
     # put(openArray[sidecar]) test
 
     let
-      msidecars =
-        (0 ..< len(custodyColumns)).mapIt(newClone(genGloasDataColumnSidecar(
-          index = int(custodyColumns[it]), slot = 100_000)))
+      msidecars = (0 ..< len(custodyColumns)).mapIt(
+        newClone(
+          genGloasDataColumnSidecar(index = int(custodyColumns[it]), slot = 100_000)
+        )
+      )
       mblockRoot = genBlockRoot(20000)
 
     check:
@@ -2443,18 +2432,14 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
 
     for s in msidecars:
       check:
-        bq.hasSidecar(mblockRoot,
-                      s.slot,
-                      s.index) == false
+        bq.hasSidecar(mblockRoot, s.slot, s.index) == false
 
     bq.put(mblockRoot, msidecars, verified = false)
     check len(bq) == beforeLength
 
     for s in msidecars:
       check:
-        bq.hasSidecar(mblockRoot,
-                      s.slot,
-                      s.index) == true
+        bq.hasSidecar(mblockRoot, s.slot, s.index) == true
 
     for i in 0 ..< len(custodyColumns):
       let j = len(custodyColumns) + i
@@ -2462,7 +2447,7 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
         bq.hasSidecar(
           blockRoot = genBlockRoot(int(sidecars[j].sidecar[].slot)),
           slot = sidecars[j].sidecar[].slot,
-          index = sidecars[j].sidecar[].index
+          index = sidecars[j].sidecar[].index,
         ) == false
 
   test "put() duplicate items should not affect counters [node]":
@@ -2491,38 +2476,36 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
 
     check:
       len(bq) == 0
-      len(bq.fetchMissingSidecars(
-        broot1, custodyColumns).indices) == len(custodyColumns)
-      len(bq.fetchMissingSidecars(
-        broot2, custodyColumns).indices) == len(custodyColumns)
+      len(bq.fetchMissingSidecars(broot1, custodyColumns).indices) == len(
+        custodyColumns
+      )
+      len(bq.fetchMissingSidecars(broot2, custodyColumns).indices) == len(
+        custodyColumns
+      )
 
     for index in 0 ..< len(custodyColumns):
       bq.put(broot1, sidecars1[index], verified = false)
       check:
         len(bq) == (index + 1)
-        len(bq.fetchMissingSidecars(
-          broot1, custodyColumns).indices) ==
-            len(custodyColumns) - (index + 1)
+        len(bq.fetchMissingSidecars(broot1, custodyColumns).indices) ==
+          len(custodyColumns) - (index + 1)
       bq.put(broot1, sidecars1d[index], verified = false)
       check:
         len(bq) == (index + 1)
-        len(bq.fetchMissingSidecars(
-          broot1, custodyColumns).indices) ==
-            len(custodyColumns) - (index + 1)
+        len(bq.fetchMissingSidecars(broot1, custodyColumns).indices) ==
+          len(custodyColumns) - (index + 1)
 
     for index in 0 ..< len(custodyColumns):
       bq.put(broot2, sidecars2[index], verified = false)
       check:
         len(bq) == len(custodyColumns) + (index + 1)
-        len(bq.fetchMissingSidecars(
-          broot2, custodyColumns).indices) ==
-            len(custodyColumns) - (index + 1)
+        len(bq.fetchMissingSidecars(broot2, custodyColumns).indices) ==
+          len(custodyColumns) - (index + 1)
       bq.put(broot2, sidecars2d[index], verified = false)
       check:
         len(bq) == len(custodyColumns) + (index + 1)
-        len(bq.fetchMissingSidecars(
-          broot2, custodyColumns).indices) ==
-            len(custodyColumns) - (index + 1)
+        len(bq.fetchMissingSidecars(broot2, custodyColumns).indices) ==
+          len(custodyColumns) - (index + 1)
 
     bq.remove(broot2)
     check len(bq) == len(custodyColumns)
@@ -2572,14 +2555,13 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
       (root: 11, slot: 140, index: 65),
       (root: 11, slot: 140, index: 66),
       (root: 11, slot: 140, index: 95),
-      (root: 11, slot: 140, index: 96)
+      (root: 11, slot: 140, index: 96),
     ]
 
     var bq = GloasColumnQuarantine.init(cfg, custodyColumns, quarantine, 0, nil)
     for item in TestVectors:
       let sidecar =
-        newClone(genGloasDataColumnSidecar(
-          index = item.index, slot = item.slot))
+        newClone(genGloasDataColumnSidecar(index = item.index, slot = item.slot))
       bq.put(genBlockRoot(item.root), sidecar, verified = false)
 
     check:
@@ -2587,9 +2569,8 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
 
     for item in TestVectors:
       check:
-        bq.hasSidecar(
-          genBlockRoot(item.root), Slot(item.slot),
-          ColumnIndex(item.index)) == true
+        bq.hasSidecar(genBlockRoot(item.root), Slot(item.slot), ColumnIndex(item.index)) ==
+          true
 
     bq.pruneAfterFinalization(Epoch(0), Opt.none(Slot))
     check:
@@ -2597,9 +2578,8 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
 
     for item in TestVectors:
       check:
-        bq.hasSidecar(
-          genBlockRoot(item.root), Slot(item.slot),
-          ColumnIndex(item.index)) == true
+        bq.hasSidecar(genBlockRoot(item.root), Slot(item.slot), ColumnIndex(item.index)) ==
+          true
 
     bq.pruneAfterFinalization(Epoch(1), Opt.none(Slot))
     check:
@@ -2607,9 +2587,8 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
 
     for item in TestVectors:
       check:
-        bq.hasSidecar(
-          genBlockRoot(item.root), Slot(item.slot),
-          ColumnIndex(item.index)) == (item.root != 1)
+        bq.hasSidecar(genBlockRoot(item.root), Slot(item.slot), ColumnIndex(item.index)) ==
+          (item.root != 1)
 
     bq.pruneAfterFinalization(Epoch(2), Opt.none(Slot))
     check:
@@ -2617,9 +2596,8 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
 
     for item in TestVectors:
       check:
-        bq.hasSidecar(
-          genBlockRoot(item.root), Slot(item.slot),
-          ColumnIndex(item.index)) == (item.root notin 1 .. 4)
+        bq.hasSidecar(genBlockRoot(item.root), Slot(item.slot), ColumnIndex(item.index)) ==
+          (item.root notin 1 .. 4)
 
     bq.pruneAfterFinalization(Epoch(3), Opt.none(Slot))
     check:
@@ -2627,9 +2605,8 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
 
     for item in TestVectors:
       check:
-        bq.hasSidecar(
-          genBlockRoot(item.root), Slot(item.slot),
-          ColumnIndex(item.index)) == (item.root notin 1 .. 8)
+        bq.hasSidecar(genBlockRoot(item.root), Slot(item.slot), ColumnIndex(item.index)) ==
+          (item.root notin 1 .. 8)
 
     bq.pruneAfterFinalization(Epoch(5), Opt.some(Slot(127)))
     check:
@@ -2638,9 +2615,8 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
     for item in TestVectors:
       let res = item.root notin [1, 2, 3, 4, 5, 6, 7, 8, 11]
       check:
-        bq.hasSidecar(
-          genBlockRoot(item.root), Slot(item.slot),
-          ColumnIndex(item.index)) == res
+        bq.hasSidecar(genBlockRoot(item.root), Slot(item.slot), ColumnIndex(item.index)) ==
+          res
 
     bq.pruneAfterFinalization(Epoch(5), Opt.none(Slot))
     check:
@@ -2648,24 +2624,22 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
 
     for item in TestVectors:
       check:
-        bq.hasSidecar(
-          genBlockRoot(item.root), Slot(item.slot),
-          ColumnIndex(item.index)) == false
+        bq.hasSidecar(genBlockRoot(item.root), Slot(item.slot), ColumnIndex(item.index)) ==
+          false
 
   test "database unload/load test [node]":
     let custodyColumns = [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
 
     var
       bq = GloasColumnQuarantine.init(cfg, custodyColumns, quarantine, 2, nil)
-      sidecars: seq[tuple[sidecar: ref gloas.DataColumnSidecar,
-                          blockRoot: Eth2Digest]]
+      sidecars: seq[tuple[sidecar: ref gloas.DataColumnSidecar, blockRoot: Eth2Digest]]
 
     for i in 0 ..< maxSidecars:
       let
         index = i mod len(custodyColumns)
         slot = i div len(custodyColumns) + 100
-        sidecar = newClone(
-          genGloasDataColumnSidecar(index = int(custodyColumns[index]), slot))
+        sidecar =
+          newClone(genGloasDataColumnSidecar(index = int(custodyColumns[index]), slot))
       sidecars.add((sidecar, genBlockRoot(slot)))
 
     for item in sidecars:
@@ -2684,44 +2658,41 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
         bq.hasSidecar(
           blockRoot = genBlockRoot(int(sidecars[i].sidecar[].slot)),
           slot = sidecars[i].sidecar[].slot,
-          index = sidecars[i].sidecar[].index
+          index = sidecars[i].sidecar[].index,
         ) == true
 
     let
       sidecar = newClone(
-        genGloasDataColumnSidecar(index = int(custodyColumns[0]), slot = 10000))
+        genGloasDataColumnSidecar(index = int(custodyColumns[0]), slot = 10000)
+      )
       blockRoot1 = genBlockRoot(10000)
     check:
       bq.hasSidecar(
-        blockRoot = blockRoot1, slot = Slot(10000),
-        index = custodyColumns[0]) == false
+        blockRoot = blockRoot1, slot = Slot(10000), index = custodyColumns[0]
+      ) == false
 
     bq.put(blockRoot1, sidecar, verified = false)
 
     check:
       len(bq) == len(sidecars) + 1
       lenDisk(bq) == len(custodyColumns)
-      quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar]) ==
-        len(custodyColumns)
+      quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar]) == len(custodyColumns)
       lenMemory(bq) == len(sidecars) - len(custodyColumns) + 1
       bq.hasSidecar(
-        blockRoot = blockRoot1, slot = Slot(10000),
-        index = custodyColumns[0]) == true
+        blockRoot = blockRoot1, slot = Slot(10000), index = custodyColumns[0]
+      ) == true
 
     for i in 0 ..< len(custodyColumns):
       check:
         bq.hasSidecar(
           blockRoot = genBlockRoot(int(sidecars[i].sidecar[].slot)),
           slot = sidecars[i].sidecar[].slot,
-          index = sidecars[i].sidecar[].index
+          index = sidecars[i].sidecar[].index,
         ) == true
 
     let
-      blockRoot2 =
-        genBlockRoot(
-          int(sidecars[0].sidecar[].slot))
-      sidecars2 =
-        sidecars.toOpenArray(0, len(custodyColumns) - 1).mapIt(it.sidecar)
+      blockRoot2 = genBlockRoot(int(sidecars[0].sidecar[].slot))
+      sidecars2 = sidecars.toOpenArray(0, len(custodyColumns) - 1).mapIt(it.sidecar)
       dres = bq.popSidecars(blockRoot2)
 
     check:
@@ -2734,9 +2705,11 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
     # put(openArray[sidecar]) test
 
     let
-      msidecars =
-        (0 ..< len(custodyColumns)).mapIt(newClone(genGloasDataColumnSidecar(
-          index = int(custodyColumns[it]), slot = 100_000)))
+      msidecars = (0 ..< len(custodyColumns)).mapIt(
+        newClone(
+          genGloasDataColumnSidecar(index = int(custodyColumns[it]), slot = 100_000)
+        )
+      )
       mblockRoot = genBlockRoot(20000)
 
     check:
@@ -2744,39 +2717,33 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
 
     for s in msidecars:
       check:
-        bq.hasSidecar(mblockRoot,
-                      s.slot,
-                      s.index) == false
+        bq.hasSidecar(mblockRoot, s.slot, s.index) == false
 
     bq.put(mblockRoot, msidecars, verified = false)
 
     check:
       lenDisk(bq) == len(custodyColumns)
-      quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar]) ==
-        len(custodyColumns)
+      quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar]) == len(custodyColumns)
       len(bq) == len(sidecars) + 1
 
     for s in msidecars:
       check:
-        bq.hasSidecar(mblockRoot,
-                      s.slot,
-                      s.index) == true
+        bq.hasSidecar(mblockRoot, s.slot, s.index) == true
 
     for i in 0 ..< len(custodyColumns):
       let j = len(custodyColumns) + i
       check:
         bq.hasSidecar(
-          blockRoot = genBlockRoot( int(sidecars[j].sidecar[].slot)),
+          blockRoot = genBlockRoot(int(sidecars[j].sidecar[].slot)),
           slot = sidecars[j].sidecar[].slot,
-          index = sidecars[j].sidecar[].index
+          index = sidecars[j].sidecar[].index,
         )
 
     let
       i3 = len(custodyColumns)
       blockRoot3 = genBlockRoot(int(sidecars[i3].sidecar[].slot))
       sidecars3 =
-        sidecars.toOpenArray(i3, i3 + len(custodyColumns) - 1).
-          mapIt(it.sidecar)
+        sidecars.toOpenArray(i3, i3 + len(custodyColumns) - 1).mapIt(it.sidecar)
       dres3 = bq.popSidecars(blockRoot3)
 
     check:
@@ -2790,10 +2757,8 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
     let custodyColumns = [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
     var
       bq = GloasColumnQuarantine.init(cfg, custodyColumns, quarantine, 1, nil)
-      sidecars1: seq[tuple[sidecar: ref gloas.DataColumnSidecar,
-                          blockRoot: Eth2Digest]]
-      sidecars2: seq[tuple[sidecar: ref gloas.DataColumnSidecar,
-                          blockRoot: Eth2Digest]]
+      sidecars1: seq[tuple[sidecar: ref gloas.DataColumnSidecar, blockRoot: Eth2Digest]]
+      sidecars2: seq[tuple[sidecar: ref gloas.DataColumnSidecar, blockRoot: Eth2Digest]]
       epochs1: seq[Epoch]
       epochs2: seq[Epoch]
 
@@ -2804,10 +2769,10 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
         slot2 = i div len(custodyColumns) + 100000
         epoch1 = Slot(slot1).epoch() + 1
         epoch2 = Slot(slot2).epoch() + 1
-        sidecar1 = newClone(
-          genGloasDataColumnSidecar(int(custodyColumns[index]), slot1))
-        sidecar2 = newClone(
-          genGloasDataColumnSidecar(int(custodyColumns[index]), slot2))
+        sidecar1 =
+          newClone(genGloasDataColumnSidecar(int(custodyColumns[index]), slot1))
+        sidecar2 =
+          newClone(genGloasDataColumnSidecar(int(custodyColumns[index]), slot2))
 
       sidecars1.add((sidecar1, genBlockRoot(slot1)))
       sidecars2.add((sidecar2, genBlockRoot(slot2)))
@@ -2834,8 +2799,7 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
     check:
       len(bq) == len(sidecars1) + len(sidecars2)
       lenDisk(bq) == len(sidecars1)
-      quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar]) ==
-        len(sidecars1)
+      quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar]) == len(sidecars1)
       lenMemory(bq) == len(sidecars2)
 
     for i in 0 ..< len(sidecars1):
@@ -2843,7 +2807,7 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
         bq.hasSidecar(
           blockRoot = genBlockRoot(int(sidecars1[i].sidecar[].slot)),
           slot = sidecars1[i].sidecar[].slot,
-          index = sidecars1[i].sidecar[].index
+          index = sidecars1[i].sidecar[].index,
         )
 
     for i in 0 ..< len(sidecars2):
@@ -2851,17 +2815,19 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
         bq.hasSidecar(
           blockRoot = genBlockRoot(int(sidecars2[i].sidecar[].slot)),
           slot = sidecars2[i].sidecar[].slot,
-          index = sidecars2[i].sidecar[].index
+          index = sidecars2[i].sidecar[].index,
         )
 
     let
-      sidecar = newClone(genGloasDataColumnSidecar(
-        index = int(custodyColumns[0]), slot = 1000000))
+      sidecar = newClone(
+        genGloasDataColumnSidecar(index = int(custodyColumns[0]), slot = 1000000)
+      )
       blockRoot = genBlockRoot(1000000)
 
     check:
-      bq.hasSidecar(blockRoot = blockRoot, slot = Slot(1000000),
-                    index = custodyColumns[0]) == false
+      bq.hasSidecar(
+        blockRoot = blockRoot, slot = Slot(1000000), index = custodyColumns[0]
+      ) == false
 
     bq.put(blockRoot, sidecar, verified = false)
 
@@ -2871,15 +2837,15 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
       quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar]) == len(sidecars1)
       lenMemory(bq) == len(sidecars2) - len(custodyColumns) + 1
       bq.hasSidecar(
-        blockRoot = blockRoot, slot = Slot(1000000),
-        index = custodyColumns[0])
+        blockRoot = blockRoot, slot = Slot(1000000), index = custodyColumns[0]
+      )
 
     for i in 0 ..< len(custodyColumns):
       check:
         bq.hasSidecar(
           blockRoot = genBlockRoot(int(sidecars1[i].sidecar[].slot)),
           slot = sidecars1[i].sidecar[].slot,
-          index = sidecars1[i].sidecar[].index
+          index = sidecars1[i].sidecar[].index,
         ) == false
 
     for i in len(custodyColumns) ..< len(sidecars1):
@@ -2887,7 +2853,7 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
         bq.hasSidecar(
           blockRoot = genBlockRoot(int(sidecars1[i].sidecar[].slot)),
           slot = sidecars1[i].sidecar[].slot,
-          index = sidecars1[i].sidecar[].index
+          index = sidecars1[i].sidecar[].index,
         )
 
     for i in 0 ..< len(sidecars2):
@@ -2895,7 +2861,7 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
         bq.hasSidecar(
           blockRoot = genBlockRoot(int(sidecars2[i].sidecar[].slot)),
           slot = sidecars2[i].sidecar[].slot,
-          index = sidecars2[i].sidecar[].index
+          index = sidecars2[i].sidecar[].index,
         )
 
     # Pruning memory and database
@@ -2915,7 +2881,7 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
 
   const ColumnsVectors = [
     ("node", [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))),
-    ("supernode", supernodeColumns)
+    ("supernode", supernodeColumns),
   ]
 
   for cvec in ColumnsVectors:
@@ -2923,8 +2889,8 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
       let custodyColumns = cvec[1]
       var
         bq = GloasColumnQuarantine.init(cfg, custodyColumns, quarantine, 2, nil)
-        sidecars: seq[tuple[sidecar: ref gloas.DataColumnSidecar,
-                            blockRoot: Eth2Digest]]
+        sidecars:
+          seq[tuple[sidecar: ref gloas.DataColumnSidecar, blockRoot: Eth2Digest]]
 
       let maximumSidecars = bq.size * 2
 
@@ -2933,8 +2899,8 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
           index = i mod len(custodyColumns)
           slot = i div len(custodyColumns) + 100
           blockRoot = genBlockRoot(slot)
-          sidecar = newClone(genGloasDataColumnSidecar(
-            int(custodyColumns[index]), slot))
+          sidecar =
+            newClone(genGloasDataColumnSidecar(int(custodyColumns[index]), slot))
         sidecars.add((sidecar, blockRoot))
 
       for item in sidecars:
@@ -2950,23 +2916,27 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
 
         check:
           bq.hasSidecar(
-            blockRoot = item.blockRoot, slot = item.sidecar[].slot,
-            index = item.sidecar[].index)
+            blockRoot = item.blockRoot,
+            slot = item.sidecar[].slot,
+            index = item.sidecar[].index,
+          )
 
       for i in 0 ..< startPosition:
         let item = sidecars[i]
 
         check:
           bq.hasSidecar(
-            blockRoot = item.blockRoot, slot = item.sidecar[].slot,
-            index = item.sidecar[].index) == false
+            blockRoot = item.blockRoot,
+            slot = item.sidecar[].slot,
+            index = item.sidecar[].index,
+          ) == false
 
     test "Empty in-memory scenario test [" & cvec[0] & "]":
       let custodyColumns = cvec[1]
       var
         bq = GloasColumnQuarantine.init(cfg, custodyColumns, quarantine, 2, nil)
-        sidecars: seq[tuple[sidecar: ref gloas.DataColumnSidecar,
-                            blockRoot: Eth2Digest]]
+        sidecars:
+          seq[tuple[sidecar: ref gloas.DataColumnSidecar, blockRoot: Eth2Digest]]
 
       let size = bq.sizeMemory * 2
         # full size of quarantine is bq.sizeMemory + bq.sizeMemory * 2
@@ -2974,8 +2944,8 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
         let
           index = i mod len(custodyColumns)
           slot = i div len(custodyColumns) + 100
-          sidecar = newClone(genGloasDataColumnSidecar(
-            int(custodyColumns[index]), slot))
+          sidecar =
+            newClone(genGloasDataColumnSidecar(int(custodyColumns[index]), slot))
         sidecars.add((sidecar, genBlockRoot(slot)))
 
       for item in sidecars:
@@ -2995,16 +2965,15 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
         bq.lenMemory() == 0
         bq.lenDisk() == bq.sizeMemory()
 
-      var
-        sidecars2: seq[tuple[sidecar: ref gloas.DataColumnSidecar,
-                            blockRoot: Eth2Digest]]
+      var sidecars2:
+        seq[tuple[sidecar: ref gloas.DataColumnSidecar, blockRoot: Eth2Digest]]
 
       for i in 0 ..< len(custodyColumns):
         let
           index = i mod len(custodyColumns)
           slot = i div len(custodyColumns) + 1000000
-          sidecar = newClone(genGloasDataColumnSidecar(
-            int(custodyColumns[index]), slot))
+          sidecar =
+            newClone(genGloasDataColumnSidecar(int(custodyColumns[index]), slot))
         sidecars2.add((sidecar, genBlockRoot(slot)))
 
       # Now we should be able to add new columns to in-memory storage.
@@ -3019,8 +2988,8 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
       let custodyColumns = cvec[1]
       var
         bq = GloasColumnQuarantine.init(cfg, custodyColumns, quarantine, 2, nil)
-        sidecars: seq[tuple[sidecar: ref gloas.DataColumnSidecar,
-                            blockRoot: Eth2Digest]]
+        sidecars:
+          seq[tuple[sidecar: ref gloas.DataColumnSidecar, blockRoot: Eth2Digest]]
 
       let maximumSidecars = bq.size * 2
 
@@ -3028,8 +2997,8 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
         let
           index = i mod len(custodyColumns)
           slot = i div len(custodyColumns) + 100
-          sidecar = newClone(genGloasDataColumnSidecar(
-            int(custodyColumns[index]), slot))
+          sidecar =
+            newClone(genGloasDataColumnSidecar(int(custodyColumns[index]), slot))
         sidecars.add((sidecar, genBlockRoot(slot)))
 
       case cvec[0]
@@ -3087,14 +3056,14 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
             bq.hasSidecar(
               sidecars[i].blockRoot,
               sidecars[i].sidecar[].slot,
-              sidecars[i].sidecar[].index
+              sidecars[i].sidecar[].index,
             )
         for i in [3, 4, 5, 6, 7, 13, 14, 15]:
           check:
             bq.hasSidecar(
               sidecars[i].blockRoot,
               sidecars[i].sidecar[].slot,
-              sidecars[i].sidecar[].index
+              sidecars[i].sidecar[].index,
             ) == false
       of "supernode":
         for i in 0 ..< 64:
@@ -3102,7 +3071,7 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
             bq.hasSidecar(
               sidecars[i].blockRoot,
               sidecars[i].sidecar[].slot,
-              sidecars[i].sidecar[].index
+              sidecars[i].sidecar[].index,
             )
 
         for i in 128 ..< 192:
@@ -3110,7 +3079,7 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
             bq.hasSidecar(
               sidecars[i].blockRoot,
               sidecars[i].sidecar[].slot,
-              sidecars[i].sidecar[].index
+              sidecars[i].sidecar[].index,
             )
 
         for i in 64 ..< 128:
@@ -3118,7 +3087,7 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
             bq.hasSidecar(
               sidecars[i].blockRoot,
               sidecars[i].sidecar[].slot,
-              sidecars[i].sidecar[].index
+              sidecars[i].sidecar[].index,
             ) == false
 
         for i in 192 ..< 256:
@@ -3126,14 +3095,14 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
             bq.hasSidecar(
               sidecars[i].blockRoot,
               sidecars[i].sidecar[].slot,
-              sidecars[i].sidecar[].index
+              sidecars[i].sidecar[].index,
             ) == false
 
       let
         envl1 = genGloasSignedExecutionPayloadEnvelope(sidecars[0].blockRoot)
         envl2 = genGloasSignedExecutionPayloadEnvelope(
-          sidecars[0 + len(custodyColumns)].blockRoot)
-
+          sidecars[0 + len(custodyColumns)].blockRoot
+        )
 
       case cvec[0]
       of "node":
@@ -3227,29 +3196,32 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
         compareSidecarsByValue(sidecars1.get(), expect1)
         compareSidecarsByValue(sidecars2.get(), expect2)
 
-  const
-    EmptyTests = [
-      (
-        "empty:grow", "node->node",
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
-        [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it))
-      ),
-      (
-        "empty:grow", "node->supernode",
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
-        supernodeColumns
-      ),
-      (
-        "empty:shrink", "node->node",
-        [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it)),
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
-      ),
-      (
-        "empty:shrink", "supernode->node",
-        supernodeColumns,
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
-      )
-    ]
+  const EmptyTests = [
+    (
+      "empty:grow",
+      "node->node",
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+      [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it)),
+    ),
+    (
+      "empty:grow",
+      "node->supernode",
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+      supernodeColumns,
+    ),
+    (
+      "empty:shrink",
+      "node->node",
+      [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it)),
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+    ),
+    (
+      "empty:shrink",
+      "supernode->node",
+      supernodeColumns,
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+    ),
+  ]
 
   for vtest in EmptyTests:
     test "GloasColumnQuarantine: update(" & vtest[0] & ") [" & vtest[1] & "] test":
@@ -3273,37 +3245,39 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
         bq.custodyMap == ColumnMap.init(vtest[3])
         bq.custodyColumns == toSeq(ColumnMap.init(vtest[3]).items())
 
-  const
-    MemoryTests = [
-      (
-        "memory:grow", "node->node",
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
-        [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it))
-      ),
-      (
-        "memory:grow", "node->supernode",
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
-        supernodeColumns
-      ),
-      (
-        "memory:shrink", "node->node",
-        [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it)),
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
-      ),
-      (
-        "memory:shrink", "supernode->node",
-        supernodeColumns,
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
-      )
-    ]
-
+  const MemoryTests = [
+    (
+      "memory:grow",
+      "node->node",
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+      [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it)),
+    ),
+    (
+      "memory:grow",
+      "node->supernode",
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+      supernodeColumns,
+    ),
+    (
+      "memory:shrink",
+      "node->node",
+      [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it)),
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+    ),
+    (
+      "memory:shrink",
+      "supernode->node",
+      supernodeColumns,
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+    ),
+  ]
 
   for vtest in MemoryTests:
     test "GloasColumnQuarantine: update(" & vtest[0] & ") [" & vtest[1] & "] test":
       var
         bq = GloasColumnQuarantine.init(cfg, vtest[2], quarantine, 2, nil)
-        sidecars: seq[tuple[sidecar: ref gloas.DataColumnSidecar,
-                            blockRoot: Eth2Digest]]
+        sidecars:
+          seq[tuple[sidecar: ref gloas.DataColumnSidecar, blockRoot: Eth2Digest]]
 
       check:
         len(bq) == 0
@@ -3318,8 +3292,8 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
           index = i mod len(bq.custodyColumns)
           slot = i div len(bq.custodyColumns) + 100
           blockRoot = genBlockRoot(slot)
-          sidecar = newClone(genGloasDataColumnSidecar(
-            int(bq.custodyColumns[index]), slot))
+          sidecar =
+            newClone(genGloasDataColumnSidecar(int(bq.custodyColumns[index]), slot))
         sidecars.add((sidecar, blockRoot))
         bq.put(blockRoot, sidecar, verified = false)
 
@@ -3355,47 +3329,45 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
       for item in sidecars:
         if item.sidecar[].index in bq.custodyMap:
           check:
-            bq.hasSidecar(
-              item.blockRoot,
-              item.sidecar[].slot,
-              item.sidecar[].index)
+            bq.hasSidecar(item.blockRoot, item.sidecar[].slot, item.sidecar[].index)
         else:
           check:
-            bq.hasSidecar(
-              item.blockRoot,
-              item.sidecar[].slot,
-              item.sidecar[].index) == false
+            bq.hasSidecar(item.blockRoot, item.sidecar[].slot, item.sidecar[].index) ==
+              false
 
-  const
-    MemoryDiskTests = [
-      (
-        "memory+disk:grow", "node->node",
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
-        [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it))
-      ),
-      (
-        "memory+disk:grow", "node->supernode",
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
-        supernodeColumns
-      ),
-      (
-        "memory+disk:shrink", "node->node",
-        [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it)),
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
-      ),
-      (
-        "memory+disk:shrink", "supernode->node",
-        supernodeColumns,
-        [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it))
-      )
-    ]
+  const MemoryDiskTests = [
+    (
+      "memory+disk:grow",
+      "node->node",
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+      [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it)),
+    ),
+    (
+      "memory+disk:grow",
+      "node->supernode",
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+      supernodeColumns,
+    ),
+    (
+      "memory+disk:shrink",
+      "node->node",
+      [63, 64, 65, 66, 95, 96, 97, 98, 1, 2, 3, 4, 5, 6, 7, 8].mapIt(ColumnIndex(it)),
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+    ),
+    (
+      "memory+disk:shrink",
+      "supernode->node",
+      supernodeColumns,
+      [63, 64, 65, 66, 95, 96, 97, 98].mapIt(ColumnIndex(it)),
+    ),
+  ]
 
   for vtest in MemoryDiskTests:
     test "GloasColumnQuarantine: update(" & vtest[0] & ") [" & vtest[1] & "] test":
       var
         bq = GloasColumnQuarantine.init(cfg, vtest[2], quarantine, 2, nil)
-        sidecars: seq[tuple[sidecar: ref gloas.DataColumnSidecar,
-                            blockRoot: Eth2Digest]]
+        sidecars:
+          seq[tuple[sidecar: ref gloas.DataColumnSidecar, blockRoot: Eth2Digest]]
 
       check:
         len(bq) == 0
@@ -3410,8 +3382,8 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
           index = i mod len(bq.custodyColumns)
           slot = i div len(bq.custodyColumns) + 100
           blockRoot = genBlockRoot(slot)
-          sidecar = newClone(genGloasDataColumnSidecar(
-            int(bq.custodyColumns[index]), slot))
+          sidecar =
+            newClone(genGloasDataColumnSidecar(int(bq.custodyColumns[index]), slot))
         sidecars.add((sidecar, blockRoot))
         bq.put(blockRoot, sidecar, verified = false)
 
@@ -3421,8 +3393,7 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
         len(bq) == bq.sizeMemory() * 2
         lenDisk(bq) == bq.sizeMemory()
         lenMemory(bq) == bq.sizeMemory()
-        quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar]) ==
-          lenDisk(bq)
+        quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar]) == lenDisk(bq)
         bq.custodyMap == ColumnMap.init(vtest[2])
         bq.custodyColumns == toSeq(ColumnMap.init(vtest[2]).items())
 
@@ -3433,8 +3404,7 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
           len(bq) == bq.sizeMemory() * 2
           lenDisk(bq) == bq.sizeMemory()
           lenMemory(bq) == bq.sizeMemory()
-          quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar]) ==
-            bq.sizeMemory()
+          quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar]) == bq.sizeMemory()
           bq.custodyMap == ColumnMap.init(vtest[3])
           bq.custodyColumns == toSeq(ColumnMap.init(vtest[3]).items())
       else:
@@ -3445,8 +3415,7 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
         # Because we do not do database cleanup immediately database actually
         # holds all the values which was present before update.
         check:
-          quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar]) ==
-            bq.sizeMemory()
+          quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar]) == bq.sizeMemory()
         check:
           bq.custodyMap == ColumnMap.init(vtest[3])
           bq.custodyColumns == toSeq(ColumnMap.init(vtest[3]).items())
@@ -3454,16 +3423,11 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
       for item in sidecars:
         if item.sidecar[].index in bq.custodyMap:
           check:
-            bq.hasSidecar(
-              item.blockRoot,
-              item.sidecar[].slot,
-              item.sidecar[].index)
+            bq.hasSidecar(item.blockRoot, item.sidecar[].slot, item.sidecar[].index)
         else:
           check:
-            bq.hasSidecar(
-              item.blockRoot,
-              item.sidecar[].slot,
-              item.sidecar[].index) == false
+            bq.hasSidecar(item.blockRoot, item.sidecar[].slot, item.sidecar[].index) ==
+              false
 
   test "GloasColumnQuarantine: update() database reload test [node]":
     let
@@ -3478,25 +3442,25 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
       let
         index = i mod len(bq.custodyColumns)
         slot = i div len(bq.custodyColumns) + 100
-      bq.put(genBlockRoot(slot), newClone(genGloasDataColumnSidecar(
-        int(bq.custodyColumns[index]), slot)), verified = false)
+      bq.put(
+        genBlockRoot(slot),
+        newClone(genGloasDataColumnSidecar(int(bq.custodyColumns[index]), slot)),
+        verified = false,
+      )
 
     check:
       lenDisk(bq) == bq.sizeMemory()
-      quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar]) ==
-        bq.sizeMemory()
+      quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar]) == bq.sizeMemory()
 
     # Non-custodied columns remain in database.
     bq.update(cfg, limitedColumns)
 
     check:
-      quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar]) ==
-        bq.sizeMemory()
+      quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar]) == bq.sizeMemory()
 
     let
       diskCount1 = lenDisk(bq)
-      databaseCount1 =
-        quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar])
+      databaseCount1 = quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar])
       # Reloads from database, ignoring non-custodied columns.
       res1 = bq.popSidecars(genBlockRoot(100))
 
@@ -3511,12 +3475,14 @@ suite "GloasColumnQuarantine data structure test suite " & preset():
 
     let blockRoot = genBlockRoot(101)
     for column in droppedColumns:
-      bq.put(blockRoot, newClone(genGloasDataColumnSidecar(int(column), 101)),
-             verified = false)
+      bq.put(
+        blockRoot,
+        newClone(genGloasDataColumnSidecar(int(column), 101)),
+        verified = false,
+      )
 
     let
-      databaseCount2 =
-        quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar])
+      databaseCount2 = quarantine.sidecarsCount(typedesc[gloas.DataColumnSidecar])
       # Columns in memory again, so popping ignores stale database copies.
       res2 = bq.popSidecars(genBlockRoot(101))
 

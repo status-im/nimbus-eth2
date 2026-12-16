@@ -54,9 +54,9 @@ const
   SYNC_SUBCOMMITTEE_SIZE* = SYNC_COMMITTEE_SIZE div SYNC_COMMITTEE_SUBNET_COUNT
 
 # "Note: The sum of the weights equal WEIGHT_DENOMINATOR."
-static: doAssert TIMELY_SOURCE_WEIGHT + TIMELY_TARGET_WEIGHT +
-  TIMELY_HEAD_WEIGHT + SYNC_REWARD_WEIGHT + PROPOSER_WEIGHT ==
-  WEIGHT_DENOMINATOR
+static:
+  doAssert TIMELY_SOURCE_WEIGHT + TIMELY_TARGET_WEIGHT + TIMELY_HEAD_WEIGHT +
+    SYNC_REWARD_WEIGHT + PROPOSER_WEIGHT == WEIGHT_DENOMINATOR
 
 type
   ### New types
@@ -77,30 +77,26 @@ type
 
   # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/altair/validator.md#synccommitteemessage
   SyncCommitteeMessage* = object
-    slot*: Slot
-      ## Slot to which this contribution pertains
+    slot*: Slot ## Slot to which this contribution pertains
 
-    beacon_block_root*: Eth2Digest
-      ## Block root for this signature
+    beacon_block_root*: Eth2Digest ## Block root for this signature
 
-    validator_index*: uint64 # `ValidatorIndex` after validation
+    validator_index*: uint64
+      # `ValidatorIndex` after validation
       ## Index of the validator that produced this signature
 
-    signature*: ValidatorSig
-      ## Signature by the validator over the block root of `slot`
+    signature*: ValidatorSig ## Signature by the validator over the block root of `slot`
 
   # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.10/specs/altair/validator.md#synccommitteecontribution
-  SyncCommitteeAggregationBits* =
-    BitArray[SYNC_SUBCOMMITTEE_SIZE]
+  SyncCommitteeAggregationBits* = BitArray[SYNC_SUBCOMMITTEE_SIZE]
 
   SyncCommitteeContribution* = object
-    slot*: Slot
-      ## Slot to which this contribution pertains
+    slot*: Slot ## Slot to which this contribution pertains
 
-    beacon_block_root*: Eth2Digest
-      ## Block root for this contribution
+    beacon_block_root*: Eth2Digest ## Block root for this contribution
 
-    subcommittee_index*: uint64 # `SyncSubcommitteeIndex` after validation
+    subcommittee_index*: uint64
+      # `SyncSubcommitteeIndex` after validation
       ## The subcommittee this contribution pertains to out of the broader sync
       ## committee
 
@@ -128,7 +124,6 @@ type
     subcommittee_index*: uint64 # `SyncSubcommitteeIndex` after validation
 
   ### Modified/overloaded
-
   EpochParticipationFlags* =
     distinct List[ParticipationFlags, Limit VALIDATOR_REGISTRY_LIMIT]
     ## Not a HashList because the list sees significant updates every block
@@ -138,8 +133,7 @@ type
   InactivityScores* = HashList[uint64, Limit VALIDATOR_REGISTRY_LIMIT]
 
   # https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/altair/beacon-chain.md#beaconstate
-  BeaconState* = object
-    # Versioning
+  BeaconState* = object # Versioning
     genesis_time*: uint64
     genesis_validators_root*: Eth2Digest
     slot*: Slot
@@ -173,25 +167,22 @@ type
       ## Per-epoch sums of slashed effective balances
 
     # Participation
-    previous_epoch_participation*: EpochParticipationFlags
-      ## [Modified in Altair]
-    current_epoch_participation*: EpochParticipationFlags
-      ## [Modified in Altair]
+    previous_epoch_participation*: EpochParticipationFlags ## [Modified in Altair]
+    current_epoch_participation*: EpochParticipationFlags ## [Modified in Altair]
 
     # Finality
-    justification_bits*: JustificationBits
-      ## Bit set for every recent justified epoch
+    justification_bits*: JustificationBits ## Bit set for every recent justified epoch
 
     previous_justified_checkpoint*: Checkpoint
     current_justified_checkpoint*: Checkpoint
     finalized_checkpoint*: Checkpoint
 
     # Inactivity
-    inactivity_scores*: InactivityScores  # [New in Altair]
+    inactivity_scores*: InactivityScores # [New in Altair]
 
     # Light client sync committees
-    current_sync_committee*: SyncCommittee     # [New in Altair]
-    next_sync_committee*: SyncCommittee        # [New in Altair]
+    current_sync_committee*: SyncCommittee # [New in Altair]
+    next_sync_committee*: SyncCommittee # [New in Altair]
 
   ParticipationFlag* {.pure.} = enum
     timelySourceAttester
@@ -203,8 +194,7 @@ type
     flags*: set[ParticipationFlag]
     delta*: RewardDelta
 
-  EpochInfo* = object
-    ## Information about the outcome of epoch processing
+  EpochInfo* = object ## Information about the outcome of epoch processing
     validators*: seq[ParticipationInfo]
     balances*: ParticipatingBalances
 
@@ -225,30 +215,24 @@ type
     ## validators that will have a chance to vote on it through attestations.
     ## Each block collects attestations, or votes, on past blocks, thus a chain
     ## is formed.
-
     slot*: Slot
     proposer_index*: uint64 # `ValidatorIndex` after validation
 
-    parent_root*: Eth2Digest
-      ## Root hash of the previous block
+    parent_root*: Eth2Digest ## Root hash of the previous block
 
-    state_root*: Eth2Digest
-      ## The state root, _after_ this block has been processed
+    state_root*: Eth2Digest ## The state root, _after_ this block has been processed
 
     body*: BeaconBlockBody
 
   SigVerifiedBeaconBlock* = object
     ## A BeaconBlock that contains verified signatures
     ## but that has not been verified for state transition
-
     slot*: Slot
     proposer_index*: uint64 # `ValidatorIndex` after validation
 
-    parent_root*: Eth2Digest
-      ## Root hash of the previous block
+    parent_root*: Eth2Digest ## Root hash of the previous block
 
-    state_root*: Eth2Digest
-      ## The state root, _after_ this block has been processed
+    state_root*: Eth2Digest ## The state root, _after_ this block has been processed
 
     body*: SigVerifiedBeaconBlockBody
 
@@ -278,11 +262,9 @@ type
   # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/altair/beacon-chain.md#beaconblockbody
   BeaconBlockBody* = object
     randao_reveal*: ValidatorSig
-    eth1_data*: Eth1Data
-      ## Eth1 data vote
+    eth1_data*: Eth1Data ## Eth1 data vote
 
-    graffiti*: GraffitiBytes
-      ## Arbitrary data
+    graffiti*: GraffitiBytes ## Arbitrary data
 
     # Operations
     proposer_slashings*: List[ProposerSlashing, Limit MAX_PROPOSER_SLASHINGS]
@@ -309,11 +291,9 @@ type
     ##
     ## The block state transition has NOT been verified
     randao_reveal*: TrustedSig
-    eth1_data*: Eth1Data
-      ## Eth1 data vote
+    eth1_data*: Eth1Data ## Eth1 data vote
 
-    graffiti*: GraffitiBytes
-      ## Arbitrary data
+    graffiti*: GraffitiBytes ## Arbitrary data
 
     # Operations
     proposer_slashings*: List[TrustedProposerSlashing, Limit MAX_PROPOSER_SLASHINGS]
@@ -327,14 +307,11 @@ type
 
   SyncnetBits* = BitArray[SYNC_COMMITTEE_SUBNET_COUNT]
 
-  TrustedBeaconBlockBody* = object
-    ## A full verified block
+  TrustedBeaconBlockBody* = object ## A full verified block
     randao_reveal*: TrustedSig
-    eth1_data*: Eth1Data
-      ## Eth1 data vote
+    eth1_data*: Eth1Data ## Eth1 data vote
 
-    graffiti*: GraffitiBytes
-      ## Arbitrary data
+    graffiti*: GraffitiBytes ## Arbitrary data
 
     # Operations
     proposer_slashings*: List[TrustedProposerSlashing, Limit MAX_PROPOSER_SLASHINGS]
@@ -379,31 +356,27 @@ type
     root* {.dontSerialize.}: Eth2Digest # cached root of signed beacon block
 
   SomeSignedBeaconBlock* =
-    SignedBeaconBlock |
-    SigVerifiedSignedBeaconBlock |
-    TrustedSignedBeaconBlock
-  SomeBeaconBlock* =
-    BeaconBlock |
-    SigVerifiedBeaconBlock |
-    TrustedBeaconBlock
+    SignedBeaconBlock | SigVerifiedSignedBeaconBlock | TrustedSignedBeaconBlock
+  SomeBeaconBlock* = BeaconBlock | SigVerifiedBeaconBlock | TrustedBeaconBlock
   SomeBeaconBlockBody* =
-    BeaconBlockBody |
-    SigVerifiedBeaconBlockBody |
-    TrustedBeaconBlockBody
+    BeaconBlockBody | SigVerifiedBeaconBlockBody | TrustedBeaconBlockBody
 
   SomeSyncAggregate* = SyncAggregate | TrustedSyncAggregate
 
   SyncSubcommitteeIndex* = distinct uint8
   IndexInSyncCommittee* = distinct uint16
 
-chronicles.formatIt BeaconBlock: it.shortLog
-chronicles.formatIt SyncSubcommitteeIndex: uint8(it)
+chronicles.formatIt BeaconBlock:
+  it.shortLog
+chronicles.formatIt SyncSubcommitteeIndex:
+  uint8(it)
 
 func isZero*(v: SyncCommittee): bool =
   allIt(v.pubkeys.data, it.isZero) and v.aggregate_pubkey.isZero
 
 template asList*(epochFlags: EpochParticipationFlags): untyped =
   List[ParticipationFlags, Limit VALIDATOR_REGISTRY_LIMIT] epochFlags
+
 template asList*(epochFlags: var EpochParticipationFlags): untyped =
   List[ParticipationFlags, Limit VALIDATOR_REGISTRY_LIMIT] epochFlags
 
@@ -411,30 +384,34 @@ template asSeq*(epochFlags: EpochParticipationFlags): seq[ParticipationFlags] =
   asList(epochFlags).asSeq
 
 template `[]`*(
-    epochFlags: EpochParticipationFlags,
-    idx: ValidatorIndex|uint64|int): ParticipationFlags =
+    epochFlags: EpochParticipationFlags, idx: ValidatorIndex | uint64 | int
+): ParticipationFlags =
   asList(epochFlags)[idx]
 
 template `[]=`*(
     epochFlags: var EpochParticipationFlags,
-    idx: ValidatorIndex|uint64|int,
-    flags: ParticipationFlags) =
+    idx: ValidatorIndex | uint64 | int,
+    flags: ParticipationFlags,
+) =
   asList(epochFlags)[idx] = flags
 
-template add*(epochFlags: var EpochParticipationFlags, flags: ParticipationFlags): bool =
+template add*(
+    epochFlags: var EpochParticipationFlags, flags: ParticipationFlags
+): bool =
   asList(epochFlags).add flags
 
 template len*(epochFlags: EpochParticipationFlags): int =
   asList(epochFlags).len
 
-template toSszType*(v: EpochParticipationFlags): auto = asList v
+template toSszType*(v: EpochParticipationFlags): auto =
+  asList v
 
 func fromSszBytes*(
     T: type EpochParticipationFlags, bytes: openArray[byte]
 ): T {.raises: [SszError].} =
   readSszValue(bytes, asList(result))
 
-template `[]`*(a: auto; i: SyncSubcommitteeIndex): auto =
+template `[]`*(a: auto, i: SyncSubcommitteeIndex): auto =
   a[i.asInt]
 
 makeLimitedU8(SyncSubcommitteeIndex, SYNC_COMMITTEE_SUBNET_COUNT)
@@ -455,25 +432,22 @@ func shortLog*(v: SomeBeaconBlock): auto =
     voluntary_exits_len: v.body.voluntary_exits.len(),
     sync_committee_participants: v.body.sync_aggregate.num_active_participants,
     block_number: 0'u64, # Bellatrix compat
-    block_hash: "",      # Bellatrix compat
-    parent_hash: "",     # Bellatrix compat
-    fee_recipient: "",   # Bellatrix compat
-    bls_to_execution_changes_len: 0,  # Capella compat
-    blob_kzg_commitments_len: 0,  # Deneb compat
+    block_hash: "", # Bellatrix compat
+    parent_hash: "", # Bellatrix compat
+    fee_recipient: "", # Bellatrix compat
+    bls_to_execution_changes_len: 0, # Capella compat
+    blob_kzg_commitments_len: 0, # Deneb compat
   )
 
 func shortLog*(v: SomeSignedBeaconBlock): auto =
-  (
-    blck: shortLog(v.message),
-    signature: shortLog(v.signature)
-  )
+  (blck: shortLog(v.message), signature: shortLog(v.signature))
 
 func shortLog*(v: SyncCommitteeContribution): auto =
   (
     slot: shortLog(v.slot),
     beacon_block_root: shortLog(v.beacon_block_root),
     subcommittee_index: v.subcommittee_index,
-    aggregation_bits: $v.aggregation_bits
+    aggregation_bits: $v.aggregation_bits,
   )
 
 func shortLog*(v: SyncCommitteeMessage): auto =
@@ -481,7 +455,7 @@ func shortLog*(v: SyncCommitteeMessage): auto =
     slot: shortLog(v.slot),
     beacon_block_root: shortLog(v.beacon_block_root),
     validator_index: v.validator_index,
-    signature: shortLog(v.signature)
+    signature: shortLog(v.signature),
   )
 
 func init*(T: type SyncAggregate): SyncAggregate =
@@ -490,8 +464,7 @@ func init*(T: type SyncAggregate): SyncAggregate =
 func num_active_participants*(v: SomeSyncAggregate): int =
   countOnes(v.sync_committee_bits)
 
-func hasSupermajoritySyncParticipation*(
-    num_active_participants: uint64): bool =
+func hasSupermajoritySyncParticipation*(num_active_participants: uint64): bool =
   const max_active_participants = SYNC_COMMITTEE_SIZE.uint64
   num_active_participants * 3 >= static(max_active_participants * 2)
 
@@ -505,57 +478,55 @@ func shortLog*(v: ContributionAndProof): auto =
   (
     aggregator_index: v.aggregator_index,
     contribution: shortLog(v.contribution),
-    selection_proof: shortLog(v.selection_proof)
+    selection_proof: shortLog(v.selection_proof),
   )
 
 func shortLog*(v: SignedContributionAndProof): auto =
-  (
-    message: shortLog(v.message),
-    signature: shortLog(v.signature)
-  )
+  (message: shortLog(v.message), signature: shortLog(v.signature))
 
-chronicles.formatIt SyncCommitteeMessage: shortLog(it)
-chronicles.formatIt SyncCommitteeContribution: shortLog(it)
-chronicles.formatIt ContributionAndProof: shortLog(it)
-chronicles.formatIt SignedContributionAndProof: shortLog(it)
+chronicles.formatIt SyncCommitteeMessage:
+  shortLog(it)
+chronicles.formatIt SyncCommitteeContribution:
+  shortLog(it)
+chronicles.formatIt ContributionAndProof:
+  shortLog(it)
+chronicles.formatIt SignedContributionAndProof:
+  shortLog(it)
 
 func clear*(info: var EpochInfo) =
   info.validators.setLen(0)
   info.balances.reset()
 
 template asSigned*(
-    x: SigVerifiedSignedBeaconBlock |
-       TrustedSignedBeaconBlock): SignedBeaconBlock =
+    x: SigVerifiedSignedBeaconBlock | TrustedSignedBeaconBlock
+): SignedBeaconBlock =
   isomorphicCast[SignedBeaconBlock](x)
 
 template asSigVerified*(
-    x: SignedBeaconBlock |
-       TrustedSignedBeaconBlock): SigVerifiedSignedBeaconBlock =
+    x: SignedBeaconBlock | TrustedSignedBeaconBlock
+): SigVerifiedSignedBeaconBlock =
   isomorphicCast[SigVerifiedSignedBeaconBlock](x)
 
-template asSigVerified*(
-    x: BeaconBlock | TrustedBeaconBlock): SigVerifiedBeaconBlock =
+template asSigVerified*(x: BeaconBlock | TrustedBeaconBlock): SigVerifiedBeaconBlock =
   isomorphicCast[SigVerifiedBeaconBlock](x)
 
 template asTrusted*(
-    x: SignedBeaconBlock |
-       SigVerifiedSignedBeaconBlock): TrustedSignedBeaconBlock =
+    x: SignedBeaconBlock | SigVerifiedSignedBeaconBlock
+): TrustedSignedBeaconBlock =
   isomorphicCast[TrustedSignedBeaconBlock](x)
 
-template asTrusted*(
-    x: SyncAggregate): TrustedSyncAggregate =
+template asTrusted*(x: SyncAggregate): TrustedSyncAggregate =
   isomorphicCast[TrustedSyncAggregate](x)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/light-client/sync-protocol.md#constants
 const
-  SYNC_AGGREGATE_GINDEX* = get_generalized_index(
-    BeaconBlockBody, "sync_aggregate")
-  FINALIZED_ROOT_GINDEX* = get_generalized_index(
-    BeaconState, "finalized_checkpoint", "root")
-  CURRENT_SYNC_COMMITTEE_GINDEX* = get_generalized_index(
-    BeaconState, "current_sync_committee")
-  NEXT_SYNC_COMMITTEE_GINDEX* = get_generalized_index(
-    BeaconState, "next_sync_committee")
+  SYNC_AGGREGATE_GINDEX* = get_generalized_index(BeaconBlockBody, "sync_aggregate")
+  FINALIZED_ROOT_GINDEX* =
+    get_generalized_index(BeaconState, "finalized_checkpoint", "root")
+  CURRENT_SYNC_COMMITTEE_GINDEX* =
+    get_generalized_index(BeaconState, "current_sync_committee")
+  NEXT_SYNC_COMMITTEE_GINDEX* =
+    get_generalized_index(BeaconState, "next_sync_committee")
 static:
   doAssert SYNC_AGGREGATE_GINDEX == 24.GeneralizedIndex
   doAssert FINALIZED_ROOT_GINDEX == 105.GeneralizedIndex
@@ -563,14 +534,11 @@ static:
   doAssert NEXT_SYNC_COMMITTEE_GINDEX == 55.GeneralizedIndex
 
 type
-  SyncAggregateBranch* =
-    array[log2trunc(SYNC_AGGREGATE_GINDEX), Eth2Digest]
-  FinalityBranch* =
-    array[log2trunc(FINALIZED_ROOT_GINDEX), Eth2Digest]
+  SyncAggregateBranch* = array[log2trunc(SYNC_AGGREGATE_GINDEX), Eth2Digest]
+  FinalityBranch* = array[log2trunc(FINALIZED_ROOT_GINDEX), Eth2Digest]
   CurrentSyncCommitteeBranch* =
     array[log2trunc(CURRENT_SYNC_COMMITTEE_GINDEX), Eth2Digest]
-  NextSyncCommitteeBranch* =
-    array[log2trunc(NEXT_SYNC_COMMITTEE_GINDEX), Eth2Digest]
+  NextSyncCommitteeBranch* = array[log2trunc(NEXT_SYNC_COMMITTEE_GINDEX), Eth2Digest]
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/light-client/sync-protocol.md#lightclientheader
   LightClientHeader* = object
@@ -578,8 +546,7 @@ type
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/light-client/sync-protocol.md#lightclientbootstrap
   LightClientBootstrap* = object
-    header*: LightClientHeader
-      ## Header matching the requested beacon block root
+    header*: LightClientHeader ## Header matching the requested beacon block root
 
     current_sync_committee*: SyncCommittee
       ## Current sync committee corresponding to `header.beacon.state_root`
@@ -587,8 +554,7 @@ type
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/light-client/sync-protocol.md#lightclientupdate
   LightClientUpdate* = object
-    attested_header*: LightClientHeader
-      ## Header attested to by the sync committee
+    attested_header*: LightClientHeader ## Header attested to by the sync committee
 
     next_sync_committee*: SyncCommittee
       ## Next sync committee corresponding to
@@ -599,55 +565,42 @@ type
       ## Finalized header corresponding to `attested_header.beacon.state_root`
     finality_branch*: FinalityBranch
 
-    sync_aggregate*: SyncAggregate
-      ## Sync committee aggregate signature
+    sync_aggregate*: SyncAggregate ## Sync committee aggregate signature
     signature_slot*: Slot
       ## Slot at which the aggregate signature was created (untrusted)
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/light-client/sync-protocol.md#lightclientfinalityupdate
   LightClientFinalityUpdate* = object
-    attested_header*: LightClientHeader
-      ## Header attested to by the sync committee
+    attested_header*: LightClientHeader ## Header attested to by the sync committee
 
     finalized_header*: LightClientHeader
       ## Finalized header corresponding to `attested_header.beacon.state_root`
     finality_branch*: FinalityBranch
 
-    sync_aggregate*: SyncAggregate
-      ## Sync committee aggregate signature
+    sync_aggregate*: SyncAggregate ## Sync committee aggregate signature
     signature_slot*: Slot
       ## Slot at which the aggregate signature was created (untrusted)
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/light-client/sync-protocol.md#lightclientoptimisticupdate
   LightClientOptimisticUpdate* = object
-    attested_header*: LightClientHeader
-      ## Header attested to by the sync committee
+    attested_header*: LightClientHeader ## Header attested to by the sync committee
 
-    sync_aggregate*: SyncAggregate
-      ## Sync committee aggregate signature
+    sync_aggregate*: SyncAggregate ## Sync committee aggregate signature
     signature_slot*: Slot
       ## Slot at which the aggregate signature was created (untrusted)
 
-  SomeLightClientUpdateWithSyncCommittee* =
-    LightClientUpdate
+  SomeLightClientUpdateWithSyncCommittee* = LightClientUpdate
 
-  SomeLightClientUpdateWithFinality* =
-    LightClientUpdate |
-    LightClientFinalityUpdate
+  SomeLightClientUpdateWithFinality* = LightClientUpdate | LightClientFinalityUpdate
 
   SomeLightClientUpdate* =
-    LightClientUpdate |
-    LightClientFinalityUpdate |
-    LightClientOptimisticUpdate
+    LightClientUpdate | LightClientFinalityUpdate | LightClientOptimisticUpdate
 
-  SomeLightClientObject* =
-    LightClientBootstrap |
-    SomeLightClientUpdate
+  SomeLightClientObject* = LightClientBootstrap | SomeLightClientUpdate
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/light-client/sync-protocol.md#lightclientstore
   LightClientStore* = object
-    finalized_header*: LightClientHeader
-      ## Header that is finalized
+    finalized_header*: LightClientHeader ## Header that is finalized
 
     current_sync_committee*: SyncCommittee
       ## Sync committees corresponding to the finalized header
@@ -657,8 +610,7 @@ type
       ## Best available header to switch finalized head to
       ## if we see nothing else
 
-    optimistic_header*: LightClientHeader
-      ## Most recent available reasonably-safe header
+    optimistic_header*: LightClientHeader ## Most recent available reasonably-safe header
 
     previous_max_active_participants*: uint64
       ## Max number of active participants in a sync committee
@@ -705,27 +657,23 @@ type
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/light-client/sync-protocol.md#is_valid_light_client_header
 func is_valid_light_client_header*(
-    header: LightClientHeader, cfg: RuntimeConfig): bool =
+    header: LightClientHeader, cfg: RuntimeConfig
+): bool =
   true
 
 func shortLog*(v: LightClientHeader): auto =
-  (
-    beacon: shortLog(v.beacon)
-  )
+  (beacon: shortLog(v.beacon))
 
 func shortLog*(v: LightClientBootstrap): auto =
-  (
-    header: shortLog(v.header)
-  )
+  (header: shortLog(v.header))
 
 func shortLog*(v: LightClientUpdate): auto =
   (
     attested: shortLog(v.attested_header),
-    has_next_sync_committee:
-      not v.next_sync_committee.isZero,
+    has_next_sync_committee: not v.next_sync_committee.isZero,
     finalized: shortLog(v.finalized_header),
     num_active_participants: v.sync_aggregate.num_active_participants,
-    signature_slot: v.signature_slot
+    signature_slot: v.signature_slot,
   )
 
 func shortLog*(v: LightClientFinalityUpdate): auto =
@@ -733,14 +681,14 @@ func shortLog*(v: LightClientFinalityUpdate): auto =
     attested: shortLog(v.attested_header),
     finalized: shortLog(v.finalized_header),
     num_active_participants: v.sync_aggregate.num_active_participants,
-    signature_slot: v.signature_slot
+    signature_slot: v.signature_slot,
   )
 
 func shortLog*(v: LightClientOptimisticUpdate): auto =
   (
     attested: shortLog(v.attested_header),
     num_active_participants: v.sync_aggregate.num_active_participants,
-    signature_slot: v.signature_slot
+    signature_slot: v.signature_slot,
   )
 
 func shortLog*(v: LightClientEpochData): auto =
@@ -748,11 +696,16 @@ func shortLog*(v: LightClientEpochData): auto =
     epoch: v.epoch,
     parent: shortLog(v.parent_block_header),
     finalized_root: shortLog(v.finalized_root),
-    has_current_sync_committee: v.bootstrap_data.current_sync_committee.len > 0
+    has_current_sync_committee: v.bootstrap_data.current_sync_committee.len > 0,
   )
 
-chronicles.formatIt LightClientBootstrap: shortLog(it)
-chronicles.formatIt LightClientUpdate: shortLog(it)
-chronicles.formatIt LightClientFinalityUpdate: shortLog(it)
-chronicles.formatIt LightClientOptimisticUpdate: shortLog(it)
-chronicles.formatIt LightClientEpochData: shortLog(it)
+chronicles.formatIt LightClientBootstrap:
+  shortLog(it)
+chronicles.formatIt LightClientUpdate:
+  shortLog(it)
+chronicles.formatIt LightClientFinalityUpdate:
+  shortLog(it)
+chronicles.formatIt LightClientOptimisticUpdate:
+  shortLog(it)
+chronicles.formatIt LightClientEpochData:
+  shortLog(it)

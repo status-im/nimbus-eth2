@@ -115,8 +115,10 @@ proc checkJwtSecret*(
     if writeRes.isErr():
       # Allow continuing to run, though this is effectively fatal for a merge
       # client using authentication. This keeps it lower-risk initially.
-      warn "Could not write JWT secret to data directory", jwtSecretPath,
-        errorMsg = ioErrorMsg(writeRes.error), errorCode = $writeRes.error
+      warn "Could not write JWT secret to data directory",
+        jwtSecretPath,
+        errorMsg = ioErrorMsg(writeRes.error),
+        errorCode = $writeRes.error
 
     notice "JWT secret generated", jwtSecretPath
 

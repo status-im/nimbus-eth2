@@ -88,16 +88,15 @@ func contains*(self: ProtoArray, root: Eth2Digest): bool =
   self.find(root) in self.nodes
 
 func slot*(self: ProtoArray, root: Eth2Digest): Opt[Slot] =
-  ok (? self.nodes[self.find(root)]).bid.slot
+  ok (?self.nodes[self.find(root)]).bid.slot
 
 func voting_source*(self: ProtoArray, root: Eth2Digest): Opt[Checkpoint] =
-  ok (? self.nodes[self.find(root)]).checkpoints.justified
+  ok (?self.nodes[self.find(root)]).checkpoints.justified
 
-func unrealized_justified*(
-    self: ProtoArray, root: Eth2Digest): Opt[Checkpoint] =
+func unrealized_justified*(self: ProtoArray, root: Eth2Digest): Opt[Checkpoint] =
   let
     idx = self.find(root)
-    checkpoints = (? self.nodes[idx]).checkpoints
+    checkpoints = (?self.nodes[idx]).checkpoints
   ok self.unrealized.getOrDefault(idx, checkpoints).justified
 
 type NodeCheckpoints* = object
@@ -107,11 +106,11 @@ type NodeCheckpoints* = object
 func checkpoints*(self: ProtoArray, root: Eth2Digest): Opt[NodeCheckpoints] =
   let
     idx = self.find(root)
-    checkpoints = (? self.nodes[idx]).checkpoints
+    checkpoints = (?self.nodes[idx]).checkpoints
   result.ok NodeCheckpoints(
     voting_source: checkpoints.justified,
-    unrealized_justified:
-      self.unrealized.getOrDefault(idx, checkpoints).justified)
+    unrealized_justified: self.unrealized.getOrDefault(idx, checkpoints).justified,
+  )
 
 func node*(self: ProtoArray, idx: Index): Opt[ProtoNode] =
   self.nodes[idx]
@@ -125,54 +124,56 @@ func isFullNode*(self: ProtoArray, root: Eth2Digest, idx: Index): bool =
 # Forward declarations
 # ----------------------------------------------------------------------
 
-func maybeUpdateBestChildAndDescendant(self: var ProtoArray,
-                                       parentIdx: Index,
-                                       childIdx: Index): FcResult[void]
+func maybeUpdateBestChildAndDescendant(
+  self: var ProtoArray, parentIdx: Index, childIdx: Index
+): FcResult[void]
 
-func payloadVariantOutranks(
-    self: ProtoArray, full, empty: ProtoNode): bool
+func payloadVariantOutranks(self: ProtoArray, full, empty: ProtoNode): bool
 
-func nodeIsViableForHead*(
-    self: var ProtoArray, node: ProtoNode, nodeIdx: Index): bool
+func nodeIsViableForHead*(self: var ProtoArray, node: ProtoNode, nodeIdx: Index): bool
 func nodeLeadsToViableHead(
-    self: var ProtoArray, node: ProtoNode, nodeIdx: Index): FcResult[bool]
+  self: var ProtoArray, node: ProtoNode, nodeIdx: Index
+): FcResult[bool]
 
 # ProtoArray routines
 # ----------------------------------------------------------------------
 
 func init*(
-    T: type ProtoArray,
-    finalized: Checkpoint, finalizedSlot, currentSlot: Slot): T =
+    T: type ProtoArray, finalized: Checkpoint, finalizedSlot, currentSlot: Slot
+): T =
   let node = ProtoNode(
     bid: BlockId(slot: finalizedSlot, root: finalized.root),
     parent: Opt.none(int),
-    checkpoints: FinalityCheckpoints(
-      justified: finalized,
-      finalized: finalized))
+    checkpoints: FinalityCheckpoints(justified: finalized, finalized: finalized),
+  )
 
-  T(currentSlot: currentSlot,
+  T(
+    currentSlot: currentSlot,
     checkpoints: node.checkpoints,
     nodes: ProtoNodes(buf: @[node], offset: 0),
-    indices: {node.bid.root: 0}.toTable())
+    indices: {node.bid.root: 0}.toTable(),
+  )
 
 template updateIfBetter(
-    best: var Checkpoint, bestIdx: var Index,
-    unrealized: Checkpoint, unrealizedIdx: Index) =
+    best: var Checkpoint,
+    bestIdx: var Index,
+    unrealized: Checkpoint,
+    unrealizedIdx: Index,
+) =
   if unrealized.epoch > best.epoch or
       (unrealized.epoch == best.epoch and unrealizedIdx < bestIdx):
     best = unrealized
     bestIdx = unrealizedIdx
 
-func unrealized_justified*(
-    self: ProtoArray, justified: Checkpoint): Checkpoint =
+func unrealized_justified*(self: ProtoArray, justified: Checkpoint): Checkpoint =
   result = justified
   var bestIdx = Index.high
   for idx, unrealized in self.unrealized:
     result.updateIfBetter(bestIdx, unrealized.justified, idx)
 
 func realizePendingCheckpoints*(
-    self: var ProtoArray,
-    checkpoints: FinalityCheckpoints): FinalityCheckpoints =
+    self: var ProtoArray, checkpoints: FinalityCheckpoints
+): FinalityCheckpoints =
   # Pull-up chain tips from previous epoch
   var jIdx, fIdx = Index.high
   result = checkpoints
@@ -186,7 +187,7 @@ func realizePendingCheckpoints*(
       self.nodes.buf[physicalIdx].checkpoints = unrealized
       let fullIdx = self.findFull(self.nodes.buf[physicalIdx].bid.root)
       if fullIdx >= self.nodes.offset:
-        self.nodes.buf[fullIdx - self.nodes.offset].checkpoints = unrealized                                                                                                   
+        self.nodes.buf[fullIdx - self.nodes.offset].checkpoints = unrealized
     result.justified.updateIfBetter(jIdx, unrealized.justified, idx)
     result.finalized.updateIfBetter(fIdx, unrealized.finalized, idx)
 
@@ -195,7 +196,8 @@ func realizePendingCheckpoints*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/phase0/fork-choice.md#calculate_committee_fraction
 func calculate_committee_fraction*(
-    unslashed_active_balance: Gwei, committee_percent: uint64): Gwei =
+    unslashed_active_balance: Gwei, committee_percent: uint64
+): Gwei =
   let committee_weight = unslashed_active_balance div SLOTS_PER_EPOCH
   (committee_weight * committee_percent) div 100
 
@@ -210,7 +212,8 @@ func applyScoreChanges*(
     checkpoints: FinalityCheckpoints,
     justifiedUnslashedActiveBalance: Gwei,
     proposerBoostRoot: Eth2Digest,
-    emptyPreferredRoot: Eth2Digest = ZERO_HASH): FcResult[void] =
+    emptyPreferredRoot: Eth2Digest = ZERO_HASH,
+): FcResult[void] =
   ## Iterate backwards through the array, touching all nodes and their parents
   ## and potentially the best-child of each parent.
   #
@@ -225,12 +228,12 @@ func applyScoreChanges*(
   #    updating if the current node should become the best-child
   # 4. If required, update the parent's best-descendant with the current node
   #    or its best-descendant
-  doAssert self.indices.len + self.fullBlockIndices.len == self.nodes.len # By construction
+  doAssert self.indices.len + self.fullBlockIndices.len == self.nodes.len
+    # By construction
   if deltas.len != self.nodes.len:
     return err ForkChoiceError(
-      kind: fcInvalidDeltaLen,
-      deltasLen: deltas.len,
-      indicesLen: self.indices.len)
+      kind: fcInvalidDeltaLen, deltasLen: deltas.len, indicesLen: self.indices.len
+    )
 
   doAssert currentSlot >= self.currentSlot
   self.currentSlot = currentSlot
@@ -244,7 +247,7 @@ func applyScoreChanges*(
 
   ## Alias
   # This cannot raise the IndexError exception, how to tell compiler?
-  template node: untyped {.dirty.} =
+  template node(): untyped {.dirty.} =
     self.nodes.buf[nodePhysicalIdx]
 
   # Default value, if not otherwise set in first node loop
@@ -268,29 +271,23 @@ func applyScoreChanges*(
       # If we find the node for which the proposer boost was previously applied,
       # decrease the delta by the previous score amount.
       let nodeLogicalIdx = nodePhysicalIdx + self.nodes.offset
-      if  (not self.previousProposerBoostRoot.isZero) and
+      if (not self.previousProposerBoostRoot.isZero) and
           self.previousProposerBoostRoot == node.bid.root and
           not self.isFullNode(node.bid.root, nodeLogicalIdx):
-            if  nodeDelta < 0 and
-                nodeDelta - low(Delta) < self.previousProposerBoostScore.int64:
-              return err ForkChoiceError(
-                kind: fcDeltaUnderflow,
-                index: nodePhysicalIdx)
-            nodeDelta -= self.previousProposerBoostScore.int64
+        if nodeDelta < 0 and
+            nodeDelta - low(Delta) < self.previousProposerBoostScore.int64:
+          return err ForkChoiceError(kind: fcDeltaUnderflow, index: nodePhysicalIdx)
+        nodeDelta -= self.previousProposerBoostScore.int64
 
       # If we find the node matching the current proposer boost root, increase
       # the delta by the new score amount.
       #
       # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.3/specs/phase0/fork-choice.md#get_weight
-      if  (not proposerBoostRoot.isZero) and proposerBoostRoot == node.bid.root and
+      if (not proposerBoostRoot.isZero) and proposerBoostRoot == node.bid.root and
           not self.isFullNode(node.bid.root, nodeLogicalIdx):
-        proposerBoostScore =
-          compute_proposer_score(justifiedUnslashedActiveBalance)
-        if  nodeDelta >= 0 and
-            high(Delta) - nodeDelta < proposerBoostScore.int64:
-          return err ForkChoiceError(
-            kind: fcDeltaOverflow,
-            index: nodePhysicalIdx)
+        proposerBoostScore = compute_proposer_score(justifiedUnslashedActiveBalance)
+        if nodeDelta >= 0 and high(Delta) - nodeDelta < proposerBoostScore.int64:
+          return err ForkChoiceError(kind: fcDeltaOverflow, index: nodePhysicalIdx)
         nodeDelta += proposerBoostScore.int64
 
     # Apply the delta to the node
@@ -298,9 +295,7 @@ func applyScoreChanges*(
     # Note that delta can be negative but weight cannot
     let weight = node.weight + nodeDelta
     if weight < 0:
-      return err ForkChoiceError(
-        kind: fcDeltaUnderflow,
-        index: nodePhysicalIdx)
+      return err ForkChoiceError(kind: fcDeltaUnderflow, index: nodePhysicalIdx)
     node.weight = weight
 
     # If the node has a parent, try to update its best-child and best-descendent
@@ -331,9 +326,7 @@ func applyScoreChanges*(
         continue
 
       if parentPhysicalIdx >= deltas.len:
-        return err ForkChoiceError(
-          kind: fcInvalidParentDelta,
-          index: parentPhysicalIdx)
+        return err ForkChoiceError(kind: fcInvalidParentDelta, index: parentPhysicalIdx)
 
       # Back-propagate the nodes delta to its parent.
       deltas[parentPhysicalIdx] += nodeDelta
@@ -355,7 +348,7 @@ func applyScoreChanges*(
         continue
 
       let nodeLogicalIdx = nodePhysicalIdx + self.nodes.offset
-      ? self.maybeUpdateBestChildAndDescendant(parentLogicalIdx, nodeLogicalIdx)
+      ?self.maybeUpdateBestChildAndDescendant(parentLogicalIdx, nodeLogicalIdx)
 
   ok()
 
@@ -365,7 +358,8 @@ func onBlock*(
     parent: Eth2Digest,
     checkpoints: FinalityCheckpoints,
     unrealized = Opt.none(FinalityCheckpoints),
-    parent_payload_status = PAYLOAD_STATUS_PENDING): FcResult[void] =
+    parent_payload_status = PAYLOAD_STATUS_PENDING,
+): FcResult[void] =
   ## Register a block with the fork choice
   ## A block `hasParentInForkChoice` may be false
   ## on fork choice initialization:
@@ -381,9 +375,8 @@ func onBlock*(
   let baseParentIdx = self.find(parent)
   if baseParentIdx < 0:
     return err ForkChoiceError(
-      kind: fcUnknownParent,
-      childRoot: bid.root,
-      parentRoot: parent)
+      kind: fcUnknownParent, childRoot: bid.root, parentRoot: parent
+    )
 
   let parentIdx =
     if parent_payload_status == PAYLOAD_STATUS_FULL:
@@ -398,7 +391,8 @@ func onBlock*(
       bid: bid,
       parent: Opt.some(parentIdx),
       checkpoints: checkpoints,
-      invalid: parentNode.isSome and parentNode.unsafeGet.invalid)
+      invalid: parentNode.isSome and parentNode.unsafeGet.invalid,
+    )
 
   self.indices[node.bid.root] = nodeLogicalIdx
   self.nodes.add node
@@ -406,12 +400,11 @@ func onBlock*(
   if unrealized.isSome:
     self.unrealized[nodeLogicalIdx] = unrealized.get
 
-  ? self.maybeUpdateBestChildAndDescendant(parentIdx, nodeLogicalIdx)
+  ?self.maybeUpdateBestChildAndDescendant(parentIdx, nodeLogicalIdx)
 
   ok()
 
-func onPayloadVerified*(
-    self: var ProtoArray, root: Eth2Digest): FcResult[void] =
+func onPayloadVerified*(self: var ProtoArray, root: Eth2Digest): FcResult[void] =
   if root in self.fullBlockIndices:
     return ok()
 
@@ -429,35 +422,34 @@ func onPayloadVerified*(
     checkpoints: blockNode.checkpoints,
     sharedFinalizedEpoch: blockNode.sharedFinalizedEpoch,
     weight: 0,
-    invalid: blockNode.invalid)
+    invalid: blockNode.invalid,
+  )
 
   self.fullBlockIndices[root] = fullIdx
   self.nodes.add fullNode
 
   if blockNode.parent.isSome:
-    ? self.maybeUpdateBestChildAndDescendant(
-        blockNode.parent.unsafeGet, fullIdx)
+    ?self.maybeUpdateBestChildAndDescendant(blockNode.parent.unsafeGet, fullIdx)
 
   ok()
 
-func findHead*(self: var ProtoArray, head: var Eth2Digest,
-               headIsFull: var bool): FcResult[void] =
+func findHead*(
+    self: var ProtoArray, head: var Eth2Digest, headIsFull: var bool
+): FcResult[void] =
   ## Follows the best-descendant links to find the best-block (i.e. head-block)
   ## and reports whether the chosen head node is the block's FULL variant.
   ##
   ## ️ Warning
   ## The result may not be accurate if `onBlock` is not followed by
   ## `applyScoreChanges` as `onBlock` does not update the whole tree.
-  template justifiedRoot: Eth2Digest = self.checkpoints.justified.root
+  template justifiedRoot(): Eth2Digest =
+    self.checkpoints.justified.root
+
   let justifiedIdx = self.find(justifiedRoot)
   if justifiedIdx < 0:
-    return err ForkChoiceError(
-      kind: fcJustifiedNodeUnknown,
-      blockRoot: justifiedRoot)
+    return err ForkChoiceError(kind: fcJustifiedNodeUnknown, blockRoot: justifiedRoot)
   let justifiedNode = self.nodes[justifiedIdx].valueOr:
-    return err ForkChoiceError(
-      kind: fcInvalidJustifiedIndex,
-      index: justifiedIdx)
+    return err ForkChoiceError(kind: fcInvalidJustifiedIndex, index: justifiedIdx)
 
   # The justified block appears as two payload variants (EMPTY and, if its payload
   # was verified, FULL). Start at PENDING(justified) and expands to both variants:
@@ -470,23 +462,19 @@ func findHead*(self: var ProtoArray, head: var Eth2Digest,
   if fullIdx >= 0:
     let
       fullNode = self.nodes[fullIdx].valueOr:
-        return err ForkChoiceError(
-          kind: fcInvalidJustifiedIndex,
-          index: fullIdx)
-      fullLeadsToViableHead = ? self.nodeLeadsToViableHead(fullNode, fullIdx)
-      emptyLeadsToViableHead =
-        ? self.nodeLeadsToViableHead(justifiedNode, justifiedIdx)
-    if fullLeadsToViableHead and (not emptyLeadsToViableHead or
-        self.payloadVariantOutranks(fullNode, justifiedNode)):
+        return err ForkChoiceError(kind: fcInvalidJustifiedIndex, index: fullIdx)
+      fullLeadsToViableHead = ?self.nodeLeadsToViableHead(fullNode, fullIdx)
+      emptyLeadsToViableHead = ?self.nodeLeadsToViableHead(justifiedNode, justifiedIdx)
+    if fullLeadsToViableHead and (
+      not emptyLeadsToViableHead or self.payloadVariantOutranks(fullNode, justifiedNode)
+    ):
       startIdx = fullIdx
       startBestDescendant = fullNode.bestDescendant
 
   let bestDescendantIdx = startBestDescendant.get(startIdx)
 
   let bestNode = self.nodes[bestDescendantIdx].valueOr:
-    return err ForkChoiceError(
-      kind: fcInvalidBestDescendant,
-      index: bestDescendantIdx)
+    return err ForkChoiceError(kind: fcInvalidBestDescendant, index: bestDescendantIdx)
 
   # Perform a sanity check to ensure the node can be head
   if not self.nodeIsViableForHead(bestNode, bestDescendantIdx):
@@ -495,7 +483,8 @@ func findHead*(self: var ProtoArray, head: var Eth2Digest,
       startRoot: justifiedRoot,
       fkChoiceCheckpoints: self.checkpoints,
       headRoot: justifiedNode.bid.root,
-      headCheckpoints: justifiedNode.checkpoints)
+      headCheckpoints: justifiedNode.checkpoints,
+    )
 
   head = bestNode.bid.root
   headIsFull = self.isFullNode(bestNode.bid.root, bestDescendantIdx)
@@ -511,9 +500,7 @@ func remapIdx(idx: Opt[Index], oldToNew: Table[Index, Index]): Opt[Index] =
       return Opt.some(n)
   Opt.none(Index)
 
-func prune*(
-    self: var ProtoArray,
-    checkpoints: FinalityCheckpoints): FcResult[void] =
+func prune*(self: var ProtoArray, checkpoints: FinalityCheckpoints): FcResult[void] =
   ## Update the tree with new finalization information.
   ## The tree is pruned if and only if:
   ## - `checkpoints.finalized.root` and finalized epoch
@@ -528,8 +515,8 @@ func prune*(
   let finalizedIdx = self.find(checkpoints.finalized.root)
   if finalizedIdx < 0:
     return err ForkChoiceError(
-      kind: fcFinalizedNodeUnknown,
-      blockRoot: checkpoints.finalized.root)
+      kind: fcFinalizedNodeUnknown, blockRoot: checkpoints.finalized.root
+    )
 
   if finalizedIdx == self.nodes.offset:
     # Nothing to do
@@ -538,7 +525,8 @@ func prune*(
   if finalizedIdx < self.nodes.offset:
     return err ForkChoiceError(
       kind: fcPruningFromOutdatedFinalizedRoot,
-      finalizedRoot: checkpoints.finalized.root)
+      finalizedRoot: checkpoints.finalized.root,
+    )
 
   trace "Pruning blocks from fork choice", checkpoints
 
@@ -587,8 +575,7 @@ func prune*(
 
   ok()
 
-func payloadVariantOutranks(
-    self: ProtoArray, full, empty: ProtoNode): bool =
+func payloadVariantOutranks(self: ProtoArray, full, empty: ProtoNode): bool =
   ## Rank a block's two payload variants by the spec `get_head`
   ## order `(get_weight, get_payload_status_tiebreaker)`
   let
@@ -598,11 +585,18 @@ func payloadVariantOutranks(
     boost =
       if empty.bid.root == self.previousProposerBoostRoot:
         self.previousProposerBoostScore.int64
-      else: 0'i64
+      else:
+        0'i64
     fullWeight =
-      if isPrevSlot: 0'i64 else: full.weight - full.pendingWeight
+      if isPrevSlot:
+        0'i64
+      else:
+        full.weight - full.pendingWeight
     emptyWeight =
-      if isPrevSlot: 0'i64 else: empty.weight - empty.pendingWeight - boost
+      if isPrevSlot:
+        0'i64
+      else:
+        empty.weight - empty.pendingWeight - boost
   if fullWeight != emptyWeight:
     fullWeight > emptyWeight
   elif isPrevSlot:
@@ -613,16 +607,17 @@ func payloadVariantOutranks(
   else:
     true
 
-func wholeBlockWeight(
-    self: ProtoArray, node: ProtoNode, nodeIdx: Index): int64 =
+func wholeBlockWeight(self: ProtoArray, node: ProtoNode, nodeIdx: Index): int64 =
   # The block's EMPTY-variant weight + FULL-variant weight
   var weight = node.weight
 
   let
     fullIdx = self.findFull(node.bid.root)
     variantIdx =
-      if fullIdx == nodeIdx: self.find(node.bid.root)
-      else: fullIdx
+      if fullIdx == nodeIdx:
+        self.find(node.bid.root)
+      else:
+        fullIdx
 
   if variantIdx >= 0:
     let variant = self.nodes[variantIdx]
@@ -631,7 +626,8 @@ func wholeBlockWeight(
   weight
 
 func maybeUpdateBestChildAndDescendant(
-    self: var ProtoArray, parentIdx: Index, childIdx: Index): FcResult[void] =
+    self: var ProtoArray, parentIdx: Index, childIdx: Index
+): FcResult[void] =
   ## Observe the parent at `parentIdx` with respect to the child at `childIdx` and
   ## potentially modify the `parent.bestChild` and `parent.bestDescendant` values
   ##
@@ -646,15 +642,10 @@ func maybeUpdateBestChildAndDescendant(
 
   let
     child = self.nodes[childIdx].valueOr:
-      return err ForkChoiceError(
-        kind: fcInvalidNodeIndex,
-        index: childIdx)
+      return err ForkChoiceError(kind: fcInvalidNodeIndex, index: childIdx)
     parent = self.nodes[parentIdx].valueOr:
-      return err ForkChoiceError(
-        kind: fcInvalidNodeIndex,
-        index: parentIdx)
-    childLeadsToViableHead =
-      ? self.nodeLeadsToViableHead(child, childIdx)
+      return err ForkChoiceError(kind: fcInvalidNodeIndex, index: parentIdx)
+    childLeadsToViableHead = ?self.nodeLeadsToViableHead(child, childIdx)
 
     # A block's EMPTY and FULL nodes fork the descendant tree: a block that
     # built on EMPTY is not a descendant of FULL (and vice versa). A childless
@@ -665,10 +656,12 @@ func maybeUpdateBestChildAndDescendant(
     # Aliases to the 3 possible (bestChild, bestDescendant) tuples
     changeToNone = (Opt.none(Index), Opt.none(Index))
     changeToChild = (
+      Opt.some(childIdx),
+      if effectiveBestDescendant.isSome():
+        effectiveBestDescendant
+      else:
         Opt.some(childIdx),
-        if effectiveBestDescendant.isSome(): effectiveBestDescendant
-        else: Opt.some(childIdx)
-      )
+    )
     noChange = (parent.bestChild, parent.bestDescendant)
 
     # TODO: state-machine? The control-flow is messy
@@ -686,11 +679,10 @@ func maybeUpdateBestChildAndDescendant(
         else:
           let
             bestChild = self.nodes[bestChildIdx].valueOr:
-              return err ForkChoiceError(
-                kind: fcInvalidBestDescendant,
-                index: bestChildIdx)
+              return
+                err ForkChoiceError(kind: fcInvalidBestDescendant, index: bestChildIdx)
             bestChildLeadsToViableHead =
-              ? self.nodeLeadsToViableHead(bestChild, bestChildIdx)
+              ?self.nodeLeadsToViableHead(bestChild, bestChildIdx)
           if childLeadsToViableHead and not bestChildLeadsToViableHead:
             # The child leads to a viable head, but the current best-child doesn't
             changeToChild
@@ -701,7 +693,10 @@ func maybeUpdateBestChildAndDescendant(
             # Same block's two payload variants, rank by the spec get_head order.
             let
               (full, empty) =
-                if childIsFull: (child, bestChild) else: (bestChild, child)
+                if childIsFull:
+                  (child, bestChild)
+                else:
+                  (bestChild, child)
               fullOutranks = self.payloadVariantOutranks(full, empty)
             # The child wins iff the winning variant is the child's own variant.
             if fullOutranks == childIsFull: changeToChild else: noChange
@@ -726,14 +721,14 @@ func maybeUpdateBestChildAndDescendant(
           # There is no current best-child but the child is not viable
           noChange
 
-  self.nodes.buf[parentIdx - self.nodes.offset]
-    .bestChild = newBestChild
-  self.nodes.buf[parentIdx - self.nodes.offset]
-    .bestDescendant = newBestDescendant
+  self.nodes.buf[parentIdx - self.nodes.offset].bestChild = newBestChild
+
+  self.nodes.buf[parentIdx - self.nodes.offset].bestDescendant = newBestDescendant
   ok()
 
 func nodeLeadsToViableHead(
-    self: var ProtoArray, node: ProtoNode, nodeIdx: Index): FcResult[bool] =
+    self: var ProtoArray, node: ProtoNode, nodeIdx: Index
+): FcResult[bool] =
   ## Indicates if the node itself or its best-descendant are viable
   ## for blockchain head
   let bestDescendantIsViableForHead = block:
@@ -741,17 +736,15 @@ func nodeLeadsToViableHead(
       let
         bestDescendantIdx = node.bestDescendant.unsafeGet()
         bestDescendant = self.nodes[bestDescendantIdx].valueOr:
-          return err ForkChoiceError(
-            kind: fcInvalidBestDescendant,
-            index: bestDescendantIdx)
+          return
+            err ForkChoiceError(kind: fcInvalidBestDescendant, index: bestDescendantIdx)
       self.nodeIsViableForHead(bestDescendant, bestDescendantIdx)
     else:
       false
 
   ok(bestDescendantIsViableForHead or self.nodeIsViableForHead(node, nodeIdx))
 
-func nodeIsViableForHead*(
-    self: var ProtoArray, node: ProtoNode, nodeIdx: Index): bool =
+func nodeIsViableForHead*(self: var ProtoArray, node: ProtoNode, nodeIdx: Index): bool =
   ## This is the equivalent of `filter_block_tree` function in consensus specs
   ## https://github.com/ethereum/consensus-specs/blob/v1.3.0/specs/phase0/fork-choice.md#filter_block_tree
 
@@ -767,8 +760,7 @@ func nodeIsViableForHead*(
   if not correctJustified:
     # The voting source should be either at the same height as the store's
     # justified checkpoint or not more than two epochs ago
-    correctJustified =
-      node.checkpoints.justified.epoch + 2 >= self.currentSlot.epoch
+    correctJustified = node.checkpoints.justified.epoch + 2 >= self.currentSlot.epoch
 
   if not correctJustified:
     false
@@ -800,15 +792,16 @@ func nodeIsViableForHead*(
       # or we reached the `finalizedSlot` and the root matches expectations
       let ancestorSlot = ancestor.unsafeGet.bid.slot
       var idx = nodeIdx
-      template mutableNode: untyped = self.nodes.buf[idx - self.nodes.offset]
+      template mutableNode(): untyped =
+        self.nodes.buf[idx - self.nodes.offset]
+
       while mutableNode.bid.slot > ancestorSlot:
         mutableNode.sharedFinalizedEpoch = finalizedEpoch
         idx = mutableNode.parent.unsafeGet
       mutableNode.sharedFinalizedEpoch = finalizedEpoch
       true
 
-func propagateInvalidity*(
-    self: var ProtoArray, startPhysicalIdx: Index) =
+func propagateInvalidity*(self: var ProtoArray, startPhysicalIdx: Index) =
   # Called when startPhysicalIdx is updated in a parent role, so the pairs of
   # indices generated of (parent, child) where both >= startPhysicalIdx, mean
   # the loop in general from the child's perspective starts one index higher.
@@ -870,8 +863,7 @@ iterator items*(self: ProtoArray): ProtoArrayItem =
           Opt.none(FinalityCheckpoints)
       parentRoot = self.nodes.root(node.parent)
       parentIsFull =
-        node.parent.isSome and
-          self.isFullNode(parentRoot, node.parent.unsafeGet)
+        node.parent.isSome and self.isFullNode(parentRoot, node.parent.unsafeGet)
 
     yield ProtoArrayItem(
       bid: node.bid,
@@ -884,7 +876,8 @@ iterator items*(self: ProtoArray): ProtoArrayItem =
       isFull: self.isFullNode(node.bid.root, nodeLogicalIdx),
       parentIsFull: parentIsFull,
       bestChild: self.nodes.root(node.bestChild),
-      bestDescendant: self.nodes.root(node.bestDescendant))
+      bestDescendant: self.nodes.root(node.bestDescendant),
+    )
 
 # Sanity checks
 # ----------------------------------------------------------------------
@@ -896,19 +889,31 @@ when isMainModule:
   echo "Sanity checks on fork choice tiebreaks"
 
   block:
-    const a = Eth2Digest.fromHex("0x0000000000000001000000000000000000000000000000000000000000000000")
-    const b = Eth2Digest.fromHex("0x0000000000000000000000000000000000000000000000000000000000000000") # sha256(1)
+    const a = Eth2Digest.fromHex(
+      "0x0000000000000001000000000000000000000000000000000000000000000000"
+    )
+    const b = Eth2Digest.fromHex(
+      "0x0000000000000000000000000000000000000000000000000000000000000000"
+    ) # sha256(1)
 
     doAssert tiebreak(a, b)
 
   block:
-    const a = Eth2Digest.fromHex("0x0000000000000002000000000000000000000000000000000000000000000000")
-    const b = Eth2Digest.fromHex("0x0000000000000001000000000000000000000000000000000000000000000000") # sha256(1)
+    const a = Eth2Digest.fromHex(
+      "0x0000000000000002000000000000000000000000000000000000000000000000"
+    )
+    const b = Eth2Digest.fromHex(
+      "0x0000000000000001000000000000000000000000000000000000000000000000"
+    ) # sha256(1)
 
     doAssert tiebreak(a, b)
 
   block:
-    const a = Eth2Digest.fromHex("0xD86E8112F3C4C4442126F8E9F44F16867DA487F29052BF91B810457DB34209A4") # sha256(2)
-    const b = Eth2Digest.fromHex("0x7C9FA136D4413FA6173637E883B6998D32E1D675F88CDDFF9DCBCF331820F4B8") # sha256(1)
+    const a = Eth2Digest.fromHex(
+      "0xD86E8112F3C4C4442126F8E9F44F16867DA487F29052BF91B810457DB34209A4"
+    ) # sha256(2)
+    const b = Eth2Digest.fromHex(
+      "0x7C9FA136D4413FA6173637E883B6998D32E1D675F88CDDFF9DCBCF331820F4B8"
+    ) # sha256(1)
 
     doAssert tiebreak(a, b)

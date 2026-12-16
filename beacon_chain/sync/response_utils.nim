@@ -7,11 +7,12 @@
 
 {.push raises: [].}
 
-import std/[sequtils, strutils],
-       results,
-       ../spec/[helpers, forks, peerdas_helpers, column_map],
-       ../consensus_object_pools/column_quarantine,
-       ./[sync_range, sync_response]
+import
+  std/[sequtils, strutils],
+  results,
+  ../spec/[helpers, forks, peerdas_helpers, column_map],
+  ../consensus_object_pools/column_quarantine,
+  ./[sync_range, sync_response]
 
 export results, sync_range, sync_response
 
@@ -31,45 +32,37 @@ type
     parent_root*: Eth2Digest
     slot*: Slot
 
-  FuluColumnSidecarResponseRecord* =
-    SidecarResponseRecord[fulu.DataColumnSidecar]
-  GloasColumnSidecarResponseRecord* =
-    SidecarResponseRecord[gloas.DataColumnSidecar]
+  FuluColumnSidecarResponseRecord* = SidecarResponseRecord[fulu.DataColumnSidecar]
+  GloasColumnSidecarResponseRecord* = SidecarResponseRecord[gloas.DataColumnSidecar]
 
   MissingErrorKind* {.pure.} = enum
-    Blocks, Sidecars, Envelopes
+    Blocks
+    Sidecars
+    Envelopes
 
 func `$`*(m: MissingErrorKind): string =
   case m
-  of MissingErrorKind.Blocks:
-    "Some of the blocks are missing"
-  of MissingErrorKind.Sidecars:
-    "Some of the sidecars are missing"
-  of MissingErrorKind.Envelopes:
-    "Some of the envelopes are missing"
+  of MissingErrorKind.Blocks: "Some of the blocks are missing"
+  of MissingErrorKind.Sidecars: "Some of the sidecars are missing"
+  of MissingErrorKind.Envelopes: "Some of the envelopes are missing"
 
-func toEnvelopeHid*(
-  envelope: gloas.SignedExecutionPayloadEnvelope
-): EnvelopeHid =
+func toEnvelopeHid*(envelope: gloas.SignedExecutionPayloadEnvelope): EnvelopeHid =
   EnvelopeHid(
     root: envelope.message.beacon_block_root,
     parent_root: envelope.message.parent_beacon_block_root,
-    slot: envelope.message.payload.slot_number)
+    slot: envelope.message.payload.slot_number,
+  )
 
-func toBlockHid*(
-  blck: ForkedSignedBeaconBlock
-): BlockHid =
+func toBlockHid*(blck: ForkedSignedBeaconBlock): BlockHid =
   withBlck(blck):
     BlockHid(
       root: forkyBlck.root,
       parent_root: forkyBlck.message.parent_root,
-      slot: forkyBlck.message.slot)
+      slot: forkyBlck.message.slot,
+    )
 
-func shortLog*[T: SidecarType](
-    a: openArray[SidecarResponseRecord[T]]
-): string =
-  "[" & a.mapIt(shortLog(it.block_root) & "/" &
-     $it.sidecar[].index).join(",") & "]"
+func shortLog*[T: SidecarType](a: openArray[SidecarResponseRecord[T]]): string =
+  "[" & a.mapIt(shortLog(it.block_root) & "/" & $it.sidecar[].index).join(",") & "]"
 
 func shortLog*(eid: EnvelopeHid): string =
   $eid.slot & "@" & shortLog(eid.root) & ">" & shortLog(eid.parent_root)
@@ -81,7 +74,7 @@ func groupSidecars*(
     cfg: RuntimeConfig,
     srange: SyncRange,
     map: ColumnMap,
-    columns: openArray[ref fulu.DataColumnSidecar]
+    columns: openArray[ref fulu.DataColumnSidecar],
 ): Result[seq[FuluColumnSidecarResponseRecord], cstring] =
   # We do not do signature verifications here, just because it will be done
   # later by block_processor. So the only thing we validating is that we
@@ -106,20 +99,18 @@ func groupSidecars*(
         if uint64(grouped[^1].sidecar[].index) >= uint64(sidecar[].index):
           return err("Invalid order or duplicate data column sidecars found")
 
-    ? verify_data_column_sidecar(cfg, sidecar[])
+    ?verify_data_column_sidecar(cfg, sidecar[])
     # TODO (cheatfate): Batch verification could improve performance here.
-    ? verify_data_column_sidecar_inclusion_proof(sidecar[])
+    ?verify_data_column_sidecar_inclusion_proof(sidecar[])
 
     grouped.add(
-      FuluColumnSidecarResponseRecord(
-        block_root: block_root, sidecar: sidecar))
+      FuluColumnSidecarResponseRecord(block_root: block_root, sidecar: sidecar)
+    )
 
   ok(grouped)
 
 func groupSidecars*(
-    srange: SyncRange,
-    map: ColumnMap,
-    columns: openArray[ref gloas.DataColumnSidecar]
+    srange: SyncRange, map: ColumnMap, columns: openArray[ref gloas.DataColumnSidecar]
 ): Result[seq[GloasColumnSidecarResponseRecord], cstring] =
   # We do not do signature verifications here, just because it will be done
   # later by block_processor. So the only thing we validating is that we
@@ -145,8 +136,8 @@ func groupSidecars*(
           return err("Invalid order or duplicate data column sidecars found")
 
     grouped.add(
-      GloasColumnSidecarResponseRecord(
-        block_root: block_root, sidecar: sidecar))
+      GloasColumnSidecarResponseRecord(block_root: block_root, sidecar: sidecar)
+    )
 
   ok(grouped)
 
@@ -154,22 +145,18 @@ func groupSidecars*(
     cfg: RuntimeConfig,
     idents: openArray[DataColumnsByRootIdentifier],
     columnsRequested: int,
-    columns: openArray[ref fulu.DataColumnSidecar]
+    columns: openArray[ref fulu.DataColumnSidecar],
 ): Result[seq[FuluColumnSidecarResponseRecord], cstring] =
   if len(columns) > columnsRequested:
-    return err(
-      "Number of data columns received is greater than number of requested")
+    return err("Number of data columns received is greater than number of requested")
 
   var
-    checks =
-      block:
-        var res: HashSet[DataColumnIdentifier]
-        for rident in idents:
-          for rindex in rident.indices:
-            res.incl(
-              DataColumnIdentifier(
-                block_root: rident.block_root, index: rindex))
-        res
+    checks = block:
+      var res: HashSet[DataColumnIdentifier]
+      for rident in idents:
+        for rindex in rident.indices:
+          res.incl(DataColumnIdentifier(block_root: rident.block_root, index: rindex))
+      res
     grouped: seq[FuluColumnSidecarResponseRecord]
 
   for sidecar in columns:
@@ -181,35 +168,31 @@ func groupSidecars*(
     if checks.missingOrExcl(sidecarIdent):
       return err("Received data column outside the request")
 
-    ? verify_data_column_sidecar(cfg, sidecar[])
+    ?verify_data_column_sidecar(cfg, sidecar[])
     # TODO (cheatfate): Batch verification could improve performance here.
-    ? verify_data_column_sidecar_inclusion_proof(sidecar[])
+    ?verify_data_column_sidecar_inclusion_proof(sidecar[])
 
     grouped.add(
-      FuluColumnSidecarResponseRecord(
-        block_root: block_root, sidecar: sidecar))
+      FuluColumnSidecarResponseRecord(block_root: block_root, sidecar: sidecar)
+    )
 
   ok(grouped)
 
 func groupSidecars*(
     idents: openArray[DataColumnsByRootIdentifier],
     columnsRequested: int,
-    columns: openArray[ref gloas.DataColumnSidecar]
+    columns: openArray[ref gloas.DataColumnSidecar],
 ): Result[seq[GloasColumnSidecarResponseRecord], cstring] =
   if len(columns) > columnsRequested:
-    return err(
-      "Number of data columns received is greater than number of requested")
+    return err("Number of data columns received is greater than number of requested")
 
   var
-    checks =
-      block:
-        var res: HashSet[DataColumnIdentifier]
-        for rident in idents:
-          for rindex in rident.indices:
-            res.incl(
-              DataColumnIdentifier(
-                block_root: rident.block_root, index: rindex))
-        res
+    checks = block:
+      var res: HashSet[DataColumnIdentifier]
+      for rident in idents:
+        for rindex in rident.indices:
+          res.incl(DataColumnIdentifier(block_root: rident.block_root, index: rindex))
+      res
     grouped: seq[GloasColumnSidecarResponseRecord]
 
   for sidecar in columns:
@@ -222,8 +205,8 @@ func groupSidecars*(
       return err("Received data column outside the request")
 
     grouped.add(
-      GloasColumnSidecarResponseRecord(
-        block_root: block_root, sidecar: sidecar))
+      GloasColumnSidecarResponseRecord(block_root: block_root, sidecar: sidecar)
+    )
 
   ok(grouped)
 
@@ -249,18 +232,17 @@ func validateBlocks*(
             Opt.none(ref ForkedSignedBeaconBlock)
         else:
           Opt.none(ref ForkedSignedBeaconBlock)
-      sidecarsCount =
-        block:
-          var res = 0
-          if sindex < len(sidecars):
-            if sidecars[sindex].slot() == slot:
-              while sindex < len(sidecars):
-                let record = sidecars[sindex]
-                if record.slot() != slot:
-                  break
-                inc(res)
-                inc(sindex)
-          res
+      sidecarsCount = block:
+        var res = 0
+        if sindex < len(sidecars):
+          if sidecars[sindex].slot() == slot:
+            while sindex < len(sidecars):
+              let record = sidecars[sindex]
+              if record.slot() != slot:
+                break
+              inc(res)
+              inc(sindex)
+        res
 
     if blck.isNone():
       if sidecarsCount > 0:
@@ -279,7 +261,7 @@ func validateBlocks*(
 func validateBlocks*(
     srange: SyncRange,
     items: openArray[SyncResponseItem],
-    sidecars: openArray[GloasColumnSidecarResponseRecord]
+    sidecars: openArray[GloasColumnSidecarResponseRecord],
 ): Result[void, MissingErrorKind] =
   var
     bindex = 0
@@ -306,8 +288,10 @@ func validateBlocks*(
           withBlck(blck.get()[]):
             when consensusFork == ConsensusFork.Gloas:
               Opt.some(
-                len(forkyBlck.message.body.signed_execution_payload_bid.message.
-                    blob_kzg_commitments))
+                len(
+                  forkyBlck.message.body.signed_execution_payload_bid.message.blob_kzg_commitments
+                )
+              )
             else:
               raiseAssert("checkResponse() already checked the fork!")
         else:
@@ -323,18 +307,17 @@ func validateBlocks*(
               Opt.none(ref gloas.SignedExecutionPayloadEnvelope)
         else:
           Opt.none(ref gloas.SignedExecutionPayloadEnvelope)
-      sidecarsCount =
-        block:
-          var res = 0
-          if sindex < len(sidecars):
-            if sidecars[sindex].slot() == slot:
-              while sindex < len(sidecars):
-                let record = sidecars[sindex]
-                if record.slot() != slot:
-                  break
-                inc(res)
-                inc(sindex)
-          res
+      sidecarsCount = block:
+        var res = 0
+        if sindex < len(sidecars):
+          if sidecars[sindex].slot() == slot:
+            while sindex < len(sidecars):
+              let record = sidecars[sindex]
+              if record.slot() != slot:
+                break
+              inc(res)
+              inc(sindex)
+        res
 
     if blck.isNone():
       if (sidecarsCount > 0) or (envelope.isSome()):
@@ -344,8 +327,7 @@ func validateBlocks*(
         return err(MissingErrorKind.Envelopes)
 
       # `commitmentsLen` is always has a value when blck.isSome().
-      if envelope.isSome() and (commitmentsLen.get() > 0) and
-        (sidecarsCount == 0):
+      if envelope.isSome() and (commitmentsLen.get() > 0) and (sidecarsCount == 0):
         return err(MissingErrorKind.Sidecars)
 
       inc(bindex)
@@ -354,7 +336,7 @@ func validateBlocks*(
 func checkResponse*(
     srange: SyncRange,
     consensusFork: ConsensusFork,
-    items: openArray[ref ForkedSignedBeaconBlock]
+    items: openArray[ref ForkedSignedBeaconBlock],
 ): Result[void, cstring] =
   ## This procedure checks peer's getBlockByRange() response.
   if len(items) == 0:
@@ -383,8 +365,7 @@ func checkResponse*(
   ok()
 
 func checkResponse*(
-    srange: SyncRange,
-    items: openArray[ref gloas.SignedExecutionPayloadEnvelope]
+    srange: SyncRange, items: openArray[ref gloas.SignedExecutionPayloadEnvelope]
 ): Result[void, cstring] =
   ## This procedure checks peer's getEnvelopeByRange() response.
   if len(items) == 0:
@@ -406,8 +387,7 @@ func checkResponse*(
   ok()
 
 func checkResponse*(
-    roots: openArray[Eth2Digest],
-    blocks: openArray[ref ForkedSignedBeaconBlock]
+    roots: openArray[Eth2Digest], blocks: openArray[ref ForkedSignedBeaconBlock]
 ): Result[void, cstring] =
   ## This procedure checks peer's getBlocksByRoot() response.
   if len(blocks) == 0:
@@ -423,7 +403,7 @@ func checkResponse*(
 
 func checkResponse*(
     roots: openArray[Eth2Digest],
-    envelopes: openArray[ref gloas.SignedExecutionPayloadEnvelope]
+    envelopes: openArray[ref gloas.SignedExecutionPayloadEnvelope],
 ): Result[void, cstring] =
   ## This procedure checks peer's getEnvelopesByRoot() response.
   if len(envelopes) == 0:
@@ -440,14 +420,13 @@ func checkResponse*(
 func combineResponse*(
     srange: SyncRange,
     blocks: openArray[ref ForkedSignedBeaconBlock],
-    envelopes: openArray[ref gloas.SignedExecutionPayloadEnvelope]
+    envelopes: openArray[ref gloas.SignedExecutionPayloadEnvelope],
 ): Result[seq[SyncResponseItem], string] =
   ## Important: This procedure assume that the block and envelope lists passed
   ## corresponding `checkResponse()` call. It means that list is ordered by
   ## slot number and does not contain duplicate items.
   if (len(blocks) == 0) and (len(envelopes) == 0):
-    return ok(
-      default(seq[GloasSyncResponseRecord[ref ForkedSignedBeaconBlock]]))
+    return ok(default(seq[GloasSyncResponseRecord[ref ForkedSignedBeaconBlock]]))
 
   var
     res: seq[SyncResponseItem]
@@ -484,7 +463,7 @@ func combineResponse*(
         inc(eindex)
 
     if isNil(check.signedBlock):
-      if not(isNil(check.signedEnvelope)):
+      if not (isNil(check.signedEnvelope)):
         return err("Some blocks are missing in range")
     else:
       let bid = check.signedBlock[].toBlockHid()
@@ -495,14 +474,14 @@ func combineResponse*(
       else:
         let eid = check.signedEnvelope[].toEnvelopeHid()
         if bid.root != eid.root:
-          return err(
-            "The root of the block and the root of the envelope do not match")
+          return err("The root of the block and the root of the envelope do not match")
         if parentBlock.isSome():
           let pid = parentBlock.get()[].toBlockHid()
           if eid.parent_root != pid.root:
             return err(
               "The parent root of the envelope and the root of the parent " &
-              "envelope do not match")
+                "envelope do not match"
+            )
         parentBlock = Opt.some(check.signedBlock)
         res.add(check)
 

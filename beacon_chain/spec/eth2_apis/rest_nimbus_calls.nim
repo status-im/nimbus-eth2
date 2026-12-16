@@ -7,15 +7,13 @@
 
 {.push raises: [], gcsafe.}
 
-import
-  chronicles, presto/client,
-  ./[rest_types, eth2_rest_serialization, rest_common]
+import chronicles, presto/client, ./[rest_types, eth2_rest_serialization, rest_common]
 
-proc getValidatorsActivity*(epoch: Epoch,
-                            body: seq[ValidatorIndex]
-                           ): RestPlainResponse {.
-     rest, endpoint: "/nimbus/v1/validator/activity/{epoch}",
-     meth: MethodPost.}
+proc getValidatorsActivity*(
+  epoch: Epoch, body: seq[ValidatorIndex]
+): RestPlainResponse {.
+  rest, endpoint: "/nimbus/v1/validator/activity/{epoch}", meth: MethodPost
+.}
 
 func decodeSszResponse(
     T: type ForkedHistoricalSummariesWithProof,
@@ -83,9 +81,13 @@ proc decodeHttpResponse(
     raiseRestDecodingBytesError(cstring("Unsupported fork: " & $consensusFork))
 
   if mediaType == OctetStreamMediaType:
-    ForkedHistoricalSummariesWithProof.decodeSszResponse(data, historicalSummariesFork, cfg)
+    ForkedHistoricalSummariesWithProof.decodeSszResponse(
+      data, historicalSummariesFork, cfg
+    )
   elif mediaType == ApplicationJsonMediaType:
-    ForkedHistoricalSummariesWithProof.decodeJsonResponse(data, historicalSummariesFork, cfg)
+    ForkedHistoricalSummariesWithProof.decodeJsonResponse(
+      data, historicalSummariesFork, cfg
+    )
   else:
     raise newException(RestDecodingError, "Unsupported content-type")
 

@@ -7,9 +7,7 @@
 
 {.push raises: [], gcsafe.}
 
-import
-  ../crypto,
-  ../datatypes/[base, constants]
+import ../crypto, ../datatypes/[base, constants]
 
 const
   # https://github.com/ethereum/builder-specs/blob/5aef563dc3532a5009fef02bae97ca563ec28e5b/specs/gloas/builder.md#constants

@@ -18,7 +18,8 @@ import
   ../beacon_chain_db,
   ./blockchain_dag
 
-logScope: topics = "column_reconstruction_backfiller"
+logScope:
+  topics = "column_reconstruction_backfiller"
 
 declareCounter beacon_column_reconstruction_attempts_total,
   "Total column reconstruction attempts by the backfiller service"
@@ -34,7 +35,7 @@ declareGauge beacon_column_reconstruction_backfill_slot,
 
 declareGauge beacon_column_reconstruction_earliest_available_slot,
   "Earliest slot from which the full column matrix can be served, as " &
-  "extended by the reconstruction backfiller"
+    "extended by the reconstruction backfiller"
 
 const
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.10/specs/fulu/das-core.md#reconstruction-and-cross-seeding
@@ -52,13 +53,15 @@ const
 type
   SlotRecon {.pure.} = enum
     ## Outcome of inspecting/reconstructing a single slot (see `processSlot`).
-    Unknown   ## Recoverable failure (e.g. recovery errored); retry on a later
-              ## pass.
-    TooFew    ## Block has blobs but <64 columns present — cannot recover yet.
-    Servable  ## Slot can be served with the full matrix: all 128 columns are
-              ## present (original or reconstructed), or it legitimately carries
-              ## none — an empty slot or a block with zero blob commitments.
-              ## The backfiller treats both the same: nothing left to do.
+    Unknown
+      ## Recoverable failure (e.g. recovery errored); retry on a later
+      ## pass.
+    TooFew ## Block has blobs but <64 columns present — cannot recover yet.
+    Servable
+      ## Slot can be served with the full matrix: all 128 columns are
+      ## present (original or reconstructed), or it legitimately carries
+      ## none — an empty slot or a block with zero blob commitments.
+      ## The backfiller treats both the same: nothing left to do.
 
   ColumnReconstructionBackfiller* = object
     dag: ChainDAGRef
@@ -89,7 +92,7 @@ func new*(
     t: typedesc[ColumnReconstructionBackfillerRef],
     dag: ChainDAGRef,
     validatorCustody: ValidatorCustodyRef,
-    taskpool: Taskpool
+    taskpool: Taskpool,
 ): ColumnReconstructionBackfillerRef =
   ColumnReconstructionBackfillerRef(
     dag: dag,
@@ -97,7 +100,8 @@ func new*(
     taskpool: taskpool,
     runBottom: FAR_FUTURE_SLOT,
     runTop: FAR_FUTURE_SLOT,
-    frontier: FAR_FUTURE_SLOT)
+    frontier: FAR_FUTURE_SLOT,
+  )
 
 func retentionStartSlot(self: ColumnReconstructionBackfillerRef): Slot =
   ## Earliest slot still within the data-column retention window.
@@ -135,11 +139,9 @@ proc updateEarliestAvailableSlot(self: ColumnReconstructionBackfillerRef) =
     return
   self.dag.eaSlot = bottom
   beacon_column_reconstruction_earliest_available_slot.set(int64(bottom))
-  debug "Updated earliest available slot",
-    eaSlot = bottom, head = self.dag.head.slot
+  debug "Updated earliest available slot", eaSlot = bottom, head = self.dag.head.slot
 
-func onColumnsStored*(
-    self: ColumnReconstructionBackfillerRef, slot: Slot) =
+func onColumnsStored*(self: ColumnReconstructionBackfillerRef, slot: Slot) =
   ## Event hook invoked when data columns are newly persisted for `slot`
   ## (see `BlockProcessor.onDataColumnsStored`).
   ##
@@ -152,9 +154,7 @@ func onColumnsStored*(
     self.frontierBlocked = false
 
 proc existingColumns(
-    db: BeaconChainDB,
-    consensusFork: ConsensusFork,
-    blockRoot: Eth2Digest
+    db: BeaconChainDB, consensusFork: ConsensusFork, blockRoot: Eth2Digest
 ): ColumnMap =
   ## The columns currently persisted for `blockRoot`. Early exit as soon as too few
   ## columns remain for reconstruction to ever be possible, so the returned set
@@ -165,15 +165,13 @@ proc existingColumns(
   for i in 0'u64 ..< NUMBER_OF_COLUMNS.uint64:
     if db.containsDataColumnSidecar(consensusFork, blockRoot, i):
       present.incl(i)
-    let remaining = NUMBER_OF_COLUMNS - int(i) - 1  # columns not yet looked up
+    let remaining = NUMBER_OF_COLUMNS - int(i) - 1 # columns not yet looked up
     if present.len + remaining < ColumnsRequiredForReconstruction:
       break
   present
 
 proc loadExistingColumns[T: fulu.DataColumnSidecar | gloas.DataColumnSidecar](
-    db: BeaconChainDB,
-    blockRoot: Eth2Digest,
-    indices: ColumnMap
+    db: BeaconChainDB, blockRoot: Eth2Digest, indices: ColumnMap
 ): seq[ref T] =
   var
     columns = newSeqOfCap[ref T](indices.len)
@@ -184,13 +182,12 @@ proc loadExistingColumns[T: fulu.DataColumnSidecar | gloas.DataColumnSidecar](
       colData = new T
   columns
 
-proc reconstructAndStore[
-    T: fulu.DataColumnSidecar | gloas.DataColumnSidecar](
+proc reconstructAndStore[T: fulu.DataColumnSidecar | gloas.DataColumnSidecar](
     self: ColumnReconstructionBackfillerRef,
     slot: Slot,
     blockRoot: Eth2Digest,
     have: ColumnMap,
-    columns: seq[ref T]
+    columns: seq[ref T],
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   ## Run the parallel cell+proof recovery and persist every column the
   ## caller did not already have. Returns true on full success.
@@ -198,8 +195,7 @@ proc reconstructAndStore[
   beacon_column_reconstruction_backfill_slot.set(int64(slot))
 
   let startTime = Moment.now()
-  let recovered = (await recover_cells_and_proofs_parallel(
-      self.taskpool, columns)).valueOr:
+  let recovered = (await recover_cells_and_proofs_parallel(self.taskpool, columns)).valueOr:
     beacon_column_reconstruction_failures_total.inc()
     debug "Column reconstruction failed",
       slot, blockRoot, haveCount = columns.len, reason = error
@@ -228,7 +224,8 @@ proc reconstructAndStore[
         column: cells,
         kzg_proofs: proofs,
         slot: columns[0][].slot,
-        beacon_block_root: columns[0][].beacon_block_root)
+        beacon_block_root: columns[0][].beacon_block_root,
+      )
     else:
       reconstructed.add (ref fulu.DataColumnSidecar)(
         index: ColumnIndex(i),
@@ -236,14 +233,15 @@ proc reconstructAndStore[
         kzg_commitments: columns[0][].kzg_commitments,
         kzg_proofs: deneb.KzgProofs.init(proofs),
         signed_block_header: columns[0][].signed_block_header,
-        kzg_commitments_inclusion_proof:
-          columns[0][].kzg_commitments_inclusion_proof)
+        kzg_commitments_inclusion_proof: columns[0][].kzg_commitments_inclusion_proof,
+      )
 
   self.dag.db.putDataColumnSidecars(reconstructed)
   beacon_column_reconstruction_success_total.inc()
 
   debug "Stored reconstructed columns",
-    slot, blockRoot,
+    slot,
+    blockRoot,
     haveCount = columns.len,
     addedCount = reconstructed.len,
     recoveryTime = recoveredTime - startTime,
@@ -255,7 +253,7 @@ proc reconstructSlot[T: fulu.DataColumnSidecar | gloas.DataColumnSidecar](
     slot: Slot,
     blockRoot: Eth2Digest,
     have: ColumnMap,
-    _: typedesc[T]
+    _: typedesc[T],
 ): Future[SlotRecon] {.async: (raises: [CancelledError]).} =
   ## Returns the resulting slot state: `Servable` on success,
   ## `TooFew` if columns were pruned out from under us between
@@ -270,20 +268,20 @@ proc reconstructSlot[T: fulu.DataColumnSidecar | gloas.DataColumnSidecar](
     SlotRecon.Unknown
 
 proc processSlot(
-    self: ColumnReconstructionBackfillerRef,
-    slot: Slot): Future[SlotRecon] {.async: (raises: [CancelledError]).} =
+    self: ColumnReconstructionBackfillerRef, slot: Slot
+): Future[SlotRecon] {.async: (raises: [CancelledError]).} =
   ## Resolve, and where possible achieve, the servable state of `slot` on the
   ## *current* canonical chain. The canonical block is read fresh each call, so
   ## a reorg that re-mapped this slot is handled implicitly.
   let blockFork = self.dag.cfg.consensusForkAtEpoch(slot.epoch)
-  static: doAssert high(ConsensusFork) == ConsensusFork.Heze,
-    "review whether the new fork's data columns are reconstructable here"
+  static:
+    doAssert high(ConsensusFork) == ConsensusFork.Heze,
+      "review whether the new fork's data columns are reconstructable here"
   if blockFork < ConsensusFork.Fulu:
     return SlotRecon.Servable
 
   let columnFork =
-    if blockFork >= ConsensusFork.Gloas: ConsensusFork.Gloas
-    else: ConsensusFork.Fulu
+    if blockFork >= ConsensusFork.Gloas: ConsensusFork.Gloas else: ConsensusFork.Fulu
 
   let bsi = self.dag.getBlockIdAtSlot(slot).valueOr:
     return SlotRecon.Servable
@@ -308,8 +306,9 @@ proc processSlot(
     withBlck(forked):
       when consensusFork >= ConsensusFork.Gloas:
         # [Modified in Gloas:EIP7732] commitments live under the payload bid.
-        blockHadBlobs = forkyBlck.message.body
-          .signed_execution_payload_bid.message.blob_kzg_commitments.len > 0
+        blockHadBlobs =
+          forkyBlck.message.body.signed_execution_payload_bid.message.blob_kzg_commitments.len >
+          0
       elif consensusFork == ConsensusFork.Fulu:
         blockHadBlobs = forkyBlck.message.body.blob_kzg_commitments.len > 0
     return if blockHadBlobs: SlotRecon.TooFew else: SlotRecon.Servable
@@ -326,7 +325,10 @@ proc processSlot(
 
 proc reconcileHead(
     self: ColumnReconstructionBackfillerRef,
-    head: Slot, headRoot: Eth2Digest, finalized: Slot) =
+    head: Slot,
+    headRoot: Eth2Digest,
+    finalized: Slot,
+) =
   ## Handle the head moving: restart filling from the new head downwards.
   ## If the head just extended the same chain, the whole run is still good.
   ## If it was a reorg, only slots after the finalized checkpoint can have
@@ -343,8 +345,7 @@ proc reconcileHead(
       old.isSome and old.get.isAncestorOf(self.dag.head)
   self.lastHeadRoot = headRoot
   self.frontierBlocked = false
-  if not extension and self.runTop != FAR_FUTURE_SLOT and
-      self.runTop > finalized:
+  if not extension and self.runTop != FAR_FUTURE_SLOT and self.runTop > finalized:
     self.runTop = finalized
     if self.runBottom != FAR_FUTURE_SLOT and self.runBottom > self.runTop:
       # The entire established run was post-finalized — fully invalidated.
@@ -353,8 +354,8 @@ proc reconcileHead(
   self.frontier = head
 
 proc step(
-    self: ColumnReconstructionBackfillerRef): Future[bool]
-    {.async: (raises: [CancelledError]).} =
+    self: ColumnReconstructionBackfillerRef
+): Future[bool] {.async: (raises: [CancelledError]).} =
   ## Perform one unit of work. Returns true when a slot was reconstructed (the
   ## caller yields briefly to keep backfilling), false when there is nothing to
   ## do or the frontier is blocked (the caller idles).
@@ -370,15 +371,17 @@ proc step(
     self.runBottom = retentionStart
   if self.frontier < retentionStart:
     self.frontier = FAR_FUTURE_SLOT
-    self.frontierBlocked = false  # the blocked slot aged out of retention
+    self.frontierBlocked = false # the blocked slot aged out of retention
 
   # Step the frontier to the slot just below `anchor`, or retire it
   # (`FAR_FUTURE_SLOT`) when that next slot would fall on/under the retention
   # floor — there's nothing older left worth reconstructing.
   template descendFrontierBelow(anchor: Slot) =
     self.frontier =
-      if anchor <= retentionStart: FAR_FUTURE_SLOT
-      else: anchor - 1
+      if anchor <= retentionStart:
+        FAR_FUTURE_SLOT
+      else:
+        anchor - 1
 
   # Refresh the advertisement before awaiting work, so a reorg that just broke
   # the trail retracts now rather than over-claiming across the refill.
@@ -402,14 +405,14 @@ proc step(
   of SlotRecon.TooFew:
     self.frontierBlocked = true
   of SlotRecon.Unknown:
-    discard  # transient failure; retry next pass
+    discard # transient failure; retry next pass
   of SlotRecon.Servable:
     if self.runTop == FAR_FUTURE_SLOT:
       # establish the first run from the head
       self.runTop = head
       self.runBottom = self.frontier
     elif self.frontier > self.runTop:
-      discard  # gap-fill above the island; merges on a later pass
+      discard # gap-fill above the island; merges on a later pass
     else:
       # extend the run into history
       self.runBottom = self.frontier
@@ -418,8 +421,7 @@ proc step(
   self.updateEarliestAvailableSlot()
   state == SlotRecon.Servable
 
-proc run*(
-    self: ColumnReconstructionBackfillerRef) {.async: (raises: []).} =
+proc run*(self: ColumnReconstructionBackfillerRef) {.async: (raises: []).} =
   debug "Column reconstruction backfiller started"
   try:
     while true:

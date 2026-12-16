@@ -35,14 +35,13 @@ func getMetadata(peer: PeerTest): uint64 =
 func cmp*(a, b: PeerTest): int =
   cmp(a.weight, b.weight)
 
-proc init*(t: typedesc[PeerTest], id: string = "",
-           weight: int = 0): PeerTest =
+proc init*(t: typedesc[PeerTest], id: string = "", weight: int = 0): PeerTest =
   PeerTest(id: id, weight: weight, future: newFuture[void]())
 
-proc init*(t: typedesc[PeerTest], id: string = "",
-           weight: int = 0, metadata: uint64): PeerTest =
-  PeerTest(id: id, weight: weight, future: newFuture[void](),
-           metadata: metadata)
+proc init*(
+    t: typedesc[PeerTest], id: string = "", weight: int = 0, metadata: uint64
+): PeerTest =
+  PeerTest(id: id, weight: weight, future: newFuture[void](), metadata: metadata)
 
 proc toString(a: openArray[PeerTest]): string =
   "[" & a.mapIt(it.getKey()).join(",") & "]"
@@ -52,11 +51,8 @@ proc close(peer: PeerTest) =
 
 suite "PeerPool testing suite":
   test "addPeerNoWait() test":
-    const peersCount = [
-      [10, 5, 5, 10, 5, 5],
-      [-1, 5, 5, 10, 5, 5],
-      [-1, -1, -1, 10, 5, 5]
-    ]
+    const peersCount =
+      [[10, 5, 5, 10, 5, 5], [-1, 5, 5, 10, 5, 5], [-1, -1, -1, 10, 5, 5]]
     for item in peersCount:
       var pool = newPeerPool[PeerTest, PeerTestID](item[0], item[1], item[2])
       for i in 0 ..< item[4]:
@@ -70,12 +66,10 @@ suite "PeerPool testing suite":
       let peer = PeerTest.init("idCheck")
       if item[1] != -1:
         for i in 0 ..< item[3]:
-          check pool.addPeerNoWait(peer, PeerType.Incoming) ==
-            PeerStatus.NoSpaceError
+          check pool.addPeerNoWait(peer, PeerType.Incoming) == PeerStatus.NoSpaceError
       if item[2] != -1:
         for i in 0 ..< item[3]:
-          check pool.addPeerNoWait(peer, PeerType.Outgoing) ==
-            PeerStatus.NoSpaceError
+          check pool.addPeerNoWait(peer, PeerType.Outgoing) == PeerStatus.NoSpaceError
       check:
         pool.lenAvailable == item[3]
         pool.lenAvailable({PeerType.Incoming}) == item[4]
@@ -83,9 +77,9 @@ suite "PeerPool testing suite":
 
   test "addPeer() test":
     proc testAddPeer1(): Future[bool] {.async.} =
-      var pool = newPeerPool[PeerTest, PeerTestID](maxPeers = 1,
-                                                   maxIncomingPeers = 1,
-                                                   maxOutgoingPeers = 0)
+      var pool = newPeerPool[PeerTest, PeerTestID](
+        maxPeers = 1, maxIncomingPeers = 1, maxOutgoingPeers = 0
+      )
       let peer0 = PeerTest.init("idInc0")
       let peer1 = PeerTest.init("idOut0")
       let peer2 = PeerTest.init("idInc1")
@@ -102,9 +96,9 @@ suite "PeerPool testing suite":
       result = true
 
     proc testAddPeer2(): Future[bool] {.async.} =
-      var pool = newPeerPool[PeerTest, PeerTestID](maxPeers = 2,
-                                                   maxIncomingPeers = 1,
-                                                   maxOutgoingPeers = 1)
+      var pool = newPeerPool[PeerTest, PeerTestID](
+        maxPeers = 2, maxIncomingPeers = 1, maxOutgoingPeers = 1
+      )
       let peer0 = PeerTest.init("idInc0")
       let peer1 = PeerTest.init("idOut0")
       let peer2 = PeerTest.init("idInc1")
@@ -127,9 +121,9 @@ suite "PeerPool testing suite":
       result = true
 
     proc testAddPeer3(): Future[bool] {.async.} =
-      var pool = newPeerPool[PeerTest, PeerTestID](maxPeers = 3,
-                                                   maxIncomingPeers = 1,
-                                                   maxOutgoingPeers = 1)
+      var pool = newPeerPool[PeerTest, PeerTestID](
+        maxPeers = 3, maxIncomingPeers = 1, maxOutgoingPeers = 1
+      )
       let peer0 = PeerTest.init("idInc0")
       let peer1 = PeerTest.init("idInc1")
       let peer2 = PeerTest.init("idOut0")
@@ -285,7 +279,7 @@ suite "PeerPool testing suite":
 
       weight = MaxNumber + 1
       outWeight1 = 0
-      for i in 0..<len(outgoing):
+      for i in 0 ..< len(outgoing):
         outWeight1 = outWeight1 + outgoing[i].weight
         if outgoing[i].weight > weight:
           raise newException(ValueError, "Outgoing items are not sorted")
@@ -462,8 +456,7 @@ suite "PeerPool testing suite":
       var peer = PeerTest.init("closingPeer")
 
       ## Close available peer
-      doAssert(pool.addPeerNoWait(peer,
-                                  PeerType.Incoming) == PeerStatus.Success)
+      doAssert(pool.addPeerNoWait(peer, PeerType.Incoming) == PeerStatus.Success)
       doAssert(pool.len == 1)
       doAssert(pool.lenAvailable == 1)
       doAssert(pool.lenAvailable({PeerType.Outgoing}) == 0)
@@ -478,8 +471,7 @@ suite "PeerPool testing suite":
 
       ## Close acquired peer
       peer = PeerTest.init("closingPeer")
-      doAssert(pool.addPeerNoWait(peer,
-                                  PeerType.Incoming) == PeerStatus.Success)
+      doAssert(pool.addPeerNoWait(peer, PeerType.Incoming) == PeerStatus.Success)
       doAssert(pool.len == 1)
       doAssert(pool.lenAvailable == 1)
       doAssert(pool.lenAvailable({PeerType.Outgoing}) == 0)
@@ -645,9 +637,15 @@ suite "PeerPool testing suite":
     discard waitFor(pool.acquire({PeerType.Incoming}))
     discard waitFor(pool.acquire({PeerType.Outgoing}))
 
-    total1.setLen(0); total2.setLen(0); total3.setLen(0)
-    avail1.setLen(0); avail2.setLen(0); avail3.setLen(0)
-    acqui1.setLen(0); acqui2.setLen(0); acqui3.setLen(0)
+    total1.setLen(0)
+    total2.setLen(0)
+    total3.setLen(0)
+    avail1.setLen(0)
+    avail2.setLen(0)
+    avail3.setLen(0)
+    acqui1.setLen(0)
+    acqui2.setLen(0)
+    acqui3.setLen(0)
 
     for item in pool.peers():
       total1.add(item)
@@ -699,16 +697,10 @@ suite "PeerPool testing suite":
       true
 
     proc custom2(peer: PeerTest): bool =
-      if peer.getMetadata() == 2'u64:
-        true
-      else:
-        false
+      if peer.getMetadata() == 2'u64: true else: false
 
     proc custom3(peer: PeerTest): bool =
-      if peer.getMetadata() in [2'u64, 4'u64]:
-        true
-      else:
-        false
+      if peer.getMetadata() in [2'u64, 4'u64]: true else: false
 
     check:
       pool.addPeerNoWait(peer2, PeerType.Incoming) == PeerStatus.Success
@@ -725,24 +717,15 @@ suite "PeerPool testing suite":
 
     template checkTotal() =
       let
-        total1 =
-          pool.peers({PeerType.Incoming, PeerType.Outgoing}, custom1).toSeq()
-        total2 =
-          pool.peers({PeerType.Incoming}, custom1).toSeq()
-        total3 =
-          pool.peers({PeerType.Outgoing}, custom1).toSeq()
-        total4 =
-          pool.peers({PeerType.Incoming, PeerType.Outgoing}, custom2).toSeq()
-        total5 =
-          pool.peers({PeerType.Incoming}, custom2).toSeq()
-        total6 =
-          pool.peers({PeerType.Outgoing}, custom2).toSeq()
-        total7 =
-          pool.peers({PeerType.Incoming, PeerType.Outgoing}, custom3).toSeq()
-        total8 =
-          pool.peers({PeerType.Incoming}, custom3).toSeq()
-        total9 =
-          pool.peers({PeerType.Outgoing}, custom3).toSeq()
+        total1 = pool.peers({PeerType.Incoming, PeerType.Outgoing}, custom1).toSeq()
+        total2 = pool.peers({PeerType.Incoming}, custom1).toSeq()
+        total3 = pool.peers({PeerType.Outgoing}, custom1).toSeq()
+        total4 = pool.peers({PeerType.Incoming, PeerType.Outgoing}, custom2).toSeq()
+        total5 = pool.peers({PeerType.Incoming}, custom2).toSeq()
+        total6 = pool.peers({PeerType.Outgoing}, custom2).toSeq()
+        total7 = pool.peers({PeerType.Incoming, PeerType.Outgoing}, custom3).toSeq()
+        total8 = pool.peers({PeerType.Incoming}, custom3).toSeq()
+        total9 = pool.peers({PeerType.Outgoing}, custom3).toSeq()
 
       check:
         total1.toString() ==
@@ -761,26 +744,17 @@ suite "PeerPool testing suite":
     block:
       let
         avail1 =
-          pool.availablePeers({PeerType.Incoming, PeerType.Outgoing},
-                              custom1).toSeq()
-        avail2 =
-          pool.availablePeers({PeerType.Incoming}, custom1).toSeq()
-        avail3 =
-          pool.availablePeers({PeerType.Outgoing}, custom1).toSeq()
+          pool.availablePeers({PeerType.Incoming, PeerType.Outgoing}, custom1).toSeq()
+        avail2 = pool.availablePeers({PeerType.Incoming}, custom1).toSeq()
+        avail3 = pool.availablePeers({PeerType.Outgoing}, custom1).toSeq()
         avail4 =
-          pool.availablePeers({PeerType.Incoming, PeerType.Outgoing},
-                              custom2).toSeq()
-        avail5 =
-          pool.availablePeers({PeerType.Incoming}, custom2).toSeq()
-        avail6 =
-          pool.availablePeers({PeerType.Outgoing}, custom2).toSeq()
+          pool.availablePeers({PeerType.Incoming, PeerType.Outgoing}, custom2).toSeq()
+        avail5 = pool.availablePeers({PeerType.Incoming}, custom2).toSeq()
+        avail6 = pool.availablePeers({PeerType.Outgoing}, custom2).toSeq()
         avail7 =
-          pool.availablePeers({PeerType.Incoming, PeerType.Outgoing},
-                              custom3).toSeq()
-        avail8 =
-          pool.availablePeers({PeerType.Incoming}, custom3).toSeq()
-        avail9 =
-          pool.availablePeers({PeerType.Outgoing}, custom3).toSeq()
+          pool.availablePeers({PeerType.Incoming, PeerType.Outgoing}, custom3).toSeq()
+        avail8 = pool.availablePeers({PeerType.Incoming}, custom3).toSeq()
+        avail9 = pool.availablePeers({PeerType.Outgoing}, custom3).toSeq()
 
       check:
         avail1.toString() ==
@@ -795,8 +769,7 @@ suite "PeerPool testing suite":
         avail9.toString() == "[peer6,peer7,peer9]"
 
     let
-      tpeer1 = await pool.acquire({PeerType.Incoming, PeerType.Outgoing},
-                                  custom1)
+      tpeer1 = await pool.acquire({PeerType.Incoming, PeerType.Outgoing}, custom1)
       tpeer2 = await pool.acquire({PeerType.Incoming}, custom2)
       tpeer3 = await pool.acquire({PeerType.Outgoing}, custom2)
       tpeer4 = await pool.acquire({PeerType.Incoming}, custom3)
@@ -814,26 +787,17 @@ suite "PeerPool testing suite":
     block:
       let
         avail1 =
-          pool.availablePeers({PeerType.Incoming, PeerType.Outgoing},
-                              custom1).toSeq()
-        avail2 =
-          pool.availablePeers({PeerType.Incoming}, custom1).toSeq()
-        avail3 =
-          pool.availablePeers({PeerType.Outgoing}, custom1).toSeq()
+          pool.availablePeers({PeerType.Incoming, PeerType.Outgoing}, custom1).toSeq()
+        avail2 = pool.availablePeers({PeerType.Incoming}, custom1).toSeq()
+        avail3 = pool.availablePeers({PeerType.Outgoing}, custom1).toSeq()
         avail4 =
-          pool.availablePeers({PeerType.Incoming, PeerType.Outgoing},
-                              custom2).toSeq()
-        avail5 =
-          pool.availablePeers({PeerType.Incoming}, custom2).toSeq()
-        avail6 =
-          pool.availablePeers({PeerType.Outgoing}, custom2).toSeq()
+          pool.availablePeers({PeerType.Incoming, PeerType.Outgoing}, custom2).toSeq()
+        avail5 = pool.availablePeers({PeerType.Incoming}, custom2).toSeq()
+        avail6 = pool.availablePeers({PeerType.Outgoing}, custom2).toSeq()
         avail7 =
-          pool.availablePeers({PeerType.Incoming, PeerType.Outgoing},
-                              custom3).toSeq()
-        avail8 =
-          pool.availablePeers({PeerType.Incoming}, custom3).toSeq()
-        avail9 =
-          pool.availablePeers({PeerType.Outgoing}, custom3).toSeq()
+          pool.availablePeers({PeerType.Incoming, PeerType.Outgoing}, custom3).toSeq()
+        avail8 = pool.availablePeers({PeerType.Incoming}, custom3).toSeq()
+        avail9 = pool.availablePeers({PeerType.Outgoing}, custom3).toSeq()
 
       check:
         avail1.toString() == "[peer2,peer5,peer8,peer9,peer10]"
@@ -849,8 +813,7 @@ suite "PeerPool testing suite":
         avail9.toString() == "[peer9]"
 
     let
-      tpeer6 = await pool.acquire({PeerType.Incoming, PeerType.Outgoing},
-                                  custom1)
+      tpeer6 = await pool.acquire({PeerType.Incoming, PeerType.Outgoing}, custom1)
       tpeer7 = await pool.acquire({PeerType.Incoming}, custom2)
       tpeer8 = await pool.acquire({PeerType.Outgoing}, custom3)
       tpeer9 = await pool.acquire({PeerType.Outgoing}, custom1)
@@ -868,26 +831,17 @@ suite "PeerPool testing suite":
     block:
       let
         avail1 =
-          pool.availablePeers({PeerType.Incoming, PeerType.Outgoing},
-                              custom1).toSeq()
-        avail2 =
-          pool.availablePeers({PeerType.Incoming}, custom1).toSeq()
-        avail3 =
-          pool.availablePeers({PeerType.Outgoing}, custom1).toSeq()
+          pool.availablePeers({PeerType.Incoming, PeerType.Outgoing}, custom1).toSeq()
+        avail2 = pool.availablePeers({PeerType.Incoming}, custom1).toSeq()
+        avail3 = pool.availablePeers({PeerType.Outgoing}, custom1).toSeq()
         avail4 =
-          pool.availablePeers({PeerType.Incoming, PeerType.Outgoing},
-                              custom2).toSeq()
-        avail5 =
-          pool.availablePeers({PeerType.Incoming}, custom2).toSeq()
-        avail6 =
-          pool.availablePeers({PeerType.Outgoing}, custom2).toSeq()
+          pool.availablePeers({PeerType.Incoming, PeerType.Outgoing}, custom2).toSeq()
+        avail5 = pool.availablePeers({PeerType.Incoming}, custom2).toSeq()
+        avail6 = pool.availablePeers({PeerType.Outgoing}, custom2).toSeq()
         avail7 =
-          pool.availablePeers({PeerType.Incoming, PeerType.Outgoing},
-                              custom3).toSeq()
-        avail8 =
-          pool.availablePeers({PeerType.Incoming}, custom3).toSeq()
-        avail9 =
-          pool.availablePeers({PeerType.Outgoing}, custom3).toSeq()
+          pool.availablePeers({PeerType.Incoming, PeerType.Outgoing}, custom3).toSeq()
+        avail8 = pool.availablePeers({PeerType.Incoming}, custom3).toSeq()
+        avail9 = pool.availablePeers({PeerType.Outgoing}, custom3).toSeq()
 
       check:
         avail1.toString() == "[]"
@@ -985,10 +939,8 @@ suite "PeerPool testing suite":
       lenAvailable(pool) == 3
 
     check:
-      waitFor(pool.addPeer(peer4, PeerType.Incoming)) ==
-        PeerStatus.LowScoreError
-      waitFor(pool.addPeer(peer5, PeerType.Outgoing)) ==
-        PeerStatus.LowScoreError
+      waitFor(pool.addPeer(peer4, PeerType.Incoming)) == PeerStatus.LowScoreError
+      waitFor(pool.addPeer(peer5, PeerType.Outgoing)) == PeerStatus.LowScoreError
       len(pool) == 3
       lenAvailable(pool) == 3
 
@@ -1030,9 +982,9 @@ suite "PeerPool testing suite":
         else:
           result = false
 
-      var pool = newPeerPool[PeerTest, PeerTestID](maxPeers = 1,
-                                                   maxIncomingPeers = 1,
-                                                   maxOutgoingPeers = 0)
+      var pool = newPeerPool[PeerTest, PeerTestID](
+        maxPeers = 1, maxIncomingPeers = 1, maxOutgoingPeers = 0
+      )
       pool.setScoreCheck(scoreCheck)
 
       let peer0 = PeerTest.init("idInc0", 100)
@@ -1058,19 +1010,17 @@ suite "PeerPool testing suite":
 
   test "Space tests":
     let pool1 = newPeerPool[PeerTest, PeerTestID](maxPeers = 79)
-    let pool2 = newPeerPool[PeerTest, PeerTestID](maxPeers = 79,
-                                                  maxIncomingPeers = 39)
-    let pool3 = newPeerPool[PeerTest, PeerTestID](maxPeers = 79,
-                                                  maxOutgoingPeers = 40)
-    let pool4 = newPeerPool[PeerTest, PeerTestID](maxPeers = 79,
-                                                  maxOutgoingPeers = 40,
-                                                  maxIncomingPeers = 0)
-    let pool5 = newPeerPool[PeerTest, PeerTestID](maxPeers = 79,
-                                                  maxIncomingPeers = 39,
-                                                  maxOutgoingPeers = 0)
-    let pool6 = newPeerPool[PeerTest, PeerTestID](maxPeers = 79,
-                                                  maxIncomingPeers = 39,
-                                                  maxOutgoingPeers = 40)
+    let pool2 = newPeerPool[PeerTest, PeerTestID](maxPeers = 79, maxIncomingPeers = 39)
+    let pool3 = newPeerPool[PeerTest, PeerTestID](maxPeers = 79, maxOutgoingPeers = 40)
+    let pool4 = newPeerPool[PeerTest, PeerTestID](
+      maxPeers = 79, maxOutgoingPeers = 40, maxIncomingPeers = 0
+    )
+    let pool5 = newPeerPool[PeerTest, PeerTestID](
+      maxPeers = 79, maxIncomingPeers = 39, maxOutgoingPeers = 0
+    )
+    let pool6 = newPeerPool[PeerTest, PeerTestID](
+      maxPeers = 79, maxIncomingPeers = 39, maxOutgoingPeers = 40
+    )
     let pool7 = newPeerPool[PeerTest, PeerTestID](maxIncomingPeers = 39)
     let pool8 = newPeerPool[PeerTest, PeerTestID](maxOutgoingPeers = 40)
     let pool9 = newPeerPool[PeerTest, PeerTestID]()
@@ -1107,42 +1057,42 @@ suite "PeerPool testing suite":
     # POOL 1
     for i in 0 ..< 79:
       if i mod 2 == 0:
-        check pool1.addPeerNoWait(PeerTest.init("idInc" & $i),
-                                  PeerType.Incoming) == PeerStatus.Success
+        check pool1.addPeerNoWait(PeerTest.init("idInc" & $i), PeerType.Incoming) ==
+          PeerStatus.Success
       else:
-        check pool1.addPeerNoWait(PeerTest.init("idOut" & $i),
-                                  PeerType.Outgoing) == PeerStatus.Success
+        check pool1.addPeerNoWait(PeerTest.init("idOut" & $i), PeerType.Outgoing) ==
+          PeerStatus.Success
       check pool1.lenSpace() == 79 - (i + 1)
 
     # POOL 2
     for i in 0 ..< 39:
       check:
-        pool2.addPeerNoWait(PeerTest.init("idInc" & $i),
-                            PeerType.Incoming) == PeerStatus.Success
+        pool2.addPeerNoWait(PeerTest.init("idInc" & $i), PeerType.Incoming) ==
+          PeerStatus.Success
         pool2.lenSpace() == 79 - (i + 1)
         pool2.lenSpace({PeerType.Incoming}) == 39 - (i + 1)
         pool2.lenSpace({PeerType.Outgoing}) == 79 - (i + 1)
 
     check:
-      pool2.addPeerNoWait(PeerTest.init("idInc39"),
-                          PeerType.Incoming) == PeerStatus.NoSpaceError
+      pool2.addPeerNoWait(PeerTest.init("idInc39"), PeerType.Incoming) ==
+        PeerStatus.NoSpaceError
       pool2.lenSpace({PeerType.Incoming}) == 0
 
     for i in 39 ..< 79:
       check:
-        pool2.addPeerNoWait(PeerTest.init("idOut" & $i),
-                            PeerType.Outgoing) == PeerStatus.Success
-        pool2.addPeerNoWait(PeerTest.init("idIncSome"),
-                            PeerType.Incoming) == PeerStatus.NoSpaceError
+        pool2.addPeerNoWait(PeerTest.init("idOut" & $i), PeerType.Outgoing) ==
+          PeerStatus.Success
+        pool2.addPeerNoWait(PeerTest.init("idIncSome"), PeerType.Incoming) ==
+          PeerStatus.NoSpaceError
         pool2.lenSpace() == 79 - (i + 1)
         pool2.lenSpace({PeerType.Incoming}) == 0
         pool2.lenSpace({PeerType.Outgoing}) == 79 - (i + 1)
 
     check:
-      pool2.addPeerNoWait(PeerTest.init("idOut79"),
-                          PeerType.Outgoing) == PeerStatus.NoSpaceError
-      pool2.addPeerNoWait(PeerTest.init("idInc79"),
-                          PeerType.Incoming) == PeerStatus.NoSpaceError
+      pool2.addPeerNoWait(PeerTest.init("idOut79"), PeerType.Outgoing) ==
+        PeerStatus.NoSpaceError
+      pool2.addPeerNoWait(PeerTest.init("idInc79"), PeerType.Incoming) ==
+        PeerStatus.NoSpaceError
       pool2.lenSpace() == 0
       pool2.lenSpace({PeerType.Incoming}) == 0
       pool2.lenSpace({PeerType.Outgoing}) == 0
@@ -1150,32 +1100,32 @@ suite "PeerPool testing suite":
     # POOL 3
     for i in 0 ..< 40:
       check:
-        pool3.addPeerNoWait(PeerTest.init("idOut" & $i),
-                            PeerType.Outgoing) == PeerStatus.Success
+        pool3.addPeerNoWait(PeerTest.init("idOut" & $i), PeerType.Outgoing) ==
+          PeerStatus.Success
         pool3.lenSpace() == 79 - (i + 1)
         pool3.lenSpace({PeerType.Outgoing}) == 40 - (i + 1)
         pool3.lenSpace({PeerType.Incoming}) == 79 - (i + 1)
 
     check:
-      pool3.addPeerNoWait(PeerTest.init("idInc40"),
-                          PeerType.Outgoing) == PeerStatus.NoSpaceError
+      pool3.addPeerNoWait(PeerTest.init("idInc40"), PeerType.Outgoing) ==
+        PeerStatus.NoSpaceError
       pool3.lenSpace({PeerType.Outgoing}) == 0
 
     for i in 40 ..< 79:
       check:
-        pool3.addPeerNoWait(PeerTest.init("idInc" & $i),
-                            PeerType.Incoming) == PeerStatus.Success
-        pool3.addPeerNoWait(PeerTest.init("idOutSome"),
-                            PeerType.Outgoing) == PeerStatus.NoSpaceError
+        pool3.addPeerNoWait(PeerTest.init("idInc" & $i), PeerType.Incoming) ==
+          PeerStatus.Success
+        pool3.addPeerNoWait(PeerTest.init("idOutSome"), PeerType.Outgoing) ==
+          PeerStatus.NoSpaceError
         pool3.lenSpace() == 79 - (i + 1)
         pool3.lenSpace({PeerType.Outgoing}) == 0
         pool3.lenSpace({PeerType.Incoming}) == 79 - (i + 1)
 
     check:
-      pool3.addPeerNoWait(PeerTest.init("idInc79"),
-                          PeerType.Incoming) == PeerStatus.NoSpaceError
-      pool3.addPeerNoWait(PeerTest.init("idOut79"),
-                          PeerType.Outgoing) == PeerStatus.NoSpaceError
+      pool3.addPeerNoWait(PeerTest.init("idInc79"), PeerType.Incoming) ==
+        PeerStatus.NoSpaceError
+      pool3.addPeerNoWait(PeerTest.init("idOut79"), PeerType.Outgoing) ==
+        PeerStatus.NoSpaceError
       pool3.lenSpace() == 0
       pool3.lenSpace({PeerType.Incoming}) == 0
       pool3.lenSpace({PeerType.Outgoing}) == 0
@@ -1183,19 +1133,19 @@ suite "PeerPool testing suite":
     # POOL 4
     for i in 0 ..< 40:
       check:
-        pool4.addPeerNoWait(PeerTest.init("idOut" & $i),
-                            PeerType.Outgoing) == PeerStatus.Success
-        pool4.addPeerNoWait(PeerTest.init("idIncSome"),
-                            PeerType.Incoming) == PeerStatus.NoSpaceError
+        pool4.addPeerNoWait(PeerTest.init("idOut" & $i), PeerType.Outgoing) ==
+          PeerStatus.Success
+        pool4.addPeerNoWait(PeerTest.init("idIncSome"), PeerType.Incoming) ==
+          PeerStatus.NoSpaceError
         pool4.lenSpace() == 40 - (i + 1)
         pool4.lenSpace({PeerType.Incoming}) == 0
         pool4.lenSpace({PeerType.Outgoing}) == 40 - (i + 1)
 
     check:
-      pool4.addPeerNoWait(PeerTest.init("idOut40"),
-                          PeerType.Outgoing) == PeerStatus.NoSpaceError
-      pool4.addPeerNoWait(PeerTest.init("idInc40"),
-                          PeerType.Incoming) == PeerStatus.NoSpaceError
+      pool4.addPeerNoWait(PeerTest.init("idOut40"), PeerType.Outgoing) ==
+        PeerStatus.NoSpaceError
+      pool4.addPeerNoWait(PeerTest.init("idInc40"), PeerType.Incoming) ==
+        PeerStatus.NoSpaceError
       pool4.lenSpace() == 0
       pool4.lenSpace({PeerType.Incoming}) == 0
       pool4.lenSpace({PeerType.Outgoing}) == 0
@@ -1203,19 +1153,19 @@ suite "PeerPool testing suite":
     # POOL 5
     for i in 0 ..< 39:
       check:
-        pool5.addPeerNoWait(PeerTest.init("idInc" & $i),
-                            PeerType.Incoming) == PeerStatus.Success
-        pool5.addPeerNoWait(PeerTest.init("idOutSome"),
-                            PeerType.Outgoing) == PeerStatus.NoSpaceError
+        pool5.addPeerNoWait(PeerTest.init("idInc" & $i), PeerType.Incoming) ==
+          PeerStatus.Success
+        pool5.addPeerNoWait(PeerTest.init("idOutSome"), PeerType.Outgoing) ==
+          PeerStatus.NoSpaceError
         pool5.lenSpace() == 39 - (i + 1)
         pool5.lenSpace({PeerType.Incoming}) == 39 - (i + 1)
         pool5.lenSpace({PeerType.Outgoing}) == 0
 
     check:
-      pool5.addPeerNoWait(PeerTest.init("idOut39"),
-                          PeerType.Outgoing) == PeerStatus.NoSpaceError
-      pool5.addPeerNoWait(PeerTest.init("idInc39"),
-                          PeerType.Incoming) == PeerStatus.NoSpaceError
+      pool5.addPeerNoWait(PeerTest.init("idOut39"), PeerType.Outgoing) ==
+        PeerStatus.NoSpaceError
+      pool5.addPeerNoWait(PeerTest.init("idInc39"), PeerType.Incoming) ==
+        PeerStatus.NoSpaceError
       pool5.lenSpace() == 0
       pool5.lenSpace({PeerType.Incoming}) == 0
       pool5.lenSpace({PeerType.Outgoing}) == 0
@@ -1223,21 +1173,21 @@ suite "PeerPool testing suite":
     # POOL 6
     for i in 0 ..< 39:
       check:
-        pool6.addPeerNoWait(PeerTest.init("idInc" & $i),
-                            PeerType.Incoming) == PeerStatus.Success
-        pool6.addPeerNoWait(PeerTest.init("idOut" & $(i + 39)),
-                            PeerType.Outgoing) == PeerStatus.Success
+        pool6.addPeerNoWait(PeerTest.init("idInc" & $i), PeerType.Incoming) ==
+          PeerStatus.Success
+        pool6.addPeerNoWait(PeerTest.init("idOut" & $(i + 39)), PeerType.Outgoing) ==
+          PeerStatus.Success
         pool6.lenSpace() == 79 - (i + 1) * 2
         pool6.lenSpace({PeerType.Incoming}) == 39 - (i + 1)
         pool6.lenSpace({PeerType.Outgoing}) == 40 - (i + 1)
 
     check:
-      pool6.addPeerNoWait(PeerTest.init("idInc39"),
-                          PeerType.Incoming) == PeerStatus.NoSpaceError
-      pool6.addPeerNoWait(PeerTest.init("idOut79"),
-                          PeerType.Outgoing) == PeerStatus.Success
-      pool6.addPeerNoWait(PeerTest.init("idOut80"),
-                          PeerType.Outgoing) == PeerStatus.NoSpaceError
+      pool6.addPeerNoWait(PeerTest.init("idInc39"), PeerType.Incoming) ==
+        PeerStatus.NoSpaceError
+      pool6.addPeerNoWait(PeerTest.init("idOut79"), PeerType.Outgoing) ==
+        PeerStatus.Success
+      pool6.addPeerNoWait(PeerTest.init("idOut80"), PeerType.Outgoing) ==
+        PeerStatus.NoSpaceError
       pool6.lenSpace() == 0
       pool6.lenSpace({PeerType.Incoming}) == 0
       pool6.lenSpace({PeerType.Outgoing}) == 0
@@ -1245,15 +1195,15 @@ suite "PeerPool testing suite":
     # POOL 7
     for i in 0 ..< 39:
       check:
-        pool7.addPeerNoWait(PeerTest.init("idInc" & $i),
-                            PeerType.Incoming) == PeerStatus.Success
+        pool7.addPeerNoWait(PeerTest.init("idInc" & $i), PeerType.Incoming) ==
+          PeerStatus.Success
         pool7.lenSpace() == high(int) - (i + 1)
         pool7.lenSpace({PeerType.Incoming}) == 39 - (i + 1)
         pool7.lenSpace({PeerType.Outgoing}) == high(int) - (i + 1)
 
     check:
-      pool7.addPeerNoWait(PeerTest.init("idInc39"),
-                          PeerType.Incoming) == PeerStatus.NoSpaceError
+      pool7.addPeerNoWait(PeerTest.init("idInc39"), PeerType.Incoming) ==
+        PeerStatus.NoSpaceError
       pool7.lenSpace() == high(int) - 39
       pool7.lenSpace({PeerType.Incoming}) == 0
       pool7.lenSpace({PeerType.Outgoing}) == high(int) - 39
@@ -1261,8 +1211,8 @@ suite "PeerPool testing suite":
     # We could not check whole high(int), so we check 1000 items
     for i in 0 ..< 1000:
       check:
-        pool7.addPeerNoWait(PeerTest.init("idOut" & $i),
-                            PeerType.Outgoing) == PeerStatus.Success
+        pool7.addPeerNoWait(PeerTest.init("idOut" & $i), PeerType.Outgoing) ==
+          PeerStatus.Success
         pool7.lenSpace() == high(int) - 39 - (i + 1)
         pool7.lenSpace({PeerType.Incoming}) == 0
         pool7.lenSpace({PeerType.Outgoing}) == high(int) - 39 - (i + 1)
@@ -1270,15 +1220,15 @@ suite "PeerPool testing suite":
     # POOL 8
     for i in 0 ..< 40:
       check:
-        pool8.addPeerNoWait(PeerTest.init("idOut" & $i),
-                            PeerType.Outgoing) == PeerStatus.Success
+        pool8.addPeerNoWait(PeerTest.init("idOut" & $i), PeerType.Outgoing) ==
+          PeerStatus.Success
         pool8.lenSpace() == high(int) - (i + 1)
         pool8.lenSpace({PeerType.Outgoing}) == 40 - (i + 1)
         pool8.lenSpace({PeerType.Incoming}) == high(int) - (i + 1)
 
     check:
-      pool8.addPeerNoWait(PeerTest.init("idOut40"),
-                          PeerType.Outgoing) == PeerStatus.NoSpaceError
+      pool8.addPeerNoWait(PeerTest.init("idOut40"), PeerType.Outgoing) ==
+        PeerStatus.NoSpaceError
       pool8.lenSpace() == high(int) - 40
       pool8.lenSpace({PeerType.Outgoing}) == 0
       pool8.lenSpace({PeerType.Incoming}) == high(int) - 40
@@ -1286,8 +1236,8 @@ suite "PeerPool testing suite":
     # We could not check whole high(int), so we check 1000 items
     for i in 0 ..< 1000:
       check:
-        pool8.addPeerNoWait(PeerTest.init("idInc" & $i),
-                            PeerType.Incoming) == PeerStatus.Success
+        pool8.addPeerNoWait(PeerTest.init("idInc" & $i), PeerType.Incoming) ==
+          PeerStatus.Success
         pool8.lenSpace() == high(int) - 40 - (i + 1)
         pool8.lenSpace({PeerType.Outgoing}) == 0
         pool8.lenSpace({PeerType.Incoming}) == high(int) - 40 - (i + 1)
@@ -1296,23 +1246,24 @@ suite "PeerPool testing suite":
     # We could not check whole high(int), so we check 1000 items
     for i in 0 ..< 1000:
       check:
-        pool9.addPeerNoWait(PeerTest.init("idInc" & $i),
-                            PeerType.Incoming) == PeerStatus.Success
-        pool9.addPeerNoWait(PeerTest.init("idOut" & $i),
-                            PeerType.Outgoing) == PeerStatus.Success
+        pool9.addPeerNoWait(PeerTest.init("idInc" & $i), PeerType.Incoming) ==
+          PeerStatus.Success
+        pool9.addPeerNoWait(PeerTest.init("idOut" & $i), PeerType.Outgoing) ==
+          PeerStatus.Success
         pool9.lenSpace() == high(int) - (i + 1) * 2
         pool9.lenSpace({PeerType.Outgoing}) == high(int) - (i + 1) * 2
         pool9.lenSpace({PeerType.Incoming}) == high(int) - (i + 1) * 2
 
 suite "lookupCgcFromPeer testing suite":
-  proc createEnrWithCgc(rng: ref HmacDrbgContext,
-                        cgcValue: uint8): enr.Record =
+  proc createEnrWithCgc(rng: ref HmacDrbgContext, cgcValue: uint8): enr.Record =
     let pk = keys.PrivateKey.random(rng[])
-    Record.init(
-      1, pk,
-      extraFields = [toFieldPair(enrCustodyGroupCountField,
-                                 SSZ.encode(cgcValue))]).expect(
-      "Valid ENR")
+    Record
+      .init(
+        1,
+        pk,
+        extraFields = [toFieldPair(enrCustodyGroupCountField, SSZ.encode(cgcValue))],
+      )
+      .expect("Valid ENR")
 
   proc createEnrWithoutCgc(rng: ref HmacDrbgContext): enr.Record =
     let pk = keys.PrivateKey.random(rng[])
@@ -1322,14 +1273,11 @@ suite "lookupCgcFromPeer testing suite":
 
   proc createMinimalPeer(
       metadata: Opt[fulu.MetaData] = Opt.none(fulu.MetaData),
-      enrRecord: Opt[enr.Record] = Opt.none(enr.Record)): Peer =
+      enrRecord: Opt[enr.Record] = Opt.none(enr.Record),
+  ): Peer =
     # Create a minimal Peer for testing lookupCgcFromPeer.
     # Only network.cfg, metadata and enr fields are accessed by the function.
-    Peer(
-      network: testNetwork,
-      metadata: metadata,
-      enr: enrRecord,
-    )
+    Peer(network: testNetwork, metadata: metadata, enr: enrRecord)
 
   test "No metadata, no ENR - returns default CUSTODY_REQUIREMENT":
     let peer = createMinimalPeer()
@@ -1340,28 +1288,24 @@ suite "lookupCgcFromPeer testing suite":
 
   test "Valid metadata with cgc >= CUSTODY_REQUIREMENT":
     let metadata = fulu.MetaData(custody_group_count: 8)
-    let peer = createMinimalPeer(
-      metadata = Opt.some(metadata))
+    let peer = createMinimalPeer(metadata = Opt.some(metadata))
     let res = peer.lookupCgcFromPeer()
     check:
       res.isOk
       res.get == 8
 
   test "Valid metadata with cgc == CUSTODY_REQUIREMENT (boundary)":
-    let metadata = fulu.MetaData(
-      custody_group_count: CUSTODY_REQUIREMENT)
-    let peer = createMinimalPeer(
-      metadata = Opt.some(metadata))
+    let metadata = fulu.MetaData(custody_group_count: CUSTODY_REQUIREMENT)
+    let peer = createMinimalPeer(metadata = Opt.some(metadata))
     let res = peer.lookupCgcFromPeer()
     check:
       res.isOk
       res.get == CUSTODY_REQUIREMENT
 
   test "Valid metadata with cgc == NUMBER_OF_CUSTODY_GROUPS (supernode)":
-    let metadata = fulu.MetaData(
-      custody_group_count: defaultRuntimeConfig.NUMBER_OF_CUSTODY_GROUPS)
-    let peer = createMinimalPeer(
-      metadata = Opt.some(metadata))
+    let metadata =
+      fulu.MetaData(custody_group_count: defaultRuntimeConfig.NUMBER_OF_CUSTODY_GROUPS)
+    let peer = createMinimalPeer(metadata = Opt.some(metadata))
     let res = peer.lookupCgcFromPeer()
     check:
       res.isOk
@@ -1369,9 +1313,9 @@ suite "lookupCgcFromPeer testing suite":
 
   test "Metadata cgc exceeds NUMBER_OF_CUSTODY_GROUPS - returns OutOfRange":
     let metadata = fulu.MetaData(
-      custody_group_count: defaultRuntimeConfig.NUMBER_OF_CUSTODY_GROUPS + 1)
-    let peer = createMinimalPeer(
-      metadata = Opt.some(metadata))
+      custody_group_count: defaultRuntimeConfig.NUMBER_OF_CUSTODY_GROUPS + 1
+    )
+    let peer = createMinimalPeer(metadata = Opt.some(metadata))
     let res = peer.lookupCgcFromPeer()
     check:
       res.isErr
@@ -1383,8 +1327,8 @@ suite "lookupCgcFromPeer testing suite":
       enrRecord = createEnrWithCgc(rng, 8)
       metadata = fulu.MetaData(custody_group_count: 0)
       peer = createMinimalPeer(
-        metadata = Opt.some(metadata),
-        enrRecord = Opt.some(enrRecord))
+        metadata = Opt.some(metadata), enrRecord = Opt.some(enrRecord)
+      )
     let res = peer.lookupCgcFromPeer()
     check:
       res.isOk
@@ -1396,8 +1340,8 @@ suite "lookupCgcFromPeer testing suite":
       enrRecord = createEnrWithCgc(rng, 16)
       metadata = fulu.MetaData(custody_group_count: 0)
       peer = createMinimalPeer(
-        metadata = Opt.some(metadata),
-        enrRecord = Opt.some(enrRecord))
+        metadata = Opt.some(metadata), enrRecord = Opt.some(enrRecord)
+      )
     let res = peer.lookupCgcFromPeer()
     check:
       res.isOk
@@ -1408,8 +1352,7 @@ suite "lookupCgcFromPeer testing suite":
     let
       rng = HmacDrbgContext.new()
       enrRecord = createEnrWithCgc(rng, 10)
-      peer = createMinimalPeer(
-        enrRecord = Opt.some(enrRecord))
+      peer = createMinimalPeer(enrRecord = Opt.some(enrRecord))
     let res = peer.lookupCgcFromPeer()
     check:
       res.isOk
@@ -1418,10 +1361,9 @@ suite "lookupCgcFromPeer testing suite":
   test "No metadata, ENR cgc exceeds NUMBER_OF_CUSTODY_GROUPS - returns OutOfRange":
     let
       rng = HmacDrbgContext.new()
-      enrRecord = createEnrWithCgc(
-        rng, (defaultRuntimeConfig.NUMBER_OF_CUSTODY_GROUPS + 1).uint8)
-      peer = createMinimalPeer(
-        enrRecord = Opt.some(enrRecord))
+      enrRecord =
+        createEnrWithCgc(rng, (defaultRuntimeConfig.NUMBER_OF_CUSTODY_GROUPS + 1).uint8)
+      peer = createMinimalPeer(enrRecord = Opt.some(enrRecord))
     let res = peer.lookupCgcFromPeer()
     check:
       res.isErr
@@ -1431,8 +1373,7 @@ suite "lookupCgcFromPeer testing suite":
     let
       rng = HmacDrbgContext.new()
       enrRecord = createEnrWithoutCgc(rng)
-      peer = createMinimalPeer(
-        enrRecord = Opt.some(enrRecord))
+      peer = createMinimalPeer(enrRecord = Opt.some(enrRecord))
     let res = peer.lookupCgcFromPeer()
     check:
       res.isOk

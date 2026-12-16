@@ -7,14 +7,14 @@
 
 {.push raises: [].}
 
-import std/[sequtils, strutils],
-       results,
-       ../spec/[helpers, forks, column_map],
-       ../spec/datatypes/[fulu, gloas]
+import
+  std/[sequtils, strutils],
+  results,
+  ../spec/[helpers, forks, column_map],
+  ../spec/datatypes/[fulu, gloas]
 
 type
-  ForkedSignedBeaconBlocks =
-    ForkedSignedBeaconBlock | ref ForkedSignedBeaconBlock
+  ForkedSignedBeaconBlocks = ForkedSignedBeaconBlock | ref ForkedSignedBeaconBlock
 
   GloasSyncResponseRecord*[T: ForkedSignedBeaconBlocks] = object
     signedBlock*: T
@@ -25,18 +25,12 @@ type
 func slot*[T: ForkedSignedBeaconBlocks](
     r: GloasSyncResponseRecord[T]
 ): Slot {.inline.} =
-  when T is ForkedSignedBeaconBlock:
-    r.signedBlock.slot
-  else:
-    r.signedBlock[].slot
+  when T is ForkedSignedBeaconBlock: r.signedBlock.slot else: r.signedBlock[].slot
 
 func root*[T: ForkedSignedBeaconBlocks](
     r: GloasSyncResponseRecord[T]
 ): Eth2Digest {.inline.} =
-  when T is ForkedSignedBeaconBlock:
-    r.signedBlock.root
-  else:
-    r.signedBlock[].root
+  when T is ForkedSignedBeaconBlock: r.signedBlock.root else: r.signedBlock[].root
 
 func parent_root*[T: ForkedSignedBeaconBlocks](
     r: GloasSyncResponseRecord[T]
@@ -61,64 +55,56 @@ func shortLog*[T: ForkedSignedBeaconBlocks](
     a: openArray[GloasSyncResponseRecord[T]]
 ): string =
   when T is ForkedSignedBeaconBlock:
-    "[" & a.mapIt(
-      shortLog(it.signedBlock.toBlockId()) & ":" &
-        privLog(it.signedEnvelope)).join(",") &
-    "]"
+    "[" &
+      a.mapIt(shortLog(it.signedBlock.toBlockId()) & ":" & privLog(it.signedEnvelope))
+      .join(",") & "]"
   else:
-    "[" & a.mapIt(
-      shortLog(it.signedBlock[].toBlockId()) & ":" &
-        privLog(it.signedEnvelope)).join(",") &
-    "]"
+    "[" &
+      a.mapIt(shortLog(it.signedBlock[].toBlockId()) & ":" & privLog(it.signedEnvelope))
+      .join(",") & "]"
 
 func init*(
     t: typedesc[GloasSyncResponseRecord],
     blck: ref ForkedSignedBeaconBlock,
-    payload: ref gloas.SignedExecutionPayloadEnvelope
+    payload: ref gloas.SignedExecutionPayloadEnvelope,
 ): GloasSyncResponseRecord[ref ForkedSignedBeaconBlock] =
   GloasSyncResponseRecord[ref ForkedSignedBeaconBlock](
-    signedBlock: blck,
-    signedEnvelope: payload
+    signedBlock: blck, signedEnvelope: payload
   )
 
 func init*(
     t: typedesc[GloasSyncResponseRecord],
     blck: ForkedSignedBeaconBlock,
-    payload: ref gloas.SignedExecutionPayloadEnvelope
+    payload: ref gloas.SignedExecutionPayloadEnvelope,
 ): GloasSyncResponseRecord[ForkedSignedBeaconBlock] =
   GloasSyncResponseRecord[ForkedSignedBeaconBlock](
-    signedBlock: blck,
-    signedEnvelope: payload
+    signedBlock: blck, signedEnvelope: payload
   )
 
 func init*(
     t: typedesc[SyncResponseItem],
     blck: ref ForkedSignedBeaconBlock,
-    payload: ref gloas.SignedExecutionPayloadEnvelope
+    payload: ref gloas.SignedExecutionPayloadEnvelope,
 ): SyncResponseItem =
   GloasSyncResponseRecord.init(blck, payload)
 
 func init*(
-    t: typedesc[GloasSyncResponseRecord],
-    blck: ref ForkedSignedBeaconBlock,
+    t: typedesc[GloasSyncResponseRecord], blck: ref ForkedSignedBeaconBlock
 ): SyncResponseItem =
   GloasSyncResponseRecord.init(blck, nil)
 
 func `==`*(a, b: SyncResponseItem): bool =
   (a.signedBlock == b.signedBlock) and (a.signedEnvelope == b.signedEnvelope)
 
-func toResponse*(
-    a: openArray[ref ForkedSignedBeaconBlock]
-): seq[SyncResponseItem] =
+func toResponse*(a: openArray[ref ForkedSignedBeaconBlock]): seq[SyncResponseItem] =
   a.mapIt(GloasSyncResponseRecord.init(it, nil))
 
 func toResponse*(
     blocks: openArray[ForkedSignedBeaconBlock],
-    envelopes: openArray[ref gloas.SignedExecutionPayloadEnvelope]
+    envelopes: openArray[ref gloas.SignedExecutionPayloadEnvelope],
 ): seq[GloasSyncResponseRecord[ForkedSignedBeaconBlock]] =
   var res: seq[GloasSyncResponseRecord[ForkedSignedBeaconBlock]]
-  let envelopesTable =
-    envelopes.mapIt((it[].message.beacon_block_root, it)).toTable()
+  let envelopesTable = envelopes.mapIt((it[].message.beacon_block_root, it)).toTable()
   for signedBlock in blocks:
     let envelope = envelopesTable.getOrDefault(signedBlock.root)
     res.add(GloasSyncResponseRecord.init(signedBlock, envelope))

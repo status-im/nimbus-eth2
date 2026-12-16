@@ -74,10 +74,7 @@ func toSlot(buffer: BlocksRangeBuffer, index: int): Opt[Slot] =
   of SyncQueueKind.Backward:
     Opt.some(buffer.startSlot - uint64(index))
 
-func `[]`*(
-    buffer: BlocksRangeBuffer,
-    slot: Slot
-): Opt[SyncResponseItem] =
+func `[]`*(buffer: BlocksRangeBuffer, slot: Slot): Opt[SyncResponseItem] =
   if len(buffer.items) == 0:
     return Opt.none(SyncResponseItem)
   let index = buffer.getIndex(slot).valueOr:
@@ -94,10 +91,7 @@ template isNew(buffer: BlocksRangeBuffer, s: Slot): bool =
   of SyncQueueKind.Backward:
     buffer.lastSlot > s
 
-func fillGap(
-    buffer: var BlocksRangeBuffer,
-    slot: Slot
-) =
+func fillGap(buffer: var BlocksRangeBuffer, slot: Slot) =
   let lastItem = buffer.lastItem
   case buffer.direction
   of SyncQueueKind.Forward:
@@ -147,8 +141,7 @@ func prev(buffer: BlocksRangeBuffer, slot: Slot): Slot =
     slot + 1
 
 func checkRoots(
-    buffer: BlocksRangeBuffer,
-    newBlock, lastBlock: ref ForkedSignedBeaconBlock
+    buffer: BlocksRangeBuffer, newBlock, lastBlock: ref ForkedSignedBeaconBlock
 ): bool =
   case buffer.direction
   of SyncQueueKind.Forward:
@@ -157,13 +150,10 @@ func checkRoots(
     newBlock[].root() == lastBlock[].parent_root()
 
 proc add*(
-    buffer: var BlocksRangeBuffer,
-    item: SyncResponseItem
+    buffer: var BlocksRangeBuffer, item: SyncResponseItem
 ): Result[void, VerifierError] =
-  let
-    (blockSlot, blockRoot, blockParentRoot) =
-      withBlck(item.signedBlock[]):
-        (forkyBlck.message.slot, forkyBlck.root, forkyBlck.message.parent_root)
+  let (blockSlot, blockRoot, blockParentRoot) = withBlck(item.signedBlock[]):
+    (forkyBlck.message.slot, forkyBlck.root, forkyBlck.message.parent_root)
 
   if len(buffer.items) == 0:
     buffer.items.add(item)
@@ -177,7 +167,7 @@ proc add*(
   if buffer.isNew(blockSlot):
     # This is new block
     let lastItem = buffer.lastItem()
-    if not(buffer.checkRoots(item.signedBlock, lastItem.signedBlock)):
+    if not (buffer.checkRoots(item.signedBlock, lastItem.signedBlock)):
       return err(VerifierError.MissingParent)
     buffer.fillGap(blockSlot)
     buffer.items.add(item)
@@ -188,7 +178,7 @@ proc add*(
       index = buffer.getIndex(blockSlot).get()
       innerItem = buffer.items[index]
     if (innerItem.slot == blockSlot) and (innerItem.root == blockRoot) and
-       (innerItem.parent_root == blockParentRoot):
+        (innerItem.parent_root == blockParentRoot):
       return err(VerifierError.Duplicate)
     if index == 0:
       buffer.resetBuffer(0)
@@ -196,16 +186,13 @@ proc add*(
       return ok()
 
     let prevItem = buffer.items[index - 1]
-    if not(buffer.checkRoots(item.signedBlock, prevItem.signedBlock)):
+    if not (buffer.checkRoots(item.signedBlock, prevItem.signedBlock)):
       return err(VerifierError.MissingParent)
     buffer.resetBuffer(index)
     buffer.items.add(item)
     ok()
 
-iterator items(
-    buffer: BlocksRangeBuffer,
-    index, count: int
-): SyncResponseItem =
+iterator items(buffer: BlocksRangeBuffer, index, count: int): SyncResponseItem =
   case buffer.direction
   of SyncQueueKind.Forward:
     let lastIndex = min(len(buffer.items) - 1, index + count - 1)
@@ -230,15 +217,11 @@ func contains*(buffer: BlocksRangeBuffer, srange: SyncRange): bool =
       (buffer.startSlot(), buffer.lastSlot())
     of SyncQueueKind.Backward:
       (buffer.lastSlot(), buffer.startSlot())
-  if (srange.last_slot() < lowerSlot) or
-     (srange.start_slot() > upperSlot):
+  if (srange.last_slot() < lowerSlot) or (srange.start_slot() > upperSlot):
     return false
   true
 
-func peekRange*(
-    buffer: BlocksRangeBuffer,
-    srange: SyncRange
-): seq[SyncResponseItem] =
+func peekRange*(buffer: BlocksRangeBuffer, srange: SyncRange): seq[SyncResponseItem] =
   var res: seq[SyncResponseItem]
 
   if len(buffer.items) == 0:
@@ -288,12 +271,8 @@ func peekRange*(
       break
   res
 
-func getNonEmptyIndex(
-    buffer: BlocksRangeBuffer,
-    slot: Slot,
-    forward: bool
-): Opt[int] =
-  var res = ? buffer.getIndex(slot)
+func getNonEmptyIndex(buffer: BlocksRangeBuffer, slot: Slot, forward: bool): Opt[int] =
+  var res = ?buffer.getIndex(slot)
   if buffer.items[res].slot == slot:
     return Opt.some(res)
   if forward:
@@ -306,10 +285,7 @@ func getNonEmptyIndex(
         return Opt.some(index)
   Opt.none(int)
 
-proc advance*(
-    buffer: var BlocksRangeBuffer,
-    slot: Slot
-) =
+proc advance*(buffer: var BlocksRangeBuffer, slot: Slot) =
   if len(buffer.items) == 0:
     return
   if buffer.beforeOrEq(slot, buffer.startSlot):
@@ -327,10 +303,7 @@ proc advance*(
     inc(count)
   buffer.resetBuffer(count)
 
-proc invalidate*(
-    buffer: var BlocksRangeBuffer,
-    slot: Slot
-) =
+proc invalidate*(buffer: var BlocksRangeBuffer, slot: Slot) =
   if len(buffer.items) == 0:
     return
   if buffer.beforeOrEq(slot, buffer.startSlot):
@@ -355,70 +328,43 @@ func almostFull*(buffer: BlocksRangeBuffer): bool =
 func reset*(buffer: var BlocksRangeBuffer) =
   buffer.resetBuffer(0)
 
-func init*(
-    t: typedesc[BlocksRangeBuffer],
-    kind: SyncQueueKind,
-): BlocksRangeBuffer =
-  BlocksRangeBuffer(
-    direction: kind,
-    softMaxBufferSize: high(int)
-  )
+func init*(t: typedesc[BlocksRangeBuffer], kind: SyncQueueKind): BlocksRangeBuffer =
+  BlocksRangeBuffer(direction: kind, softMaxBufferSize: high(int))
 
 func init*(
-    t: typedesc[BlocksRangeBuffer],
-    kind: SyncQueueKind,
-    softMaxBufferSize: int,
+    t: typedesc[BlocksRangeBuffer], kind: SyncQueueKind, softMaxBufferSize: int
 ): BlocksRangeBuffer =
   doAssert(softMaxBufferSize > 0, "Buffer size could not be negative or zero")
-  BlocksRangeBuffer(
-    direction: kind,
-    softMaxBufferSize: softMaxBufferSize,
-  )
+  BlocksRangeBuffer(direction: kind, softMaxBufferSize: softMaxBufferSize)
 
-const
-  MissingBlock = ForkedSignedBeaconBlock.init(
-    phase0.SignedBeaconBlock(
-      message: phase0.BeaconBlock(slot: FAR_FUTURE_SLOT)))
+const MissingBlock = ForkedSignedBeaconBlock.init(
+  phase0.SignedBeaconBlock(message: phase0.BeaconBlock(slot: FAR_FUTURE_SLOT))
+)
 
 func new*(
-    t: typedesc[BlocksRangeBuffer],
-    kind: SyncQueueKind,
-    softMaxBufferSize: int
+    t: typedesc[BlocksRangeBuffer], kind: SyncQueueKind, softMaxBufferSize: int
 ): ref BlocksRangeBuffer =
   newClone BlocksRangeBuffer.init(kind, softMaxBufferSize)
 
-proc add*(
-    buffer: var BlocksRootBuffer,
-    blck: ForkedSignedBeaconBlock
-) =
+proc add*(buffer: var BlocksRootBuffer, blck: ForkedSignedBeaconBlock) =
   buffer.roots[blck.root] = blck
 
-proc add*(
-    buffer: var BlocksRootBuffer,
-    blcks: openArray[ForkedSignedBeaconBlock]
-) =
+proc add*(buffer: var BlocksRootBuffer, blcks: openArray[ForkedSignedBeaconBlock]) =
   for blck in blcks:
     buffer.roots[blck.root] = blck
 
 func popRoot*(
-    buffer: var BlocksRootBuffer,
-    root: Eth2Digest
+    buffer: var BlocksRootBuffer, root: Eth2Digest
 ): Opt[ForkedSignedBeaconBlock] =
   var res: ForkedSignedBeaconBlock
   if buffer.roots.pop(root, res):
     return ok(res)
   Opt.none(ForkedSignedBeaconBlock)
 
-func remove*(
-    buffer: var BlocksRootBuffer,
-    root: Eth2Digest
-) =
+func remove*(buffer: var BlocksRootBuffer, root: Eth2Digest) =
   buffer.roots.del(root)
 
-func prune*(
-    buffer: var BlocksRootBuffer,
-    epoch: Epoch
-) =
+func prune*(buffer: var BlocksRootBuffer, epoch: Epoch) =
   var entriesToDelete: seq[Eth2Digest]
 
   let startSlot = epoch.start_slot()
@@ -431,8 +377,7 @@ func prune*(
     buffer.roots.del(key)
 
 func getBlock*(
-    buffer: BlocksRootBuffer,
-    root: Eth2Digest
+    buffer: BlocksRootBuffer, root: Eth2Digest
 ): Opt[ForkedSignedBeaconBlock] =
   let blck = buffer.roots.getOrDefault(root, MissingBlock)
   if blck.slot == FAR_FUTURE_SLOT:

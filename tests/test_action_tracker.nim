@@ -8,12 +8,9 @@
 {.push raises: [].}
 {.used.}
 
-import
-  unittest2,
-  ../beacon_chain/validators/action_tracker
+import unittest2, ../beacon_chain/validators/action_tracker
 
-from ../beacon_chain/consensus_object_pools/block_pools_types import
-  ShufflingRef
+from ../beacon_chain/consensus_object_pools/block_pools_types import ShufflingRef
 
 const
   EPOCHS_PER_SUBNET_SUBSCRIPTION = 256
@@ -22,7 +19,8 @@ const
 suite "subnet tracker":
   test "should register stability subnets on attester duties":
     var tracker = ActionTracker.init(
-      default(UInt256), false, EPOCHS_PER_SUBNET_SUBSCRIPTION, SUBNETS_PER_NODE)
+      default(UInt256), false, EPOCHS_PER_SUBNET_SUBSCRIPTION, SUBNETS_PER_NODE
+    )
 
     check:
       tracker.stabilitySubnets(Slot(0)).countOnes() == 2
@@ -42,14 +40,17 @@ suite "subnet tracker":
       tracker.aggregateSubnets(Slot(1)).countOnes() == 1
       tracker.knownValidators.len() == 1
 
-    tracker.registerDuty(Slot(SUBNET_SUBSCRIPTION_LEAD_TIME_SLOTS), SubnetId(2), ValidatorIndex(0), true)
+    tracker.registerDuty(
+      Slot(SUBNET_SUBSCRIPTION_LEAD_TIME_SLOTS), SubnetId(2), ValidatorIndex(0), true
+    )
     check:
       tracker.aggregateSubnets(Slot(0)).countOnes() == 2
       tracker.aggregateSubnets(Slot(1)).countOnes() == 2
       tracker.knownValidators.len() == 1
 
     tracker.updateSlot(
-      Slot(SUBNET_SUBSCRIPTION_LEAD_TIME_SLOTS) + KNOWN_VALIDATOR_DECAY + 1)
+      Slot(SUBNET_SUBSCRIPTION_LEAD_TIME_SLOTS) + KNOWN_VALIDATOR_DECAY + 1
+    )
 
     check:
       # Validator should be "forgotten" if they don't register for duty
@@ -57,8 +58,11 @@ suite "subnet tracker":
 
     # Guaranteed to expire
     tracker.updateSlot(
-      (Epoch(1025).start_slot() +
-      SUBNET_SUBSCRIPTION_LEAD_TIME_SLOTS + KNOWN_VALIDATOR_DECAY + 1))
+      (
+        Epoch(1025).start_slot() + SUBNET_SUBSCRIPTION_LEAD_TIME_SLOTS +
+        KNOWN_VALIDATOR_DECAY + 1
+      )
+    )
 
     check:
       tracker.stabilitySubnets(Slot(0)).countOnes() == 2
@@ -67,25 +71,19 @@ suite "subnet tracker":
   test "should use runtime stability subnet parameters":
     let
       tracker64 = ActionTracker.init(
-        default(UInt256), false,
-        epochsPerSubnetSubscription = 64,
-        subnetsPerNode = 1)
+        default(UInt256), false, epochsPerSubnetSubscription = 64, subnetsPerNode = 1
+      )
       tracker256 = ActionTracker.init(
-        default(UInt256), false,
-        epochsPerSubnetSubscription = 256,
-        subnetsPerNode = 1)
+        default(UInt256), false, epochsPerSubnetSubscription = 256, subnetsPerNode = 1
+      )
       trackerZero = ActionTracker.init(
-        default(UInt256), false,
-        epochsPerSubnetSubscription = 64,
-        subnetsPerNode = 0)
+        default(UInt256), false, epochsPerSubnetSubscription = 64, subnetsPerNode = 0
+      )
 
     let
-      subnets64 =
-        tracker64.stabilitySubnets(Epoch(64).start_slot())
-      subnets256 =
-        tracker256.stabilitySubnets(Epoch(64).start_slot())
-      subnetsZero =
-        trackerZero.stabilitySubnets(Epoch(64).start_slot())
+      subnets64 = tracker64.stabilitySubnets(Epoch(64).start_slot())
+      subnets256 = tracker256.stabilitySubnets(Epoch(64).start_slot())
+      subnetsZero = trackerZero.stabilitySubnets(Epoch(64).start_slot())
 
     check:
       subnets64.countOnes() == 1
@@ -98,10 +96,19 @@ suite "subnet tracker":
 
   test "should register sync committee duties":
     var tracker = ActionTracker.init(
-      default(UInt256), false, EPOCHS_PER_SUBNET_SUBSCRIPTION, SUBNETS_PER_NODE)
+      default(UInt256), false, EPOCHS_PER_SUBNET_SUBSCRIPTION, SUBNETS_PER_NODE
+    )
     let
-      pk0 = ValidatorPubKey.fromHex("0xb4102a1f6c80e5c596a974ebd930c9f809c3587dc4d1d3634b77ff66db71e376dbc86c3252c6d140ce031f4ec6167798").get()
-      pk1 = ValidatorPubKey.fromHex("0xa00d2954717425ce047e0928e5f4ec7c0e3bbe1058db511303fd659770ddace686ee2e22ac180422e516f4c503eb2228").get()
+      pk0 = ValidatorPubKey
+        .fromHex(
+          "0xb4102a1f6c80e5c596a974ebd930c9f809c3587dc4d1d3634b77ff66db71e376dbc86c3252c6d140ce031f4ec6167798"
+        )
+        .get()
+      pk1 = ValidatorPubKey
+        .fromHex(
+          "0xa00d2954717425ce047e0928e5f4ec7c0e3bbe1058db511303fd659770ddace686ee2e22ac180422e516f4c503eb2228"
+        )
+        .get()
 
     check:
       not tracker.hasSyncDuty(pk0, Epoch(1024))
@@ -138,15 +145,17 @@ suite "subnet tracker":
       default(UInt256),
       subscribeAllAttnets = true,
       epochsPerSubnetSubscription = EPOCHS_PER_SUBNET_SUBSCRIPTION,
-      subnetsPerNode = SUBNETS_PER_NODE)
+      subnetsPerNode = SUBNETS_PER_NODE,
+    )
 
     check:
-      tracker.stabilitySubnets(Slot(0)).countOnes() == 64  # All 64 subnets
+      tracker.stabilitySubnets(Slot(0)).countOnes() == 64 # All 64 subnets
       tracker.aggregateSubnets(Slot(0)).countOnes() == 0
 
   test "should register and prune PTC duties":
     var tracker = ActionTracker.init(
-      default(UInt256), false, EPOCHS_PER_SUBNET_SUBSCRIPTION, SUBNETS_PER_NODE)
+      default(UInt256), false, EPOCHS_PER_SUBNET_SUBSCRIPTION, SUBNETS_PER_NODE
+    )
     tracker.updateSlot(Slot(100))
 
     check:
@@ -183,21 +192,23 @@ suite "subnet tracker":
   test "should track PTC duties in slot bitmaps":
     var
       tracker = ActionTracker.init(
-        default(UInt256), false, EPOCHS_PER_SUBNET_SUBSCRIPTION, SUBNETS_PER_NODE)
+        default(UInt256), false, EPOCHS_PER_SUBNET_SUBSCRIPTION, SUBNETS_PER_NODE
+      )
       beaconProposers: array[SLOTS_PER_EPOCH, Opt[ValidatorIndex]]
     let shufflingRef = ShufflingRef(
       epoch: Epoch(1),
       attester_dependent_root: ZERO_HASH,
-      shuffled_active_validator_indices: @[])
+      shuffled_active_validator_indices: @[],
+    )
 
-    tracker.registerPTCDuty(Slot(32), ValidatorIndex(0))  # First slot of epoch
-    tracker.registerPTCDuty(Slot(47), ValidatorIndex(1))  # Mid epoch
-    tracker.registerPTCDuty(Slot(63), ValidatorIndex(2))  # Last slot of epoch
+    tracker.registerPTCDuty(Slot(32), ValidatorIndex(0)) # First slot of epoch
+    tracker.registerPTCDuty(Slot(47), ValidatorIndex(1)) # Mid epoch
+    tracker.registerPTCDuty(Slot(63), ValidatorIndex(2)) # Last slot of epoch
 
     # Update actions to populate bitmaps
     tracker.updateActions(shufflingRef, beaconProposers)
 
     check:
-      (tracker.ptcSlots[1] and (1'u32 shl 0)) != 0   # Slot 32
-      (tracker.ptcSlots[1] and (1'u32 shl 15)) != 0  # Slot 47
-      (tracker.ptcSlots[1] and (1'u32 shl 31)) != 0  # Slot 63
+      (tracker.ptcSlots[1] and (1'u32 shl 0)) != 0 # Slot 32
+      (tracker.ptcSlots[1] and (1'u32 shl 15)) != 0 # Slot 47
+      (tracker.ptcSlots[1] and (1'u32 shl 31)) != 0 # Slot 63

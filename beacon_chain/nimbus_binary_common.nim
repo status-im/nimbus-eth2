@@ -14,8 +14,14 @@ import
   std/[cpuinfo, exitprocs, terminal],
 
   # Nimble packages
-  chronos, confutils, toml_serialization, metrics, taskpools,
-  chronicles, chronicles/helpers as chroniclesHelpers, chronicles/topics_registry,
+  chronos,
+  confutils,
+  toml_serialization,
+  metrics,
+  taskpools,
+  chronicles,
+  chronicles/helpers as chroniclesHelpers,
+  chronicles/topics_registry,
 
   # Local modules
   ./spec/keystore,
@@ -34,20 +40,18 @@ when defaultChroniclesStream.outputs.type.arity == 2:
   from ./filepath import secureCreatePath
   from stew/staticfor import staticFor
 
-export
-  confutils, toml_serialization
+export confutils, toml_serialization
 
 # https://github.com/ethereum/eth2.0-metrics/blob/master/metrics.md#interop-metrics
 declarePublicGauge beacon_slot, "Latest slot of the beacon chain state"
 declarePublicGauge beacon_current_epoch, "Current epoch"
 
-type
-  StdoutLogKind* {.pure.} = enum
-    Auto = "auto"
-    Colors = "colors"
-    NoColors = "nocolors"
-    Json = "json"
-    None = "none"
+type StdoutLogKind* {.pure.} = enum
+  Auto = "auto"
+  Colors = "colors"
+  NoColors = "nocolors"
+  Json = "json"
+  None = "none"
 
 proc updateLogLevel*(logLevel: string) {.raises: [ValueError].} =
   # Updates log levels (without clearing old ones)
@@ -55,10 +59,12 @@ proc updateLogLevel*(logLevel: string) {.raises: [ValueError].} =
   try:
     setLogLevel(parseEnum[LogLevel](directives[0].capitalizeAscii()))
   except ValueError:
-    raise (ref ValueError)(msg: "Please specify one of TRACE, DEBUG, INFO, NOTICE, WARN, ERROR or FATAL")
+    raise (ref ValueError)(
+      msg: "Please specify one of TRACE, DEBUG, INFO, NOTICE, WARN, ERROR or FATAL"
+    )
 
   if directives.len > 1:
-    for topicName, settings in parseTopicDirectives(directives[1..^1]):
+    for topicName, settings in parseTopicDirectives(directives[1 ..^ 1]):
       if not setTopicState(topicName, settings.state, settings.logLevel):
         warn "Unrecognized logging topic", topic = topicName
 
@@ -79,8 +85,7 @@ proc setupFileLimits*() =
   when not defined(windows):
     # In addition to databases and sockets, we need a file descriptor for every
     # validator - setting it to 16k should provide sufficient margin
-    let
-      limit = getMaxOpenFiles2().valueOr(16384)
+    let limit = getMaxOpenFiles2().valueOr(16384)
 
     if limit < 16384:
       setMaxOpenFiles2(16384).isOkOr:
@@ -97,7 +102,8 @@ proc writePanicLine*(v: varargs[string, `$`]) =
     discard # Nothing to do..
 
 proc setupLogging*(
-    logLevel: string, stdoutKind: StdoutLogKind, logFile = none(OutFile)) =
+    logLevel: string, stdoutKind: StdoutLogKind, logFile = none(OutFile)
+) =
   # In the cfg file for nimbus, we create two formats: textlines and json.
   # Here, we either write those logs to an output, or not, depending on the
   # given configuration.
@@ -106,7 +112,9 @@ proc setupLogging*(
   when defaultChroniclesStream.outputs.type.arity != 2:
     warn "Logging configuration options not enabled in the current build"
   else:
-    proc noOutput(logLevel: LogLevel, msg: LogOutputStr) = discard
+    proc noOutput(logLevel: LogLevel, msg: LogOutputStr) =
+      discard
+
     proc writeAndFlush(f: File, msg: LogOutputStr) =
       try:
         f.write(msg)
@@ -135,10 +143,10 @@ proc setupLogging*(
             noOutput
         else:
           error "Failed to create directory for log file",
-                path = logFileDir, err = ioErrorMsg(lres.error)
+            path = logFileDir, err = ioErrorMsg(lres.error)
           noOutput
-    else:
-      noOutput
+      else:
+        noOutput
 
     defaultChroniclesStream.outputs[1].writer = fileWriter
 
@@ -155,14 +163,15 @@ proc setupLogging*(
       defaultChroniclesStream.outputs[0].writer = noOutput
 
       let prevWriter = defaultChroniclesStream.outputs[1].writer
-      defaultChroniclesStream.outputs[1].writer =
-        proc(logLevel: LogLevel, msg: LogOutputStr) =
-          stdoutFlush(logLevel, msg)
-          prevWriter(logLevel, msg)
+      defaultChroniclesStream.outputs[1].writer = proc(
+          logLevel: LogLevel, msg: LogOutputStr
+      ) =
+        stdoutFlush(logLevel, msg)
+        prevWriter(logLevel, msg)
     of StdoutLogKind.None:
-     defaultChroniclesStream.outputs[0].writer = noOutput
+      defaultChroniclesStream.outputs[0].writer = noOutput
 
-    staticFor i, 0..<defaultChroniclesStream.outputs.type.arity:
+    staticFor i, 0 ..< defaultChroniclesStream.outputs.type.arity:
       setLogEnabled(defaultChroniclesStream.outputs[i].writer != noOutput, i)
 
     if logFile.isSome():
@@ -201,7 +210,7 @@ proc obsoleteCmdOpt*(ConfType: type object, opt, msg: string) =
     warn "Ignoring deprecated configuration option", opt, msg
 
 template loggerSetup(ConfType: type): untyped =
-  proc (config: var ConfType) {.raises: [], gcsafe.} =
+  proc(config: var ConfType) {.raises: [], gcsafe.} =
     when ConfType.hasField("logFile"):
       setupLogging(config.logLevel, config.logFormat, config.logFile)
     else:
@@ -213,7 +222,7 @@ proc loadWithBanners*(
     versions: openArray[string],
     ignoreUnknown = false,
     environment: openArray[string] = [],
-    setupLogger = false
+    setupLogger = false,
 ): Result[ConfType, string] =
   let
     version =
@@ -242,7 +251,11 @@ proc loadWithBanners*(
           if config.configFile.isSome:
             sources.addConfigFile(Toml, config.configFile.get)
         ,
-        onLoaded = if setupLogger: loggerSetup(ConfType) else: nil
+        onLoaded =
+          if setupLogger:
+            loggerSetup(ConfType)
+          else:
+            nil,
       )
     except CatchableError as exc:
       # Logging not configured yet!
@@ -250,11 +263,9 @@ proc loadWithBanners*(
       if (exc[] of ConfigurationError) and not (isNil(exc.parent)) and
           (exc.parent[] of TomlFieldReadingError):
         let fieldName = ((ref TomlFieldReadingError)(exc.parent)).field
-        if fieldName in
-            [
-              "el", "web3-url", "bootstrap-node", "direct-peer",
-              "validator-monitor-pubkey",
-            ]:
+        if fieldName in [
+          "el", "web3-url", "bootstrap-node", "direct-peer", "validator-monitor-pubkey"
+        ]:
           msg &=
             "Since the '" & fieldName & "' option is allowed to " &
             "have more than one value, please make sure to supply " &
@@ -262,15 +273,12 @@ proc loadWithBanners*(
       return err(msg)
   ok(config)
 
-proc checkIfShouldStopAtEpoch*(scheduledSlot: Slot,
-                               stopAtEpoch: uint64): bool =
+proc checkIfShouldStopAtEpoch*(scheduledSlot: Slot, stopAtEpoch: uint64): bool =
   # Offset backwards slightly to allow this epoch's finalization check to occur
   if scheduledSlot > 3 and stopAtEpoch > 0'u64 and
       (scheduledSlot - 3).epoch() >= stopAtEpoch:
     info "Stopping at pre-chosen epoch",
-      chosenEpoch = stopAtEpoch,
-      epoch = scheduledSlot.epoch(),
-      slot = scheduledSlot
+      chosenEpoch = stopAtEpoch, epoch = scheduledSlot.epoch(), slot = scheduledSlot
     true
   else:
     false
@@ -284,10 +292,10 @@ proc runKeystoreCachePruningLoop*(cache: KeystoreCacheRef) {.async: (raises: [])
     discard
   cache.clear()
 
-proc sleepAsync*(t: TimeDiff): Future[void] {.
-     async: (raises: [CancelledError], raw: true).} =
-  sleepAsync(nanoseconds(
-    if t.nanoseconds < 0: 0'i64 else: t.nanoseconds))
+proc sleepAsync*(
+    t: TimeDiff
+): Future[void] {.async: (raises: [CancelledError], raw: true).} =
+  sleepAsync(nanoseconds(if t.nanoseconds < 0: 0'i64 else: t.nanoseconds))
 
 proc quitDoppelganger*() =
   # Avoid colliding with
@@ -353,4 +361,5 @@ proc createPidFile*(filename: string) {.raises: [IOError].} =
   pidFile = cast[cstring](c_malloc(csize_t(filename.len + 1)))
   copyMem(pidFile, cstring(filename), filename.len + 1)
 
-  addExitProc proc {.noconv.} = discard io2.removeFile($pidFile)
+  addExitProc proc() {.noconv.} =
+    discard io2.removeFile($pidFile)

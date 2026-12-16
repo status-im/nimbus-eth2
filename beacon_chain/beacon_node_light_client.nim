@@ -7,11 +7,10 @@
 
 {.push raises: [], gcsafe.}
 
-import
-  chronicles,
-  ./beacon_node
+import chronicles, ./beacon_node
 
-logScope: topics = "beacnde"
+logScope:
+  topics = "beacnde"
 
 func shouldSyncViaLightClient*(node: BeaconNode, wallSlot: Slot): bool =
   let optimisticHeader = node.lightClient.optimisticHeader
@@ -20,7 +19,8 @@ func shouldSyncViaLightClient*(node: BeaconNode, wallSlot: Slot): bool =
       shouldSyncViaLightClient(
         lightClientSlot = forkyHeader.beacon.slot,
         dagSlot = node.dag.headState.slot,
-        wallSlot = wallSlot)
+        wallSlot = wallSlot,
+      )
     else:
       false
 
@@ -30,8 +30,10 @@ proc initLightClient*(
     cfg: RuntimeConfig,
     forkDigests: ref ForkDigests,
     getBeaconTime: GetBeaconTimeFn,
-    genesis_validators_root: Eth2Digest) =
-  template config(): auto = node.config
+    genesis_validators_root: Eth2Digest,
+) =
+  template config(): auto =
+    node.config
 
   # Creating a light client is not dependent on `syncLightClient`
   # because the light client module also handles gossip subscriptions
@@ -44,10 +46,11 @@ proc initLightClient*(
       withBlck(signedBlock):
         when consensusFork in ConsensusFork.Bellatrix ..< ConsensusFork.Gloas:
           if forkyBlck.message.is_execution_block:
-            template payload(): auto = forkyBlck.message.body.execution_payload
+            template payload(): auto =
+              forkyBlck.message.body.execution_payload
+
             if not payload.block_hash.isZero:
-              discard await node.elManager.newExecutionPayload(
-                forkyBlck.message)
+              discard await node.elManager.newExecutionPayload(forkyBlck.message)
 
     lightEnvelopeHandler = proc(
         signedEnvelope: gloas.SignedExecutionPayloadEnvelope
@@ -56,23 +59,31 @@ proc initLightClient*(
         discard await node.elManager.newExecutionPayload(signedEnvelope.message)
 
     lightBlockProcessor = initLightBlockProcessor(
-      cfg.timeParams, cfg.gossipClockDisparityDuration,
-      getBeaconTime, lightBlockHandler, lightEnvelopeHandler)
+      cfg.timeParams, cfg.gossipClockDisparityDuration, getBeaconTime,
+      lightBlockHandler, lightEnvelopeHandler,
+    )
 
     shouldInhibitSync = proc(): bool =
       if isNil(node.syncOverseer):
         false
       else:
-        not node.syncOverseer.syncInProgress  # No LC sync needed if DAG in sync
+        not node.syncOverseer.syncInProgress # No LC sync needed if DAG in sync
     lightClient = createLightClient(
-      node.network, rng, config, cfg, forkDigests, getBeaconTime,
-      genesis_validators_root, LightClientFinalizationMode.Strict,
-      shouldInhibitSync = shouldInhibitSync)
+      node.network,
+      rng,
+      config,
+      cfg,
+      forkDigests,
+      getBeaconTime,
+      genesis_validators_root,
+      LightClientFinalizationMode.Strict,
+      shouldInhibitSync = shouldInhibitSync,
+    )
 
   if config.syncLightClient:
     proc onOptimisticHeader(
-        lightClient: LightClient,
-        optimisticHeader: ForkedLightClientHeader) =
+        lightClient: LightClient, optimisticHeader: ForkedLightClientHeader
+    ) =
       withForkyHeader(optimisticHeader):
         when lcDataFork > LightClientDataFork.None:
           let
@@ -100,9 +111,9 @@ proc initLightClient*(
 
             # engine_forkchoiceUpdated
             let beaconHead = node.attestationPool[].getBeaconHead(nil)
-            node.lightClientFcuFut = node.consensusManager
-              .updateLightClientExecutionHead(
-                beaconHead, wallSlot, sleepAsync(FORKCHOICEUPDATED_TIMEOUT))
+            node.lightClientFcuFut = node.consensusManager.updateLightClientExecutionHead(
+              beaconHead, wallSlot, sleepAsync(FORKCHOICEUPDATED_TIMEOUT)
+            )
             node.lightClientFcuFut.addCallback do(future: pointer):
               node.lightClientFcuFut = nil
           else:
@@ -110,8 +121,8 @@ proc initLightClient*(
             info "Ignoring new LC optimistic header until Capella"
 
     proc onFinalizedHeader(
-        lightClient: LightClient,
-        finalizedHeader: ForkedLightClientHeader) =
+        lightClient: LightClient, finalizedHeader: ForkedLightClientHeader
+    ) =
       let wallSlot = node.currentSlot
       if not node.consensusManager[].shouldSyncViaLightClient(wallSlot):
         return
@@ -121,7 +132,6 @@ proc initLightClient*(
     lightClient.onOptimisticHeader = onOptimisticHeader
     lightClient.onFinalizedHeader = onFinalizedHeader
     lightClient.trustedBlockRoot = config.trustedBlockRoot
-
   elif config.trustedBlockRoot.isSome:
     warn "Ignoring `trustedBlockRoot`, light client not enabled",
       syncLightClient = config.syncLightClient,
@@ -150,8 +160,7 @@ proc installLightClientMessageValidators*(node: BeaconNode) =
 
   node.lightClient.installMessageValidators(eth2Processor)
 
-proc updateLightClientGossipStatus*(
-    node: BeaconNode, slot: Slot, dagIsBehind: bool) =
+proc updateLightClientGossipStatus*(node: BeaconNode, slot: Slot, dagIsBehind: bool) =
   let isBehind =
     if node.config.lightClientDataServe:
       # Forward DAG's readiness to handle light client gossip
@@ -186,9 +195,9 @@ proc updateLightClientFromDag*(node: BeaconNode) =
   withBlck(bdata):
     const lcDataFork = lcDataForkAtConsensusFork(consensusFork)
     when lcDataFork > LightClientDataFork.None:
-      header = ForkedLightClientHeader.init(
-        forkyBlck.toLightClientHeader(lcDataFork))
-    else: raiseAssert "Unreachable"
+      header = ForkedLightClientHeader.init(forkyBlck.toLightClientHeader(lcDataFork))
+    else:
+      raiseAssert "Unreachable"
   let current_sync_committee = block:
     let tmpState = assignClone(node.dag.headState)
     node.dag.currentSyncCommitteeForPeriod(tmpState[], dagPeriod).valueOr:

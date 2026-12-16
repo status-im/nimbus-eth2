@@ -8,9 +8,11 @@
 {.push raises: [], gcsafe.}
 
 import
-  chronicles, chronos, metrics, minilru,
-  ../spec/[forks, helpers_el, signatures, signatures_batch, column_map,
-           peerdas_helpers],
+  chronicles,
+  chronos,
+  metrics,
+  minilru,
+  ../spec/[forks, helpers_el, signatures, signatures_batch, column_map, peerdas_helpers],
   ../sszdump
 
 from std/deques import Deque, addLast, contains, initDeque, items, len, shrink
@@ -18,24 +20,22 @@ from std/sequtils import anyIt, filterIt, findIt, toSeq
 from ../consensus_object_pools/consensus_manager import
   ConsensusManager, to, updateHead, updateExecutionHead, checkExpectedEnvelope
 from ../consensus_object_pools/blockchain_dag import
-  genesis_validators_root, getBlockRef, getForkedBlock, getProposer,
-  forkAtEpoch, loadExecutionBlockHash,
-  markExecutionValid, validatorKey, is_optimistic
+  genesis_validators_root, getBlockRef, getForkedBlock, getProposer, forkAtEpoch,
+  loadExecutionBlockHash, markExecutionValid, validatorKey, is_optimistic
 from ../beacon_clock import GetBeaconTimeFn, toFloatSeconds
 from ../consensus_object_pools/block_dag import
   BlockRef, OptimisticStatus, executionValid, root, shortLog, slot
 from ../consensus_object_pools/block_pools_types import
-  ChainDAGRef, EpochRef, OnBlockAdded, PayloadVerifierError,
-  VerifierError, timeParams
+  ChainDAGRef, EpochRef, OnBlockAdded, PayloadVerifierError, VerifierError, timeParams
 from ../consensus_object_pools/block_quarantine import
-  addMissing, addSidecarless, addOrphan, addUnviable, clearProcessing, contains,
-  get, pop, remove, startProcessing, clearProcessing, UnviableKind
+  addMissing, addSidecarless, addOrphan, addUnviable, clearProcessing, contains, get,
+  pop, remove, startProcessing, clearProcessing, UnviableKind
 from ../consensus_object_pools/column_quarantine import
-  FuluColumnQuarantine, GloasColumnQuarantine, popSidecars, put, slot,
-  popPendingVerify, popVerifiedSidecars
+  FuluColumnQuarantine, GloasColumnQuarantine, popSidecars, put, slot, popPendingVerify,
+  popVerifiedSidecars
 from ../consensus_object_pools/envelope_quarantine import
-  EnvelopeQuarantine, addMissing, addOrphan, addUnviable,
-  popOrphan, popUntrustedOrphans, remove
+  EnvelopeQuarantine, addMissing, addOrphan, addUnviable, popOrphan,
+  popUntrustedOrphans, remove
 from ../validators/validator_monitor import
   MsgSource, ValidatorMonitor, registerAttestationInBlock, registerBeaconBlock,
   registerSyncAggregateInBlock
@@ -44,7 +44,8 @@ from ../beacon_chain_db import
 
 export sszdump, signatures_batch
 
-logScope: topics = "gossip_blocks"
+logScope:
+  topics = "gossip_blocks"
 
 # Block Processor
 # ------------------------------------------------------------------------------
@@ -131,14 +132,12 @@ type
 
   NoSidecars* = typeof(())
   SomeOptSidecars =
-    NoSidecars | Opt[fulu.DataColumnSidecarsForImport] |
-    Opt[gloas.DataColumnSidecars]
+    NoSidecars | Opt[fulu.DataColumnSidecarsForImport] | Opt[gloas.DataColumnSidecars]
 
 const noSidecars* = default(NoSidecars)
 
 proc popSidecarsForImport*(
-    quarantine: var FuluColumnQuarantine,
-    blockRoot: Eth2Digest
+    quarantine: var FuluColumnQuarantine, blockRoot: Eth2Digest
 ): Opt[fulu.DataColumnSidecarsForImport] =
   ## Pop the columns of ``blockRoot``, split by whether their KZG proofs have
   ## already been checked. The drain has to stay adjacent to the pop: read any
@@ -158,14 +157,13 @@ proc popSidecarsForImport*(
 proc putSidecarsForImport*(
     quarantine: var FuluColumnQuarantine,
     blockRoot: Eth2Digest,
-    data: fulu.DataColumnSidecarsForImport
+    data: fulu.DataColumnSidecarsForImport,
 ) =
   quarantine.put(blockRoot, fulu.DataColumnSidecars(data.trusted), true)
   quarantine.put(blockRoot, data.untrusted, false)
 
 proc popSidecarsForImport*(
-    quarantine: var GloasColumnQuarantine,
-    blockRoot: Eth2Digest
+    quarantine: var GloasColumnQuarantine, blockRoot: Eth2Digest
 ): Opt[gloas.DataColumnSidecars] =
   ## Gloas checks every column in `addPayload`; only the drain matters here.
   let sidecars = quarantine.popSidecars(blockRoot)
@@ -175,17 +173,19 @@ proc popSidecarsForImport*(
 # Initialization
 # ------------------------------------------------------------------------------
 
-proc new*(T: type BlockProcessor,
-          dumpEnabled: bool,
-          dumpDirInvalid, dumpDirIncoming: string,
-          batchVerifier: ref BatchVerifier,
-          consensusManager: ref ConsensusManager,
-          validatorMonitor: ref ValidatorMonitor,
-          fuluColumnQuarantine: ref FuluColumnQuarantine,
-          gloasColumnQuarantine: ref GloasColumnQuarantine,
-          envelopeQuarantine: ref EnvelopeQuarantine,
-          getBeaconTime: GetBeaconTimeFn,
-          invalidBlockRoots: seq[Eth2Digest] = @[]): ref BlockProcessor =
+proc new*(
+    T: type BlockProcessor,
+    dumpEnabled: bool,
+    dumpDirInvalid, dumpDirIncoming: string,
+    batchVerifier: ref BatchVerifier,
+    consensusManager: ref ConsensusManager,
+    validatorMonitor: ref ValidatorMonitor,
+    fuluColumnQuarantine: ref FuluColumnQuarantine,
+    gloasColumnQuarantine: ref GloasColumnQuarantine,
+    envelopeQuarantine: ref EnvelopeQuarantine,
+    getBeaconTime: GetBeaconTimeFn,
+    invalidBlockRoots: seq[Eth2Digest] = @[],
+): ref BlockProcessor =
   if invalidBlockRoots.len > 0:
     warn "Config requests blocks to be treated as invalid",
       debugInvalidateBlockRoot = invalidBlockRoots
@@ -203,7 +203,7 @@ proc new*(T: type BlockProcessor,
     envelopeQuarantine: envelopeQuarantine,
     getBeaconTime: getBeaconTime,
     verifier: batchVerifier[],
-    earlyExecValidity: ExecValidityLru.init(8)
+    earlyExecValidity: ExecValidityLru.init(8),
   )
 
 # Sync callbacks
@@ -220,15 +220,15 @@ func toVerifierError(v: UnviableKind): VerifierError =
 # Storage
 # ------------------------------------------------------------------------------
 
-proc dumpInvalidBlock*(
-    self: BlockProcessor, signedBlock: ForkySignedBeaconBlock) =
+proc dumpInvalidBlock*(self: BlockProcessor, signedBlock: ForkySignedBeaconBlock) =
   if self.dumpEnabled:
     dump(self.dumpDirInvalid, signedBlock)
 
 proc dumpBlock(
     self: BlockProcessor,
     signedBlock: ForkySignedBeaconBlock,
-    res: Result[BlockRef, VerifierError]) =
+    res: Result[BlockRef, VerifierError],
+) =
   if self.dumpEnabled and res.isErr:
     case res.error
     of VerifierError.Invalid:
@@ -243,13 +243,15 @@ from ../consensus_object_pools/block_clearance import
   addHeadExecutionPayload, checkHeadBlock, verifyBlockProposer
 
 proc verifySidecars(
-    signedBlock: gloas.SignedBeaconBlock,
-    sidecarsOpt: Opt[gloas.DataColumnSidecars],
+    signedBlock: gloas.SignedBeaconBlock, sidecarsOpt: Opt[gloas.DataColumnSidecars]
 ): Result[void, PayloadVerifierError] =
   sidecarsOpt.isErrOr:
     template bid(): auto =
       signedBlock.message.body.signed_execution_payload_bid
-    template kzgCommits: auto = bid.message.blob_kzg_commitments
+
+    template kzgCommits(): auto =
+      bid.message.blob_kzg_commitments
+
     if value.len > 0 and kzgCommits.len > 0:
       verify_data_column_sidecar_kzg_proofs(value, kzgCommits).isOkOr:
         debug "data column validation failed",
@@ -265,8 +267,7 @@ proc verifySidecars(
     sidecarsOpt: Opt[fulu.DataColumnSidecarsForImport],
 ): Result[void, VerifierError] =
   sidecarsOpt.isErrOr:
-    if value.untrusted.len > 0 and
-        signedBlock.message.body.blob_kzg_commitments.len > 0:
+    if value.untrusted.len > 0 and signedBlock.message.body.blob_kzg_commitments.len > 0:
       verify_data_column_sidecar_kzg_proofs(value.untrusted).isOkOr:
         debug "data column validation failed",
           blockRoot = shortLog(signedBlock.root),
@@ -278,8 +279,7 @@ proc verifySidecars(
 
 proc storeSidecars(
     self: BlockProcessor,
-    sidecarsOpt: Opt[fulu.DataColumnSidecarsForImport] |
-                 Opt[gloas.DataColumnSidecars]
+    sidecarsOpt: Opt[fulu.DataColumnSidecarsForImport] | Opt[gloas.DataColumnSidecars],
 ) =
   sidecarsOpt.isErrOr:
     let sidecars =
@@ -330,11 +330,10 @@ proc storeBackfillBlock(
       res
     of VerifierError.UnviableFork:
       # Track unviables so that descendants can be discarded properly
-        err(
-          quarantine[]
-          .addUnviable(signedBlock.root, UnviableKind.UnviableFork)
+      err(
+        quarantine[].addUnviable(signedBlock.root, UnviableKind.UnviableFork)
           .toVerifierError()
-        )
+      )
     of VerifierError.Invalid:
       # TODO track invalid blocks once we can differentiate between invalid
       #      proposer signature and other errors
@@ -361,7 +360,7 @@ proc newExecutionPayload*(
     deadline: DeadlineFuture,
     retry: bool,
 ): Future[Opt[PayloadExecutionStatus]] {.async: (raises: [CancelledError]).} =
-  template executionPayload: untyped =
+  template executionPayload(): untyped =
     when typeof(blck).kind >= ConsensusFork.Gloas:
       envelope.payload
     else:
@@ -381,18 +380,15 @@ proc newExecutionPayload*(
   Opt.some payloadStatus
 
 proc newExecutionPayload*(
-    elManager: ELManager,
-    blck: SomeForkyBeaconBlock
-): Future[Opt[PayloadExecutionStatus]] {.
-  async: (raises: [CancelledError], raw: true).} =
-  newExecutionPayload(
-    elManager, blck, noEnvelope, sleepAsync(NEWPAYLOAD_TIMEOUT), true)
+    elManager: ELManager, blck: SomeForkyBeaconBlock
+): Future[Opt[PayloadExecutionStatus]] {.async: (raises: [CancelledError], raw: true).} =
+  newExecutionPayload(elManager, blck, noEnvelope, sleepAsync(NEWPAYLOAD_TIMEOUT), true)
 
 proc getExecutionValidity(
     elManager: ELManager,
-    blck: bellatrix.SignedBeaconBlock | capella.SignedBeaconBlock |
-          deneb.SignedBeaconBlock | electra.SignedBeaconBlock |
-          fulu.SignedBeaconBlock | gloas.SignedBeaconBlock,
+    blck:
+      bellatrix.SignedBeaconBlock | capella.SignedBeaconBlock | deneb.SignedBeaconBlock |
+      electra.SignedBeaconBlock | fulu.SignedBeaconBlock | gloas.SignedBeaconBlock,
     envelope: NoEnvelope | gloas.SignedExecutionPayloadEnvelope,
     deadline: DeadlineFuture,
     retry: bool,
@@ -402,13 +398,11 @@ proc getExecutionValidity(
 
   const consensusFork = typeof(blck).kind
   template someEnvelope(): auto =
-    when consensusFork >= ConsensusFork.Gloas:
-      envelope.message
-    else:
-      envelope
+    when consensusFork >= ConsensusFork.Gloas: envelope.message else: envelope
 
-  let status = (await elManager.newExecutionPayload(
-      blck.message, someEnvelope, deadline, retry)).valueOr:
+  let status = (
+    await elManager.newExecutionPayload(blck.message, someEnvelope, deadline, retry)
+  ).valueOr:
     return Opt.none(OptimisticStatus)
 
   let optimisticStatus = status.to(OptimisticStatus)
@@ -423,6 +417,7 @@ proc getExecutionValidity(
         envelope.message.payload
       else:
         blck.message.body.execution_payload
+
     info "execution payload invalid from EL client newPayload",
       executionPayloadStatus = status,
       executionPayload = shortLog(executionPayload),
@@ -431,23 +426,23 @@ proc getExecutionValidity(
   Opt.some(optimisticStatus)
 
 func nextSlotDeadline*(
-    wallTime: BeaconTime, dag: ChainDAGRef, blockSlot: Slot): Duration =
+    wallTime: BeaconTime, dag: ChainDAGRef, blockSlot: Slot
+): Duration =
   ## Time from `wallTime` until ~1s before the next slot; newPayload deadline.
   ## Early blocks (within gossip clock disparity) count from their own slot,
   ## because the deadline of the slot before it has already passed
   let
     wallSlot = wallTime.slotOrZero(dag.timeParams)
     deadlineSlot = blockSlot.clamp(wallSlot, wallSlot + 1)
-    slotTime =
-      (deadlineSlot + 1).start_beacon_time(dag.timeParams) - chronos.seconds(1)
+    slotTime = (deadlineSlot + 1).start_beacon_time(dag.timeParams) - chronos.seconds(1)
   if slotTime > wallTime:
     chronos.nanoseconds((slotTime - wallTime).nanoseconds)
   else:
     ZeroDuration
 
 proc startExecutionValidity*(
-    self: var BlockProcessor,
-    signedBlock: fulu.SignedBeaconBlock, wallTime: BeaconTime) =
+    self: var BlockProcessor, signedBlock: fulu.SignedBeaconBlock, wallTime: BeaconTime
+) =
   if signedBlock.root in self.earlyExecValidity:
     return
 
@@ -455,10 +450,12 @@ proc startExecutionValidity*(
   self.earlyExecValidity.put(
     signedBlock.root,
     self.consensusManager.elManager.getExecutionValidity(
-      signedBlock, noEnvelope,
-      deadline = sleepAsync(nextSlotDeadline(
-        wallTime, dag, signedBlock.message.slot)),
-      retry = not dag.is_optimistic(dag.head.bid)))
+      signedBlock,
+      noEnvelope,
+      deadline = sleepAsync(nextSlotDeadline(wallTime, dag, signedBlock.message.slot)),
+      retry = not dag.is_optimistic(dag.head.bid),
+    ),
+  )
 
 proc addBlock*(
   self: ref BlockProcessor,
@@ -495,8 +492,13 @@ proc enqueueBlock*(
   # As such, `enqueueBlock` is the entry point for gossip processing; blocks
   # from sync/request managers reach `addBlock` directly.
   discard self.addBlock(
-    src, blck, sidecarsOpt, maybeFinalized, validationDur,
-    fromGossip = src == MsgSource.gossip)
+    src,
+    blck,
+    sidecarsOpt,
+    maybeFinalized,
+    validationDur,
+    fromGossip = src == MsgSource.gossip,
+  )
 
 proc enqueueQuarantine(self: ref BlockProcessor, parent: BlockRef) =
   ## Enqueue the blocks that are no longer orphans as a result of `parent` being
@@ -527,8 +529,7 @@ proc enqueueQuarantine(self: ref BlockProcessor, parent: BlockRef) =
         if not sidecarsOpt.isSome():
           dag.verifyBlockProposer(
             parent, forkyBlck.message.slot, forkyBlck.message.proposer_index,
-            forkyBlck.root, forkyBlck.signature,
-            quarantine[].latest_sidecar_signatures
+            forkyBlck.root, forkyBlck.signature, quarantine[].latest_sidecar_signatures,
           ).isOkOr:
             warn "Failed to verify signature of unorphaned blobless block",
               blck = shortLog(forkyBlck), error = error.msg
@@ -576,12 +577,12 @@ proc onBlockAdded*(
         )
 
 proc verifyPayloadOnCL(
-    signedBlock: bellatrix.SignedBeaconBlock | capella.SignedBeaconBlock |
-                 deneb.SignedBeaconBlock | electra.SignedBeaconBlock |
-                 fulu.SignedBeaconBlock | gloas.SignedBeaconBlock |
-                 heze.SignedBeaconBlock,
-    signedEnvelope: NoEnvelope | gloas.SignedExecutionPayloadEnvelope):
-    Result[void, string] =
+    signedBlock:
+      bellatrix.SignedBeaconBlock | capella.SignedBeaconBlock | deneb.SignedBeaconBlock |
+      electra.SignedBeaconBlock | fulu.SignedBeaconBlock | gloas.SignedBeaconBlock |
+      heze.SignedBeaconBlock,
+    signedEnvelope: NoEnvelope | gloas.SignedExecutionPayloadEnvelope,
+): Result[void, string] =
   const consensusFork = typeof(signedBlock).kind
   # When the execution layer is not available to verify the payload, we do the
   # required checks on the CL instead and proceed as if the EL was syncing
@@ -602,6 +603,7 @@ proc verifyPayloadOnCL(
       signedEnvelope.message.compute_execution_block_hash()
     else:
       signedBlock.message.compute_execution_block_hash()
+
   if payload.block_hash != computedBlockHash:
     return err("Execution block hash validation failed")
 
@@ -625,10 +627,10 @@ proc verifyPayloadOnCL(
 
 proc verifyPayload(
     self: ref BlockProcessor,
-    signedBlock: phase0.SignedBeaconBlock | altair.SignedBeaconBlock |
-                 bellatrix.SignedBeaconBlock | capella.SignedBeaconBlock |
-                 deneb.SignedBeaconBlock | electra.SignedBeaconBlock |
-                 fulu.SignedBeaconBlock,
+    signedBlock:
+      phase0.SignedBeaconBlock | altair.SignedBeaconBlock | bellatrix.SignedBeaconBlock |
+      capella.SignedBeaconBlock | deneb.SignedBeaconBlock | electra.SignedBeaconBlock |
+      fulu.SignedBeaconBlock,
 ): Result[OptimisticStatus, VerifierError] =
   when typeof(signedBlock).kind >= ConsensusFork.Bellatrix:
     if signedBlock.message.is_execution_block:
@@ -650,8 +652,7 @@ proc verifyPayload(
 ): Result[OptimisticStatus, PayloadVerifierError] =
   verifyPayloadOnCL(signedBlock, signedEnvelope).isOkOr:
     debug "Execution payload validation failed",
-      msg = $error,
-      executionPayload = shortLog(signedEnvelope.message.payload)
+      msg = $error, executionPayload = shortLog(signedEnvelope.message.payload)
     return err(PayloadVerifierError.Invalid)
   ok(OptimisticStatus.notValidated)
 
@@ -660,10 +661,14 @@ proc verifyEnvelope(
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
     signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
 ): bool =
-  template bid: auto =
+  template bid(): auto =
     signedBlock.message.body.signed_execution_payload_bid.message
-  template envelope: auto = signedEnvelope.message
-  template reqs: auto = envelope.execution_requests
+
+  template envelope(): auto =
+    signedEnvelope.message
+
+  template reqs(): auto =
+    envelope.execution_requests
 
   if not (
     envelope.beacon_block_root == signedBlock.root and
@@ -673,7 +678,6 @@ proc verifyEnvelope(
     envelope.payload.block_hash == bid.block_hash and
     envelope.payload.parent_hash == bid.parent_block_hash and
     hash_tree_root(reqs) == bid.execution_requests_root and
-
     reqs.deposits.lenu64 <= MAX_DEPOSIT_REQUESTS_PER_PAYLOAD and
     reqs.withdrawals.lenu64 <= MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD and
     reqs.consolidations.lenu64 <= MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD and
@@ -683,25 +687,24 @@ proc verifyEnvelope(
   ):
     return false
 
-  let builderKey =
-    withState(dag.headState):
-      when consensusFork >= ConsensusFork.Gloas:
-        if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
-          forkyState.data.validators.item(
-            signedBlock.message.proposer_index).pubkey
-        else:
-          if bid.builder_index >= forkyState.data.builders.lenu64:
-            return false
-          forkyState.data.builders.item(bid.builder_index).pubkey
+  let builderKey = withState(dag.headState):
+    when consensusFork >= ConsensusFork.Gloas:
+      if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
+        forkyState.data.validators.item(signedBlock.message.proposer_index).pubkey
       else:
-        return false
+        if bid.builder_index >= forkyState.data.builders.lenu64:
+          return false
+        forkyState.data.builders.item(bid.builder_index).pubkey
+    else:
+      return false
   verify_execution_payload_envelope_signature(
     dag.forkAtEpoch(envelope.slot.epoch),
     dag.genesis_validators_root,
     envelope.slot.epoch,
     envelope,
     builderKey,
-    signedEnvelope.signature)
+    signedEnvelope.signature,
+  )
 
 func slotMaybeFinalized(currentSlot, lastPayload, wallSlot: Slot): bool =
   (lastPayload + SLOTS_PER_PAYLOAD) > currentSlot and
@@ -766,15 +769,13 @@ proc storeBlock(
 
   if signedBlock.root in self.invalidBlockRoots:
     warn "Block root treated as invalid via config",
-      blck = shortLog(signedBlock.message),
-      blockRoot = shortLog(signedBlock.root)
+      blck = shortLog(signedBlock.message), blockRoot = shortLog(signedBlock.root)
     return err(VerifierError.Invalid)
 
   if typeof(signedBlock).kind !=
       dag.cfg.consensusForkAtEpoch(signedBlock.message.slot.epoch):
     debug "Block fork does not match scheduled fork",
-      blockRoot = shortLog(signedBlock.root),
-      blockSlot = signedBlock.message.slot
+      blockRoot = shortLog(signedBlock.root), blockSlot = signedBlock.message.slot
     return err(VerifierError.Invalid)
 
   # We have to be careful that there exists only one in-flight entry point
@@ -782,50 +783,51 @@ proc storeBlock(
   # be invalidated (ie a block could be added while we wait for EL response
   # here)
   let parent = ?dag.checkHeadBlock(signedBlock)
-  template deadline: auto =
+  template deadline(): auto =
     sleepAsync(nextSlotDeadline(wallTime, dag, signedBlock.message.slot))
 
   const consensusFork = typeof(signedBlock).kind
-  let
-    optimisticStatusRes =
-      if maybeFinalized and
-          slotMaybeFinalized(signedBlock.message.slot, self.lastPayload, wallSlot) and
-          signedBlock.message.is_execution_block:
-        # Skip payload validation when message source (reasonably) claims block
-        # has been finalized - this speeds up forward sync - in the worst case
-        # that the claim is false, we will correct every time we process a block
-        # from an honest source (or when we're close to head).
-        # Occasionally we also send a payload to the EL so that it can
-        # progress in its own sync.
+  let optimisticStatusRes =
+    if maybeFinalized and
+        slotMaybeFinalized(signedBlock.message.slot, self.lastPayload, wallSlot) and
+        signedBlock.message.is_execution_block:
+      # Skip payload validation when message source (reasonably) claims block
+      # has been finalized - this speeds up forward sync - in the worst case
+      # that the claim is false, we will correct every time we process a block
+      # from an honest source (or when we're close to head).
+      # Occasionally we also send a payload to the EL so that it can
+      # progress in its own sync.
+      Opt.none(OptimisticStatus)
+    else:
+      when consensusFork >= ConsensusFork.Gloas:
+        # It is mainly for disabling the `updateExecutionHead` call. As we are
+        # not sure if there is a valid envelope (execution payload), the
+        # execution head should be updated after we get one and validate it.
         Opt.none(OptimisticStatus)
-      else:
-        when consensusFork >= ConsensusFork.Gloas:
-          # It is mainly for disabling the `updateExecutionHead` call. As we are
-          # not sure if there is a valid envelope (execution payload), the
-          # execution head should be updated after we get one and validate it.
-          Opt.none(OptimisticStatus)
-        elif consensusFork >= ConsensusFork.Bellatrix:
-          func shouldRetry(): bool =
-            not dag.is_optimistic(dag.head.bid)
+      elif consensusFork >= ConsensusFork.Bellatrix:
+        func shouldRetry(): bool =
+          not dag.is_optimistic(dag.head.bid)
 
-          # Even if the EL is not responding, we'll only try once every now and then
-          # to give it a block - this avoids a pathological slowdown where a busy EL
-          # times out on every block we give it because it's busy with the previous
-          # one
-          self[].lastPayload = signedBlock.message.slot
+        # Even if the EL is not responding, we'll only try once every now and then
+        # to give it a block - this avoids a pathological slowdown where a busy EL
+        # times out on every block we give it because it's busy with the previous
+        # one
+        self[].lastPayload = signedBlock.message.slot
 
-          when consensusFork == ConsensusFork.Fulu:
-            let cached = self.earlyExecValidity.pop(signedBlock.root)
-            if cached.isSome:
-              await cached.get()
-            else:
-              await self.consensusManager.elManager.getExecutionValidity(
-                signedBlock, noEnvelope, deadline, shouldRetry())
+        when consensusFork == ConsensusFork.Fulu:
+          let cached = self.earlyExecValidity.pop(signedBlock.root)
+          if cached.isSome:
+            await cached.get()
           else:
             await self.consensusManager.elManager.getExecutionValidity(
-              signedBlock, noEnvelope, deadline, shouldRetry())
+              signedBlock, noEnvelope, deadline, shouldRetry()
+            )
         else:
-          Opt.some(OptimisticStatus.valid) # vacuously
+          await self.consensusManager.elManager.getExecutionValidity(
+            signedBlock, noEnvelope, deadline, shouldRetry()
+          )
+      else:
+        Opt.some(OptimisticStatus.valid) # vacuously
 
   let optimisticStatus =
     when consensusFork >= ConsensusFork.Gloas:
@@ -852,23 +854,21 @@ proc storeBlock(
       blck = shortLog(signedBlock.message),
       blockRoot = shortLog(signedBlock.root)
 
-  let blck =
-    ?dag.addHeadBlockWithParent(
-      self.verifier,
-      signedBlock,
-      parent,
-      optimisticStatus,
-      onBlockAdded(dag, consensusFork, src, wallTime, ap, vm),
-      fromGossip,
-    )
+  let blck = ?dag.addHeadBlockWithParent(
+    self.verifier,
+    signedBlock,
+    parent,
+    optimisticStatus,
+    onBlockAdded(dag, consensusFork, src, wallTime, ap, vm),
+    fromGossip,
+  )
 
   # The block has just been resolved (see the "Block resolved" log): all of its
   # data (incl. blobs / data columns) is available and it has been imported into
   # the dag. Measure how long after the slot start that happened - for live
   # gossip blocks this is the data-availability latency for the slot.
   if fromGossip:
-    let daDelay = wallTime - signedBlock.message.slot.start_beacon_time(
-      dag.timeParams)
+    let daDelay = wallTime - signedBlock.message.slot.start_beacon_time(dag.timeParams)
     beacon_block_data_availability_delay_seconds.observe(daDelay.toFloatSeconds())
 
   # write blobs now that block has been written.
@@ -903,7 +903,8 @@ proc storeBlock(
     # retry fcU until the deadline expires, in case the previous payload was
     # valid to increase chances of leaving this function with a still-valid head
     await self.consensusManager.updateExecutionHead(
-      deadline, retry = previousExecutionValid, self.getBeaconTime)
+      deadline, retry = previousExecutionValid, self.getBeaconTime
+    )
 
   let
     updateHeadTick = Moment.now()
@@ -921,7 +922,11 @@ proc storeBlock(
   debug "Block processed",
     head = shortLog(dag.head),
     blck = shortLog(blck),
-    validationDur, queueDur, newPayloadDur, addHeadBlockDur, updateHeadDur
+    validationDur,
+    queueDur,
+    newPayloadDur,
+    addHeadBlockDur,
+    updateHeadDur
 
   ok(blck)
 
@@ -932,7 +937,7 @@ proc addBlock*(
     sidecarsOpt: SomeOptSidecars,
     maybeFinalized = false,
     validationDur = Duration(),
-    fromGossip = false
+    fromGossip = false,
 ): Future[Result[void, VerifierError]] {.async: (raises: [CancelledError]).} =
   ## Enqueue a Gossip-validated block for consensus verification - only one
   ## block at a time gets processed
@@ -998,8 +1003,9 @@ proc addBlock*(
             quit 1
 
           await self.storeBlock(
-            src, wallTime, blck, sidecarsOpt, maybeFinalized,
-            queueTick, validationDur, fromGossip)
+            src, wallTime, blck, sidecarsOpt, maybeFinalized, queueTick, validationDur,
+            fromGossip,
+          )
         finally:
           quarantine[].clearProcessing()
 
@@ -1015,7 +1021,8 @@ proc addBlock*(
   if res.isOk():
     # Covers blocks that skipped gossip validation, e.g., resolved orphans
     quarantine[].seenProposerSlots.put(
-      (blck.message.slot, blck.message.proposer_index), ())
+      (blck.message.slot, blck.message.proposer_index), ()
+    )
 
     # Once a block is successfully stored, enqueue the direct descendants
     self.enqueueQuarantine(res[])
@@ -1049,9 +1056,11 @@ proc addBlock*(
           # Put them back as they came out, so trusted ones stay trusted.
           let sidecars = sidecarsOpt.get
           self.fuluColumnQuarantine[].put(
-            blockRoot, sidecars.untrusted, verified = false)
+            blockRoot, sidecars.untrusted, verified = false
+          )
           self.fuluColumnQuarantine[].put(
-            blockRoot, sidecars.trusted.asSeq, verified = true)
+            blockRoot, sidecars.trusted.asSeq, verified = true
+          )
       elif sidecarsOpt is Opt[gloas.DataColumnSidecars]:
         # In Gloas, block is enqueued with NoSidecar so we need not to care
         # about quarantine.
@@ -1069,8 +1078,8 @@ proc addBlock*(
       # Track unviables so that descendants can be discarded promptly
       err(
         self.consensusManager.quarantine[]
-        .addUnviable(blockRoot, UnviableKind.UnviableFork)
-        .toVerifierError()
+          .addUnviable(blockRoot, UnviableKind.UnviableFork)
+          .toVerifierError()
       )
     of VerifierError.Invalid:
       # TODO track invalid blocks once we can differentiate between invalid
@@ -1116,8 +1125,9 @@ proc storePayload(
     wallTime = self.getBeaconTime()
     wallSlot = wallTime.slotOrZero(dag.timeParams)
 
-  template deadline: auto =
+  template deadline(): auto =
     sleepAsync(nextSlotDeadline(wallTime, dag, signedBlock.message.slot))
+
   let
     optimisticStatusRes = block:
       if maybeFinalized and
@@ -1139,7 +1149,8 @@ proc storePayload(
         func shouldRetry(): bool =
           not dag.is_optimistic(dag.head.bid)
         await self.consensusManager.elManager.getExecutionValidity(
-          signedBlock, signedEnvelope, deadline, shouldRetry())
+          signedBlock, signedEnvelope, deadline, shouldRetry()
+        )
     optimisticStatus =
       ?(optimisticStatusRes or verifyPayload(self, signedBlock, signedEnvelope))
 
@@ -1151,35 +1162,37 @@ proc storePayload(
   ?verifySidecars(signedBlock, sidecarsOpt)
 
   # Try adding the envelope to clearance state.
-  let blck = ?addHeadExecutionPayload(
-    dag, signedBlock, signedEnvelope, optimisticStatus)
+  let blck =
+    ?addHeadExecutionPayload(dag, signedBlock, signedEnvelope, optimisticStatus)
 
   # Notify fork choice so it materializes the block's FULL node.
   self.consensusManager.attestationPool[].forkChoice.on_execution_payload(
-      dag.cfg, dag.timeParams, signedEnvelope).isOkOr:
-    warn "on_execution_payload failed", error,
-      blck = shortLog(signedBlock.root), slot = signedBlock.message.slot
+    dag.cfg, dag.timeParams, signedEnvelope
+  ).isOkOr:
+    warn "on_execution_payload failed",
+      error, blck = shortLog(signedBlock.root), slot = signedBlock.message.slot
 
   # Trigger fork choice to select the head and head payload status, then update
   # the execution head.
   if optimisticStatusRes.isSome():
-    let previousExecutionValid = (not isNil(dag.head.parent)) and
+    let previousExecutionValid =
+      (not isNil(dag.head.parent)) and
       dag.head.parent.optimisticStatus == OptimisticStatus.valid
     self.consensusManager[].updateHead(dag.head.slot)
     await self.consensusManager.updateExecutionHead(
-      deadline, retry = previousExecutionValid, self.getBeaconTime)
+      deadline, retry = previousExecutionValid, self.getBeaconTime
+    )
 
   debug "Envelope processed",
-    head = shortLog(dag.head),
-    blck = shortLog(blck),
-    slot = signedBlock.message.slot
+    head = shortLog(dag.head), blck = shortLog(blck), slot = signedBlock.message.slot
 
   # Store sidecars into db.
   self[].storeSidecars(sidecarsOpt)
 
   # Columns that arrived while the import was in flight
   self[].storeSidecars(
-    Opt.some(self.gloasColumnQuarantine[].popVerifiedSidecars(signedBlock.root)))
+    Opt.some(self.gloasColumnQuarantine[].popVerifiedSidecars(signedBlock.root))
+  )
   self.envelopeQuarantine[].remove(signedBlock.root)
 
   # https://github.com/ethereum/beacon-APIs/blob/31f7d04f869d40a643b68ac22e10fb27644d20e7/apis/eventstream/index.yaml
@@ -1215,8 +1228,7 @@ proc addPayload*(
   await self.storeLock.acquire()
   let res =
     try:
-      await self.storePayload(
-        signedBlock, signedEnvelope, sidecarsOpt, maybeFinalized)
+      await self.storePayload(signedBlock, signedEnvelope, sidecarsOpt, maybeFinalized)
     finally:
       self.pendingStores -= 1
       try:
@@ -1235,10 +1247,12 @@ proc addPayload*(
       # processing block. So we only put the envelope into the quarantine for
       # the next try.
       self.envelopeQuarantine[].addOrphan(
-        self.consensusManager.dag.finalizedHead.slot, signedEnvelope)
+        self.consensusManager.dag.finalizedHead.slot, signedEnvelope
+      )
       if sidecarsOpt.isSome():
         self.gloasColumnQuarantine[].put(
-          signedBlock.root, sidecarsOpt.get(), verified = false)
+          signedBlock.root, sidecarsOpt.get(), verified = false
+        )
     of PayloadVerifierError.Invalid:
       # The block is verified and has added to the DAG, but the envelope isn't
       # valid. Only the envelope a peer served is invalid, and any peer can
@@ -1248,17 +1262,21 @@ proc addPayload*(
       # The sidecars were popped for this import; restore them for the retry.
       if sidecarsOpt.isSome():
         self.gloasColumnQuarantine[].put(
-          signedBlock.root, sidecarsOpt.get(), verified = false)
+          signedBlock.root, sidecarsOpt.get(), verified = false
+        )
     of PayloadVerifierError.UnviableFork:
       self.envelopeQuarantine[].addUnviable(signedBlock.root)
     of PayloadVerifierError.InvalidSidecars:
       debugGloasComment(
         "may be caused by invalid columns in queue, " &
-        "discard and request by root for now")
+          "discard and request by root for now"
+      )
       self.envelopeQuarantine[].addOrphan(
-        self.consensusManager.dag.finalizedHead.slot, signedEnvelope)
+        self.consensusManager.dag.finalizedHead.slot, signedEnvelope
+      )
       discard self.consensusManager.quarantine[].addSidecarless(
-        self.consensusManager.dag.finalizedHead.slot, signedBlock)
+        self.consensusManager.dag.finalizedHead.slot, signedBlock
+      )
     of PayloadVerifierError.Duplicate:
       self.envelopeQuarantine[].remove(signedBlock.root)
 
@@ -1277,7 +1295,8 @@ proc addPayload*(
 proc enqueuePayload*(self: ref BlockProcessor, blck: gloas.SignedBeaconBlock) =
   ## Enqueue payload processing by block that is a valid block.
 
-  template bid(): auto = blck.message.body.signed_execution_payload_bid
+  template bid(): auto =
+    blck.message.body.signed_execution_payload_bid
 
   let
     envelope = block:
@@ -1289,8 +1308,9 @@ proc enqueuePayload*(self: ref BlockProcessor, blck: gloas.SignedBeaconBlock) =
           index = orphans.findIt:
             debugGloasComment(
               "There is only one valid envelope, " &
-              "so batch verifying is not optimized for this scenario; " &
-              "TODO: non-blocking; penalize and disconnect from dishonest peers")
+                "so batch verifying is not optimized for this scenario; " &
+                "TODO: non-blocking; penalize and disconnect from dishonest peers"
+            )
             verifyEnvelope(dag, blck, it)
 
         if index > -1:
@@ -1298,21 +1318,21 @@ proc enqueuePayload*(self: ref BlockProcessor, blck: gloas.SignedBeaconBlock) =
         else:
           self.envelopeQuarantine[].addMissing(blck.root)
           return
-    sidecarsOpt =
-      block:
-        let sidecarsOpt =
-          if bid.message.blob_kzg_commitments.len() == 0:
-            Opt.some(default(gloas.DataColumnSidecars))
-          else:
-            self.gloasColumnQuarantine[].popSidecarsForImport(blck.root)
-        if sidecarsOpt.isNone():
-          let dag = self.consensusManager.dag
-          # As sidecars are missing, put envelope back to quarantine.
-          discard self.consensusManager.quarantine[].addSidecarless(
-            dag.finalizedHead.slot, blck)
-          self.envelopeQuarantine[].addOrphan(dag.finalizedHead.slot, envelope)
-          return
-        sidecarsOpt
+    sidecarsOpt = block:
+      let sidecarsOpt =
+        if bid.message.blob_kzg_commitments.len() == 0:
+          Opt.some(default(gloas.DataColumnSidecars))
+        else:
+          self.gloasColumnQuarantine[].popSidecarsForImport(blck.root)
+      if sidecarsOpt.isNone():
+        let dag = self.consensusManager.dag
+        # As sidecars are missing, put envelope back to quarantine.
+        discard self.consensusManager.quarantine[].addSidecarless(
+          dag.finalizedHead.slot, blck
+        )
+        self.envelopeQuarantine[].addOrphan(dag.finalizedHead.slot, envelope)
+        return
+      sidecarsOpt
 
   discard self.addPayload(blck, envelope, sidecarsOpt)
 
@@ -1327,32 +1347,33 @@ proc enqueuePayload*(self: ref BlockProcessor, blockRoot: Eth2Digest) =
     dag = self.consensusManager.dag
     blockRef = dag.getBlockRef(blockRoot).valueOr:
       return
-    blck =
-      block:
-        let forkedBlock = dag.getForkedBlock(blockRef.bid).valueOr:
-          # We have checked that the block exists in the chain. There might be
-          # issues in reading the database or data in the memory is broken.
-          # Since no result is returned, we log for investigation.
-          debug "Enqueue payload from envelope. Block is missing in DB",
+    blck = block:
+      let forkedBlock = dag.getForkedBlock(blockRef.bid).valueOr:
+        # We have checked that the block exists in the chain. There might be
+        # issues in reading the database or data in the memory is broken.
+        # Since no result is returned, we log for investigation.
+        debug "Enqueue payload from envelope. Block is missing in DB",
+          bid = shortLog(blockRef.bid)
+        return
+      withBlck(forkedBlock):
+        debugHezeComment "..."
+        when consensusFork == ConsensusFork.Gloas:
+          forkyBlck.asSigned()
+        else:
+          # Incorrect fork which shouldn't be happening.
+          debug "Enqueue payload from envelope. Block is in incorrect fork",
             bid = shortLog(blockRef.bid)
           return
-        withBlck(forkedBlock):
-          debugHezeComment "..."
-          when consensusFork == ConsensusFork.Gloas:
-            forkyBlck.asSigned()
-          else:
-            # Incorrect fork which shouldn't be happening.
-            debug "Enqueue payload from envelope. Block is in incorrect fork",
-              bid = shortLog(blockRef.bid)
-            return
 
   self.enqueuePayload(blck)
 
 proc enqueueSidecars*(
-    self: ref BlockProcessor, blockRoot: Eth2Digest,
-    sidecars: openArray[ref gloas.DataColumnSidecar]) =
-  let custodied = sidecars.filterIt(
-    it[].index in self.gloasColumnQuarantine[].custodyMap)
+    self: ref BlockProcessor,
+    blockRoot: Eth2Digest,
+    sidecars: openArray[ref gloas.DataColumnSidecar],
+) =
+  let custodied =
+    sidecars.filterIt(it[].index in self.gloasColumnQuarantine[].custodyMap)
   if custodied.len == 0:
     return
 

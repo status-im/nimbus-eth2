@@ -9,7 +9,8 @@
 
 import
   std/[lists, sets, tables],
-  results, metrics,
+  results,
+  metrics,
   ../spec/[presets, column_map, block_id],
   ../spec/datatypes/[fulu, gloas],
   ../beacon_chain_db_quarantine
@@ -30,7 +31,9 @@ declareGauge column_quarantine_database_slots_occupied,
 
 type
   SidecarHolderKind {.pure.} = enum
-    Empty, Loaded, Unloaded
+    Empty
+    Loaded
+    Unloaded
 
   SidecarHolder[A] = object
     index: uint64
@@ -70,12 +73,12 @@ type
     onSidecarCallback*: B
     onColumnAddedCallback*: C
 
-  OnDataColumnSidecarCallback* = proc(
-    data: DataColumnSidecarInfoObject) {.gcsafe, raises: [].}
-  OnFuluDataColumnSidecarAddedCallback* = proc(
-    data: ref fulu.DataColumnSidecar) {.gcsafe, raises: [].}
-  OnGloasDataColumnSidecarAddedCallback* = proc(
-    data: ref gloas.DataColumnSidecar) {.gcsafe, raises: [].}
+  OnDataColumnSidecarCallback* =
+    proc(data: DataColumnSidecarInfoObject) {.gcsafe, raises: [].}
+  OnFuluDataColumnSidecarAddedCallback* =
+    proc(data: ref fulu.DataColumnSidecar) {.gcsafe, raises: [].}
+  OnGloasDataColumnSidecarAddedCallback* =
+    proc(data: ref gloas.DataColumnSidecar) {.gcsafe, raises: [].}
 
   SomeSidecarRef* = ref fulu.DataColumnSidecar | ref gloas.DataColumnSidecar
   SomeSidecarIndex* = fulu.ColumnIndex
@@ -83,20 +86,19 @@ type
   SomeSidecarAddedCallback* =
     OnFuluDataColumnSidecarAddedCallback | OnGloasDataColumnSidecarAddedCallback
 
-  FuluColumnQuarantine* =
-    SidecarQuarantine[
-      fulu.DataColumnSidecar, OnDataColumnSidecarCallback,
-      OnFuluDataColumnSidecarAddedCallback]
+  FuluColumnQuarantine* = SidecarQuarantine[
+    fulu.DataColumnSidecar, OnDataColumnSidecarCallback,
+    OnFuluDataColumnSidecarAddedCallback,
+  ]
 
-  GloasColumnQuarantine* =
-    SidecarQuarantine[
-      gloas.DataColumnSidecar, OnDataColumnSidecarCallback,
-      OnGloasDataColumnSidecarAddedCallback]
+  GloasColumnQuarantine* = SidecarQuarantine[
+    gloas.DataColumnSidecar, OnDataColumnSidecarCallback,
+    OnGloasDataColumnSidecarAddedCallback,
+  ]
 
   SomeColumnQuarantine* = FuluColumnQuarantine | GloasColumnQuarantine
 
-  ColumnQuarantineNode*[A: SomeDataColumnSidecar] =
-    DoublyLinkedNode[RootTableRecord[A]]
+  ColumnQuarantineNode*[A: SomeDataColumnSidecar] = DoublyLinkedNode[RootTableRecord[A]]
 
 func indexLog*[T: SomeSidecarRef](sidecars: openArray[ref T]): string =
   "[" & sidecars.mapIt($uint64(it[].index)).join(",") & "]"
@@ -128,34 +130,34 @@ func enoughColumns(q: SomeColumnQuarantine, count: int): bool =
 func init[
     A: SomeDataColumnSidecar,
     B: OnDataColumnSidecarCallback,
-    C: SomeSidecarAddedCallback
-](
-    t: typedesc[RootTableRecord],
-    q: SidecarQuarantine[A, B, C]
-): RootTableRecord[A] =
+    C: SomeSidecarAddedCallback,
+](t: typedesc[RootTableRecord], q: SidecarQuarantine[A, B, C]): RootTableRecord[A] =
   RootTableRecord[A](
     sidecars: newSeq[SidecarHolder[A]](q.maxSidecarsPerBlockCount),
-    count: 0, unloaded: 0, slot: FAR_FUTURE_SLOT)
+    count: 0,
+    unloaded: 0,
+    slot: FAR_FUTURE_SLOT,
+  )
 
 func init[
     A: SomeDataColumnSidecar,
     B: OnDataColumnSidecarCallback,
-    C: SomeSidecarAddedCallback
+    C: SomeSidecarAddedCallback,
 ](
-    t: typedesc[RootTableRecord],
-    q: SidecarQuarantine[A, B, C],
-    blockRoot: Eth2Digest
+    t: typedesc[RootTableRecord], q: SidecarQuarantine[A, B, C], blockRoot: Eth2Digest
 ): RootTableRecord[A] =
   RootTableRecord[A](
     blockRoot: blockRoot,
     sidecars: newSeq[SidecarHolder[A]](q.maxSidecarsPerBlockCount),
-    count: 0, unloaded: 0, slot: FAR_FUTURE_SLOT)
+    count: 0,
+    unloaded: 0,
+    slot: FAR_FUTURE_SLOT,
+  )
 
 func shortLog*(quarantine: SomeColumnQuarantine): string =
-  "[M:" & $quarantine.memSidecarsCount & "/" &
-    $quarantine.maxMemSidecarsCount & ";D:" &
-    $quarantine.diskSidecarsCount & "/" &
-    $quarantine.maxDiskSidecarsCount & "]/" & $len(quarantine.roots)
+  "[M:" & $quarantine.memSidecarsCount & "/" & $quarantine.maxMemSidecarsCount & ";D:" &
+    $quarantine.diskSidecarsCount & "/" & $quarantine.maxDiskSidecarsCount & "]/" &
+    $len(quarantine.roots)
 
 func len*(q: SomeColumnQuarantine): int =
   q.memSidecarsCount + q.diskSidecarsCount
@@ -208,11 +210,11 @@ template proposer_index(b: gloas.DataColumnSidecar): uint64 =
 proc removeNode[
     A: SomeDataColumnSidecar,
     B: OnDataColumnSidecarCallback,
-    C: SomeSidecarAddedCallback
+    C: SomeSidecarAddedCallback,
 ](
     quarantine: var SidecarQuarantine[A, B, C],
     node: DoublyLinkedNode[RootTableRecord[A]],
-    databaseCount: int
+    databaseCount: int,
 ) =
   # This procedore removes all the sidecars associated with ``node`` from
   # memory, disk and data structures.
@@ -223,24 +225,21 @@ proc removeNode[
   for index in 0 ..< len(node[].value.sidecars):
     case node[].value.sidecars[index].kind
     of SidecarHolderKind.Empty:
-        discard
+      discard
     of SidecarHolderKind.Loaded:
       node[].value.sidecars[index].data = nil
       dec(quarantine.memSidecarsCount)
-      column_quarantine_memory_slots_occupied.set(
-        int64(quarantine.memSidecarsCount))
+      column_quarantine_memory_slots_occupied.set(int64(quarantine.memSidecarsCount))
     of SidecarHolderKind.Unloaded:
       dec(quarantine.diskSidecarsCount)
-      column_quarantine_database_slots_occupied.set(
-        int64(quarantine.diskSidecarsCount))
+      column_quarantine_database_slots_occupied.set(int64(quarantine.diskSidecarsCount))
       inc(sidecarsOnDisk)
 
   if (sidecarsOnDisk > 0) or (databaseCount > 0):
     quarantine.db.removeDataSidecars(A, blockRoot)
     if databaseCount > 0:
       dec(quarantine.diskSidecarsCount, databaseCount)
-      column_quarantine_database_slots_occupied.set(
-        int64(quarantine.diskSidecarsCount))
+      column_quarantine_database_slots_occupied.set(int64(quarantine.diskSidecarsCount))
 
   if quarantine.lastMemoryNode == node:
     quarantine.lastMemoryNode = node.prev
@@ -251,11 +250,8 @@ proc removeNode[
 proc offloadRoot[
     A: SomeDataColumnSidecar,
     B: OnDataColumnSidecarCallback,
-    C: SomeSidecarAddedCallback
-](
-    quarantine: var SidecarQuarantine[A, B, C],
-    blockRoot: Eth2Digest
-) =
+    C: SomeSidecarAddedCallback,
+](quarantine: var SidecarQuarantine[A, B, C], blockRoot: Eth2Digest) =
   # This procedore offloads all the sidecars associated with `blockRoot` from
   # memory to disk.
 
@@ -272,10 +268,8 @@ proc offloadRoot[
     quarantine.db.putDataSidecars(blockRoot, res)
     dec(quarantine.memSidecarsCount, len(res))
     inc(quarantine.diskSidecarsCount, len(res))
-    column_quarantine_memory_slots_occupied.set(
-      int64(quarantine.memSidecarsCount))
-    column_quarantine_database_slots_occupied.set(
-      int64(quarantine.diskSidecarsCount))
+    column_quarantine_memory_slots_occupied.set(int64(quarantine.memSidecarsCount))
+    column_quarantine_database_slots_occupied.set(int64(quarantine.diskSidecarsCount))
     inc(node[].value.unloaded, len(res))
 
 func fitsInMemory(q: SomeColumnQuarantine, count: int): bool =
@@ -286,17 +280,16 @@ func fitsInQuarantine(q: SomeColumnQuarantine, count: int): bool =
     (q.maxMemSidecarsCount + q.maxDiskSidecarsCount)
 
 proc ensureSidecarsFits(
-    q: var SomeColumnQuarantine,
-    count: int
+    q: var SomeColumnQuarantine, count: int
 ): Result[void, cstring] =
-  while not(q.fitsInQuarantine(count)):
+  while not (q.fitsInQuarantine(count)):
     # Pruning process.
     let node = q.list.tail
     if isNil(node):
       return err("Tail node is nil")
     q.removeNode(node, 0)
 
-  while not(q.fitsInMemory(count)):
+  while not (q.fitsInMemory(count)):
     # Offloading process
     let node = q.lastMemoryNode
     if isNil(node):
@@ -309,11 +302,8 @@ proc ensureSidecarsFits(
 proc moveToFront[
     A: SomeDataColumnSidecar,
     B: OnDataColumnSidecarCallback,
-    C: SomeSidecarAddedCallback
-](
-    q: var SidecarQuarantine[A, B, C],
-    node: DoublyLinkedNode[RootTableRecord[A]]
-) =
+    C: SomeSidecarAddedCallback,
+](q: var SidecarQuarantine[A, B, C], node: DoublyLinkedNode[RootTableRecord[A]]) =
   # We should preserve `lastMemoryNode` reference.
   if q.lastMemoryNode == node:
     q.lastMemoryNode = node.prev
@@ -328,36 +318,35 @@ proc moveToFront[
 proc put*[
     A: SomeDataColumnSidecar,
     B: OnDataColumnSidecarCallback,
-    C: SomeSidecarAddedCallback
+    C: SomeSidecarAddedCallback,
 ](
     q: var SidecarQuarantine[A, B, C],
     blockRoot: Eth2Digest,
     sidecars: openArray[ref A],
-    verified: bool
+    verified: bool,
 ) =
   # Note: Sidecars with indices that are not in the current column custody set
   # are IGNORED.
   let
-    (node, missing) =
-      block:
-        let res = q.roots.getOrDefault(blockRoot)
-        if isNil(res):
-          (newDoublyLinkedNode(RootTableRecord.init(q, blockRoot)), true)
-        else:
-          (res, false)
-    newSidecarsCount =
-      block:
-        var res = 0
-        for sidecar in sidecars:
-          let index = q.getIndex(sidecar.index)
-          # Because custody set could change - it is possible that we could get
-          # sidecars with indices which are not suitable for current set, so
-          # we should not assert, but just continue looking for compatible
-          # sidecars.
-          if index < 0: continue
-          if isEmpty(node[].value.sidecars[index]):
-            inc(res)
-        res
+    (node, missing) = block:
+      let res = q.roots.getOrDefault(blockRoot)
+      if isNil(res):
+        (newDoublyLinkedNode(RootTableRecord.init(q, blockRoot)), true)
+      else:
+        (res, false)
+    newSidecarsCount = block:
+      var res = 0
+      for sidecar in sidecars:
+        let index = q.getIndex(sidecar.index)
+        # Because custody set could change - it is possible that we could get
+        # sidecars with indices which are not suitable for current set, so
+        # we should not assert, but just continue looking for compatible
+        # sidecars.
+        if index < 0:
+          continue
+        if isEmpty(node[].value.sidecars[index]):
+          inc(res)
+      res
   if newSidecarsCount > 0:
     q.ensureSidecarsFits(newSidecarsCount).isOkOr:
       return
@@ -365,36 +354,36 @@ proc put*[
   var upgradedSidecars = false
   for sidecar in sidecars:
     let index = q.getIndex(sidecar.index)
-    if index < 0: continue
+    if index < 0:
+      continue
     if isEmpty(node[].value.sidecars[index]):
       inc(node[].value.count)
       node[].value.slot = sidecar[].slot()
-      node[].value.sidecars[index] =
-        SidecarHolder[A](
-          kind: SidecarHolderKind.Loaded,
-          slot: sidecar[].slot(),
-          index: uint64(sidecar[].index),
-          proposer_index: sidecar[].proposer_index(),
-          verified: verified,
-          data: sidecar)
+      node[].value.sidecars[index] = SidecarHolder[A](
+        kind: SidecarHolderKind.Loaded,
+        slot: sidecar[].slot(),
+        index: uint64(sidecar[].index),
+        proposer_index: sidecar[].proposer_index(),
+        verified: verified,
+        data: sidecar,
+      )
     elif verified and isLoaded(node[].value.sidecars[index]) and
         not node[].value.sidecars[index].verified:
-      node[].value.sidecars[index] =
-        SidecarHolder[A](
-          kind: SidecarHolderKind.Loaded,
-          slot: sidecar[].slot(),
-          index: uint64(sidecar[].index),
-          proposer_index: sidecar[].proposer_index(),
-          verified: true,
-          data: sidecar)
+      node[].value.sidecars[index] = SidecarHolder[A](
+        kind: SidecarHolderKind.Loaded,
+        slot: sidecar[].slot(),
+        index: uint64(sidecar[].index),
+        proposer_index: sidecar[].proposer_index(),
+        verified: true,
+        data: sidecar,
+      )
       upgradedSidecars = true
 
   if newSidecarsCount == 0 and not upgradedSidecars:
     return
 
   q.memSidecarsCount += newSidecarsCount
-  column_quarantine_memory_slots_occupied.set(
-    int64(q.memSidecarsCount))
+  column_quarantine_memory_slots_occupied.set(int64(q.memSidecarsCount))
 
   if missing:
     # Add first
@@ -413,12 +402,12 @@ proc put*[
 proc put*[
     A: SomeDataColumnSidecar,
     B: OnDataColumnSidecarCallback,
-    C: SomeSidecarAddedCallback
+    C: SomeSidecarAddedCallback,
 ](
     q: var SidecarQuarantine[A, B, C],
     blockRoot: Eth2Digest,
     sidecar: ref A,
-    verified: bool
+    verified: bool,
 ) =
   q.put(blockRoot, [sidecar], verified)
 
@@ -432,44 +421,40 @@ proc remove*(q: var SomeColumnQuarantine, blockRoot: Eth2Digest) =
     return
   q.removeNode(node, 0)
 
-func load[A: SomeDataColumnSidecar](
-    holder: var SidecarHolder[A],
-    sidecar: ref A
-) =
+func load[A: SomeDataColumnSidecar](holder: var SidecarHolder[A], sidecar: ref A) =
   holder = SidecarHolder[A](
     kind: SidecarHolderKind.Loaded,
     slot: holder.slot,
     index: holder.index,
     proposer_index: holder.proposer_index,
     verified: holder.verified,
-    data: sidecar
+    data: sidecar,
   )
 
 proc loadRoot[
     A: SomeDataColumnSidecar,
     B: OnDataColumnSidecarCallback,
-    C: SomeSidecarAddedCallback
+    C: SomeSidecarAddedCallback,
 ](
     quarantine: var SidecarQuarantine[A, B, C],
     blockRoot: Eth2Digest,
-    record: var RootTableRecord[A]
+    record: var RootTableRecord[A],
 ) =
   for sidecar in quarantine.db.sidecars(A, blockRoot):
     let index = quarantine.getIndex(sidecar.index)
-    if (index < 0) or not(record.sidecars[index].isUnloaded()):
+    if (index < 0) or not (record.sidecars[index].isUnloaded()):
       continue
     record.sidecars[index].load(newClone(sidecar))
     dec(record.unloaded)
     inc(quarantine.memSidecarsCount)
 
-  doAssert(record.unloaded == 0,
-    "Record's unloaded count should be zero, but it is " & $record.unloaded)
+  doAssert(
+    record.unloaded == 0,
+    "Record's unloaded count should be zero, but it is " & $record.unloaded,
+  )
 
 template hasSidecarImpl(
-    blockRoot: Eth2Digest,
-    slot: Slot,
-    proposerIndex: uint64,
-    sidecarIndex: typed
+    blockRoot: Eth2Digest, slot: Slot, proposerIndex: uint64, sidecarIndex: typed
 ): bool =
   let node = quarantine.roots.getOrDefault(blockRoot)
   if isNil(node):
@@ -478,14 +463,11 @@ template hasSidecarImpl(
   if (index == -1) or node[].value.sidecars[index].isEmpty():
     return false
   if (node[].value.sidecars[index].proposer_index != proposer_index) or
-     (node[].value.sidecars[index].slot != slot):
+      (node[].value.sidecars[index].slot != slot):
     return false
   true
 
-template hasSidecarImpl(
-    blockRoot: Eth2Digest,
-    sidecarIndex: typed
-): bool =
+template hasSidecarImpl(blockRoot: Eth2Digest, sidecarIndex: typed): bool =
   let node = quarantine.roots.getOrDefault(blockRoot)
   if isNil(node):
     return false
@@ -497,7 +479,7 @@ func hasSidecar*(
     blockRoot: Eth2Digest,
     slot: Slot,
     proposer_index: uint64,
-    index: ColumnIndex
+    index: ColumnIndex,
 ): bool =
   ## Function returns ``true``if quarantine has column corresponding to specific
   ## ``index``, ``slot`` and ``proposer_index``.
@@ -507,23 +489,19 @@ func hasSidecar*(
     quarantine: GloasColumnQuarantine,
     blockRoot: Eth2Digest,
     slot: Slot,
-    index: ColumnIndex
+    index: ColumnIndex,
 ): bool =
   ## Shorthand function for Gloas as proposer index is removed.
   let proposer_index = 0'u64
   hasSidecarImpl(blockRoot, slot, proposer_index, index)
 
 func hasSidecar*(
-    quarantine: SomeColumnQuarantine,
-    blockRoot: Eth2Digest,
-    index: ColumnIndex
+    quarantine: SomeColumnQuarantine, blockRoot: Eth2Digest, index: ColumnIndex
 ): bool =
   hasSidecarImpl(blockRoot, index)
 
 func hasVerifiedSidecar*(
-    quarantine: SomeColumnQuarantine,
-    blockRoot: Eth2Digest,
-    index: ColumnIndex
+    quarantine: SomeColumnQuarantine, blockRoot: Eth2Digest, index: ColumnIndex
 ): bool =
   let node = quarantine.roots.getOrDefault(blockRoot)
   if isNil(node):
@@ -532,10 +510,7 @@ func hasVerifiedSidecar*(
   (idx != -1) and not node[].value.sidecars[idx].isEmpty() and
     node[].value.sidecars[idx].verified
 
-func hasSidecars*(
-    quarantine: SomeColumnQuarantine,
-    blockRoot: Eth2Digest,
-): bool =
+func hasSidecars*(quarantine: SomeColumnQuarantine, blockRoot: Eth2Digest): bool =
   ## Function returns ``true`` if quarantine has all the columns for block
   ## ``blck`` with block root ``blockRoot``.
   let node = quarantine.roots.getOrDefault(blockRoot)
@@ -547,16 +522,14 @@ func hasSidecars*(
   false
 
 func hasSidecars*(
-    quarantine: FuluColumnQuarantine,
-    blck: fulu.SignedBeaconBlock,
+    quarantine: FuluColumnQuarantine, blck: fulu.SignedBeaconBlock
 ): bool =
   ## Function returns ``true`` if quarantine has all the columns for block
   ## ``blck`` with block root ``blockRoot``.
   hasSidecars(quarantine, blck.root)
 
 func hasSidecars*(
-    quarantine: GloasColumnQuarantine,
-    blck: gloas.SignedBeaconBlock,
+    quarantine: GloasColumnQuarantine, blck: gloas.SignedBeaconBlock
 ): bool =
   ## Function returns ``true`` if quarantine has all the columns for block
   ## ``blck`` with block root ``blockRoot``.
@@ -565,11 +538,9 @@ func hasSidecars*(
 proc popSidecarsOrCount*[
     A: SomeDataColumnSidecar,
     B: OnDataColumnSidecarCallback,
-    C: SomeSidecarAddedCallback
+    C: SomeSidecarAddedCallback,
 ](
-    quarantine: var SidecarQuarantine[A, B, C],
-    blockRoot: Eth2Digest,
-    allColumns: bool
+    quarantine: var SidecarQuarantine[A, B, C], blockRoot: Eth2Digest, allColumns: bool
 ): Result[seq[ref A], int] =
   ## Function returns sequence of column sidecars for block root ``blockRoot``.
   ## If some of the column sidecars are missing Opt.none() is returned.
@@ -581,10 +552,9 @@ proc popSidecarsOrCount*[
 
   quarantine.moveToFront(node)
 
-  let
-    supernode = (len(quarantine.custodyMap) == NUMBER_OF_COLUMNS)
+  let supernode = (len(quarantine.custodyMap) == NUMBER_OF_COLUMNS)
 
-  if not(quarantine.enoughColumns(node[].value.count)):
+  if not (quarantine.enoughColumns(node[].value.count)):
     # Quarantine does not hold enough column sidecars.
     return err(node[].value.count)
 
@@ -601,10 +571,11 @@ proc popSidecarsOrCount*[
     # When supernode - we pop all sidecars.
     for sidecar in node[].value.sidecars:
       # Supernode could have some of the columns not filled.
-      if not(sidecar.isEmpty()):
-        doAssert(sidecar.isLoaded(),
-          "Record should only have loaded values, but it is `" &
-            $sidecar.kind & "`")
+      if not (sidecar.isEmpty()):
+        doAssert(
+          sidecar.isLoaded(),
+          "Record should only have loaded values, but it is `" & $sidecar.kind & "`",
+        )
         sidecars.add(sidecar.data)
         if not sidecar.verified:
           unverified.incl(ColumnIndex(sidecar.index))
@@ -614,9 +585,10 @@ proc popSidecarsOrCount*[
       let sidecar = node[].value.sidecars[quarantine.getIndex(cindex)]
       if allowPartial and sidecar.isEmpty():
         continue
-      doAssert(sidecar.isLoaded(),
-        "Record should only have loaded values, but it is `" &
-          $sidecar.kind & "`")
+      doAssert(
+        sidecar.isLoaded(),
+        "Record should only have loaded values, but it is `" & $sidecar.kind & "`",
+      )
       sidecars.add(sidecar.data)
       if not sidecar.verified:
         unverified.incl(ColumnIndex(sidecar.index))
@@ -624,7 +596,8 @@ proc popSidecarsOrCount*[
     doAssert(
       (allowPartial and len(sidecars) >= NUMBER_OF_COLUMNS div 2) or
         len(sidecars) == len(quarantine.custodyMap),
-      "Incorrect amount of sidecars in record for node - " & $len(sidecars))
+      "Incorrect amount of sidecars in record for node - " & $len(sidecars),
+    )
 
   # popSidecars() should remove all the artifacts from the quarantine in both
   # memory and disk.
@@ -639,11 +612,11 @@ proc popSidecarsOrCount*[
 proc popSidecars*[
     A: SomeDataColumnSidecar,
     B: OnDataColumnSidecarCallback,
-    C: SomeSidecarAddedCallback
+    C: SomeSidecarAddedCallback,
 ](
     quarantine: var SidecarQuarantine[A, B, C],
     blockRoot: Eth2Digest,
-    allColumns: bool = false
+    allColumns: bool = false,
 ): Opt[seq[ref A]] =
   let res = quarantine.popSidecarsOrCount(blockRoot, allColumns).valueOr:
     return Opt.none(seq[ref A])
@@ -652,11 +625,8 @@ proc popSidecars*[
 proc popVerifiedSidecars*[
     A: SomeDataColumnSidecar,
     B: OnDataColumnSidecarCallback,
-    C: SomeSidecarAddedCallback
-](
-    quarantine: var SidecarQuarantine[A, B, C],
-    blockRoot: Eth2Digest
-): seq[ref A] =
+    C: SomeSidecarAddedCallback,
+](quarantine: var SidecarQuarantine[A, B, C], blockRoot: Eth2Digest): seq[ref A] =
   let node = quarantine.roots.getOrDefault(blockRoot)
   if isNil(node):
     return
@@ -674,17 +644,14 @@ proc popVerifiedSidecars*[
   sidecars
 
 func popPendingVerify*(
-    quarantine: var SomeColumnQuarantine,
-    blockRoot: Eth2Digest
+    quarantine: var SomeColumnQuarantine, blockRoot: Eth2Digest
 ): ColumnMap =
   var res: ColumnMap
   discard quarantine.pendingVerify.pop(blockRoot, res)
   res
 
 func fetchMissingSidecars*(
-    quarantine: SomeColumnQuarantine,
-    blockRoot: Eth2Digest,
-    peerMap: ColumnMap
+    quarantine: SomeColumnQuarantine, blockRoot: Eth2Digest, peerMap: ColumnMap
 ): DataColumnsByRootIdentifier =
   ## Function returns a DataColumnsByRootIdentifier for data columns
   ## which are missing for the block associated with root ``blockRoot`` and
@@ -700,11 +667,10 @@ func fetchMissingSidecars*(
     # Fast-path if peer's columns map is empty, we can't figure which columns
     # we could ask.
     return DataColumnsByRootIdentifier(
-      block_root: blockRoot,
-      indices: DataColumnIndices(default(seq[ColumnIndex])))
+      block_root: blockRoot, indices: DataColumnIndices(default(seq[ColumnIndex]))
+    )
 
-  let
-    supernode = (len(quarantine.custodyMap) == NUMBER_OF_COLUMNS)
+  let supernode = (len(quarantine.custodyMap) == NUMBER_OF_COLUMNS)
 
   if supernode:
     if isNil(node):
@@ -714,10 +680,9 @@ func fetchMissingSidecars*(
         res.incl(column)
     else:
       if quarantine.enoughColumns(node[].value.count):
-        return
-          DataColumnsByRootIdentifier(
-            block_root: blockRoot,
-            indices: DataColumnIndices(default(seq[ColumnIndex])))
+        return DataColumnsByRootIdentifier(
+          block_root: blockRoot, indices: DataColumnIndices(default(seq[ColumnIndex]))
+        )
 
       for column in peerMap.items():
         let index = quarantine.getIndex(column)
@@ -734,23 +699,21 @@ func fetchMissingSidecars*(
           res.incl(column)
 
   DataColumnsByRootIdentifier(
-    block_root: blockRoot, indices: DataColumnIndices(res.items().toSeq()))
+    block_root: blockRoot, indices: DataColumnIndices(res.items().toSeq())
+  )
 
 func fetchMissingSidecars*(
     quarantine: SomeColumnQuarantine,
     blockRoot: Eth2Digest,
-    peerCustodyColumns: openArray[ColumnIndex] = []
+    peerCustodyColumns: openArray[ColumnIndex] = [],
 ): DataColumnsByRootIdentifier =
   if len(peerCustodyColumns) == 0:
-    quarantine.fetchMissingSidecars(
-      blockRoot, quarantine.custodyMap)
+    quarantine.fetchMissingSidecars(blockRoot, quarantine.custodyMap)
   else:
-    quarantine.fetchMissingSidecars(
-      blockRoot, ColumnMap.init(peerCustodyColumns))
+    quarantine.fetchMissingSidecars(blockRoot, ColumnMap.init(peerCustodyColumns))
 
 func getMissingColumnsMap*(
-    quarantine: SomeColumnQuarantine,
-    blockRoot: Eth2Digest,
+    quarantine: SomeColumnQuarantine, blockRoot: Eth2Digest
 ): ColumnMap =
   let
     node = quarantine.roots.getOrDefault(blockRoot)
@@ -776,8 +739,7 @@ func getMissingColumnsMap*(
     res
 
 func getMissingSidecarIndices*(
-    quarantine: SomeColumnQuarantine,
-    blockRoot: Eth2Digest,
+    quarantine: SomeColumnQuarantine, blockRoot: Eth2Digest
 ): seq[ColumnIndex] =
   var res: seq[ColumnIndex]
   for item in quarantine.getMissingColumnsMap(blockRoot):
@@ -787,40 +749,35 @@ func getMissingSidecarIndices*(
 proc pruneAfterFinalization*[
     A: SomeDataColumnSidecar,
     B: OnDataColumnSidecarCallback,
-    C: SomeSidecarAddedCallback
-](
-    quarantine: var SidecarQuarantine[A, B, C],
-    epoch: Epoch,
-    backfillSlot: Opt[Slot]
-) =
-  let
-    pruneRange =
-      if backfillSlot.isSome():
-        # Because ColumnQuarantine could be used as temporary storage for
-        # incoming data column sidecars, we should not prune data columns which
-        # are behind `MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS` epoch.
-        # Otherwise we will not be able to backfill data columns.
-        let
-          backslot =
-            if backfillSlot.get() == FAR_FUTURE_SLOT:
-              FAR_FUTURE_SLOT
-            else:
-              backfillSlot.get() + 1
-          startEpoch =
-            if epoch < quarantine.minEpochsForSidecarsRequests:
-              Epoch(0)
-            else:
-              epoch - quarantine.minEpochsForSidecarsRequests
-          startSlot = max(startEpoch.start_slot(), backslot)
-        if epoch == GENESIS_EPOCH:
-          startSlot .. GENESIS_SLOT
-        else:
-          startSlot .. (epoch.start_slot() - 1)
+    C: SomeSidecarAddedCallback,
+](quarantine: var SidecarQuarantine[A, B, C], epoch: Epoch, backfillSlot: Opt[Slot]) =
+  let pruneRange =
+    if backfillSlot.isSome():
+      # Because ColumnQuarantine could be used as temporary storage for
+      # incoming data column sidecars, we should not prune data columns which
+      # are behind `MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS` epoch.
+      # Otherwise we will not be able to backfill data columns.
+      let
+        backslot =
+          if backfillSlot.get() == FAR_FUTURE_SLOT:
+            FAR_FUTURE_SLOT
+          else:
+            backfillSlot.get() + 1
+        startEpoch =
+          if epoch < quarantine.minEpochsForSidecarsRequests:
+            Epoch(0)
+          else:
+            epoch - quarantine.minEpochsForSidecarsRequests
+        startSlot = max(startEpoch.start_slot(), backslot)
+      if epoch == GENESIS_EPOCH:
+        startSlot .. GENESIS_SLOT
       else:
-        if epoch == GENESIS_EPOCH:
-          GENESIS_SLOT .. GENESIS_SLOT
-        else:
-          GENESIS_SLOT .. (epoch.start_slot() - 1)
+        startSlot .. (epoch.start_slot() - 1)
+    else:
+      if epoch == GENESIS_EPOCH:
+        GENESIS_SLOT .. GENESIS_SLOT
+      else:
+        GENESIS_SLOT .. (epoch.start_slot() - 1)
 
   var nodes: seq[DoublyLinkedNode[RootTableRecord[A]]]
   for node in quarantine.list.nodes():
@@ -848,7 +805,7 @@ template onGloasDataColumnSidecarAddedCallback*(
 proc init*[
     A: SomeDataColumnSidecar,
     B: OnDataColumnSidecarCallback,
-    C: SomeSidecarAddedCallback
+    C: SomeSidecarAddedCallback,
 ](
     T: typedesc[SidecarQuarantine[A, B, C]],
     cfg: RuntimeConfig,
@@ -856,18 +813,19 @@ proc init*[
     database: QuarantineDB,
     maxDiskSizeMultipler: int,
     onDataColumnSidecarCallback: B,
-    onColumnAddedCallback: C = nil
+    onColumnAddedCallback: C = nil,
 ): SidecarQuarantine[A, B, C] =
   doAssert(len(custodyColumns) <= NUMBER_OF_COLUMNS)
   let custodyMap = ColumnMap.init(custodyColumns)
   T.init(
-    cfg, custodyMap, database, maxDiskSizeMultipler,
-    onDataColumnSidecarCallback, onColumnAddedCallback)
+    cfg, custodyMap, database, maxDiskSizeMultipler, onDataColumnSidecarCallback,
+    onColumnAddedCallback,
+  )
 
 proc init*[
     A: SomeDataColumnSidecar,
     B: OnDataColumnSidecarCallback,
-    C: SomeSidecarAddedCallback
+    C: SomeSidecarAddedCallback,
 ](
     T: typedesc[SidecarQuarantine[A, B, C]],
     cfg: RuntimeConfig,
@@ -875,7 +833,7 @@ proc init*[
     database: QuarantineDB,
     maxDiskSizeMultipler: int,
     onDataColumnSidecarCallback: B,
-    onColumnAddedCallback: C = nil
+    onColumnAddedCallback: C = nil,
 ): SidecarQuarantine[A, B, C] =
   var indexMap = newSeqUninit[int](NUMBER_OF_COLUMNS)
   if len(custodyMap) < NUMBER_OF_COLUMNS:
@@ -887,14 +845,12 @@ proc init*[
   const size = int(SLOTS_PER_EPOCH * NUMBER_OF_COLUMNS) div 4
 
   column_quarantine_memory_slots_total.set(int64(size))
-  column_quarantine_database_slots_total.set(
-    int64(size) * int64(maxDiskSizeMultipler))
+  column_quarantine_database_slots_total.set(int64(size) * int64(maxDiskSizeMultipler))
   column_quarantine_memory_slots_occupied.set(0'i64)
   column_quarantine_database_slots_occupied.set(0'i64)
 
   SidecarQuarantine[A, B, C](
-    minEpochsForSidecarsRequests:
-      cfg.MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS,
+    minEpochsForSidecarsRequests: cfg.MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS,
     maxSidecarsPerBlockCount: len(custodyMap),
     maxMemSidecarsCount: size,
     maxDiskSidecarsCount: size * maxDiskSizeMultipler,
@@ -906,17 +862,17 @@ proc init*[
     list: initDoublyLinkedList[RootTableRecord[A]](),
     db: database,
     onSidecarCallback: onDataColumnSidecarCallback,
-    onColumnAddedCallback: onColumnAddedCallback
+    onColumnAddedCallback: onColumnAddedCallback,
   )
 
 proc update*[
     A: SomeDataColumnSidecar,
     B: OnDataColumnSidecarCallback,
-    C: SomeSidecarAddedCallback
+    C: SomeSidecarAddedCallback,
 ](
     quarantine: var SidecarQuarantine[A, B, C],
     cfg: RuntimeConfig,
-    custodyMap: ColumnMap
+    custodyMap: ColumnMap,
 ) =
   let maxSidecarsPerBlockCount = len(custodyMap)
 
@@ -934,8 +890,7 @@ proc update*[
 
   for node in quarantine.list.nodes():
     var
-      sidecars =
-        newSeq[SidecarHolder[A]](len(custodyMap))
+      sidecars = newSeq[SidecarHolder[A]](len(custodyMap))
       count = 0
       unloaded = 0
 
@@ -944,13 +899,13 @@ proc update*[
         index = quarantine.getIndex(cindex)
         sidecar = node[].value.sidecars[index]
 
-      if not(isEmpty(sidecar)):
+      if not (isEmpty(sidecar)):
         if cindex in custodyMap:
           let dindex = indexMap[int(cindex)]
           if dindex >= 0:
             sidecars[dindex] = sidecar
             inc(count)
-            if not(sidecar.isLoaded()):
+            if not (sidecar.isLoaded()):
               inc(unloaded)
 
     node.value.sidecars.reset()
@@ -975,10 +930,8 @@ proc update*[
 
   quarantine.diskSidecarsCount = diskSidecarsCount
   quarantine.memSidecarsCount = memSidecarsCount
-  column_quarantine_memory_slots_occupied.set(
-    int64(quarantine.memSidecarsCount))
-  column_quarantine_database_slots_occupied.set(
-    int64(quarantine.diskSidecarsCount))
+  column_quarantine_memory_slots_occupied.set(int64(quarantine.memSidecarsCount))
+  column_quarantine_database_slots_occupied.set(int64(quarantine.diskSidecarsCount))
 
   quarantine.maxSidecarsPerBlockCount = maxSidecarsPerBlockCount
   quarantine.indexMap = indexMap
@@ -998,12 +951,10 @@ func shortLog[A](car: SidecarHolder[A]): string =
 func shortLog[A](rec: RootTableRecord[A]): string =
   var sidecars: seq[string]
   for car in rec.sidecars:
-    if not(isEmpty(car)):
+    if not (isEmpty(car)):
       sidecars.add("\"" & shortLog(car) & "\"")
-  "{\"bid\":\"" &
-    shortLog(BlockId(root: rec.blockRoot, slot: rec.slot)) & "\"," &
-    "\"unloaded\":" & $rec.unloaded & "," &
-    "\"count\":" & $rec.count & "," &
+  "{\"bid\":\"" & shortLog(BlockId(root: rec.blockRoot, slot: rec.slot)) & "\"," &
+    "\"unloaded\":" & $rec.unloaded & "," & "\"count\":" & $rec.count & "," &
     "\"sidecars\":[" & sidecars.join(",") & "]}"
 
 func debugJsonDump*[A, B, C](q: SidecarQuarantine[A, B, C]): string =
@@ -1023,7 +974,6 @@ func debugJsonDump*[A, B, C](q: SidecarQuarantine[A, B, C]): string =
   for key, value in q.pendingVerify.pairs():
     pending.add("\"" & shortLog(key) & "\":" & $value)
 
-
   let
     sminSlot =
       if len(records) == 0:
@@ -1036,22 +986,13 @@ func debugJsonDump*[A, B, C](q: SidecarQuarantine[A, B, C]): string =
       else:
         $maxSlot
 
-  "{\"min_epochs_for_sidecars_requests\":\"" &
-    $q.minEpochsForSidecarsRequests &
-  "\",\"max_mem_sidecars_count\":\"" &
-    $q.maxMemSidecarsCount &
-  "\",\"mem_sidecars_count\":\"" &
-    $q.memSidecarsCount &
-  "\",\"max_disk_sidecars_count\":\"" &
-    $q.maxDiskSidecarsCount &
-  "\",\"disk_sidecars_count\":\"" &
-    $q.diskSidecarsCount &
-  "\",\"max_sidecars_per_block_count\":\"" &
-    $q.maxSidecarsPerBlockCount &
-  "\",\"custody_map\":" & $q.custodyMap &
-  ",\"index_map\":[" & q.indexMap.mapIt($it).join(",") &
-  "],\"records\":[" & records.join(",") &
-  "],\"records_count\":" & $len(records) &
-  ",\"pending_verify\":{" & pending.join(",") & "}" &
-  ",\"min_slot\":\"" & sminSlot &
-  "\",\"max_slot\":\"" & smaxSlot & "\"}"
+  "{\"min_epochs_for_sidecars_requests\":\"" & $q.minEpochsForSidecarsRequests &
+    "\",\"max_mem_sidecars_count\":\"" & $q.maxMemSidecarsCount &
+    "\",\"mem_sidecars_count\":\"" & $q.memSidecarsCount &
+    "\",\"max_disk_sidecars_count\":\"" & $q.maxDiskSidecarsCount &
+    "\",\"disk_sidecars_count\":\"" & $q.diskSidecarsCount &
+    "\",\"max_sidecars_per_block_count\":\"" & $q.maxSidecarsPerBlockCount &
+    "\",\"custody_map\":" & $q.custodyMap & ",\"index_map\":[" &
+    q.indexMap.mapIt($it).join(",") & "],\"records\":[" & records.join(",") &
+    "],\"records_count\":" & $len(records) & ",\"pending_verify\":{" & pending.join(",") &
+    "}" & ",\"min_slot\":\"" & sminSlot & "\",\"max_slot\":\"" & smaxSlot & "\"}"

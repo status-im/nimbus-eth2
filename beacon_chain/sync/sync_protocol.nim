@@ -8,7 +8,10 @@
 {.push raises: [], gcsafe.}
 
 import
-  chronicles, chronos, snappy, snappy/codec,
+  chronicles,
+  chronos,
+  snappy,
+  snappy/codec,
   ../spec/[eth2_ssz_serialization, helpers, forks, network],
   ../beacon_clock,
   ../networking/eth2_network,
@@ -37,62 +40,58 @@ type
     slot: Slot
 
   BlockRootsList* = List[Eth2Digest, Limit MAX_REQUEST_BLOCKS_DENEB]
-  BlobIdentifierList = List[
-    BlobIdentifier, Limit MAX_SUPPORTED_REQUEST_BLOB_SIDECARS]
-  DataColumnsByRootIdentifierList* = List[
-    DataColumnsByRootIdentifier, Limit (MAX_REQUEST_BLOCKS_DENEB)]
+  BlobIdentifierList = List[BlobIdentifier, Limit MAX_SUPPORTED_REQUEST_BLOB_SIDECARS]
+  DataColumnsByRootIdentifierList* =
+    List[DataColumnsByRootIdentifier, Limit (MAX_REQUEST_BLOCKS_DENEB)]
 
 proc checkContextSlot(
-    peer: Peer, contextFork: ConsensusFork, slot: Slot): NetRes[void] =
+    peer: Peer, contextFork: ConsensusFork, slot: Slot
+): NetRes[void] =
   if peer.network.cfg.consensusForkAtEpoch(slot.epoch) != contextFork:
     return neterr InvalidContextBytes
-  if slot > peer.network.cfg.maxSlotWithClockDisparity(
-      peer.network.getBeaconTime()):
+  if slot > peer.network.cfg.maxSlotWithClockDisparity(peer.network.getBeaconTime()):
     return neterr InvalidData
   ok()
 
 proc readChunkPayload*(
-    conn: Connection, peer: Peer, MsgType: type (ref ForkedSignedBeaconBlock)):
-    Future[NetRes[MsgType]] {.async: (raises: [CancelledError]).} =
+    conn: Connection, peer: Peer, MsgType: type (ref ForkedSignedBeaconBlock)
+): Future[NetRes[MsgType]] {.async: (raises: [CancelledError]).} =
   var contextBytes: ForkDigest
   try:
     await conn.readExactly(addr contextBytes, sizeof contextBytes)
   except CatchableError:
     return neterr UnexpectedEOF
-  let contextFork =
-    peer.network.forkDigests[].consensusForkForDigest(contextBytes).valueOr:
-      return neterr InvalidContextBytes
+  let contextFork = peer.network.forkDigests[].consensusForkForDigest(contextBytes).valueOr:
+    return neterr InvalidContextBytes
 
   withConsensusFork(contextFork):
-    let res = await readChunkPayload(
-      conn, peer, consensusFork.SignedBeaconBlock)
+    let res = await readChunkPayload(conn, peer, consensusFork.SignedBeaconBlock)
     if res.isOk:
       let contextSlot = res.get.message.slot
-      ? peer.checkContextSlot(consensusFork, contextSlot)
+      ?peer.checkContextSlot(consensusFork, contextSlot)
       return ok newClone(ForkedSignedBeaconBlock.init(res.get))
     else:
       return err(res.error)
 
 proc readChunkPayload*(
-    conn: Connection, peer: Peer,
-    MsgType: type (ref gloas.SignedExecutionPayloadEnvelope)):
-    Future[NetRes[MsgType]] {.async: (raises: [CancelledError]).} =
+    conn: Connection,
+    peer: Peer,
+    MsgType: type (ref gloas.SignedExecutionPayloadEnvelope),
+): Future[NetRes[MsgType]] {.async: (raises: [CancelledError]).} =
   var contextBytes: ForkDigest
   try:
     await conn.readExactly(addr contextBytes, sizeof contextBytes)
   except CatchableError:
     return neterr UnexpectedEOF
-  let contextFork =
-    peer.network.forkDigests[].consensusForkForDigest(contextBytes).valueOr:
-      return neterr InvalidContextBytes
+  let contextFork = peer.network.forkDigests[].consensusForkForDigest(contextBytes).valueOr:
+    return neterr InvalidContextBytes
 
   withConsensusFork(contextFork):
     when consensusFork >= ConsensusFork.Gloas:
-      let res = await readChunkPayload(
-        conn, peer, gloas.SignedExecutionPayloadEnvelope)
+      let res = await readChunkPayload(conn, peer, gloas.SignedExecutionPayloadEnvelope)
       if res.isOk:
         let contextSlot = res.get.message.slot
-        ? peer.checkContextSlot(consensusFork, contextSlot)
+        ?peer.checkContextSlot(consensusFork, contextSlot)
         return ok newClone(res.get)
       else:
         return err(res.error)
@@ -100,23 +99,22 @@ proc readChunkPayload*(
       return neterr InvalidContextBytes
 
 proc readChunkPayload*(
-    conn: Connection, peer: Peer, MsgType: type (ref BlobSidecar)):
-    Future[NetRes[MsgType]] {.async: (raises: [CancelledError]).} =
+    conn: Connection, peer: Peer, MsgType: type (ref BlobSidecar)
+): Future[NetRes[MsgType]] {.async: (raises: [CancelledError]).} =
   var contextBytes: ForkDigest
   try:
     await conn.readExactly(addr contextBytes, sizeof contextBytes)
   except CatchableError:
     return neterr UnexpectedEOF
-  let contextFork =
-    peer.network.forkDigests[].consensusForkForDigest(contextBytes).valueOr:
-      return neterr InvalidContextBytes
+  let contextFork = peer.network.forkDigests[].consensusForkForDigest(contextBytes).valueOr:
+    return neterr InvalidContextBytes
 
   withConsensusFork(contextFork):
     when consensusFork >= ConsensusFork.Deneb:
       let res = await readChunkPayload(conn, peer, BlobSidecar)
       if res.isOk:
         let contextSlot = res.get.signed_block_header.message.slot
-        ? peer.checkContextSlot(consensusFork, contextSlot)
+        ?peer.checkContextSlot(consensusFork, contextSlot)
         return ok newClone(res.get)
       else:
         return err(res.error)
@@ -124,23 +122,22 @@ proc readChunkPayload*(
       return neterr InvalidContextBytes
 
 proc readChunkPayload*(
-    conn: Connection, peer: Peer, MsgType: type (ref fulu.DataColumnSidecar)):
-    Future[NetRes[MsgType]] {.async: (raises: [CancelledError]).} =
+    conn: Connection, peer: Peer, MsgType: type (ref fulu.DataColumnSidecar)
+): Future[NetRes[MsgType]] {.async: (raises: [CancelledError]).} =
   var contextBytes: ForkDigest
   try:
     await conn.readExactly(addr contextBytes, sizeof contextBytes)
   except CatchableError:
     return neterr UnexpectedEOF
-  let contextFork =
-    peer.network.forkDigests[].consensusForkForDigest(contextBytes).valueOr:
-      return neterr InvalidContextBytes
+  let contextFork = peer.network.forkDigests[].consensusForkForDigest(contextBytes).valueOr:
+    return neterr InvalidContextBytes
 
   withConsensusFork(contextFork):
     when consensusFork == ConsensusFork.Fulu:
       let res = await readChunkPayload(conn, peer, fulu.DataColumnSidecar)
       if res.isOk:
         let contextSlot = res.get.signed_block_header.message.slot
-        ? peer.checkContextSlot(consensusFork, contextSlot)
+        ?peer.checkContextSlot(consensusFork, contextSlot)
         return ok newClone(res.get)
       else:
         return err(res.error)
@@ -148,24 +145,22 @@ proc readChunkPayload*(
       return neterr InvalidContextBytes
 
 proc readChunkPayload*(
-    conn: Connection, peer: Peer,
-    MsgType: type (ref gloas.DataColumnSidecar)):
-    Future[NetRes[MsgType]] {.async: (raises: [CancelledError]).} =
+    conn: Connection, peer: Peer, MsgType: type (ref gloas.DataColumnSidecar)
+): Future[NetRes[MsgType]] {.async: (raises: [CancelledError]).} =
   var contextBytes: ForkDigest
   try:
     await conn.readExactly(addr contextBytes, sizeof contextBytes)
   except CatchableError:
     return neterr UnexpectedEOF
-  let contextFork =
-    peer.network.forkDigests[].consensusForkForDigest(contextBytes).valueOr:
-      return neterr InvalidContextBytes
+  let contextFork = peer.network.forkDigests[].consensusForkForDigest(contextBytes).valueOr:
+    return neterr InvalidContextBytes
 
   withConsensusFork(contextFork):
     when consensusFork >= ConsensusFork.Gloas:
       let res = await readChunkPayload(conn, peer, gloas.DataColumnSidecar)
       if res.isOk:
         let contextSlot = res.get.slot
-        ? peer.checkContextSlot(consensusFork, contextSlot)
+        ?peer.checkContextSlot(consensusFork, contextSlot)
         return ok newClone(res.get)
       else:
         return err(res.error)
@@ -174,16 +169,16 @@ proc readChunkPayload*(
 
 {.pop.} # TODO fix p2p macro for raises
 
-p2pProtocol BeaconSync(version = 1,
-                       networkState = BeaconSyncNetworkState):
+p2pProtocol BeaconSync(version = 1, networkState = BeaconSyncNetworkState):
   proc beaconBlocksByRange_v2(
       peer: Peer,
       startSlot: Slot,
       reqCount: uint64,
       reqStep: uint64,
       response: MultipleChunksResponse[
-        ref ForkedSignedBeaconBlock, Limit MAX_REQUEST_BLOCKS_DENEB])
-      {.async, libp2pProtocol("beacon_blocks_by_range", 2).} =
+        ref ForkedSignedBeaconBlock, Limit MAX_REQUEST_BLOCKS_DENEB
+      ],
+  ) {.async, libp2pProtocol("beacon_blocks_by_range", 2).} =
     # TODO Semantically, this request should return a non-ref, but doing so
     #      runs into extreme inefficiency due to the compiler introducing
     #      hidden copies - in future nim versions with move support, this should
@@ -216,14 +211,13 @@ p2pProtocol BeaconSync(version = 1,
       # Limit number of blocks in response
       count = int min(reqCount, blocks.lenu64)
       endIndex = count - 1
-      startIndex = dag.getBlockRange(
-        startSlot, blocks.toOpenArray(0, endIndex))
+      startIndex = dag.getBlockRange(startSlot, blocks.toOpenArray(0, endIndex))
 
     var
       found = 0
       bytes: seq[byte]
 
-    for i in startIndex..endIndex:
+    for i in startIndex .. endIndex:
       if dag.getBlockSZ(blocks[i], bytes):
         let uncompressedLen = uncompressedLenFramed(bytes).valueOr:
           warn "Cannot read block size, database corrupt?",
@@ -235,8 +229,10 @@ p2pProtocol BeaconSync(version = 1,
         peer.network.awaitQuota(blockResponseCost, "beacon_blocks_by_range/2")
 
         await response.writeBytesSZ(
-          uncompressedLen, bytes,
-          peer.network.forkDigestAtEpoch(blocks[i].slot.epoch).data)
+          uncompressedLen,
+          bytes,
+          peer.network.forkDigestAtEpoch(blocks[i].slot.epoch).data,
+        )
 
         inc found
 
@@ -254,8 +250,9 @@ p2pProtocol BeaconSync(version = 1,
       # spec constant MAX_REQUEST_BLOCKS_DENEB is enforced:
       blockRoots: BlockRootsList,
       response: MultipleChunksResponse[
-        ref ForkedSignedBeaconBlock, Limit MAX_REQUEST_BLOCKS_DENEB])
-      {.async, libp2pProtocol("beacon_blocks_by_root", 2).} =
+        ref ForkedSignedBeaconBlock, Limit MAX_REQUEST_BLOCKS_DENEB
+      ],
+  ) {.async, libp2pProtocol("beacon_blocks_by_root", 2).} =
     # TODO Semantically, this request should return a non-ref, but doing so
     #      runs into extreme inefficiency due to the compiler introducing
     #      hidden copies - in future nim versions with move support, this should
@@ -279,10 +276,9 @@ p2pProtocol BeaconSync(version = 1,
       found = 0
       bytes: seq[byte]
 
-    for i in 0..<count:
-      let
-        blockRef = dag.getBlockRef(blockRoots[i]).valueOr:
-          continue
+    for i in 0 ..< count:
+      let blockRef = dag.getBlockRef(blockRoots[i]).valueOr:
+        continue
 
       if dag.getBlockSZ(blockRef.bid, bytes):
         let uncompressedLen = uncompressedLenFramed(bytes).valueOr:
@@ -295,21 +291,23 @@ p2pProtocol BeaconSync(version = 1,
         peer.network.awaitQuota(blockResponseCost, "beacon_blocks_by_root/2")
 
         await response.writeBytesSZ(
-          uncompressedLen, bytes,
-          peer.network.forkDigestAtEpoch(blockRef.slot.epoch).data)
+          uncompressedLen,
+          bytes,
+          peer.network.forkDigestAtEpoch(blockRef.slot.epoch).data,
+        )
 
         inc found
 
-    debug "Block root request done",
-      peer, roots = blockRoots.len, count, found
+    debug "Block root request done", peer, roots = blockRoots.len, count, found
 
   proc beaconBlocksByHead(
       peer: Peer,
       beaconRoot: Eth2Digest,
       reqCount: uint64,
       response: MultipleChunksResponse[
-        ref ForkedSignedBeaconBlock, Limit MAX_REQUEST_BLOCKS_DENEB])
-      {.async, libp2pProtocol("beacon_blocks_by_head", 1).} =
+        ref ForkedSignedBeaconBlock, Limit MAX_REQUEST_BLOCKS_DENEB
+      ],
+  ) {.async, libp2pProtocol("beacon_blocks_by_head", 1).} =
     trace "got blocks by head request",
       peer, beaconRoot = shortLog(beaconRoot), count = reqCount
     if reqCount == 0:
@@ -357,8 +355,8 @@ p2pProtocol BeaconSync(version = 1,
       peer.network.awaitQuota(blockResponseCost, "beacon_blocks_by_head/1")
 
       await response.writeBytesSZ(
-        uncompressedLen, bytes,
-        peer.network.forkDigestAtEpoch(cur.slot.epoch).data)
+        uncompressedLen, bytes, peer.network.forkDigestAtEpoch(cur.slot.epoch).data
+      )
 
       inc found
 
@@ -398,9 +396,9 @@ p2pProtocol BeaconSync(version = 1,
       startSlot: Slot,
       reqCount: uint64,
       response: MultipleChunksResponse[
-        ref gloas.SignedExecutionPayloadEnvelope, Limit MAX_REQUEST_BLOCKS_DENEB])
-      {.async, libp2pProtocol("execution_payload_envelopes_by_range", 1).} =
-
+        ref gloas.SignedExecutionPayloadEnvelope, Limit MAX_REQUEST_BLOCKS_DENEB
+      ],
+  ) {.async, libp2pProtocol("execution_payload_envelopes_by_range", 1).} =
     if reqCount == 0:
       raise newException(InvalidInputsError, "Empty range requested")
 
@@ -417,14 +415,13 @@ p2pProtocol BeaconSync(version = 1,
       # Limit number of blocks in response
       count = int min(reqCount, blocks.lenu64)
       endIndex = count - 1
-      startIndex = dag.getBlockRange(
-        startSlot, blocks.toOpenArray(0, endIndex))
+      startIndex = dag.getBlockRange(startSlot, blocks.toOpenArray(0, endIndex))
 
     var
       found = 0
       bytes: seq[byte]
 
-    for i in startIndex..endIndex:
+    for i in startIndex .. endIndex:
       if dag.db.getExecutionPayloadEnvelopeSZ(blocks[i].root, bytes):
         let uncompressedLen = uncompressedLenFramed(bytes).valueOr:
           warn "Cannot read block size, database corrupt?",
@@ -433,11 +430,15 @@ p2pProtocol BeaconSync(version = 1,
 
         # TODO extract from libp2pProtocol
         peer.awaitQuota(envelopeResponseCost, "execution_payload_envelopes_by_range/1")
-        peer.network.awaitQuota(envelopeResponseCost, "execution_payload_envelopes_by_range/1")
+        peer.network.awaitQuota(
+          envelopeResponseCost, "execution_payload_envelopes_by_range/1"
+        )
 
         await response.writeBytesSZ(
-          uncompressedLen, bytes,
-          peer.network.forkDigestAtEpoch(blocks[i].slot.epoch).data)
+          uncompressedLen,
+          bytes,
+          peer.network.forkDigestAtEpoch(blocks[i].slot.epoch).data,
+        )
 
         inc found
 
@@ -454,9 +455,9 @@ p2pProtocol BeaconSync(version = 1,
       peer: Peer,
       blockRoots: BlockRootsList,
       response: MultipleChunksResponse[
-        ref gloas.SignedExecutionPayloadEnvelope, Limit MAX_REQUEST_PAYLOADS])
-      {.async, libp2pProtocol("execution_payload_envelopes_by_root", 1).} =
-
+        ref gloas.SignedExecutionPayloadEnvelope, Limit MAX_REQUEST_PAYLOADS
+      ],
+  ) {.async, libp2pProtocol("execution_payload_envelopes_by_root", 1).} =
     if blockRoots.len == 0:
       raise newException(InvalidInputsError, "No blocks requested")
 
@@ -468,10 +469,9 @@ p2pProtocol BeaconSync(version = 1,
       found = 0
       bytes: seq[byte]
 
-    for i in 0..<count:
-      let
-        blockRef = dag.getBlockRef(blockRoots[i]).valueOr:
-          continue
+    for i in 0 ..< count:
+      let blockRef = dag.getBlockRef(blockRoots[i]).valueOr:
+        continue
 
       if dag.db.getExecutionPayloadEnvelopeSZ(blockRef.root, bytes):
         let uncompressedLen = uncompressedLenFramed(bytes).valueOr:
@@ -481,23 +481,27 @@ p2pProtocol BeaconSync(version = 1,
 
         # TODO extract from libp2pProtocol
         peer.awaitQuota(envelopeResponseCost, "execution_payload_envelopes_by_root/1")
-        peer.network.awaitQuota(envelopeResponseCost, "execution_payload_envelopes_by_root/1")
+        peer.network.awaitQuota(
+          envelopeResponseCost, "execution_payload_envelopes_by_root/1"
+        )
 
         await response.writeBytesSZ(
-          uncompressedLen, bytes,
-          peer.network.forkDigestAtEpoch(blockRef.slot.epoch).data)
+          uncompressedLen,
+          bytes,
+          peer.network.forkDigestAtEpoch(blockRef.slot.epoch).data,
+        )
 
         inc found
 
-    debug "Envelope root request done",
-      peer, roots = blockRoots.len, count, found
+    debug "Envelope root request done", peer, roots = blockRoots.len, count, found
 
   proc blobSidecarsByRoot(
       peer: Peer,
       blobIds: BlobIdentifierList,
       response: MultipleChunksResponse[
-        ref BlobSidecar, Limit(MAX_SUPPORTED_REQUEST_BLOB_SIDECARS)])
-      {.async, libp2pProtocol("blob_sidecars_by_root", 1).} =
+        ref BlobSidecar, Limit(MAX_SUPPORTED_REQUEST_BLOB_SIDECARS)
+      ],
+  ) {.async, libp2pProtocol("blob_sidecars_by_root", 1).} =
     debug "Blob root request done", peer, len = blobIds.len
 
   proc blobSidecarsByRange(
@@ -505,8 +509,9 @@ p2pProtocol BeaconSync(version = 1,
       startSlot: Slot,
       reqCount: uint64,
       response: MultipleChunksResponse[
-        ref BlobSidecar, Limit(MAX_SUPPORTED_REQUEST_BLOB_SIDECARS)])
-      {.async, libp2pProtocol("blob_sidecars_by_range", 1).} =
+        ref BlobSidecar, Limit(MAX_SUPPORTED_REQUEST_BLOB_SIDECARS)
+      ],
+  ) {.async, libp2pProtocol("blob_sidecars_by_range", 1).} =
     debug "BlobSidecar range request done", peer, startSlot, count = reqCount
 
   # https://github.com/ethereum/consensus-specs/blob/v1.6.0-beta.0/specs/fulu/p2p-interface.md#datacolumnsidecarsbyroot-v1
@@ -514,15 +519,16 @@ p2pProtocol BeaconSync(version = 1,
       peer: Peer,
       colIds: DataColumnsByRootIdentifierList,
       response: MultipleChunksResponse[
-        ref fulu.DataColumnSidecar, Limit(MAX_REQUEST_DATA_COLUMN_SIDECARS)])
-      {.async, libp2pProtocol("data_column_sidecars_by_root", 1).} =
-
+        ref fulu.DataColumnSidecar, Limit(MAX_REQUEST_DATA_COLUMN_SIDECARS)
+      ],
+  ) {.async, libp2pProtocol("data_column_sidecars_by_root", 1).} =
     trace "got data column root request", peer, len = colIds.len
     if colIds.len == 0:
       raise newException(InvalidInputsError, "No data columns request for root")
 
-    static: doAssert MAX_REQUEST_BLOCKS_DENEB * NUMBER_OF_COLUMNS ==
-      MAX_REQUEST_DATA_COLUMN_SIDECARS
+    static:
+      doAssert MAX_REQUEST_BLOCKS_DENEB * NUMBER_OF_COLUMNS ==
+        MAX_REQUEST_DATA_COLUMN_SIDECARS
     if colIds.lenu64 > MAX_REQUEST_BLOCKS_DENEB:
       raise newException(InvalidInputsError, "Exceeding data column request limit")
 
@@ -530,23 +536,20 @@ p2pProtocol BeaconSync(version = 1,
       dag = peer.networkState.dag
       count = colIds.len
       epochBoundary =
-        if dag.cfg.MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS >=
-            dag.head.slot.epoch:
+        if dag.cfg.MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS >= dag.head.slot.epoch:
           GENESIS_EPOCH
         else:
-          dag.head.slot.epoch -
-            dag.cfg.MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS
+          dag.head.slot.epoch - dag.cfg.MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS
 
     var
       found = 0
       bytes: seq[byte]
 
-    for i in 0..<count:
+    for i in 0 ..< count:
       await sleepAsync(0.milliseconds)
 
       var requiredBid: BlockId
-      let blockRefOpt =
-        dag.getBlockRef(colIds[i].block_root)
+      let blockRefOpt = dag.getBlockRef(colIds[i].block_root)
       if blockRefOpt.isSome():
         requiredBid = blockRefOpt.get.bid
       else:
@@ -577,8 +580,7 @@ p2pProtocol BeaconSync(version = 1,
       let blockFork = dag.cfg.consensusForkAtEpoch(requiredBid.slot.epoch)
 
       for id in colIds[i].indices:
-        if dag.db.getDataColumnSidecarSZ(
-            blockFork, requiredBid.root, id, bytes):
+        if dag.db.getDataColumnSidecarSZ(blockFork, requiredBid.root, id, bytes):
           let uncompressedLen = uncompressedLenFramed(bytes).valueOr:
             warn "Cannot read data column size, database corrupt?",
               bytes = bytes.len, blck = shortLog(requiredBid), columnIndex = id
@@ -586,19 +588,22 @@ p2pProtocol BeaconSync(version = 1,
 
           # TODO extract from libp2pProtocol
           peer.awaitQuota(dataColumnResponseCost, "data_column_sidecars_by_root/1")
-          peer.network.awaitQuota(dataColumnResponseCost, "data_column_sidecars_by_root/1")
+          peer.network.awaitQuota(
+            dataColumnResponseCost, "data_column_sidecars_by_root/1"
+          )
 
           await response.writeBytesSZ(
-            uncompressedLen, bytes,
-            peer.network.forkDigestAtEpoch(requiredBid.slot.epoch).data)
+            uncompressedLen,
+            bytes,
+            peer.network.forkDigestAtEpoch(requiredBid.slot.epoch).data,
+          )
           inc found
 
           # additional logging for devnets
           trace "responded to data column sidecar by root request",
             peer, blck = shortLog(requiredBid), columnIndex = id
 
-    debug "Data column root request done",
-      peer, roots = colIds.len, count, found
+    debug "Data column root request done", peer, roots = colIds.len, count, found
 
   # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.10/specs/fulu/p2p-interface.md#datacolumnsidecarsbyrange-v1
   proc dataColumnSidecarsByRange(
@@ -607,29 +612,29 @@ p2pProtocol BeaconSync(version = 1,
       reqCount: uint64,
       reqColumns: List[ColumnIndex, NUMBER_OF_COLUMNS],
       response: MultipleChunksResponse[
-        ref fulu.DataColumnSidecar, Limit(MAX_REQUEST_DATA_COLUMN_SIDECARS)])
-      {.async, libp2pProtocol("data_column_sidecars_by_range", 1).} =
-
-    trace "got data columns range request", peer, startSlot,
-      count = reqCount, columns = reqColumns
+        ref fulu.DataColumnSidecar, Limit(MAX_REQUEST_DATA_COLUMN_SIDECARS)
+      ],
+  ) {.async, libp2pProtocol("data_column_sidecars_by_range", 1).} =
+    trace "got data columns range request",
+      peer, startSlot, count = reqCount, columns = reqColumns
 
     if reqCount == 0 or reqColumns.len == 0:
       raise newException(InvalidInputsError, "Empty range requested")
 
-    if  reqCount > MAX_REQUEST_DATA_COLUMN_SIDECARS or
+    if reqCount > MAX_REQUEST_DATA_COLUMN_SIDECARS or
         reqColumns.lenu64 * reqCount > MAX_REQUEST_DATA_COLUMN_SIDECARS:
-      raise newException(InvalidInputsError,
-        "Request exceeds MAX_REQUEST_BLOCKS_DENEB * NUMBER_OF_COLUMNS")
+      raise newException(
+        InvalidInputsError,
+        "Request exceeds MAX_REQUEST_BLOCKS_DENEB * NUMBER_OF_COLUMNS",
+      )
 
     let
       dag = peer.networkState.dag
       epochBoundary =
-        if dag.cfg.MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS >=
-            dag.head.slot.epoch:
+        if dag.cfg.MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS >= dag.head.slot.epoch:
           GENESIS_EPOCH
         else:
-          dag.head.slot.epoch -
-            dag.cfg.MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS
+          dag.head.slot.epoch - dag.cfg.MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS
 
     if startSlot.epoch < epochBoundary:
       raise newException(ResourceUnavailableError, DataColumnsOutOfRange)
@@ -643,19 +648,19 @@ p2pProtocol BeaconSync(version = 1,
     let
       count = int min(reqCount, blockIds.lenu64)
       endIndex = count - 1
-      startIndex =
-        dag.getBlockRange(startSlot, blockIds.toOpenArray(0, endIndex))
+      startIndex = dag.getBlockRange(startSlot, blockIds.toOpenArray(0, endIndex))
 
     var
       found = 0'u64
       bytes: seq[byte]
 
     block outer:
-      for i in startIndex..endIndex:
+      for i in startIndex .. endIndex:
         let blockFork = dag.cfg.consensusForkAtEpoch(blockIds[i].slot.epoch)
         for k in reqColumns:
           if dag.db.getDataColumnSidecarSZ(
-              blockFork, blockIds[i].root, ColumnIndex k, bytes):
+            blockFork, blockIds[i].root, ColumnIndex k, bytes
+          ):
             let uncompressedLen = uncompressedLenFramed(bytes).valueOr:
               warn "Cannot read data column sidecar size, database corrup?",
                 bytes = bytes.len, blck = shortLog(blockIds[i])
@@ -663,11 +668,15 @@ p2pProtocol BeaconSync(version = 1,
 
             # TODO extract from libp2pProtocol
             peer.awaitQuota(dataColumnResponseCost, "data_column_sidecars_by_range/1")
-            peer.network.awaitQuota(dataColumnResponseCost, "data_column_sidecars_by_range/1")
+            peer.network.awaitQuota(
+              dataColumnResponseCost, "data_column_sidecars_by_range/1"
+            )
 
             await response.writeBytesSZ(
-              uncompressedLen, bytes,
-              peer.network.forkDigestAtEpoch(blockIds[i].slot.epoch).data)
+              uncompressedLen,
+              bytes,
+              peer.network.forkDigestAtEpoch(blockIds[i].slot.epoch).data,
+            )
             inc found
 
             # additional logging for devnets
@@ -691,26 +700,36 @@ const
     "/eth2/beacon_chain/req/data_column_sidecars_by_range/1/ssz_snappy"
 
 proc dataColumnSidecarsByRootGloas*(
-    peer: Peer, colIds: DataColumnsByRootIdentifierList, maxResponseItems: int):
-    Future[NetRes[List[ref gloas.DataColumnSidecar, Limit MAX_REQUEST_DATA_COLUMN_SIDECARS]]]
-    {.async: (raises: [CancelledError], raw: true).} =
+    peer: Peer, colIds: DataColumnsByRootIdentifierList, maxResponseItems: int
+): Future[
+    NetRes[List[ref gloas.DataColumnSidecar, Limit MAX_REQUEST_DATA_COLUMN_SIDECARS]]
+] {.async: (raises: [CancelledError], raw: true).} =
   makeEth2Request(
-    peer, dataColumnSidecarsByRootProtocolId, SSZ.encode(colIds),
+    peer,
+    dataColumnSidecarsByRootProtocolId,
+    SSZ.encode(colIds),
     List[ref gloas.DataColumnSidecar, Limit MAX_REQUEST_DATA_COLUMN_SIDECARS],
-    Limit maxResponseItems, RESP_TIMEOUT_DUR)
+    Limit maxResponseItems,
+    RESP_TIMEOUT_DUR,
+  )
 
 proc dataColumnSidecarsByRangeGloas*(
-    peer: Peer, startSlot: Slot, reqCount: uint64,
-    reqColumns: List[ColumnIndex, NUMBER_OF_COLUMNS], maxResponseItems: int):
-    Future[NetRes[List[ref gloas.DataColumnSidecar, Limit MAX_REQUEST_DATA_COLUMN_SIDECARS]]]
-    {.async: (raises: [CancelledError], raw: true).} =
+    peer: Peer,
+    startSlot: Slot,
+    reqCount: uint64,
+    reqColumns: List[ColumnIndex, NUMBER_OF_COLUMNS],
+    maxResponseItems: int,
+): Future[
+    NetRes[List[ref gloas.DataColumnSidecar, Limit MAX_REQUEST_DATA_COLUMN_SIDECARS]]
+] {.async: (raises: [CancelledError], raw: true).} =
   makeEth2Request(
-    peer, dataColumnSidecarsByRangeProtocolId,
+    peer,
+    dataColumnSidecarsByRangeProtocolId,
     SSZ.encode((startSlot, reqCount, reqColumns)),
     List[ref gloas.DataColumnSidecar, Limit MAX_REQUEST_DATA_COLUMN_SIDECARS],
-    Limit maxResponseItems, RESP_TIMEOUT_DUR)
+    Limit maxResponseItems,
+    RESP_TIMEOUT_DUR,
+  )
 
 func init*(T: type BeaconSync.NetworkState, dag: ChainDAGRef): T =
-  T(
-    dag: dag,
-  )
+  T(dag: dag)

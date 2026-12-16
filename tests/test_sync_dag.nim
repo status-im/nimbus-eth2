@@ -9,11 +9,13 @@
 
 {.used.}
 
-import unittest2,
-       std/[tables, algorithm],
-       libp2p/peerid, libp2p/crypto/rng,
-       ../beacon_chain/spec/[forks, presets],
-       ../beacon_chain/sync/sync_dag
+import
+  unittest2,
+  std/[tables, algorithm],
+  libp2p/peerid,
+  libp2p/crypto/rng,
+  ../beacon_chain/spec/[forks, presets],
+  ../beacon_chain/sync/sync_dag
 
 func genBlockRoot(index: int): Eth2Digest =
   var res: Eth2Digest
@@ -37,9 +39,7 @@ func getKey*(peer: SomeTPeer): PeerId =
   peer.peerId
 
 func createChainSource(
-    slots: Slice[Slot],
-    addvalue: int,
-    startRoot: Eth2Digest
+    slots: Slice[Slot], addvalue: int, startRoot: Eth2Digest
 ): ChainSource =
   var
     res: ChainSource
@@ -54,12 +54,10 @@ func createChainSource(
       item = newClone ForkedSignedBeaconBlock(
         kind: ConsensusFork.Gloas,
         gloasData: gloas.SignedBeaconBlock(
-          message: gloas.BeaconBlock(
-            slot: slot,
-            parent_root: currentParentRoot
-          ),
-          root: blockRoot
-      ))
+          message: gloas.BeaconBlock(slot: slot, parent_root: currentParentRoot),
+          root: blockRoot,
+        ),
+      )
     res.roots[blockRoot] = item
     res.slots[slot] = item
     parentRoot = blockRoot
@@ -67,36 +65,37 @@ func createChainSource(
 
 func createPeerBlockId(source: ChainSource, slot: Slot): BlockId =
   let blck = source.slots.getOrDefault(slot)
-  doAssert(not(isNil(blck)), "Block not found in chain source [" & $slot & "]")
+  doAssert(not (isNil(blck)), "Block not found in chain source [" & $slot & "]")
   blck[].toBlockId()
 
 func createPeerCheckpoint(source: ChainSource, slot: Slot): Checkpoint =
   let
     eslot = slot.epoch().start_slot()
     blck = source.slots.getOrDefault(eslot)
-  doAssert(not(isNil(blck)), "Block not found in chain source [" & $eslot & "]")
+  doAssert(not (isNil(blck)), "Block not found in chain source [" & $eslot & "]")
   Checkpoint(epoch: slot.epoch(), root: blck[].root())
 
 proc pushBlocks*[A, B](
-    sdag: var SyncDag[A, B],
-    src: ChainSource,
-    startEntry: SyncDagEntryRef
+    sdag: var SyncDag[A, B], src: ChainSource, startEntry: SyncDagEntryRef
 ) =
   var currentRoot = Opt.some(startEntry.blockId.root)
   while currentRoot.isSome():
     let blck = src.roots.getOrDefault(currentRoot.get())
-    currentRoot =
-      sdag.updateRoot(blck[].root(), blck[].slot(), blck[].parent_root(),
-        false, false, DagBlockSourceType.Dag)
+    currentRoot = sdag.updateRoot(
+      blck[].root(),
+      blck[].slot(),
+      blck[].parent_root(),
+      false,
+      false,
+      DagBlockSourceType.Dag,
+    )
 
 suite "SyncDag test suite":
   test "Single chain and iterator test":
-    const TestVectors =
-      [Slot(0) .. Slot(256), Slot(32) .. Slot(191)]
+    const TestVectors = [Slot(0) .. Slot(256), Slot(32) .. Slot(191)]
 
     for vector in TestVectors:
-      var sdag =
-        SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
+      var sdag = SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
       let
         chain = createChainSource(vector, 0, Eth2Digest())
         bid = createPeerBlockId(chain, vector.b)
@@ -127,22 +126,23 @@ suite "SyncDag test suite":
   test "Multiple chains and ancestors iterator test":
     const TestVectors = [
       (
-        (Slot(0) .. Slot(128), 0), (Slot(64) .. Slot(128), 1000),
-        (Slot(96) .. Slot(128), 10000)
+        (Slot(0) .. Slot(128), 0),
+        (Slot(64) .. Slot(128), 1000),
+        (Slot(96) .. Slot(128), 10000),
       )
     ]
     for vector in TestVectors:
-      var sdag =
-        SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
+      var sdag = SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
       let
-        chain1 =
-          createChainSource(vector[0][0], vector[0][1], Eth2Digest())
-        chain2 =
-          createChainSource(vector[1][0], vector[1][1],
-            genBlockRoot(int(vector[1][0].a) - 1))
-        chain3 =
-          createChainSource(vector[2][0], vector[2][1],
-            genBlockRoot(int(vector[2][0].a) - 1 + vector[1][1]))
+        chain1 = createChainSource(vector[0][0], vector[0][1], Eth2Digest())
+        chain2 = createChainSource(
+          vector[1][0], vector[1][1], genBlockRoot(int(vector[1][0].a) - 1)
+        )
+        chain3 = createChainSource(
+          vector[2][0],
+          vector[2][1],
+          genBlockRoot(int(vector[2][0].a) - 1 + vector[1][1]),
+        )
         bid1 = createPeerBlockId(chain1, vector[0][0].b)
         bid2 = createPeerBlockId(chain2, vector[1][0].b)
         bid3 = createPeerBlockId(chain3, vector[2][0].b)
@@ -267,14 +267,14 @@ suite "SyncDag test suite":
 
   test "getMissingSidecarsRoots()/cleanMissingSidecarsRoots() test":
     const TestVectors = [
-      (Slot(0) .. Slot(32),
-       @[Slot(7), Slot(15), Slot(25), Slot(30), Slot(31)]),
-      (Slot(32) .. Slot(64),
-       @[Slot(33), Slot(40), Slot(41), Slot(50), Slot(63), Slot(64)])
+      (Slot(0) .. Slot(32), @[Slot(7), Slot(15), Slot(25), Slot(30), Slot(31)]),
+      (
+        Slot(32) .. Slot(64),
+        @[Slot(33), Slot(40), Slot(41), Slot(50), Slot(63), Slot(64)],
+      ),
     ]
     for vector in TestVectors:
-      var sdag =
-        SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
+      var sdag = SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
       let
         chain = createChainSource(vector[0], 0, Eth2Digest())
         bid = createPeerBlockId(chain, vector[0].b)
@@ -288,8 +288,13 @@ suite "SyncDag test suite":
           blck = chain.roots.getOrDefault(currentRoot.get())
           missingSidecars = (blck[].slot() in vector[1])
         currentRoot = sdag.updateRoot(
-          blck[].root(), blck[].slot(), blck[].parent_root(), missingSidecars,
-          false, DagBlockSourceType.Dag)
+          blck[].root(),
+          blck[].slot(),
+          blck[].parent_root(),
+          missingSidecars,
+          false,
+          DagBlockSourceType.Dag,
+        )
 
       block:
         let missingRoots = hentry.getMissingSidecarsRoots()
@@ -304,14 +309,14 @@ suite "SyncDag test suite":
 
   test "getMissingEnvelopeRoots()/cleanMissingEnvelopeRoots() test":
     const TestVectors = [
-      (Slot(0) .. Slot(32),
-       @[Slot(7), Slot(15), Slot(25), Slot(30), Slot(31)]),
-      (Slot(32) .. Slot(64),
-       @[Slot(33), Slot(40), Slot(41), Slot(50), Slot(63), Slot(64)])
+      (Slot(0) .. Slot(32), @[Slot(7), Slot(15), Slot(25), Slot(30), Slot(31)]),
+      (
+        Slot(32) .. Slot(64),
+        @[Slot(33), Slot(40), Slot(41), Slot(50), Slot(63), Slot(64)],
+      ),
     ]
     for vector in TestVectors:
-      var sdag =
-        SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
+      var sdag = SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
       let
         chain = createChainSource(vector[0], 0, Eth2Digest())
         bid = createPeerBlockId(chain, vector[0].b)
@@ -325,8 +330,13 @@ suite "SyncDag test suite":
           blck = chain.roots.getOrDefault(currentRoot.get())
           missingEnvelope = (blck[].slot() in vector[1])
         currentRoot = sdag.updateRoot(
-          blck[].root(), blck[].slot(), blck[].parent_root(), false,
-          missingEnvelope, DagBlockSourceType.Dag)
+          blck[].root(),
+          blck[].slot(),
+          blck[].parent_root(),
+          false,
+          missingEnvelope,
+          DagBlockSourceType.Dag,
+        )
 
       block:
         let missingRoots = hentry.getMissingEnvelopeRoots()
@@ -340,8 +350,7 @@ suite "SyncDag test suite":
         check len(missingRoots) == 0
 
   test "mgetOrPut(peer)/getPeerEntry() test":
-    var sdag =
-      SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
+    var sdag = SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
     let
       peer1 = SomeTPeer.init("peer1")
       peer2 = SomeTPeer.init("peer2")
@@ -357,8 +366,7 @@ suite "SyncDag test suite":
         res.isNone()
 
   test "mgetOrPut(bid)/getRootEntry(root) test":
-    var sdag =
-      SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
+    var sdag = SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
     let
       bid1 = BlockId(slot: Slot(100), root: genBlockRoot(100))
       bid2 = BlockId(slot: Slot(101), root: genBlockRoot(101))
@@ -374,8 +382,7 @@ suite "SyncDag test suite":
         res.isNone()
 
   test "mgetOrPut(checkpoint)/getRootEntry(root) test":
-    var sdag =
-      SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
+    var sdag = SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
     let
       cp1 = Checkpoint(epoch: Epoch(100), root: genBlockRoot(100))
       cp2 = Checkpoint(epoch: Epoch(101), root: genBlockRoot(101))
@@ -393,12 +400,11 @@ suite "SyncDag test suite":
   test "Pruning test":
     const TestVectors = [
       (Slot(0) .. Slot(256), Epoch(6), Slot(192) .. Slot(256)),
-      (Slot(192) .. Slot(512), Epoch(15), Slot(480) .. Slot(512))
+      (Slot(192) .. Slot(512), Epoch(15), Slot(480) .. Slot(512)),
     ]
 
     for vector in TestVectors:
-      var sdag =
-        SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
+      var sdag = SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
       let
         chain = createChainSource(vector[0], 0, Eth2Digest())
         bid = createPeerBlockId(chain, vector[0].b)

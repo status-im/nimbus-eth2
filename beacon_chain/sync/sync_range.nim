@@ -14,7 +14,8 @@ export beacon_time
 
 type
   SyncQueueKind* {.pure.} = enum
-    Forward, Backward
+    Forward
+    Backward
 
   SyncRange* = object
     slot*: Slot
@@ -50,12 +51,12 @@ func init*(t: typedesc[SyncRange]): SyncRange =
 
 func start_slot*(sr: SyncRange): Slot {.inline.} =
   ## Returns start slot in range `sr`.
-  doAssert(not(sr.isEmpty()), "Range must not be empty!")
+  doAssert(not (sr.isEmpty()), "Range must not be empty!")
   sr.slot
 
 func last_slot*(sr: SyncRange): Slot {.inline.} =
   ## Returns last slot in range `sr`.
-  doAssert(not(sr.isEmpty()), "Range must not be empty!")
+  doAssert(not (sr.isEmpty()), "Range must not be empty!")
   if sr.slot + (uint64(sr.count) - 1'u64) < sr.slot:
     FAR_FUTURE_SLOT
   else:
@@ -102,6 +103,6 @@ func `==`*(a, b: SyncRange): bool {.inline.} =
   (a.slot == b.slot) and (a.count == b.count)
 
 iterator items*(srange: SyncRange): Slot =
-  if not(srange.isEmpty()):
+  if not (srange.isEmpty()):
     for slot in srange.slot .. (srange.slot + srange.count - 1):
       yield slot

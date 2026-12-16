@@ -8,10 +8,7 @@
 {.push raises: [], gcsafe.}
 
 import
-  chronos,
-  chronicles,
-  ../spec/beaconstate,
-  ../consensus_object_pools/blockchain_dag
+  chronos, chronicles, ../spec/beaconstate, ../consensus_object_pools/blockchain_dag
 
 type
   CacheEntry = ref object
@@ -24,23 +21,17 @@ type
     entries: seq[CacheEntry]
     ttl: Duration
 
-const
-  slotDifferenceForCacheHit = 5 * SLOTS_PER_EPOCH
+const slotDifferenceForCacheHit = 5 * SLOTS_PER_EPOCH
 
 logScope:
   topics = "state_ttl_cache"
 
-func init*(T: type StateTtlCache,
-           cacheSize: Natural,
-           cacheTtl: Duration): T =
+func init*(T: type StateTtlCache, cacheSize: Natural, cacheTtl: Duration): T =
   doAssert cacheSize > 0
 
-  StateTtlCache(
-    entries: newSeq[CacheEntry](cacheSize),
-    ttl: cacheTtl)
+  StateTtlCache(entries: newSeq[CacheEntry](cacheSize), ttl: cacheTtl)
 
-proc scheduleEntryExpiration(cache: StateTtlCache,
-                             entryIdx: int) =
+proc scheduleEntryExpiration(cache: StateTtlCache, entryIdx: int) =
   proc removeElement(arg: pointer) =
     if cache.entries[entryIdx] == nil:
       return
@@ -73,8 +64,8 @@ proc add*(cache: StateTtlCache, state: ref ForkedHashedBeaconState) =
   cache.scheduleEntryExpiration(index)
 
 proc getClosestState*(
-    cache: StateTtlCache, dag: ChainDAGRef,
-    bsi: BlockSlotId): ref ForkedHashedBeaconState =
+    cache: StateTtlCache, dag: ChainDAGRef, bsi: BlockSlotId
+): ref ForkedHashedBeaconState =
   var
     bestSlotDifference = Slot.high
     index = -1

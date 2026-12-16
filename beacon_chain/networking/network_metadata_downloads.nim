@@ -9,8 +9,12 @@
 
 import
   std/uri,
-  stew/io2, chronos, chronos/apps/http/httpclient, snappy,
-  ../spec/[digest, forks], ../spec/datatypes/base
+  stew/io2,
+  chronos,
+  chronos/apps/http/httpclient,
+  snappy,
+  ../spec/[digest, forks],
+  ../spec/datatypes/base
 
 import ./network_metadata
 export network_metadata
@@ -21,8 +25,9 @@ type
 
   DigestMismatchError* = object of CatchableError
 
-proc downloadFile(url: Uri): Future[seq[byte]] {.
-    async: (raises: [CancelledError, HttpError, HttpFetchError]).} =
+proc downloadFile(
+    url: Uri
+): Future[seq[byte]] {.async: (raises: [CancelledError, HttpError, HttpFetchError]).} =
   let httpSession = HttpSessionRef.new()
   defer:
     await httpSession.closeWait()
@@ -33,13 +38,19 @@ proc downloadFile(url: Uri): Future[seq[byte]] {.
   else:
     raise (ref HttpFetchError)(
       msg: "Unexpected status code " & $response[0] & " when fetching " & $url,
-      status: response[0])
+      status: response[0],
+    )
 
 proc fetchGenesisState*(
     metadata: Eth2NetworkMetadata, genesisStateUrlOverride = none(Uri)
 ): Future[ref ForkedHashedBeaconState] {.
-    async: (raises: [CancelledError, HttpError, HttpFetchError,
-                     SerializationError, DigestMismatchError, IOError]).} =
+    async: (
+      raises: [
+        CancelledError, HttpError, HttpFetchError, SerializationError,
+        DigestMismatchError, IOError,
+      ]
+    )
+.} =
   ## Fetch and parse the genesis beacon state from the configured source, which
   ## may include downloading it.
   case metadata.genesis.kind
@@ -68,7 +79,8 @@ proc fetchGenesisState*(
     let state = newClone(readSszForkedHashedBeaconState(metadata.cfg, tmp))
     if state[].root != metadata.genesis.digest:
       raise (ref DigestMismatchError)(
-        msg: "The downloaded genesis state cannot be verified (checksum mismatch)")
+        msg: "The downloaded genesis state cannot be verified (checksum mismatch)"
+      )
     state
   of UserSuppliedFile:
     var tmp: seq[byte]

@@ -19,9 +19,8 @@ import
   ssz_serialization/[proofs, types],
 
   # Internals
-  ../consensus_object_pools/[
-     block_pools_types, block_quarantine, column_quarantine,
-     partial_column_quarantine],
+  ../consensus_object_pools/
+    [block_pools_types, block_quarantine, column_quarantine, partial_column_quarantine],
   ../gossip_processing/block_processor,
   ../networking/eth2_network,
   ../spec/[column_map, forks, helpers, network, peerdas_helpers],
@@ -74,14 +73,10 @@ type
     Column = "column"
 
   GetBlobsResult {.pure.} = enum
-    Hit = "hit"
-      ## EL returned every blob (Gloas: every custody column)
-    Partial = "partial"
-      ## Gloas only: EL returned some custody cells
-    Miss = "miss"
-      ## EL answered, but without the blobs we need
-    Error = "error"
-      ## Request failed or timed out on every EL
+    Hit = "hit" ## EL returned every blob (Gloas: every custody column)
+    Partial = "partial" ## Gloas only: EL returned some custody cells
+    Miss = "miss" ## EL answered, but without the blobs we need
+    Error = "error" ## Request failed or timed out on every EL
 
 proc new*(
     t: typedesc[GetBlobsServiceRef],
@@ -93,7 +88,7 @@ proc new*(
     partialColumnQuarantine: ref PartialColumnQuarantine,
     partialColumns: bool,
     validatorCustody: ValidatorCustodyRef,
-    network: Eth2Node
+    network: Eth2Node,
 ): GetBlobsServiceRef =
   GetBlobsServiceRef(
     blockGossipBus: blockGossipBus,
@@ -104,16 +99,18 @@ proc new*(
     partialColumnQuarantine: partialColumnQuarantine,
     partialColumns: partialColumns,
     validatorCustody: validatorCustody,
-    network: network)
+    network: network,
+  )
 
 proc recordEngineGetBlobs(
-    trigger: GetBlobsTrigger, res: GetBlobsResult, startTime: Moment) =
+    trigger: GetBlobsTrigger, res: GetBlobsResult, startTime: Moment
+) =
   beacon_engine_getblobs_duration_seconds.observe(
-    (Moment.now() - startTime).toFloatSeconds(), [$trigger])
+    (Moment.now() - startTime).toFloatSeconds(), [$trigger]
+  )
   beacon_engine_getblobs_requests.inc(1, [$trigger, $res])
 
-proc markFetchInFlight(
-    self: GetBlobsServiceRef, root: Eth2Digest): Future[void] =
+proc markFetchInFlight(self: GetBlobsServiceRef, root: Eth2Digest): Future[void] =
   ## Claim `root` for an EL fetch. Hand the marker to `clearFetchInFlight`
   ## once the fetch settles.
   let marker = newFuture[void]("getBlobsService.elFetch")
@@ -121,7 +118,8 @@ proc markFetchInFlight(
   marker
 
 proc clearFetchInFlight(
-    self: GetBlobsServiceRef, root: Eth2Digest, marker: Future[void]) =
+    self: GetBlobsServiceRef, root: Eth2Digest, marker: Future[void]
+) =
   ## Release the claim on `root` and wake anyone waiting on it.
   self.elFetchInFlight.del(root)
   marker.complete()
@@ -135,8 +133,7 @@ proc pruneElAttempted(self: GetBlobsServiceRef, finalized: Slot) =
     self.elAttempted.del(block_root)
 
 proc redistributeColumns[T: fulu.DataColumnSidecar | gloas.DataColumnSidecar](
-    self: GetBlobsServiceRef,
-    columns: seq[ref T]
+    self: GetBlobsServiceRef, columns: seq[ref T]
 ) {.async: (raises: [CancelledError]).} =
   ## Publish each column to its respective gossip subnet.
   var workers = newSeqOfCap[Future[SendResult]](columns.len)
@@ -148,12 +145,11 @@ proc redistributeColumns[T: fulu.DataColumnSidecar | gloas.DataColumnSidecar](
   for r in results:
     doAssert r.finished()
     if r.failed():
-      debug "Failed to redistribute data column from EL blobpool",
-        error = r.error[].msg
+      debug "Failed to redistribute data column from EL blobpool", error = r.error[].msg
 
 proc attemptGetBlobs*(
-    self: GetBlobsServiceRef,
-    root: Eth2Digest) {.async: (raises: [CancelledError]).} =
+    self: GetBlobsServiceRef, root: Eth2Digest
+) {.async: (raises: [CancelledError]).} =
   let
     elManager = self.blockProcessor[].consensusManager.elManager
     quarantine = self.blockProcessor[].consensusManager.quarantine
@@ -166,8 +162,7 @@ proc attemptGetBlobs*(
   let sidecarlessBlock = quarantine[].getSidecarless(root).valueOr:
     return
 
-  self.pruneElAttempted(
-    self.blockProcessor[].consensusManager.dag.finalizedHead.slot)
+  self.pruneElAttempted(self.blockProcessor[].consensusManager.dag.finalizedHead.slot)
 
   withBlck(sidecarlessBlock):
     when consensusFork == ConsensusFork.Fulu:
@@ -187,8 +182,7 @@ proc attemptGetBlobs*(
             return
           debug "Added data columns from EL blobpool to quarantine",
             root = forkyBlck.root, slot = forkyBlck.message.slot
-          self.blockProcessor.enqueueBlock(
-            MsgSource.gossip, forkyBlck, sidecarsOpt)
+          self.blockProcessor.enqueueBlock(MsgSource.gossip, forkyBlck, sidecarsOpt)
         return
 
       template kzg_commitments_count(): int =
@@ -203,19 +197,17 @@ proc attemptGetBlobs*(
       let
         startTime = Moment.now()
         blobsEl = (await elManager.getBlobsV2(forkyBlck)).valueOr:
-          recordEngineGetBlobs(
-            GetBlobsTrigger.Block, GetBlobsResult.Error, startTime)
+          recordEngineGetBlobs(GetBlobsTrigger.Block, GetBlobsResult.Error, startTime)
           return
       # check lengths of blobs with KZG commitments of the signed block
       if blobsEl.len != kzg_commitments_count():
-        recordEngineGetBlobs(
-          GetBlobsTrigger.Block, GetBlobsResult.Miss, startTime)
+        recordEngineGetBlobs(GetBlobsTrigger.Block, GetBlobsResult.Miss, startTime)
         return
       recordEngineGetBlobs(GetBlobsTrigger.Block, GetBlobsResult.Hit, startTime)
 
       blobs.setLen(blobsEl.len)
-      flat_proof = newSeqOfCap[kzg.KzgProof](
-        blobsEl.len * fulu_preset.CELLS_PER_EXT_BLOB)
+      flat_proof =
+        newSeqOfCap[kzg.KzgProof](blobsEl.len * fulu_preset.CELLS_PER_EXT_BLOB)
       # TODO https://github.com/nim-lang/Nim/issues/25848 means that
       # enumerate(...) is required for lent to trigger
       for i, item in enumerate(blobsEl):
@@ -227,13 +219,17 @@ proc attemptGetBlobs*(
       # sidecarless if none match so gossip or other mechanisms can still
       # make use of it.
       let batch = assemble_data_column_sidecars(
-        forkyBlck, blobs, flat_proof, self.validatorCustody.getMap())
+        forkyBlck, blobs, flat_proof, self.validatorCustody.getMap()
+      )
 
       if batch.len == 0:
         return
 
-      asyncSpawn self.redistributeColumns(batch.filterIt(
-        not self.fuluColumnQuarantine[].hasSidecar(forkyBlck.root, it[].index)))
+      asyncSpawn self.redistributeColumns(
+        batch.filterIt(
+          not self.fuluColumnQuarantine[].hasSidecar(forkyBlck.root, it[].index)
+        )
+      )
 
       # Claim the block now that we are committed to enqueueing it. If it
       # was already removed in the meantime (e.g. gossip delivered sidecars
@@ -242,13 +238,10 @@ proc attemptGetBlobs*(
         return
 
       debug "Added data columns from EL blobpool to quarantine",
-        root = forkyBlck.root,
-        slot = forkyBlck.message.slot,
-        batch_len = batch.len
+        root = forkyBlck.root, slot = forkyBlck.message.slot, batch_len = batch.len
       self.fuluColumnQuarantine[].put(forkyBlck.root, batch, verified = true)
 
-      let sidecarsOpt =
-        self.fuluColumnQuarantine[].popSidecarsForImport(forkyBlck.root)
+      let sidecarsOpt = self.fuluColumnQuarantine[].popSidecarsForImport(forkyBlck.root)
 
       self.blockProcessor.enqueueBlock(MsgSource.gossip, forkyBlck, sidecarsOpt)
     elif consensusFork == ConsensusFork.Heze:
@@ -257,32 +250,40 @@ proc attemptGetBlobs*(
       discard
 
 proc getCustodyCellsV4(
-    self: GetBlobsServiceRef,
-    blck: gloas.SignedBeaconBlock,
-    custody: ColumnMap
+    self: GetBlobsServiceRef, blck: gloas.SignedBeaconBlock, custody: ColumnMap
 ): Future[Opt[CustodyCells]] {.async: (raises: [CancelledError]).} =
   let
     elManager = self.blockProcessor[].consensusManager.elManager
-    numBlobs = blck.message.body.signed_execution_payload_bid.message.
-      blob_kzg_commitments.len
+    numBlobs =
+      blck.message.body.signed_execution_payload_bid.message.blob_kzg_commitments.len
     resp = (await elManager.getBlobsV4(blck, custody)).valueOr:
       return Opt.none(CustodyCells)
   if resp.len != numBlobs:
     return Opt.none(CustodyCells)
 
-  var sidecars = newSeqWith(custody.len, (ref gloas.PartialDataColumnSidecar)(
-    cells_present_bitmap: gloas.CellsPresentBits.init(numBlobs)))
+  var sidecars = newSeqWith(
+    custody.len,
+    (ref gloas.PartialDataColumnSidecar)(
+      cells_present_bitmap: gloas.CellsPresentBits.init(numBlobs)
+    ),
+  )
   for rowIndex in 0.Natural ..< resp.len.Natural:
     if resp[rowIndex].isNone():
       continue
-    template blob_cells(): untyped = resp[rowIndex].get().blob_cells
-    template proofs(): untyped = resp[rowIndex].get().proofs
+    template blob_cells(): untyped =
+      resp[rowIndex].get().blob_cells
+
+    template proofs(): untyped =
+      resp[rowIndex].get().proofs
+
     if blob_cells.len != custody.len or proofs.len != custody.len:
       return Opt.none(CustodyCells)
     for i in 0 ..< custody.len:
       if blob_cells[i].isNone() or proofs[i].isNone():
         continue
-      template cellBytes(): untyped = blob_cells[i].get()
+      template cellBytes(): untyped =
+        blob_cells[i].get()
+
       if cellBytes.len != fulu.BYTES_PER_CELL:
         return Opt.none(CustodyCells)
       var cell: kzg.KzgCell
@@ -294,8 +295,8 @@ proc getCustodyCellsV4(
   Opt.some(sidecars)
 
 proc attemptGetBlobs*(
-    self: GetBlobsServiceRef,
-    blck: gloas.SignedBeaconBlock) {.async: (raises: [CancelledError]).} =
+    self: GetBlobsServiceRef, blck: gloas.SignedBeaconBlock
+) {.async: (raises: [CancelledError]).} =
   ## Gloas variant: invoked directly with the gossiped block, because Gloas
   ## blocks don't sit in the sidecarless quarantine — they're enqueued
   ## immediately with `noSidecars`, and the column sidecars are needed by the
@@ -312,28 +313,31 @@ proc attemptGetBlobs*(
     custody = self.validatorCustody.getMap()
     startTime = Moment.now()
   var custodyCells = (await self.getCustodyCellsV4(blck, custody)).valueOr:
-    recordEngineGetBlobs(
-      GetBlobsTrigger.Block, GetBlobsResult.Error, startTime)
+    recordEngineGetBlobs(GetBlobsTrigger.Block, GetBlobsResult.Error, startTime)
     return
 
   let
     anyCells = custodyCells.anyIt(it.partial_column.len > 0)
     groupId = gloas.PartialDataColumnGroupID(
-      beacon_block_root: blck.root, slot: blck.message.slot)
+      beacon_block_root: blck.root, slot: blck.message.slot
+    )
   var
     batch = newSeqOfCap[ref gloas.DataColumnSidecar](custody.len)
     elComplete = 0
     partialCount = 0
     groupIdStored = false
   for i, columnIndex in custody:
-    template cells(): untyped = custodyCells[i]
+    template cells(): untyped =
+      custodyCells[i]
+
     if cells.partial_column.len == kzg_commitments.len:
       batch.add (ref gloas.DataColumnSidecar)(
         index: columnIndex,
         column: move(cells.partial_column),
         kzg_proofs: move(cells.kzg_proofs),
         slot: blck.message.slot,
-        beacon_block_root: blck.root)
+        beacon_block_root: blck.root,
+      )
       inc elComplete
     elif self.partialColumns and cells.partial_column.len > 0:
       if not groupIdStored:
@@ -341,12 +345,13 @@ proc attemptGetBlobs*(
         groupIdStored = true
       if not self.partialColumnQuarantine[].hasEntry(groupId, columnIndex):
         self.partialColumnQuarantine[].putEntry(
-          groupId, columnIndex,
-          PartialColumnEntryRef.init(kzg_commitments.len))
+          groupId, columnIndex, PartialColumnEntryRef.init(kzg_commitments.len)
+        )
       self.partialColumnQuarantine[].addCells(groupId, columnIndex, cells)
       # Gossiped cells may already complete the column.
       let sidecar = self.partialColumnQuarantine[].assembleDataColumnSidecar(
-          groupId, columnIndex).valueOr:
+        groupId, columnIndex
+      ).valueOr:
         inc partialCount
         continue
       batch.add sidecar
@@ -358,24 +363,22 @@ proc attemptGetBlobs*(
       GetBlobsResult.Partial
     else:
       GetBlobsResult.Miss,
-    startTime)
+    startTime,
+  )
 
   if partialCount > 0:
     debug "Added partial data columns from EL blobpool to partial quarantine",
-      root = blck.root,
-      slot = blck.message.slot,
-      partial_len = partialCount
+      root = blck.root, slot = blck.message.slot, partial_len = partialCount
 
   if batch.len == 0:
     return
 
-  asyncSpawn self.redistributeColumns(batch.filterIt(
-    not self.gloasColumnQuarantine[].hasSidecar(blck.root, it[].index)))
+  asyncSpawn self.redistributeColumns(
+    batch.filterIt(not self.gloasColumnQuarantine[].hasSidecar(blck.root, it[].index))
+  )
 
   debug "Adding data columns from EL blobpool",
-    root = blck.root,
-    slot = blck.message.slot,
-    batch_len = batch.len
+    root = blck.root, slot = blck.message.slot, batch_len = batch.len
 
   # If the envelope is already orphaned waiting on sidecars, re-enqueuing the
   # payload will pop it and continue processing; if the payload got imported
@@ -385,8 +388,8 @@ proc attemptGetBlobs*(
   self.blockProcessor.enqueueSidecars(blck.root, batch)
 
 proc attemptGetBlobsFromColumn(
-    self: GetBlobsServiceRef,
-    sidecar: ref fulu.DataColumnSidecar) {.async: (raises: [CancelledError]).} =
+    self: GetBlobsServiceRef, sidecar: ref fulu.DataColumnSidecar
+) {.async: (raises: [CancelledError]).} =
   ## Column-first variant: invoked when a column sidecar arrives via gossip
   ## before the block has been seen. Uses the per-column metadata
   ## (signed_block_header, kzg_commitments, kzg_commitments_inclusion_proof)
@@ -415,24 +418,22 @@ proc attemptGetBlobsFromColumn(
   self.elAttempted[block_root] = slot
 
   let fetchMarker = self.markFetchInFlight(block_root)
-  defer: self.clearFetchInFlight(block_root, fetchMarker)
+  defer:
+    self.clearFetchInFlight(block_root, fetchMarker)
 
   let
     startTime = Moment.now()
     blobsEl = (await elManager.getBlobsV2(sidecar[].kzg_commitments)).valueOr:
-      recordEngineGetBlobs(
-        GetBlobsTrigger.Column, GetBlobsResult.Error, startTime)
+      recordEngineGetBlobs(GetBlobsTrigger.Column, GetBlobsResult.Error, startTime)
       return
   if blobsEl.len != sidecar[].kzg_commitments.len:
-    recordEngineGetBlobs(
-      GetBlobsTrigger.Column, GetBlobsResult.Miss, startTime)
+    recordEngineGetBlobs(GetBlobsTrigger.Column, GetBlobsResult.Miss, startTime)
     return
   recordEngineGetBlobs(GetBlobsTrigger.Column, GetBlobsResult.Hit, startTime)
 
   var
     blobs = newSeqOfCap[kzg.KzgBlob](blobsEl.len)
-    flat_proof = newSeqOfCap[kzg.KzgProof](
-      blobsEl.len * fulu_preset.CELLS_PER_EXT_BLOB)
+    flat_proof = newSeqOfCap[kzg.KzgProof](blobsEl.len * fulu_preset.CELLS_PER_EXT_BLOB)
   for item in blobsEl:
     blobs.add kzg.KzgBlob(bytes: item.blob.data)
     for proof in item.proofs:
@@ -442,22 +443,23 @@ proc attemptGetBlobsFromColumn(
     sidecar[].signed_block_header,
     sidecar[].kzg_commitments,
     sidecar[].kzg_commitments_inclusion_proof,
-    blobs, flat_proof, self.validatorCustody.getMap())
+    blobs,
+    flat_proof,
+    self.validatorCustody.getMap(),
+  )
 
   if batch.len == 0:
     return
 
-  asyncSpawn self.redistributeColumns(batch.filterIt(
-    not self.fuluColumnQuarantine[].hasSidecar(block_root, it[].index)))
+  asyncSpawn self.redistributeColumns(
+    batch.filterIt(not self.fuluColumnQuarantine[].hasSidecar(block_root, it[].index))
+  )
 
   debug "Added data columns from EL blobpool to quarantine (column-first)",
-    root = block_root,
-    slot = slot,
-    batch_len = batch.len
+    root = block_root, slot = slot, batch_len = batch.len
   self.fuluColumnQuarantine[].put(block_root, batch, verified = true)
 
-proc consumeBlockGossip(
-    self: GetBlobsServiceRef) {.async: (raises: []).} =
+proc consumeBlockGossip(self: GetBlobsServiceRef) {.async: (raises: []).} =
   let ticket = self.blockGossipBus.register()
   try:
     while true:
@@ -477,8 +479,7 @@ proc consumeBlockGossip(
   finally:
     self.blockGossipBus.unregister(ticket)
 
-proc consumeColumnSidecars(
-    self: GetBlobsServiceRef) {.async: (raises: []).} =
+proc consumeColumnSidecars(self: GetBlobsServiceRef) {.async: (raises: []).} =
   let ticket = self.fuluColumnSidecarBus.register()
   try:
     while true:
@@ -495,9 +496,7 @@ proc consumeColumnSidecars(
 proc run*(self: GetBlobsServiceRef) {.async: (raises: []).} =
   debug "Engine GetBlobs service started"
   try:
-    await allFutures(
-      self.consumeBlockGossip(),
-      self.consumeColumnSidecars())
+    await allFutures(self.consumeBlockGossip(), self.consumeColumnSidecars())
   except CancelledError:
     discard
   debug "Engine GetBlobs service stopped"

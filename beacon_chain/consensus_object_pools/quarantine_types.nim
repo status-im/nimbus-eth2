@@ -7,11 +7,7 @@
 
 {.push raises: [], gcsafe.}
 
-import
-  std/tables,
-  stew/bitops2,
-  chronos,
-  ../spec/digest
+import std/tables, stew/bitops2, chronos, ../spec/digest
 
 type
   MissingItem* = object
@@ -21,37 +17,21 @@ type
     root*: Eth2Digest
 
   MissingTable* = object
-    items*: Table[Eth2Digest, MissingItem]
-      ## Table of missing items
-    maxCapacity*: int
-      ## Max capacity of missing items
-    maxRetries*: int
-      ## Exponential backoff, double interval between each attempt
-    event*: AsyncEvent
-      ## Event that will be set when the number of elements changes
+    items*: Table[Eth2Digest, MissingItem] ## Table of missing items
+    maxCapacity*: int ## Max capacity of missing items
+    maxRetries*: int ## Exponential backoff, double interval between each attempt
+    event*: AsyncEvent ## Event that will be set when the number of elements changes
 
-func init*(
-    T: type MissingTable,
-    maxCapacity: int = 1024,
-    maxRetries: int = 8
-): T =
-  T(
-    maxCapacity: maxCapacity,
-    maxRetries: 1 shl (maxRetries - 1),
-    event: nil
-  )
+func init*(T: type MissingTable, maxCapacity: int = 1024, maxRetries: int = 8): T =
+  T(maxCapacity: maxCapacity, maxRetries: 1 shl (maxRetries - 1), event: nil)
 
 func init*(
     T: type MissingTable,
     event: AsyncEvent,
     maxCapacity: int = 1024,
-    maxRetries: int = 8
+    maxRetries: int = 8,
 ): T =
-  T(
-    maxCapacity: maxCapacity,
-    maxRetries: 1 shl (maxRetries - 1),
-    event: event
-  )
+  T(maxCapacity: maxCapacity, maxRetries: 1 shl (maxRetries - 1), event: event)
 
 func len*(self: MissingTable): int =
   self.items.len()
@@ -63,7 +43,7 @@ proc add*(self: var MissingTable, root: Eth2Digest) =
   if self.isFull():
     return
   if self.items.hasKeyOrPut(root, MissingItem()):
-    if not(isNil(self.event)):
+    if not (isNil(self.event)):
       self.event.fire()
 
 proc checkMissing*(self: var MissingTable, max: int): seq[FetchRecord] =
@@ -75,7 +55,7 @@ proc checkMissing*(self: var MissingTable, max: int): seq[FetchRecord] =
   for k in done:
     self.items.del(k)
 
-  if (len(done) > 0) and not(isNil(self.event)):
+  if (len(done) > 0) and not (isNil(self.event)):
     self.event.fire()
 
   # Get items
@@ -89,13 +69,13 @@ proc checkMissing*(self: var MissingTable, max: int): seq[FetchRecord] =
 proc del*(self: var MissingTable, root: Eth2Digest) =
   var value: MissingItem
   if self.items.pop(root, value):
-    if not(isNil(self.event)):
+    if not (isNil(self.event)):
       self.event.fire()
 
 proc resetItems*(self: var MissingTable) =
   let length = len(self.items)
   self.items.reset()
-  if (length > 0) and not(isNil(self.event)):
+  if (length > 0) and not (isNil(self.event)):
     self.event.fire()
 
 func contains*(self: MissingTable, root: Eth2Digest): bool =

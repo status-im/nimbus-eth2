@@ -298,7 +298,8 @@ suite "Message signatures":
     let
       data0 = default(ProposerPreferences)
       data1 = (var d = data0; d.proposal_slot = d.proposal_slot + 1; d)
-      sig = get_proposer_preferences_signature(fork0, gvr0, data0, privkey0).toValidatorSig
+      sig =
+        get_proposer_preferences_signature(fork0, gvr0, data0, privkey0).toValidatorSig
 
     check:
       verify_proposer_preferences_signature(fork0, gvr0, data0, pubkey0, sig)
@@ -317,8 +318,7 @@ suite "Message signatures":
         var v = auth0
         v.data = BuilderRequestAuthData.init(@[byte 0xaa])
         v
-      sig = get_builder_request_auth_signature(
-        version0, auth0, privkey0).toValidatorSig
+      sig = get_builder_request_auth_signature(version0, auth0, privkey0).toValidatorSig
 
     check:
       verify_builder_request_auth_signature(version0, auth0, pubkey0, sig)

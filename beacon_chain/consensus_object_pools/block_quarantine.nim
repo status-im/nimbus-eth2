@@ -21,10 +21,8 @@ from std/sequtils import toSeq, mapIt
 from std/strutils import join
 
 const
-  MaxOrphans = int(SLOTS_PER_EPOCH * 3)
-    ## Enough for finalization in an alternative fork
-  MaxSidecarless = int(SLOTS_PER_EPOCH * 128)
-    ## Arbitrary
+  MaxOrphans = int(SLOTS_PER_EPOCH * 3) ## Enough for finalization in an alternative fork
+  MaxSidecarless = int(SLOTS_PER_EPOCH * 128) ## Arbitrary
   MaxUnviables = 16 * 1024
     ## About a day of blocks - most likely not needed but it's quite cheap..
   MaxSeenProposerSlots = int(SLOTS_PER_EPOCH * 10)
@@ -122,7 +120,7 @@ func init*(T: type Quarantine, cfg: RuntimeConfig): T =
       RecentSidecarSignatureLru.init(MaxRecentSidecarSignatures),
     missing: MissingTable.init(missingEvent),
     missingEvent: missingEvent,
-    sidecarlessEvent: newAsyncEvent()
+    sidecarlessEvent: newAsyncEvent(),
   )
 
 proc checkMissing*(quarantine: var Quarantine, max: int): seq[FetchRecord] =
@@ -134,11 +132,13 @@ func checkOrphan*(quarantine: var Quarantine, root: Eth2Digest): bool =
   ## Returns ``true`` if block with root ``root`` exists in ``orphans`` table.
   ## Note: This procedure has O(n) complexity!
   for k, v in quarantine.orphans.mpairs():
-      if v.root == root:
-        return true
+    if v.root == root:
+      return true
   false
 
-proc addMissing*(quarantine: var Quarantine, root: Eth2Digest): Result[void, UnviableKind] =
+proc addMissing*(
+    quarantine: var Quarantine, root: Eth2Digest
+): Result[void, UnviableKind] =
   ## Schedule the download a given block or its ancestor, if we're keeping
   ## track of it as an orphan
 
@@ -155,7 +155,7 @@ proc addMissing*(quarantine: var Quarantine, root: Eth2Digest): Result[void, Unv
     return ok()
 
   var r = root
-  for i in 0 .. MaxOrphans:  # Blocks are not trusted, avoid endless loops
+  for i in 0 .. MaxOrphans: # Blocks are not trusted, avoid endless loops
     # It's not really missing if we're keeping it in the quarantine.
     # In that case, add the next missing parent root instead
     var found = false
@@ -241,7 +241,9 @@ func removeUnviableSidecarlessTree(
 
     toRemove.setLen(0)
 
-proc addUnviable*(quarantine: var Quarantine, root: Eth2Digest, kind: UnviableKind): UnviableKind =
+proc addUnviable*(
+    quarantine: var Quarantine, root: Eth2Digest, kind: UnviableKind
+): UnviableKind =
   # Unviable - don't try to download again!
   quarantine.missing.del(root)
 
@@ -307,9 +309,7 @@ proc pruneAfterFinalization*(quarantine: var Quarantine, epoch: Epoch) =
 # will be a block for the last couple of slots for which the parent is a
 # likely imminent arrival.
 proc addOrphan*(
-    quarantine: var Quarantine,
-    finalizedSlot: Slot,
-    signedBlock: ForkySignedBeaconBlock
+    quarantine: var Quarantine, finalizedSlot: Slot, signedBlock: ForkySignedBeaconBlock
 ): Result[void, UnviableKind] =
   ## Adds block to quarantine's `orphans` and `missing` lists assuming the
   ## parent isn't unviable
@@ -359,18 +359,14 @@ iterator pop*(quarantine: var Quarantine, root: Eth2Digest): ForkedSignedBeaconB
       toRemove.add(k)
       yield v
 
-iterator peek*(
-    quarantine: var Quarantine,
-    root: Eth2Digest
-): ForkedSignedBeaconBlock =
+iterator peek*(quarantine: var Quarantine, root: Eth2Digest): ForkedSignedBeaconBlock =
   # Peek orphans whose root is the block identified by `root`.
   for k, v in quarantine.orphans.mpairs():
     if v.root == root:
       yield v
 
 iterator popSidecarlessBlocks*(
-    quarantine: var Quarantine,
-    root: Eth2Digest
+    quarantine: var Quarantine, root: Eth2Digest
 ): ForkedSignedBeaconBlock =
   # Pop sidecarless blocks whose parent is the block identified by `root`
 
@@ -387,10 +383,11 @@ iterator popSidecarlessBlocks*(
       yield v
 
 proc addSidecarless(
-    quarantine: var Quarantine, finalizedSlot: Opt[Slot],
-    signedBlock: deneb.SignedBeaconBlock | electra.SignedBeaconBlock |
-                 fulu.SignedBeaconBlock | gloas.SignedBeaconBlock |
-                 heze.SignedBeaconBlock
+    quarantine: var Quarantine,
+    finalizedSlot: Opt[Slot],
+    signedBlock:
+      deneb.SignedBeaconBlock | electra.SignedBeaconBlock | fulu.SignedBeaconBlock |
+      gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
 ): bool =
   if finalizedSlot.isSome():
     if signedBlock.message.isUnviableFork(finalizedSlot.get()):
@@ -407,18 +404,19 @@ proc addSidecarless(
   true
 
 proc addSidecarless*(
-  quarantine: var Quarantine, finalizedSlot: Slot,
-  signedBlock: deneb.SignedBeaconBlock | electra.SignedBeaconBlock |
-               fulu.SignedBeaconBlock | gloas.SignedBeaconBlock |
-               heze.SignedBeaconBlock
+    quarantine: var Quarantine,
+    finalizedSlot: Slot,
+    signedBlock:
+      deneb.SignedBeaconBlock | electra.SignedBeaconBlock | fulu.SignedBeaconBlock |
+      gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
 ): bool =
   quarantine.addSidecarless(Opt.some(finalizedSlot), signedBlock)
 
 proc addSidecarless*(
-  quarantine: var Quarantine,
-  signedBlock: deneb.SignedBeaconBlock | electra.SignedBeaconBlock |
-               fulu.SignedBeaconBlock | gloas.SignedBeaconBlock |
-               heze.SignedBeaconBlock
+    quarantine: var Quarantine,
+    signedBlock:
+      deneb.SignedBeaconBlock | electra.SignedBeaconBlock | fulu.SignedBeaconBlock |
+      gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
 ) =
   discard quarantine.addSidecarless(Opt.none(Slot), signedBlock)
 
@@ -427,9 +425,7 @@ func popSidecarless*(
 ): Opt[ForkedSignedBeaconBlock] =
   quarantine.sidecarless.pop(root)
 
-proc removeSidecarless*(
-    quarantine: var Quarantine, root: Eth2Digest
-): bool =
+proc removeSidecarless*(quarantine: var Quarantine, root: Eth2Digest): bool =
   ## Remove the sidecarless entry for ``root`` if present.
   ## Returns true if an entry existed and was removed.
   if quarantine.sidecarless.pop(root).isSome():
@@ -480,11 +476,9 @@ func debugSidecarlessJsonDump*(q: var Quarantine): string =
       else:
         $maxBlockSlot
 
-  "{\"count\":" & $len(q.sidecarless) &
-    ",\"max_sidecarless_items\":" & $MaxSidecarless &
-    ",\"min_block_slot\":\"" & sminBlockSlot & "\"" &
-    ",\"max_block_slot\":\"" & smaxBlockSlot & "\"" &
-    ",\"items\":[" &
+  "{\"count\":" & $len(q.sidecarless) & ",\"max_sidecarless_items\":" & $MaxSidecarless &
+    ",\"min_block_slot\":\"" & sminBlockSlot & "\"" & ",\"max_block_slot\":\"" &
+    smaxBlockSlot & "\"" & ",\"items\":[" &
     res.mapIt("\"" & shortLog(it) & "\"").join(",") & "]}"
 
 func debugOrphansJsonDump*(q: var Quarantine): string =
@@ -515,23 +509,17 @@ func debugOrphansJsonDump*(q: var Quarantine): string =
       else:
         $maxBlockSlot
 
-  "{\"count\":" & $len(q.orphans) &
-    ",\"max_orphans_items\":" & $MaxOrphans &
-    ",\"min_block_slot\":\"" & sminBlockSlot & "\"" &
-    ",\"max_block_slot\":\"" & smaxBlockSlot & "\"" &
-    ",\"items\":[" &
+  "{\"count\":" & $len(q.orphans) & ",\"max_orphans_items\":" & $MaxOrphans &
+    ",\"min_block_slot\":\"" & sminBlockSlot & "\"" & ",\"max_block_slot\":\"" &
+    smaxBlockSlot & "\"" & ",\"items\":[" &
     res.mapIt("\"" & shortLog(it) & "\"").join(",") & "]}"
 
 func debugMissingJsonDump*(q: Quarantine): string =
-  let res =
-    q.missing.items.keys().toSeq().mapIt("\"" & shortLog(it) & "\"").join(",")
-  "{\"count\":" & $len(q.missing.items) &
-    ",\"max_missing_items\":" & $q.missing.maxCapacity &
-    ",\"items\":[" & res & "]}"
+  let res = q.missing.items.keys().toSeq().mapIt("\"" & shortLog(it) & "\"").join(",")
+  "{\"count\":" & $len(q.missing.items) & ",\"max_missing_items\":" &
+    $q.missing.maxCapacity & ",\"items\":[" & res & "]}"
 
 func debugUnviablesJsonDump*(q: var Quarantine): string =
-  let res =
-    q.unviable.keys().toSeq().mapIt("\"" & shortLog(it) & "\"").join(",")
-  "{\"count\":" & $len(q.unviable) &
-    ",\"max_unviable_items\":" & $MaxUnviables &
+  let res = q.unviable.keys().toSeq().mapIt("\"" & shortLog(it) & "\"").join(",")
+  "{\"count\":" & $len(q.unviable) & ",\"max_unviable_items\":" & $MaxUnviables &
     ",\"items\":[" & res & "]}"

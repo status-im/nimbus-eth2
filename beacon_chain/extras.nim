@@ -26,8 +26,7 @@ type
       ## Skip verification of BLS signatures in block processing. Predominantly
       ## intended for use in testing, e.g. to allow extra coverage. Also useful
       ## to avoid unnecessary work when replaying known, good blocks.
-    skipStateRootValidation
-      ## Skip verification of block state root.
+    skipStateRootValidation ## Skip verification of block state root.
     strictVerification
       ## Strictly assert on unexpected conditions to aid debugging.
       ## Should not be used in production, as additional asserts are reachable.

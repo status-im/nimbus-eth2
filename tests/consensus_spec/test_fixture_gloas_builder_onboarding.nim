@@ -8,10 +8,7 @@
 {.push raises: [], gcsafe.}
 {.used.}
 
-import
-  unittest2,
-  ../../beacon_chain/spec/beaconstate,
-  ../testblockutil
+import unittest2, ../../beacon_chain/spec/beaconstate, ../testblockutil
 
 from ../../beacon_chain/spec/signatures import get_deposit_signature
 
@@ -35,48 +32,65 @@ func mockPubkey(index: uint64): ValidatorPubKey =
 # `signer` selects the private key used; passing an index other than `index`
 # yields a well-formed but invalid signature for that pubkey.
 func pendingDeposit(
-    index: uint64, credentials: Eth2Digest, signer: uint64): PendingDeposit =
+    index: uint64, credentials: Eth2Digest, signer: uint64
+): PendingDeposit =
   let
     pubkey = mockPubkey(index)
     data = DepositData(
-      pubkey: pubkey,
-      withdrawal_credentials: credentials,
-      amount: depositAmount)
+      pubkey: pubkey, withdrawal_credentials: credentials, amount: depositAmount
+    )
   PendingDeposit(
     pubkey: pubkey,
     withdrawal_credentials: credentials,
     amount: depositAmount,
     signature: get_deposit_signature(
-      defaultRuntimeConfig.GENESIS_FORK_VERSION, data,
-      MockPrivKeys[signer]).toValidatorSig(),
-    slot: Slot(0))
+        defaultRuntimeConfig.GENESIS_FORK_VERSION, data, MockPrivKeys[signer]
+      )
+      .toValidatorSig(),
+    slot: Slot(0),
+  )
 
 func validatorDeposit(index: uint64, valid: bool): PendingDeposit =
   pendingDeposit(
-    index, validatorCredentials, if valid: index else: index + 1000)
+    index,
+    validatorCredentials,
+    if valid:
+      index
+    else:
+      index + 1000,
+  )
 
 func builderDeposit(index: uint64, valid: bool, tag = 0'u8): PendingDeposit =
   pendingDeposit(
-    index, builderCredentials(tag), if valid: index else: index + 1000)
+    index,
+    builderCredentials(tag),
+    if valid:
+      index
+    else:
+      index + 1000,
+  )
 
 func onboard(deposits: seq[PendingDeposit]): ref gloas.BeaconState =
-  let state = (ref gloas.BeaconState)(
-    pending_deposits: HashSeq[PendingDeposit].init(deposits))
+  let state =
+    (ref gloas.BeaconState)(pending_deposits: HashSeq[PendingDeposit].init(deposits))
   onboard_builders_from_pending_deposits(defaultRuntimeConfig, state[])
   state
 
 suite "Gloas builder onboarding from pending deposits":
   test "multiple mixed-validity validator deposits surrounding builder deposits":
-    let state = onboard(@[
-      validatorDeposit(0, valid = false),
-      validatorDeposit(1, valid = false),
-      validatorDeposit(0, valid = true),
-      builderDeposit(0, valid = true, tag = 1),   # onboards builder 0
-      validatorDeposit(0, valid = false),
-      builderDeposit(1, valid = true, tag = 2),   # onboards builder 1
-      validatorDeposit(1, valid = false),         # stays pending
-      builderDeposit(0, valid = true, tag = 3),   # tops up builder 0
-      builderDeposit(1, valid = true, tag = 4)])  # tops up builder 1
+    let state = onboard(
+      @[
+        validatorDeposit(0, valid = false),
+        validatorDeposit(1, valid = false),
+        validatorDeposit(0, valid = true),
+        builderDeposit(0, valid = true, tag = 1), # onboards builder 0
+        validatorDeposit(0, valid = false),
+        builderDeposit(1, valid = true, tag = 2), # onboards builder 1
+        validatorDeposit(1, valid = false), # stays pending
+        builderDeposit(0, valid = true, tag = 3), # tops up builder 0
+        builderDeposit(1, valid = true, tag = 4),
+      ]
+    ) # tops up builder 1
     check:
       state[].builders.len == 2
       state[].builders.item(0).pubkey == mockPubkey(0)

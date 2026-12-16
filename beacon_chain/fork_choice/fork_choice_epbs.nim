@@ -13,13 +13,14 @@ import
   ./[fork_choice_types, proto_array]
 
 from ../spec/datatypes/gloas import
-  ExecutionPayloadBid, PAYLOAD_TIMELY_THRESHOLD,
-  DATA_AVAILABILITY_TIMELY_THRESHOLD
+  ExecutionPayloadBid, PAYLOAD_TIMELY_THRESHOLD, DATA_AVAILABILITY_TIMELY_THRESHOLD
 
 func mgetPtcTally*(
-    self: var ForkChoiceBackend, root: Eth2Digest,
-    slot: Slot): ptr PtcVoteTally =
-  template bucket: untyped = self.ptc_votes[int(slot mod 2'u64)]
+    self: var ForkChoiceBackend, root: Eth2Digest, slot: Slot
+): ptr PtcVoteTally =
+  template bucket(): untyped =
+    self.ptc_votes[int(slot mod 2'u64)]
+
   if bucket.slot != slot:
     bucket.slot = slot
     bucket.tallies.clear()
@@ -33,7 +34,8 @@ func getPtcTally*(self: var ForkChoiceBackend, root: Eth2Digest): PtcVoteTally =
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-payload_timeliness
 func payload_timeliness*(
-    self: var ForkChoiceBackend, root: Eth2Digest, timely: bool): bool =
+    self: var ForkChoiceBackend, root: Eth2Digest, timely: bool
+): bool =
   # Return whether the execution payload for the beacon block with root ``root``
   # is considered ``timely`` (or not, when ``timely`` is ``False``), taking into
   # consideration local availability and PTC votes.
@@ -51,7 +53,8 @@ func payload_timeliness*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-payload_data_availability
 func payload_data_availability*(
-    self: var ForkChoiceBackend, root: Eth2Digest, available: bool): bool =
+    self: var ForkChoiceBackend, root: Eth2Digest, available: bool
+): bool =
   # Return whether the blob data for the beacon block with root ``root`` is
   # considered ``available`` (or not, when ``available`` is ``False``), taking into
   # consideration local availability and PTC votes.
@@ -68,8 +71,7 @@ func payload_data_availability*(
   count > DATA_AVAILABILITY_TIMELY_THRESHOLD
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-should_extend_payload
-func should_extend_payload*(
-    self: var ForkChoiceBackend, root: Eth2Digest): bool =
+func should_extend_payload*(self: var ForkChoiceBackend, root: Eth2Digest): bool =
   if root notin self.proto_array.fullBlockIndices:
     return false
   self.payload_timeliness(root, timely = true) and
@@ -77,8 +79,8 @@ func should_extend_payload*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-should_build_on_full
 func should_build_on_full*(
-    self: var ForkChoiceBackend, root: Eth2Digest, full: bool,
-    current_slot: Slot): bool =
+    self: var ForkChoiceBackend, root: Eth2Digest, full: bool, current_slot: Slot
+): bool =
   let slot = self.proto_array.slot(root).valueOr:
     return false
   if slot + 1 != current_slot:
@@ -92,24 +94,24 @@ func should_build_on_full*(
   true
 
 proc should_build_on_full*(
-    self: var ForkChoice, dag: ChainDAGRef, head: BlockRef, full: bool,
-    wallSlot: Slot): bool =
+    self: var ForkChoice, dag: ChainDAGRef, head: BlockRef, full: bool, wallSlot: Slot
+): bool =
   if head.slot == GENESIS_SLOT or head.slot.epoch < dag.cfg.GLOAS_FORK_EPOCH:
     return true
   self.backend.should_build_on_full(head.root, full, wallSlot)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-is_bid_compatible_with_head
 proc is_bid_compatible_with_head*(
-    self: var ForkChoice, dag: ChainDAGRef,
-    bid: gloas.ExecutionPayloadBid): bool =
+    self: var ForkChoice, dag: ChainDAGRef, bid: gloas.ExecutionPayloadBid
+): bool =
   ## Check if ``bid`` is compatible with the head branch.
   let
     head = dag.head
     (headBlockHash, headParentHash) = dag.loadExecutionAndParentBlockHash(head)
-    builds_on_parent_block = (not head.parent.isNil) and
-      bid.parent_block_root == head.parent.root
-    builds_on_parent_payload = headParentHash.isSome and
-      bid.parent_block_hash == headParentHash.unsafeGet
+    builds_on_parent_block =
+      (not head.parent.isNil) and bid.parent_block_root == head.parent.root
+    builds_on_parent_payload =
+      headParentHash.isSome and bid.parent_block_hash == headParentHash.unsafeGet
 
   if builds_on_parent_block and builds_on_parent_payload:
     let
@@ -120,19 +122,17 @@ proc is_bid_compatible_with_head*(
 
   if bid.parent_block_root != head.root:
     return false
-  if self.should_build_on_full(
-      dag, head, dag.headPayloadFull, bid.slot):
-    return headBlockHash.isSome and
-      bid.parent_block_hash == headBlockHash.unsafeGet
+  if self.should_build_on_full(dag, head, dag.headPayloadFull, bid.slot):
+    return headBlockHash.isSome and bid.parent_block_hash == headBlockHash.unsafeGet
   builds_on_parent_payload
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/gloas/fork-choice.md#modified-is_head_weak
-proc is_head_weak(
-    self: var ForkChoice, head_root: Eth2Digest, dag: ChainDAGRef): bool =
+proc is_head_weak(self: var ForkChoice, head_root: Eth2Digest, dag: ChainDAGRef): bool =
   # Calculate weight threshold for weak head
   let reorg_threshold = calculate_committee_fraction(
     self.checkpoints.justified.unslashed_active_balance,
-    dag.cfg.REORG_HEAD_WEIGHT_THRESHOLD)
+    dag.cfg.REORG_HEAD_WEIGHT_THRESHOLD,
+  )
 
   let proto_node = self.backend.proto_array.node(head_root).valueOr:
     return true
@@ -145,27 +145,29 @@ proc is_head_weak(
   # Compute head weight including equivocations
   dag.getBlockRef(head_root).isErrOr:
     dag.getShufflingRef(value, proto_node.bid.slot.epoch, true).isErrOr:
-      template balances: untyped = self.checkpoints.justified.balances
+      template balances(): untyped =
+        self.checkpoints.justified.balances
+
       for committee_index in get_committee_indices(value):
-        for _, val in value.get_beacon_committee(
-            proto_node.bid.slot, committee_index):
+        for _, val in value.get_beacon_committee(proto_node.bid.slot, committee_index):
           if val < self.backend.votes.lenu64 and
-              self.backend.votes[val].slot == FAR_FUTURE_SLOT and
-              val < balances.lenu64:
+              self.backend.votes[val].slot == FAR_FUTURE_SLOT and val < balances.lenu64:
             head_weight += balances[val].effective_balance
 
   head_weight < reorg_threshold
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-should_apply_proposer_boost
-proc should_apply_proposer_boost*(
-    self: var ForkChoice, dag: ChainDAGRef): bool =
-  template proposer_root: untyped = self.checkpoints.proposer_boost_root
+proc should_apply_proposer_boost*(self: var ForkChoice, dag: ChainDAGRef): bool =
+  template proposer_root(): untyped =
+    self.checkpoints.proposer_boost_root
+
   if proposer_root.isZero:
     return false
 
   let block_node = self.backend.proto_array.node(proposer_root).valueOr:
     return false
-  if block_node.parent.isNone: return true
+  if block_node.parent.isNone:
+    return true
   let parent_node = self.backend.proto_array.node(block_node.parent.get()).valueOr:
     return true
 
@@ -183,15 +185,18 @@ proc should_apply_proposer_boost*(
   # there are no early equivocations
   let parentBlck = dag.getBlockRef(parent_node.bid.root).valueOr:
     return true
-  let parentProposer = dag.getProposer(
-      parentBlck, parent_node.bid.slot).valueOr:
+  let parentProposer = dag.getProposer(parentBlck, parent_node.bid.slot).valueOr:
     return true
 
   for root in self.backend.timely_proposer_blocks:
-    if root == parent_node.bid.root: continue
-    let candBlck = dag.getBlockRef(root).valueOr: continue
-    if candBlck.slot != parent_node.bid.slot: continue
-    let candProposer = dag.getProposer(candBlck, candBlck.slot).valueOr: continue
+    if root == parent_node.bid.root:
+      continue
+    let candBlck = dag.getBlockRef(root).valueOr:
+      continue
+    if candBlck.slot != parent_node.bid.slot:
+      continue
+    let candProposer = dag.getProposer(candBlck, candBlck.slot).valueOr:
+      continue
     if candProposer == parentProposer:
       return false
 
@@ -203,10 +208,13 @@ proc on_payload_attestation_message*(
     dag: ChainDAGRef,
     validator_index: uint64,
     data: PayloadAttestationData,
-    wallTime: BeaconTime): FcResult[void] =
+    wallTime: BeaconTime,
+): FcResult[void] =
   ## Run ``on_payload_attestation_message`` upon receiving a new ``ptc_message``
   ## from either within a block or directly on the wire.
-  template beacon_block_root: untyped = data.beacon_block_root
+  template beacon_block_root(): untyped =
+    data.beacon_block_root
+
   let slot = data.slot
   let valIdx = ValidatorIndex.init(validator_index).valueOr:
     return err ForkChoiceError(kind: fcInvalidPayloadAttestation)
@@ -259,12 +267,19 @@ proc on_payload_attestation_message*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-on_execution_payload_envelope
 func on_execution_payload*(
-    self: var ForkChoice, cfg: RuntimeConfig, timeParams: TimeParams,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope): FcResult[void] =
+    self: var ForkChoice,
+    cfg: RuntimeConfig,
+    timeParams: TimeParams,
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
+): FcResult[void] =
   ## Run ``on_execution_payload_envelope`` upon receiving a new execution
   ## payload envelope.
-  template envelope: untyped = signedEnvelope.message
-  template beacon_block_root: untyped = envelope.beacon_block_root
+  template envelope(): untyped =
+    signedEnvelope.message
+
+  template beacon_block_root(): untyped =
+    envelope.beacon_block_root
+
   let current_slot = self.checkpoints.time.slotOrZero(timeParams)
 
   if current_slot.epoch < cfg.GLOAS_FORK_EPOCH:
@@ -272,8 +287,8 @@ func on_execution_payload*(
 
   # The corresponding beacon block root needs to be known
   if beacon_block_root notin self.backend.proto_array.indices:
-    return err ForkChoiceError(kind: fcFinalizedNodeUnknown,
-                                blockRoot: beacon_block_root)
+    return
+      err ForkChoiceError(kind: fcFinalizedNodeUnknown, blockRoot: beacon_block_root)
 
   # Add execution payload envelope to the store
   self.backend.proto_array.onPayloadVerified(beacon_block_root)

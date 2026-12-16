@@ -10,12 +10,12 @@
 import libp2p/peerid, json_serialization
 export json_serialization
 
-proc writeValue*(
-    writer: var JsonWriter, value: PeerId) {.raises: [IOError].} =
+proc writeValue*(writer: var JsonWriter, value: PeerId) {.raises: [IOError].} =
   writer.writeValue $value
 
-proc readValue*(reader: var JsonReader, value: var PeerId) {.
-    raises: [IOError, SerializationError].} =
+proc readValue*(
+    reader: var JsonReader, value: var PeerId
+) {.raises: [IOError, SerializationError].} =
   let res = PeerId.init reader.readValue(string)
   if res.isOk:
     value = res.get()

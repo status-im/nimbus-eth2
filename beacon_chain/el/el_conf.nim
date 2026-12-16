@@ -9,18 +9,20 @@
 
 import
   std/[options, uri],
-  results, chronicles, confutils,
+  results,
+  chronicles,
+  confutils,
   confutils/toml/defs as confTomlDefs,
   json_serialization, # for logging
-  toml_serialization, toml_serialization/lexer,
+  toml_serialization,
+  toml_serialization/lexer,
   toml_serialization/std/net as confTomlNet,
   toml_serialization/std/uri as confTomlUri,
   ../spec/engine_authentication
 
 from std/strutils import toLowerAscii, startsWith
 
-export
-  toml_serialization, confTomlDefs, confTomlNet, confTomlUri
+export toml_serialization, confTomlDefs, confTomlNet, confTomlUri
 
 type
   EngineApiUrl* = object
@@ -39,9 +41,7 @@ const
 chronicles.formatIt EngineApiUrl:
   it.url
 
-proc init*(T: type EngineApiUrl,
-           url: string,
-           jwtSecret = Opt.none JwtSharedKey): T =
+proc init*(T: type EngineApiUrl, url: string, jwtSecret = Opt.none JwtSharedKey): T =
   T(url: url, jwtSecret: jwtSecret)
 
 func url*(engineUrl: EngineApiUrl): string =
@@ -50,8 +50,9 @@ func url*(engineUrl: EngineApiUrl): string =
 func jwtSecret*(engineUrl: EngineApiUrl): Opt[JwtSharedKey] =
   engineUrl.jwtSecret
 
-proc parseCmdArg*(T: type EngineApiUrlConfigValue, input: string): T
-                 {.raises: [ValueError].} =
+proc parseCmdArg*(
+    T: type EngineApiUrlConfigValue, input: string
+): T {.raises: [ValueError].} =
   var
     uri = parseUri(input)
     jwtSecret: Option[string]
@@ -65,32 +66,35 @@ proc parseCmdArg*(T: type EngineApiUrlConfigValue, input: string): T
       of "jwtSecretFile", "jwt-secret-file":
         jwtSecretFile = some InputFile.parseCmdArg(value)
       else:
-        raise newException(ValueError, "'" & key & "' is not a recognized Engine URL property")
+        raise newException(
+          ValueError, "'" & key & "' is not a recognized Engine URL property"
+        )
     uri.anchor = ""
 
-  EngineApiUrlConfigValue(
-    url: $uri,
-    jwtSecret: jwtSecret,
-    jwtSecretFile: jwtSecretFile)
+  EngineApiUrlConfigValue(url: $uri, jwtSecret: jwtSecret, jwtSecretFile: jwtSecretFile)
 
-proc readValue*(reader: var TomlReader, value: var EngineApiUrlConfigValue)
-               {.raises: [SerializationError, IOError].} =
+proc readValue*(
+    reader: var TomlReader, value: var EngineApiUrlConfigValue
+) {.raises: [SerializationError, IOError].} =
   if reader.lex.readable and reader.lex.peekChar in ['\'', '"']:
     # If the input is a string, we'll reuse the command-line parsing logic
-    value = try: parseCmdArg(EngineApiUrlConfigValue, reader.readValue(string))
-            except ValueError as err:
-              reader.lex.raiseUnexpectedValue("Valid Engine API URL expected: " & err.msg)
+    value =
+      try:
+        parseCmdArg(EngineApiUrlConfigValue, reader.readValue(string))
+      except ValueError as err:
+        reader.lex.raiseUnexpectedValue("Valid Engine API URL expected: " & err.msg)
   else:
     # Else, we'll use the standard object-serializer in TOML
     toml_serialization.readValue(reader, value)
 
 proc fixupWeb3Urls*(web3Url: var string) =
   let normalizedUrl = toLowerAscii(web3Url)
-  if not (normalizedUrl.startsWith("https://") or
-          normalizedUrl.startsWith("http://") or
-          normalizedUrl.startsWith("wss://") or
-          normalizedUrl.startsWith("ws://")):
-    warn "The Web3 URL does not specify a protocol. Assuming a WebSocket server", web3Url
+  if not (
+    normalizedUrl.startsWith("https://") or normalizedUrl.startsWith("http://") or
+    normalizedUrl.startsWith("wss://") or normalizedUrl.startsWith("ws://")
+  ):
+    warn "The Web3 URL does not specify a protocol. Assuming a WebSocket server",
+      web3Url
     web3Url = "ws://" & web3Url
 
 func getDefaultEngineApiUrl*(x: Option[InputFile]): EngineApiUrlConfigValue =
@@ -104,26 +108,29 @@ func getDefaultEngineApiUrl*(x: Option[InputFile]): EngineApiUrlConfigValue =
         # of being otherwise overridden.
         none string
       else:
-        some defaultJwtSecret)
+        some defaultJwtSecret
+    ,
+  )
 
-proc toFinalUrl*(confValue: EngineApiUrlConfigValue,
-                 confJwtSecret: Opt[JwtSharedKey]): Result[EngineApiUrl, cstring] =
+proc toFinalUrl*(
+    confValue: EngineApiUrlConfigValue, confJwtSecret: Opt[JwtSharedKey]
+): Result[EngineApiUrl, cstring] =
   if confValue.jwtSecret.isSome and confValue.jwtSecretFile.isSome:
-    return err "The options `jwtSecret` and `jwtSecretFile` should not be specified together"
+    return
+      err "The options `jwtSecret` and `jwtSecretFile` should not be specified together"
 
-  let jwtSecret = if confValue.jwtSecret.isSome:
-    Opt.some(? parseJwtSharedKey(confValue.jwtSecret.get))
-  elif confValue.jwtSecretFile.isSome:
-    Opt.some(? loadJwtSecretFile(confValue.jwtSecretFile.get))
-  else:
-    confJwtSecret
+  let jwtSecret =
+    if confValue.jwtSecret.isSome:
+      Opt.some(?parseJwtSharedKey(confValue.jwtSecret.get))
+    elif confValue.jwtSecretFile.isSome:
+      Opt.some(?loadJwtSecretFile(confValue.jwtSecretFile.get))
+    else:
+      confJwtSecret
 
   var url = confValue.url
   fixupWeb3Urls(url)
 
-  ok EngineApiUrl.init(
-    url = url,
-    jwtSecret = jwtSecret)
+  ok EngineApiUrl.init(url = url, jwtSecret = jwtSecret)
 
 proc loadJwtSecret*(jwtSecret: Opt[InputFile]): Opt[JwtSharedKey] =
   if jwtSecret.isSome:
@@ -136,8 +143,9 @@ proc loadJwtSecret*(jwtSecret: Opt[InputFile]): Opt[JwtSharedKey] =
   else:
     Opt.none JwtSharedKey
 
-proc toFinalEngineApiUrls*(elUrls: seq[EngineApiUrlConfigValue],
-                           confJwtSecret: Opt[InputFile]): seq[EngineApiUrl] =
+proc toFinalEngineApiUrls*(
+    elUrls: seq[EngineApiUrlConfigValue], confJwtSecret: Opt[InputFile]
+): seq[EngineApiUrl] =
   let jwtSecret = loadJwtSecret confJwtSecret
 
   for elUrl in elUrls:

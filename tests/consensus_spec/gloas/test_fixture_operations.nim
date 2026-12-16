@@ -17,76 +17,72 @@ import
   ../../../beacon_chain/spec/datatypes/gloas,
   # Test utilities
   ../../testutil,
-  ../fixtures_utils, ../os_ops,
+  ../fixtures_utils,
+  ../os_ops,
   ../../helpers/debug_state
 
 from std/sequtils import anyIt, mapIt, toSeq
 from ../../../beacon_chain/spec/beaconstate import
-  get_base_reward_per_increment, get_state_exit_queue_info,
-  get_total_active_balance, latest_block_root, process_attestation
+  get_base_reward_per_increment, get_state_exit_queue_info, get_total_active_balance,
+  latest_block_root, process_attestation
 
 const
-  OpDir                       = SszTestsDir/const_preset/"gloas"/"operations"
-  OpAttestationsDir           = OpDir/"attestation"
-  OpAttSlashingDir            = OpDir/"attester_slashing"
-  OpBlockHeaderDir            = OpDir/"block_header"
-  OpBlsToExecutionChangeDir   = OpDir/"bls_to_execution_change"
-  OpBuilderDepositRequestDir  = OpDir/"builder_deposit_request"
-  OpBuilderExitRequestDir     = OpDir/"builder_exit_request"
-  OpConsolidationRequestDir   = OpDir/"consolidation_request"
-  OpDepositRequestDir         = OpDir/"deposit_request"
-  OpWithdrawalRequestDir      = OpDir/"withdrawal_request"
-  OpParentExecutionPayloadDir = OpDir/"parent_execution_payload"
-  OpExecutionPayloadBidDir    = OpDir/"execution_payload_bid"
-  OpPayloadAttestationDir     = OpDir/"payload_attestation"
-  OpProposerSlashingDir       = OpDir/"proposer_slashing"
-  OpSyncAggregateDir          = OpDir/"sync_aggregate"
-  OpVoluntaryExitDir          = OpDir/"voluntary_exit"
-  OpVoluntaryExitChurnDir     = OpDir/"voluntary_exit_churn"
-  OpWithdrawalsDir            = OpDir/"withdrawals"
+  OpDir = SszTestsDir / const_preset / "gloas" / "operations"
+  OpAttestationsDir = OpDir / "attestation"
+  OpAttSlashingDir = OpDir / "attester_slashing"
+  OpBlockHeaderDir = OpDir / "block_header"
+  OpBlsToExecutionChangeDir = OpDir / "bls_to_execution_change"
+  OpBuilderDepositRequestDir = OpDir / "builder_deposit_request"
+  OpBuilderExitRequestDir = OpDir / "builder_exit_request"
+  OpConsolidationRequestDir = OpDir / "consolidation_request"
+  OpDepositRequestDir = OpDir / "deposit_request"
+  OpWithdrawalRequestDir = OpDir / "withdrawal_request"
+  OpParentExecutionPayloadDir = OpDir / "parent_execution_payload"
+  OpExecutionPayloadBidDir = OpDir / "execution_payload_bid"
+  OpPayloadAttestationDir = OpDir / "payload_attestation"
+  OpProposerSlashingDir = OpDir / "proposer_slashing"
+  OpSyncAggregateDir = OpDir / "sync_aggregate"
+  OpVoluntaryExitDir = OpDir / "voluntary_exit"
+  OpVoluntaryExitChurnDir = OpDir / "voluntary_exit_churn"
+  OpWithdrawalsDir = OpDir / "withdrawals"
 
   baseDescription = "EF - Gloas - Operations - "
 
-const testDirs = toHashSet([
-  OpAttestationsDir, OpAttSlashingDir, OpBlockHeaderDir,
-  OpBlsToExecutionChangeDir, OpBuilderDepositRequestDir, OpBuilderExitRequestDir,
-  OpConsolidationRequestDir, OpDepositRequestDir,
-  OpWithdrawalRequestDir, OpParentExecutionPayloadDir,
-  OpExecutionPayloadBidDir, OpPayloadAttestationDir, OpProposerSlashingDir,
-  OpSyncAggregateDir, OpVoluntaryExitDir, OpVoluntaryExitChurnDir,
-  OpWithdrawalsDir
-])
+const testDirs = toHashSet(
+  [
+    OpAttestationsDir, OpAttSlashingDir, OpBlockHeaderDir, OpBlsToExecutionChangeDir,
+    OpBuilderDepositRequestDir, OpBuilderExitRequestDir, OpConsolidationRequestDir,
+    OpDepositRequestDir, OpWithdrawalRequestDir, OpParentExecutionPayloadDir,
+    OpExecutionPayloadBidDir, OpPayloadAttestationDir, OpProposerSlashingDir,
+    OpSyncAggregateDir, OpVoluntaryExitDir, OpVoluntaryExitChurnDir, OpWithdrawalsDir,
+  ]
+)
 
-doAssert toHashSet(
-  mapIt(toSeq(walkDir(OpDir, relative = false)), it.path)) == testDirs
+doAssert toHashSet(mapIt(toSeq(walkDir(OpDir, relative = false)), it.path)) == testDirs
 
 proc runTest[T, U](
-    testSuiteDir, suiteName, opName, applyFile: string,
-    applyProc: U, identifier: string) =
+    testSuiteDir, suiteName, opName, applyFile: string, applyProc: U, identifier: string
+) =
   let testDir = testSuiteDir / "pyspec_tests" / identifier
 
   let prefix =
-    if fileExists(testDir/"post.ssz_snappy"):
-      "[Valid]   "
-    else:
-      "[Invalid] "
+    if fileExists(testDir / "post.ssz_snappy"): "[Valid]   " else: "[Invalid] "
 
   test prefix & baseDescription & opName & " - " & identifier:
-    let preState =
-      parseTest(testDir/"pre.ssz_snappy", SSZ, ref gloas.BeaconState)
+    let preState = parseTest(testDir / "pre.ssz_snappy", SSZ, ref gloas.BeaconState)
     let done =
       when T is PayloadAttestation:
         applyProc(
-          readRuntimeConfig(testDir/"config.yaml")[0], preState[],
-          parseTest(testDir/(applyFile & ".ssz_snappy"), SSZ, T))
+          readRuntimeConfig(testDir / "config.yaml")[0],
+          preState[],
+          parseTest(testDir / (applyFile & ".ssz_snappy"), SSZ, T),
+        )
       else:
-        applyProc(
-          preState[], parseTest(testDir/(applyFile & ".ssz_snappy"), SSZ, T))
+        applyProc(preState[], parseTest(testDir / (applyFile & ".ssz_snappy"), SSZ, T))
 
-    if fileExists(testDir/"post.ssz_snappy"):
+    if fileExists(testDir / "post.ssz_snappy"):
       let
-        postState = parseTest(
-          testDir/"post.ssz_snappy", SSZ, ref gloas.BeaconState)
+        postState = parseTest(testDir / "post.ssz_snappy", SSZ, ref gloas.BeaconState)
         pass = preState[].hash_tree_root() == postState[].hash_tree_root()
 
       # TODO reportDiff doesn't understand at least one of HashArray or
@@ -97,230 +93,266 @@ proc runTest[T, U](
         done.isOk()
         pass
     else:
-      check: done.isErr() # No post state = processing should fail
+      check:
+        done.isErr() # No post state = processing should fail
 
 suite baseDescription & "Attestation " & preset():
   proc applyAttestation(
-      preState: var gloas.BeaconState, attestation: gloas.Attestation):
-      Result[void, cstring] =
+      preState: var gloas.BeaconState, attestation: gloas.Attestation
+  ): Result[void, cstring] =
     var cache: StateCache
     let
       total_active_balance = get_total_active_balance(preState, cache)
-      base_reward_per_increment =
-        get_base_reward_per_increment(total_active_balance)
+      base_reward_per_increment = get_base_reward_per_increment(total_active_balance)
       parent_slot = preState.latest_execution_payload_bid.slot
 
     # This returns the proposer reward for including the attestation, which
     # isn't tested here.
-    discard ? process_attestation(
-      preState, attestation, {strictVerification}, base_reward_per_increment,
-      parent_slot, cache)
+    discard ?process_attestation(
+      preState,
+      attestation,
+      {strictVerification},
+      base_reward_per_increment,
+      parent_slot,
+      cache,
+    )
     ok()
 
   for path in walkTests(OpAttestationsDir):
     runTest[gloas.Attestation, typeof applyAttestation](
-      OpAttestationsDir, suiteName, "Attestation", "attestation",
-      applyAttestation, path)
+      OpAttestationsDir, suiteName, "Attestation", "attestation", applyAttestation, path
+    )
 
 suite baseDescription & "Attester Slashing " & preset():
   proc applyAttesterSlashing(
-      preState: var gloas.BeaconState,
-      attesterSlashing: gloas.AttesterSlashing): Result[void, cstring] =
+      preState: var gloas.BeaconState, attesterSlashing: gloas.AttesterSlashing
+  ): Result[void, cstring] =
     var cache: StateCache
-    doAssert (? process_attester_slashing(
-      defaultRuntimeConfig, preState, attesterSlashing, {},
-      get_state_exit_queue_info(preState), cache))[0] > 0.Gwei
+    doAssert (
+      ?process_attester_slashing(
+        defaultRuntimeConfig,
+        preState,
+        attesterSlashing,
+        {},
+        get_state_exit_queue_info(preState),
+        cache,
+      )
+    )[0] > 0.Gwei
     ok()
 
   for path in walkTests(OpAttSlashingDir):
     runTest[gloas.AttesterSlashing, typeof applyAttesterSlashing](
       OpAttSlashingDir, suiteName, "Attester Slashing", "attester_slashing",
-      applyAttesterSlashing, path)
+      applyAttesterSlashing, path,
+    )
 
 suite baseDescription & "Block Header " & preset():
   proc applyBlockHeader(
-      preState: var gloas.BeaconState, blck: gloas.BeaconBlock):
-      Result[void, cstring] =
+      preState: var gloas.BeaconState, blck: gloas.BeaconBlock
+  ): Result[void, cstring] =
     var cache: StateCache
     process_block_header(preState, blck, {}, cache)
 
   for path in walkTests(OpBlockHeaderDir):
     runTest[gloas.BeaconBlock, typeof applyBlockHeader](
-      OpBlockHeaderDir, suiteName, "Block Header", "block",
-      applyBlockHeader, path)
+      OpBlockHeaderDir, suiteName, "Block Header", "block", applyBlockHeader, path
+    )
 
-from ../../../beacon_chain/spec/datatypes/capella import
-  SignedBLSToExecutionChange
+from ../../../beacon_chain/spec/datatypes/capella import SignedBLSToExecutionChange
 
 suite baseDescription & "BLS to execution change " & preset():
   proc applyBlsToExecutionChange(
-      preState: var gloas.BeaconState,
-      signed_address_change: SignedBLSToExecutionChange):
-      Result[void, cstring] =
+      preState: var gloas.BeaconState, signed_address_change: SignedBLSToExecutionChange
+  ): Result[void, cstring] =
     process_bls_to_execution_change(
-      defaultRuntimeConfig, preState, signed_address_change)
+      defaultRuntimeConfig, preState, signed_address_change
+    )
 
   for path in walkTests(OpBlsToExecutionChangeDir):
     runTest[SignedBLSToExecutionChange, typeof applyBlsToExecutionChange](
       OpBlsToExecutionChangeDir, suiteName, "BLS to execution change", "address_change",
-      applyBlsToExecutionChange, path)
+      applyBlsToExecutionChange, path,
+    )
 
 from ../../../beacon_chain/validator_bucket_sort import sortValidatorBuckets
 
 suite baseDescription & "Consolidation Request " & preset():
   proc applyConsolidationRequest(
-      preState: var gloas.BeaconState,
-      consolidation_request: ConsolidationRequest): Result[void, cstring] =
+      preState: var gloas.BeaconState, consolidation_request: ConsolidationRequest
+  ): Result[void, cstring] =
     var cache: StateCache
     process_consolidation_request(
-      defaultRuntimeConfig, preState,
-      sortValidatorBuckets(preState.validators.asSeq)[],
-      consolidation_request, cache)
+      defaultRuntimeConfig, preState, sortValidatorBuckets(preState.validators.asSeq)[],
+      consolidation_request, cache,
+    )
     ok()
 
   for path in walkTests(OpConsolidationRequestDir):
     runTest[ConsolidationRequest, typeof applyConsolidationRequest](
       OpConsolidationRequestDir, suiteName, "Consolidation Request",
-      "consolidation_request", applyConsolidationRequest, path)
+      "consolidation_request", applyConsolidationRequest, path,
+    )
 
 suite baseDescription & "Deposit Request " & preset():
   func applyDepositRequest(
-      preState: var gloas.BeaconState, depositRequest: DepositRequest):
-      Result[void, cstring] =
+      preState: var gloas.BeaconState, depositRequest: DepositRequest
+  ): Result[void, cstring] =
     # [Modified in Gloas:EIP8282] deposit requests are queued like Fulu
-    process_deposit_request(
-      defaultRuntimeConfig, preState, depositRequest, {})
+    process_deposit_request(defaultRuntimeConfig, preState, depositRequest, {})
 
   for path in walkTests(OpDepositRequestDir):
     runTest[DepositRequest, typeof applyDepositRequest](
       OpDepositRequestDir, suiteName, "Deposit Request", "deposit_request",
-      applyDepositRequest, path)
+      applyDepositRequest, path,
+    )
 
 suite baseDescription & "Builder Deposit Request " & preset():
   func applyBuilderDepositRequest(
       preState: var gloas.BeaconState,
-      builderDepositRequest: gloas.BuilderDepositRequest):
-      Result[void, cstring] =
+      builderDepositRequest: gloas.BuilderDepositRequest,
+  ): Result[void, cstring] =
     var next_builder_index: BuilderIndex
     process_builder_deposit_request(
-      defaultRuntimeConfig, preState,
-      sortValidatorBuckets(preState.builders.asSeq)[], builderDepositRequest,
-      next_builder_index)
+      defaultRuntimeConfig, preState, sortValidatorBuckets(preState.builders.asSeq)[],
+      builderDepositRequest, next_builder_index,
+    )
     ok()
 
   for path in walkTests(OpBuilderDepositRequestDir):
     runTest[gloas.BuilderDepositRequest, typeof applyBuilderDepositRequest](
       OpBuilderDepositRequestDir, suiteName, "Builder Deposit Request",
-      "builder_deposit_request", applyBuilderDepositRequest, path)
+      "builder_deposit_request", applyBuilderDepositRequest, path,
+    )
 
 suite baseDescription & "Builder Exit Request " & preset():
   func applyBuilderExitRequest(
-      preState: var gloas.BeaconState,
-      builderExitRequest: gloas.BuilderExitRequest):
-      Result[void, cstring] =
+      preState: var gloas.BeaconState, builderExitRequest: gloas.BuilderExitRequest
+  ): Result[void, cstring] =
     process_builder_exit_request(
-      defaultRuntimeConfig, preState,
-      sortValidatorBuckets(preState.builders.asSeq)[], builderExitRequest)
+      defaultRuntimeConfig, preState, sortValidatorBuckets(preState.builders.asSeq)[],
+      builderExitRequest,
+    )
     ok()
 
   for path in walkTests(OpBuilderExitRequestDir):
     runTest[gloas.BuilderExitRequest, typeof applyBuilderExitRequest](
       OpBuilderExitRequestDir, suiteName, "Builder Exit Request",
-      "builder_exit_request", applyBuilderExitRequest, path)
+      "builder_exit_request", applyBuilderExitRequest, path,
+    )
 
 suite baseDescription & "Parent Execution Payload " & preset():
   proc applyParentExecPayload(
-      preState: var gloas.BeaconState,
-      blck: gloas.BeaconBlock): Result[void, cstring] =
+      preState: var gloas.BeaconState, blck: gloas.BeaconBlock
+  ): Result[void, cstring] =
     var cache: StateCache
-    process_parent_execution_payload(
-      defaultRuntimeConfig, preState, blck, {}, cache)
+    process_parent_execution_payload(defaultRuntimeConfig, preState, blck, {}, cache)
 
   for path in walkTests(OpParentExecutionPayloadDir):
     runTest[gloas.BeaconBlock, typeof applyParentExecPayload](
-      OpParentExecutionPayloadDir, suiteName, "Parent Execution Payload",
-      "block", applyParentExecPayload, path)
+      OpParentExecutionPayloadDir, suiteName, "Parent Execution Payload", "block",
+      applyParentExecPayload, path,
+    )
 
 suite baseDescription & "Execution Payload Bid " & preset():
   proc applyExecutionPayloadBid(
-      preState: var gloas.BeaconState,
-      signedBid: gloas.SignedExecutionPayloadBid): Result[void, cstring] =
+      preState: var gloas.BeaconState, signedBid: gloas.SignedExecutionPayloadBid
+  ): Result[void, cstring] =
     var cache: StateCache
     let parent_slot = preState.latest_execution_payload_bid.slot
-    doAssert (? process_execution_payload_bid(
-      defaultRuntimeConfig, preState, signedBid, cache)) == parent_slot
+    doAssert (
+      ?process_execution_payload_bid(defaultRuntimeConfig, preState, signedBid, cache)
+    ) == parent_slot
     ok()
 
   for path in walkTests(OpExecutionPayloadBidDir):
     runTest[gloas.SignedExecutionPayloadBid, typeof applyExecutionPayloadBid](
       OpExecutionPayloadBidDir, suiteName, "Execution Payload Bid",
-      "execution_payload_bid", applyExecutionPayloadBid, path)
+      "execution_payload_bid", applyExecutionPayloadBid, path,
+    )
 
 suite baseDescription & "Payload Attestation " & preset():
   proc applyPayloadAttestation(
-      cfg: RuntimeConfig, preState: var gloas.BeaconState,
-      payloadAttestation: PayloadAttestation): Result[void, cstring] =
+      cfg: RuntimeConfig,
+      preState: var gloas.BeaconState,
+      payloadAttestation: PayloadAttestation,
+  ): Result[void, cstring] =
     process_payload_attestation(cfg, preState, payloadAttestation)
 
   for path in walkTests(OpPayloadAttestationDir):
     runTest[PayloadAttestation, typeof applyPayloadAttestation](
-      OpPayloadAttestationDir, suiteName, "Payload Attestation",
-      "payload_attestation", applyPayloadAttestation, path)
+      OpPayloadAttestationDir, suiteName, "Payload Attestation", "payload_attestation",
+      applyPayloadAttestation, path,
+    )
 
 suite baseDescription & "Withdrawal Request " & preset():
   func applyWithdrawalRequest(
-      preState: var gloas.BeaconState, withdrawalRequest: WithdrawalRequest):
-      Result[void, cstring] =
+      preState: var gloas.BeaconState, withdrawalRequest: WithdrawalRequest
+  ): Result[void, cstring] =
     var cache: StateCache
     process_withdrawal_request(
-      defaultRuntimeConfig, preState,
-      sortValidatorBuckets(preState.validators.asSeq)[], withdrawalRequest,
-      cache)
+      defaultRuntimeConfig, preState, sortValidatorBuckets(preState.validators.asSeq)[],
+      withdrawalRequest, cache,
+    )
     ok()
 
   for path in walkTests(OpWithdrawalRequestDir):
     runTest[WithdrawalRequest, typeof applyWithdrawalRequest](
-      OpWithdrawalRequestDir, suiteName, "Withdrawal Request",
-      "withdrawal_request", applyWithdrawalRequest, path)
+      OpWithdrawalRequestDir, suiteName, "Withdrawal Request", "withdrawal_request",
+      applyWithdrawalRequest, path,
+    )
 
 suite baseDescription & "Proposer Slashing " & preset():
   proc applyProposerSlashing(
-      preState: var gloas.BeaconState, proposerSlashing: ProposerSlashing):
-      Result[void, cstring] =
+      preState: var gloas.BeaconState, proposerSlashing: ProposerSlashing
+  ): Result[void, cstring] =
     var cache: StateCache
-    doAssert (? process_proposer_slashing(
-      defaultRuntimeConfig, preState, proposerSlashing, {},
-      get_state_exit_queue_info(preState), cache))[0] > 0.Gwei
+    doAssert (
+      ?process_proposer_slashing(
+        defaultRuntimeConfig,
+        preState,
+        proposerSlashing,
+        {},
+        get_state_exit_queue_info(preState),
+        cache,
+      )
+    )[0] > 0.Gwei
     ok()
 
   for path in walkTests(OpProposerSlashingDir):
     runTest[ProposerSlashing, typeof applyProposerSlashing](
       OpProposerSlashingDir, suiteName, "Proposer Slashing", "proposer_slashing",
-      applyProposerSlashing, path)
+      applyProposerSlashing, path,
+    )
 
 suite baseDescription & "Sync Aggregate " & preset():
   proc applySyncAggregate(
-      preState: var gloas.BeaconState, syncAggregate: SyncAggregate):
-      Result[void, cstring] =
+      preState: var gloas.BeaconState, syncAggregate: SyncAggregate
+  ): Result[void, cstring] =
     var cache: StateCache
-    discard ? process_sync_aggregate(
-      preState, syncAggregate, get_total_active_balance(preState, cache),
-      {}, cache)
+    discard ?process_sync_aggregate(
+      preState, syncAggregate, get_total_active_balance(preState, cache), {}, cache
+    )
     ok()
 
   for path in walkTests(OpSyncAggregateDir):
     runTest[SyncAggregate, typeof applySyncAggregate](
       OpSyncAggregateDir, suiteName, "Sync Aggregate", "sync_aggregate",
-      applySyncAggregate, path)
+      applySyncAggregate, path,
+    )
 
 suite baseDescription & "Voluntary Exit " & preset():
   proc applyVoluntaryExit(
-      preState: var gloas.BeaconState, voluntaryExit: SignedVoluntaryExit):
-      Result[void, cstring] =
+      preState: var gloas.BeaconState, voluntaryExit: SignedVoluntaryExit
+  ): Result[void, cstring] =
     var cache: StateCache
     if process_voluntary_exit(
-        defaultRuntimeConfig, preState, voluntaryExit, {},
-        get_state_exit_queue_info(preState), cache).isOk:
+      defaultRuntimeConfig,
+      preState,
+      voluntaryExit,
+      {},
+      get_state_exit_queue_info(preState),
+      cache,
+    ).isOk:
       ok()
     else:
       err("")
@@ -328,20 +360,22 @@ suite baseDescription & "Voluntary Exit " & preset():
   for path in walkTests(OpVoluntaryExitDir):
     runTest[SignedVoluntaryExit, typeof applyVoluntaryExit](
       OpVoluntaryExitDir, suiteName, "Voluntary Exit", "voluntary_exit",
-      applyVoluntaryExit, path)
+      applyVoluntaryExit, path,
+    )
 
   for path in walkTests(OpVoluntaryExitChurnDir):
     runTest[SignedVoluntaryExit, typeof applyVoluntaryExit](
-      OpVoluntaryExitChurnDir, suiteName, "Voluntary Exit Churn",
-      "voluntary_exit", applyVoluntaryExit, path)
+      OpVoluntaryExitChurnDir, suiteName, "Voluntary Exit Churn", "voluntary_exit",
+      applyVoluntaryExit, path,
+    )
 
 suite baseDescription & "Withdrawals " & preset():
   for path in walkTests(OpWithdrawalsDir):
     # See: https://github.com/status-im/nimbus-eth2/pull/7926#discussion_r2776852494
-    if path in ["invalid_validator_index_pending_partial",
-                "invalid_builder_index_sweep",
-                "invalid_validator_index_sweep",
-                "invalid_builder_index_pending"]:
+    if path in [
+      "invalid_validator_index_pending_partial", "invalid_builder_index_sweep",
+      "invalid_validator_index_sweep", "invalid_builder_index_pending",
+    ]:
       continue
     let prefix =
       if fileExists(OpWithdrawalsDir / "pyspec_tests" / path / "post.ssz_snappy"):
@@ -352,14 +386,12 @@ suite baseDescription & "Withdrawals " & preset():
     test prefix & baseDescription & "Withdrawals - " & path:
       let
         testDir = OpWithdrawalsDir / "pyspec_tests" / path
-        preState =
-          parseTest(testDir/"pre.ssz_snappy", SSZ, ref gloas.BeaconState)
+        preState = parseTest(testDir / "pre.ssz_snappy", SSZ, ref gloas.BeaconState)
         done = process_withdrawals(preState[])
 
-      if fileExists(testDir/"post.ssz_snappy"):
+      if fileExists(testDir / "post.ssz_snappy"):
         let
-          postState = parseTest(
-            testDir/"post.ssz_snappy", SSZ, ref gloas.BeaconState)
+          postState = parseTest(testDir / "post.ssz_snappy", SSZ, ref gloas.BeaconState)
           pass = preState[].hash_tree_root() == postState[].hash_tree_root()
         if not pass:
           reportDiff(preState, postState)
@@ -367,4 +399,5 @@ suite baseDescription & "Withdrawals " & preset():
           done.isOk()
           pass
       else:
-        check: done.isErr()
+        check:
+          done.isErr()

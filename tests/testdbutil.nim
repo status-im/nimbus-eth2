@@ -22,7 +22,8 @@ proc makeTestDB*(
     cfg: RuntimeConfig,
     validators: Natural,
     eth1Data = Opt.none(Eth1Data),
-    lightClientDataImportBackfill = true): BeaconChainDB =
+    lightClientDataImportBackfill = true,
+): BeaconChainDB =
   # Blob support requires DENEB_FORK_EPOCH != FAR_FUTURE_EPOCH
   # Data column support requires GLOAS_FORK_EPOCH != FAR_FUTURE_EPOCH
   var cfg = cfg
@@ -48,14 +49,19 @@ proc makeTestDB*(
         forkyState.root = hash_tree_root(forkyState.data)
 
   result = BeaconChainDB.new(
-    "", cfg, inMemory = true,
-    lightClientDataImportBackfill = lightClientDataImportBackfill)
+    "",
+    cfg,
+    inMemory = true,
+    lightClientDataImportBackfill = lightClientDataImportBackfill,
+  )
   ChainDAGRef.preInit(result, genState[])
 
 proc getEarliestInvalidBlockRoot*(
-    dag: ChainDAGRef, initialSearchRoot: Eth2Digest,
-    latestValidHash: Eth2Digest, defaultEarliestInvalidBlockRoot: Eth2Digest):
-    Eth2Digest =
+    dag: ChainDAGRef,
+    initialSearchRoot: Eth2Digest,
+    latestValidHash: Eth2Digest,
+    defaultEarliestInvalidBlockRoot: Eth2Digest,
+): Eth2Digest =
   # Earliest within a chain/fork in question, per LVH definition. Intended to
   # be called with `initialRoot` as the parent of the block regarding which a
   # newPayload or forkchoiceUpdated execution_status has been received as the
@@ -72,42 +78,38 @@ proc getEarliestInvalidBlockRoot*(
 
   # Only allow this special case outside loop; it's when the LVH is the direct
   # parent of the reported invalid block
-  if  curBlck.executionBlockHash.isSome and
+  if curBlck.executionBlockHash.isSome and
       curBlck.executionBlockHash.get == latestValidHash:
     return defaultEarliestInvalidBlockRoot
 
   while true:
     # This was supposed to have been either caught by the pre-loop check or the
     # parent check.
-    if  curBlck.executionBlockHash.isSome and
+    if curBlck.executionBlockHash.isSome and
         curBlck.executionBlockHash.get == latestValidHash:
       doAssert false, "getEarliestInvalidBlockRoot: unexpected LVH in loop body"
 
     if (curBlck.parent.isNil) or
-       curBlck.parent.executionBlockHash.get(latestValidHash) ==
-         latestValidHash:
+        curBlck.parent.executionBlockHash.get(latestValidHash) == latestValidHash:
       break
     curBlck = curBlck.parent
 
   curBlck.root
 
-func allExpectedBlockIds(
-    dag: ChainDAGRef, minSlot = GENESIS_SLOT): HashSet[BlockId] =
+func allExpectedBlockIds(dag: ChainDAGRef, minSlot = GENESIS_SLOT): HashSet[BlockId] =
   for head in dag.heads:
     var cur = head
-    while cur != nil and cur.slot >= minSlot and
-        not result.containsOrIncl(cur.bid):
+    while cur != nil and cur.slot >= minSlot and not result.containsOrIncl(cur.bid):
       cur = cur.parent
 
 func forkBlocksMatchHeads*(dag: ChainDAGRef): bool =
   let expected = dag.allExpectedBlockIds
-  expected.len == dag.forkBlocks.len and
-  expected.allIt(dag.containsForkBlock(it.root))
+  expected.len == dag.forkBlocks.len and expected.allIt(dag.containsForkBlock(it.root))
 
 func forkChoiceMatchesHeads*(pool: AttestationPool): bool =
   let expected = pool.dag.allExpectedBlockIds
   expected.len == pool.forkChoice.backend.proto_array.indices.len and
-  expected.allIt(it.root in pool.forkChoice.backend)
+    expected.allIt(it.root in pool.forkChoice.backend)
 
 func lcDataMatchesHeads*(dag: ChainDAGRef): bool =
   let expected =
@@ -116,10 +118,11 @@ func lcDataMatchesHeads*(dag: ChainDAGRef): bool =
     else:
       HashSet[BlockId]()
   expected.len == dag.lcDataStore.cache.data.len and
-  expected.allIt(it in dag.lcDataStore.cache.data)
+    expected.allIt(it in dag.lcDataStore.cache.data)
 
 proc lcBackfillDataMatchesFinalized*(
-    dag: ChainDAGRef, startEpoch = dag.cfg.ALTAIR_FORK_EPOCH): bool =
+    dag: ChainDAGRef, startEpoch = dag.cfg.ALTAIR_FORK_EPOCH
+): bool =
   let
     db = dag.lcDataStore.db
     altairEpoch = dag.cfg.ALTAIR_FORK_EPOCH
@@ -142,12 +145,9 @@ proc lcBackfillDataMatchesFinalized*(
       checkpoint = dag.getBlockIdAtSlot(epoch.start_slot).valueOr:
         return false
       contextEpoch =
-        if checkpoint.bid.slot >= firstSlot:
-          checkpoint.bid.slot.epoch
-        else:
-          epoch
-      contextLcDataFork = lcDataForkAtConsensusFork(
-        dag.cfg.consensusForkAtEpoch(contextEpoch))
+        if checkpoint.bid.slot >= firstSlot: checkpoint.bid.slot.epoch else: epoch
+      contextLcDataFork =
+        lcDataForkAtConsensusFork(dag.cfg.consensusForkAtEpoch(contextEpoch))
     var data: ForkedLightClientEpochData
     data.toLightClientBackfillData = db.getBackfillData(epoch)
     if data.kind != contextLcDataFork:
@@ -160,8 +160,7 @@ proc lcBackfillDataMatchesFinalized*(
         if firstSlot > GENESIS_SLOT:
           let parent = dag.getBlockIdAtSlot(firstSlot - 1).valueOr:
             return false
-          if forkyEpochData.parent_block_header.hash_tree_root() !=
-              parent.bid.root:
+          if forkyEpochData.parent_block_header.hash_tree_root() != parent.bid.root:
             return false
           if epoch > altairEpoch and parent.isProposed:
             finalityBid.ok parent.bid
@@ -195,8 +194,9 @@ proc lcBackfillDataMatchesFinalized*(
               const gindex =
                 lcDataForkAtConsensusFork(consensusFork).finalized_root_gindex
               if not is_valid_normalized_merkle_branch(
-                  forkyEpochData.finalized_root, forkyEpochData.finality_branch,
-                  gindex, forkyBlck.message.state_root):
+                forkyEpochData.finalized_root, forkyEpochData.finality_branch, gindex,
+                forkyBlck.message.state_root,
+              ):
                 return false
             else:
               return false

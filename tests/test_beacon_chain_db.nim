@@ -19,11 +19,9 @@ import
 from std/algorithm import sort
 from std/sequtils import allIt, countIt
 from snappy import encodeFramed, uncompressedLenFramed
-from ../beacon_chain/consensus_object_pools/block_pools_types import
-  ChainDAGRef
+from ../beacon_chain/consensus_object_pools/block_pools_types import ChainDAGRef
 from ../beacon_chain/consensus_object_pools/blockchain_dag import init
-from ../beacon_chain/spec/beaconstate import
-  initialize_hashed_beacon_state_from_eth1
+from ../beacon_chain/spec/beaconstate import initialize_hashed_beacon_state_from_eth1
 from ../beacon_chain/spec/state_transition import noRollback
 from ../beacon_chain/validators/validator_monitor import ValidatorMonitor
 from ./consensus_spec/fixtures_utils import genesisTestruntimeConfig
@@ -94,24 +92,20 @@ template TrustedBeaconBlock(kind: static ConsensusFork): typedesc =
     {.error: "TrustedBeaconBlock unsupported in " & $kind.}
 
 proc getStateRef(
-    db: BeaconChainDB,
-    consensusFork: static ConsensusFork,
-    root: Eth2Digest): auto =
+    db: BeaconChainDB, consensusFork: static ConsensusFork, root: Eth2Digest
+): auto =
   # load beaconstate the way the block pool does it - into an existing instance
-  var res: consensusFork.NilableBeaconStateRef =
-    (consensusFork.BeaconStateRef)()
+  var res: consensusFork.NilableBeaconStateRef = (consensusFork.BeaconStateRef)()
   if not db.getState(root, res[], noRollback):
     res = nil
   res
 
 func withDigest(blck: ForkyTrustedBeaconBlock): auto =
-  typeof(blck).kind.TrustedSignedBeaconBlock(
-    message: blck,
-    root: hash_tree_root(blck))
+  typeof(blck).kind.TrustedSignedBeaconBlock(message: blck, root: hash_tree_root(blck))
 
 proc getTestStates(
-    cfg: RuntimeConfig,
-    consensusFork: ConsensusFork): seq[ref ForkedHashedBeaconState] =
+    cfg: RuntimeConfig, consensusFork: ConsensusFork
+): seq[ref ForkedHashedBeaconState] =
   let
     db = cfg.makeTestDB(SLOTS_PER_EPOCH)
     validatorMonitor = newClone(ValidatorMonitor.init(cfg))
@@ -119,7 +113,7 @@ proc getTestStates(
   var testStates = getTestStates(dag.headState, consensusFork)
 
   # Ensure transitions beyond just adding validators and increasing slots
-  sort(testStates) do (x, y: ref ForkedHashedBeaconState) -> int:
+  sort(testStates) do(x, y: ref ForkedHashedBeaconState) -> int:
     cmp($x[].root, $y[].root)
 
   testStates
@@ -171,8 +165,8 @@ suite "Beacon chain DB" & preset():
 
   template doBlockTest(consensusFork: static ConsensusFork): untyped =
     block:
-      let db = BeaconChainDB.new(
-        "", consensusFork.genesisTestRuntimeConfig, inMemory = true)
+      let db =
+        BeaconChainDB.new("", consensusFork.genesisTestRuntimeConfig, inMemory = true)
 
       let
         signedBlock = withDigest((consensusFork.TrustedBeaconBlock)())
@@ -187,8 +181,7 @@ suite "Beacon chain DB" & preset():
         let ok = db.containsBlock(root, consensusFork.TrustedSignedBeaconBlock)
         check ok == (consensusFork == fork)
       check:
-        db.getBlock(
-          root, consensusFork.TrustedSignedBeaconBlock).get() == signedBlock
+        db.getBlock(root, consensusFork.TrustedSignedBeaconBlock).get() == signedBlock
         db.getBlockSSZ(root, tmp, consensusFork.TrustedSignedBeaconBlock)
         db.getBlockSZ(root, tmp2, consensusFork.TrustedSignedBeaconBlock)
         tmp == SSZ.encode(signedBlock)
@@ -250,8 +243,7 @@ suite "Beacon chain DB" & preset():
       else:
         consensusFork.doStateTest()
 
-  template doStateTestReusingBuffers(
-      consensusFork: static ConsensusFork): untyped =
+  template doStateTestReusingBuffers(consensusFork: static ConsensusFork): untyped =
     block:
       let
         db = cfg.makeTestDB(SLOTS_PER_EPOCH)
@@ -291,18 +283,26 @@ suite "Beacon chain DB" & preset():
       let i = db.immutableValidators.len div 2
       var credentials = db.immutableValidators[i].withdrawal_credentials
       credentials.data[0] = ETH1_ADDRESS_WITHDRAWAL_PREFIX
-      db.immutableValidatorsDb.put(i, ImmutableValidatorDataDb2(
-        pubkey: db.immutableValidators[i].pubkey.toUncompressed(),
-        withdrawal_credentials: credentials))
+      db.immutableValidatorsDb.put(
+        i,
+        ImmutableValidatorDataDb2(
+          pubkey: db.immutableValidators[i].pubkey.toUncompressed(),
+          withdrawal_credentials: credentials,
+        ),
+      )
 
     let db2 = BeaconChainDB.new(db.db, cfg)
 
     # New validators get appended to immutableValidators with latest credentials
     block:
       let state = assignClone(testStates[ConsensusFork.Capella][0][])
-      template forkyState: untyped = state[].capellaData
+      template forkyState(): untyped =
+        state[].capellaData
+
       for i in 0 ..< forkyState.data.validators.len:
-        template val: auto = forkyState.data.validators.mitem(i)
+        template val(): auto =
+          forkyState.data.validators.mitem(i)
+
         val.withdrawal_credentials.data[0] = ETH1_ADDRESS_WITHDRAWAL_PREFIX
       forkyState.root = hash_tree_root(forkyState.data)
       db2.putState(forkyState.root, forkyState.data)
@@ -310,7 +310,9 @@ suite "Beacon chain DB" & preset():
     # Storing a pre-Capella state restores pre-Capella withdrawal credentials
     # (e.g., importing from Era file)
     let state = testStates[ConsensusFork.Bellatrix][0]
-    template forkyState: untyped = state[].bellatrixData
+    template forkyState(): untyped =
+      state[].bellatrixData
+
     db2.putState(forkyState.root, forkyState.data)
 
     # Check that restored pre-Capella withdrawal credentials are persisted
@@ -328,8 +330,8 @@ suite "Beacon chain DB" & preset():
         validatorMonitor = newClone(ValidatorMonitor.init(cfg))
       var dag = init(ChainDAGRef, cfg, db, validatorMonitor, {})
       let
-        state = ForkedHashedBeaconState.new(
-          (ref consensusFork.BeaconState)(slot: 10.Slot)[])
+        state =
+          ForkedHashedBeaconState.new((ref consensusFork.BeaconState)(slot: 10.Slot)[])
         root = ZERO_HASH
 
       db.putCorruptState(consensusFork, root)
@@ -350,7 +352,8 @@ suite "Beacon chain DB" & preset():
         state[].phase0Data.data.slot != 10.Slot
 
   withAll(ConsensusFork):
-    let name = "sanity check " & $consensusFork &
+    let name =
+      "sanity check " & $consensusFork &
       (if consensusFork > ConsensusFork.Phase0: " and cross-fork" else: "") &
       " getState rollback"
     test name & preset():
@@ -363,12 +366,13 @@ suite "Beacon chain DB" & preset():
     let db = BeaconChainDB.new("", cfg, inMemory = true)
 
     let
-      a0 = withDigest(
-        (phase0.TrustedBeaconBlock)(slot: GENESIS_SLOT + 0))
+      a0 = withDigest((phase0.TrustedBeaconBlock)(slot: GENESIS_SLOT + 0))
       a1 = withDigest(
-        (phase0.TrustedBeaconBlock)(slot: GENESIS_SLOT + 1, parent_root: a0.root))
+        (phase0.TrustedBeaconBlock)(slot: GENESIS_SLOT + 1, parent_root: a0.root)
+      )
       a2 = withDigest(
-        (phase0.TrustedBeaconBlock)(slot: GENESIS_SLOT + 2, parent_root: a1.root))
+        (phase0.TrustedBeaconBlock)(slot: GENESIS_SLOT + 2, parent_root: a1.root)
+      )
 
     doAssert db.getAncestorSummaries(a0.root).countIt(true) == 0
     doAssert db.getAncestorSummaries(a2.root).countIt(true) == 0
@@ -397,10 +401,15 @@ suite "Beacon chain DB" & preset():
     # not be deserialized because the deserialization was too strict.
     let db = BeaconChainDB.new("", cfg, inMemory = true)
 
-    let
-      state = newClone(initialize_hashed_beacon_state_from_eth1(
-        cfg, mockEth1BlockHash, 0,
-        makeInitialDeposits(cfg, SLOTS_PER_EPOCH), {skipBlsValidation}))
+    let state = newClone(
+      initialize_hashed_beacon_state_from_eth1(
+        cfg,
+        mockEth1BlockHash,
+        0,
+        makeInitialDeposits(cfg, SLOTS_PER_EPOCH),
+        {skipBlsValidation},
+      )
+    )
 
     db.putState(state[].root, state[].data)
 
@@ -433,10 +442,8 @@ suite "Beacon chain DB" & preset():
 
   test "sanity check blobs" & preset():
     const
-      blockHeader0 = SignedBeaconBlockHeader(
-        message: BeaconBlockHeader(slot: Slot(0)))
-      blockHeader1 = SignedBeaconBlockHeader(
-        message: BeaconBlockHeader(slot: Slot(1)))
+      blockHeader0 = SignedBeaconBlockHeader(message: BeaconBlockHeader(slot: Slot(0)))
+      blockHeader1 = SignedBeaconBlockHeader(message: BeaconBlockHeader(slot: Slot(1)))
 
     let
       blockRoot0 = hash_tree_root(blockHeader0.message)
@@ -510,10 +517,8 @@ suite "Beacon chain DB" & preset():
 
   test "sanity check fulu data columns" & preset():
     const
-      blockHeader0 = SignedBeaconBlockHeader(
-        message: BeaconBlockHeader(slot: Slot(0)))
-      blockHeader1 = SignedBeaconBlockHeader(
-        message: BeaconBlockHeader(slot: Slot(1)))
+      blockHeader0 = SignedBeaconBlockHeader(message: BeaconBlockHeader(slot: Slot(0)))
+      blockHeader1 = SignedBeaconBlockHeader(message: BeaconBlockHeader(slot: Slot(1)))
 
     let
       blockRoot0 = hash_tree_root(blockHeader0.message)
@@ -521,12 +526,12 @@ suite "Beacon chain DB" & preset():
 
       # Ensure minimal-difference pairs on both block root and
       # data column index to verify that the columnkey uses both
-      dataColumnSidecar0 = newClone(fulu.DataColumnSidecar(
-        signed_block_header: blockHeader0, index: 3))
-      dataColumnSidecar1 = newClone(fulu.DataColumnSidecar(
-        signed_block_header: blockHeader0, index: 2))
-      dataColumnSidecar2 = newClone(fulu.DataColumnSidecar(
-        signed_block_header: blockHeader1, index: 2))
+      dataColumnSidecar0 =
+        newClone(fulu.DataColumnSidecar(signed_block_header: blockHeader0, index: 3))
+      dataColumnSidecar1 =
+        newClone(fulu.DataColumnSidecar(signed_block_header: blockHeader0, index: 2))
+      dataColumnSidecar2 =
+        newClone(fulu.DataColumnSidecar(signed_block_header: blockHeader1, index: 2))
 
       db = cfg.makeTestDB(SLOTS_PER_EPOCH)
 
@@ -613,21 +618,19 @@ suite "Beacon chain DB" & preset():
 
   test "sanity check gloas data columns" & preset():
     const
-      blockHeader0 = SignedBeaconBlockHeader(
-        message: BeaconBlockHeader(slot: Slot(0)))
-      blockHeader1 = SignedBeaconBlockHeader(
-        message: BeaconBlockHeader(slot: Slot(1)))
+      blockHeader0 = SignedBeaconBlockHeader(message: BeaconBlockHeader(slot: Slot(0)))
+      blockHeader1 = SignedBeaconBlockHeader(message: BeaconBlockHeader(slot: Slot(1)))
 
     let
       blockRoot0 = hash_tree_root(blockHeader0.message)
       blockRoot1 = hash_tree_root(blockHeader1.message)
 
-      dataColumnSidecar0 = newClone(gloas.DataColumnSidecar(
-        index: 3, beacon_block_root: blockRoot0))
-      dataColumnSidecar1 = newClone(gloas.DataColumnSidecar(
-        index: 2, beacon_block_root: blockRoot0))
-      dataColumnSidecar2 = newClone(gloas.DataColumnSidecar(
-        index: 2, beacon_block_root: blockRoot1))
+      dataColumnSidecar0 =
+        newClone(gloas.DataColumnSidecar(index: 3, beacon_block_root: blockRoot0))
+      dataColumnSidecar1 =
+        newClone(gloas.DataColumnSidecar(index: 2, beacon_block_root: blockRoot0))
+      dataColumnSidecar2 =
+        newClone(gloas.DataColumnSidecar(index: 2, beacon_block_root: blockRoot1))
 
       db = cfg.makeTestDB(SLOTS_PER_EPOCH)
 
@@ -735,10 +738,8 @@ suite "Beacon chain DB" & preset():
 
   test "batch delete data columns" & preset():
     const
-      blockHeader0 = SignedBeaconBlockHeader(
-        message: BeaconBlockHeader(slot: Slot(0)))
-      blockHeader1 = SignedBeaconBlockHeader(
-        message: BeaconBlockHeader(slot: Slot(1)))
+      blockHeader0 = SignedBeaconBlockHeader(message: BeaconBlockHeader(slot: Slot(0)))
+      blockHeader1 = SignedBeaconBlockHeader(message: BeaconBlockHeader(slot: Slot(1)))
 
     let
       blockRoot0 = hash_tree_root(blockHeader0.message)
@@ -751,14 +752,18 @@ suite "Beacon chain DB" & preset():
       fuluSeed: seq[ref fulu.DataColumnSidecar]
       gloasSeed: seq[ref gloas.DataColumnSidecar]
     for idx in [ColumnIndex 0, 1, 5, 42, 127]:
-      fuluSeed.add newClone(fulu.DataColumnSidecar(
-        index: idx, signed_block_header: blockHeader0))
-      fuluSeed.add newClone(fulu.DataColumnSidecar(
-        index: idx, signed_block_header: blockHeader1))
-      gloasSeed.add newClone(gloas.DataColumnSidecar(
-        index: idx, beacon_block_root: blockRoot0))
-      gloasSeed.add newClone(gloas.DataColumnSidecar(
-        index: idx, beacon_block_root: blockRoot1))
+      fuluSeed.add newClone(
+        fulu.DataColumnSidecar(index: idx, signed_block_header: blockHeader0)
+      )
+      fuluSeed.add newClone(
+        fulu.DataColumnSidecar(index: idx, signed_block_header: blockHeader1)
+      )
+      gloasSeed.add newClone(
+        gloas.DataColumnSidecar(index: idx, beacon_block_root: blockRoot0)
+      )
+      gloasSeed.add newClone(
+        gloas.DataColumnSidecar(index: idx, beacon_block_root: blockRoot1)
+      )
     db.putDataColumnSidecars(fuluSeed)
     db.putDataColumnSidecars(gloasSeed)
 
@@ -799,10 +804,8 @@ suite "Beacon chain DB" & preset():
 
   test "batch put data columns" & preset():
     const
-      blockHeader0 = SignedBeaconBlockHeader(
-        message: BeaconBlockHeader(slot: Slot(0)))
-      blockHeader1 = SignedBeaconBlockHeader(
-        message: BeaconBlockHeader(slot: Slot(1)))
+      blockHeader0 = SignedBeaconBlockHeader(message: BeaconBlockHeader(slot: Slot(0)))
+      blockHeader1 = SignedBeaconBlockHeader(message: BeaconBlockHeader(slot: Slot(1)))
 
     let
       blockRoot0 = hash_tree_root(blockHeader0.message)
@@ -818,11 +821,13 @@ suite "Beacon chain DB" & preset():
     # the cache-invalidation path (header changes mid-batch).
     var fuluBatch: seq[ref fulu.DataColumnSidecar]
     for idx in [ColumnIndex 0, 1, 5, 42, 127]:
-      fuluBatch.add newClone(fulu.DataColumnSidecar(
-        index: idx, signed_block_header: blockHeader0))
+      fuluBatch.add newClone(
+        fulu.DataColumnSidecar(index: idx, signed_block_header: blockHeader0)
+      )
     for idx in [ColumnIndex 0, 7, 99]:
-      fuluBatch.add newClone(fulu.DataColumnSidecar(
-        index: idx, signed_block_header: blockHeader1))
+      fuluBatch.add newClone(
+        fulu.DataColumnSidecar(index: idx, signed_block_header: blockHeader1)
+      )
 
     db.putDataColumnSidecars(fuluBatch)
 
@@ -856,11 +861,13 @@ suite "Beacon chain DB" & preset():
     # INSERT path is the same and must still round-trip correctly.
     var gloasBatch: seq[ref gloas.DataColumnSidecar]
     for idx in [ColumnIndex 0, 1, 5, 42, 127]:
-      gloasBatch.add newClone(gloas.DataColumnSidecar(
-        index: idx, beacon_block_root: blockRoot0))
+      gloasBatch.add newClone(
+        gloas.DataColumnSidecar(index: idx, beacon_block_root: blockRoot0)
+      )
     for idx in [ColumnIndex 0, 7]:
-      gloasBatch.add newClone(gloas.DataColumnSidecar(
-        index: idx, beacon_block_root: blockRoot1))
+      gloasBatch.add newClone(
+        gloas.DataColumnSidecar(index: idx, beacon_block_root: blockRoot1)
+      )
 
     db.putDataColumnSidecars(gloasBatch)
 
@@ -886,19 +893,19 @@ suite "Beacon chain DB" & preset():
 
   test "sanity check execution payload envelopes" & preset():
     const
-      blockHeader0 = SignedBeaconBlockHeader(
-        message: BeaconBlockHeader(slot: Slot(0)))
-      blockHeader1 = SignedBeaconBlockHeader(
-        message: BeaconBlockHeader(slot: Slot(1)))
+      blockHeader0 = SignedBeaconBlockHeader(message: BeaconBlockHeader(slot: Slot(0)))
+      blockHeader1 = SignedBeaconBlockHeader(message: BeaconBlockHeader(slot: Slot(1)))
 
     let
       blockRoot0 = hash_tree_root(blockHeader0.message)
       blockRoot1 = hash_tree_root(blockHeader1.message)
 
       envelope0 = gloas.SignedExecutionPayloadEnvelope(
-        message: gloas.ExecutionPayloadEnvelope(beacon_block_root: blockRoot0))
+        message: gloas.ExecutionPayloadEnvelope(beacon_block_root: blockRoot0)
+      )
       envelope1 = gloas.SignedExecutionPayloadEnvelope(
-        message: gloas.ExecutionPayloadEnvelope(beacon_block_root: blockRoot1))
+        message: gloas.ExecutionPayloadEnvelope(beacon_block_root: blockRoot1)
+      )
 
       db = cfg.makeTestDB(SLOTS_PER_EPOCH)
 
@@ -917,8 +924,8 @@ suite "Beacon chain DB" & preset():
     check:
       db.containsExecutionPayloadEnvelope(blockRoot0)
       not db.containsExecutionPayloadEnvelope(blockRoot1)
-      db.getExecutionPayloadEnvelope(blockRoot0).get()
-        .message.beacon_block_root == blockRoot0
+      db.getExecutionPayloadEnvelope(blockRoot0).get().message.beacon_block_root ==
+        blockRoot0
       not db.getExecutionPayloadEnvelope(blockRoot1).isSome()
       db.getExecutionPayloadEnvelopeSZ(blockRoot0, data)
       not db.getExecutionPayloadEnvelopeSZ(blockRoot1, data)
@@ -971,23 +978,24 @@ suite "Quarantine" & preset():
     res
 
   func genDataColumnSidecar[T: fulu.DataColumnSidecar](
-      index: int, slot: int, proposer_index: int): T =
+      index: int, slot: int, proposer_index: int
+  ): T =
     T(
       index: ColumnIndex(index),
       signed_block_header: SignedBeaconBlockHeader(
-        message: BeaconBlockHeader(
-          slot: Slot(slot),
-          proposer_index: uint64(proposer_index))))
+        message:
+          BeaconBlockHeader(slot: Slot(slot), proposer_index: uint64(proposer_index))
+      ),
+    )
 
   func genDataColumnSidecar[T: gloas.DataColumnSidecar](
-      index: int, slot: int, _: int): T =
-    T(
-      index: ColumnIndex(index),
-      slot: Slot(slot))
+      index: int, slot: int, _: int
+  ): T =
+    T(index: ColumnIndex(index), slot: Slot(slot))
 
   func cmp(
-      a: openArray[ref fulu.DataColumnSidecar|ref gloas.DataColumnSidecar],
-      b: openArray[ref fulu.DataColumnSidecar|ref gloas.DataColumnSidecar]
+      a: openArray[ref fulu.DataColumnSidecar | ref gloas.DataColumnSidecar],
+      b: openArray[ref fulu.DataColumnSidecar | ref gloas.DataColumnSidecar],
   ): bool =
     if len(a) != len(b):
       return false
@@ -1018,22 +1026,17 @@ suite "Quarantine" & preset():
 
   proc getSidecars(
       quarantine: QuarantineDB,
-      T: typedesc[fulu.DataColumnSidecar|gloas.DataColumnSidecar],
-      blockRoot: Eth2Digest
+      T: typedesc[fulu.DataColumnSidecar | gloas.DataColumnSidecar],
+      blockRoot: Eth2Digest,
   ): seq[ref T] =
     var res: seq[ref T]
     for item in quarantine.sidecars(T, blockRoot):
       res.add(newClone(item))
     res
 
-  proc runDataSidecarTest(
-      quarantine: QuarantineDB,
-      T: typedesc[ForkyDataSidecar]
-  ) =
+  proc runDataSidecarTest(quarantine: QuarantineDB, T: typedesc[ForkyDataSidecar]) =
     let
-      broots = @[
-        genBlockRoot(100), genBlockRoot(200), genBlockRoot(300)
-      ]
+      broots = @[genBlockRoot(100), genBlockRoot(200), genBlockRoot(300)]
       sidecars = generateDataColumnSidecars[T]()
       offsets =
         when T is deneb.BlobSidecar:
@@ -1051,12 +1054,12 @@ suite "Quarantine" & preset():
     quarantine.removeDataSidecars(T, broots[1])
     quarantine.removeDataSidecars(T, broots[2])
 
-    quarantine.putDataSidecars(broots[0],
-      sidecars.toOpenArray(offsets[0][0], offsets[0][1]))
+    quarantine.putDataSidecars(
+      broots[0], sidecars.toOpenArray(offsets[0][0], offsets[0][1])
+    )
 
     block:
-      let
-        res1 = quarantine.getSidecars(T, broots[0])
+      let res1 = quarantine.getSidecars(T, broots[0])
       check:
         quarantine.sidecarsCount(T) == len(res1)
         len(res1) == (offsets[0][1] - offsets[0][0] + 1)
@@ -1064,8 +1067,9 @@ suite "Quarantine" & preset():
         len(quarantine.getSidecars(T, broots[1])) == 0
         len(quarantine.getSidecars(T, broots[2])) == 0
 
-    quarantine.putDataSidecars(broots[1],
-      sidecars.toOpenArray(offsets[1][0], offsets[1][1]))
+    quarantine.putDataSidecars(
+      broots[1], sidecars.toOpenArray(offsets[1][0], offsets[1][1])
+    )
 
     block:
       let
@@ -1079,8 +1083,9 @@ suite "Quarantine" & preset():
         cmp(res2, sidecars.toOpenArray(offsets[1][0], offsets[1][1])) == true
         len(quarantine.getSidecars(T, broots[2])) == 0
 
-    quarantine.putDataSidecars(broots[2],
-      sidecars.toOpenArray(offsets[2][0], offsets[2][1]))
+    quarantine.putDataSidecars(
+      broots[2], sidecars.toOpenArray(offsets[2][0], offsets[2][1])
+    )
 
     block:
       let
@@ -1113,8 +1118,7 @@ suite "Quarantine" & preset():
     quarantine.removeDataSidecars(T, broots[0])
 
     block:
-      let
-        res3 = quarantine.getSidecars(T, broots[2])
+      let res3 = quarantine.getSidecars(T, broots[2])
       check:
         len(quarantine.getSidecars(T, broots[0])) == 0
         len(quarantine.getSidecars(T, broots[1])) == 0
@@ -1138,9 +1142,8 @@ suite "Quarantine" & preset():
 
 suite "FinalizedBlocks" & preset():
   test "Basic ops" & preset():
-    let
-      db = SqStoreRef.init("", "test", inMemory = true).expect(
-        "working database (out of memory?)")
+    let db = SqStoreRef.init("", "test", inMemory = true)
+      .expect("working database (out of memory?)")
 
     var s = FinalizedBlocks.init(db, "finalized_blocks").get()
 
@@ -1164,7 +1167,9 @@ suite "FinalizedBlocks" & preset():
 
     var items = 0
     for k, v in s:
-      check: k in [Slot 0, Slot 5]
+      check:
+        k in [Slot 0, Slot 5]
       items += 1
 
-    check: items == 2
+    check:
+      items == 2

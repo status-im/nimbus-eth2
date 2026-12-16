@@ -19,11 +19,15 @@ import
   ../beacon_chain/fork_choice/fork_choice,
   ../beacon_chain/consensus_object_pools/[
     block_quarantine, blockchain_dag, block_clearance, attestation_pool,
-    envelope_quarantine, sync_committee_msg_pool],
+    envelope_quarantine, sync_committee_msg_pool,
+  ],
   ../beacon_chain/spec/[state_transition, helpers, network, validator],
   ../beacon_chain/validators/validator_pool,
   # Test utilities
-  ./testutil, ./testdbutil, ./testblockutil, ./consensus_spec/fixtures_utils
+  ./testutil,
+  ./testdbutil,
+  ./testblockutil,
+  ./consensus_spec/fixtures_utils
 
 from std/sequtils import count, toSeq
 from ./testbcutil import addHeadBlock
@@ -42,8 +46,8 @@ suite "Gossip validation " & preset():
       rng = HmacDrbgContext.new()
       cfg = genesisTestRuntimeConfig(ConsensusFork.Electra)
       validatorMonitor = newClone(ValidatorMonitor.init(cfg))
-      dag = ChainDAGRef.init(
-        cfg, cfg.makeTestDB(SLOTS_PER_EPOCH * 3), validatorMonitor, {})
+      dag =
+        ChainDAGRef.init(cfg, cfg.makeTestDB(SLOTS_PER_EPOCH * 3), validatorMonitor, {})
       quarantine = newClone(Quarantine.init(dag.cfg))
       envQuarantine = newClone(EnvelopeQuarantine.init())
       pool {.used.} = newClone(AttestationPool.init(dag, quarantine))
@@ -53,25 +57,28 @@ suite "Gossip validation " & preset():
       verifier {.used.} = BatchVerifier.init(rng, taskpool)
       cache: StateCache
       info: ForkedEpochInfo
-    let batchCrypto {.used.} = BatchCrypto.new(
-      rng, cfg.timeParams, eager = proc(): bool = false,
-      genesis_validators_root = dag.genesis_validators_root, taskpool).expect(
-        "working batcher")
+    let batchCrypto {.used.} = BatchCrypto
+      .new(
+        rng,
+        cfg.timeParams,
+        eager = proc(): bool =
+          false,
+        genesis_validators_root = dag.genesis_validators_root,
+        taskpool,
+      )
+      .expect("working batcher")
     # Slot 0 is a finalized slot - won't be making attestations for it..
-    check cfg.process_slots(
-      state[], state[].slot + 1, cache, info, {}).isOk()
+    check cfg.process_slots(state[], state[].slot + 1, cache, info, {}).isOk()
 
   teardown:
     taskpool.shutdown()
 
   test "Empty committee when no committee for slot":
     template committee(idx: uint64): untyped =
-      get_beacon_committee(
-        dag.headState, dag.head.slot, idx.CommitteeIndex, cache)
+      get_beacon_committee(dag.headState, dag.head.slot, idx.CommitteeIndex, cache)
 
     template committeeLen(idx: uint64): untyped =
-      get_beacon_committee_len(
-        dag.headState, dag.head.slot, idx.CommitteeIndex, cache)
+      get_beacon_committee_len(dag.headState, dag.head.slot, idx.CommitteeIndex, cache)
 
     check:
       committee(0).len > 0
@@ -84,64 +91,95 @@ suite "Gossip validation " & preset():
   test "validateAttestation":
     var cache: StateCache
     for blck in makeTestBlocks(
-        dag.headState, cache, int(SLOTS_PER_EPOCH * 5), attested = false):
-      let added = dag.addHeadBlock(verifier, blck.electraData) do (
-          blckRef: BlockRef, signedBlock: electra.TrustedSignedBeaconBlock,
-          state: electra.BeaconState,
-          epochRef: EpochRef, unrealized: FinalityCheckpoints):
+      dag.headState, cache, int(SLOTS_PER_EPOCH * 5), attested = false
+    ):
+      let added = dag.addHeadBlock(verifier, blck.electraData) do(
+        blckRef: BlockRef,
+        signedBlock: electra.TrustedSignedBeaconBlock,
+        state: electra.BeaconState,
+        epochRef: EpochRef,
+        unrealized: FinalityCheckpoints
+      ):
         # Callback add to fork choice if valid
         pool[].addForkChoice(
-          epochRef, blckRef, unrealized, signedBlock.message,
-          blckRef.slot.start_beacon_time(cfg.timeParams))
+          epochRef,
+          blckRef,
+          unrealized,
+          signedBlock.message,
+          blckRef.slot.start_beacon_time(cfg.timeParams),
+        )
 
-      check: added.isOk()
+      check:
+        added.isOk()
       dag.updateHead(added[], quarantine[], [])
       pruneAtFinalization(dag, pool[])
 
     let
       # Create attestations for slot 1
-      beacon_committee = get_beacon_committee(
-        dag.headState, dag.head.slot, 0.CommitteeIndex, cache)
-      att_1_0 = makeSingleAttestation(
-        dag.headState, dag.head.root, beacon_committee[0], cache)
-      att_1_1 = makeSingleAttestation(
-        dag.headState, dag.head.root, beacon_committee[1], cache)
+      beacon_committee =
+        get_beacon_committee(dag.headState, dag.head.slot, 0.CommitteeIndex, cache)
+      att_1_0 =
+        makeSingleAttestation(dag.headState, dag.head.root, beacon_committee[0], cache)
+      att_1_1 =
+        makeSingleAttestation(dag.headState, dag.head.root, beacon_committee[1], cache)
 
       committees_per_slot =
-        get_committee_count_per_slot(
-          dag.headState, att_1_0.data.slot.epoch, cache)
+        get_committee_count_per_slot(dag.headState, att_1_0.data.slot.epoch, cache)
 
       subnet = compute_subnet_for_attestation(
-        committees_per_slot, att_1_0.data.slot, 0.CommitteeIndex)
+        committees_per_slot, att_1_0.data.slot, 0.CommitteeIndex
+      )
 
       beaconTime = att_1_0.data.slot.start_beacon_time(cfg.timeParams)
 
     check:
-      validateAttestation(pool, batchCrypto, envQuarantine, att_1_0, beaconTime, subnet, true).waitFor().isOk
+      validateAttestation(
+        pool, batchCrypto, envQuarantine, att_1_0, beaconTime, subnet, true
+      )
+        .waitFor().isOk
 
       # Same validator again
-      validateAttestation(pool, batchCrypto, envQuarantine, att_1_0, beaconTime, subnet, true).waitFor().error()[0] ==
-        ValidationResult.Ignore
+      validateAttestation(
+        pool, batchCrypto, envQuarantine, att_1_0, beaconTime, subnet, true
+      )
+        .waitFor()
+        .error()[0] == ValidationResult.Ignore
 
     pool[].nextAttestationEpoch.setLen(0) # reset for test
     check:
       # Wrong subnet
       validateAttestation(
-        pool, batchCrypto, envQuarantine, att_1_0, beaconTime, SubnetId(subnet.uint8 + 1), true).waitFor().isErr
+        pool,
+        batchCrypto,
+        envQuarantine,
+        att_1_0,
+        beaconTime,
+        SubnetId(subnet.uint8 + 1),
+        true,
+      )
+        .waitFor().isErr
 
     pool[].nextAttestationEpoch.setLen(0) # reset for test
     check:
       # Too far in the future
       validateAttestation(
-        pool, batchCrypto, envQuarantine, att_1_0, beaconTime - 1.seconds, subnet, true).waitFor().isErr
+        pool, batchCrypto, envQuarantine, att_1_0, beaconTime - 1.seconds, subnet, true
+      )
+        .waitFor().isErr
 
     pool[].nextAttestationEpoch.setLen(0) # reset for test
     check:
       # Too far in the past
       validateAttestation(
-        pool, batchCrypto, envQuarantine, att_1_0, beaconTime -
-        cfg.timeParams.SLOT_DURATION * SLOTS_PER_EPOCH.int64 - 1.seconds,
-        subnet, true).waitFor().isErr
+        pool,
+        batchCrypto,
+        envQuarantine,
+        att_1_0,
+        beaconTime - cfg.timeParams.SLOT_DURATION * SLOTS_PER_EPOCH.int64 - 1.seconds,
+        subnet,
+        true,
+      )
+        .waitFor().isErr
 
     block:
       var broken = att_1_0
@@ -150,8 +188,10 @@ suite "Gossip validation " & preset():
       check:
         # Invalid signature
         validateAttestation(
-          pool, batchCrypto, envQuarantine, broken, beaconTime, subnet, true).waitFor().
-            error()[0] == ValidationResult.Reject
+          pool, batchCrypto, envQuarantine, broken, beaconTime, subnet, true
+        )
+          .waitFor()
+          .error()[0] == ValidationResult.Reject
 
     block:
       var broken = att_1_0
@@ -160,9 +200,11 @@ suite "Gossip validation " & preset():
       # One invalid, one valid (batched)
       let
         fut_1_0 = validateAttestation(
-          pool, batchCrypto, envQuarantine, broken, beaconTime, subnet, true)
+          pool, batchCrypto, envQuarantine, broken, beaconTime, subnet, true
+        )
         fut_1_1 = validateAttestation(
-          pool, batchCrypto, envQuarantine, att_1_1, beaconTime, subnet, true)
+          pool, batchCrypto, envQuarantine, att_1_1, beaconTime, subnet, true
+        )
 
       check:
         fut_1_0.waitFor().error()[0] == ValidationResult.Reject
@@ -176,9 +218,11 @@ suite "Gossip validation " & preset():
       # One invalid, one valid (batched)
       let
         fut_1_0 = validateAttestation(
-          pool, batchCrypto, envQuarantine, broken, beaconTime, subnet, true)
+          pool, batchCrypto, envQuarantine, broken, beaconTime, subnet, true
+        )
         fut_1_1 = validateAttestation(
-          pool, batchCrypto, envQuarantine, att_1_1, beaconTime, subnet, true)
+          pool, batchCrypto, envQuarantine, att_1_1, beaconTime, subnet, true
+        )
 
       check:
         fut_1_0.waitFor().error()[0] == ValidationResult.Reject
@@ -188,7 +232,7 @@ suite "Gossip validation " & preset():
       pool[].nextAttestationEpoch.setLen(0) # reset for test
       check:
         att_1_0.data == att_1_1.data
-        beacon_committee[0] != beacon_committee[1]  # Different validator
+        beacon_committee[0] != beacon_committee[1] # Different validator
       var
         broken_1_0 = att_1_0
         broken_1_1 = att_1_1
@@ -198,9 +242,11 @@ suite "Gossip validation " & preset():
       # the individual attestations are invalid but their aggregate validates!
       let
         fut_1_0 = validateAttestation(
-          pool, batchCrypto, envQuarantine, broken_1_0, beaconTime, subnet, true)
+          pool, batchCrypto, envQuarantine, broken_1_0, beaconTime, subnet, true
+        )
         fut_1_1 = validateAttestation(
-          pool, batchCrypto, envQuarantine, broken_1_1, beaconTime, subnet, true)
+          pool, batchCrypto, envQuarantine, broken_1_1, beaconTime, subnet, true
+        )
 
       check:
         fut_1_0.waitFor().error()[0] == ValidationResult.Reject
@@ -216,22 +262,22 @@ suite "Gossip validation - Altair":
       dag: ChainDAGRef,
       cache: var StateCache,
       verifier: var BatchVerifier,
-      quarantine: var Quarantine) =
+      quarantine: var Quarantine,
+  ) =
     for blck in makeTestBlocks(
-        dag.headState, cache, blocks = 1,
-        attested = false, cfg = cfg):
+      dag.headState, cache, blocks = 1, attested = false, cfg = cfg
+    ):
       let added = withBlck(blck):
         const nilCallback = OnBlockAdded[consensusFork](nil)
         dag.addHeadBlock(verifier, forkyBlck, nilCallback)
-      check: added.isOk()
+      check:
+        added.isOk()
       dag.updateHead(added[], quarantine, [])
 
-  proc getFirstAggregator(dag: ChainDAGRef, signatureSlot: Slot): tuple[
-    subcommitteeIdx: SyncSubcommitteeIndex,
-    indexInSubcommittee: int
-  ] =
-    const indicesPerSubcommittee =
-      SYNC_COMMITTEE_SIZE div SYNC_COMMITTEE_SUBNET_COUNT
+  proc getFirstAggregator(
+      dag: ChainDAGRef, signatureSlot: Slot
+  ): tuple[subcommitteeIdx: SyncSubcommitteeIndex, indexInSubcommittee: int] =
+    const indicesPerSubcommittee = SYNC_COMMITTEE_SIZE div SYNC_COMMITTEE_SUBNET_COUNT
     for i, index in dag.syncCommitteeParticipants(signatureSlot):
       if (signatureSlot + 1).is_sync_committee_period:
         var isAlsoInNextCommittee = false
@@ -245,23 +291,23 @@ suite "Gossip validation - Altair":
         subcommitteeIndex = SyncSubcommitteeIndex(i div indicesPerSubcommittee)
         pubkey = dag.headState.validators[index].pubkey
         keystoreData = KeystoreData(
-          kind: KeystoreKind.Local,
-          pubkey: pubkey,
-          privateKey: MockPrivKeys[index])
+          kind: KeystoreKind.Local, pubkey: pubkey, privateKey: MockPrivKeys[index]
+        )
         validator = AttachedValidator(
-          kind: ValidatorKind.Local, data: keystoreData, index: Opt.some index)
+          kind: ValidatorKind.Local, data: keystoreData, index: Opt.some index
+        )
         proofFut = validator.getSyncCommitteeSelectionProof(
-          dag.headState.fork,
-          dag.headState.genesis_validators_root,
-          dag.headState.slot,
-          subcommitteeIndex)
-      check proofFut.completed  # Local signatures complete synchronously
+          dag.headState.fork, dag.headState.genesis_validators_root, dag.headState.slot,
+          subcommitteeIndex,
+        )
+      check proofFut.completed # Local signatures complete synchronously
       let proof = proofFut.value
       check proof.isOk
       if is_sync_committee_aggregator(proof.get):
         return (
           subcommitteeIdx: subcommitteeIndex,
-          indexInSubcommittee: i mod indicesPerSubcommittee)
+          indexInSubcommittee: i mod indicesPerSubcommittee,
+        )
     raiseAssert "No sync aggregator found who's not also part of next committee"
 
   proc getSyncCommitteeMessage(
@@ -269,12 +315,8 @@ suite "Gossip validation - Altair":
       msgSlot: Slot,
       subcommitteeIdx: SyncSubcommitteeIndex,
       indexInSubcommittee: int,
-      signatureSlot = Opt.none(Slot)
-  ): tuple[
-      validator: AttachedValidator,
-      numPresent: int,
-      msg: SyncCommitteeMessage
-  ] =
+      signatureSlot = Opt.none(Slot),
+  ): tuple[validator: AttachedValidator, numPresent: int, msg: SyncCommitteeMessage] =
     let
       signatureSlot = signatureSlot.get(msgSlot + 1)
       syncCommittee = @(dag.syncCommitteeParticipants(signatureSlot))
@@ -283,16 +325,16 @@ suite "Gossip validation - Altair":
       numPresent = subcommittee.count(index)
       pubkey = dag.headState.validators[index].pubkey
       keystoreData = KeystoreData(
-        kind: KeystoreKind.Local,
-        pubkey: pubkey,
-        privateKey: MockPrivKeys[index])
+        kind: KeystoreKind.Local, pubkey: pubkey, privateKey: MockPrivKeys[index]
+      )
       validator = AttachedValidator(
-        kind: ValidatorKind.Local, data: keystoreData, index: Opt.some index)
+        kind: ValidatorKind.Local, data: keystoreData, index: Opt.some index
+      )
       msgFut = validator.getSyncCommitteeMessage(
-        dag.headState.fork,
-        dag.headState.genesis_validators_root,
-        msgSlot, dag.headState.latest_block_root)
-    check msgFut.completed  # Local signatures complete synchronously
+        dag.headState.fork, dag.headState.genesis_validators_root, msgSlot,
+        dag.headState.latest_block_root,
+      )
+    check msgFut.completed # Local signatures complete synchronously
     let msg = msgFut.value
     check msg.isOk
     (validator: validator, numPresent: numPresent, msg: msg.get)
@@ -309,19 +351,28 @@ suite "Gossip validation - Altair":
 
   template prepare(numValidators: Natural): untyped {.dirty.} =
     let
-      dag = ChainDAGRef.init(
-        cfg, cfg.makeTestDB(numValidators), validatorMonitor, {})
-      batchCrypto = BatchCrypto.new(
-        rng, cfg.timeParams, eager = proc(): bool = false,
-        genesis_validators_root = dag.genesis_validators_root, taskpool).expect(
-          "working batcher")
+      dag = ChainDAGRef.init(cfg, cfg.makeTestDB(numValidators), validatorMonitor, {})
+      batchCrypto = BatchCrypto
+        .new(
+          rng,
+          cfg.timeParams,
+          eager = proc(): bool =
+            false,
+          genesis_validators_root = dag.genesis_validators_root,
+          taskpool,
+        )
+        .expect("working batcher")
     var
       cache: StateCache
       info: ForkedEpochInfo
     doAssert process_slots(
-      cfg, dag.headState,
+      cfg,
+      dag.headState,
       (cfg.ALTAIR_FORK_EPOCH - 1).start_slot(),
-      cache, info, flags = {}).isOk
+      cache,
+      info,
+      flags = {},
+    ).isOk
     for i in 0 ..< SLOTS_PER_EPOCH:
       dag.addBlock(cache, verifier, quarantine[])
 
@@ -337,9 +388,13 @@ suite "Gossip validation - Altair":
     for i in 0 ..< SLOTS_PER_EPOCH:
       dag.addBlock(cache, verifier, quarantine[])
     doAssert process_slots(
-      cfg, dag.headState,
+      cfg,
+      dag.headState,
       (2.SyncCommitteePeriod.start_epoch() - 1).start_slot(),
-      cache, info, flags = {}).isOk
+      cache,
+      info,
+      flags = {},
+    ).isOk
     for i in 0 ..< SLOTS_PER_EPOCH - 1:
       dag.addBlock(cache, verifier, quarantine[])
     let slot = dag.headState.slot
@@ -348,20 +403,26 @@ suite "Gossip validation - Altair":
     # 1. `state.latest_block_header.slot` --> ConsensusFork of signed block
     # 2. `state.slot` --> ForkDigest of signature
     # 3. `state.slot + 1` --> Sync committee
-    proc checkWithSignatureSlot(
-        signatureSlot: Slot, expectValid: bool) =
+    proc checkWithSignatureSlot(signatureSlot: Slot, expectValid: bool) =
       warn "checkWithSignatureSlot", signatureSlot, expectValid
 
       let
-        (subcommitteeIdx, indexInSubcommittee) =
-          dag.getFirstAggregator(signatureSlot)
+        (subcommitteeIdx, indexInSubcommittee) = dag.getFirstAggregator(signatureSlot)
         (validator, _, msg) = dag.getSyncCommitteeMessage(
-          slot, subcommitteeIdx, indexInSubcommittee,
-          signatureSlot = Opt.some(signatureSlot))
+          slot,
+          subcommitteeIdx,
+          indexInSubcommittee,
+          signatureSlot = Opt.some(signatureSlot),
+        )
         msgVerdict = waitFor noCancel dag.validateSyncCommitteeMessage(
-          quarantine, batchCrypto, syncCommitteePool,
-          msg, subcommitteeIdx, slot.start_beacon_time(cfg.timeParams),
-          checkSignature = true)
+          quarantine,
+          batchCrypto,
+          syncCommitteePool,
+          msg,
+          subcommitteeIdx,
+          slot.start_beacon_time(cfg.timeParams),
+          checkSignature = true,
+        )
       check msgVerdict.isOk == expectValid
 
       let (bid, cookedSig, positions) =
@@ -373,57 +434,55 @@ suite "Gossip validation - Altair":
             blck = dag.getBlockRef(blockRoot).expect("Block present")
             sig = msg.signature.load().expect("Signature OK")
             positionsInSubcommittee = dag.getSubcommitteePositions(
-              signatureSlot, subcommitteeIdx, msg.validator_index)
+              signatureSlot, subcommitteeIdx, msg.validator_index
+            )
           (blck.bid, sig, positionsInSubcommittee)
 
       syncCommitteePool[] = SyncCommitteeMsgPool.init(rng, cfg)
       syncCommitteePool[].addSyncCommitteeMessage(
-        msg.slot,
-        bid,
-        msg.validator_index,
-        cookedSig,
-        subcommitteeIdx,
-        positions)
+        msg.slot, bid, msg.validator_index, cookedSig, subcommitteeIdx, positions
+      )
       let contrib = block:
         let contrib = (ref SignedContributionAndProof)(
           message: ContributionAndProof(
             aggregator_index: distinctBase(validator.index.get),
             selection_proof: validator.getSyncCommitteeSelectionProof(
-              dag.headState.fork,
-              dag.headState.genesis_validators_root,
-              dag.headState.slot,
-              subcommitteeIdx).value.get))
+              dag.headState.fork, dag.headState.genesis_validators_root,
+              dag.headState.slot, subcommitteeIdx,
+            ).value.get,
+          )
+        )
         check syncCommitteePool[].produceContribution(
-          slot, bid, subcommitteeIdx,
-          contrib.message.contribution)
+          slot, bid, subcommitteeIdx, contrib.message.contribution
+        )
         syncCommitteePool[].addContribution(
-          contrib[], bid, contrib.message.contribution.signature.load.get)
+          contrib[], bid, contrib.message.contribution.signature.load.get
+        )
         let res = waitFor noCancel validator.getContributionAndProofSignature(
-          dag.headState.fork,
-          dag.headState.genesis_validators_root,
-          contrib[].message)
+          dag.headState.fork, dag.headState.genesis_validators_root, contrib[].message
+        )
         doAssert(res.isOk())
         contrib[].signature = res.get()
         contrib
       syncCommitteePool[] = SyncCommitteeMsgPool.init(rng, cfg)
       let contribVerdict = waitFor noCancel dag.validateContribution(
-        quarantine, batchCrypto, syncCommitteePool,
-        contrib[], slot.start_beacon_time(cfg.timeParams),
-        checkSignature = true)
+        quarantine,
+        batchCrypto,
+        syncCommitteePool,
+        contrib[],
+        slot.start_beacon_time(cfg.timeParams),
+        checkSignature = true,
+      )
       check contribVerdict.isOk == expectValid
 
     # We are at the last slot of a sync committee period:
     check slot == (slot.sync_committee_period + 1).start_slot() - 1
 
     # Therefore, messages from `current_sync_committee` are no longer allowed
-    checkWithSignatureSlot(
-      signatureSlot = slot,
-      expectValid = false)
+    checkWithSignatureSlot(signatureSlot = slot, expectValid = false)
 
     # Messages signed from `next_sync_committee` are accepted
-    checkWithSignatureSlot(
-      signatureSlot = slot + 1,
-      expectValid = true)
+    checkWithSignatureSlot(signatureSlot = slot + 1, expectValid = true)
 
   test "validateSyncCommitteeMessage - Duplicate pubkey":
     prepare(numValidators = SLOTS_PER_EPOCH)
@@ -437,36 +496,38 @@ suite "Gossip validation - Altair":
     let
       state = assignClone(dag.headState.altairData)
       slot = state[].data.slot
-      (validator, expectedCount, msg) = dag.getSyncCommitteeMessage(
-        slot, subcommitteeIdx, indexInSubcommittee)
+      (validator, expectedCount, msg) =
+        dag.getSyncCommitteeMessage(slot, subcommitteeIdx, indexInSubcommittee)
 
       res = waitFor validateSyncCommitteeMessage(
-        dag, quarantine, batchCrypto, syncCommitteePool,
-        msg, subcommitteeIdx, slot.start_beacon_time(cfg.timeParams),
-        checkSignature = true)
+        dag,
+        quarantine,
+        batchCrypto,
+        syncCommitteePool,
+        msg,
+        subcommitteeIdx,
+        slot.start_beacon_time(cfg.timeParams),
+        checkSignature = true,
+      )
       (bid, cookedSig, positions) = res.get()
 
     syncCommitteePool[].addSyncCommitteeMessage(
-      msg.slot,
-      bid,
-      msg.validator_index,
-      cookedSig,
-      subcommitteeIdx,
-      positions)
+      msg.slot, bid, msg.validator_index, cookedSig, subcommitteeIdx, positions
+    )
 
     let
       contrib = block:
         let contrib = (ref SignedContributionAndProof)()
         check:
           syncCommitteePool[].produceContribution(
-            slot, bid, subcommitteeIdx,
-            contrib.message.contribution)
+            slot, bid, subcommitteeIdx, contrib.message.contribution
+          )
         syncCommitteePool[].addContribution(
-          contrib[], bid,
-          contrib.message.contribution.signature.load.get)
+          contrib[], bid, contrib.message.contribution.signature.load.get
+        )
         let signRes = waitFor validator.getContributionAndProofSignature(
-          state[].data.fork, state[].data.genesis_validators_root,
-          contrib[].message)
+          state[].data.fork, state[].data.genesis_validators_root, contrib[].message
+        )
         doAssert(signRes.isOk())
         contrib[].signature = signRes.get()
         contrib
@@ -480,10 +541,17 @@ suite "Gossip validation - Altair":
 
       # Same message twice should be ignored
       validateSyncCommitteeMessage(
-        dag, quarantine, batchCrypto, syncCommitteePool,
-        msg, subcommitteeIdx,
+        dag,
+        quarantine,
+        batchCrypto,
+        syncCommitteePool,
+        msg,
+        subcommitteeIdx,
         state[].data.slot.start_beacon_time(cfg.timeParams),
-        true).waitFor().isErr()
+        true,
+      )
+        .waitFor()
+        .isErr()
 
 suite "Gossip validation - Fulu":
   setup:
@@ -491,8 +559,8 @@ suite "Gossip validation - Fulu":
       rng = HmacDrbgContext.new()
       cfg = genesisTestRuntimeConfig(ConsensusFork.Fulu)
       validatorMonitor = newClone(ValidatorMonitor.init(cfg))
-      dag = ChainDAGRef.init(
-        cfg, cfg.makeTestDB(SLOTS_PER_EPOCH * 3), validatorMonitor, {})
+      dag =
+        ChainDAGRef.init(cfg, cfg.makeTestDB(SLOTS_PER_EPOCH * 3), validatorMonitor, {})
       quarantine = newClone(Quarantine.init(cfg))
       envQuarantine = newClone(EnvelopeQuarantine.init())
     var
@@ -512,19 +580,13 @@ suite "Gossip validation - Fulu":
       stateB = assignClone(dag.headState)
       stateX = assignClone(dag.headState)
       stateC = assignClone(dag.headState)
-      b1 = addTestBlock(
-        stateB[], cache, graffiti = "b1".graffiti, cfg = cfg).fuluData
-      b2 = addTestBlock(
-        stateB[], cache, graffiti = "b2".graffiti, cfg = cfg).fuluData
-      x1 = addTestBlock(
-        stateX[], cache, graffiti = "x1".graffiti, cfg = cfg).fuluData
-      x2 = addTestBlock(
-        stateX[], cache, graffiti = "x2".graffiti, cfg = cfg).fuluData
-    check cfg.process_slots(
-      stateC[], b1.message.slot, cache, info, {}).isOk()
+      b1 = addTestBlock(stateB[], cache, graffiti = "b1".graffiti, cfg = cfg).fuluData
+      b2 = addTestBlock(stateB[], cache, graffiti = "b2".graffiti, cfg = cfg).fuluData
+      x1 = addTestBlock(stateX[], cache, graffiti = "x1".graffiti, cfg = cfg).fuluData
+      x2 = addTestBlock(stateX[], cache, graffiti = "x2".graffiti, cfg = cfg).fuluData
+    check cfg.process_slots(stateC[], b1.message.slot, cache, info, {}).isOk()
     let
-      c2 = addTestBlock(
-        stateC[], cache, graffiti = "c2".graffiti, cfg = cfg).fuluData
+      c2 = addTestBlock(stateC[], cache, graffiti = "c2".graffiti, cfg = cfg).fuluData
       wallTime = b2.message.slot.start_beacon_time(cfg.timeParams)
     var c2BadSig = c2
     c2BadSig.signature.blob[0] += 1
@@ -533,14 +595,14 @@ suite "Gossip validation - Fulu":
       dag.validateBeaconBlock(quarantine, envQuarantine, blck, wallTime, {})
 
     check:
-      validate(x2).error()[0] == ValidationResult.Ignore  # Orphan, no x1
+      validate(x2).error()[0] == ValidationResult.Ignore # Orphan, no x1
       validate(c2BadSig).error()[0] == ValidationResult.Reject
-      validate(c2).isOk()  # Invalid sig didn't mark (slot, proposer_index) seen
+      validate(c2).isOk() # Invalid sig didn't mark (slot, proposer_index) seen
 
       validate(b1).isOk()
-      validate(x1).error()[0] == ValidationResult.Ignore  # Already seen at slot
+      validate(x1).error()[0] == ValidationResult.Ignore # Already seen at slot
 
     let added = dag.addHeadBlock(verifier, b1, nil)
     check:
       added.isOk()
-      validate(b2).error()[0] == ValidationResult.Ignore  # From quarantine
+      validate(b2).error()[0] == ValidationResult.Ignore # From quarantine

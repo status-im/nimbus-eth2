@@ -15,9 +15,8 @@ import
   ../beacon_chain/consensus_object_pools/block_pools_types,
   ../beacon_chain/sync/[block_buffer, sync_range, sync_response]
 
-type
-  SlotRange = object
-    slota, slotb: Slot
+type SlotRange = object
+  slota, slotb: Slot
 
 func init(t: typedesc[SlotRange], a, b: Slot): SlotRange =
   SlotRange(slota: a, slotb: b)
@@ -35,30 +34,30 @@ proc createRoot(i: int): Eth2Digest =
   res.data[0] = byte(i and 255)
   res
 
-proc createBlock(
-    slot: Slot,
-    root, parent_root: Eth2Digest
-): SyncResponseItem =
+proc createBlock(slot: Slot, root, parent_root: Eth2Digest): SyncResponseItem =
   SyncResponseItem.init(
     newClone ForkedSignedBeaconBlock.init(
       deneb.SignedBeaconBlock(
-        message: deneb.BeaconBlock(slot: slot, parent_root: parent_root),
-        root: root)), nil)
+        message: deneb.BeaconBlock(slot: slot, parent_root: parent_root), root: root
+      )
+    ),
+    nil,
+  )
 
 suite "BlocksRangeBuffer test suite":
   test "Range overlap test [forward and backward]":
     const TestVectors = [
-      (Slot(96), 3'u64, true),  # Strictly inside the buffer
-      (Slot(95), 6'u64, true),  # Exact buffer range
-      (Slot(94), 8'u64, true),  # Covers the buffer
-      (Slot(93), 4'u64, true),  # Partial overlap below
-      (Slot(99), 4'u64, true),  # Partial overlap above
-      (Slot(93), 3'u64, true),  # Touches the lower boundary
+      (Slot(96), 3'u64, true), # Strictly inside the buffer
+      (Slot(95), 6'u64, true), # Exact buffer range
+      (Slot(94), 8'u64, true), # Covers the buffer
+      (Slot(93), 4'u64, true), # Partial overlap below
+      (Slot(99), 4'u64, true), # Partial overlap above
+      (Slot(93), 3'u64, true), # Touches the lower boundary
       (Slot(100), 3'u64, true), # Touches the upper boundary
       (Slot(95), 1'u64, true),
       (Slot(100), 1'u64, true),
       (Slot(93), 2'u64, false), # Entirely below
-      (Slot(101), 2'u64, false) # Entirely above
+      (Slot(101), 2'u64, false), # Entirely above
     ]
     for direction in [SyncQueueKind.Forward, SyncQueueKind.Backward]:
       var buffer = BlocksRangeBuffer.init(direction)
@@ -67,11 +66,14 @@ suite "BlocksRangeBuffer test suite":
 
       let slots =
         case direction
-        of SyncQueueKind.Forward: SlotRange.init(Slot(95), Slot(100))
-        of SyncQueueKind.Backward: SlotRange.init(Slot(100), Slot(95))
+        of SyncQueueKind.Forward:
+          SlotRange.init(Slot(95), Slot(100))
+        of SyncQueueKind.Backward:
+          SlotRange.init(Slot(100), Slot(95))
       for slot in slots:
-        check buffer.add(createBlock(
-          slot, createRoot(int(slot)), createRoot(int(slot) - 1))).isOk()
+        check buffer
+          .add(createBlock(slot, createRoot(int(slot)), createRoot(int(slot) - 1)))
+          .isOk()
 
       for vector in TestVectors:
         check buffer.contains(SyncRange.init(vector[0], vector[1])) == vector[2]
@@ -106,8 +108,9 @@ suite "BlocksRangeBuffer test suite":
   test "Overlapping backward rewind preserves newer blocks":
     var buffer = BlocksRangeBuffer.init(SyncQueueKind.Backward)
     for slot in SlotRange.init(Slot(100), Slot(95)):
-      check buffer.add(createBlock(
-        slot, createRoot(int(slot)), createRoot(int(slot) - 1))).isOk()
+      check buffer
+        .add(createBlock(slot, createRoot(int(slot)), createRoot(int(slot) - 1)))
+        .isOk()
 
     let request = SyncRange.init(Slot(96), 3'u64)
     if request in buffer:
@@ -131,7 +134,7 @@ suite "BlocksRangeBuffer test suite":
       (Slot(1923341), createRoot(2), createRoot(1)),
       (Slot(1923342), createRoot(3), createRoot(2)),
       (Slot(1923345), createRoot(4), createRoot(3)),
-      (Slot(1923350), createRoot(5), createRoot(4))
+      (Slot(1923350), createRoot(5), createRoot(4)),
     ]
     for vector in TestChain:
       check buffer.add(createBlock(vector[0], vector[1], vector[2])).isOk()
@@ -165,7 +168,7 @@ suite "BlocksRangeBuffer test suite":
       (Slot(1923339), createRoot(4), createRoot(3)),
       (Slot(1923338), createRoot(3), createRoot(2)),
       (Slot(1923335), createRoot(2), createRoot(1)),
-      (Slot(1923330), createRoot(1), createRoot(0))
+      (Slot(1923330), createRoot(1), createRoot(0)),
     ]
     for vector in TestChain:
       let res = buffer.add(createBlock(vector[0], vector[1], vector[2]))
@@ -200,7 +203,7 @@ suite "BlocksRangeBuffer test suite":
       (Slot(1923341), createRoot(2), createRoot(1)),
       (Slot(1923342), createRoot(3), createRoot(2)),
       (Slot(1923345), createRoot(4), createRoot(3)),
-      (Slot(1923350), createRoot(5), createRoot(4))
+      (Slot(1923350), createRoot(5), createRoot(4)),
     ]
     for vector in TestChain:
       check buffer.add(createBlock(vector[0], vector[1], vector[2])).isOk()
@@ -208,41 +211,35 @@ suite "BlocksRangeBuffer test suite":
     check:
       len(buffer) == 11
 
-    let r1 =
-      buffer.add(createBlock(Slot(1923350), createRoot(6), createRoot(0)))
+    let r1 = buffer.add(createBlock(Slot(1923350), createRoot(6), createRoot(0)))
     check:
       r1.isErr() == true
       r1.error == VerifierError.MissingParent
 
-    let r2 =
-      buffer.add(createBlock(Slot(1923350), createRoot(7), createRoot(4)))
+    let r2 = buffer.add(createBlock(Slot(1923350), createRoot(7), createRoot(4)))
     check:
       r2.isOk() == true
       buffer[Slot(1923350)].get().signedBlock[].root == createRoot(7)
       len(buffer) == 11
 
-    let r3 =
-      buffer.add(createBlock(Slot(1923349), createRoot(8), createRoot(3)))
+    let r3 = buffer.add(createBlock(Slot(1923349), createRoot(8), createRoot(3)))
     check:
       r3.isErr() == true
       r3.error == VerifierError.MissingParent
 
-    let r4 =
-      buffer.add(createBlock(Slot(1923349), createRoot(8), createRoot(4)))
+    let r4 = buffer.add(createBlock(Slot(1923349), createRoot(8), createRoot(4)))
     check:
       r4.isOk() == true
       buffer[Slot(1923350)].isNone() == true
       buffer[Slot(1923349)].get().signedBlock[].root == createRoot(8)
       len(buffer) == 10
 
-    let r5 =
-      buffer.add(createBlock(Slot(1923346), createRoot(9), createRoot(2)))
+    let r5 = buffer.add(createBlock(Slot(1923346), createRoot(9), createRoot(2)))
     check:
       r5.isErr() == true
       r5.error == VerifierError.MissingParent
 
-    let r6 =
-      buffer.add(createBlock(Slot(1923346), createRoot(9), createRoot(4)))
+    let r6 = buffer.add(createBlock(Slot(1923346), createRoot(9), createRoot(4)))
     check r6.isOk() == true
     for slot in SlotRange.init(Slot(1923350), Slot(1923347)):
       check buffer[slot].isNone() == true
@@ -250,8 +247,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923346)].get().signedBlock[].root == createRoot(9)
       len(buffer) == 7
 
-    let r7 =
-      buffer.add(createBlock(Slot(1923345), createRoot(10), createRoot(3)))
+    let r7 = buffer.add(createBlock(Slot(1923345), createRoot(10), createRoot(3)))
     check r7.isOk() == true
     for slot in SlotRange.init(Slot(1923350), Slot(1923346)):
       check buffer[slot].isNone() == true
@@ -259,8 +255,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923345)].get().signedBlock[].root == createRoot(10)
       len(buffer) == 6
 
-    let r8 =
-      buffer.add(createBlock(Slot(1923345), createRoot(11), createRoot(3)))
+    let r8 = buffer.add(createBlock(Slot(1923345), createRoot(11), createRoot(3)))
     check r8.isOk() == true
     for slot in SlotRange.init(Slot(1923350), Slot(1923346)):
       check buffer[slot].isNone() == true
@@ -268,8 +263,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923345)].get().signedBlock[].root == createRoot(11)
       len(buffer) == 6
 
-    let r9 =
-      buffer.add(createBlock(Slot(1923344), createRoot(12), createRoot(3)))
+    let r9 = buffer.add(createBlock(Slot(1923344), createRoot(12), createRoot(3)))
     check r9.isOk() == true
     for slot in SlotRange.init(Slot(1923350), Slot(1923345)):
       check buffer[slot].isNone() == true
@@ -277,8 +271,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923344)].get().signedBlock[].root == createRoot(12)
       len(buffer) == 5
 
-    let r10 =
-      buffer.add(createBlock(Slot(1923343), createRoot(13), createRoot(3)))
+    let r10 = buffer.add(createBlock(Slot(1923343), createRoot(13), createRoot(3)))
     check r10.isOk() == true
     for slot in SlotRange.init(Slot(1923350), Slot(1923344)):
       check buffer[slot].isNone() == true
@@ -286,8 +279,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923343)].get().signedBlock[].root == createRoot(13)
       len(buffer) == 4
 
-    let r11 =
-      buffer.add(createBlock(Slot(1923342), createRoot(14), createRoot(2)))
+    let r11 = buffer.add(createBlock(Slot(1923342), createRoot(14), createRoot(2)))
     check r11.isOk() == true
     for slot in SlotRange.init(Slot(1923350), Slot(1923343)):
       check buffer[slot].isNone() == true
@@ -295,8 +287,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923342)].get().signedBlock[].root == createRoot(14)
       len(buffer) == 3
 
-    let r12 =
-      buffer.add(createBlock(Slot(1923341), createRoot(15), createRoot(1)))
+    let r12 = buffer.add(createBlock(Slot(1923341), createRoot(15), createRoot(1)))
     check r12.isOk() == true
     for slot in SlotRange.init(Slot(1923350), Slot(1923342)):
       check buffer[slot].isNone() == true
@@ -304,8 +295,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923341)].get().signedBlock[].root == createRoot(15)
       len(buffer) == 2
 
-    let r13 =
-      buffer.add(createBlock(Slot(1923340), createRoot(16), createRoot(0)))
+    let r13 = buffer.add(createBlock(Slot(1923340), createRoot(16), createRoot(0)))
     check r13.isOk() == true
     for slot in SlotRange.init(Slot(1923350), Slot(1923341)):
       check buffer[slot].isNone() == true
@@ -313,8 +303,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923340)].get().signedBlock[].root == createRoot(16)
       len(buffer) == 1
 
-    let r14 =
-      buffer.add(createBlock(Slot(1923339), createRoot(17), createRoot(0)))
+    let r14 = buffer.add(createBlock(Slot(1923339), createRoot(17), createRoot(0)))
     check r14.isOk() == true
     for slot in SlotRange.init(Slot(1923350), Slot(1923340)):
       check buffer[slot].isNone() == true
@@ -322,8 +311,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923339)].get().signedBlock[].root == createRoot(17)
       len(buffer) == 1
 
-    let r15 =
-      buffer.add(createBlock(Slot(1923335), createRoot(18), createRoot(0)))
+    let r15 = buffer.add(createBlock(Slot(1923335), createRoot(18), createRoot(0)))
     check r15.isOk() == true
     for slot in SlotRange.init(Slot(1923350), Slot(1923336)):
       check buffer[slot].isNone() == true
@@ -331,8 +319,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923335)].get().signedBlock[].root == createRoot(18)
       len(buffer) == 1
 
-    let r16 =
-      buffer.add(createBlock(Slot(1923330), createRoot(19), createRoot(0)))
+    let r16 = buffer.add(createBlock(Slot(1923330), createRoot(19), createRoot(0)))
     check r16.isOk() == true
     for slot in SlotRange.init(Slot(1923350), Slot(1923331)):
       check buffer[slot].isNone() == true
@@ -340,8 +327,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923330)].get().signedBlock[].root == createRoot(19)
       len(buffer) == 1
 
-    let r17 =
-      buffer.add(createBlock(Slot(1923329), createRoot(20), createRoot(0)))
+    let r17 = buffer.add(createBlock(Slot(1923329), createRoot(20), createRoot(0)))
     check:
       r17.isOk()
       len(buffer) == 1
@@ -354,7 +340,7 @@ suite "BlocksRangeBuffer test suite":
       (Slot(1923339), createRoot(4), createRoot(3)),
       (Slot(1923338), createRoot(3), createRoot(2)),
       (Slot(1923335), createRoot(2), createRoot(1)),
-      (Slot(1923330), createRoot(1), createRoot(0))
+      (Slot(1923330), createRoot(1), createRoot(0)),
     ]
     for vector in TestChain:
       check buffer.add(createBlock(vector[0], vector[1], vector[2])).isOk()
@@ -362,41 +348,35 @@ suite "BlocksRangeBuffer test suite":
     check:
       len(buffer) == 11
 
-    let r1 =
-      buffer.add(createBlock(Slot(1923330), createRoot(6), createRoot(0)))
+    let r1 = buffer.add(createBlock(Slot(1923330), createRoot(6), createRoot(0)))
     check:
       r1.isErr() == true
       r1.error == VerifierError.MissingParent
 
-    let r2 =
-      buffer.add(createBlock(Slot(1923330), createRoot(1), createRoot(10)))
+    let r2 = buffer.add(createBlock(Slot(1923330), createRoot(1), createRoot(10)))
     check:
       r2.isOk() == true
       buffer[Slot(1923330)].get().signedBlock[].root == createRoot(1)
       len(buffer) == 11
 
-    let r3 =
-      buffer.add(createBlock(Slot(1923331), createRoot(8), createRoot(3)))
+    let r3 = buffer.add(createBlock(Slot(1923331), createRoot(8), createRoot(3)))
     check:
       r3.isErr() == true
       r3.error == VerifierError.MissingParent
 
-    let r4 =
-      buffer.add(createBlock(Slot(1923331), createRoot(1), createRoot(11)))
+    let r4 = buffer.add(createBlock(Slot(1923331), createRoot(1), createRoot(11)))
     check:
       r4.isOk() == true
       buffer[Slot(1923330)].isNone() == true
       buffer[Slot(1923331)].get().signedBlock[].root == createRoot(1)
       len(buffer) == 10
 
-    let r5 =
-      buffer.add(createBlock(Slot(1923334), createRoot(9), createRoot(2)))
+    let r5 = buffer.add(createBlock(Slot(1923334), createRoot(9), createRoot(2)))
     check:
       r5.isErr() == true
       r5.error == VerifierError.MissingParent
 
-    let r6 =
-      buffer.add(createBlock(Slot(1923334), createRoot(1), createRoot(12)))
+    let r6 = buffer.add(createBlock(Slot(1923334), createRoot(1), createRoot(12)))
     check r6.isOk() == true
     for slot in SlotRange.init(Slot(1923330), Slot(1923333)):
       check buffer[slot].isNone() == true
@@ -404,8 +384,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923334)].get().signedBlock[].root == createRoot(1)
       len(buffer) == 7
 
-    let r7 =
-      buffer.add(createBlock(Slot(1923335), createRoot(2), createRoot(13)))
+    let r7 = buffer.add(createBlock(Slot(1923335), createRoot(2), createRoot(13)))
     check r7.isOk() == true
     for slot in SlotRange.init(Slot(1923330), Slot(1923334)):
       check buffer[slot].isNone() == true
@@ -413,8 +392,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923335)].get().signedBlock[].root == createRoot(2)
       len(buffer) == 6
 
-    let r8 =
-      buffer.add(createBlock(Slot(1923335), createRoot(2), createRoot(14)))
+    let r8 = buffer.add(createBlock(Slot(1923335), createRoot(2), createRoot(14)))
     check r8.isOk() == true
     for slot in SlotRange.init(Slot(1923330), Slot(1923334)):
       check buffer[slot].isNone() == true
@@ -422,8 +400,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923335)].get().signedBlock[].root == createRoot(2)
       len(buffer) == 6
 
-    let r9 =
-      buffer.add(createBlock(Slot(1923336), createRoot(2), createRoot(15)))
+    let r9 = buffer.add(createBlock(Slot(1923336), createRoot(2), createRoot(15)))
     check r9.isOk() == true
     for slot in SlotRange.init(Slot(1923330), Slot(1923335)):
       check buffer[slot].isNone() == true
@@ -431,8 +408,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923336)].get().signedBlock[].root == createRoot(2)
       len(buffer) == 5
 
-    let r10 =
-      buffer.add(createBlock(Slot(1923337), createRoot(2), createRoot(16)))
+    let r10 = buffer.add(createBlock(Slot(1923337), createRoot(2), createRoot(16)))
     check r10.isOk() == true
     for slot in SlotRange.init(Slot(1923330), Slot(1923336)):
       check buffer[slot].isNone() == true
@@ -440,8 +416,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923337)].get().signedBlock[].root == createRoot(2)
       len(buffer) == 4
 
-    let r11 =
-      buffer.add(createBlock(Slot(1923338), createRoot(3), createRoot(17)))
+    let r11 = buffer.add(createBlock(Slot(1923338), createRoot(3), createRoot(17)))
     check r11.isOk() == true
     for slot in SlotRange.init(Slot(1923330), Slot(1923337)):
       check buffer[slot].isNone() == true
@@ -449,8 +424,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923338)].get().signedBlock[].root == createRoot(3)
       len(buffer) == 3
 
-    let r12 =
-      buffer.add(createBlock(Slot(1923339), createRoot(4), createRoot(18)))
+    let r12 = buffer.add(createBlock(Slot(1923339), createRoot(4), createRoot(18)))
     check r12.isOk() == true
     for slot in SlotRange.init(Slot(1923330), Slot(1923338)):
       check buffer[slot].isNone() == true
@@ -458,8 +432,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923339)].get().signedBlock[].root == createRoot(4)
       len(buffer) == 2
 
-    let r13 =
-      buffer.add(createBlock(Slot(1923340), createRoot(16), createRoot(0)))
+    let r13 = buffer.add(createBlock(Slot(1923340), createRoot(16), createRoot(0)))
     check r13.isOk() == true
     for slot in SlotRange.init(Slot(1923330), Slot(1923339)):
       check buffer[slot].isNone() == true
@@ -467,8 +440,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923340)].get().signedBlock[].root == createRoot(16)
       len(buffer) == 1
 
-    let r14 =
-      buffer.add(createBlock(Slot(1923341), createRoot(17), createRoot(0)))
+    let r14 = buffer.add(createBlock(Slot(1923341), createRoot(17), createRoot(0)))
     check r14.isOk() == true
     for slot in SlotRange.init(Slot(1923330), Slot(1923340)):
       check buffer[slot].isNone() == true
@@ -476,8 +448,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923341)].get().signedBlock[].root == createRoot(17)
       len(buffer) == 1
 
-    let r15 =
-      buffer.add(createBlock(Slot(1923345), createRoot(18), createRoot(0)))
+    let r15 = buffer.add(createBlock(Slot(1923345), createRoot(18), createRoot(0)))
     check r15.isOk() == true
     for slot in SlotRange.init(Slot(1923330), Slot(1923344)):
       check buffer[slot].isNone() == true
@@ -485,8 +456,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923345)].get().signedBlock[].root == createRoot(18)
       len(buffer) == 1
 
-    let r16 =
-      buffer.add(createBlock(Slot(1923350), createRoot(19), createRoot(0)))
+    let r16 = buffer.add(createBlock(Slot(1923350), createRoot(19), createRoot(0)))
     check r16.isOk() == true
     for slot in SlotRange.init(Slot(1923330), Slot(1923349)):
       check buffer[slot].isNone() == true
@@ -494,8 +464,7 @@ suite "BlocksRangeBuffer test suite":
       buffer[Slot(1923350)].get().signedBlock[].root == createRoot(19)
       len(buffer) == 1
 
-    let r17 =
-      buffer.add(createBlock(Slot(1923351), createRoot(20), createRoot(0)))
+    let r17 = buffer.add(createBlock(Slot(1923351), createRoot(20), createRoot(0)))
     check:
       r17.isOk()
       len(buffer) == 1
@@ -508,7 +477,7 @@ suite "BlocksRangeBuffer test suite":
       (Slot(1923341), createRoot(2), createRoot(1)),
       (Slot(1923342), createRoot(3), createRoot(2)),
       (Slot(1923345), createRoot(4), createRoot(3)),
-      (Slot(1923350), createRoot(5), createRoot(4))
+      (Slot(1923350), createRoot(5), createRoot(4)),
     ]
     const TestVectors = [
       (Slot(1923320), Slot(1923340), Slot(1923350), 11),
@@ -524,7 +493,7 @@ suite "BlocksRangeBuffer test suite":
       (Slot(1923347), Slot(1923350), Slot(1923350), 1),
       (Slot(1923348), Slot(1923350), Slot(1923350), 1),
       (Slot(1923349), Slot(1923350), Slot(1923350), 1),
-      (Slot(1923350), Slot(1923350), Slot(1923350), 1)
+      (Slot(1923350), Slot(1923350), Slot(1923350), 1),
     ]
     for vector in TestChain:
       check buffer.add(createBlock(vector[0], vector[1], vector[2])).isOk()
@@ -552,7 +521,7 @@ suite "BlocksRangeBuffer test suite":
       (Slot(1923339), createRoot(4), createRoot(3)),
       (Slot(1923338), createRoot(3), createRoot(2)),
       (Slot(1923335), createRoot(2), createRoot(1)),
-      (Slot(1923330), createRoot(1), createRoot(0))
+      (Slot(1923330), createRoot(1), createRoot(0)),
     ]
     const TestVectors = [
       (Slot(1923360), Slot(1923340), Slot(1923330), 11),
@@ -568,7 +537,7 @@ suite "BlocksRangeBuffer test suite":
       (Slot(1923333), Slot(1923330), Slot(1923330), 1),
       (Slot(1923332), Slot(1923330), Slot(1923330), 1),
       (Slot(1923331), Slot(1923330), Slot(1923330), 1),
-      (Slot(1923330), Slot(1923330), Slot(1923330), 1)
+      (Slot(1923330), Slot(1923330), Slot(1923330), 1),
     ]
 
     for vector in TestChain:
@@ -596,7 +565,7 @@ suite "BlocksRangeBuffer test suite":
       (Slot(1923341), createRoot(2), createRoot(1)),
       (Slot(1923342), createRoot(3), createRoot(2)),
       (Slot(1923345), createRoot(4), createRoot(3)),
-      (Slot(1923350), createRoot(5), createRoot(4))
+      (Slot(1923350), createRoot(5), createRoot(4)),
     ]
     const TestVectors = [
       (GENESIS_SLOT, GENESIS_SLOT, GENESIS_SLOT, 0),
@@ -612,7 +581,7 @@ suite "BlocksRangeBuffer test suite":
       (Slot(1923348), Slot(1923340), Slot(1923345), 6),
       (Slot(1923349), Slot(1923340), Slot(1923345), 6),
       (Slot(1923350), Slot(1923340), Slot(1923345), 6),
-      (Slot(1923351), Slot(1923340), Slot(1923350), 11)
+      (Slot(1923351), Slot(1923340), Slot(1923350), 11),
     ]
     for vector in TestVectors:
       var buffer = BlocksRangeBuffer.init(SyncQueueKind.Forward)
@@ -638,7 +607,7 @@ suite "BlocksRangeBuffer test suite":
       (Slot(1923339), createRoot(4), createRoot(3)),
       (Slot(1923338), createRoot(3), createRoot(2)),
       (Slot(1923335), createRoot(2), createRoot(1)),
-      (Slot(1923330), createRoot(1), createRoot(0))
+      (Slot(1923330), createRoot(1), createRoot(0)),
     ]
     const TestVectors = [
       (FAR_FUTURE_SLOT, FAR_FUTURE_SLOT, FAR_FUTURE_SLOT, 0),
@@ -654,7 +623,7 @@ suite "BlocksRangeBuffer test suite":
       (Slot(1923332), Slot(1923340), Slot(1923335), 6),
       (Slot(1923331), Slot(1923340), Slot(1923335), 6),
       (Slot(1923330), Slot(1923340), Slot(1923335), 6),
-      (Slot(1923329), Slot(1923340), Slot(1923330), 11)
+      (Slot(1923329), Slot(1923340), Slot(1923330), 11),
     ]
     for vector in TestVectors:
       var buffer = BlocksRangeBuffer.init(SyncQueueKind.Backward)
@@ -681,22 +650,34 @@ suite "BlocksRangeBuffer test suite":
       (Slot(1923341), createRoot(2), createRoot(1)),
       (Slot(1923342), createRoot(3), createRoot(2)),
       (Slot(1923345), createRoot(4), createRoot(3)),
-      (Slot(1923350), createRoot(5), createRoot(4))
+      (Slot(1923350), createRoot(5), createRoot(4)),
     ]
     const TestVectors = [
-      (Slot(1923320), Slot(1923360), 5,
-        @[Slot(1923340), Slot(1923341), Slot(1923342), Slot(1923345),
-          Slot(1923350)]),
-      (Slot(1923330), Slot(1923360), 5,
-        @[Slot(1923340), Slot(1923341), Slot(1923342), Slot(1923345),
-          Slot(1923350)]),
-      (Slot(1923340), Slot(1923360), 5,
-        @[Slot(1923340), Slot(1923341), Slot(1923342), Slot(1923345),
-          Slot(1923350)]),
-      (Slot(1923341), Slot(1923360), 4,
-        @[Slot(1923341), Slot(1923342), Slot(1923345), Slot(1923350)]),
-      (Slot(1923342), Slot(1923360), 3,
-        @[Slot(1923342), Slot(1923345), Slot(1923350)]),
+      (
+        Slot(1923320),
+        Slot(1923360),
+        5,
+        @[Slot(1923340), Slot(1923341), Slot(1923342), Slot(1923345), Slot(1923350)],
+      ),
+      (
+        Slot(1923330),
+        Slot(1923360),
+        5,
+        @[Slot(1923340), Slot(1923341), Slot(1923342), Slot(1923345), Slot(1923350)],
+      ),
+      (
+        Slot(1923340),
+        Slot(1923360),
+        5,
+        @[Slot(1923340), Slot(1923341), Slot(1923342), Slot(1923345), Slot(1923350)],
+      ),
+      (
+        Slot(1923341),
+        Slot(1923360),
+        4,
+        @[Slot(1923341), Slot(1923342), Slot(1923345), Slot(1923350)],
+      ),
+      (Slot(1923342), Slot(1923360), 3, @[Slot(1923342), Slot(1923345), Slot(1923350)]),
       (Slot(1923343), Slot(1923360), 2, @[Slot(1923345), Slot(1923350)]),
       (Slot(1923344), Slot(1923350), 2, @[Slot(1923345), Slot(1923350)]),
       (Slot(1923345), Slot(1923345), 1, @[Slot(1923345)]),
@@ -708,7 +689,7 @@ suite "BlocksRangeBuffer test suite":
       (Slot(1923320), Slot(1923340), 1, @[Slot(1923340)]),
       (Slot(1923330), Slot(1923341), 2, @[Slot(1923340), Slot(1923341)]),
       (Slot(1923341), Slot(1923342), 2, @[Slot(1923341), Slot(1923342)]),
-      (Slot(1923341), Slot(1923344), 2, @[Slot(1923341), Slot(1923342)])
+      (Slot(1923341), Slot(1923344), 2, @[Slot(1923341), Slot(1923342)]),
     ]
     for vector in TestChain:
       check buffer.add(createBlock(vector[0], vector[1], vector[2])).isOk()
@@ -728,34 +709,60 @@ suite "BlocksRangeBuffer test suite":
       (Slot(1923339), createRoot(4), createRoot(3)),
       (Slot(1923338), createRoot(3), createRoot(2)),
       (Slot(1923335), createRoot(2), createRoot(1)),
-      (Slot(1923330), createRoot(1), createRoot(0))
+      (Slot(1923330), createRoot(1), createRoot(0)),
     ]
     const TestVectors = [
-      (Slot(1923320), Slot(1923360), 5,
-        @[Slot(1923330), Slot(1923335), Slot(1923338), Slot(1923339),
-          Slot(1923340)]),
-      (Slot(1923330), Slot(1923360), 5,
-        @[Slot(1923330), Slot(1923335), Slot(1923338), Slot(1923339),
-          Slot(1923340)]),
-      (Slot(1923330), Slot(1923360), 5,
-        @[Slot(1923330), Slot(1923335), Slot(1923338), Slot(1923339),
-          Slot(1923340)]),
-      (Slot(1923331), Slot(1923360), 4,
-        @[Slot(1923335), Slot(1923338), Slot(1923339), Slot(1923340)]),
-      (Slot(1923332), Slot(1923360), 4,
-        @[Slot(1923335), Slot(1923338), Slot(1923339), Slot(1923340)]),
-      (Slot(1923333), Slot(1923360), 4,
-        @[Slot(1923335), Slot(1923338), Slot(1923339), Slot(1923340)]),
-      (Slot(1923334), Slot(1923360), 4,
-        @[Slot(1923335), Slot(1923338), Slot(1923339), Slot(1923340)]),
-      (Slot(1923335), Slot(1923360), 4,
-        @[Slot(1923335), Slot(1923338), Slot(1923339), Slot(1923340)]),
-      (Slot(1923336), Slot(1923360), 3,
-        @[Slot(1923338), Slot(1923339), Slot(1923340)]),
-      (Slot(1923337), Slot(1923360), 3,
-        @[Slot(1923338), Slot(1923339), Slot(1923340)]),
-      (Slot(1923338), Slot(1923360), 3,
-        @[Slot(1923338), Slot(1923339), Slot(1923340)]),
+      (
+        Slot(1923320),
+        Slot(1923360),
+        5,
+        @[Slot(1923330), Slot(1923335), Slot(1923338), Slot(1923339), Slot(1923340)],
+      ),
+      (
+        Slot(1923330),
+        Slot(1923360),
+        5,
+        @[Slot(1923330), Slot(1923335), Slot(1923338), Slot(1923339), Slot(1923340)],
+      ),
+      (
+        Slot(1923330),
+        Slot(1923360),
+        5,
+        @[Slot(1923330), Slot(1923335), Slot(1923338), Slot(1923339), Slot(1923340)],
+      ),
+      (
+        Slot(1923331),
+        Slot(1923360),
+        4,
+        @[Slot(1923335), Slot(1923338), Slot(1923339), Slot(1923340)],
+      ),
+      (
+        Slot(1923332),
+        Slot(1923360),
+        4,
+        @[Slot(1923335), Slot(1923338), Slot(1923339), Slot(1923340)],
+      ),
+      (
+        Slot(1923333),
+        Slot(1923360),
+        4,
+        @[Slot(1923335), Slot(1923338), Slot(1923339), Slot(1923340)],
+      ),
+      (
+        Slot(1923334),
+        Slot(1923360),
+        4,
+        @[Slot(1923335), Slot(1923338), Slot(1923339), Slot(1923340)],
+      ),
+      (
+        Slot(1923335),
+        Slot(1923360),
+        4,
+        @[Slot(1923335), Slot(1923338), Slot(1923339), Slot(1923340)],
+      ),
+      (Slot(1923336), Slot(1923360), 3, @[Slot(1923338), Slot(1923339), Slot(1923340)]),
+      (Slot(1923337), Slot(1923360), 3, @[Slot(1923338), Slot(1923339), Slot(1923340)]),
+      (Slot(1923338), Slot(1923360), 3, @[Slot(1923338), Slot(1923339), Slot(1923340)]),
       (Slot(1923339), Slot(1923360), 2, @[Slot(1923339), Slot(1923340)]),
       (Slot(1923340), Slot(1923360), 1, @[Slot(1923340)]),
       (Slot(1923341), Slot(1923341), 0, default(seq[Slot])),
@@ -767,7 +774,7 @@ suite "BlocksRangeBuffer test suite":
       (Slot(1923336), Slot(1923338), 1, @[Slot(1923338)]),
       (Slot(1923335), Slot(1923338), 2, @[Slot(1923335), Slot(1923338)]),
       (Slot(1923337), Slot(1923339), 2, @[Slot(1923338), Slot(1923339)]),
-      (Slot(1923339), Slot(1923360), 2, @[Slot(1923339), Slot(1923340)])
+      (Slot(1923339), Slot(1923360), 2, @[Slot(1923339), Slot(1923340)]),
     ]
 
     for vector in TestChain:
@@ -814,18 +821,43 @@ suite "BlocksRangeBuffer test suite":
       (Slot(1254749), createRoot(25), createRoot(24)),
       (Slot(1254750), createRoot(26), createRoot(25)),
       (Slot(1254752), createRoot(27), createRoot(26)),
-      (Slot(1254753), createRoot(28), createRoot(27))
+      (Slot(1254753), createRoot(28), createRoot(27)),
     ]
 
     const TestVectors = [
-      (Slot(1254720), Slot(1254751), 26,
-       @[Slot(1254722), Slot(1254723), Slot(1254724), Slot(1254725),
-         Slot(1254726), Slot(1254727), Slot(1254728), Slot(1254729),
-         Slot(1254731), Slot(1254732), Slot(1254733), Slot(1254734),
-         Slot(1254735), Slot(1254736), Slot(1254737), Slot(1254738),
-         Slot(1254739), Slot(1254740), Slot(1254741), Slot(1254743),
-         Slot(1254745), Slot(1254746), Slot(1254747), Slot(1254748),
-         Slot(1254749), Slot(1254750)])
+      (
+        Slot(1254720),
+        Slot(1254751),
+        26,
+        @[
+          Slot(1254722),
+          Slot(1254723),
+          Slot(1254724),
+          Slot(1254725),
+          Slot(1254726),
+          Slot(1254727),
+          Slot(1254728),
+          Slot(1254729),
+          Slot(1254731),
+          Slot(1254732),
+          Slot(1254733),
+          Slot(1254734),
+          Slot(1254735),
+          Slot(1254736),
+          Slot(1254737),
+          Slot(1254738),
+          Slot(1254739),
+          Slot(1254740),
+          Slot(1254741),
+          Slot(1254743),
+          Slot(1254745),
+          Slot(1254746),
+          Slot(1254747),
+          Slot(1254748),
+          Slot(1254749),
+          Slot(1254750),
+        ],
+      )
     ]
 
     for vector in TestChain:

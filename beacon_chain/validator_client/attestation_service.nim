@@ -13,30 +13,27 @@ import
   ../validators/[activity_metrics, validator_duties],
   ./[common, api]
 
-const
-  ServiceName = "attestation_service"
+const ServiceName = "attestation_service"
 
-logScope: service = ServiceName
+logScope:
+  service = ServiceName
 
-type
-  AggregateItem* = object
-    aggregator_index: uint64
-    selection_proof: ValidatorSig
-    committee_index: CommitteeIndex
-    validator: AttachedValidator
+type AggregateItem* = object
+  aggregator_index: uint64
+  selection_proof: ValidatorSig
+  committee_index: CommitteeIndex
+  validator: AttachedValidator
 
 func getAttesterDutiesByCommittee(
     duties: openArray[DutyAndProof]
 ): Table[CommitteeIndex, seq[DutyAndProof]] =
   var res: Table[CommitteeIndex, seq[DutyAndProof]]
   for item in duties:
-    res.mgetOrPut(item.data.committee_index, default(seq[DutyAndProof])).
-      add(item)
+    res.mgetOrPut(item.data.committee_index, default(seq[DutyAndProof])).add(item)
   res
 
 proc serveAttestation(
-    service: AttestationServiceRef,
-    registered: RegisteredAttestation
+    service: AttestationServiceRef, registered: RegisteredAttestation
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   let
     vc = service.client
@@ -51,9 +48,9 @@ proc serveAttestation(
 
   let signature =
     try:
-      let res =
-        await validator.getAttestationSignature(
-          fork, vc.beaconGenesis.genesis_validators_root, registered.data)
+      let res = await validator.getAttestationSignature(
+        fork, vc.beaconGenesis.genesis_validators_root, registered.data
+      )
       if res.isErr():
         warn "Unable to sign attestation", reason = res.error()
         return false
@@ -63,8 +60,8 @@ proc serveAttestation(
       raise exc
 
   logScope:
-    delay = vc.getDelay(attestationSlot.attestation_deadline(
-      vc.timeParams, consensusFork))
+    delay =
+      vc.getDelay(attestationSlot.attestation_deadline(vc.timeParams, consensusFork))
 
   debug "Sending attestation"
 
@@ -76,8 +73,8 @@ proc serveAttestation(
       attestation = shortLog(atst)
     try:
       await vc.submitPoolAttestationsV2(
-        @[atst], consensusFork,
-        vc.getMode()[FnKind.submitPoolAttestations])
+        @[atst], consensusFork, vc.getMode()[FnKind.submitPoolAttestations]
+      )
     except ValidatorApiError as exc:
       warn "Unable to publish attestation", reason = exc.getFailureReason()
       return false
@@ -94,8 +91,8 @@ proc serveAttestation(
       submitAttestation(attestation)
 
   if res:
-    let delay = vc.getDelay(attestationSlot.attestation_deadline(
-      vc.timeParams, consensusFork))
+    let delay =
+      vc.getDelay(attestationSlot.attestation_deadline(vc.timeParams, consensusFork))
     beacon_attestations_sent.inc()
     beacon_attestation_sent_delay.observe(delay.toFloatSeconds())
     notice "Attestation published"
@@ -108,42 +105,40 @@ proc serveAttestations(
     service: AttestationServiceRef,
     slot: Slot,
     fork: Fork,
-    registered: seq[RegisteredAttestation]
-): Future[tuple[total, succeed, failed: int]] {.
-  async: (raises: [CancelledError]).} =
+    registered: seq[RegisteredAttestation],
+): Future[tuple[total, succeed, failed: int]] {.async: (raises: [CancelledError]).} =
   let
     vc = service.client
     consensusFork = vc.getConsensusFork(fork)
 
-  let signed =
-    block:
-      var res: seq[electra.SingleAttestation]
-      let pending =
-        registered.mapIt(
-          getAttestationSignature(
-            it.validator, fork, vc.beaconGenesis.genesis_validators_root,
-            it.data))
-      try:
-        await allFutures(pending)
+  let signed = block:
+    var res: seq[electra.SingleAttestation]
+    let pending = registered.mapIt(
+      getAttestationSignature(
+        it.validator, fork, vc.beaconGenesis.genesis_validators_root, it.data
+      )
+    )
+    try:
+      await allFutures(pending)
 
-        for index, future in pending.pairs():
-          # We just created this future in previous step, and we are not
-          # going to cancel it, so after allFutures() - all futures MUST be
-          # finished.
-          let sres = future.value
-          if sres.isErr():
-            warn "Unable to sign attestation",
-              reason = sres.error(),
-              validator = shortLog(registered[index].validator),
-              attestation = shortLog(registered[index].data)
-          else:
-            res.add(registered[index].toSingleAttestation(sres.get()))
+      for index, future in pending.pairs():
+        # We just created this future in previous step, and we are not
+        # going to cancel it, so after allFutures() - all futures MUST be
+        # finished.
+        let sres = future.value
+        if sres.isErr():
+          warn "Unable to sign attestation",
+            reason = sres.error(),
+            validator = shortLog(registered[index].validator),
+            attestation = shortLog(registered[index].data)
+        else:
+          res.add(registered[index].toSingleAttestation(sres.get()))
 
-        res
-      except CancelledError as exc:
-        debug "Attestation signature process was interrupted"
-        await cancelAndWait(pending)
-        raise exc
+      res
+    except CancelledError as exc:
+      debug "Attestation signature process was interrupted"
+      await cancelAndWait(pending)
+      raise exc
 
   logScope:
     delay = vc.getDelay(slot.attestation_deadline(vc.timeParams, consensusFork))
@@ -159,10 +154,10 @@ proc serveAttestations(
   let res =
     try:
       await vc.submitPoolAttestations2Ssz(
-        signed, consensusFork, vc.getMode()[FnKind.submitPoolAttestations])
+        signed, consensusFork, vc.getMode()[FnKind.submitPoolAttestations]
+      )
     except ValidatorApiError as exc:
-      warn "Unable to publish attestations",
-        reason = exc.getFailureReason()
+      warn "Unable to publish attestations", reason = exc.getFailureReason()
       return (len(registered), 0, len(registered))
     except CancelledError as exc:
       debug "Attestation publishing process was interrupted"
@@ -176,7 +171,7 @@ proc serveAttestations(
 proc serveAggregateAndProofV2(
     service: AttestationServiceRef,
     proof: ForkyAggregateAndProof,
-    validator: AttachedValidator
+    validator: AttachedValidator,
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   let
     vc = service.client
@@ -193,11 +188,10 @@ proc serveAggregateAndProofV2(
 
   let signature =
     try:
-      let res =
-        await validator.getAggregateAndProofSignature(fork, genesisRoot, proof)
+      let res = await validator.getAggregateAndProofSignature(fork, genesisRoot, proof)
       if res.isErr():
         warn "Unable to sign aggregate and proof using remote signer",
-              reason = res.error()
+          reason = res.error()
         return false
       res.get()
     except CancelledError as exc:
@@ -206,14 +200,11 @@ proc serveAggregateAndProofV2(
 
   let signedProof =
     when proof is gloas.AggregateAndProof:
-      gloas.SignedAggregateAndProof(
-        message: proof, signature: signature)
+      gloas.SignedAggregateAndProof(message: proof, signature: signature)
     elif proof is electra.AggregateAndProof:
-      electra.SignedAggregateAndProof(
-        message: proof, signature: signature)
+      electra.SignedAggregateAndProof(message: proof, signature: signature)
     elif proof is phase0.AggregateAndProof:
-      phase0.SignedAggregateAndProof(
-        message: proof, signature: signature)
+      phase0.SignedAggregateAndProof(message: proof, signature: signature)
     else:
       static:
         raiseAssert "Unsupported SignedAggregateAndProof"
@@ -228,11 +219,10 @@ proc serveAggregateAndProofV2(
   let res =
     try:
       await vc.publishAggregateAndProofsV2(
-        @[signedProof], consensusFork,
-        vc.getMode()[FnKind.publishAggregateAndProofs])
+        @[signedProof], consensusFork, vc.getMode()[FnKind.publishAggregateAndProofs]
+      )
     except ValidatorApiError as exc:
-      warn "Unable to publish aggregated attestation",
-            reason = exc.getFailureReason()
+      warn "Unable to publish aggregated attestation", reason = exc.getFailureReason()
       return false
     except CancelledError as exc:
       debug "Publish aggregate and proofs request was interrupted"
@@ -246,70 +236,68 @@ proc serveAggregateAndProofV2(
   res
 
 proc produceAndPublishAttestationsV2(
-    service: AttestationServiceRef,
-    slot: Slot,
-    duties: seq[DutyAndProof]
-): Future[AttestationData] {.
-   async: (raises: [CancelledError, ValidatorApiError]).} =
-  static: doAssert(MAX_VALIDATORS_PER_COMMITTEE <= uint64(high(int)))
+    service: AttestationServiceRef, slot: Slot, duties: seq[DutyAndProof]
+): Future[AttestationData] {.async: (raises: [CancelledError, ValidatorApiError]).} =
+  static:
+    doAssert(MAX_VALIDATORS_PER_COMMITTEE <= uint64(high(int)))
 
   let
     vc = service.client
     fork = vc.forkAtEpoch(slot.epoch)
     data = await vc.produceAttestationData(
-      slot,
-      CommitteeIndex(0),
-      vc.getMode()[FnKind.produceAttestationData])
+      slot, CommitteeIndex(0), vc.getMode()[FnKind.produceAttestationData]
+    )
     # TODO: signing_root is recomputed in getAttestationSignature just
     # after, but not for locally attached validators.
-    signingRoot =
-      compute_attestation_signing_root(
-        fork, vc.beaconGenesis.genesis_validators_root, data)
+    signingRoot = compute_attestation_signing_root(
+      fork, vc.beaconGenesis.genesis_validators_root, data
+    )
 
-    registeredRes =
-      vc.attachedValidators[].slashingProtection.withContext:
-        var tmp: seq[RegisteredAttestation]
-        for duty in duties:
-          if (duty.data.slot != data.slot):
-            warn "Inconsistent validator duties during attestation signing",
-                  pubkey = shortLog(duty.data.pubkey),
-                  duty_slot = duty.data.slot,
-                  duty_index = duty.data.committee_index,
-                  attestation_slot = data.slot
+    registeredRes = vc.attachedValidators[].slashingProtection.withContext:
+      var tmp: seq[RegisteredAttestation]
+      for duty in duties:
+        if (duty.data.slot != data.slot):
+          warn "Inconsistent validator duties during attestation signing",
+            pubkey = shortLog(duty.data.pubkey),
+            duty_slot = duty.data.slot,
+            duty_index = duty.data.committee_index,
+            attestation_slot = data.slot
+          continue
+
+        let
+          validator = vc.getValidatorForDuties(duty.data.pubkey, duty.data.slot).valueOr:
             continue
 
-          let
-            validator =
-              vc.getValidatorForDuties(duty.data.pubkey, duty.data.slot).valueOr:
-                continue
+          validator_index = validator.index.expect("duty validator should have index")
 
-            validator_index = validator.index.expect("duty validator should have index")
+        logScope:
+          validator = validatorLog(validator)
 
-          logScope:
-            validator = validatorLog(validator)
+        registerAttestationInContext(
+          validator_index, validator.pubkey, data.source.epoch, data.target.epoch,
+          signingRoot,
+        ).isOkOr:
+          warn "Slashing protection activated for attestation",
+            attestationData = shortLog(data),
+            signingRoot = shortLog(signingRoot),
+            badVoteDetails = $error
+          continue
 
-          registerAttestationInContext(
-            validator_index, validator.pubkey, data.source.epoch,
-            data.target.epoch, signingRoot).isOkOr:
-            warn "Slashing protection activated for attestation",
-                attestationData = shortLog(data),
-                signingRoot = shortLog(signingRoot),
-                badVoteDetails = $error
-            continue
-
-          tmp.add(RegisteredAttestation(
+        tmp.add(
+          RegisteredAttestation(
             validator: validator,
             validator_index: validator_index,
             committee_index: duty.data.committee_index,
             index_in_committee: duty.data.validator_committee_index,
             committee_len: int(duty.data.committee_length),
-            data: data
-          ))
-        tmp
+            data: data,
+          )
+        )
+      tmp
 
   if registeredRes.isErr():
     warn "Could not update slashing database, skipping attestation duties",
-         reason = registeredRes.error()
+      reason = registeredRes.error()
     return
 
   let statistics =
@@ -318,70 +306,71 @@ proc produceAndPublishAttestationsV2(
     else:
       let
         pending = registeredRes[].mapIt(service.serveAttestation(it))
-        statistics =
-          block:
-            var succeed, failed, total = 0
-            try:
-              await allFutures(pending)
-            except CancelledError as exc:
-              await cancelAndWait(pending)
-              raise exc
+        statistics = block:
+          var succeed, failed, total = 0
+          try:
+            await allFutures(pending)
+          except CancelledError as exc:
+            await cancelAndWait(pending)
+            raise exc
 
-            for future in pending:
-              if future.completed():
-                if future.value:
-                  inc(succeed)
-                else:
-                  inc(failed)
+          for future in pending:
+            if future.completed():
+              if future.value:
+                inc(succeed)
               else:
                 inc(failed)
-              inc(total)
-            (total, succeed, failed)
+            else:
+              inc(failed)
+            inc(total)
+          (total, succeed, failed)
       statistics
 
   let
     consensusFork = vc.getConsensusFork(fork)
-    delay = vc.getDelay(slot.attestation_deadline(
-      vc.timeParams, consensusFork))
+    delay = vc.getDelay(slot.attestation_deadline(vc.timeParams, consensusFork))
 
-  debug "Attestation statistics", total = statistics[0],
-    succeed = statistics[1], failed = statistics[2],
-    delay = delay, slot = slot, duties_count = len(duties)
+  debug "Attestation statistics",
+    total = statistics[0],
+    succeed = statistics[1],
+    failed = statistics[2],
+    delay = delay,
+    slot = slot,
+    duties_count = len(duties)
   data
 
 proc produceAndPublishAggregatesV2(
-    service: AttestationServiceRef,
-    adata: AttestationData,
-    duties: seq[DutyAndProof]
+    service: AttestationServiceRef, adata: AttestationData, duties: seq[DutyAndProof]
 ) {.async: (raises: [CancelledError]).} =
   let
     vc = service.client
     slot = adata.slot
     attestationRoot = adata.hash_tree_root()
 
-  let aggregateItems =
-    block:
-      var res: seq[AggregateItem]
-      for duty in duties:
-        let validator =
-          vc.getValidatorForDuties(duty.data.pubkey, slot).valueOr:
-            continue
+  let aggregateItems = block:
+    var res: seq[AggregateItem]
+    for duty in duties:
+      let validator = vc.getValidatorForDuties(duty.data.pubkey, slot).valueOr:
+        continue
 
-        if duty.data.slot != slot:
-          warn "Inconsistent validator duties during aggregate signing",
-               duty_slot = duty.data.slot, slot = slot,
-               duty_committee_index = duty.data.committee_index
-          continue
-        if duty.slotSig.isSome():
-          let slotSignature = duty.slotSig.get()
-          if is_aggregator(duty.data.committee_length, slotSignature):
-            res.add(AggregateItem(
+      if duty.data.slot != slot:
+        warn "Inconsistent validator duties during aggregate signing",
+          duty_slot = duty.data.slot,
+          slot = slot,
+          duty_committee_index = duty.data.committee_index
+        continue
+      if duty.slotSig.isSome():
+        let slotSignature = duty.slotSig.get()
+        if is_aggregator(duty.data.committee_length, slotSignature):
+          res.add(
+            AggregateItem(
               aggregator_index: uint64(duty.data.validator_index),
               committee_index: duty.data.committee_index,
               selection_proof: slotSignature,
-              validator: validator
-            ))
-      res
+              validator: validator,
+            )
+          )
+    res
 
   if len(aggregateItems) == 0:
     debug "No aggregate and proofs scheduled for slot", slot = slot
@@ -390,92 +379,89 @@ proc produceAndPublishAggregatesV2(
   # All duties should be sorted by `committee_index`.
   let committee_index = duties[0].data.committee_index
 
-  let aggregates =
-    block:
-      let attestation =
-        try:
-          await vc.getAggregatedAttestationV2(
-            slot, attestationRoot,
-            committee_index,
-            vc.getMode()[FnKind.getAggregatedAttestation])
-        except ValidatorApiError as exc:
-          warn "Unable to get aggregated attestation data", slot = slot,
-               attestation_root = shortLog(attestationRoot),
-               reason = exc.getFailureReason()
-          return
-        except CancelledError as exc:
-          debug "Aggregated attestation request was interrupted"
-          raise exc
-
-      if isLowestScoreAggregatedAttestation(attestation):
-        warn "Aggregated attestation with the root was not seen by the " &
-             "beacon node",
-             attestation_root = shortLog(attestationRoot)
-        return
-
-      var res: seq[Future[bool].Raising([CancelledError])]
-      for item in aggregateItems:
-        withAttestation(attestation):
-          when consensusFork >= ConsensusFork.Gloas:
-            let proof =
-              gloas.AggregateAndProof(
-                aggregator_index: item.aggregator_index,
-                aggregate: forkyAttestation,
-                selection_proof: item.selection_proof
-              )
-            res.add(service.serveAggregateAndProofV2(proof, item.validator))
-          elif consensusFork >= ConsensusFork.Electra:
-            let proof =
-              electra.AggregateAndProof(
-                aggregator_index: item.aggregator_index,
-                aggregate: forkyAttestation,
-                selection_proof: item.selection_proof
-              )
-            res.add(service.serveAggregateAndProofV2(proof, item.validator))
-          else:
-            let proof =
-              phase0.AggregateAndProof(
-                aggregator_index: item.aggregator_index,
-                aggregate: forkyAttestation,
-                selection_proof: item.selection_proof
-              )
-            res.add(service.serveAggregateAndProofV2(proof, item.validator))
-      res
-
-  let statistics =
-    block:
-      var errored, succeed, failed = 0
+  let aggregates = block:
+    let attestation =
       try:
-        await allFutures(aggregates)
+        await vc.getAggregatedAttestationV2(
+          slot,
+          attestationRoot,
+          committee_index,
+          vc.getMode()[FnKind.getAggregatedAttestation],
+        )
+      except ValidatorApiError as exc:
+        warn "Unable to get aggregated attestation data",
+          slot = slot,
+          attestation_root = shortLog(attestationRoot),
+          reason = exc.getFailureReason()
+        return
       except CancelledError as exc:
-        let pending = aggregates
-          .filterIt(not(it.finished())).mapIt(it.cancelAndWait())
-        await noCancel allFutures(pending)
+        debug "Aggregated attestation request was interrupted"
         raise exc
 
-      for future in aggregates:
-        if future.completed():
-          if future.value:
-            inc(succeed)
-          else:
-            inc(failed)
+    if isLowestScoreAggregatedAttestation(attestation):
+      warn "Aggregated attestation with the root was not seen by the " & "beacon node",
+        attestation_root = shortLog(attestationRoot)
+      return
+
+    var res: seq[Future[bool].Raising([CancelledError])]
+    for item in aggregateItems:
+      withAttestation(attestation):
+        when consensusFork >= ConsensusFork.Gloas:
+          let proof = gloas.AggregateAndProof(
+            aggregator_index: item.aggregator_index,
+            aggregate: forkyAttestation,
+            selection_proof: item.selection_proof,
+          )
+          res.add(service.serveAggregateAndProofV2(proof, item.validator))
+        elif consensusFork >= ConsensusFork.Electra:
+          let proof = electra.AggregateAndProof(
+            aggregator_index: item.aggregator_index,
+            aggregate: forkyAttestation,
+            selection_proof: item.selection_proof,
+          )
+          res.add(service.serveAggregateAndProofV2(proof, item.validator))
         else:
-          inc(errored)
-      (succeed, errored, failed)
+          let proof = phase0.AggregateAndProof(
+            aggregator_index: item.aggregator_index,
+            aggregate: forkyAttestation,
+            selection_proof: item.selection_proof,
+          )
+          res.add(service.serveAggregateAndProofV2(proof, item.validator))
+    res
+
+  let statistics = block:
+    var errored, succeed, failed = 0
+    try:
+      await allFutures(aggregates)
+    except CancelledError as exc:
+      let pending = aggregates.filterIt(not (it.finished())).mapIt(it.cancelAndWait())
+      await noCancel allFutures(pending)
+      raise exc
+
+    for future in aggregates:
+      if future.completed():
+        if future.value:
+          inc(succeed)
+        else:
+          inc(failed)
+      else:
+        inc(errored)
+    (succeed, errored, failed)
 
   let
     consensusFork = vc.getConsensusFork(vc.forkAtEpoch(slot.epoch))
-    delay = vc.getDelay(
-      slot.aggregate_deadline(vc.timeParams, consensusFork))
-  debug "Aggregated attestation statistics", total = len(aggregates),
-        succeed = statistics[0], failed_to_deliver = statistics[1],
-        not_accepted = statistics[2], delay = delay, slot = slot,
-        committee_index = committee_index
+    delay = vc.getDelay(slot.aggregate_deadline(vc.timeParams, consensusFork))
+  debug "Aggregated attestation statistics",
+    total = len(aggregates),
+    succeed = statistics[0],
+    failed_to_deliver = statistics[1],
+    not_accepted = statistics[2],
+    delay = delay,
+    slot = slot,
+    committee_index = committee_index
 
 proc publishAttestationsAndAggregatesV2(
-    service: AttestationServiceRef,
-    slot: Slot,
-    duties: seq[DutyAndProof]
+    service: AttestationServiceRef, slot: Slot, duties: seq[DutyAndProof]
 ) {.async: (raises: [CancelledError]).} =
   let
     vc = service.client
@@ -486,33 +472,29 @@ proc publishAttestationsAndAggregatesV2(
     return
 
   block:
-    let
-      delay = vc.getDelay(slot.attestation_deadline(
-        vc.timeParams, consensusFork))
-    debug "Producing attestations", delay = delay, slot = slot,
-                                    duties_count = len(duties)
+    let delay = vc.getDelay(slot.attestation_deadline(vc.timeParams, consensusFork))
+    debug "Producing attestations",
+      delay = delay, slot = slot, duties_count = len(duties)
 
   let ad =
     try:
       await service.produceAndPublishAttestationsV2(slot, duties)
     except ValidatorApiError as exc:
-      warn "Unable to proceed attestations", slot = slot,
-           duties_count = len(duties), reason = exc.getFailureReason()
+      warn "Unable to proceed attestations",
+        slot = slot, duties_count = len(duties), reason = exc.getFailureReason()
       return
     except CancelledError as exc:
       debug "Publish attestation request was interrupted"
       raise exc
 
-  let
-    aggregateTime = vc.beaconClock.fromNow(
-      slot.aggregate_deadline(vc.timeParams, consensusFork))
+  let aggregateTime =
+    vc.beaconClock.fromNow(slot.aggregate_deadline(vc.timeParams, consensusFork))
   if aggregateTime.inFuture:
     await sleepAsync(aggregateTime.offset)
 
   block:
     let
-      delay = vc.getDelay(
-        slot.aggregate_deadline(vc.timeParams, consensusFork))
+      delay = vc.getDelay(slot.aggregate_deadline(vc.timeParams, consensusFork))
       dutiesByCommittee = getAttesterDutiesByCommittee(duties)
     debug "Producing aggregate and proofs", delay = delay
     var tasks: seq[Future[void].Raising([CancelledError])]
@@ -522,13 +504,12 @@ proc publishAttestationsAndAggregatesV2(
       await allFutures(tasks)
     except CancelledError as exc:
       # Cancelling all the pending tasks.
-      let pending = tasks.filterIt(not(it.finished())).mapIt(it.cancelAndWait())
+      let pending = tasks.filterIt(not (it.finished())).mapIt(it.cancelAndWait())
       await noCancel allFutures(pending)
       raise exc
 
 proc spawnAttestationTasksV2(
-    service: AttestationServiceRef,
-    slot: Slot
+    service: AttestationServiceRef, slot: Slot
 ) {.async: (raises: [CancelledError]).} =
   let
     vc = service.client
@@ -561,7 +542,7 @@ proc mainLoop(service: AttestationServiceRef) {.async: (raises: []).} =
       vc.preGenesisEvent.wait(),
       vc.genesisEvent.wait(),
       vc.indicesAvailable.wait(),
-      vc.forksAvailable.wait()
+      vc.forksAvailable.wait(),
     )
   except CancelledError:
     debug "Service interrupted"
@@ -575,8 +556,7 @@ proc mainLoop(service: AttestationServiceRef) {.async: (raises: []).} =
       let
         # We use zero offset here, because we do waiting in
         # waitForBlock(vc.timeParams.attestationSlotOffset).
-        slot = await vc.checkedWaitForNextSlot(currentSlot,
-                                               ZeroTimeDiff, false)
+        slot = await vc.checkedWaitForNextSlot(currentSlot, ZeroTimeDiff, false)
       if slot.isNone():
         debug "System time adjusted backwards significantly, exiting"
         return
@@ -588,12 +568,13 @@ proc mainLoop(service: AttestationServiceRef) {.async: (raises: []).} =
       return
 
 proc init*(
-    t: typedesc[AttestationServiceRef],
-    vc: ValidatorClientRef
+    t: typedesc[AttestationServiceRef], vc: ValidatorClientRef
 ): Future[AttestationServiceRef] {.async: (raises: []).} =
-  logScope: service = ServiceName
-  let res = AttestationServiceRef(name: ServiceName,
-                                  client: vc, state: ServiceState.Initialized)
+  logScope:
+    service = ServiceName
+  let res = AttestationServiceRef(
+    name: ServiceName, client: vc, state: ServiceState.Initialized
+  )
   debug "Initializing service"
   res
 

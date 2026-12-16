@@ -455,19 +455,24 @@ func readStrictHexChar(c: char, radix: static[uint8]): Result[int8, cstring] =
     lowerLastChar = chr(ord('a') + radix - 11'u8)
     capitalLastChar = chr(ord('A') + radix - 11'u8)
   case c
-  of '0' .. '9': ok(int8 ord(c) - ord('0'))
-  of 'a' .. lowerLastChar: ok(int8 ord(c) - ord('a') + 10)
-  of 'A' .. capitalLastChar: ok(int8 ord(c) - ord('A') + 10)
-  else: err("Invalid hexadecimal character encountered!")
+  of '0' .. '9':
+    ok(int8 ord(c) - ord('0'))
+  of 'a' .. lowerLastChar:
+    ok(int8 ord(c) - ord('a') + 10)
+  of 'A' .. capitalLastChar:
+    ok(int8 ord(c) - ord('A') + 10)
+  else:
+    err("Invalid hexadecimal character encountered!")
 
 func readStrictDecChar(c: char, radix: static[uint8]): Result[int8, cstring] =
   const lastChar = char(ord('0') + radix - 1'u8)
   case c
-  of '0' .. lastChar: ok(int8 ord(c) - ord('0'))
-  else: err("Invalid decimal character encountered!")
+  of '0' .. lastChar:
+    ok(int8 ord(c) - ord('0'))
+  else:
+    err("Invalid decimal character encountered!")
 
-func skipPrefixes(str: string,
-                  radix: range[2..16]): Result[int, cstring] =
+func skipPrefixes(str: string, radix: range[2 .. 16]): Result[int, cstring] =
   ## Returns the index of the first meaningful char in `hexStr` by skipping
   ## "0x" prefix
   if len(str) < 2:
@@ -477,13 +482,16 @@ func skipPrefixes(str: string,
     if str[0] == '0':
       if str[1] in {'x', 'X'}:
         if radix != 16:
-          return err("Parsing mismatch, 0x prefix is only valid for a " &
-                     "hexadecimal number (base 16)")
+          return err(
+            "Parsing mismatch, 0x prefix is only valid for a " &
+              "hexadecimal number (base 16)"
+          )
         ok(2)
       elif str[1] in {'o', 'O'}:
         if radix != 8:
-          return err("Parsing mismatch, 0o prefix is only valid for an " &
-                     "octal number (base 8)")
+          return err(
+            "Parsing mismatch, 0o prefix is only valid for an " & "octal number (base 8)"
+          )
         ok(2)
       elif str[1] in {'b', 'B'}:
         if radix == 2:
@@ -492,38 +500,38 @@ func skipPrefixes(str: string,
           # allow something like "0bcdef12345" which is a valid hex
           ok(0)
         else:
-          err("Parsing mismatch, 0b prefix is only valid for a binary number " &
-              "(base 2), or hex number")
+          err(
+            "Parsing mismatch, 0b prefix is only valid for a binary number " &
+              "(base 2), or hex number"
+          )
       else:
         ok(0)
     else:
       ok(0)
 
-func strictParse*[bits: static[int]](input: string,
-                                     T: typedesc[StUint[bits]],
-                                     radix: static[uint8] = 10
-                                    ): Result[T, cstring] {.raises: [].} =
+func strictParse*[bits: static[int]](
+    input: string, T: typedesc[StUint[bits]], radix: static[uint8] = 10
+): Result[T, cstring] {.raises: [].} =
   var res: T
-  static: doAssert (radix >= 2) and (radix <= 16),
-            "Only base from 2..16 are supported"
+  static:
+    doAssert (radix >= 2) and (radix <= 16), "Only base from 2..16 are supported"
 
   const
     base = radix.uint8.stuint(bits)
     zero = 0.uint8.stuint(256)
 
-  var currentIndex =
-    block:
-      let res = skipPrefixes(input, radix)
-      if res.isErr():
-        return err(res.error)
-      res.get()
+  var currentIndex = block:
+    let res = skipPrefixes(input, radix)
+    if res.isErr():
+      return err(res.error)
+    res.get()
 
   while currentIndex < len(input):
     let value =
       when radix <= 10:
-        ? readStrictDecChar(input[currentIndex], radix)
+        ?readStrictDecChar(input[currentIndex], radix)
       else:
-        ? readStrictHexChar(input[currentIndex], radix)
+        ?readStrictHexChar(input[currentIndex], radix)
     let mres = res * base
     if (res != zero) and (mres div base != res):
       return err("Overflow error")
@@ -549,7 +557,8 @@ proc readValue*(r: var RestJsonReader, value: var (Gwei | Epoch | Slot)) {.reade
   r.readValue(distinctBase(value))
 
 proc writeValue*(
-    w: var RestJsonWriter, value: altair.EpochParticipationFlags) {.writer.} =
+    w: var RestJsonWriter, value: altair.EpochParticipationFlags
+) {.writer.} =
   for e in w.stepwiseArrayCreation(value.asList):
     w.writeValue e
 
@@ -605,7 +614,7 @@ proc writeValue*(w: var RestJsonWriter, value: HashedValidatorPubKey) {.writer.}
 
 proc readValue*(
     r: var RestJsonReader,
-    value: var (Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes64)
+    value: var (Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes64),
 ) {.reader.} =
   try:
     hexToByteArray(r.readValue(string), value.data)
@@ -614,7 +623,7 @@ proc readValue*(
 
 proc writeValue*(
     w: var RestJsonWriter,
-    value: Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes64
+    value: Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes64,
 ) {.writer.} =
   w.write0xHex(value.data)
 
@@ -683,10 +692,9 @@ template unrecognizedFieldWarning(fieldNameParam, typeNameParam: string) =
 template unrecognizedFieldIgnore() =
   discard r.readValue(JsonString)
 
-type
-  VersionedData = object
-    version: ConsensusFork
-    data: JsonString
+type VersionedData = object
+  version: ConsensusFork
+  data: JsonString
 
 RestJson.useDefaultSerializationFor VersionedData
 
@@ -837,13 +845,17 @@ proc writeValue*(w: var RestJsonWriter, value: Web3SignerRequest) {.writer.} =
       w.writeField("aggregate_and_proof", value.aggregateAndProof)
     of Web3SignerRequestKind.AggregateAndProofV2:
       doAssert(value.forkInfo.isSome(), "forkInfo should be set for " & $value.kind)
-      w.writeField("aggregate_and_proof", VersionedData(
-        version: value.aggregateAndProofV2.kind,
-        data:
-          if value.aggregateAndProofV2.kind >= ConsensusFork.Gloas:
-            JsonString(RestJson.encode(value.aggregateAndProofV2.gloasData))
-          else:
-            JsonString(RestJson.encode(value.aggregateAndProofV2.electraData))))
+      w.writeField(
+        "aggregate_and_proof",
+        VersionedData(
+          version: value.aggregateAndProofV2.kind,
+          data:
+            if value.aggregateAndProofV2.kind >= ConsensusFork.Gloas:
+              JsonString(RestJson.encode(value.aggregateAndProofV2.gloasData))
+            else:
+              JsonString(RestJson.encode(value.aggregateAndProofV2.electraData)),
+        ),
+      )
     of Web3SignerRequestKind.Attestation:
       doAssert(value.forkInfo.isSome(), "forkInfo should be set for " & $value.kind)
       w.writeField("attestation", value.attestation)
@@ -876,22 +888,27 @@ proc writeValue*(w: var RestJsonWriter, value: Web3SignerRequest) {.writer.} =
     of Web3SignerRequestKind.ExecutionPayloadEnvelope:
       doAssert(value.forkInfo.isSome(), "forkInfo should be set for " & $value.kind)
       # https://github.com/ethereum/remote-signing-api/blob/44e9e0dcc115c91f8b739684f4789a8310476bd9/signing/schemas.yaml#L410-L421
-      w.writeWeb3SignerVersionedField("execution_payload_envelope",
-        ConsensusFork.Gloas, value.executionPayloadEnvelope)
+      w.writeWeb3SignerVersionedField(
+        "execution_payload_envelope", ConsensusFork.Gloas,
+        value.executionPayloadEnvelope,
+      )
     of Web3SignerRequestKind.PayloadAttestationMessage:
       doAssert(value.forkInfo.isSome(), "forkInfo should be set for " & $value.kind)
       # https://github.com/ethereum/remote-signing-api/blob/44e9e0dcc115c91f8b739684f4789a8310476bd9/signing/schemas.yaml#L448-L459
-      w.writeWeb3SignerVersionedField("payload_attestation_message",
-        ConsensusFork.Gloas, value.payloadAttestationData)
+      w.writeWeb3SignerVersionedField(
+        "payload_attestation_message", ConsensusFork.Gloas, value.payloadAttestationData
+      )
     of Web3SignerRequestKind.ProposerPreferences:
       doAssert(value.forkInfo.isSome(), "forkInfo should be set for " & $value.kind)
       # https://github.com/ethereum/remote-signing-api/blob/44e9e0dcc115c91f8b739684f4789a8310476bd9/signing/schemas.yaml#L486-L497
-      w.writeWeb3SignerVersionedField("proposer_preferences",
-        ConsensusFork.Gloas, value.proposerPreferences)
+      w.writeWeb3SignerVersionedField(
+        "proposer_preferences", ConsensusFork.Gloas, value.proposerPreferences
+      )
     of Web3SignerRequestKind.BuilderRequestAuth:
       # https://github.com/ethereum/remote-signing-api/blob/44e9e0dcc115c91f8b739684f4789a8310476bd9/signing/schemas.yaml#L526-L537
-      w.writeWeb3SignerVersionedField("builder_request_auth",
-        ConsensusFork.Gloas, value.builderRequestAuth)
+      w.writeWeb3SignerVersionedField(
+        "builder_request_auth", ConsensusFork.Gloas, value.builderRequestAuth
+      )
 
 type RawWeb3SignerRequest = object
   `type`: Web3SignerRequestKind
@@ -911,10 +928,8 @@ type RawWeb3SignerRequest = object
   sync_aggregator_selection_data: Opt[SyncAggregatorSelectionData]
   contribution_and_proof: Opt[ContributionAndProof]
   validator_registration: Opt[Web3SignerValidatorRegistration]
-  execution_payload_envelope:
-    Opt[Web3SignerVersioned[gloas.ExecutionPayloadEnvelope]]
-  payload_attestation_message:
-    Opt[Web3SignerVersioned[gloas.PayloadAttestationData]]
+  execution_payload_envelope: Opt[Web3SignerVersioned[gloas.ExecutionPayloadEnvelope]]
+  payload_attestation_message: Opt[Web3SignerVersioned[gloas.PayloadAttestationData]]
   proposer_preferences: Opt[Web3SignerVersioned[gloas.ProposerPreferences]]
   builder_request_auth: Opt[Web3SignerVersioned[gloas_mev.BuilderRequestAuth]]
 
@@ -937,8 +952,8 @@ proc readValue*(r: var RestJsonReader, value: var Web3SignerRequest) {.reader.} 
     let versioned = expectedField(name)
     if versioned.version != fork:
       r.raiseUnexpectedValue(
-        "Unsupported `" & astToStr(name) & "` version: " &
-        versioned.version.toString())
+        "Unsupported `" & astToStr(name) & "` version: " & versioned.version.toString()
+      )
     versioned.data
 
   value =
@@ -962,30 +977,34 @@ proc readValue*(r: var RestJsonReader, value: var Web3SignerRequest) {.reader.} 
         aggregateAndProof: aggregate_and_proof,
       )
     of Web3SignerRequestKind.AggregateAndProofV2:
-      let versioned = RestJson.decode(
-        string expectedField(aggregate_and_proof), VersionedData
-      )
+      let versioned =
+        RestJson.decode(string expectedField(aggregate_and_proof), VersionedData)
       if versioned.version < ConsensusFork.Electra:
         r.raiseUnexpectedValue(
-          "Unsupported AGGREGATE_AND_PROOF_V2 version: " &
-          versioned.version.toString())
+          "Unsupported AGGREGATE_AND_PROOF_V2 version: " & versioned.version.toString()
+        )
       Web3SignerRequest(
         kind: Web3SignerRequestKind.AggregateAndProofV2,
         forkInfo: expectedForkInfo,
         signingRoot: v.signingRoot,
-        aggregateAndProofV2: (block: withConsensusFork(versioned.version):
-          when consensusFork >= ConsensusFork.Gloas:
-            Web3SignerForkedAggregateAndProof(
-              kind: consensusFork,
-              gloasData: RestJson.decode(
-                string(versioned.data), gloas.AggregateAndProof))
-          elif consensusFork >= ConsensusFork.Electra:
-            Web3SignerForkedAggregateAndProof(
-              kind: consensusFork,
-              electraData: RestJson.decode(
-                string(versioned.data), electra.AggregateAndProof))
-          else:
-            raiseAssert "Just checked above"),
+        aggregateAndProofV2: (
+          block:
+            withConsensusFork(versioned.version):
+              when consensusFork >= ConsensusFork.Gloas:
+                Web3SignerForkedAggregateAndProof(
+                  kind: consensusFork,
+                  gloasData:
+                    RestJson.decode(string(versioned.data), gloas.AggregateAndProof),
+                )
+              elif consensusFork >= ConsensusFork.Electra:
+                Web3SignerForkedAggregateAndProof(
+                  kind: consensusFork,
+                  electraData:
+                    RestJson.decode(string(versioned.data), electra.AggregateAndProof),
+                )
+              else:
+                raiseAssert "Just checked above"
+        ),
       )
     of Web3SignerRequestKind.Attestation:
       Web3SignerRequest(
@@ -1057,8 +1076,8 @@ proc readValue*(r: var RestJsonReader, value: var Web3SignerRequest) {.reader.} 
         kind: Web3SignerRequestKind.ExecutionPayloadEnvelope,
         forkInfo: expectedForkInfo,
         signingRoot: v.signingRoot,
-        executionPayloadEnvelope: expectedVersionedField(
-          execution_payload_envelope, ConsensusFork.Gloas),
+        executionPayloadEnvelope:
+          expectedVersionedField(execution_payload_envelope, ConsensusFork.Gloas),
       )
     of Web3SignerRequestKind.PayloadAttestationMessage:
       # https://github.com/ethereum/remote-signing-api/blob/44e9e0dcc115c91f8b739684f4789a8310476bd9/signing/schemas.yaml#L435-L472
@@ -1066,8 +1085,8 @@ proc readValue*(r: var RestJsonReader, value: var Web3SignerRequest) {.reader.} 
         kind: Web3SignerRequestKind.PayloadAttestationMessage,
         forkInfo: expectedForkInfo,
         signingRoot: v.signingRoot,
-        payloadAttestationData: expectedVersionedField(
-          payload_attestation_message, ConsensusFork.Gloas),
+        payloadAttestationData:
+          expectedVersionedField(payload_attestation_message, ConsensusFork.Gloas),
       )
     of Web3SignerRequestKind.ProposerPreferences:
       # https://github.com/ethereum/remote-signing-api/blob/44e9e0dcc115c91f8b739684f4789a8310476bd9/signing/schemas.yaml#L473-L510
@@ -1075,16 +1094,16 @@ proc readValue*(r: var RestJsonReader, value: var Web3SignerRequest) {.reader.} 
         kind: Web3SignerRequestKind.ProposerPreferences,
         forkInfo: expectedForkInfo,
         signingRoot: v.signingRoot,
-        proposerPreferences: expectedVersionedField(
-          proposer_preferences, ConsensusFork.Gloas),
+        proposerPreferences:
+          expectedVersionedField(proposer_preferences, ConsensusFork.Gloas),
       )
     of Web3SignerRequestKind.BuilderRequestAuth:
       # https://github.com/ethereum/remote-signing-api/blob/44e9e0dcc115c91f8b739684f4789a8310476bd9/signing/schemas.yaml#L511-L550
       Web3SignerRequest(
         kind: Web3SignerRequestKind.BuilderRequestAuth,
         signingRoot: v.signingRoot,
-        builderRequestAuth: expectedVersionedField(
-          builder_request_auth, ConsensusFork.Gloas),
+        builderRequestAuth:
+          expectedVersionedField(builder_request_auth, ConsensusFork.Gloas),
       )
 
 proc writeValue*(w: var RestJsonWriter, value: RemoteKeystoreStatus) {.writer.} =
@@ -1195,8 +1214,7 @@ proc readValue*(
   if len(passwords) == 0:
     r.raiseUnexpectedValue("Missing or empty `passwords` value")
   if len(passwords) != len(strKeystores):
-    r.raiseUnexpectedValue(
-      "Number of `passwords` does not match number of `keystores`")
+    r.raiseUnexpectedValue("Number of `passwords` does not match number of `keystores`")
 
   let keystores = block:
     var res: seq[Keystore]
@@ -1378,13 +1396,12 @@ proc writeValue*(w: var RestJsonWriter, value: ProduceBlockResponseV3) {.writer.
         w.writeField("consensus_block_value", $(value.consensusValue.get()))
       w.writeField("data", forkyMaybeBlindedBlck)
 
-type
-  VersionedProducedBlock = object
-    version: ConsensusFork
-    execution_payload_included: bool
-    execution_payload_value: UInt256
-    consensus_block_value: Opt[UInt256]
-    data: JsonString
+type VersionedProducedBlock = object
+  version: ConsensusFork
+  execution_payload_included: bool
+  execution_payload_value: UInt256
+  consensus_block_value: Opt[UInt256]
+  data: JsonString
 
 RestJson.useDefaultSerializationFor VersionedProducedBlock
 
@@ -1401,35 +1418,35 @@ proc readValue*(
         data = ForkedProducedBlock(
           includePayload: true,
           contents: ForkedProducedBlockContents.init(
-            RestJson.decode(
-              string(v.data), consensusFork.ProducedBlockContents)))
+            RestJson.decode(string(v.data), consensusFork.ProducedBlockContents)
+          ),
+        )
       else:
         data = ForkedProducedBlock(
           includePayload: false,
           blck: ForkedBeaconBlock.init(
-            RestJson.decode(string(v.data), consensusFork.BeaconBlock)))
+            RestJson.decode(string(v.data), consensusFork.BeaconBlock)
+          ),
+        )
     else:
       r.raiseUnexpectedValue(&"produceBlockV4 unsupported for {v.version}")
   value = ProduceBlockResponseV4(
     data: data,
     consensusBlockValue: v.consensus_block_value,
     executionPayloadValue: Opt.some(v.execution_payload_value),
-    builderUrl: Opt.none(string))
+    builderUrl: Opt.none(string),
+  )
 
 proc writeValue*(w: var RestJsonWriter, value: ProduceBlockResponseV4) {.writer.} =
   let fork =
-    if value.data.includePayload: value.data.contents.kind
-    else: value.data.blck.kind
+    if value.data.includePayload: value.data.contents.kind else: value.data.blck.kind
   w.writeObject:
     w.writeField("version", fork.toString())
-    w.writeField("execution_payload_included",
-                 value.data.includePayload)
+    w.writeField("execution_payload_included", value.data.includePayload)
     if value.executionPayloadValue.isSome():
-      w.writeField("execution_payload_value",
-                   $(value.executionPayloadValue.get()))
+      w.writeField("execution_payload_value", $(value.executionPayloadValue.get()))
     if value.consensusBlockValue.isSome():
-      w.writeField("consensus_block_value",
-                   $(value.consensusBlockValue.get()))
+      w.writeField("consensus_block_value", $(value.consensusBlockValue.get()))
     case value.data.includePayload
     of true:
       withForkyProducedBlockContents(value.data.contents):

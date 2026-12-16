@@ -107,7 +107,6 @@ proc main() =
       echo "File lacks `compile` key: ", jsonPath
       quit(QuitFailure)
 
-
     makefile.writeLine("OBJECTS := " & objects.join(" \\\n"))
 
     # The json instructions contain exactly the files that need to be rebuilt

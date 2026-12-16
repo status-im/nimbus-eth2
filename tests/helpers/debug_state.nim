@@ -11,7 +11,7 @@ import
   std/typetraits,
   ssz_serialization/types,
   ../../beacon_chain/spec/datatypes/base
-  # digest is necessary for them to be printed as hex
+    # digest is necessary for them to be printed as hex
 
 export base.`==`
 
@@ -27,24 +27,23 @@ func reportDiffImpl[T](x, y: T, xStr, yStr: string) =
   elif T is BitArray:
     # TODO it doesn't have `low` or `high`, even as distinctBase
     discard
-  elif T is SomeNumber | bool | char | enum | string |
-      ValidatorSig | ValidatorPubKey | UInt256:
+  elif T is
+      SomeNumber | bool | char | enum | string | ValidatorSig | ValidatorPubKey | UInt256:
     doAssert(
       x == y,
-      "\nDiff: " & xStr & " = " & $x & "\n" &
-      "and   " & yStr & " = " & $y & "\n"
+      "\nDiff: " & xStr & " = " & $x & "\n" & "and   " & yStr & " = " & $y & "\n",
     )
   elif T is List | seq | array:
     doAssert(
       distinctBase(x).len == distinctBase(y).len,
-      "\nDiff: " & xStr & ".len = " & $distinctBase(x).len & "\n" &
-      "and   " & yStr & ".len = " & $distinctBase(y).len & "\n"
+      "\nDiff: " & xStr & ".len = " & $distinctBase(x).len & "\n" & "and   " & yStr &
+        ".len = " & $distinctBase(y).len & "\n",
     )
     for idx in distinctBase(x).low .. distinctBase(x).high:
       doAssert(
         distinctBase(x)[idx] == distinctBase(y)[idx],
-        "\nDiff: " & xStr & "[" & $idx & "] = " & $distinctBase(x)[idx] & "\n" &
-        "and   " & yStr & "[" & $idx & "] = " & $distinctBase(y)[idx] & "\n"
+        "\nDiff: " & xStr & "[" & $idx & "] = " & $distinctBase(x)[idx] & "\n" & "and   " &
+          yStr & "[" & $idx & "] = " & $distinctBase(y)[idx] & "\n",
       )
   elif T is ref:
     reportDiffImpl(x[], y[], xStr, yStr)

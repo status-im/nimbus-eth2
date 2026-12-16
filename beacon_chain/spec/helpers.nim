@@ -15,7 +15,8 @@ import
   nimcrypto/sha2,
   chronicles,
   eth/common/[eth_types, eth_types_rlp],
-  eth/rlp, eth/trie/ordered_trie,
+  eth/rlp,
+  eth/trie/ordered_trie,
   # Internal
   ./[eth2_merkleization, forks, ssz_codec]
 
@@ -29,8 +30,7 @@ from stew/shims/macros import hasField
 # fails to compile if the export is not done here also. Exporting rlp avoids a
 # generics sandwich where rlp/writer.append() is not seen, by a caller outside
 # this module via compute_execution_block_hash() called from block_processor.
-export
-  eth2_merkleization, forks, ssz_codec, rlp, eth_types_rlp.append
+export eth2_merkleization, forks, ssz_codec, rlp, eth_types_rlp.append
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/phase0/weak-subjectivity.md#constants
 const
@@ -38,8 +38,7 @@ const
   GWEI_TO_WEI* = 1_000_000_000'u64 # 1 Gwei = 10^9 Wei
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-beta.0/specs/gloas/beacon-chain.md#new-is_builder_withdrawal_credential
-func is_builder_withdrawal_credential*(
-    withdrawal_credentials: Eth2Digest): bool =
+func is_builder_withdrawal_credential*(withdrawal_credentials: Eth2Digest): bool =
   withdrawal_credentials.data[0] == BUILDER_WITHDRAWAL_PREFIX
 
 func toEther*(gwei: Gwei): Ether =
@@ -62,18 +61,15 @@ func formatGwei*(amount: Gwei): string =
     while result[^1] == '0':
       result.setLen(result.len - 1)
 
-type
-  FinalityCheckpoints* = object
-    justified*: Checkpoint
-    finalized*: Checkpoint
+type FinalityCheckpoints* = object
+  justified*: Checkpoint
+  finalized*: Checkpoint
 
 func shortLog*(v: FinalityCheckpoints): auto =
-  (
-    justified: shortLog(v.justified),
-    finalized: shortLog(v.finalized)
-  )
+  (justified: shortLog(v.justified), finalized: shortLog(v.finalized))
 
-chronicles.formatIt FinalityCheckpoints: it.shortLog
+chronicles.formatIt FinalityCheckpoints:
+  it.shortLog
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.7/specs/phase0/beacon-chain.md#integer_squareroot
 func integer_squareroot*(n: SomeInteger): SomeInteger =
@@ -104,22 +100,23 @@ func is_withdrawable_validator*(validator: Validator, epoch: Epoch): bool =
   epoch >= validator.withdrawable_epoch
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#get_active_validator_indices
-iterator get_active_validator_indices*(state: ForkyBeaconState, epoch: Epoch):
-    ValidatorIndex =
+iterator get_active_validator_indices*(
+    state: ForkyBeaconState, epoch: Epoch
+): ValidatorIndex =
   for vidx in state.validators.vindices:
     if is_active_validator(state.validators[vidx], epoch):
       yield vidx
 
-func get_active_validator_indices*(state: ForkyBeaconState, epoch: Epoch):
-    seq[ValidatorIndex] =
+func get_active_validator_indices*(
+    state: ForkyBeaconState, epoch: Epoch
+): seq[ValidatorIndex] =
   ## Return the sequence of active validator indices at ``epoch``.
   var res = newSeqOfCap[ValidatorIndex](state.validators.len)
   for vidx in get_active_validator_indices(state, epoch):
     res.add vidx
   res
 
-func get_active_validator_indices_len*(state: ForkyBeaconState, epoch: Epoch):
-    uint64 =
+func get_active_validator_indices_len*(state: ForkyBeaconState, epoch: Epoch): uint64 =
   for vidx in state.validators.vindices:
     if is_active_validator(state.validators.item(vidx), epoch):
       inc result
@@ -132,11 +129,11 @@ func get_current_epoch*(state: ForkyBeaconState): Epoch =
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/phase0/beacon-chain.md#get_current_epoch
 func get_current_epoch*(state: ForkedHashedBeaconState): Epoch =
   ## Return the current epoch.
-  withState(state): get_current_epoch(forkyState.data)
+  withState(state):
+    get_current_epoch(forkyState.data)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.6/specs/phase0/beacon-chain.md#get_previous_epoch
-func get_previous_epoch*(
-    state: ForkyBeaconState | ForkedHashedBeaconState): Epoch =
+func get_previous_epoch*(state: ForkyBeaconState | ForkedHashedBeaconState): Epoch =
   ## Return the previous epoch (unless the current epoch is ``GENESIS_EPOCH``).
   get_previous_epoch(get_current_epoch(state))
 
@@ -151,63 +148,64 @@ func bytes_to_uint64*(data: openArray[byte]): uint64 =
   # Little-endian data representation
   uint64.fromBytesLE(data)
 
-func uint_to_bytes*(x: uint64): array[8, byte] = toBytesLE(x)
-func uint_to_bytes*(x: uint32): array[4, byte] = toBytesLE(x)
+func uint_to_bytes*(x: uint64): array[8, byte] =
+  toBytesLE(x)
+func uint_to_bytes*(x: uint32): array[4, byte] =
+  toBytesLE(x)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.7/specs/phase0/beacon-chain.md#compute_domain
 func compute_domain*(
     domain_type: DomainType,
     fork_version: Version,
-    genesis_validators_root: Eth2Digest = ZERO_HASH): Eth2Domain =
+    genesis_validators_root: Eth2Digest = ZERO_HASH,
+): Eth2Domain =
   ## Return the domain for the ``domain_type`` and ``fork_version``.
   #
   # TODO toOpenArray can't be used from JavaScript backend
   # https://github.com/nim-lang/Nim/issues/15952
-  let fork_data_root =
-    compute_fork_data_root(fork_version, genesis_validators_root)
-  result[0..3] = domain_type.data
-  result[4..31] = fork_data_root.data.toOpenArray(0, 27)
+  let fork_data_root = compute_fork_data_root(fork_version, genesis_validators_root)
+  result[0 .. 3] = domain_type.data
+  result[4 .. 31] = fork_data_root.data.toOpenArray(0, 27)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/beacon-chain.md#get_domain
 func get_domain*(
     fork: Fork,
     domain_type: DomainType,
     epoch: Epoch,
-    genesis_validators_root: Eth2Digest): Eth2Domain =
+    genesis_validators_root: Eth2Digest,
+): Eth2Domain =
   ## Return the signature domain (fork version concatenated with domain type)
   ## of a message.
   let fork_version =
-    if epoch < fork.epoch:
-      fork.previous_version
-    else:
-      fork.current_version
+    if epoch < fork.epoch: fork.previous_version else: fork.current_version
   compute_domain(domain_type, fork_version, genesis_validators_root)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.6/specs/phase0/beacon-chain.md#compute_signing_root
 func compute_signing_root*(ssz_object: auto, domain: Eth2Domain): Eth2Digest =
   ## Return the signing root for the corresponding signing data.
-  let domain_wrapped_object = SigningData(
-    object_root: hash_tree_root(ssz_object),
-    domain: domain
-  )
+  let domain_wrapped_object =
+    SigningData(object_root: hash_tree_root(ssz_object), domain: domain)
   hash_tree_root(domain_wrapped_object)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/phase0/beacon-chain.md#get_seed
-func get_seed*(
-    epoch: Epoch, domain_type: DomainType, mix: Eth2Digest): Eth2Digest =
+func get_seed*(epoch: Epoch, domain_type: DomainType, mix: Eth2Digest): Eth2Digest =
   ## Return the seed at ``epoch``.
-  var seed_input {.noinit.}: array[4+8+32, byte]
-  seed_input[0..3] = domain_type.data
-  seed_input[4..11] = uint_to_bytes(epoch.uint64)
-  seed_input[12..43] = mix.data
+  var seed_input {.noinit.}: array[4 + 8 + 32, byte]
+  seed_input[0 .. 3] = domain_type.data
+  seed_input[4 .. 11] = uint_to_bytes(epoch.uint64)
+  seed_input[12 .. 43] = mix.data
   eth2digest(seed_input)
 
-func get_seed*(state: ForkyBeaconState, epoch: Epoch, domain_type: DomainType):
-    Eth2Digest =
+func get_seed*(
+    state: ForkyBeaconState, epoch: Epoch, domain_type: DomainType
+): Eth2Digest =
   # Detect potential underflow
-  static: doAssert EPOCHS_PER_HISTORICAL_VECTOR > MIN_SEED_LOOKAHEAD
-  let mix = get_randao_mix(state, # Avoid underflow
-    epoch + EPOCHS_PER_HISTORICAL_VECTOR - MIN_SEED_LOOKAHEAD - 1)
+  static:
+    doAssert EPOCHS_PER_HISTORICAL_VECTOR > MIN_SEED_LOOKAHEAD
+  let mix = get_randao_mix(
+    state, # Avoid underflow
+    epoch + EPOCHS_PER_HISTORICAL_VECTOR - MIN_SEED_LOOKAHEAD - 1,
+  )
   get_seed(epoch, domain_type, mix)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/altair/beacon-chain.md#add_flag
@@ -231,8 +229,7 @@ template is_sync_committee_update*(update: SomeForkyLightClientUpdate): bool =
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/altair/light-client/sync-protocol.md#is_finality_update
 template is_finality_update*(update: SomeForkyLightClientUpdate): bool =
   when update is SomeForkyLightClientUpdateWithFinality:
-    update.finality_branch !=
-      static(default(typeof(update.finality_branch)))
+    update.finality_branch != static(default(typeof(update.finality_branch)))
   else:
     false
 
@@ -242,10 +239,8 @@ template is_next_sync_committee_known*(store: ForkyLightClientStore): bool =
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.5/specs/altair/light-client/sync-protocol.md#get_safety_threshold
 func get_safety_threshold*(store: ForkyLightClientStore): uint64 =
-  max(
-    store.previous_max_active_participants,
-    store.current_max_active_participants
-  ) div 2
+  max(store.previous_max_active_participants, store.current_max_active_participants) div
+    2
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/altair/light-client/sync-protocol.md#is_better_update
 type LightClientUpdateMetadata* = object
@@ -255,15 +250,13 @@ type LightClientUpdateMetadata* = object
 
 func toMeta*(update: SomeForkyLightClientUpdate): LightClientUpdateMetadata =
   var meta {.noinit.}: LightClientUpdateMetadata
-  meta.attested_slot =
-    update.attested_header.beacon.slot
+  meta.attested_slot = update.attested_header.beacon.slot
   meta.finalized_slot =
     when update is SomeForkyLightClientUpdateWithFinality:
       update.finalized_header.beacon.slot
     else:
       GENESIS_SLOT
-  meta.signature_slot =
-    update.signature_slot
+  meta.signature_slot = update.signature_slot
   meta.has_sync_committee =
     when update is SomeForkyLightClientUpdateWithSyncCommittee:
       update.is_sync_committee_update
@@ -274,12 +267,10 @@ func toMeta*(update: SomeForkyLightClientUpdate): LightClientUpdateMetadata =
       update.is_finality_update
     else:
       false
-  meta.num_active_participants =
-    update.sync_aggregate.num_active_participants.uint64
+  meta.num_active_participants = update.sync_aggregate.num_active_participants.uint64
   meta
 
-template toMeta*(
-    update: SomeForkedLightClientUpdate): LightClientUpdateMetadata =
+template toMeta*(update: SomeForkedLightClientUpdate): LightClientUpdateMetadata =
   withForkyObject(update):
     when lcDataFork > LightClientDataFork.None:
       forkyObject.toMeta()
@@ -301,10 +292,12 @@ func is_better_data*(new_meta, old_meta: LightClientUpdateMetadata): bool =
 
   # Compare presence of relevant sync committee
   let
-    new_has_relevant_sync_committee = new_meta.has_sync_committee and
+    new_has_relevant_sync_committee =
+      new_meta.has_sync_committee and
       new_meta.attested_slot.sync_committee_period ==
       new_meta.signature_slot.sync_committee_period
-    old_has_relevant_sync_committee = old_meta.has_sync_committee and
+    old_has_relevant_sync_committee =
+      old_meta.has_sync_committee and
       old_meta.attested_slot.sync_committee_period ==
       old_meta.signature_slot.sync_committee_period
   if new_has_relevant_sync_committee != old_has_relevant_sync_committee:
@@ -337,9 +330,9 @@ func is_better_data*(new_meta, old_meta: LightClientUpdateMetadata): bool =
   # Tiebreaker 3: Prefer updates with earlier signature slots
   new_meta.signature_slot < old_meta.signature_slot
 
-template is_better_update*[
-    A, B: SomeForkyLightClientUpdate | ForkedLightClientUpdate](
-    new_update: A, old_update: B): bool =
+template is_better_update*[A, B: SomeForkyLightClientUpdate | ForkedLightClientUpdate](
+    new_update: A, old_update: B
+): bool =
   is_better_data(toMeta(new_update), toMeta(old_update))
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.5/specs/altair/light-client/p2p-interface.md#getlightclientbootstrap
@@ -354,14 +347,15 @@ func contextEpoch*(update: SomeForkyLightClientUpdate): Epoch =
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.3/specs/bellatrix/beacon-chain.md#is_merge_transition_complete
 func is_merge_transition_complete*(
-    state: bellatrix.BeaconState | capella.BeaconState | deneb.BeaconState |
-           electra.BeaconState | fulu.BeaconState): bool =
+    state:
+      bellatrix.BeaconState | capella.BeaconState | deneb.BeaconState |
+      electra.BeaconState | fulu.BeaconState
+): bool =
   const defaultExecutionPayloadHeader =
     default(typeof(state.latest_execution_payload_header))
   state.latest_execution_payload_header != defaultExecutionPayloadHeader
 
-func is_merge_transition_complete*(
-    state: gloas.BeaconState | heze.BeaconState): bool =
+func is_merge_transition_complete*(state: gloas.BeaconState | heze.BeaconState): bool =
   not state.latest_block_hash.isZero
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/p2p-interface.md#modified-verify_block_body_operation_limits
@@ -388,17 +382,14 @@ func verify_execution_requests_limits*(
     execution_requests: gloas.ExecutionRequests | heze.ExecutionRequests
 ): Result[void, cstring] =
   ## Verify that each execution request count is within its limit.
-  if execution_requests.withdrawals.lenu64 >
-      MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD:
+  if execution_requests.withdrawals.lenu64 > MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD:
     return err("too many withdrawal requests")
-  if execution_requests.consolidations.lenu64 >
-      MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD:
+  if execution_requests.consolidations.lenu64 > MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD:
     return err("too many consolidation requests")
   if execution_requests.builder_deposits.lenu64 >
       MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD:
     return err("too many builder deposit requests")
-  if execution_requests.builder_exits.lenu64 >
-      MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD:
+  if execution_requests.builder_exits.lenu64 > MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD:
     return err("too many builder exit requests")
   when execution_requests is heze.ExecutionRequests:
     # [New in Heze:EIP8483]
@@ -427,9 +418,11 @@ func is_execution_block*(blck: SomeForkyBeaconBlock): bool =
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/bellatrix/beacon-chain.md#is_merge_transition_block
 func is_merge_transition_block(
-    state: bellatrix.BeaconState | capella.BeaconState | deneb.BeaconState |
-           electra.BeaconState | fulu.BeaconState,
-    body: SomeForkyBeaconBlockBody | SomeForkyBlindedBeaconBlockBody): bool =
+    state:
+      bellatrix.BeaconState | capella.BeaconState | deneb.BeaconState |
+      electra.BeaconState | fulu.BeaconState,
+    body: SomeForkyBeaconBlockBody | SomeForkyBlindedBeaconBlockBody,
+): bool =
   when body is SomeForkyBlindedBeaconBlockBody:
     const defaultExecutionPayload = default(typeof(body.execution_payload_header))
     not is_merge_transition_complete(state) and
@@ -443,37 +436,39 @@ func is_merge_transition_block(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/bellatrix/beacon-chain.md#is_execution_enabled
 func is_execution_enabled*(
-    state: bellatrix.BeaconState | capella.BeaconState | deneb.BeaconState |
-           electra.BeaconState | fulu.BeaconState,
-    body: SomeForkyBeaconBlockBody | SomeForkyBlindedBeaconBlockBody): bool =
+    state:
+      bellatrix.BeaconState | capella.BeaconState | deneb.BeaconState |
+      electra.BeaconState | fulu.BeaconState,
+    body: SomeForkyBeaconBlockBody | SomeForkyBlindedBeaconBlockBody,
+): bool =
   is_merge_transition_block(state, body) or is_merge_transition_complete(state)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/bellatrix/beacon-chain.md#compute_timestamp_at_slot
 func compute_timestamp_at_slot*(
-    timeParams: TimeParams, state: ForkyBeaconState, slot: Slot): uint64 =
+    timeParams: TimeParams, state: ForkyBeaconState, slot: Slot
+): uint64 =
   # Note: This function is unsafe with respect to overflows and underflows.
   let slots_since_genesis = slot - GENESIS_SLOT
-  state.genesis_time +
-    slots_since_genesis * timeParams.SLOT_DURATION.seconds.uint64
+  state.genesis_time + slots_since_genesis * timeParams.SLOT_DURATION.seconds.uint64
 
-template append*(
-    w: var RlpWriter, v: bellatrix.Transaction | gloas.Transaction) =
+template append*(w: var RlpWriter, v: bellatrix.Transaction | gloas.Transaction) =
   w.appendRawBytes(distinctBase v)
 
 template append*(w: var RlpWriter, withdrawal: capella.Withdrawal) =
-  w.appendRecordType(EthWithdrawal(
-    index: withdrawal.index,
-    validatorIndex: withdrawal.validator_index,
-    address: EthAddress withdrawal.address.data,
-    amount: distinctBase(withdrawal.amount)))
+  w.appendRecordType(
+    EthWithdrawal(
+      index: withdrawal.index,
+      validatorIndex: withdrawal.validator_index,
+      address: EthAddress withdrawal.address.data,
+      amount: distinctBase(withdrawal.amount),
+    )
+  )
 
 func computeTransactionsTrieRoot(payload: ForkyExecutionPayload): EthHash32 =
   orderedTrieRoot(payload.transactions.asSeq)
 
 # https://eips.ethereum.org/EIPS/eip-7685
-func computeRequestsHash*(
-    requests: electra.ExecutionRequests): EthHash32 =
-
+func computeRequestsHash*(requests: electra.ExecutionRequests): EthHash32 =
   template individualHash(requestType, requestList): Digest =
     computeDigest:
       h.update([requestType.byte])
@@ -496,9 +491,7 @@ func computeRequestsHash*(
 
 # https://eips.ethereum.org/EIPS/eip-7685
 # [Modified in Gloas:EIP8282] also commits to builder deposit/exit requests
-func computeRequestsHash*(
-    requests: gloas.ExecutionRequests): EthHash32 =
-
+func computeRequestsHash*(requests: gloas.ExecutionRequests): EthHash32 =
   template individualHash(requestType, requestList): Digest =
     computeDigest:
       h.update([requestType.byte])
@@ -526,8 +519,9 @@ func computeRequestsHash*(
 func toExecutionBlockHeader(
     payload: ForkyExecutionPayload,
     parentRoot: Opt[Eth2Digest],
-    requestsHash = Opt.none(EthHash32)): EthHeader =
-  static:  # `GasInt` is signed. We only use it for hashing.
+    requestsHash = Opt.none(EthHash32),
+): EthHeader =
+  static: # `GasInt` is signed. We only use it for hashing.
     doAssert sizeof(GasInt) == sizeof(payload.gas_limit)
     doAssert sizeof(GasInt) == sizeof(payload.gas_used)
 
@@ -565,29 +559,30 @@ func toExecutionBlockHeader(
         Opt.none(uint64)
 
   EthHeader(
-    parentHash            : payload.parent_hash.to(Hash32),
-    ommersHash            : EMPTY_UNCLE_HASH,
-    coinbase              : EthAddress payload.fee_recipient.data,
-    stateRoot             : payload.state_root.to(Root),
-    transactionsRoot      : txRoot,
-    receiptsRoot          : payload.receipts_root.to(Root),
-    logsBloom             : Bloom payload.logs_bloom.data.to(Bloom),
-    difficulty            : default(DifficultyInt),
-    number                : payload.block_number,
-    gasLimit              : payload.gas_limit,
-    gasUsed               : payload.gas_used,
-    timestamp             : EthTime(payload.timestamp),
-    extraData             : toExtraData(payload.extra_data.asSeq),
-    mixHash               : Bytes32 payload.prev_randao.data, # EIP-4399 `mixHash` -> `prevRandao`
-    nonce                 : default(Bytes8),
-    baseFeePerGas         : Opt.some payload.base_fee_per_gas,
-    withdrawalsRoot       : withdrawalsRoot,
-    blobGasUsed           : blobGasUsed,           # EIP-4844
-    excessBlobGas         : excessBlobGas,         # EIP-4844
-    parentBeaconBlockRoot : parentBeaconBlockRoot, # EIP-4788
-    requestsHash          : requestsHash,          # EIP-7685
-    blockAccessListHash   : blockAccessListHash,   # EIP-7928
-    slotNumber            : slotNumber)            # EIP-7843
+    parentHash: payload.parent_hash.to(Hash32),
+    ommersHash: EMPTY_UNCLE_HASH,
+    coinbase: EthAddress payload.fee_recipient.data,
+    stateRoot: payload.state_root.to(Root),
+    transactionsRoot: txRoot,
+    receiptsRoot: payload.receipts_root.to(Root),
+    logsBloom: Bloom payload.logs_bloom.data.to(Bloom),
+    difficulty: default(DifficultyInt),
+    number: payload.block_number,
+    gasLimit: payload.gas_limit,
+    gasUsed: payload.gas_used,
+    timestamp: EthTime(payload.timestamp),
+    extraData: toExtraData(payload.extra_data.asSeq),
+    mixHash: Bytes32 payload.prev_randao.data, # EIP-4399 `mixHash` -> `prevRandao`
+    nonce: default(Bytes8),
+    baseFeePerGas: Opt.some payload.base_fee_per_gas,
+    withdrawalsRoot: withdrawalsRoot,
+    blobGasUsed: blobGasUsed, # EIP-4844
+    excessBlobGas: excessBlobGas, # EIP-4844
+    parentBeaconBlockRoot: parentBeaconBlockRoot, # EIP-4788
+    requestsHash: requestsHash, # EIP-7685
+    blockAccessListHash: blockAccessListHash, # EIP-7928
+    slotNumber: slotNumber,
+  ) # EIP-7843
 
 func compute_execution_block_hash*(
     consensusFork: static ConsensusFork,
@@ -617,15 +612,14 @@ func compute_execution_block_hash*(
       Opt.some body.execution_requests.computeRequestsHash(),
     )
   else:
-    compute_execution_block_hash(
-      consensusFork, body.execution_payload, parentRoot
-    )
+    compute_execution_block_hash(consensusFork, body.execution_payload, parentRoot)
 
 func compute_execution_block_hash*(blck: ForkyBeaconBlock): Eth2Digest =
   blck.body.compute_execution_block_hash(blck.parent_root)
 
 func compute_execution_block_hash*(
-    envelope: gloas.ExecutionPayloadEnvelope): Eth2Digest =
+    envelope: gloas.ExecutionPayloadEnvelope
+): Eth2Digest =
   const consensusFork = typeof(envelope).kind
   compute_execution_block_hash(
     consensusFork,
@@ -635,32 +629,32 @@ func compute_execution_block_hash*(
   )
 
 func attestation_deadline*(
-    s: Slot, timeParams: TimeParams,
-    consensusFork: ConsensusFork): BeaconTime =
+    s: Slot, timeParams: TimeParams, consensusFork: ConsensusFork
+): BeaconTime =
   if consensusFork >= ConsensusFork.Gloas:
     attestation_deadline_gloas(s, timeParams)
   else:
     attestation_deadline_legacy(s, timeParams)
 
 func aggregate_deadline*(
-    s: Slot, timeParams: TimeParams,
-    consensusFork: ConsensusFork): BeaconTime =
+    s: Slot, timeParams: TimeParams, consensusFork: ConsensusFork
+): BeaconTime =
   if consensusFork >= ConsensusFork.Gloas:
     aggregate_deadline_gloas(s, timeParams)
   else:
     aggregate_deadline_legacy(s, timeParams)
 
 func sync_committee_message_deadline*(
-    s: Slot, timeParams: TimeParams,
-    consensusFork: ConsensusFork): BeaconTime =
+    s: Slot, timeParams: TimeParams, consensusFork: ConsensusFork
+): BeaconTime =
   if consensusFork >= ConsensusFork.Gloas:
     sync_committee_message_deadline_gloas(s, timeParams)
   else:
     sync_committee_message_deadline_legacy(s, timeParams)
 
 func sync_contribution_deadline*(
-    s: Slot, timeParams: TimeParams,
-    consensusFork: ConsensusFork): BeaconTime =
+    s: Slot, timeParams: TimeParams, consensusFork: ConsensusFork
+): BeaconTime =
   if consensusFork >= ConsensusFork.Gloas:
     sync_contribution_deadline_gloas(s, timeParams)
   else:
@@ -668,14 +662,14 @@ func sync_contribution_deadline*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/altair/light-client/p2p-interface.md#light_client_finality_update
 func light_client_finality_update_time*(
-    s: Slot, timeParams: TimeParams,
-    consensusFork: ConsensusFork): BeaconTime =
+    s: Slot, timeParams: TimeParams, consensusFork: ConsensusFork
+): BeaconTime =
   sync_committee_message_deadline(s, timeParams, consensusFork)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/altair/light-client/p2p-interface.md#light_client_optimistic_update
 func light_client_optimistic_update_time*(
-    s: Slot, timeParams: TimeParams,
-    consensusFork: ConsensusFork): BeaconTime =
+    s: Slot, timeParams: TimeParams, consensusFork: ConsensusFork
+): BeaconTime =
   sync_committee_message_deadline(s, timeParams, consensusFork)
 
 func hexNoPad(v: uint16): string =
@@ -696,7 +690,7 @@ func compressIpv6(address: array[16, byte]): string =
   ## `ipaddress.IPv6Address(...).compressed`.
   var hextets: array[8, uint16]
   for i in 0 .. 7:
-    hextets[i] = (uint16(address[2*i]) shl 8) or uint16(address[2*i + 1])
+    hextets[i] = (uint16(address[2 * i]) shl 8) or uint16(address[2 * i + 1])
 
   # Find the longest run of zero hextets; the first one wins on a tie.
   var
@@ -736,8 +730,7 @@ func compressIpv6(address: array[16, byte]): string =
   res
 
 # https://github.com/ethereum/builder-specs/blob/61aeca42d9ba8eb467ae230d191ebc1c3f38107d/specs/gloas/validator.md#default-auth-data
-func get_default_auth_data*(
-    url: string): Result[BuilderRequestAuthData, cstring] =
+func get_default_auth_data*(url: string): Result[BuilderRequestAuthData, cstring] =
   let
     host =
       try:

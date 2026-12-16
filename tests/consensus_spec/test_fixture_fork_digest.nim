@@ -10,10 +10,7 @@
 {.push raises: [].}
 {.used.}
 
-import
-  unittest2,
-  ../../beacon_chain/spec/forks,
-  ../../beacon_chain/spec/network
+import unittest2, ../../beacon_chain/spec/forks, ../../beacon_chain/spec/network
 
 from std/sequtils import countIt
 
@@ -30,18 +27,23 @@ cfg.BLOB_SCHEDULE = @[
   BlobParameters(EPOCH: 200.Epoch, MAX_BLOBS_PER_BLOCK: 200),
   BlobParameters(EPOCH: 150.Epoch, MAX_BLOBS_PER_BLOCK: 175),
   BlobParameters(EPOCH: 100.Epoch, MAX_BLOBS_PER_BLOCK: 100),
-  BlobParameters(EPOCH: 9.Epoch, MAX_BLOBS_PER_BLOCK: 9)]
+  BlobParameters(EPOCH: 9.Epoch, MAX_BLOBS_PER_BLOCK: 9),
+]
 
 proc cfd(
-    cfg: RuntimeConfig, epoch: uint64, genesis_validators_root: Eth2Digest,
-    fork_version: array[4, byte], expected: array[4, byte]) =
+    cfg: RuntimeConfig,
+    epoch: uint64,
+    genesis_validators_root: Eth2Digest,
+    fork_version: array[4, byte],
+    expected: array[4, byte],
+) =
   var cfg = cfg
   cfg.FULU_FORK_VERSION = Version(fork_version)
   check:
-    ForkDigest(expected) == atEpoch(
-      ForkDigests.init(cfg, genesis_validators_root), epoch.Epoch, cfg)
-    ForkDigest(expected) == compute_fork_digest_fulu(
-      cfg, genesis_validators_root, epoch.Epoch)
+    ForkDigest(expected) ==
+      atEpoch(ForkDigests.init(cfg, genesis_validators_root), epoch.Epoch, cfg)
+    ForkDigest(expected) ==
+      compute_fork_digest_fulu(cfg, genesis_validators_root, epoch.Epoch)
 
 func getGvr(filling: uint8): Eth2Digest =
   var res: Eth2Digest
@@ -82,12 +84,17 @@ suite "EF - BPO forkdigests":
       BlobParameters(EPOCH: 1280.Epoch, MAX_BLOBS_PER_BLOCK: 9),
       BlobParameters(EPOCH: 1024.Epoch, MAX_BLOBS_PER_BLOCK: 18),
       BlobParameters(EPOCH: 768.Epoch, MAX_BLOBS_PER_BLOCK: 15),
-      BlobParameters(EPOCH: 512.Epoch, MAX_BLOBS_PER_BLOCK: 12)]
+      BlobParameters(EPOCH: 512.Epoch, MAX_BLOBS_PER_BLOCK: 12),
+    ]
 
     cfg.cfd(
       256,
-      Eth2Digest.fromHex("0xd9d36cce7e1e5b021676d15cbc674ec2e02183a98373ca191a3cbcefca479f9b"),
-      [0x70'u8, 0x93, 0x75, 0x44], [0x36'u8, 0x9f, 0x89, 0xf7])
+      Eth2Digest.fromHex(
+        "0xd9d36cce7e1e5b021676d15cbc674ec2e02183a98373ca191a3cbcefca479f9b"
+      ),
+      [0x70'u8, 0x93, 0x75, 0x44],
+      [0x36'u8, 0x9f, 0x89, 0xf7],
+    )
 
   test "Glamsterdam bal-devnet-2":
     var cfg = cfg
@@ -100,16 +107,17 @@ suite "EF - BPO forkdigests":
     cfg.FULU_FORK_VERSION = Version([0x70'u8, 0, 0, 0x38])
     cfg.GLOAS_FORK_EPOCH = 1.Epoch
     cfg.GLOAS_FORK_VERSION = Version([0x80'u8, 0, 0, 0x38])
-    cfg.BLOB_SCHEDULE = @[
-      BlobParameters(EPOCH: 0.Epoch, MAX_BLOBS_PER_BLOCK: 15)]
+    cfg.BLOB_SCHEDULE = @[BlobParameters(EPOCH: 0.Epoch, MAX_BLOBS_PER_BLOCK: 15)]
 
     let forkDigests = ForkDigests.init(
-      cfg, Eth2Digest.fromHex("0x8488a6ea91e921a17cc3af3a9d79682ef38eb7c39da786e849b31feedd2aba6f"))
+      cfg,
+      Eth2Digest.fromHex(
+        "0x8488a6ea91e921a17cc3af3a9d79682ef38eb7c39da786e849b31feedd2aba6f"
+      ),
+    )
     check:
-      forkDigests.atEpoch(0.Epoch, cfg) ==
-        ForkDigest([0xc3'u8, 0x2b, 0x09, 0xc1])
-      forkDigests.atEpoch(1.Epoch, cfg) ==
-        ForkDigest([0xf2'u8, 0xb5, 0x14, 0xbc])
+      forkDigests.atEpoch(0.Epoch, cfg) == ForkDigest([0xc3'u8, 0x2b, 0x09, 0xc1])
+      forkDigests.atEpoch(1.Epoch, cfg) == ForkDigest([0xf2'u8, 0xb5, 0x14, 0xbc])
 
   test "nextForkEpochAtEpoch includes Gloas from Fulu":
     var cfg = cfg
@@ -120,8 +128,7 @@ suite "EF - BPO forkdigests":
     cfg.ELECTRA_FORK_EPOCH = GENESIS_EPOCH
     cfg.FULU_FORK_EPOCH = GENESIS_EPOCH
     cfg.GLOAS_FORK_EPOCH = 1.Epoch
-    cfg.BLOB_SCHEDULE = @[
-      BlobParameters(EPOCH: 0.Epoch, MAX_BLOBS_PER_BLOCK: 15)]
+    cfg.BLOB_SCHEDULE = @[BlobParameters(EPOCH: 0.Epoch, MAX_BLOBS_PER_BLOCK: 15)]
 
     check:
       cfg.nextForkEpochAtEpoch(0.Epoch) == 1.Epoch
@@ -138,7 +145,8 @@ suite "EF - BPO forkdigests":
     cfg.GLOAS_FORK_EPOCH = 10.Epoch
     cfg.BLOB_SCHEDULE = @[
       BlobParameters(EPOCH: 5.Epoch, MAX_BLOBS_PER_BLOCK: 20),
-      BlobParameters(EPOCH: 0.Epoch, MAX_BLOBS_PER_BLOCK: 15)]
+      BlobParameters(EPOCH: 0.Epoch, MAX_BLOBS_PER_BLOCK: 15),
+    ]
 
     check:
       cfg.nextForkEpochAtEpoch(0.Epoch) == 5.Epoch
@@ -156,9 +164,10 @@ suite "EF - BPO forkdigests":
     cfg.FULU_FORK_VERSION = Version([0x70'u8, 0, 0, 0x38])
     cfg.GLOAS_FORK_EPOCH = 1.Epoch
     cfg.GLOAS_FORK_VERSION = Version([0x80'u8, 0, 0, 0x38])
-    cfg.BLOB_SCHEDULE = @[
-      BlobParameters(EPOCH: 0.Epoch, MAX_BLOBS_PER_BLOCK: 15)]
-    let gvr = Eth2Digest.fromHex("0x8488a6ea91e921a17cc3af3a9d79682ef38eb7c39da786e849b31feedd2aba6f")
+    cfg.BLOB_SCHEDULE = @[BlobParameters(EPOCH: 0.Epoch, MAX_BLOBS_PER_BLOCK: 15)]
+    let gvr = Eth2Digest.fromHex(
+      "0x8488a6ea91e921a17cc3af3a9d79682ef38eb7c39da786e849b31feedd2aba6f"
+    )
 
     let
       fuluENR = cfg.getENRForkID(0.Epoch, gvr)
@@ -184,9 +193,12 @@ suite "EF - BPO forkdigests":
     cfg.GLOAS_FORK_VERSION = Version([0x80'u8, 0, 0, 0x38])
     cfg.BLOB_SCHEDULE = @[
       BlobParameters(EPOCH: 1.Epoch, MAX_BLOBS_PER_BLOCK: 20),
-      BlobParameters(EPOCH: 0.Epoch, MAX_BLOBS_PER_BLOCK: 15)]
+      BlobParameters(EPOCH: 0.Epoch, MAX_BLOBS_PER_BLOCK: 15),
+    ]
     let
-      gvr = Eth2Digest.fromHex("0x8488a6ea91e921a17cc3af3a9d79682ef38eb7c39da786e849b31feedd2aba6f")
+      gvr = Eth2Digest.fromHex(
+        "0x8488a6ea91e921a17cc3af3a9d79682ef38eb7c39da786e849b31feedd2aba6f"
+      )
       forkDigests = ForkDigests.init(cfg, gvr)
       fuluDigest = forkDigests.atEpoch(cfg.FULU_FORK_EPOCH, cfg)
       gloasDigest = forkDigests.atEpoch(cfg.GLOAS_FORK_EPOCH, cfg)
@@ -214,11 +226,11 @@ suite "EF - BPO forkdigests":
     cfg.FULU_FORK_VERSION = Version([0x70'u8, 0, 0, 0x38])
     cfg.GLOAS_FORK_EPOCH = GENESIS_EPOCH
     cfg.GLOAS_FORK_VERSION = Version([0x80'u8, 0, 0, 0x38])
-    cfg.BLOB_SCHEDULE = @[
-      BlobParameters(EPOCH: 0.Epoch, MAX_BLOBS_PER_BLOCK: 15)]
+    cfg.BLOB_SCHEDULE = @[BlobParameters(EPOCH: 0.Epoch, MAX_BLOBS_PER_BLOCK: 15)]
     let
       gvr = Eth2Digest.fromHex(
-        "0x8488a6ea91e921a17cc3af3a9d79682ef38eb7c39da786e849b31feedd2aba6f")
+        "0x8488a6ea91e921a17cc3af3a9d79682ef38eb7c39da786e849b31feedd2aba6f"
+      )
       forkDigests = ForkDigests.init(cfg, gvr)
 
     check:

@@ -11,7 +11,8 @@
 import
   ../../beacon_chain/spec/state_transition_epoch,
   ../testutil,
-  ./fixtures_utils, ./os_ops,
+  ./fixtures_utils,
+  ./os_ops,
   ./test_fixture_rewards,
   ../helpers/debug_state
 
@@ -20,18 +21,24 @@ from std/strutils import rsplit
 
 template runSuite(
     consensusFork: static ConsensusFork,
-    suiteDir, testName: string, transitionProc: untyped): untyped =
-  suite "EF - " & $consensusFork & " - Epoch Processing - " & testName &
-      preset():
+    suiteDir, testName: string,
+    transitionProc: untyped,
+): untyped =
+  suite "EF - " & $consensusFork & " - Epoch Processing - " & testName & preset():
     for testDir in walkDirRec(
-        suiteDir / "pyspec_tests", yieldFilter = {pcDir}, checkDir = true):
+      suiteDir / "pyspec_tests", yieldFilter = {pcDir}, checkDir = true
+    ):
       let unitTestName = testDir.rsplit(DirSep, 1)[1]
       test testName & " - " & unitTestName & preset():
-        let preState {.inject.} = parseTest(
-          testDir/"pre.ssz_snappy", SSZ, ref consensusFork.BeaconState)
+        let preState {.inject.} =
+          parseTest(testDir / "pre.ssz_snappy", SSZ, ref consensusFork.BeaconState)
         var cache {.inject, used.}: StateCache
-        template state: untyped {.inject, used.} = preState[]
-        template cfg: untyped {.inject, used.} = defaultRuntimeConfig
+        template state(): untyped {.inject, used.} =
+          preState[]
+
+        template cfg(): untyped {.inject, used.} =
+          defaultRuntimeConfig
+
         when consensusFork == ConsensusFork.Phase0:
           var epochInfo {.inject.}: phase0.EpochInfo
           init(epochInfo, preState[])
@@ -40,30 +47,31 @@ template runSuite(
           var epochInfo {.inject.} = altair.EpochInfo.init(preState[])
 
         if transitionProc.isOk:
-          let postState = parseTest(
-            testDir/"post.ssz_snappy", SSZ, ref consensusFork.BeaconState)
-          check: hash_tree_root(preState[]) == hash_tree_root(postState[])
+          let postState =
+            parseTest(testDir / "post.ssz_snappy", SSZ, ref consensusFork.BeaconState)
+          check:
+            hash_tree_root(preState[]) == hash_tree_root(postState[])
           reportDiff(preState, postState)
         else:
-          check: not fileExists(testDir/"post.ssz_snappy")
+          check:
+            not fileExists(testDir / "post.ssz_snappy")
 
 template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
   const
-    RootDir = SszTestsDir/const_preset/($consensusFork)/"epoch_processing"
+    RootDir = SszTestsDir / const_preset / ($consensusFork) / "epoch_processing"
 
-    JustificationFinalizationDir = RootDir/"justification_and_finalization"
-    RegistryUpdatesDir           = RootDir/"registry_updates"
-    SlashingsDir                 = RootDir/"slashings"
-    Eth1DataResetDir             = RootDir/"eth1_data_reset"
-    EffectiveBalanceUpdatesDir   = RootDir/"effective_balance_updates"
-    SlashingsResetDir            = RootDir/"slashings_reset"
-    RandaoMixesResetDir          = RootDir/"randao_mixes_reset"
-    RewardsAndPenaltiesDir       = RootDir/"rewards_and_penalties"
+    JustificationFinalizationDir = RootDir / "justification_and_finalization"
+    RegistryUpdatesDir = RootDir / "registry_updates"
+    SlashingsDir = RootDir / "slashings"
+    Eth1DataResetDir = RootDir / "eth1_data_reset"
+    EffectiveBalanceUpdatesDir = RootDir / "effective_balance_updates"
+    SlashingsResetDir = RootDir / "slashings_reset"
+    RandaoMixesResetDir = RootDir / "randao_mixes_reset"
+    RewardsAndPenaltiesDir = RootDir / "rewards_and_penalties"
 
   rewardsTestSuite(consensusFork)
 
-  runSuite(consensusFork, JustificationFinalizationDir,
-      "Justification & Finalization"):
+  runSuite(consensusFork, JustificationFinalizationDir, "Justification & Finalization"):
     process_justification_and_finalization(state, epochInfo.balances)
     Result[void, cstring].ok()
 
@@ -88,8 +96,7 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
   else:
     doAssert not dirExists(Eth1DataResetDir)
 
-  runSuite(consensusFork, EffectiveBalanceUpdatesDir,
-      "Effective balance updates"):
+  runSuite(consensusFork, EffectiveBalanceUpdatesDir, "Effective balance updates"):
     process_effective_balance_updates(state)
     Result[void, cstring].ok()
 
@@ -102,24 +109,22 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
     Result[void, cstring].ok()
 
   when consensusFork == ConsensusFork.Phase0:
-    const ParticipationRecordsDir = RootDir/"participation_record_updates"
+    const ParticipationRecordsDir = RootDir / "participation_record_updates"
 
-    runSuite(consensusFork, ParticipationRecordsDir,
-        "Participation record updates"):
+    runSuite(consensusFork, ParticipationRecordsDir, "Participation record updates"):
       process_participation_record_updates(state)
       Result[void, cstring].ok()
   else:
     const
-      InactivityDir        = RootDir/"inactivity_updates"
-      ParticipationFlagDir = RootDir/"participation_flag_updates"
-      SyncCommitteeDir     = RootDir/"sync_committee_updates"
+      InactivityDir = RootDir / "inactivity_updates"
+      ParticipationFlagDir = RootDir / "participation_flag_updates"
+      SyncCommitteeDir = RootDir / "sync_committee_updates"
 
     runSuite(consensusFork, InactivityDir, "Inactivity"):
       process_inactivity_updates(cfg, state, epochInfo)
       Result[void, cstring].ok()
 
-    runSuite(consensusFork, ParticipationFlagDir,
-        "Participation flag updates"):
+    runSuite(consensusFork, ParticipationFlagDir, "Participation flag updates"):
       process_participation_flag_updates(state)
       Result[void, cstring].ok()
 
@@ -131,23 +136,21 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
       doAssert not dirExists(SyncCommitteeDir)
 
   when consensusFork <= ConsensusFork.Bellatrix:
-    const HistoricalRootsUpdateDir = RootDir/"historical_roots_update"
+    const HistoricalRootsUpdateDir = RootDir / "historical_roots_update"
 
-    runSuite(consensusFork, HistoricalRootsUpdateDir,
-        "Historical roots update"):
+    runSuite(consensusFork, HistoricalRootsUpdateDir, "Historical roots update"):
       process_historical_roots_update(state)
       Result[void, cstring].ok()
   else:
-    const HistoricalSummariesUpdateDir = RootDir/"historical_summaries_update"
+    const HistoricalSummariesUpdateDir = RootDir / "historical_summaries_update"
 
-    runSuite(consensusFork, HistoricalSummariesUpdateDir,
-        "Historical summaries update"):
+    runSuite(consensusFork, HistoricalSummariesUpdateDir, "Historical summaries update"):
       process_historical_summaries_update(state)
 
   when consensusFork >= ConsensusFork.Electra:
     const
-      PendingConsolidationsDir = RootDir/"pending_consolidations"
-      PendingDepositsDir       = RootDir/"pending_deposits"
+      PendingConsolidationsDir = RootDir / "pending_consolidations"
+      PendingDepositsDir = RootDir / "pending_deposits"
 
     runSuite(consensusFork, PendingDepositsDir, "Pending deposits"):
       process_pending_deposits(cfg, state, cache)
@@ -156,26 +159,24 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
       process_pending_consolidations(cfg, state)
 
   when consensusFork >= ConsensusFork.Fulu:
-    const ProposerLookaheadDir = RootDir/"proposer_lookahead"
+    const ProposerLookaheadDir = RootDir / "proposer_lookahead"
 
     runSuite(consensusFork, ProposerLookaheadDir, "Proposer lookahead"):
       process_proposer_lookahead(state, cache)
 
   when consensusFork >= ConsensusFork.Gloas:
     const
-      BuilderPendingPaymentsDir = RootDir/"builder_pending_payments"
-      PendingDepositsChurnDir   = RootDir/"pending_deposits_churn"
+      BuilderPendingPaymentsDir = RootDir / "builder_pending_payments"
+      PendingDepositsChurnDir = RootDir / "pending_deposits_churn"
 
-    runSuite(consensusFork, BuilderPendingPaymentsDir,
-        "Builder pending payments"):
+    runSuite(consensusFork, BuilderPendingPaymentsDir, "Builder pending payments"):
       process_builder_pending_payments(cfg, state, cache)
 
-    runSuite(consensusFork, PendingDepositsChurnDir,
-        "Pending deposits churn"):
+    runSuite(consensusFork, PendingDepositsChurnDir, "Pending deposits churn"):
       process_pending_deposits(cfg, state, cache)
 
   when consensusFork >= ConsensusFork.Gloas:
-    const PtcWindowDir = RootDir/"ptc_window"
+    const PtcWindowDir = RootDir / "ptc_window"
 
     runSuite(consensusFork, PtcWindowDir, "PTC window"):
       process_ptc_window(state, cache)
@@ -184,8 +185,9 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
   const expectedDirs = block:
     var s = @[
       JustificationFinalizationDir, RegistryUpdatesDir, SlashingsDir,
-      EffectiveBalanceUpdatesDir, SlashingsResetDir,
-      RandaoMixesResetDir, RewardsAndPenaltiesDir]
+      EffectiveBalanceUpdatesDir, SlashingsResetDir, RandaoMixesResetDir,
+      RewardsAndPenaltiesDir,
+    ]
     when consensusFork < ConsensusFork.Heze:
       s.add(Eth1DataResetDir)
     when consensusFork == ConsensusFork.Phase0:
@@ -210,14 +212,13 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
     s
 
   when consensusFork == ConsensusFork.Phase0:
-    doAssert toHashSet(mapIt(
-        toSeq(walkDir(RootDir, relative = false)), it.path)) ==
+    doAssert toHashSet(mapIt(toSeq(walkDir(RootDir, relative = false)), it.path)) ==
       toHashSet(expectedDirs)
   else:
-    doAssert (toHashSet(mapIt(
-        toSeq(walkDir(RootDir, relative = false)), it.path)) -
-        toHashSet([SyncCommitteeDir])) ==
-      toHashSet(expectedDirs)
+    doAssert (
+      toHashSet(mapIt(toSeq(walkDir(RootDir, relative = false)), it.path)) -
+      toHashSet([SyncCommitteeDir])
+    ) == toHashSet(expectedDirs)
 
 withAll(ConsensusFork):
   when not consensusFork.hasStaleFixtures:

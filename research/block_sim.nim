@@ -93,10 +93,15 @@ cli do(
   let quarantine = newClone(Quarantine.init(cfg))
   var attPool = AttestationPool.init(dag, quarantine)
   let
-    batchCrypto = BatchCrypto.new(
-      rng, cfg.timeParams, eager,
-      genesis_validators_root = dag.genesis_validators_root, taskpool).expect(
-        "working batcher")
+    batchCrypto = BatchCrypto
+      .new(
+        rng,
+        cfg.timeParams,
+        eager,
+        genesis_validators_root = dag.genesis_validators_root,
+        taskpool,
+      )
+      .expect("working batcher")
     syncCommitteePool = newClone SyncCommitteeMsgPool.init(rng, cfg)
   var
     payloadAttestationPool = PayloadAttestationPool.init(dag)
@@ -126,7 +131,8 @@ cli do(
               discard # no longer supported
             else:
               let
-                data = makeAttestationData(updatedState, slot, CommitteeIndex(0), bid.root)
+                data =
+                  makeAttestationData(updatedState, slot, CommitteeIndex(0), bid.root)
                 sig = get_attestation_signature(
                   fork, genesis_validators_root, data, MockPrivKeys[validator_index]
                 )
@@ -143,7 +149,8 @@ cli do(
                 committee.len,
                 index_in_committee,
                 sig,
-                data.slot.start_beacon_time(cfg.timeParams))
+                data.slot.start_beacon_time(cfg.timeParams),
+              )
     do:
       raiseAssert "withUpdatedState failed"
 
@@ -239,9 +246,9 @@ cli do(
           doAssert res.error()[0] == ValidationResult.Ignore
 
   proc handlePayloadAttestations(slot: Slot) =
-
-    dag.withUpdatedState(tmpState[],
-        dag.head.atSlot(slot).toBlockSlotId.expect("not nil")):
+    dag.withUpdatedState(
+      tmpState[], dag.head.atSlot(slot).toBlockSlotId.expect("not nil")
+    ):
       withState(updatedState):
         when consensusFork >= ConsensusFork.Gloas:
           let
@@ -253,21 +260,21 @@ cli do(
               beacon_block_root: dag.head.root,
               slot: slot,
               payload_present: true,
-              blob_data_available: true
+              blob_data_available: true,
             )
 
           for validator_index in get_ptc(cfg, forkyState.data, slot):
             if rand(r, 1.0) <= payloadAttestationRatio:
               let
                 sig = get_payload_attestation_message_signature(
-                  fork, genesis_validators_root,
-                  data, MockPrivKeys[validator_index])
+                  fork, genesis_validators_root, data, MockPrivKeys[validator_index]
+                )
                 message = gloas.PayloadAttestationMessage(
                   validator_index: validator_index.uint64,
                   data: data,
-                  signature: sig.toValidatorSig())
-              discard payloadAttestationPool.addPayloadAttestation(
-                message, wallTime)
+                  signature: sig.toValidatorSig(),
+                )
+              discard payloadAttestationPool.addPayloadAttestation(message, wallTime)
     do:
       raiseAssert "withUpdatedState failed for payload attestations"
 
@@ -294,53 +301,54 @@ cli do(
 
       epb =
         when consensusFork >= ConsensusFork.Gloas:
-          let bid =
-            gloas.ExecutionPayloadBid(
-              parent_block_hash: state.data.latest_block_hash,
-              parent_block_root: hash_tree_root(state.data.latest_block_header),
-              block_hash: hash_tree_root(slot),
-              prev_randao:
-                get_randao_mix(state.data, get_current_epoch(state.data)),
-              fee_recipient: static(default(ExecutionAddress)),
-              gas_limit: 30000000'u64,
-              builder_index: BUILDER_INDEX_SELF_BUILD,
-              slot: slot,
-              value: 0.Gwei,
-              execution_payment: 0.Gwei,
-              blob_kzg_commitments: default(gloas.KzgCommitments),
-              execution_requests_root:
-                hash_tree_root(default(gloas.ExecutionRequests)))
+          let bid = gloas.ExecutionPayloadBid(
+            parent_block_hash: state.data.latest_block_hash,
+            parent_block_root: hash_tree_root(state.data.latest_block_header),
+            block_hash: hash_tree_root(slot),
+            prev_randao: get_randao_mix(state.data, get_current_epoch(state.data)),
+            fee_recipient: static(default(ExecutionAddress)),
+            gas_limit: 30000000'u64,
+            builder_index: BUILDER_INDEX_SELF_BUILD,
+            slot: slot,
+            value: 0.Gwei,
+            execution_payment: 0.Gwei,
+            blob_kzg_commitments: default(gloas.KzgCommitments),
+            execution_requests_root: hash_tree_root(default(gloas.ExecutionRequests)),
+          )
           gloas.SignedExecutionPayloadBid(
-            message: bid, signature: ValidatorSig.infinity())
+            message: bid, signature: ValidatorSig.infinity()
+          )
         else:
           default(gloas.SignedExecutionPayloadBid)
 
       payload_attestations =
         when consensusFork >= ConsensusFork.Gloas:
           payloadAttestationPool.getPayloadAttestationsForBlock(
-            slot, state.latest_block_root)
+            slot, state.latest_block_root
+          )
         else:
           newSeq[PayloadAttestation]()
 
       message = makeBeaconBlock(
-        cfg,
-        consensusFork,
-        state,
-        cache,
-        proposerIdx,
-        randao_reveal.toValidatorSig(),
-        default(Eth1Data),
-        default(GraffitiBytes),
-        attPool.getAttestationsForBlock(state, cache),
-        default(seq[Deposit]),
-        default(BeaconBlockValidatorChanges),
-        sync_aggregate,
-        default(consensusFork.ExecutionPayloadForSigning),
-        {},
-        default(consensusFork.ExecutionRequests),
-        epb,
-        payload_attestations
-      ).expect("block")
+          cfg,
+          consensusFork,
+          state,
+          cache,
+          proposerIdx,
+          randao_reveal.toValidatorSig(),
+          default(Eth1Data),
+          default(GraffitiBytes),
+          attPool.getAttestationsForBlock(state, cache),
+          default(seq[Deposit]),
+          default(BeaconBlockValidatorChanges),
+          sync_aggregate,
+          default(consensusFork.ExecutionPayloadForSigning),
+          {},
+          default(consensusFork.ExecutionRequests),
+          epb,
+          payload_attestations,
+        )
+        .expect("block")
 
     var newBlock = consensusFork.SignedBeaconBlock(message: message)
     let blockRoot = withTimerRet(timers[tHashBlock]):
@@ -352,7 +360,7 @@ cli do(
         state.data.fork, state.data.genesis_validators_root, newBlock.message.slot,
         blockRoot, privKey,
       )
-      .toValidatorSig()
+        .toValidatorSig()
 
     # TODO without the OnBlockAdded cast, Nim can't figure out the type (?)
     let onAdded: OnBlockAdded[consensusFork] = proc(
@@ -364,7 +372,10 @@ cli do(
     ) =
       # Callback add to fork choice if valid
       attPool.addForkChoice(
-        epochRef, blckRef, unrealized, signedBlock.message,
+        epochRef,
+        blckRef,
+        unrealized,
+        signedBlock.message,
         blckRef.slot.start_beacon_time(cfg.timeParams),
       )
 

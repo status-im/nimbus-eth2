@@ -27,16 +27,21 @@
 import
   chronicles,
   ../extras,
-  ./[beaconstate, deposit_sig_cache, eth2_merkleization, forks, helpers, validator,
-     signatures],
-  kzg4844/kzg_abi, kzg4844/kzg
+  ./[
+    beaconstate, deposit_sig_cache, eth2_merkleization, forks, helpers, validator,
+    signatures,
+  ],
+  kzg4844/kzg_abi,
+  kzg4844/kzg
 
 from std/algorithm import fill, sorted
 from std/sequtils import count, foldl, filterIt, mapIt
 
 export extras, phase0, altair
 
-template payload(body: SomeForkyBeaconBlockBody | SomeForkyBlindedBeaconBlockBody): auto =
+template payload(
+    body: SomeForkyBeaconBlockBody | SomeForkyBlindedBeaconBlockBody
+): auto =
   # Blinded blocks contain a payload header instead of the full execution
   # payload - where relevant, we assume the blinded parts are valid and just
   # process the consensus-relevant parts.
@@ -49,7 +54,9 @@ template payload(body: SomeForkyBeaconBlockBody | SomeForkyBlindedBeaconBlockBod
 func process_block_header*(
     state: var ForkyBeaconState,
     blck: SomeForkyBeaconBlock | SomeForkyBlindedBeaconBlock,
-    flags: UpdateFlags, cache: var StateCache): Result[void, cstring] =
+    flags: UpdateFlags,
+    cache: var StateCache,
+): Result[void, cstring] =
   # Verify that the slots match
   if not (blck.slot == state.slot):
     return err("process_block_header: slot mismatch")
@@ -84,17 +91,20 @@ func process_block_header*(
   ok()
 
 func `xor`[T: array](a, b: T): T =
-  for i in 0..<result.len:
+  for i in 0 ..< result.len:
     result[i] = a[i] xor b[i]
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#randao
 proc process_randao(
     state: var ForkyBeaconState,
     body: SomeForkyBeaconBlockBody | SomeForkyBlindedBeaconBlockBody,
-    flags: UpdateFlags, cache: var StateCache): Result[void, cstring] =
-  let
-    proposer_index = get_beacon_proposer_index(state, cache).valueOr:
-      return err("process_randao: proposer index missing, probably along with any active validators")
+    flags: UpdateFlags,
+    cache: var StateCache,
+): Result[void, cstring] =
+  let proposer_index = get_beacon_proposer_index(state, cache).valueOr:
+    return err(
+      "process_randao: proposer index missing, probably along with any active validators"
+    )
 
   # Verify RANDAO reveal
   let epoch = state.get_current_epoch()
@@ -106,9 +116,9 @@ proc process_randao(
     # signature, but unless the full skipBlsValidation is specified, RANDAO
     # epoch signatures still have to be verified.
     if not verify_epoch_signature(
-        state.fork, state.genesis_validators_root, epoch, proposer_pubkey,
-        body.randao_reveal):
-
+      state.fork, state.genesis_validators_root, epoch, proposer_pubkey,
+      body.randao_reveal,
+    ):
       return err("process_randao: invalid epoch signature")
 
   # Mix in RANDAO reveal
@@ -124,7 +134,7 @@ proc process_randao(
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.6/specs/phase0/beacon-chain.md#eth1-data
 func process_eth1_data(
     state: var ForkyBeaconState,
-    body: SomeForkyBeaconBlockBody | SomeForkyBlindedBeaconBlockBody
+    body: SomeForkyBeaconBlockBody | SomeForkyBlindedBeaconBlockBody,
 ): Result[void, cstring] =
   if not state.eth1_data_votes.add body.eth1_data:
     # Count is reset  in process_final_updates, so this should never happen
@@ -138,16 +148,13 @@ func process_eth1_data(
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/beacon-chain.md#is_slashable_validator
 func is_slashable_validator(validator: Validator, epoch: Epoch): bool =
   # Check if ``validator`` is slashable.
-  (not validator.slashed) and
-    (validator.activation_epoch <= epoch) and
+  (not validator.slashed) and (validator.activation_epoch <= epoch) and
     (epoch < validator.withdrawable_epoch)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/phase0/beacon-chain.md#proposer-slashings
 proc check_proposer_slashing*(
-    state: ForkyBeaconState, proposer_slashing: SomeProposerSlashing,
-    flags: UpdateFlags):
-    Result[ValidatorIndex, cstring] =
-
+    state: ForkyBeaconState, proposer_slashing: SomeProposerSlashing, flags: UpdateFlags
+): Result[ValidatorIndex, cstring] =
   let
     header_1 = proposer_slashing.signed_header_1.message
     header_2 = proposer_slashing.signed_header_2.message
@@ -174,43 +181,52 @@ proc check_proposer_slashing*(
 
   # Verify signatures
   if skipBlsValidation notin flags:
-    for signed_header in [proposer_slashing.signed_header_1,
-        proposer_slashing.signed_header_2]:
+    for signed_header in [
+      proposer_slashing.signed_header_1, proposer_slashing.signed_header_2
+    ]:
       if not verify_block_signature(
-          state.fork, state.genesis_validators_root, signed_header.message.slot,
-          signed_header.message, proposer[].pubkey,
-          signed_header.signature):
+        state.fork, state.genesis_validators_root, signed_header.message.slot,
+        signed_header.message, proposer[].pubkey, signed_header.signature,
+      ):
         return err("check_proposer_slashing: invalid signature")
 
   # Verified above against state.validators
   ValidatorIndex.init(header_1.proposer_index)
 
 proc check_proposer_slashing*(
-    state: var ForkedHashedBeaconState, proposer_slashing: SomeProposerSlashing,
-    flags: UpdateFlags): Result[ValidatorIndex, cstring] =
+    state: var ForkedHashedBeaconState,
+    proposer_slashing: SomeProposerSlashing,
+    flags: UpdateFlags,
+): Result[ValidatorIndex, cstring] =
   withState(state):
     check_proposer_slashing(forkyState.data, proposer_slashing, flags)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.6/specs/phase0/beacon-chain.md#proposer-slashings
 proc process_proposer_slashing*(
-    cfg: RuntimeConfig, state: var ForkyBeaconState,
-    proposer_slashing: SomeProposerSlashing, flags: UpdateFlags,
-    exit_queue_info: ExitQueueInfo, cache: var StateCache):
-    Result[(Gwei, ExitQueueInfo), cstring] =
-  let proposer_index = ? check_proposer_slashing(state, proposer_slashing, flags)
+    cfg: RuntimeConfig,
+    state: var ForkyBeaconState,
+    proposer_slashing: SomeProposerSlashing,
+    flags: UpdateFlags,
+    exit_queue_info: ExitQueueInfo,
+    cache: var StateCache,
+): Result[(Gwei, ExitQueueInfo), cstring] =
+  let proposer_index = ?check_proposer_slashing(state, proposer_slashing, flags)
   slash_validator(cfg, state, proposer_index, exit_queue_info, cache)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#is_slashable_attestation_data
 func is_slashable_attestation_data(
-    data_1: AttestationData, data_2: AttestationData): bool =
+    data_1: AttestationData, data_2: AttestationData
+): bool =
   ## Check if ``data_1`` and ``data_2`` are slashable according to Casper FFG
   ## rules.
 
   # Double vote
   (data_1 != data_2 and data_1.target.epoch == data_2.target.epoch) or
   # Surround vote
-    (data_1.source.epoch < data_2.source.epoch and
-     data_2.target.epoch < data_1.target.epoch)
+  (
+    data_1.source.epoch < data_2.source.epoch and
+    data_2.target.epoch < data_1.target.epoch
+  )
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#attester-slashings
 proc check_attester_slashing*(
@@ -219,16 +235,16 @@ proc check_attester_slashing*(
     # gloas.SomeAttesterSlashing:
     # https://github.com/nim-lang/Nim/issues/18095
     attester_slashing:
-      phase0.AttesterSlashing | phase0.TrustedAttesterSlashing |
-      electra.AttesterSlashing | electra.TrustedAttesterSlashing |
-      gloas.AttesterSlashing | gloas.TrustedAttesterSlashing,
-    flags: UpdateFlags): Result[seq[ValidatorIndex], cstring] =
+      phase0.AttesterSlashing | phase0.TrustedAttesterSlashing | electra.AttesterSlashing |
+      electra.TrustedAttesterSlashing | gloas.AttesterSlashing |
+      gloas.TrustedAttesterSlashing,
+    flags: UpdateFlags,
+): Result[seq[ValidatorIndex], cstring] =
   let
     attestation_1 = attester_slashing.attestation_1
     attestation_2 = attester_slashing.attestation_2
 
-  if not is_slashable_attestation_data(
-      attestation_1.data, attestation_2.data):
+  if not is_slashable_attestation_data(attestation_1.data, attestation_2.data):
     return err("Attester slashing: surround or double vote check failed")
 
   if not is_valid_indexed_attestation(state, attestation_1, flags).isOk():
@@ -239,16 +255,14 @@ proc check_attester_slashing*(
 
   var slashed_indices: seq[ValidatorIndex]
 
-  let attesting_indices_2 =
-    toHashSet(distinctBase(attestation_2.attesting_indices))
-  for index in sorted(filterIt(
-      distinctBase(attestation_1.attesting_indices),
-      it in attesting_indices_2),
-      system.cmp):
-    if is_slashable_validator(
-        state.validators[index], get_current_epoch(state)):
-      slashed_indices.add ValidatorIndex.init(index).expect(
-        "checked by is_valid_indexed_attestation")
+  let attesting_indices_2 = toHashSet(distinctBase(attestation_2.attesting_indices))
+  for index in sorted(
+    filterIt(distinctBase(attestation_1.attesting_indices), it in attesting_indices_2),
+    system.cmp,
+  ):
+    if is_slashable_validator(state.validators[index], get_current_epoch(state)):
+      slashed_indices.add ValidatorIndex.init(index)
+        .expect("checked by is_valid_indexed_attestation")
 
   if slashed_indices.len == 0:
     return err("Attester slashing: Trying to slash participant(s) twice")
@@ -261,10 +275,11 @@ proc check_attester_slashing*(
     # gloas.SomeAttesterSlashing:
     # https://github.com/nim-lang/Nim/issues/18095
     attester_slashing:
-      phase0.AttesterSlashing | phase0.TrustedAttesterSlashing |
-      electra.AttesterSlashing | electra.TrustedAttesterSlashing |
-      gloas.AttesterSlashing | gloas.TrustedAttesterSlashing,
-    flags: UpdateFlags): Result[seq[ValidatorIndex], cstring] =
+      phase0.AttesterSlashing | phase0.TrustedAttesterSlashing | electra.AttesterSlashing |
+      electra.TrustedAttesterSlashing | gloas.AttesterSlashing |
+      gloas.TrustedAttesterSlashing,
+    flags: UpdateFlags,
+): Result[seq[ValidatorIndex], cstring] =
   withState(state):
     check_attester_slashing(forkyState.data, attester_slashing, flags)
 
@@ -276,14 +291,14 @@ proc process_attester_slashing*(
     # gloas.SomeAttesterSlashing:
     # https://github.com/nim-lang/Nim/issues/18095
     attester_slashing:
-      phase0.AttesterSlashing | phase0.TrustedAttesterSlashing |
-      electra.AttesterSlashing | electra.TrustedAttesterSlashing |
-      gloas.AttesterSlashing | gloas.TrustedAttesterSlashing,
+      phase0.AttesterSlashing | phase0.TrustedAttesterSlashing | electra.AttesterSlashing |
+      electra.TrustedAttesterSlashing | gloas.AttesterSlashing |
+      gloas.TrustedAttesterSlashing,
     flags: UpdateFlags,
-    exit_queue_info: ExitQueueInfo, cache: var StateCache
-    ): Result[(Gwei, ExitQueueInfo), cstring] =
-  let slashed_attesters =
-    ? check_attester_slashing(state, attester_slashing, flags)
+    exit_queue_info: ExitQueueInfo,
+    cache: var StateCache,
+): Result[(Gwei, ExitQueueInfo), cstring] =
+  let slashed_attesters = ?check_attester_slashing(state, attester_slashing, flags)
 
   var
     proposer_reward: Gwei
@@ -292,8 +307,8 @@ proc process_attester_slashing*(
   for index in slashed_attesters:
     doAssert strictVerification notin flags or
       cur_exit_queue_info == get_state_exit_queue_info(state)
-    let (new_proposer_reward, new_exit_queue_info) = ? slash_validator(
-      cfg, state, index, cur_exit_queue_info, cache)
+    let (new_proposer_reward, new_exit_queue_info) =
+      ?slash_validator(cfg, state, index, cur_exit_queue_info, cache)
     proposer_reward += new_proposer_reward
     cur_exit_queue_info = new_exit_queue_info
 
@@ -305,14 +320,16 @@ from ../validator_bucket_sort import
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.0/specs/phase0/beacon-chain.md#deposits
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.7/specs/electra/beacon-chain.md#modified-apply_deposit
 proc apply_deposit(
-    cfg: RuntimeConfig, state: var ForkyBeaconState,
+    cfg: RuntimeConfig,
+    state: var ForkyBeaconState,
     bucketSortedValidators: var BucketSortedValidators,
-    deposit_data: DepositData, flags: UpdateFlags): Result[void, cstring] =
+    deposit_data: DepositData,
+    flags: UpdateFlags,
+): Result[void, cstring] =
   let
     pubkey = deposit_data.pubkey
     amount = deposit_data.amount
-    index = findValidatorIndex(
-      state.validators.asSeq, bucketSortedValidators, pubkey)
+    index = findValidatorIndex(state.validators.asSeq, bucketSortedValidators, pubkey)
 
   if index.isSome():
     # Increase balance by deposit amount
@@ -325,13 +342,14 @@ proc apply_deposit(
         amount: amount,
         signature: deposit_data.signature,
         # Use GENESIS_SLOT to distinguish from a pending deposit request
-        slot: GENESIS_SLOT)
+        slot: GENESIS_SLOT,
+      )
   else:
     # Verify the deposit signature (proof of possession) which is not checked
     # by the deposit contract
     if verify_deposit_signature(cfg.GENESIS_FORK_VERSION, deposit_data):
       when typeof(state).kind >= ConsensusFork.Electra:
-        ? add_validator_to_registry(state, deposit_data, 0.Gwei)
+        ?add_validator_to_registry(state, deposit_data, 0.Gwei)
         let new_vidx = state.validators.lenu64 - 1
         # [New in Electra:EIP7251]
         discard state.pending_deposits.add PendingDeposit(
@@ -339,9 +357,10 @@ proc apply_deposit(
           withdrawal_credentials: deposit_data.withdrawal_credentials,
           amount: amount,
           signature: deposit_data.signature,
-          slot: GENESIS_SLOT)
+          slot: GENESIS_SLOT,
+        )
       else:
-        ? add_validator_to_registry(state, deposit_data, deposit_data.amount)
+        ?add_validator_to_registry(state, deposit_data, deposit_data.amount)
         let new_vidx = state.validators.lenu64 - 1
       doAssert state.validators.len == state.balances.len
       bucketSortedValidators.add new_vidx.ValidatorIndex
@@ -349,24 +368,25 @@ proc apply_deposit(
       # Deposits may come with invalid signatures - in that case, they are not
       # turned into a validator but still get processed to keep the deposit
       # index correct
-      trace "Skipping deposit with invalid signature",
-        deposit = shortLog(deposit_data)
+      trace "Skipping deposit with invalid signature", deposit = shortLog(deposit_data)
 
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/beacon-chain.md#deposits
 proc process_deposit*(
-    cfg: RuntimeConfig, state: var ForkyBeaconState,
+    cfg: RuntimeConfig,
+    state: var ForkyBeaconState,
     bucketSortedValidators: var BucketSortedValidators,
-    deposit: Deposit, flags: UpdateFlags):
-    Result[void, cstring] =
+    deposit: Deposit,
+    flags: UpdateFlags,
+): Result[void, cstring] =
   ## Process an Eth1 deposit, registering a validator or increasing its balance.
 
   # Verify the Merkle branch
   if not is_valid_merkle_branch(
     hash_tree_root(deposit.data),
     deposit.proof,
-    DEPOSIT_CONTRACT_TREE_DEPTH + 1,  # Add 1 for the `List` length mix-in
+    DEPOSIT_CONTRACT_TREE_DEPTH + 1, # Add 1 for the `List` length mix-in
     state.eth1_deposit_index,
     state.eth1_data.deposit_root,
   ):
@@ -381,23 +401,28 @@ proc process_deposit*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.11/specs/fulu/beacon-chain.md#modified-process_deposit_request
 func process_deposit_request*(
     cfg: RuntimeConfig,
-    state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
-                heze.BeaconState),
+    state:
+      var (
+        electra.BeaconState | fulu.BeaconState | gloas.BeaconState | heze.BeaconState
+      ),
     deposit_request: DepositRequest,
-    flags: UpdateFlags): Result[void, cstring] =
+    flags: UpdateFlags,
+): Result[void, cstring] =
   when state is electra.BeaconState:
     # Set deposit request start index
-    if state.deposit_requests_start_index ==
-        UNSET_DEPOSIT_REQUESTS_START_INDEX:
+    if state.deposit_requests_start_index == UNSET_DEPOSIT_REQUESTS_START_INDEX:
       state.deposit_requests_start_index = deposit_request.index
 
   # Create pending deposit
-  if state.pending_deposits.add(PendingDeposit(
+  if state.pending_deposits.add(
+    PendingDeposit(
       pubkey: deposit_request.pubkey,
       withdrawal_credentials: deposit_request.withdrawal_credentials,
       amount: deposit_request.amount,
       signature: deposit_request.signature,
-      slot: state.slot)):
+      slot: state.slot,
+    )
+  ):
     ok()
   else:
     err("process_deposit_request: couldn't add deposit to pending_deposits")
@@ -409,9 +434,10 @@ proc check_voluntary_exit*(
     cfg: RuntimeConfig,
     state: ForkyBeaconState,
     signed_voluntary_exit: SomeSignedVoluntaryExit,
-    flags: UpdateFlags): Result[ValidatorIndex, cstring] =
-
-  template voluntary_exit: untyped = signed_voluntary_exit.message
+    flags: UpdateFlags,
+): Result[ValidatorIndex, cstring] =
+  template voluntary_exit(): untyped =
+    signed_voluntary_exit.message
 
   if voluntary_exit.validator_index >= state.validators.lenu64:
     return err("Exit: invalid validator index")
@@ -432,33 +458,40 @@ proc check_voluntary_exit*(
     return err("Exit: exit epoch not passed")
 
   # Verify the validator has been active long enough
-  if not (get_current_epoch(state) >= validator[].activation_epoch +
-      cfg.SHARD_COMMITTEE_PERIOD):
+  if not (
+    get_current_epoch(state) >= validator[].activation_epoch + cfg.SHARD_COMMITTEE_PERIOD
+  ):
     return err("Exit: not in validator set long enough")
 
   when typeof(state).kind >= ConsensusFork.Electra:
     # Only exit validator if it has no pending withdrawals in the queue
-    if not (get_pending_balance_to_withdraw(
-        state, voluntary_exit.validator_index.ValidatorIndex) == 0.Gwei):
+    if not (
+      get_pending_balance_to_withdraw(
+        state, voluntary_exit.validator_index.ValidatorIndex
+      ) == 0.Gwei
+    ):
       return err("Exit: still has pending withdrawals")
 
   # Verify signature
   if skipBlsValidation notin flags:
     const consensusFork = typeof(state).kind
-    let voluntary_exit_fork = consensusFork.voluntary_exit_signature_fork(
-      state.fork, cfg.CAPELLA_FORK_VERSION)
+    let voluntary_exit_fork =
+      consensusFork.voluntary_exit_signature_fork(state.fork, cfg.CAPELLA_FORK_VERSION)
     if not verify_voluntary_exit_signature(
-        voluntary_exit_fork, state.genesis_validators_root, voluntary_exit,
-        validator[].pubkey, signed_voluntary_exit.signature):
+      voluntary_exit_fork, state.genesis_validators_root, voluntary_exit,
+      validator[].pubkey, signed_voluntary_exit.signature,
+    ):
       return err("Exit: invalid signature")
 
   # Checked above
   ValidatorIndex.init(voluntary_exit.validator_index)
 
 proc check_voluntary_exit*(
-    cfg: RuntimeConfig, state: ForkedHashedBeaconState,
+    cfg: RuntimeConfig,
+    state: ForkedHashedBeaconState,
     signed_voluntary_exit: SomeSignedVoluntaryExit,
-    flags: UpdateFlags): Result[ValidatorIndex, cstring] =
+    flags: UpdateFlags,
+): Result[ValidatorIndex, cstring] =
   withState(state):
     check_voluntary_exit(cfg, forkyState.data, signed_voluntary_exit, flags)
 
@@ -468,28 +501,32 @@ proc process_voluntary_exit*(
     cfg: RuntimeConfig,
     state: var ForkyBeaconState,
     signed_voluntary_exit: SomeSignedVoluntaryExit,
-    flags: UpdateFlags, exit_queue_info: ExitQueueInfo,
-    cache: var StateCache): Result[ExitQueueInfo, cstring] =
-  let exited_validator =
-    ? check_voluntary_exit(cfg, state, signed_voluntary_exit, flags)
-  ok(? initiate_validator_exit(
-    cfg, state, exited_validator, exit_queue_info, cache))
+    flags: UpdateFlags,
+    exit_queue_info: ExitQueueInfo,
+    cache: var StateCache,
+): Result[ExitQueueInfo, cstring] =
+  let exited_validator = ?check_voluntary_exit(cfg, state, signed_voluntary_exit, flags)
+  ok(?initiate_validator_exit(cfg, state, exited_validator, exit_queue_info, cache))
 
 proc process_bls_to_execution_change*(
     cfg: RuntimeConfig,
-    state: var (capella.BeaconState | deneb.BeaconState | electra.BeaconState |
-                fulu.BeaconState | gloas.BeaconState | heze.BeaconState),
-    signed_address_change: SignedBLSToExecutionChange): Result[void, cstring] =
-  ? check_bls_to_execution_change(
-    cfg.GENESIS_FORK_VERSION, state, signed_address_change, {})
+    state:
+      var (
+        capella.BeaconState | deneb.BeaconState | electra.BeaconState | fulu.BeaconState |
+        gloas.BeaconState | heze.BeaconState
+      ),
+    signed_address_change: SignedBLSToExecutionChange,
+): Result[void, cstring] =
+  ?check_bls_to_execution_change(
+    cfg.GENESIS_FORK_VERSION, state, signed_address_change, {}
+  )
   let address_change = signed_address_change.message
   var withdrawal_credentials =
     state.validators.item(address_change.validator_index).withdrawal_credentials
 
   withdrawal_credentials.data[0] = ETH1_ADDRESS_WITHDRAWAL_PREFIX
   withdrawal_credentials.data.fill(1, 11, 0)
-  withdrawal_credentials.data[12..31] =
-    address_change.to_execution_address.data
+  withdrawal_credentials.data[12 .. 31] = address_change.to_execution_address.data
   state.validators.mitem(address_change.validator_index).withdrawal_credentials =
     withdrawal_credentials
 
@@ -498,34 +535,39 @@ proc process_bls_to_execution_change*(
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.3/specs/electra/beacon-chain.md#new-process_withdrawal_request
 func process_withdrawal_request*(
     cfg: RuntimeConfig,
-    state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
-                heze.BeaconState),
+    state:
+      var (
+        electra.BeaconState | fulu.BeaconState | gloas.BeaconState | heze.BeaconState
+      ),
     bucketSortedValidators: BucketSortedValidators,
-    withdrawal_request: WithdrawalRequest, cache: var StateCache) =
+    withdrawal_request: WithdrawalRequest,
+    cache: var StateCache,
+) =
   let
     amount = withdrawal_request.amount
     is_full_exit_request = amount == static(FULL_EXIT_REQUEST_AMOUNT.Gwei)
 
   # If partial withdrawal queue is full, only full exits are processed
-  if lenu64(state.pending_partial_withdrawals) ==
-      PENDING_PARTIAL_WITHDRAWALS_LIMIT and not is_full_exit_request:
+  if lenu64(state.pending_partial_withdrawals) == PENDING_PARTIAL_WITHDRAWALS_LIMIT and
+      not is_full_exit_request:
     return
 
   let
     request_pubkey = withdrawal_request.validator_pubkey
     # Verify pubkey exists
     index = findValidatorIndex(
-        state.validators.asSeq, bucketSortedValidators,
-        request_pubkey).valueOr:
+      state.validators.asSeq, bucketSortedValidators, request_pubkey
+    ).valueOr:
       return
     validator = state.validators.item(index)
 
   # Verify withdrawal credentials
   let
-    has_correct_credential = has_execution_withdrawal_credential(type(state).kind, validator)
+    has_correct_credential =
+      has_execution_withdrawal_credential(type(state).kind, validator)
     is_correct_source_address =
       validator.withdrawal_credentials.data.toOpenArray(12, 31) ==
-        withdrawal_request.source_address.data
+      withdrawal_request.source_address.data
 
   if not (has_correct_credential and is_correct_source_address):
     return
@@ -539,12 +581,10 @@ func process_withdrawal_request*(
     return
 
   # Verify the validator has been active long enough
-  if get_current_epoch(state) <
-      validator.activation_epoch + cfg.SHARD_COMMITTEE_PERIOD:
+  if get_current_epoch(state) < validator.activation_epoch + cfg.SHARD_COMMITTEE_PERIOD:
     return
 
-  let pending_balance_to_withdraw =
-    get_pending_balance_to_withdraw(state, index)
+  let pending_balance_to_withdraw = get_pending_balance_to_withdraw(state, index)
 
   if is_full_exit_request:
     # Only exit validator if it has no pending withdrawals in the queue
@@ -555,36 +595,38 @@ func process_withdrawal_request*(
   let
     has_sufficient_effective_balance =
       validator.effective_balance >= static(MIN_ACTIVATION_BALANCE.Gwei)
-    has_excess_balance = state.balances.item(index) >
+    has_excess_balance =
+      state.balances.item(index) >
       static(MIN_ACTIVATION_BALANCE.Gwei) + pending_balance_to_withdraw
 
   # Only allow partial withdrawals with compounding withdrawal credentials
-  if  has_compounding_withdrawal_credential(type(state).kind, validator) and
+  if has_compounding_withdrawal_credential(type(state).kind, validator) and
       has_sufficient_effective_balance and has_excess_balance:
     let
       to_withdraw = min(
         state.balances.item(index) - static(MIN_ACTIVATION_BALANCE.Gwei) -
           pending_balance_to_withdraw,
-        amount
+        amount,
       )
       exit_queue_epoch =
         compute_exit_epoch_and_update_churn(cfg, state, to_withdraw, cache)
-      withdrawable_epoch =
-        exit_queue_epoch + cfg.MIN_VALIDATOR_WITHDRAWABILITY_DELAY
+      withdrawable_epoch = exit_queue_epoch + cfg.MIN_VALIDATOR_WITHDRAWABILITY_DELAY
 
     # In theory can fail, but failing/early returning here is indistinguishable
-    discard state.pending_partial_withdrawals.add(PendingPartialWithdrawal(
-      validator_index: index.uint64,
-      amount: to_withdraw,
-      withdrawable_epoch: withdrawable_epoch,
-    ))
+    discard state.pending_partial_withdrawals.add(
+      PendingPartialWithdrawal(
+        validator_index: index.uint64,
+        amount: to_withdraw,
+        withdrawable_epoch: withdrawable_epoch,
+      )
+    )
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/electra/beacon-chain.md#new-is_valid_switch_to_compounding_request
 func is_valid_switch_to_compounding_request(
-    state: electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
-           heze.BeaconState,
+    state: electra.BeaconState | fulu.BeaconState | gloas.BeaconState | heze.BeaconState,
     consolidation_request: ConsolidationRequest,
-    source_validator: Validator): bool =
+    source_validator: Validator,
+): bool =
   # Switch to compounding requires source and target be equal
   if consolidation_request.source_pubkey != consolidation_request.target_pubkey:
     return false
@@ -614,44 +656,46 @@ func is_valid_switch_to_compounding_request(
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/electra/beacon-chain.md#new-process_consolidation_request
 func process_consolidation_request*(
     cfg: RuntimeConfig,
-    state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
-                heze.BeaconState),
+    state:
+      var (
+        electra.BeaconState | fulu.BeaconState | gloas.BeaconState | heze.BeaconState
+      ),
     bucketSortedValidators: BucketSortedValidators,
     consolidation_request: ConsolidationRequest,
-    cache: var StateCache) =
+    cache: var StateCache,
+) =
   let
     request_source_pubkey = consolidation_request.source_pubkey
     source_index = findValidatorIndex(
-        state.validators.asSeq, bucketSortedValidators,
-        request_source_pubkey).valueOr:
+      state.validators.asSeq, bucketSortedValidators, request_source_pubkey
+    ).valueOr:
       return
 
   if is_valid_switch_to_compounding_request(
-      state, consolidation_request, state.validators.item(source_index)):
+    state, consolidation_request, state.validators.item(source_index)
+  ):
     switch_to_compounding_validator(state, source_index)
     return
 
   # Verify that source != target, so a consolidation cannot be used as an exit.
-  if  consolidation_request.source_pubkey ==
-      consolidation_request.target_pubkey:
+  if consolidation_request.source_pubkey == consolidation_request.target_pubkey:
     return
 
   # If the pending consolidations queue is full, consolidation requests are
   # ignored
-  if  len(state.pending_consolidations) ==
-      static(PENDING_CONSOLIDATIONS_LIMIT.int):
+  if len(state.pending_consolidations) == static(PENDING_CONSOLIDATIONS_LIMIT.int):
     return
 
   # If there is too little available consolidation churn limit, consolidation
   # requests are ignored
-  if  get_consolidation_churn_limit(cfg, state, cache) <=
+  if get_consolidation_churn_limit(cfg, state, cache) <=
       static(MIN_ACTIVATION_BALANCE.Gwei):
     return
 
   # Verify pubkeys exists (source already verified)
   let target_index = findValidatorIndex(
-      state.validators.asSeq, bucketSortedValidators,
-      consolidation_request.target_pubkey).valueOr:
+    state.validators.asSeq, bucketSortedValidators, consolidation_request.target_pubkey
+  ).valueOr:
     return
 
   let
@@ -664,7 +708,7 @@ func process_consolidation_request*(
       has_execution_withdrawal_credential(type(state).kind, source_validator[])
     is_correct_source_address =
       source_validator.withdrawal_credentials.data.toOpenArray(12, 31) ==
-        consolidation_request.source_address.data
+      consolidation_request.source_address.data
   if not (has_correct_credential and is_correct_source_address):
     return
 
@@ -687,8 +731,7 @@ func process_consolidation_request*(
     return
 
   # Verify the source has been active long enough
-  if current_epoch <
-      source_validator.activation_epoch + cfg.SHARD_COMMITTEE_PERIOD:
+  if current_epoch < source_validator.activation_epoch + cfg.SHARD_COMMITTEE_PERIOD:
     return
 
   # Verify the source has no pending withdrawals in the queue
@@ -697,11 +740,15 @@ func process_consolidation_request*(
 
   # Initiate source validator exit and append pending consolidation
   source_validator[].exit_epoch = compute_consolidation_epoch_and_update_churn(
-    cfg, state, source_validator[].effective_balance, cache)
+    cfg, state, source_validator[].effective_balance, cache
+  )
   source_validator[].withdrawable_epoch =
     source_validator[].exit_epoch + cfg.MIN_VALIDATOR_WITHDRAWABILITY_DELAY
-  discard state.pending_consolidations.add(PendingConsolidation(
-    source_index: source_index.uint64, target_index: target_index.uint64))
+  discard state.pending_consolidations.add(
+    PendingConsolidation(
+      source_index: source_index.uint64, target_index: target_index.uint64
+    )
+  )
 
   # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-initiate_validator_consolidation
   # [New in Heze:EIP8483]
@@ -710,10 +757,13 @@ func process_consolidation_request*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.2/specs/gloas/beacon-chain.md#payload-attestations
 proc process_payload_attestation*(
-    cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState),
-    payload_attestation: PayloadAttestation): Result[void, cstring] =
+    cfg: RuntimeConfig,
+    state: var (gloas.BeaconState | heze.BeaconState),
+    payload_attestation: PayloadAttestation,
+): Result[void, cstring] =
   # Check that the attestation is for the parent beacon block
-  template data: untyped = payload_attestation.data
+  template data(): untyped =
+    payload_attestation.data
 
   if data.beacon_block_root != state.latest_block_header.parent_root:
     return err("process_payload_attestation: beacon block root mismatch")
@@ -723,9 +773,8 @@ proc process_payload_attestation*(
     return err("process_payload_attestation: slot mismatch")
 
   # Verify signature
-  let indexed_payload_attestation = get_indexed_payload_attestation(
-    cfg, state, data.slot, payload_attestation
-  )
+  let indexed_payload_attestation =
+    get_indexed_payload_attestation(cfg, state, data.slot, payload_attestation)
 
   if not is_valid_indexed_payload_attestation(state, indexed_payload_attestation):
     return err("process_payload_attestation: invalid signature")
@@ -747,11 +796,14 @@ type
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.13/specs/gloas/beacon-chain.md#modified-process_operations
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/beacon-chain.md#modified-process_operations
 proc process_operations(
-    cfg: RuntimeConfig, state: var ForkyBeaconState,
+    cfg: RuntimeConfig,
+    state: var ForkyBeaconState,
     body: SomeForkyBeaconBlockBody | SomeForkyBlindedBeaconBlockBody,
     base_reward_per_increment: Gwei,
-    flags: UpdateFlags, cache: var StateCache,
-    parent_slot = GENESIS_SLOT): Result[BlockRewards, cstring] =
+    flags: UpdateFlags,
+    cache: var StateCache,
+    parent_slot = GENESIS_SLOT,
+): Result[BlockRewards, cstring] =
   # Verify that outstanding deposits are processed up to the maximum number of
   # deposits
   const consensusFork = typeof(state).kind
@@ -769,8 +821,7 @@ proc process_operations(
           # in negative difference, which would be impossible for len(...) to
           # match.
           if state.eth1_deposit_index < eth1_deposit_index_limit:
-            min(
-              MAX_DEPOSITS, eth1_deposit_index_limit - state.eth1_deposit_index)
+            min(MAX_DEPOSITS, eth1_deposit_index_limit - state.eth1_deposit_index)
           else:
             0
     else:
@@ -778,14 +829,14 @@ proc process_operations(
       # negative difference, which would be impossible for len(...) to match.
       if state.eth1_data.deposit_count < state.eth1_deposit_index:
         return err("state.eth1_data.deposit_count < state.eth1_deposit_index")
-      let req_deposits = min(
-        MAX_DEPOSITS, state.eth1_data.deposit_count - state.eth1_deposit_index)
+      let req_deposits =
+        min(MAX_DEPOSITS, state.eth1_data.deposit_count - state.eth1_deposit_index)
 
     if body.deposits.lenu64 != req_deposits:
       return err("incorrect number of deposits")
 
   when consensusFork >= ConsensusFork.Gloas:
-    ? verify_block_body_operation_limits(body)
+    ?verify_block_body_operation_limits(body)
 
   var operations_rewards: BlockRewards
 
@@ -797,7 +848,7 @@ proc process_operations(
         body.voluntary_exits.len > 0:
       get_state_exit_queue_info(state)
     else:
-      default(ExitQueueInfo)  # not used
+      default(ExitQueueInfo) # not used
   let
     bsv_use =
       when consensusFork >= ConsensusFork.Heze:
@@ -811,39 +862,41 @@ proc process_operations(
       if bsv_use:
         sortValidatorBuckets(state.validators.asSeq)
       else:
-        nil     # this is a logic error, effectively assert
+        nil # this is a logic error, effectively assert
 
   for op in body.proposer_slashings:
     let (proposer_slashing_reward, new_exit_queue_info) =
-      ? process_proposer_slashing(cfg, state, op, flags, exit_queue_info, cache)
+      ?process_proposer_slashing(cfg, state, op, flags, exit_queue_info, cache)
     operations_rewards.proposer_slashings += proposer_slashing_reward
     exit_queue_info = new_exit_queue_info
   for op in body.attester_slashings:
     let (attester_slashing_reward, new_exit_queue_info) =
-      ? process_attester_slashing(cfg, state, op, flags, exit_queue_info, cache)
+      ?process_attester_slashing(cfg, state, op, flags, exit_queue_info, cache)
     operations_rewards.attester_slashings += attester_slashing_reward
     exit_queue_info = new_exit_queue_info
   for op in body.attestations:
     when consensusFork >= ConsensusFork.Gloas:
-      operations_rewards.attestations += ? process_attestation(
-        state, op, flags, base_reward_per_increment, parent_slot, cache)
+      operations_rewards.attestations +=
+        ?process_attestation(
+          state, op, flags, base_reward_per_increment, parent_slot, cache
+        )
     else:
-      operations_rewards.attestations += ? process_attestation(
-        state, op, flags, base_reward_per_increment, cache)
+      operations_rewards.attestations +=
+        ?process_attestation(state, op, flags, base_reward_per_increment, cache)
   when consensusFork < ConsensusFork.Heze:
     for op in body.deposits:
-      ? process_deposit(cfg, state, bsv[], op, flags)
+      ?process_deposit(cfg, state, bsv[], op, flags)
   for op in body.voluntary_exits:
-    exit_queue_info = ? process_voluntary_exit(
-      cfg, state, op, flags, exit_queue_info, cache)
+    exit_queue_info =
+      ?process_voluntary_exit(cfg, state, op, flags, exit_queue_info, cache)
 
   when consensusFork >= ConsensusFork.Capella:
     for op in body.bls_to_execution_changes:
-      ? process_bls_to_execution_change(cfg, state, op)
+      ?process_bls_to_execution_change(cfg, state, op)
 
   when consensusFork in ConsensusFork.Electra .. ConsensusFork.Fulu:
     for op in body.execution_requests.deposits:
-      ? process_deposit_request(cfg, state, op, {})
+      ?process_deposit_request(cfg, state, op, {})
     for op in body.execution_requests.withdrawals:
       # [New in Electra:EIP7002:7251]
       process_withdrawal_request(cfg, state, bsv[], op, cache)
@@ -854,21 +907,18 @@ proc process_operations(
   when consensusFork >= ConsensusFork.Gloas:
     for op in body.payload_attestations:
       # [New in Gloas:EIP7732]
-      ? process_payload_attestation(cfg, state, op)
+      ?process_payload_attestation(cfg, state, op)
 
   ok(operations_rewards)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/altair/beacon-chain.md#sync-aggregate-processing
 func get_participant_reward*(total_active_balance: Gwei): Gwei =
   let
-    total_active_increments =
-      total_active_balance div EFFECTIVE_BALANCE_INCREMENT.Gwei
+    total_active_increments = total_active_balance div EFFECTIVE_BALANCE_INCREMENT.Gwei
     total_base_rewards =
-      get_base_reward_per_increment(total_active_balance) *
-        total_active_increments
+      get_base_reward_per_increment(total_active_balance) * total_active_increments
     max_participant_rewards =
-      total_base_rewards * SYNC_REWARD_WEIGHT div
-        WEIGHT_DENOMINATOR div SLOTS_PER_EPOCH
+      total_base_rewards * SYNC_REWARD_WEIGHT div WEIGHT_DENOMINATOR div SLOTS_PER_EPOCH
   max_participant_rewards div SYNC_COMMITTEE_SIZE
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.9/specs/altair/beacon-chain.md#sync-aggregate-processing
@@ -876,13 +926,21 @@ func get_proposer_reward*(participant_reward: Gwei): Gwei =
   participant_reward * PROPOSER_WEIGHT div (WEIGHT_DENOMINATOR - PROPOSER_WEIGHT)
 
 proc process_sync_aggregate*(
-    state: var (altair.BeaconState | bellatrix.BeaconState |
-                capella.BeaconState | deneb.BeaconState | electra.BeaconState |
-                fulu.BeaconState | gloas.BeaconState | heze.BeaconState),
-    sync_aggregate: SomeSyncAggregate, total_active_balance: Gwei,
-    flags: UpdateFlags, cache: var StateCache): Result[Gwei, cstring] =
+    state:
+      var (
+        altair.BeaconState | bellatrix.BeaconState | capella.BeaconState |
+        deneb.BeaconState | electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
+        heze.BeaconState
+      ),
+    sync_aggregate: SomeSyncAggregate,
+    total_active_balance: Gwei,
+    flags: UpdateFlags,
+    cache: var StateCache,
+): Result[Gwei, cstring] =
   if strictVerification in flags and state.slot > 1.Slot:
-    template sync_committee_bits(): auto = sync_aggregate.sync_committee_bits
+    template sync_committee_bits(): auto =
+      sync_aggregate.sync_committee_bits
+
     let num_active_participants = countOnes(sync_committee_bits).uint64
     if num_active_participants * 3 < static(sync_committee_bits.len * 2):
       fatal "Low sync committee participation",
@@ -901,16 +959,18 @@ proc process_sync_aggregate*(
     # shouldn't run except as part of test suite.
     if participant_pubkeys.len == 0:
       if sync_aggregate.sync_committee_signature != ValidatorSig.infinity():
-        return err("process_sync_aggregate: empty sync aggregates need signature of point at infinity")
+        return err(
+          "process_sync_aggregate: empty sync aggregates need signature of point at infinity"
+        )
     else:
       # Empty participants allowed
       let
         previous_slot = max(state.slot, Slot(1)) - 1
         beacon_block_root = get_block_root_at_slot(state, previous_slot)
       if not verify_sync_committee_signature(
-          state.fork, state.genesis_validators_root, previous_slot,
-          beacon_block_root, participant_pubkeys,
-          sync_aggregate.sync_committee_signature):
+        state.fork, state.genesis_validators_root, previous_slot, beacon_block_root,
+        participant_pubkeys, sync_aggregate.sync_committee_signature,
+      ):
         return err("process_sync_aggregate: invalid signature")
 
   # Compute participant and proposer rewards
@@ -925,9 +985,10 @@ proc process_sync_aggregate*(
   let indices = get_sync_committee_cache(state, cache).current_sync_committee
   var total_proposer_reward: Gwei
 
-  for i in 0 ..< min(
-    state.current_sync_committee.pubkeys.len,
-    sync_aggregate.sync_committee_bits.len):
+  for i in 0 ..<
+      min(
+        state.current_sync_committee.pubkeys.len, sync_aggregate.sync_committee_bits.len
+      ):
     let participant_index = indices[i]
     if sync_aggregate.sync_committee_bits[i]:
       increase_balance(state, participant_index, participant_reward)
@@ -940,14 +1001,15 @@ proc process_sync_aggregate*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.3.0/specs/bellatrix/beacon-chain.md#process_execution_payload
 proc process_execution_payload*(
-    cfg: RuntimeConfig, state: var bellatrix.BeaconState,
+    cfg: RuntimeConfig,
+    state: var bellatrix.BeaconState,
     payload: bellatrix.ExecutionPayload,
-    notify_new_payload: bellatrix.ExecutePayload): Result[void, cstring] =
+    notify_new_payload: bellatrix.ExecutePayload,
+): Result[void, cstring] =
   # Verify consistency of the parent hash with respect to the previous
   # execution payload header
   if is_merge_transition_complete(state):
-    if not (payload.parent_hash ==
-        state.latest_execution_payload_header.block_hash):
+    if not (payload.parent_hash == state.latest_execution_payload_header.block_hash):
       return err("process_execution_payload: payload and state parent hash mismatch")
 
   # Verify prev_randao
@@ -955,8 +1017,9 @@ proc process_execution_payload*(
     return err("process_execution_payload: payload and state randomness mismatch")
 
   # Verify timestamp
-  if not (payload.timestamp == cfg.timeParams
-      .compute_timestamp_at_slot(state, state.slot)):
+  if not (
+    payload.timestamp == cfg.timeParams.compute_timestamp_at_slot(state, state.slot)
+  ):
     return err("process_execution_payload: invalid timestamp")
 
   # Verify the execution payload is valid
@@ -970,13 +1033,14 @@ proc process_execution_payload*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.3.0/specs/capella/beacon-chain.md#modified-process_execution_payload
 proc process_execution_payload*(
-    cfg: RuntimeConfig, state: var capella.BeaconState,
+    cfg: RuntimeConfig,
+    state: var capella.BeaconState,
     payload: capella.ExecutionPayload,
-    notify_new_payload: capella.ExecutePayload): Result[void, cstring] =
+    notify_new_payload: capella.ExecutePayload,
+): Result[void, cstring] =
   # Verify consistency of the parent hash with respect to the previous
   # execution payload header
-  if not (payload.parent_hash ==
-      state.latest_execution_payload_header.block_hash):
+  if not (payload.parent_hash == state.latest_execution_payload_header.block_hash):
     return err("process_execution_payload: payload and state parent hash mismatch")
 
   # Verify prev_randao
@@ -984,8 +1048,9 @@ proc process_execution_payload*(
     return err("process_execution_payload: payload and state randomness mismatch")
 
   # Verify timestamp
-  if not (payload.timestamp == cfg.timeParams
-      .compute_timestamp_at_slot(state, state.slot)):
+  if not (
+    payload.timestamp == cfg.timeParams.compute_timestamp_at_slot(state, state.slot)
+  ):
     return err("process_execution_payload: invalid timestamp")
 
   # Verify the execution payload is valid
@@ -993,21 +1058,24 @@ proc process_execution_payload*(
     return err("process_execution_payload: execution payload invalid")
 
   # Cache execution payload header
-  state.latest_execution_payload_header = payload.toExecutionPayloadHeader() # [New in Capella]
+  state.latest_execution_payload_header = payload.toExecutionPayloadHeader()
+    # [New in Capella]
 
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.3.0/specs/deneb/beacon-chain.md#process_execution_payload
 proc process_execution_payload*(
-    cfg: RuntimeConfig, state: var deneb.BeaconState,
+    cfg: RuntimeConfig,
+    state: var deneb.BeaconState,
     body: deneb.SomeBeaconBlockBody,
-    notify_new_payload: deneb.ExecutePayload): Result[void, cstring] =
-  template payload: auto = body.execution_payload
+    notify_new_payload: deneb.ExecutePayload,
+): Result[void, cstring] =
+  template payload(): auto =
+    body.execution_payload
 
   # Verify consistency of the parent hash with respect to the previous
   # execution payload header
-  if not (payload.parent_hash ==
-      state.latest_execution_payload_header.block_hash):
+  if not (payload.parent_hash == state.latest_execution_payload_header.block_hash):
     return err("process_execution_payload: payload and state parent hash mismatch")
 
   # Verify prev_randao
@@ -1015,8 +1083,9 @@ proc process_execution_payload*(
     return err("process_execution_payload: payload and state randomness mismatch")
 
   # Verify timestamp
-  if not (payload.timestamp == cfg.timeParams
-      .compute_timestamp_at_slot(state, state.slot)):
+  if not (
+    payload.timestamp == cfg.timeParams.compute_timestamp_at_slot(state, state.slot)
+  ):
     return err("process_execution_payload: invalid timestamp")
 
   # [New in Deneb] Verify commitments are under limit
@@ -1028,21 +1097,24 @@ proc process_execution_payload*(
     return err("process_execution_payload: execution payload invalid")
 
   # Cache execution payload header
-  state.latest_execution_payload_header = payload.toExecutionPayloadHeader() # [New in Deneb]
+  state.latest_execution_payload_header = payload.toExecutionPayloadHeader()
+    # [New in Deneb]
 
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.3/specs/electra/beacon-chain.md#modified-process_execution_payload
 proc process_execution_payload*(
-    cfg: RuntimeConfig, state: var electra.BeaconState,
+    cfg: RuntimeConfig,
+    state: var electra.BeaconState,
     body: electra.SomeBeaconBlockBody | electra_mev.SigVerifiedBlindedBeaconBlockBody,
-    notify_new_payload: deneb.ExecutePayload): Result[void, cstring] =
-  template payload: auto = body.payload
+    notify_new_payload: deneb.ExecutePayload,
+): Result[void, cstring] =
+  template payload(): auto =
+    body.payload
 
   # Verify consistency of the parent hash with respect to the previous
   # execution payload header
-  if not (payload.parent_hash ==
-      state.latest_execution_payload_header.block_hash):
+  if not (payload.parent_hash == state.latest_execution_payload_header.block_hash):
     return err("process_execution_payload: payload and state parent hash mismatch")
 
   # Verify prev_randao
@@ -1050,8 +1122,9 @@ proc process_execution_payload*(
     return err("process_execution_payload: payload and state randomness mismatch")
 
   # Verify timestamp
-  if not (payload.timestamp == cfg.timeParams
-      .compute_timestamp_at_slot(state, state.slot)):
+  if not (
+    payload.timestamp == cfg.timeParams.compute_timestamp_at_slot(state, state.slot)
+  ):
     return err("process_execution_payload: invalid timestamp")
 
   # [New in Deneb] Verify commitments are under limit
@@ -1073,15 +1146,17 @@ proc process_execution_payload*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/fulu/beacon-chain.md#modified-process_execution_payload
 proc process_execution_payload*(
-    cfg: RuntimeConfig, state: var fulu.BeaconState,
+    cfg: RuntimeConfig,
+    state: var fulu.BeaconState,
     body: fulu.SomeBeaconBlockBody | fulu_mev.SigVerifiedBlindedBeaconBlockBody,
-    notify_new_payload: deneb.ExecutePayload): Result[void, cstring] =
-  template payload: auto = body.payload()
+    notify_new_payload: deneb.ExecutePayload,
+): Result[void, cstring] =
+  template payload(): auto =
+    body.payload()
 
   # Verify consistency of the parent hash with respect to the previous
   # execution payload header
-  if not (payload.parent_hash ==
-      state.latest_execution_payload_header.block_hash):
+  if not (payload.parent_hash == state.latest_execution_payload_header.block_hash):
     return err("process_execution_payload: payload and state parent hash mismatch")
 
   # Verify prev_randao
@@ -1089,13 +1164,13 @@ proc process_execution_payload*(
     return err("process_execution_payload: payload and state randomness mismatch")
 
   # Verify timestamp
-  if not (payload.timestamp == cfg.timeParams
-      .compute_timestamp_at_slot(state, state.slot)):
+  if not (
+    payload.timestamp == cfg.timeParams.compute_timestamp_at_slot(state, state.slot)
+  ):
     return err("process_execution_payload: invalid timestamp")
 
   # Verify commitments are under limit
-  let blob_params =
-    cfg.get_blob_parameters(get_current_epoch(state))
+  let blob_params = cfg.get_blob_parameters(get_current_epoch(state))
   if not (lenu64(body.blob_kzg_commitments) <= blob_params.MAX_BLOBS_PER_BLOCK):
     return err("process_execution_payload: too many KZG commitments")
 
@@ -1114,9 +1189,12 @@ proc process_execution_payload*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-process_builder_deposit_request
 func process_builder_deposit_request*(
-    cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState),
+    cfg: RuntimeConfig,
+    state: var (gloas.BeaconState | heze.BeaconState),
     bucket_sorted_builders: var BucketSortedValidators,
-    request: gloas.BuilderDepositRequest, next_index: var BuilderIndex) =
+    request: gloas.BuilderDepositRequest,
+    next_index: var BuilderIndex,
+) =
   # Ignore deposits with unexpected withdrawal credential prefixes
   if not is_builder_withdrawal_credential(request.withdrawal_credentials):
     return
@@ -1124,23 +1202,29 @@ func process_builder_deposit_request*(
   ## Builder indices are reusable: a deposit for a new pubkey registers a
   ## builder; a deposit for an existing builder's pubkey tops up its balance.
   let builder_index = findValidatorIndex(
-      state.builders.asSeq, bucket_sorted_builders, request.pubkey).valueOr:
+    state.builders.asSeq, bucket_sorted_builders, request.pubkey
+  ).valueOr:
     # Verify the deposit signature (proof of possession), which is not checked
     # by the builder deposit contract
     if verify_builder_deposit_signature(
-        cfg.GENESIS_FORK_VERSION, request.pubkey,
-        request.withdrawal_credentials, request.amount, request.signature):
+      cfg.GENESIS_FORK_VERSION, request.pubkey, request.withdrawal_credentials,
+      request.amount, request.signature,
+    ):
       add_builder_to_registry(
-        state, bucket_sorted_builders, request.pubkey,
+        state,
+        bucket_sorted_builders,
+        request.pubkey,
         PAYLOAD_BUILDER_VERSION,
         builder_execution_address(request.withdrawal_credentials),
-        request.amount, state.slot, next_index)
+        request.amount,
+        state.slot,
+        next_index,
+      )
     return
 
   # If exited and swept, reset the withdrawable epoch
   let builder = state.builders.item(builder_index)
-  if builder.withdrawable_epoch != FAR_FUTURE_EPOCH and
-      builder.balance == 0.Gwei:
+  if builder.withdrawable_epoch != FAR_FUTURE_EPOCH and builder.balance == 0.Gwei:
     state.builders.mitem(builder_index).withdrawable_epoch =
       get_current_epoch(state) + cfg.MIN_BUILDER_WITHDRAWABILITY_DELAY
 
@@ -1149,21 +1233,22 @@ func process_builder_deposit_request*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-process_builder_exit_request
 func process_builder_exit_request*(
-    cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState),
+    cfg: RuntimeConfig,
+    state: var (gloas.BeaconState | heze.BeaconState),
     bucket_sorted_builders: BucketSortedValidators,
-    request: gloas.BuilderExitRequest) =
+    request: gloas.BuilderExitRequest,
+) =
   let index = findValidatorIndex(
-    state.builders.asSeq, bucket_sorted_builders, request.pubkey).valueOr:
-      return
+    state.builders.asSeq, bucket_sorted_builders, request.pubkey
+  ).valueOr:
+    return
   let builder_index = BuilderIndex(distinctBase(index))
 
   if not is_active_builder(state, builder_index):
     return
-  if state.builders.item(builder_index).execution_address !=
-      request.source_address:
+  if state.builders.item(builder_index).execution_address != request.source_address:
     return
-  if get_pending_balance_to_withdraw_for_builder(
-      state, builder_index) != 0.Gwei:
+  if get_pending_balance_to_withdraw_for_builder(state, builder_index) != 0.Gwei:
     return
 
   initiate_builder_exit(cfg, state, builder_index)
@@ -1172,11 +1257,12 @@ func process_builder_exit_request*(
 func process_validator_pq_registration_request*(
     state: var heze.BeaconState,
     bucketSortedValidators: BucketSortedValidators,
-    request: heze.ValidatorPQRegistrationRequest) =
+    request: heze.ValidatorPQRegistrationRequest,
+) =
   let
     validator_index = findValidatorIndex(
-        state.validators.asSeq, bucketSortedValidators,
-        request.validator_pubkey).valueOr:
+      state.validators.asSeq, bucketSortedValidators, request.validator_pubkey
+    ).valueOr:
       return
     validator = state.validators.item(validator_index)
 
@@ -1185,8 +1271,7 @@ func process_validator_pq_registration_request*(
     return
 
   # Verify the validator has compounding withdrawal credentials
-  if not has_compounding_withdrawal_credential(
-      typeof(state).kind, validator):
+  if not has_compounding_withdrawal_credential(typeof(state).kind, validator):
     return
 
   # Verify the request comes from the validator's withdrawal address
@@ -1202,23 +1287,26 @@ func process_validator_pq_registration_request*(
 
   # Overwrite an existing registration for this validator
   for i in 0 ..< state.validator_pq_registrations.len:
-    if state.validator_pq_registrations.item(i).validator_index ==
-        validator_index.uint64:
+    if state.validator_pq_registrations.item(i).validator_index == validator_index.uint64:
       state.validator_pq_registrations.mitem(i).pq_data = request.pq_data
       return
 
-  discard state.validator_pq_registrations.add(heze.ValidatorPQRegistration(
-    validator_index: validator_index.uint64, pq_data: request.pq_data))
+  discard state.validator_pq_registrations.add(
+    heze.ValidatorPQRegistration(
+      validator_index: validator_index.uint64, pq_data: request.pq_data
+    )
+  )
 
 # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#new-process_builder_pq_registration_request
 func process_builder_pq_registration_request*(
     state: var heze.BeaconState,
     bucket_sorted_builders: BucketSortedValidators,
-    request: heze.BuilderPQRegistrationRequest) =
+    request: heze.BuilderPQRegistrationRequest,
+) =
   let
     builder_index = findValidatorIndex(
-        state.builders.asSeq, bucket_sorted_builders,
-        request.builder_pubkey).valueOr:
+      state.builders.asSeq, bucket_sorted_builders, request.builder_pubkey
+    ).valueOr:
       return
     builder = state.builders.item(builder_index)
 
@@ -1237,13 +1325,15 @@ func process_builder_pq_registration_request*(
 
   # Overwrite an existing registration for this builder
   for i in 0 ..< state.builder_pq_registrations.len:
-    if state.builder_pq_registrations.item(i).builder_pubkey ==
-        request.builder_pubkey:
+    if state.builder_pq_registrations.item(i).builder_pubkey == request.builder_pubkey:
       state.builder_pq_registrations.mitem(i).pq_data = request.pq_data
       return
 
-  discard state.builder_pq_registrations.add(heze.BuilderPQRegistration(
-    builder_pubkey: request.builder_pubkey, pq_data: request.pq_data))
+  discard state.builder_pq_registrations.add(
+    heze.BuilderPQRegistration(
+      builder_pubkey: request.builder_pubkey, pq_data: request.pq_data
+    )
+  )
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.3/specs/gloas/beacon-chain.md#new-apply_parent_execution_payload
 # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-apply_parent_execution_payload
@@ -1251,10 +1341,16 @@ proc apply_parent_execution_payload*(
     cfg: RuntimeConfig,
     state: var (gloas.BeaconState | heze.BeaconState),
     requests: gloas.ExecutionRequests | heze.ExecutionRequests,
-    cache: var StateCache): Result[void, cstring] =
-  template parent_bid(): auto = state.latest_execution_payload_bid
-  template parent_slot(): auto = parent_bid.slot
-  template parent_epoch(): auto = parent_slot.epoch()
+    cache: var StateCache,
+): Result[void, cstring] =
+  template parent_bid(): auto =
+    state.latest_execution_payload_bid
+
+  template parent_slot(): auto =
+    parent_bid.slot
+
+  template parent_epoch(): auto =
+    parent_slot.epoch()
 
   # [New in Heze:EIP8483]
   template validator_pq_registrations_len(): int =
@@ -1262,6 +1358,7 @@ proc apply_parent_execution_payload*(
       requests.validator_pq_registrations.len
     else:
       0
+
   template builder_pq_registrations_len(): int =
     when requests is heze.ExecutionRequests:
       requests.builder_pq_registrations.len
@@ -1285,10 +1382,10 @@ proc apply_parent_execution_payload*(
   # request is rejected while the payment is pending
   if parent_epoch == state.slot.epoch():
     let payment_index = SLOTS_PER_EPOCH + parent_slot mod SLOTS_PER_EPOCH
-    ? settle_builder_payment(state, payment_index)
+    ?settle_builder_payment(state, payment_index)
   elif parent_epoch == state.slot.epoch().get_previous_epoch():
     let payment_index = parent_slot mod SLOTS_PER_EPOCH
-    ? settle_builder_payment(state, payment_index)
+    ?settle_builder_payment(state, payment_index)
   elif uint64(parent_bid.value) > 0'u64:
     # Parent is older than the previous epoch, its payment entry has been
     # evicted from builder_pending_payments. Append the withdrawal directly.
@@ -1304,7 +1401,7 @@ proc apply_parent_execution_payload*(
   # requests are processed at state.slot (child's slot), not the parent's slot.
   var next_builder_index: BuilderIndex
   for op in requests.deposits:
-    ? process_deposit_request(cfg, state, op, {})
+    ?process_deposit_request(cfg, state, op, {})
   for op in requests.withdrawals:
     process_withdrawal_request(cfg, state, bsv[], op, cache)
   for op in requests.consolidations:
@@ -1325,8 +1422,8 @@ proc apply_parent_execution_payload*(
       process_builder_pq_registration_request(state, bsb[], op)
 
   # Update parent payload availability and latest block hash
-  state.execution_payload_availability[
-    parent_slot mod SLOTS_PER_HISTORICAL_ROOT] = true
+
+  state.execution_payload_availability[parent_slot mod SLOTS_PER_HISTORICAL_ROOT] = true
   state.latest_block_hash = parent_bid.block_hash
 
   ok()
@@ -1334,9 +1431,12 @@ proc apply_parent_execution_payload*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/validator.md#signed-execution-payload-bid
 # `proposal_slot` only for spec tests of unreachable combos
 proc can_process_execution_payload_bid*(
-    cfg: RuntimeConfig, state: gloas.BeaconState | heze.BeaconState,
-    signed_bid: gloas.SignedExecutionPayloadBid, proposal_slot: Slot,
-    flags = default(UpdateFlags)): Result[void, cstring] =
+    cfg: RuntimeConfig,
+    state: gloas.BeaconState | heze.BeaconState,
+    signed_bid: gloas.SignedExecutionPayloadBid,
+    proposal_slot: Slot,
+    flags = default(UpdateFlags),
+): Result[void, cstring] =
   # To obtain signed_execution_payload_bid, a block proposer building a block
   # on top of a state MUST take the following actions in order to construct the
   # signed_execution_payload_bid field in BeaconBlockBody:
@@ -1345,7 +1445,9 @@ proc can_process_execution_payload_bid*(
   #   found in process_execution_payload_bid with the alias
   #   bid = signed_execution_payload_bid.message
   # - [...]
-  template bid: untyped = signed_bid.message
+  template bid(): untyped =
+    signed_bid.message
+
   let
     builder_index = bid.builder_index
     amount = bid.value
@@ -1370,8 +1472,13 @@ proc can_process_execution_payload_bid*(
     # Verify that the bid signature is valid
     if skipBlsValidation notin flags and
         not verify_execution_payload_bid_signature(
-          state.fork, state.genesis_validators_root, epoch, signed_bid.message,
-          state.builders.item(builder_index).pubkey, signed_bid.signature):
+          state.fork,
+          state.genesis_validators_root,
+          epoch,
+          signed_bid.message,
+          state.builders.item(builder_index).pubkey,
+          signed_bid.signature,
+        ):
       return err("payload_bid: invalid bid signature")
 
   # Verify commitments are under limit
@@ -1387,8 +1494,7 @@ proc can_process_execution_payload_bid*(
     return err("process_execution_payload_bid: parent block hash mismatch")
   # Verify that the bid's block hash differs from its parent block hash
   if bid.block_hash == bid.parent_block_hash:
-    return err(
-      "process_execution_payload_bid: block hash equals parent block hash")
+    return err("process_execution_payload_bid: block hash equals parent block hash")
   if bid.parent_block_root != state.get_block_root_at_slot(proposal_slot - 1):
     return err("process_execution_payload_bid: parent block root mismatch")
   if not (bid.prev_randao == get_randao_mix(state, epoch)):
@@ -1402,15 +1508,19 @@ type SomeGloasBeaconBlock =
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.13/specs/gloas/beacon-chain.md#new-process_execution_payload_bid
 proc process_execution_payload_bid*(
-    cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState),
+    cfg: RuntimeConfig,
+    state: var (gloas.BeaconState | heze.BeaconState),
     signed_bid: gloas.SignedExecutionPayloadBid,
-    cache: var StateCache): Result[Slot, cstring] =
-  template bid: untyped = signed_bid.message
+    cache: var StateCache,
+): Result[Slot, cstring] =
+  template bid(): untyped =
+    signed_bid.message
+
   let
     builder_index = bid.builder_index
     amount = bid.value
 
-  ? cfg.can_process_execution_payload_bid(state, signed_bid, state.slot)
+  ?cfg.can_process_execution_payload_bid(state, signed_bid, state.slot)
 
   # Record the pending payment if there is some payment
   if amount > 0.Gwei:
@@ -1422,11 +1532,14 @@ proc process_execution_payload_bid*(
         withdrawal: BuilderPendingWithdrawal(
           fee_recipient: bid.fee_recipient,
           amount: amount,
-          builder_index: builder_index.uint64),
-        proposer_index: proposer_index.uint64
+          builder_index: builder_index.uint64,
+        ),
+        proposer_index: proposer_index.uint64,
       )
+
     state.builder_pending_payments.mitem(
-      SLOTS_PER_EPOCH + (bid.slot mod SLOTS_PER_EPOCH)) = pending_payment
+      SLOTS_PER_EPOCH + (bid.slot mod SLOTS_PER_EPOCH)
+    ) = pending_payment
 
   # Cache the parent block's slot before overwriting the bid
   let parent_slot = state.latest_execution_payload_bid.slot
@@ -1446,10 +1559,16 @@ proc process_parent_execution_payload*(
     state: var (gloas.BeaconState | heze.BeaconState),
     blck: SomeGloasBeaconBlock | SomeHezeBeaconBlock,
     flags: UpdateFlags,
-    cache: var StateCache): Result[void, cstring] =
-  template bid(): auto = blck.body.signed_execution_payload_bid.message
-  template parent_bid(): auto = state.latest_execution_payload_bid
-  template requests(): auto = blck.body.parent_execution_requests
+    cache: var StateCache,
+): Result[void, cstring] =
+  template bid(): auto =
+    blck.body.signed_execution_payload_bid.message
+
+  template parent_bid(): auto =
+    state.latest_execution_payload_bid
+
+  template requests(): auto =
+    blck.body.parent_execution_requests
 
   # If the parent block was empty, no execution requests are expected
   if bid.parent_block_hash != parent_bid.block_hash:
@@ -1457,7 +1576,7 @@ proc process_parent_execution_payload*(
       return err("process_parent_execution_payload: execution requests not empty")
     return ok()
 
-  ? verify_execution_requests_limits(requests)
+  ?verify_execution_requests_limits(requests)
 
   # Parent was FULL -- verify the bid commitment and apply the payload
   if not (hash_tree_root(requests) == parent_bid.execution_requests_root):
@@ -1471,10 +1590,12 @@ proc process_parent_execution_payload*(
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.3/specs/capella/beacon-chain.md#new-process_withdrawals
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.3/specs/electra/beacon-chain.md#updated-process_withdrawals
 func process_withdrawals*(
-    state: var (capella.BeaconState | deneb.BeaconState | electra.BeaconState |
-                fulu.BeaconState),
-    payload: ForkyExecutionPayloadOrHeader):
-    Result[void, cstring] =
+    state:
+      var (
+        capella.BeaconState | deneb.BeaconState | electra.BeaconState | fulu.BeaconState
+      ),
+    payload: ForkyExecutionPayloadOrHeader,
+): Result[void, cstring] =
   const consensusFork = typeof(state).kind
 
   when consensusFork >= ConsensusFork.Electra:
@@ -1483,26 +1604,29 @@ func process_withdrawals*(
 
     # Update pending partial withdrawals [New in Electra:EIP7251]
     # Moved slightly earlier to be in same when block
-    state.pending_partial_withdrawals =
-      typeof(state.pending_partial_withdrawals).init(
-        state.pending_partial_withdrawals.asSeq[partial_withdrawals_count .. ^1])
+    state.pending_partial_withdrawals = typeof(state.pending_partial_withdrawals)
+      .init(state.pending_partial_withdrawals.asSeq[partial_withdrawals_count .. ^1])
   else:
     let expected_withdrawals = get_expected_withdrawals(state)
 
   when payload is ForkyExecutionPayloadHeader:
-    if not (payload.withdrawals_root == hash_tree_root(
-        List[capella.Withdrawal, MAX_WITHDRAWALS_PER_PAYLOAD].init(
-          expected_withdrawals))):
-      return err("process_withdrawals: withdrawals_root does not match expected withdrawals")
+    if not (
+      payload.withdrawals_root ==
+      hash_tree_root(
+        List[capella.Withdrawal, MAX_WITHDRAWALS_PER_PAYLOAD].init(expected_withdrawals)
+      )
+    ):
+      return
+        err("process_withdrawals: withdrawals_root does not match expected withdrawals")
   else:
     if payload.withdrawals.asSeq() != expected_withdrawals:
-      return err("process_withdrawals: payload withdrawals don't match expected withdrawals")
+      return
+        err("process_withdrawals: payload withdrawals don't match expected withdrawals")
 
   for withdrawal in expected_withdrawals:
     let validator_index = ValidatorIndex.init(withdrawal.validator_index).valueOr:
-        return err("process_withdrawals: invalid validator index")
-    decrease_balance(
-      state, validator_index, withdrawal.amount)
+      return err("process_withdrawals: invalid validator index")
+    decrease_balance(state, validator_index, withdrawal.amount)
 
   # Update the next withdrawal index if this block contained withdrawals
   if len(expected_withdrawals) != 0:
@@ -1513,15 +1637,13 @@ func process_withdrawals*(
   if len(expected_withdrawals) == MAX_WITHDRAWALS_PER_PAYLOAD:
     # Next sweep starts after the latest withdrawal's validator index
     let next_validator_index =
-      (expected_withdrawals[^1].validator_index + 1) mod
-        lenu64(state.validators)
+      (expected_withdrawals[^1].validator_index + 1) mod lenu64(state.validators)
     state.next_withdrawal_validator_index = next_validator_index
   else:
     # Advance sweep by the max length of the sweep if there was not a full set
     # of withdrawals
     let next_index =
-      state.next_withdrawal_validator_index +
-        MAX_VALIDATORS_PER_WITHDRAWALS_SWEEP
+      state.next_withdrawal_validator_index + MAX_VALIDATORS_PER_WITHDRAWALS_SWEEP
     let next_validator_index = next_index mod lenu64(state.validators)
     state.next_withdrawal_validator_index = next_validator_index
 
@@ -1529,8 +1651,8 @@ func process_withdrawals*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#modified-apply_withdrawals
 func apply_withdrawals(
-    state: var (gloas.BeaconState | heze.BeaconState),
-    withdrawals: seq[Withdrawal]): Result[void, cstring] =
+    state: var (gloas.BeaconState | heze.BeaconState), withdrawals: seq[Withdrawal]
+): Result[void, cstring] =
   for withdrawal in withdrawals:
     # [Modified in Gloas:EIP7732]
     if is_builder_index(withdrawal.validator_index):
@@ -1538,20 +1660,18 @@ func apply_withdrawals(
         builder_index =
           convert_validator_index_to_builder_index(withdrawal.validator_index)
         builder_balance = addr state.builders.mitem(builder_index).balance
-      builder_balance[] =
-        builder_balance[] - min(withdrawal.amount, builder_balance[])
+      builder_balance[] = builder_balance[] - min(withdrawal.amount, builder_balance[])
     else:
-      let validator_index =
-        ValidatorIndex.init(withdrawal.validator_index).valueOr:
-          return err("apply_withdrawals: invalid validator index")
+      let validator_index = ValidatorIndex.init(withdrawal.validator_index).valueOr:
+        return err("apply_withdrawals: invalid validator index")
       decrease_balance(state, validator_index, withdrawal.amount)
 
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.1/specs/capella/beacon-chain.md#new-update_next_withdrawal_index
 func update_next_withdrawal_index(
-    state: var (gloas.BeaconState | heze.BeaconState),
-    withdrawals: seq[Withdrawal]) =
+    state: var (gloas.BeaconState | heze.BeaconState), withdrawals: seq[Withdrawal]
+) =
   ## Update the next withdrawal index if this block contained withdrawals
   if len(withdrawals) != 0:
     let latest_withdrawal = withdrawals[^1]
@@ -1559,14 +1679,14 @@ func update_next_withdrawal_index(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-update_payload_expected_withdrawals
 func update_payload_expected_withdrawals(
-    state: var (gloas.BeaconState | heze.BeaconState),
-    withdrawals: seq[Withdrawal]) =
+    state: var (gloas.BeaconState | heze.BeaconState), withdrawals: seq[Withdrawal]
+) =
   state.payload_expected_withdrawals = HashSeq[Withdrawal].init(withdrawals)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.1/specs/capella/beacon-chain.md#new-update_next_withdrawal_validator_index
 func update_next_withdrawal_validator_index(
-    state: var (gloas.BeaconState | heze.BeaconState),
-    withdrawals: seq[Withdrawal]) =
+    state: var (gloas.BeaconState | heze.BeaconState), withdrawals: seq[Withdrawal]
+) =
   # Update the next validator index to start the next withdrawal sweep
   if len(withdrawals) == MAX_WITHDRAWALS_PER_PAYLOAD:
     # Next sweep starts after the latest withdrawal's validator index
@@ -1576,42 +1696,47 @@ func update_next_withdrawal_validator_index(
   else:
     # Advance sweep by the max length of the sweep if there was not a full set of withdrawals
     let
-      next_index = state.next_withdrawal_validator_index +
-        MAX_VALIDATORS_PER_WITHDRAWALS_SWEEP
+      next_index =
+        state.next_withdrawal_validator_index + MAX_VALIDATORS_PER_WITHDRAWALS_SWEEP
       next_validator_index = next_index mod state.validators.lenu64
     state.next_withdrawal_validator_index = next_validator_index
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-update_builder_pending_withdrawals
 func update_builder_pending_withdrawals(
     state: var (gloas.BeaconState | heze.BeaconState),
-    processed_builder_withdrawals_count: uint64) =
-  state.builder_pending_withdrawals =
-    typeof(state.builder_pending_withdrawals).init(
-      state.builder_pending_withdrawals.asSeq[processed_builder_withdrawals_count .. ^1])
+    processed_builder_withdrawals_count: uint64,
+) =
+  state.builder_pending_withdrawals = typeof(state.builder_pending_withdrawals)
+    .init(
+      state.builder_pending_withdrawals.asSeq[processed_builder_withdrawals_count .. ^1]
+    )
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.1/specs/electra/beacon-chain.md#new-update_pending_partial_withdrawals
 func update_pending_partial_withdrawals(
     state: var (gloas.BeaconState | heze.BeaconState),
-    processed_partial_withdrawals_count: uint64) =
-  state.pending_partial_withdrawals =
-    typeof(state.pending_partial_withdrawals).init(
-      state.pending_partial_withdrawals.asSeq[processed_partial_withdrawals_count .. ^1])
+    processed_partial_withdrawals_count: uint64,
+) =
+  state.pending_partial_withdrawals = typeof(state.pending_partial_withdrawals)
+    .init(
+      state.pending_partial_withdrawals.asSeq[processed_partial_withdrawals_count .. ^1]
+    )
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-update_next_withdrawal_builder_index
 func update_next_withdrawal_builder_index(
     state: var (gloas.BeaconState | heze.BeaconState),
-    processed_builders_sweep_count: uint64) =
+    processed_builders_sweep_count: uint64,
+) =
   if len(state.builders) > 0:
     # Update the next builder index to start the next withdrawal sweep
     let
-      next_index =
-        state.next_withdrawal_builder_index + processed_builders_sweep_count
+      next_index = state.next_withdrawal_builder_index + processed_builders_sweep_count
       next_builder_index = BuilderIndex(next_index mod state.builders.lenu64)
     state.next_withdrawal_builder_index = next_builder_index
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#modified-process_withdrawals
-func process_withdrawals*(state: var (gloas.BeaconState | heze.BeaconState)):
-    Result[void, cstring] =
+func process_withdrawals*(
+    state: var (gloas.BeaconState | heze.BeaconState)
+): Result[void, cstring] =
   # Return early if the parent block is empty
   if state.latest_block_hash != state.latest_execution_payload_bid.block_hash:
     return ok()
@@ -1619,7 +1744,7 @@ func process_withdrawals*(state: var (gloas.BeaconState | heze.BeaconState)):
   let expected = get_expected_withdrawals(state)
 
   # Apply expected withdrawals
-  ? apply_withdrawals(state, expected.withdrawals)
+  ?apply_withdrawals(state, expected.withdrawals)
 
   # Update withdrawals fields in the state
   update_next_withdrawal_index(state, expected.withdrawals)
@@ -1627,31 +1752,36 @@ func process_withdrawals*(state: var (gloas.BeaconState | heze.BeaconState)):
   update_payload_expected_withdrawals(state, expected.withdrawals)
   # [New in Gloas:EIP7732]
   update_builder_pending_withdrawals(
-    state, expected.processed_builder_withdrawals_count)
-  update_pending_partial_withdrawals(state,
-    expected.processed_partial_withdrawals_count)
+    state, expected.processed_builder_withdrawals_count
+  )
+  update_pending_partial_withdrawals(
+    state, expected.processed_partial_withdrawals_count
+  )
   # [New in Gloas:EIP7732]
-  update_next_withdrawal_builder_index(
-    state, expected.processed_builders_sweep_count)
+  update_next_withdrawal_builder_index(state, expected.processed_builders_sweep_count)
   update_next_withdrawal_validator_index(state, expected.withdrawals)
 
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/deneb/beacon-chain.md#kzg_commitment_to_versioned_hash
 func kzg_commitment_to_versioned_hash*(
-    kzg_commitment: KzgCommitment): VersionedHash {.noinit.} =
+    kzg_commitment: KzgCommitment
+): VersionedHash {.noinit.} =
   # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/deneb/beacon-chain.md#blob
   const VERSIONED_HASH_VERSION_KZG = 0x01'u8
 
   var res {.noinit.}: VersionedHash
-  static: assert res.data.len == 32
+  static:
+    assert res.data.len == 32
   res.data[0] = VERSIONED_HASH_VERSION_KZG
   res.data[1 .. 31] = eth2digest(kzg_commitment.bytes).data.toOpenArray(1, 31)
   res
 
 proc validate_blobs*(
-    expected_kzg_commitments: seq[KzgCommitment], blobs: seq[KzgBlob],
-    proofs: seq[KzgProof]): Result[void, string] =
+    expected_kzg_commitments: seq[KzgCommitment],
+    blobs: seq[KzgBlob],
+    proofs: seq[KzgProof],
+): Result[void, string] =
   let res = verifyBlobKzgProofBatch(blobs, expected_kzg_commitments, proofs).valueOr:
     return err("validate_blobs proof verification error: " & error())
 
@@ -1662,205 +1792,245 @@ proc validate_blobs*(
 
 proc process_block*(
     cfg: RuntimeConfig,
-    state: var phase0.BeaconState, blck: phase0.SomeBeaconBlock, flags: UpdateFlags,
-    cache: var StateCache): Result[BlockRewards, cstring] =
+    state: var phase0.BeaconState,
+    blck: phase0.SomeBeaconBlock,
+    flags: UpdateFlags,
+    cache: var StateCache,
+): Result[BlockRewards, cstring] =
   ## When there's a new block, we need to verify that the block is sane and
   ## update the state accordingly - the state is left in an unknown state when
   ## block application fails (!)
 
-  ? process_block_header(state, blck, flags, cache)
-  ? process_randao(state, blck.body, flags, cache)
-  ? process_eth1_data(state, blck.body)
+  ?process_block_header(state, blck, flags, cache)
+  ?process_randao(state, blck.body, flags, cache)
+  ?process_eth1_data(state, blck.body)
 
-  ok(? process_operations(cfg, state, blck.body, 0.Gwei, flags, cache))
+  ok(?process_operations(cfg, state, blck.body, 0.Gwei, flags, cache))
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/altair/beacon-chain.md#block-processing
 proc process_block*(
     cfg: RuntimeConfig,
-    state: var altair.BeaconState, blck: altair.SomeBeaconBlock, flags: UpdateFlags,
-    cache: var StateCache): Result[BlockRewards, cstring] =
+    state: var altair.BeaconState,
+    blck: altair.SomeBeaconBlock,
+    flags: UpdateFlags,
+    cache: var StateCache,
+): Result[BlockRewards, cstring] =
   ## When there's a new block, we need to verify that the block is sane and
   ## update the state accordingly - the state is left in an unknown state when
   ## block application fails (!)
 
-  ? process_block_header(state, blck, flags, cache)
-  ? process_randao(state, blck.body, flags, cache)
-  ? process_eth1_data(state, blck.body)
+  ?process_block_header(state, blck, flags, cache)
+  ?process_randao(state, blck.body, flags, cache)
+  ?process_eth1_data(state, blck.body)
 
   let
     total_active_balance = get_total_active_balance(state, cache)
-    base_reward_per_increment =
-      get_base_reward_per_increment(total_active_balance)
-  var operations_rewards = ? process_operations(
-    cfg, state, blck.body, base_reward_per_increment, flags, cache)
-  operations_rewards.sync_aggregate = ? process_sync_aggregate(
-    state, blck.body.sync_aggregate, total_active_balance,
-    flags, cache)  # [New in Altair]
+    base_reward_per_increment = get_base_reward_per_increment(total_active_balance)
+  var operations_rewards =
+    ?process_operations(cfg, state, blck.body, base_reward_per_increment, flags, cache)
+  operations_rewards.sync_aggregate = ?process_sync_aggregate(
+    state, blck.body.sync_aggregate, total_active_balance, flags, cache
+  ) # [New in Altair]
 
   ok(operations_rewards)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/bellatrix/beacon-chain.md#block-processing
 proc process_block*(
     cfg: RuntimeConfig,
-    state: var bellatrix.BeaconState, blck: bellatrix.SomeBeaconBlock,
-    flags: UpdateFlags, cache: var StateCache): Result[BlockRewards, cstring] =
+    state: var bellatrix.BeaconState,
+    blck: bellatrix.SomeBeaconBlock,
+    flags: UpdateFlags,
+    cache: var StateCache,
+): Result[BlockRewards, cstring] =
   ## When there's a new block, we need to verify that the block is sane and
   ## update the state accordingly - the state is left in an unknown state when
   ## block application fails (!)
 
-  ? process_block_header(state, blck, flags, cache)
+  ?process_block_header(state, blck, flags, cache)
   if is_execution_enabled(state, blck.body):
-    ? process_execution_payload(
-        cfg, state, blck.body.execution_payload,
-        func(_: bellatrix.ExecutionPayload): bool = true)  # [New in Bellatrix]
-  ? process_randao(state, blck.body, flags, cache)
-  ? process_eth1_data(state, blck.body)
+    ?process_execution_payload(
+      cfg,
+      state,
+      blck.body.execution_payload,
+      func (_: bellatrix.ExecutionPayload): bool =
+        true,
+    ) # [New in Bellatrix]
+  ?process_randao(state, blck.body, flags, cache)
+  ?process_eth1_data(state, blck.body)
 
   let
     total_active_balance = get_total_active_balance(state, cache)
-    base_reward_per_increment =
-      get_base_reward_per_increment(total_active_balance)
-  var operations_rewards = ? process_operations(
-    cfg, state, blck.body, base_reward_per_increment, flags, cache)
-  operations_rewards.sync_aggregate = ? process_sync_aggregate(
-    state, blck.body.sync_aggregate, total_active_balance, flags, cache)
+    base_reward_per_increment = get_base_reward_per_increment(total_active_balance)
+  var operations_rewards =
+    ?process_operations(cfg, state, blck.body, base_reward_per_increment, flags, cache)
+  operations_rewards.sync_aggregate = ?process_sync_aggregate(
+    state, blck.body.sync_aggregate, total_active_balance, flags, cache
+  )
 
   ok(operations_rewards)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.3.0/specs/capella/beacon-chain.md#block-processing
 proc process_block*(
     cfg: RuntimeConfig,
-    state: var capella.BeaconState, blck: capella.SomeBeaconBlock,
-    flags: UpdateFlags, cache: var StateCache): Result[BlockRewards, cstring] =
+    state: var capella.BeaconState,
+    blck: capella.SomeBeaconBlock,
+    flags: UpdateFlags,
+    cache: var StateCache,
+): Result[BlockRewards, cstring] =
   ## When there's a new block, we need to verify that the block is sane and
   ## update the state accordingly - the state is left in an unknown state when
   ## block application fails (!)
 
-  ? process_block_header(state, blck, flags, cache)
+  ?process_block_header(state, blck, flags, cache)
 
   # Consensus specs v1.4.0 unconditionally assume is_execution_enabled is
   # true, but intentionally keep such a check.
   if is_execution_enabled(state, blck.body):
-    ? process_withdrawals(
-        state, blck.body.execution_payload)  # [New in Capella]
-    ? process_execution_payload(
-        cfg, state, blck.body.execution_payload,
-        func(_: capella.ExecutionPayload): bool = true)  # [Modified in Capella]
-  ? process_randao(state, blck.body, flags, cache)
-  ? process_eth1_data(state, blck.body)
+    ?process_withdrawals(state, blck.body.execution_payload) # [New in Capella]
+    ?process_execution_payload(
+      cfg,
+      state,
+      blck.body.execution_payload,
+      func (_: capella.ExecutionPayload): bool =
+        true,
+    ) # [Modified in Capella]
+  ?process_randao(state, blck.body, flags, cache)
+  ?process_eth1_data(state, blck.body)
 
   let
     total_active_balance = get_total_active_balance(state, cache)
-    base_reward_per_increment =
-      get_base_reward_per_increment(total_active_balance)
-  var operations_rewards = ? process_operations(
-    cfg, state, blck.body, base_reward_per_increment,
-    flags, cache)  # [Modified in Capella]
-  operations_rewards.sync_aggregate = ? process_sync_aggregate(
-    state, blck.body.sync_aggregate, total_active_balance, flags, cache)
+    base_reward_per_increment = get_base_reward_per_increment(total_active_balance)
+  var operations_rewards =
+    ?process_operations(cfg, state, blck.body, base_reward_per_increment, flags, cache)
+    # [Modified in Capella]
+  operations_rewards.sync_aggregate = ?process_sync_aggregate(
+    state, blck.body.sync_aggregate, total_active_balance, flags, cache
+  )
 
   ok(operations_rewards)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.3.0/specs/deneb/beacon-chain.md#block-processing
 proc process_block*(
     cfg: RuntimeConfig,
-    state: var deneb.BeaconState, blck: deneb.SomeBeaconBlock,
-    flags: UpdateFlags, cache: var StateCache): Result[BlockRewards, cstring] =
+    state: var deneb.BeaconState,
+    blck: deneb.SomeBeaconBlock,
+    flags: UpdateFlags,
+    cache: var StateCache,
+): Result[BlockRewards, cstring] =
   ## When there's a new block, we need to verify that the block is sane and
   ## update the state accordingly - the state is left in an unknown state when
   ## block application fails (!)
 
-  ? process_block_header(state, blck, flags, cache)
+  ?process_block_header(state, blck, flags, cache)
 
   # Consensus specs v1.4.0 unconditionally assume is_execution_enabled is
   # true, but intentionally keep such a check.
   if is_execution_enabled(state, blck.body):
-    ? process_withdrawals(state, blck.body.execution_payload)
-    ? process_execution_payload(
-        cfg, state, blck.body,
-        func(_: deneb.ExecutionPayload): bool = true)  # [Modified in Deneb]
-  ? process_randao(state, blck.body, flags, cache)
-  ? process_eth1_data(state, blck.body)
+    ?process_withdrawals(state, blck.body.execution_payload)
+    ?process_execution_payload(
+      cfg,
+      state,
+      blck.body,
+      func (_: deneb.ExecutionPayload): bool =
+        true,
+    ) # [Modified in Deneb]
+  ?process_randao(state, blck.body, flags, cache)
+  ?process_eth1_data(state, blck.body)
 
   let
     total_active_balance = get_total_active_balance(state, cache)
-    base_reward_per_increment =
-      get_base_reward_per_increment(total_active_balance)
-  var operations_rewards = ? process_operations(
-    cfg, state, blck.body, base_reward_per_increment, flags, cache)
-  operations_rewards.sync_aggregate = ? process_sync_aggregate(
-    state, blck.body.sync_aggregate, total_active_balance, flags, cache)
+    base_reward_per_increment = get_base_reward_per_increment(total_active_balance)
+  var operations_rewards =
+    ?process_operations(cfg, state, blck.body, base_reward_per_increment, flags, cache)
+  operations_rewards.sync_aggregate = ?process_sync_aggregate(
+    state, blck.body.sync_aggregate, total_active_balance, flags, cache
+  )
 
   ok(operations_rewards)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.1/specs/electra/beacon-chain.md#block-processing
 proc process_block*(
     cfg: RuntimeConfig,
-    state: var electra.BeaconState, blck: electra.SomeBeaconBlock,
-    flags: UpdateFlags, cache: var StateCache): Result[BlockRewards, cstring] =
+    state: var electra.BeaconState,
+    blck: electra.SomeBeaconBlock,
+    flags: UpdateFlags,
+    cache: var StateCache,
+): Result[BlockRewards, cstring] =
   ## When there's a new block, we need to verify that the block is sane and
   ## update the state accordingly - the state is left in an unknown state when
   ## block application fails (!)
 
-  ? process_block_header(state, blck, flags, cache)
+  ?process_block_header(state, blck, flags, cache)
 
   # Consensus specs v1.4.0 unconditionally assume is_execution_enabled is
   # true, but intentionally keep such a check.
   if is_execution_enabled(state, blck.body):
-    ? process_withdrawals(state, blck.body.payload)
-    ? process_execution_payload(
-        cfg, state, blck.body,
-        func(_: deneb.ExecutionPayload): bool = true)
-  ? process_randao(state, blck.body, flags, cache)
-  ? process_eth1_data(state, blck.body)
+    ?process_withdrawals(state, blck.body.payload)
+    ?process_execution_payload(
+      cfg,
+      state,
+      blck.body,
+      func (_: deneb.ExecutionPayload): bool =
+        true,
+    )
+  ?process_randao(state, blck.body, flags, cache)
+  ?process_eth1_data(state, blck.body)
 
   let
     total_active_balance = get_total_active_balance(state, cache)
-    base_reward_per_increment =
-      get_base_reward_per_increment(total_active_balance)
-  var operations_rewards = ? process_operations(
-    cfg, state, blck.body, base_reward_per_increment, flags, cache)
-  operations_rewards.sync_aggregate = ? process_sync_aggregate(
-    state, blck.body.sync_aggregate, total_active_balance, flags, cache)
+    base_reward_per_increment = get_base_reward_per_increment(total_active_balance)
+  var operations_rewards =
+    ?process_operations(cfg, state, blck.body, base_reward_per_increment, flags, cache)
+  operations_rewards.sync_aggregate = ?process_sync_aggregate(
+    state, blck.body.sync_aggregate, total_active_balance, flags, cache
+  )
 
   ok(operations_rewards)
 
 proc process_block*(
-    cfg: RuntimeConfig, state: var fulu.BeaconState,
+    cfg: RuntimeConfig,
+    state: var fulu.BeaconState,
     blck: fulu.SomeBeaconBlock | fulu_mev.SigVerifiedBlindedBeaconBlock,
-    flags: UpdateFlags, cache: var StateCache): Result[BlockRewards, cstring] =
+    flags: UpdateFlags,
+    cache: var StateCache,
+): Result[BlockRewards, cstring] =
   ## When there's a new block, we need to verify that the block is sane and
   ## update the state accordingly - the state is left in an unknown state when
   ## block application fails (!)
 
-  ? process_block_header(state, blck, flags, cache)
+  ?process_block_header(state, blck, flags, cache)
 
   # Consensus specs v1.4.0 unconditionally assume is_execution_enabled is
   # true, but intentionally keep such a check.
   if is_execution_enabled(state, blck.body):
-    ? process_withdrawals(state, blck.body.payload)
+    ?process_withdrawals(state, blck.body.payload)
 
-    ? process_execution_payload(
-        cfg, state, blck.body,
-        func(_: deneb.ExecutionPayload): bool = true)
-  ? process_randao(state, blck.body, flags, cache)
-  ? process_eth1_data(state, blck.body)
+    ?process_execution_payload(
+      cfg,
+      state,
+      blck.body,
+      func (_: deneb.ExecutionPayload): bool =
+        true,
+    )
+  ?process_randao(state, blck.body, flags, cache)
+  ?process_eth1_data(state, blck.body)
 
   let
     total_active_balance = get_total_active_balance(state, cache)
-    base_reward_per_increment =
-      get_base_reward_per_increment(total_active_balance)
-  var operations_rewards = ? process_operations(
-    cfg, state, blck.body, base_reward_per_increment, flags, cache)
-  operations_rewards.sync_aggregate = ? process_sync_aggregate(
-    state, blck.body.sync_aggregate, total_active_balance, flags, cache)
+    base_reward_per_increment = get_base_reward_per_increment(total_active_balance)
+  var operations_rewards =
+    ?process_operations(cfg, state, blck.body, base_reward_per_increment, flags, cache)
+  operations_rewards.sync_aggregate = ?process_sync_aggregate(
+    state, blck.body.sync_aggregate, total_active_balance, flags, cache
+  )
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.13/specs/gloas/fork.md#new-onboard_builders_from_pending_deposits
   # "In the slots leading up to the fork, implementations SHOULD validate
   # pending deposit signatures and cache the results. The pending deposit queue
   # might be large and verifying many signatures at the fork could be slow."
   cacheBuilderDepositSigs(
-    cfg.GENESIS_FORK_VERSION, blck.body.execution_requests.deposits)
+    cfg.GENESIS_FORK_VERSION, blck.body.execution_requests.deposits
+  )
 
   ok(operations_rewards)
 
@@ -1870,10 +2040,16 @@ proc verify_execution_payload_envelope*(
     fork: Fork,
     state: gloas.HashedBeaconState | heze.HashedBeaconState,
     signed_envelope: gloas.SignedExecutionPayloadEnvelope,
-    genesis_validators_root: Eth2Digest): Result[void, cstring] =
-  template envelope: auto = signed_envelope.message
-  template payload: auto = envelope.payload
-  template bid: auto = state.data.latest_execution_payload_bid
+    genesis_validators_root: Eth2Digest,
+): Result[void, cstring] =
+  template envelope(): auto =
+    signed_envelope.message
+
+  template payload(): auto =
+    envelope.payload
+
+  template bid(): auto =
+    state.data.latest_execution_payload_bid
 
   # Resolve builder public key
   let builderIndex = envelope.builder_index
@@ -1890,9 +2066,9 @@ proc verify_execution_payload_envelope*(
 
   # Verify signature
   if not verify_execution_payload_envelope_signature(
-      fork, genesis_validators_root,
-      payload.slot_number.epoch,
-      envelope, pubkey, signed_envelope.signature):
+    fork, genesis_validators_root, payload.slot_number.epoch, envelope, pubkey,
+    signed_envelope.signature,
+  ):
     return err("verify_execution_payload_envelope: invalid signature")
 
   # Verify consistency with the beacon block
@@ -1900,10 +2076,8 @@ proc verify_execution_payload_envelope*(
   header.state_root = state.root
   if envelope.beacon_block_root != hash_tree_root(header):
     return err("verify_execution_payload_envelope: beacon_block_root mismatch")
-  if envelope.parent_beacon_block_root !=
-      state.data.latest_block_header.parent_root:
-    return err(
-      "verify_execution_payload_envelope: parent_beacon_block_root mismatch")
+  if envelope.parent_beacon_block_root != state.data.latest_block_header.parent_root:
+    return err("verify_execution_payload_envelope: parent_beacon_block_root mismatch")
 
   # Verify consistency with the committed bid
   if envelope.builder_index != bid.builder_index:
@@ -1934,29 +2108,33 @@ proc verify_execution_payload_envelope*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#block-processing
 proc process_block*(
     cfg: RuntimeConfig,
-    state: var gloas.BeaconState, blck: gloas.SomeBeaconBlock,
-    flags: UpdateFlags, cache: var StateCache): Result[BlockRewards, cstring] =
+    state: var gloas.BeaconState,
+    blck: gloas.SomeBeaconBlock,
+    flags: UpdateFlags,
+    cache: var StateCache,
+): Result[BlockRewards, cstring] =
   ## When there's a new block, we need to verify that the block is sane and
   ## update the state accordingly - the state is left in an unknown state when
   ## block application fails (!)
 
-  ? process_parent_execution_payload(cfg, state, blck, flags, cache)
-  ? process_block_header(state, blck, flags, cache)
-  ? process_withdrawals(state)
-  let parent_slot = ? process_execution_payload_bid(
-    cfg, state, blck.body.signed_execution_payload_bid, cache)
-  ? process_randao(state, blck.body, flags, cache)
-  ? process_eth1_data(state, blck.body)
+  ?process_parent_execution_payload(cfg, state, blck, flags, cache)
+  ?process_block_header(state, blck, flags, cache)
+  ?process_withdrawals(state)
+  let parent_slot = ?process_execution_payload_bid(
+    cfg, state, blck.body.signed_execution_payload_bid, cache
+  )
+  ?process_randao(state, blck.body, flags, cache)
+  ?process_eth1_data(state, blck.body)
 
   let
     total_active_balance = get_total_active_balance(state, cache)
-    base_reward_per_increment =
-      get_base_reward_per_increment(total_active_balance)
-  var operations_rewards = ? process_operations(
-    cfg, state, blck.body, base_reward_per_increment, flags, cache,
-    parent_slot)
-  operations_rewards.sync_aggregate = ? process_sync_aggregate(
-    state, blck.body.sync_aggregate, total_active_balance, flags, cache)
+    base_reward_per_increment = get_base_reward_per_increment(total_active_balance)
+  var operations_rewards = ?process_operations(
+    cfg, state, blck.body, base_reward_per_increment, flags, cache, parent_slot
+  )
+  operations_rewards.sync_aggregate = ?process_sync_aggregate(
+    state, blck.body.sync_aggregate, total_active_balance, flags, cache
+  )
 
   if state.finalized_checkpoint.epoch >= cfg.GLOAS_FORK_EPOCH:
     clearBuilderDepositSigCache()
@@ -1966,27 +2144,31 @@ proc process_block*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/beacon-chain.md#modified-process_block
 proc process_block*(
     cfg: RuntimeConfig,
-    state: var heze.BeaconState, blck: heze.SomeBeaconBlock,
-    flags: UpdateFlags, cache: var StateCache): Result[BlockRewards, cstring] =
+    state: var heze.BeaconState,
+    blck: heze.SomeBeaconBlock,
+    flags: UpdateFlags,
+    cache: var StateCache,
+): Result[BlockRewards, cstring] =
   ## When there's a new block, we need to verify that the block is sane and
   ## update the state accordingly - the state is left in an unknown state when
   ## block application fails (!)
 
-  ? process_parent_execution_payload(cfg, state, blck, flags, cache)
-  ? process_block_header(state, blck, flags, cache)
-  ? process_withdrawals(state)
-  let parent_slot = ? process_execution_payload_bid(
-    cfg, state, blck.body.signed_execution_payload_bid, cache)
-  ? process_randao(state, blck.body, flags, cache)
+  ?process_parent_execution_payload(cfg, state, blck, flags, cache)
+  ?process_block_header(state, blck, flags, cache)
+  ?process_withdrawals(state)
+  let parent_slot = ?process_execution_payload_bid(
+    cfg, state, blck.body.signed_execution_payload_bid, cache
+  )
+  ?process_randao(state, blck.body, flags, cache)
 
   let
     total_active_balance = get_total_active_balance(state, cache)
-    base_reward_per_increment =
-      get_base_reward_per_increment(total_active_balance)
-  var operations_rewards = ? process_operations(
-    cfg, state, blck.body, base_reward_per_increment, flags, cache,
-    parent_slot)
-  operations_rewards.sync_aggregate = ? process_sync_aggregate(
-    state, blck.body.sync_aggregate, total_active_balance, flags, cache)
+    base_reward_per_increment = get_base_reward_per_increment(total_active_balance)
+  var operations_rewards = ?process_operations(
+    cfg, state, blck.body, base_reward_per_increment, flags, cache, parent_slot
+  )
+  operations_rewards.sync_aggregate = ?process_sync_aggregate(
+    state, blck.body.sync_aggregate, total_active_balance, flags, cache
+  )
 
   ok(operations_rewards)

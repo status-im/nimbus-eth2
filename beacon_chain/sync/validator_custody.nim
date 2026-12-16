@@ -18,7 +18,8 @@ import
 
 from ../beacon_clock import GetBeaconTimeFn
 
-logScope: topics = "validator_custody"
+logScope:
+  topics = "validator_custody"
 
 const
   MaxSyncDistanceDeviationSlots = 5'u64
@@ -30,12 +31,11 @@ const
 
 type
   ValidatorCustodyState* {.pure.} = enum
-    Init,
+    Init
       ## Period when node has been started, but validators balance is not yet
       ## known.
-    FullCustody,
-      ## When node is in sync it uses full validator custody columns set.
-    LimitedCustody,
+    FullCustody ## When node is in sync it uses full validator custody columns set.
+    LimitedCustody
       ## When node is out of sync it uses `CUSTODY_REQUIREMENT` validator
       ## custody columns set
     StabilityPeriod
@@ -44,7 +44,6 @@ type
 
   ## Init -> FullCustody -> LimitedCustody -> StabilityPeriod -> FullCustody
   ## Init -> LimitedCustody -> StabilityPeriod -> FullCustody
-
   ValidatorCustody* = object
     network: Eth2Node
     dag: ChainDAGRef
@@ -71,8 +70,7 @@ func supernodeGroupsCount*(cfg: RuntimeConfig): CgcCount =
   CgcCount(cfg.NUMBER_OF_CUSTODY_GROUPS)
 
 func lightSupernodeGroupsCount*(cfg: RuntimeConfig): CgcCount =
-  let columnsPerGroup =
-    NUMBER_OF_COLUMNS div cfg.NUMBER_OF_CUSTODY_GROUPS
+  let columnsPerGroup = NUMBER_OF_COLUMNS div cfg.NUMBER_OF_CUSTODY_GROUPS
   CgcCount((NUMBER_OF_COLUMNS div 2) div columnsPerGroup)
 
 func supernodeGroupsCount*(vcus: ValidatorCustodyRef): CgcCount =
@@ -88,10 +86,10 @@ func lightSupernodeColumnsCount*(): int =
   NUMBER_OF_COLUMNS div 2
 
 func getGroupsCount(
-  state: ValidatorCustodyState,
-  config: BeaconNodeConf,
-  dag: ChainDAGRef,
-  nodeBalance: Gwei
+    state: ValidatorCustodyState,
+    config: BeaconNodeConf,
+    dag: ChainDAGRef,
+    nodeBalance: Gwei,
 ): CgcCount =
   case state
   of ValidatorCustodyState.Init, ValidatorCustodyState.FullCustody:
@@ -111,10 +109,7 @@ func getGroupsCount(
     CgcCount(dag.cfg.CUSTODY_REQUIREMENT)
 
 func getColumnMap(
-    config: BeaconNodeConf,
-    network: Eth2Node,
-    dag: ChainDAGRef,
-    groupsCount: CgcCount
+    config: BeaconNodeConf, network: Eth2Node, dag: ChainDAGRef, groupsCount: CgcCount
 ): ColumnMap =
   if config.peerdasSupernode:
     # Supernode
@@ -130,24 +125,16 @@ func getColumnMap(
     res
   else:
     dag.cfg.resolve_column_map_from_custody_groups(
-      network.nodeId, CustodyIndex(groupsCount))
+      network.nodeId, CustodyIndex(groupsCount)
+    )
 
-func getGroupsCount(
-    vcus: ValidatorCustodyRef,
-    nodeBalance: Gwei
-): CgcCount =
+func getGroupsCount(vcus: ValidatorCustodyRef, nodeBalance: Gwei): CgcCount =
   getGroupsCount(vcus.state, vcus.config, vcus.dag, nodeBalance)
 
-func getColumnMap(
-    vcus: ValidatorCustodyRef,
-    groupsCount: CgcCount
-): ColumnMap =
+func getColumnMap(vcus: ValidatorCustodyRef, groupsCount: CgcCount): ColumnMap =
   getColumnMap(vcus.config, vcus.network, vcus.dag, groupsCount)
 
-func syncDistance(
-  vcus: ValidatorCustodyRef,
-  currentSlot: Slot
-): uint64 =
+func syncDistance(vcus: ValidatorCustodyRef, currentSlot: Slot): uint64 =
   let headSlot = vcus.dag.head.slot
   if currentSlot <= headSlot:
     0'u64
@@ -181,8 +168,9 @@ proc updateState(vcus: ValidatorCustodyRef, currentSlot: Slot) =
       vcus.state = ValidatorCustodyState.LimitedCustody
       vcus.updateStability(Opt.none(Slot))
     else:
-      doAssert(vcus.stabilitySlot.isSome(),
-        "Stability start slot should be set at this moment")
+      doAssert(
+        vcus.stabilitySlot.isSome(), "Stability start slot should be set at this moment"
+      )
       if vcus.stabilitySlot.get() > currentSlot:
         # Invalid time, or time shift, so we just update stability slot.
         vcus.updateStability(Opt.some(currentSlot))
@@ -195,11 +183,11 @@ proc init*(
     config: BeaconNodeConf,
     network: Eth2Node,
     dag: ChainDAGRef,
-    totalNodeBalance: Gwei
+    totalNodeBalance: Gwei,
 ): ValidatorCustodyRef =
   let
-    localGroupsCount = getGroupsCount(
-      ValidatorCustodyState.Init, config, dag, totalNodeBalance)
+    localGroupsCount =
+      getGroupsCount(ValidatorCustodyState.Init, config, dag, totalNodeBalance)
     columnMap = getColumnMap(config, network, dag, localGroupsCount)
 
   network.loadCgcnetMetadataAndEnr(localGroupsCount.uint8, columnMap)
@@ -210,7 +198,7 @@ proc init*(
     dag: dag,
     curGroupsCount: localGroupsCount,
     curColumnMap: columnMap,
-    state: ValidatorCustodyState.Init
+    state: ValidatorCustodyState.Init,
   )
 
 func setQuarantine*(vcus: ValidatorCustodyRef, q: ref FuluColumnQuarantine) =
@@ -220,17 +208,17 @@ func setQuarantine*(vcus: ValidatorCustodyRef, q: ref GloasColumnQuarantine) =
   vcus.gloasColumnQuarantine = q
 
 proc setValidatorCustody*(
-  vcus: ValidatorCustodyRef,
-  currentSlot: Slot,
-  newGroupsCount: CgcCount,
-  newMap: ColumnMap,
-  nodeBalance: Gwei
+    vcus: ValidatorCustodyRef,
+    currentSlot: Slot,
+    newGroupsCount: CgcCount,
+    newMap: ColumnMap,
+    nodeBalance: Gwei,
 ) =
   if len(newMap) != len(vcus.curColumnMap):
     let oldMapLen = len(vcus.curColumnMap)
-    if not(isNil(vcus.fuluColumnQuarantine)):
+    if not (isNil(vcus.fuluColumnQuarantine)):
       vcus.fuluColumnQuarantine[].update(vcus.dag.cfg, newMap)
-    if not(isNil(vcus.gloasColumnQuarantine)):
+    if not (isNil(vcus.gloasColumnQuarantine)):
       vcus.gloasColumnQuarantine[].update(vcus.dag.cfg, newMap)
     vcus.network.loadCgcnetMetadataAndEnr(newGroupsCount, newMap)
     vcus.curColumnMap = newMap
@@ -247,9 +235,7 @@ proc setValidatorCustody*(
       ea_slot = vcus.dag.eaSlot
 
 proc updateValidatorCustody*(
-    vcus: ValidatorCustodyRef,
-    currentSlot: Slot,
-    totalNodeBalance: Gwei
+    vcus: ValidatorCustodyRef, currentSlot: Slot, totalNodeBalance: Gwei
 ) =
   if totalNodeBalance == Gwei(0):
     if vcus.state == ValidatorCustodyState.Init:
@@ -273,8 +259,7 @@ proc updateValidatorCustody*(
 
   if len(vcus.curColumnMap) != len(newMap):
     info "New validator custody count detected"
-    vcus.setValidatorCustody(
-      currentSlot, newGroupsCount, newMap, totalNodeBalance)
+    vcus.setValidatorCustody(currentSlot, newGroupsCount, newMap, totalNodeBalance)
 
 func getMap*(vcus: ValidatorCustodyRef): ColumnMap =
   vcus.curColumnMap
@@ -289,14 +274,12 @@ iterator getSet*(vcus: ValidatorCustodyRef): ColumnIndex =
 func isSupernode*(vcus: ValidatorCustodyRef): bool =
   ## This function returns current value, based on current state, so if we are
   ## not in `LimitedCustody` state it will returns ``true``.
-  vcus.config.peerdasSupernode and
-    vcus.curGroupsCount == vcus.supernodeGroupsCount()
+  vcus.config.peerdasSupernode and vcus.curGroupsCount == vcus.supernodeGroupsCount()
 
 func isLightSupernode*(vcus: ValidatorCustodyRef): bool =
   ## This function returns current value, based on current state, so if we are
   ## not in `LimitedCustody` state it will returns ``true``.
-  vcus.config.lightSupernode and
-    vcus.curGroupsCount == vcus.lightSupernodeGroupsCount()
+  vcus.config.lightSupernode and vcus.curGroupsCount == vcus.lightSupernodeGroupsCount()
 
 iterator custodyGroups*(vcus: ValidatorCustodyRef): CustodyIndex =
   ## Returns current dynamic state of custody groups.
@@ -305,17 +288,13 @@ iterator custodyGroups*(vcus: ValidatorCustodyRef): CustodyIndex =
     for i in CgcCount(0) ..< groups:
       yield CustodyIndex(i)
   else:
-    for i in vcus.dag.cfg.get_custody_groups(
-      vcus.network.nodeId, vcus.curGroupsCount):
+    for i in vcus.dag.cfg.get_custody_groups(vcus.network.nodeId, vcus.curGroupsCount):
       yield CustodyIndex(i)
 
 func getCurrentState*(vcus: ValidatorCustodyRef): ValidatorCustodyState =
   vcus.state
 
-func getStabilityDistance*(
-    vcus: ValidatorCustodyRef,
-    currentSlot: Slot
-): Opt[uint64] =
+func getStabilityDistance*(vcus: ValidatorCustodyRef, currentSlot: Slot): Opt[uint64] =
   if vcus.state != ValidatorCustodyState.StabilityPeriod:
     return Opt.none(uint64)
   if vcus.stabilitySlot.isNone():
@@ -324,39 +303,32 @@ func getStabilityDistance*(
     return Opt.some(0'u64)
   Opt.some(currentSlot - vcus.stabilitySlot.get())
 
-proc getStabilityDuration*(
-    vcus: ValidatorCustodyRef,
-): Opt[chronos.Duration] =
+proc getStabilityDuration*(vcus: ValidatorCustodyRef): Opt[chronos.Duration] =
   if vcus.stabilityMoment.isNone():
     return Opt.none(chronos.Duration)
   Opt.some(Moment.now() - vcus.stabilityMoment.get())
 
 proc debugCustodyJsonDump*(vcus: ValidatorCustodyRef, slot: Slot): string =
   let
-    distance =
-      block:
-        let res = vcus.getStabilityDistance(slot)
-        if res.isNone():
-          "not available"
-        else:
-          $res.get()
-    duration =
-      block:
-        let res = vcus.getStabilityDuration()
-        if res.isNone():
-          "not available"
-        else:
-          $res.get()
+    distance = block:
+      let res = vcus.getStabilityDistance(slot)
+      if res.isNone():
+        "not available"
+      else:
+        $res.get()
+    duration = block:
+      let res = vcus.getStabilityDuration()
+      if res.isNone():
+        "not available"
+      else:
+        $res.get()
 
-  "{" &
-  "\"state\":\"" & shortLog(vcus.getCurrentState()) & "\"," &
-  "\"custody_groups_count\":" & $vcus.curGroupsCount & "," &
-  "\"custody_columns\":" & $vcus.getMap() & "," &
-  "\"total_node_balance\":\"" & $vcus.totalNodeBalance & "\"," &
-  "\"supernode_config\":" & $vcus.config.peerdasSupernode & "," &
-  "\"light_supernode_config\":" & $vcus.config.lightSupernode & "," &
-  "\"is_supernode_check\":" & $vcus.isSupernode() & "," &
-  "\"is_lightsupernode_check\":" & $vcus.isLightSupernode() & "," &
-  "\"stability_distance\":\"" & distance & "\"," &
-  "\"stability_duration\":\"" & duration & "\"" &
-  "}"
+  "{" & "\"state\":\"" & shortLog(vcus.getCurrentState()) & "\"," &
+    "\"custody_groups_count\":" & $vcus.curGroupsCount & "," & "\"custody_columns\":" &
+    $vcus.getMap() & "," & "\"total_node_balance\":\"" & $vcus.totalNodeBalance & "\"," &
+    "\"supernode_config\":" & $vcus.config.peerdasSupernode & "," &
+    "\"light_supernode_config\":" & $vcus.config.lightSupernode & "," &
+    "\"is_supernode_check\":" & $vcus.isSupernode() & "," &
+    "\"is_lightsupernode_check\":" & $vcus.isLightSupernode() & "," &
+    "\"stability_distance\":\"" & distance & "\"," & "\"stability_duration\":\"" &
+    duration & "\"" & "}"

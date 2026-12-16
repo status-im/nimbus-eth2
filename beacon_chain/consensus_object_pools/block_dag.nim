@@ -7,9 +7,7 @@
 
 {.push raises: [], gcsafe.}
 
-import
-  chronicles,
-  ../spec/forks
+import chronicles, ../spec/forks
 
 export chronicles, forks
 
@@ -20,7 +18,6 @@ type
     notValidated = "NOT_VALIDATED"
     valid = "VALID"
     invalidated = "INVALIDATED"
-
     missing = "NOT_VALIDATED_missing"
       ## Internal variant of NOT_VALIDATED to identify between missing and
       ## present-but-not-validated payload. This is the default value of Gloas
@@ -38,8 +35,8 @@ type
     ## they are not valid across `await` calls.
     ##
     ## Block graph forms a tree - in particular, there are no cycles.
-
-    bid*: BlockId ##\
+    bid*: BlockId
+      ##\
       ## Root that can be used to retrieve block data from database
 
     executionBlockHash*: Opt[Eth2Digest]
@@ -47,7 +44,8 @@ type
       ## Added in Gloas for computing the `PayloadStatus`
     optimisticStatus*: OptimisticStatus
 
-    parent*: BlockRef ##\
+    parent*: BlockRef
+      ##\
       ## Not nil, except for the finalized head
 
   BlockSlot* = object
@@ -56,12 +54,16 @@ type
     ## produced, the chain progresses anyway, producing a new state for every
     ## slot.
     blck*: BlockRef
-    slot*: Slot ##\
+    slot*: Slot
+      ##\
       ## Slot time for this BlockSlot which may differ from blck.slot when time
       ## has advanced without blocks
 
-template root*(blck: BlockRef): Eth2Digest = blck.bid.root
-template slot*(blck: BlockRef): Slot = blck.bid.slot
+template root*(blck: BlockRef): Eth2Digest =
+  blck.bid.root
+
+template slot*(blck: BlockRef): Slot =
+  blck.bid.slot
 
 template hash*(blck: BlockRef): Hash =
   hash blck.root
@@ -82,8 +84,8 @@ func init*(
   )
 
 func init*(
-    T: type BlockRef, cfg: RuntimeConfig,
-    root: Eth2Digest, slot: Slot): BlockRef =
+    T: type BlockRef, cfg: RuntimeConfig, root: Eth2Digest, slot: Slot
+): BlockRef =
   # The execution block root gets filled in as needed. Nonfinalized Bellatrix
   # and later blocks are loaded as optimistic, which gets adjusted that first
   # `VALID` fcU from an EL plus markExecutionValid. Pre-merge blocks still get
@@ -91,46 +93,60 @@ func init*(
   let slotEpoch = slot.epoch
   if slotEpoch >= cfg.GLOAS_FORK_EPOCH:
     BlockRef.init(
-      root, Opt.none Eth2Digest, Opt.none Eth2Digest,
-      OptimisticStatus.missing, slot)
+      root, Opt.none Eth2Digest, Opt.none Eth2Digest, OptimisticStatus.missing, slot
+    )
   elif slotEpoch >= cfg.BELLATRIX_FORK_EPOCH:
     BlockRef.init(
-      root, Opt.none Eth2Digest, Opt.some ZERO_HASH,
-      OptimisticStatus.notValidated, slot)
+      root, Opt.none Eth2Digest, Opt.some ZERO_HASH, OptimisticStatus.notValidated, slot
+    )
   else:
     BlockRef.init(
-      root, Opt.some ZERO_HASH, Opt.some ZERO_HASH,
-      OptimisticStatus.valid, slot)
+      root, Opt.some ZERO_HASH, Opt.some ZERO_HASH, OptimisticStatus.valid, slot
+    )
 
 func init*(
-    T: type BlockRef, root: Eth2Digest, _: OptimisticStatus,
-    blck: phase0.SomeBeaconBlock | altair.SomeBeaconBlock |
-          phase0.TrustedBeaconBlock | altair.TrustedBeaconBlock): BlockRef =
+    T: type BlockRef,
+    root: Eth2Digest,
+    _: OptimisticStatus,
+    blck:
+      phase0.SomeBeaconBlock | altair.SomeBeaconBlock | phase0.TrustedBeaconBlock |
+      altair.TrustedBeaconBlock,
+): BlockRef =
   # Use same formal parameters for simplicity, but it's impossible for these
   # blocks to be optimistic.
-  BlockRef.init(root, Opt.some ZERO_HASH, Opt.some ZERO_HASH,
-    OptimisticStatus.valid, blck.slot)
+  BlockRef.init(
+    root, Opt.some ZERO_HASH, Opt.some ZERO_HASH, OptimisticStatus.valid, blck.slot
+  )
 
 func init*(
-    T: type BlockRef, root: Eth2Digest, optimisticStatus: OptimisticStatus,
-    blck: bellatrix.SomeBeaconBlock | bellatrix.TrustedBeaconBlock |
-          capella.SomeBeaconBlock | capella.TrustedBeaconBlock |
-          deneb.SomeBeaconBlock | deneb.TrustedBeaconBlock |
-          electra.SomeBeaconBlock | electra.TrustedBeaconBlock |
-          fulu.SomeBeaconBlock | fulu.TrustedBeaconBlock): BlockRef =
+    T: type BlockRef,
+    root: Eth2Digest,
+    optimisticStatus: OptimisticStatus,
+    blck:
+      bellatrix.SomeBeaconBlock | bellatrix.TrustedBeaconBlock | capella.SomeBeaconBlock |
+      capella.TrustedBeaconBlock | deneb.SomeBeaconBlock | deneb.TrustedBeaconBlock |
+      electra.SomeBeaconBlock | electra.TrustedBeaconBlock | fulu.SomeBeaconBlock |
+      fulu.TrustedBeaconBlock,
+): BlockRef =
   BlockRef.init(
     root,
     Opt.some blck.body.execution_payload.block_hash,
     Opt.some ZERO_HASH,
     optimisticStatus,
-    blck.slot
+    blck.slot,
   )
 
 func init*(
-    T: type BlockRef, root: Eth2Digest, optimisticStatus: OptimisticStatus,
-    blck: gloas.SomeBeaconBlock | gloas.TrustedBeaconBlock |
-          heze.SomeBeaconBlock | heze.TrustedBeaconBlock): BlockRef =
-  template bid(): auto = blck.body.signed_execution_payload_bid
+    T: type BlockRef,
+    root: Eth2Digest,
+    optimisticStatus: OptimisticStatus,
+    blck:
+      gloas.SomeBeaconBlock | gloas.TrustedBeaconBlock | heze.SomeBeaconBlock |
+      heze.TrustedBeaconBlock,
+): BlockRef =
+  template bid(): auto =
+    blck.body.signed_execution_payload_bid
+
   BlockRef.init(
     root,
     Opt.some bid.message.block_hash,
@@ -146,8 +162,7 @@ func parent*(bs: BlockSlot): BlockSlot =
     BlockSlot(blck: nil, slot: Slot(0))
   else:
     BlockSlot(
-      blck: if bs.slot > bs.blck.slot: bs.blck else: bs.blck.parent,
-      slot: bs.slot - 1
+      blck: if bs.slot > bs.blck.slot: bs.blck else: bs.blck.parent, slot: bs.slot - 1
     )
 
 func parentOrSlot*(bs: BlockSlot): BlockSlot =
@@ -162,7 +177,7 @@ func parentOrSlot*(bs: BlockSlot): BlockSlot =
 
 # This is used to detect internal inconsistencies, e.g., circular references.
 # Note that `BlockRef` is only used for the non-finalized chain segment.
-const defaultMaxDepth = 1'i64 shl 24  # More than enough for years
+const defaultMaxDepth = 1'i64 shl 24 # More than enough for years
 
 func getDepth*(a, b: BlockRef): tuple[ancestor: bool, depth: int] =
   var b = b
@@ -187,18 +202,17 @@ func isAncestorOf*(a, b: BlockRef): bool =
   isAncestor
 
 func link*(parent, child: BlockRef) =
-  doAssert (not (parent.root.isZero or child.root.isZero)),
-    "blocks missing root!"
+  doAssert (not (parent.root.isZero or child.root.isZero)), "blocks missing root!"
   doAssert parent.root != child.root, "self-references not allowed"
 
   child.parent = parent
 
-func get_ancestor*(
-    blck: BlockRef, slot: Slot, maxDepth = defaultMaxDepth): BlockRef =
+func get_ancestor*(blck: BlockRef, slot: Slot, maxDepth = defaultMaxDepth): BlockRef =
   ## https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.5/specs/phase0/fork-choice.md#get_ancestor
   ## Return the most recent block as of the time at `slot` that not more recent
   ## than `blck` itself
-  if isNil(blck): return nil
+  if isNil(blck):
+    return nil
 
   var blck = blck
 
@@ -305,8 +319,7 @@ func executionValid*(blck: BlockRef): bool =
     parent.optimisticStatus == OptimisticStatus.valid
 
 func isNotValidated*(blck: BlockRef): bool =
-  blck.optimisticStatus in
-    {OptimisticStatus.notValidated, OptimisticStatus.missing}
+  blck.optimisticStatus in {OptimisticStatus.notValidated, OptimisticStatus.missing}
 
 proc markExecutionValid*(blck: BlockRef, valid: bool) =
   ## Mark a block as having a valid or invalid excecution payload
@@ -324,5 +337,7 @@ proc markExecutionValid*(blck: BlockRef, valid: bool) =
       cur = cur.executionParent.valueOr:
         return
 
-chronicles.formatIt BlockSlot: shortLog(it)
-chronicles.formatIt BlockRef: shortLog(it)
+chronicles.formatIt BlockSlot:
+  shortLog(it)
+chronicles.formatIt BlockRef:
+  shortLog(it)

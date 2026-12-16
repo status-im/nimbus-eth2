@@ -16,14 +16,17 @@ import
   # Internal
   ../beacon_chain/consensus_object_pools/[
     attestation_pool, block_clearance, block_quarantine, blockchain_dag,
-    payload_attestation_pool, spec_cache],
+    payload_attestation_pool, spec_cache,
+  ],
   ../beacon_chain/fork_choice/fork_choice,
   ../beacon_chain/gossip_processing/[batch_validation, gossip_validation],
-  ../beacon_chain/spec/[
-    forks, helpers, signatures, state_transition],
+  ../beacon_chain/spec/[forks, helpers, signatures, state_transition],
   ../beacon_chain/beacon_clock,
   # Test utilities
-  ./testutil, ./testdbutil, ./testblockutil, ./consensus_spec/fixtures_utils
+  ./testutil,
+  ./testdbutil,
+  ./testblockutil,
+  ./consensus_spec/fixtures_utils
 
 from ../beacon_chain/spec/beaconstate import get_ptc
 from std/sugar import collect
@@ -35,51 +38,54 @@ proc makePayloadAttestationMessage(
     beacon_block_root: Eth2Digest,
     validator_index: ValidatorIndex,
     payload_present: bool = true,
-    blob_data_available: bool = true
-  ): PayloadAttestationMessage =
-
+    blob_data_available: bool = true,
+): PayloadAttestationMessage =
   let
     slot = state.data.slot
     fork = Fork(
       previous_version: state.data.fork.current_version,
       current_version: state.data.fork.current_version,
-      epoch: state.data.slot.epoch)
+      epoch: state.data.slot.epoch,
+    )
     genesis_validators_root = state.data.genesis_validators_root
 
     data = PayloadAttestationData(
       beacon_block_root: beacon_block_root,
       slot: slot,
       payload_present: payload_present,
-      blob_data_available: blob_data_available)
+      blob_data_available: blob_data_available,
+    )
 
-    domain = get_domain(
-      fork, DOMAIN_PTC_ATTESTER, slot.epoch(), genesis_validators_root)
+    domain =
+      get_domain(fork, DOMAIN_PTC_ATTESTER, slot.epoch(), genesis_validators_root)
     signing_root = compute_signing_root(data, domain)
     signature = blsSign(MockPrivKeys[validator_index], signing_root.data)
 
   PayloadAttestationMessage(
     validator_index: validator_index.uint64,
     data: data,
-    signature: signature.toValidatorSig())
+    signature: signature.toValidatorSig(),
+  )
 
 proc makePayloadAttestationMessage(
     state: ForkedHashedBeaconState,
     beacon_block_root: Eth2Digest,
     validator_index: ValidatorIndex,
     payload_present: bool = true,
-    blob_data_available: bool = true
-  ): PayloadAttestationMessage =
+    blob_data_available: bool = true,
+): PayloadAttestationMessage =
   withState(state):
     when consensusFork >= ConsensusFork.Gloas:
       makePayloadAttestationMessage(
-        forkyState, beacon_block_root, validator_index,
-        payload_present, blob_data_available)
+        forkyState, beacon_block_root, validator_index, payload_present,
+        blob_data_available,
+      )
     else:
       raiseAssert "Pre-Gloas state not supported"
 
 proc getPtcMembers(
-    state: ForkedHashedBeaconState, cfg: RuntimeConfig, slot: Slot,
-    n = int(PTC_SIZE)): seq[ValidatorIndex] =
+    state: ForkedHashedBeaconState, cfg: RuntimeConfig, slot: Slot, n = int(PTC_SIZE)
+): seq[ValidatorIndex] =
   var members: seq[ValidatorIndex]
   withState(state):
     when consensusFork >= ConsensusFork.Gloas:
@@ -97,27 +103,23 @@ suite "Payload attestation pool" & preset():
       cfg = genesisTestRuntimeConfig(ConsensusFork.Gloas)
       validatorMonitor = newClone(ValidatorMonitor.init(cfg))
       dag = init(
-        ChainDAGRef, cfg,
-        cfg.makeTestDB(
-          TOTAL_COMMITTEES * PTC_SIZE),
-        validatorMonitor, {})
+        ChainDAGRef,
+        cfg,
+        cfg.makeTestDB(TOTAL_COMMITTEES * PTC_SIZE),
+        validatorMonitor,
+        {},
+      )
       pool = newClone(PayloadAttestationPool.init(dag))
       state = newClone(dag.headState)
     var
       cache: StateCache
       info = ForkedEpochInfo()
     check:
-      process_slots(
-        dag.cfg,
-        state[],
-        state[].slot + 1,
-        cache,
-        info,
-        {}).isOk()
+      process_slots(dag.cfg, state[], state[].slot + 1, cache, info, {}).isOk()
     let
       slot = state[].slot
-      beacon_block_root =
-        withState(state[]): hash_tree_root(forkyState.data.latest_block_header)
+      beacon_block_root = withState(state[]):
+        hash_tree_root(forkyState.data.latest_block_header)
       wallTime = slot.start_beacon_time(dag.cfg.timeParams)
 
     check dag.getEpochRef(dag.head, slot.epoch, preFinalized = false).isOk()
@@ -126,8 +128,7 @@ suite "Payload attestation pool" & preset():
     let members = state[].getPtcMembers(dag.cfg, slot, 1)
     check members.len == 1
 
-    let message = state[].makePayloadAttestationMessage(
-      beacon_block_root, members[0])
+    let message = state[].makePayloadAttestationMessage(beacon_block_root, members[0])
 
     check not pool[].isSeen(message)
     check pool[].addPayloadAttestation(message, wallTime)
@@ -136,8 +137,8 @@ suite "Payload attestation pool" & preset():
     # Should not be able to add the same attestation twice
     check not pool[].addPayloadAttestation(message, wallTime)
 
-    let aggregated = pool[].getAggregatedPayloadAttestation(
-        slot, (beacon_block_root, true, true))
+    let aggregated =
+      pool[].getAggregatedPayloadAttestation(slot, (beacon_block_root, true, true))
 
     check aggregated.isSome()
     check aggregated.get().data == message.data
@@ -148,24 +149,28 @@ suite "Payload attestation pool" & preset():
     check members.len == 1
 
     let first = state[].makePayloadAttestationMessage(
-      beacon_block_root, members[0],
-      payload_present = true, blob_data_available = true)
+      beacon_block_root, members[0], payload_present = true, blob_data_available = true
+    )
     check not pool[].isSeen(first)
     check pool[].addPayloadAttestation(first, wallTime)
 
     # Same validator, same slot, but conflicting votes are ignored.
     let conflicting = state[].makePayloadAttestationMessage(
-      beacon_block_root, members[0],
-      payload_present = false, blob_data_available = false)
+      beacon_block_root,
+      members[0],
+      payload_present = false,
+      blob_data_available = false,
+    )
     check conflicting.data != first.data
     check pool[].isSeen(conflicting)
     check not pool[].addPayloadAttestation(conflicting, wallTime)
 
     # Only the first vote's data is kept; the conflicting vote is ignored.
-    check pool[].getAggregatedPayloadAttestation(
-      slot, (beacon_block_root, true, true)).isSome()
-    check pool[].getAggregatedPayloadAttestation(
-      slot, (beacon_block_root, false, false)).isNone()
+    check pool[].getAggregatedPayloadAttestation(slot, (beacon_block_root, true, true))
+      .isSome()
+    check pool[]
+      .getAggregatedPayloadAttestation(slot, (beacon_block_root, false, false))
+      .isNone()
 
   test "Multiple validators in PTC can attest" & preset():
     let members = state[].getPtcMembers(dag.cfg, slot, 3)
@@ -173,11 +178,11 @@ suite "Payload attestation pool" & preset():
 
     for member in members:
       check pool[].addPayloadAttestation(
-        state[].makePayloadAttestationMessage(beacon_block_root, member),
-        wallTime)
+        state[].makePayloadAttestationMessage(beacon_block_root, member), wallTime
+      )
 
-    let aggregated = pool[].getAggregatedPayloadAttestation(
-      slot, (beacon_block_root, true, true))
+    let aggregated =
+      pool[].getAggregatedPayloadAttestation(slot, (beacon_block_root, true, true))
     check aggregated.isSome()
     check aggregated.get().aggregation_bits.countOnes() >= members.len
 
@@ -201,13 +206,13 @@ suite "Payload attestation pool" & preset():
 
     if found:
       let message = state[].makePayloadAttestationMessage(
-        beacon_block_root, multi_position_validator)
+        beacon_block_root, multi_position_validator
+      )
 
       check pool[].addPayloadAttestation(message, wallTime)
 
       let aggregated =
-        pool[].getAggregatedPayloadAttestation(
-          slot, (beacon_block_root, true, true))
+        pool[].getAggregatedPayloadAttestation(slot, (beacon_block_root, true, true))
       check aggregated.isSome()
 
       # Check that all positions are set in aggregation bits
@@ -236,10 +241,8 @@ suite "Payload attestation pool" & preset():
     check:
       pool[].addPayloadAttestation(message1, wallTime)
       pool[].addPayloadAttestation(message2, wallTime)
-      pool[].getAggregatedPayloadAttestation(
-        slot, (beacon_block_root, true, true)).isNone
-      pool[].getPayloadAttestationsForBlock(
-        slot + 1, beacon_block_root).len == 0
+      pool[].getAggregatedPayloadAttestation(slot, (beacon_block_root, true, true)).isNone
+      pool[].getPayloadAttestationsForBlock(slot + 1, beacon_block_root).len == 0
 
   test "Can get payload attestations for block production" & preset():
     let members = state[].getPtcMembers(dag.cfg, slot, 2)
@@ -247,8 +250,8 @@ suite "Payload attestation pool" & preset():
 
     for member in members:
       check pool[].addPayloadAttestation(
-        state[].makePayloadAttestationMessage(beacon_block_root, member),
-        wallTime)
+        state[].makePayloadAttestationMessage(beacon_block_root, member), wallTime
+      )
 
     let attestations =
       pool[].getPayloadAttestationsForBlock(slot + 1, beacon_block_root)
@@ -259,8 +262,7 @@ suite "Payload attestation pool" & preset():
     let
       future_time = (slot + 5).start_beacon_time(dag.cfg.timeParams)
       members = state[].getPtcMembers(dag.cfg, slot, 1)
-      message = state[].makePayloadAttestationMessage(
-        beacon_block_root, members[0])
+      message = state[].makePayloadAttestationMessage(beacon_block_root, members[0])
 
     # Add attestation
     check pool[].addPayloadAttestation(message, wallTime)
@@ -279,17 +281,29 @@ suite "Payload attestation pool" & preset():
 
     let
       message1 = state[].makePayloadAttestationMessage(
-        beacon_block_root, members[0],
-        payload_present = true, blob_data_available = true)
+        beacon_block_root,
+        members[0],
+        payload_present = true,
+        blob_data_available = true,
+      )
       message2 = state[].makePayloadAttestationMessage(
-        beacon_block_root, members[1],
-        payload_present = false, blob_data_available = false)
+        beacon_block_root,
+        members[1],
+        payload_present = false,
+        blob_data_available = false,
+      )
       message3 = state[].makePayloadAttestationMessage(
-        beacon_block_root, members[2],
-        payload_present = false, blob_data_available = true)
+        beacon_block_root,
+        members[2],
+        payload_present = false,
+        blob_data_available = true,
+      )
       message4 = state[].makePayloadAttestationMessage(
-        beacon_block_root, members[3],
-        payload_present = true, blob_data_available = false)
+        beacon_block_root,
+        members[3],
+        payload_present = true,
+        blob_data_available = false,
+      )
 
     check pool[].addPayloadAttestation(message1, wallTime)
     check pool[].addPayloadAttestation(message2, wallTime)
@@ -297,14 +311,14 @@ suite "Payload attestation pool" & preset():
     check pool[].addPayloadAttestation(message4, wallTime)
 
     let
-      agg1 = pool[].getAggregatedPayloadAttestation(
-        slot, (beacon_block_root, true, true))
-      agg2 = pool[].getAggregatedPayloadAttestation(
-        slot, (beacon_block_root, false, false))
-      agg3 = pool[].getAggregatedPayloadAttestation(
-        slot, (beacon_block_root, false, true))
-      agg4 = pool[].getAggregatedPayloadAttestation(
-        slot, (beacon_block_root, true, false))
+      agg1 =
+        pool[].getAggregatedPayloadAttestation(slot, (beacon_block_root, true, true))
+      agg2 =
+        pool[].getAggregatedPayloadAttestation(slot, (beacon_block_root, false, false))
+      agg3 =
+        pool[].getAggregatedPayloadAttestation(slot, (beacon_block_root, false, true))
+      agg4 =
+        pool[].getAggregatedPayloadAttestation(slot, (beacon_block_root, true, false))
 
     check agg1.isSome()
     check agg2.isSome()
@@ -323,13 +337,12 @@ suite "Payload attestation pool" & preset():
           for validator_index in get_ptc(dag.cfg, forkyState.data, slot):
             validator_index
 
-        let epochRef = dag.getEpochRef(
-          dag.head, slot.epoch, false).expect("EpochRef should exist")
+        let epochRef =
+          dag.getEpochRef(dag.head, slot.epoch, false).expect("EpochRef should exist")
 
         # Get PTC using ShufflingRef version
         let shufflingRefResults = collect(newSeq):
-          for validator_index in get_ptc(
-              forkyState.data, epochRef.shufflingRef, slot):
+          for validator_index in get_ptc(forkyState.data, epochRef.shufflingRef, slot):
             validator_index
 
         # Get PTC using EpochRef version
@@ -348,17 +361,23 @@ suite "Payload attestation pool" & preset():
     check members.len == 3
 
     check pool[].addPayloadAttestation(
-      state[].makePayloadAttestationMessage(beacon_block_root, members[0]),
-      wallTime)
+      state[].makePayloadAttestationMessage(beacon_block_root, members[0]), wallTime
+    )
     check pool[].addPayloadAttestation(
       state[].makePayloadAttestationMessage(
-        beacon_block_root, members[1], payload_present = false),
-      wallTime)
+        beacon_block_root, members[1], payload_present = false
+      ),
+      wallTime,
+    )
     check pool[].addPayloadAttestation(
       state[].makePayloadAttestationMessage(
-        beacon_block_root, members[2], payload_present = false,
-        blob_data_available = false),
-      wallTime)
+        beacon_block_root,
+        members[2],
+        payload_present = false,
+        blob_data_available = false,
+      ),
+      wallTime,
+    )
 
     check:
       pool[].getPayloadAttestations(Opt.none(Slot)).countIt(true) == 3
@@ -404,8 +423,11 @@ suite "Payload attestation pool" & preset():
         validator_index
       ptcWallTime = ptcSlot.start_beacon_time(dag.cfg.timeParams)
       data = PayloadAttestationData(
-        beacon_block_root: b2.root, slot: ptcSlot,
-        payload_present: true, blob_data_available: true)
+        beacon_block_root: b2.root,
+        slot: ptcSlot,
+        payload_present: true,
+        blob_data_available: true,
+      )
     check:
       a1Add.isOk()
       b1Add.isOk()
@@ -415,9 +437,15 @@ suite "Payload attestation pool" & preset():
 
     template validate(vidx: ValidatorIndex): untyped =
       validatePayloadAttestationMessage(
-        dag, quarantine, pool, (ref BatchCrypto)(nil),
+        dag,
+        quarantine,
+        pool,
+        (ref BatchCrypto)(nil),
         PayloadAttestationMessage(validator_index: vidx.uint64, data: data),
-        ptcWallTime, checkSignature = false).waitFor()
+        ptcWallTime,
+        checkSignature = false,
+      )
+        .waitFor()
 
     # Gossip accepts the attested block's PTC regardless of where the head is
     for head in [b2Add[], a2Add[], b1Add[]]:
@@ -435,13 +463,16 @@ suite "Payload attestation pool" & preset():
     for validator_index in voters:
       check:
         pool[].addPayloadAttestation(
-          stateB[].makePayloadAttestationMessage(b2.root, validator_index),
-          ptcWallTime)
-        attPool[].forkChoice.on_payload_attestation_message(
-          dag, validator_index.uint64, data, ptcWallTime).isOk()
+          stateB[].makePayloadAttestationMessage(b2.root, validator_index), ptcWallTime
+        )
+        attPool[].forkChoice
+          .on_payload_attestation_message(
+            dag, validator_index.uint64, data, ptcWallTime
+          )
+          .isOk()
     let
-      aggregated = pool[].getAggregatedPayloadAttestation(
-        ptcSlot, (b2.root, true, true))
+      aggregated =
+        pool[].getAggregatedPayloadAttestation(ptcSlot, (b2.root, true, true))
       tally = attPool[].forkChoice.backend.mgetPtcTally(b2.root, ptcSlot)
     check aggregated.isSome()
     for i, validator_index in attestedPtc:

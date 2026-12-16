@@ -10,47 +10,46 @@
 import
   system/ansi_c,
   std/[os, random, terminal, times],
-  chronos, chronicles,
-  metrics, metrics/chronos_httpserver,
+  chronos,
+  chronicles,
+  metrics,
+  metrics/chronos_httpserver,
   stew/[byteutils, io2],
   kzg4844/kzg,
   eth/enr/enr,
   eth/p2p/discoveryv5/random2,
   ./consensus_object_pools/[
-    column_quarantine, column_reconstruction_backfiller,
-    envelope_quarantine, execution_payload_pool, partial_column_quarantine,
-    payload_attestation_pool],
+    column_quarantine, column_reconstruction_backfiller, envelope_quarantine,
+    execution_payload_pool, partial_column_quarantine, payload_attestation_pool,
+  ],
   ./consensus_object_pools/vanity_logs/vanity_logs,
   ./networking/[topic_params, network_metadata_downloads],
   ./rpc/[rest_api, state_ttl_cache],
   ./el/el_getblobs_service,
-  ./spec/[
-    engine_authentication, weak_subjectivity, column_map],
-  ./sync/[
-    sync_protocol, light_client_protocol, sync_overseer2, validator_custody],
+  ./spec/[engine_authentication, weak_subjectivity, column_map],
+  ./sync/[sync_protocol, light_client_protocol, sync_overseer2, validator_custody],
   ./validators/[keystore_management, beacon_validators],
   ./[
     beacon_node, beacon_node_light_client, buildinfo, deposits, era_db,
     nimbus_binary_common, nimbus_rest_common, process_state, statusbar,
-    trusted_node_sync, wallets]
+    trusted_node_sync, wallets,
+  ]
 
 from std/sequtils import toSeq
 #from std/strutils import
-from libp2p/protocols/pubsub/gossipsub import
-  TopicParams, validateParameters, init
+from libp2p/protocols/pubsub/gossipsub import TopicParams, validateParameters, init
 from ./spec/datatypes/deneb import SignedBeaconBlock
 
-logScope: topics = "beacnde"
+logScope:
+  topics = "beacnde"
 
 # Finalization tracking
 declareGauge finalization_delay,
   "Epoch delay between scheduled epoch and finalized epoch"
 
-declareGauge ticks_delay,
-  "How long does to take to run the onSecond loop"
+declareGauge ticks_delay, "How long does to take to run the onSecond loop"
 
-declareGauge next_action_wait,
-  "Seconds until the next attestation will be sent"
+declareGauge next_action_wait, "Seconds until the next attestation will be sent"
 
 declareGauge next_proposal_wait,
   "Seconds until the next proposal will be sent, or Inf if not known"
@@ -71,8 +70,7 @@ proc readState(
       size = bytes.len, digest = eth2digest(bytes), err = err.msg
     Opt.none(ref ForkedHashedBeaconState)
 
-proc readFileState(
-    cfg: RuntimeConfig, path: string): Opt[ref ForkedHashedBeaconState] =
+proc readFileState(cfg: RuntimeConfig, path: string): Opt[ref ForkedHashedBeaconState] =
   ## Read and decode a beacon state from a file path.
   ## Returns nil if file cannot be read, otherwise decodes the SSZ content.
   debug "Reading state", path
@@ -83,8 +81,7 @@ proc readFileState(
 
   readState(cfg, tmp)
 
-proc readEraState(
-    cfg: RuntimeConfig, file: EraPath): Opt[ref ForkedHashedBeaconState] =
+proc readEraState(cfg: RuntimeConfig, file: EraPath): Opt[ref ForkedHashedBeaconState] =
   ## Extract and decode a beacon state from an era file - unlike the helpers in
   ## EraDB, this function does not validate that the era file corresponds to
   ## a particular history, as identified by summaries.
@@ -150,14 +147,12 @@ proc fetchCheckpointState(
     Opt.some default(ref ForkedHashedBeaconState)
 
 proc clearDatabase(databaseDir: string): Opt[void] =
-  notice "Deleting existing database, `--force-resync` was requested",
-    databaseDir
+  notice "Deleting existing database, `--force-resync` was requested", databaseDir
   try:
     removeDir(databaseDir, checkDir = false)
     ok()
   except OSError as exc:
-    error "Failed to delete existing database",
-      path = databaseDir, err = exc.msg
+    error "Failed to delete existing database", path = databaseDir, err = exc.msg
     return err()
 
 proc setupDatabase(
@@ -166,10 +161,13 @@ proc setupDatabase(
   # Open the database and initialize it with genesis/checkpoint if it wasn't
   # setup before - fails if the data sources we use are broken
   if config.forceResync:
-    ? clearDatabase(config.databaseDir)
+    ?clearDatabase(config.databaseDir)
   let db = BeaconChainDB.new(
-    config.databaseDir, metadata.cfg, inMemory = false,
-    lightClientDataImportBackfill = config.lightClientDataImportBackfill)
+    config.databaseDir,
+    metadata.cfg,
+    inMemory = false,
+    lightClientDataImportBackfill = config.lightClientDataImportBackfill,
+  )
 
   if ChainDAGRef.isInitialized(db).isOk():
     if config.finalizedCheckpointState.isSome:
@@ -183,27 +181,31 @@ proc setupDatabase(
   #
   # While a checkpoint state from any epoch slot is sufficient for launching
   # the client, we'll try to add the genesis state to the database as well.
-  var checkpointState = ? fetchCheckpointState(
-    metadata, config.eraDir, config.finalizedCheckpointState)
+  var checkpointState =
+    ?fetchCheckpointState(metadata, config.eraDir, config.finalizedCheckpointState)
   let genesisState =
     if not checkpointState.isNil and checkpointState[].slot == GENESIS_SLOT:
       checkpointState
     else:
       ?await fetchGenesisState(
-        metadata, config.eraDir, config.genesisState, config.genesisStateUrl)
+        metadata, config.eraDir, config.genesisState, config.genesisStateUrl
+      )
 
   if config.externalBeaconApiUrl.isSome():
     # When using an external beacon api, require that the checkpoint state is
     # verified with the light client by always using a verified sync target
-    template isGenesisPostAltair: bool =
+    template isGenesisPostAltair(): bool =
       metadata.cfg.ALTAIR_FORK_EPOCH == GENESIS_EPOCH
+
     let syncTarget =
       if config.trustedBlockRoot.isSome:
         Opt.some TrustedNodeSyncTarget.fromTrustedBlockRoot(
-          config.trustedBlockRoot.get())
+          config.trustedBlockRoot.get()
+        )
       elif config.trustedStateRoot.isSome:
         Opt.some TrustedNodeSyncTarget.fromStateId(
-          config.trustedStateRoot.get().data.to0xHex())
+          config.trustedStateRoot.get().data.to0xHex()
+        )
       elif isGenesisPostAltair and not genesisState.isNil:
         # Sync can be bootstrapped from the genesis block root
         let genesisBlockRoot = get_initial_beacon_block(genesisState[]).root
@@ -220,7 +222,8 @@ proc setupDatabase(
 
     if syncTarget.isSome():
       let tmp = await metadata.cfg.fetchCheckpointState(
-        config.externalBeaconApiUrl.get(), syncTarget[], genesisState)
+        config.externalBeaconApiUrl.get(), syncTarget[], genesisState
+      )
       if checkpointState == nil:
         checkpointState = tmp
       elif tmp != nil:
@@ -229,7 +232,7 @@ proc setupDatabase(
         if tmp[].slot > checkpointState[].slot:
           checkpointState = tmp
       else:
-        discard  # Remain on state from era (if any)
+        discard # Remain on state from era (if any)
     else:
       warn "Ignoring `--external-beacon-api-url`, neither " &
         "`--trusted-block-root` nor `--trusted-state-root` provided",
@@ -264,7 +267,8 @@ proc setupDatabase(
         return Opt.none(BeaconChainDB)
 
   if not genesisState.isNil and not checkpointState.isNil:
-    if genesisState[].genesis_validators_root != checkpointState[].genesis_validators_root:
+    if genesisState[].genesis_validators_root !=
+        checkpointState[].genesis_validators_root:
       fatal "Checkpoint state does not match genesis - check the --network parameter",
         rootFromGenesis = genesisState[].genesis_validators_root,
         rootFromCheckpoint = checkpointState[].genesis_validators_root
@@ -312,59 +316,66 @@ proc doRunTrustedNodeSync(
 
 func getVanityLogs(stdoutKind: StdoutLogKind): VanityLogs =
   case stdoutKind
-  of StdoutLogKind.Auto: raiseAssert "inadmissable here"
+  of StdoutLogKind.Auto:
+    raiseAssert "inadmissable here"
   of StdoutLogKind.Colors:
     VanityLogs(
-      onKnownBlsToExecutionChange:     capellaBlink,
-      onUpgradeToElectra:              electraColor,
-      onKnownCompoundingChange:        electraBlink,
-      onUpgradeToFulu:                 fuluColor,
-      onBlobParametersUpdate:          fuluColor,
-      onUpgradeToGloas:                gloasColor)
+      onKnownBlsToExecutionChange: capellaBlink,
+      onUpgradeToElectra: electraColor,
+      onKnownCompoundingChange: electraBlink,
+      onUpgradeToFulu: fuluColor,
+      onBlobParametersUpdate: fuluColor,
+      onUpgradeToGloas: gloasColor,
+    )
   of StdoutLogKind.NoColors:
     VanityLogs(
-      onKnownBlsToExecutionChange:     capellaMono,
-      onUpgradeToElectra:              electraMono,
-      onKnownCompoundingChange:        electraMono,
-      onUpgradeToFulu:                 fuluMono,
-      onBlobParametersUpdate:          fuluMono,
-      onUpgradeToGloas:                gloasMono)
+      onKnownBlsToExecutionChange: capellaMono,
+      onUpgradeToElectra: electraMono,
+      onKnownCompoundingChange: electraMono,
+      onUpgradeToFulu: fuluMono,
+      onBlobParametersUpdate: fuluMono,
+      onUpgradeToGloas: gloasMono,
+    )
   of StdoutLogKind.Json, StdoutLogKind.None:
     VanityLogs(
-      onKnownBlsToExecutionChange:
-        (proc() = notice "🦉 BLS to execution changed 🦉"),
-      onUpgradeToElectra:
-        (proc() = notice "🦒 Compounding is available 🦒"),
-      onKnownCompoundingChange:
-        (proc() = notice "🦒 Compounding is activated 🦒"),
-      onUpgradeToFulu:
-        (proc() = notice "🐅 Blobs columnized 🐅"),
-      onBlobParametersUpdate:
-        (proc() = notice "🐅 Blob parameters updated 🐅"),
-      onUpgradeToGloas:
-        (proc() = notice "🐻‍❄️ Builders separated 🐻‍❄️"))
+      onKnownBlsToExecutionChange: (
+        proc() =
+          notice "🦉 BLS to execution changed 🦉"
+      ),
+      onUpgradeToElectra: (
+        proc() =
+          notice "🦒 Compounding is available 🦒"
+      ),
+      onKnownCompoundingChange: (
+        proc() =
+          notice "🦒 Compounding is activated 🦒"
+      ),
+      onUpgradeToFulu: (
+        proc() =
+          notice "🐅 Blobs columnized 🐅"
+      ),
+      onBlobParametersUpdate: (
+        proc() =
+          notice "🐅 Blob parameters updated 🐅"
+      ),
+      onUpgradeToGloas: (
+        proc() =
+          notice "🐻‍❄️ Builders separated 🐻‍❄️"
+      ),
+    )
 
 func getVanityMascot(consensusFork: ConsensusFork): string =
   debugHezeComment "don't know vanity mascot yet"
   case consensusFork
-  of ConsensusFork.Heze:
-    "?"
-  of ConsensusFork.Gloas:
-    "🐻‍❄️"
-  of ConsensusFork.Fulu:
-    "🐅"
-  of ConsensusFork.Electra:
-    "🦒"
-  of ConsensusFork.Deneb:
-    "🐟"
-  of ConsensusFork.Capella:
-    "🦉"
-  of ConsensusFork.Bellatrix:
-    "🐼"
-  of ConsensusFork.Altair:
-    "✨"
-  of ConsensusFork.Phase0:
-    "🦏"
+  of ConsensusFork.Heze: "?"
+  of ConsensusFork.Gloas: "🐻‍❄️"
+  of ConsensusFork.Fulu: "🐅"
+  of ConsensusFork.Electra: "🦒"
+  of ConsensusFork.Deneb: "🐟"
+  of ConsensusFork.Capella: "🦉"
+  of ConsensusFork.Bellatrix: "🐼"
+  of ConsensusFork.Altair: "✨"
+  of ConsensusFork.Phase0: "🦏"
 
 proc loadChainDag(
     config: BeaconNodeConf,
@@ -372,12 +383,14 @@ proc loadChainDag(
     db: BeaconChainDB,
     eventBus: EventBus,
     validatorMonitor: ref ValidatorMonitor,
-    networkGenesisValidatorsRoot: Opt[Eth2Digest]): ChainDAGRef =
+    networkGenesisValidatorsRoot: Opt[Eth2Digest],
+): ChainDAGRef =
   info "Loading block DAG from database", path = config.databaseDir
 
   var dag: ChainDAGRef
   proc onLightClientFinalityUpdate(data: ForkedLightClientFinalityUpdate) =
-    if dag == nil: return
+    if dag == nil:
+      return
     withForkyFinalityUpdate(data):
       when lcDataFork > LightClientDataFork.None:
         let
@@ -386,9 +399,13 @@ proc loadChainDag(
           contextBytes = dag.forkDigestAtEpoch(contextEpoch)
         eventBus.finUpdateQueue.emit(
           RestVersioned[ForkedLightClientFinalityUpdate](
-            data: data, jsonVersion: contextFork, sszContext: contextBytes))
+            data: data, jsonVersion: contextFork, sszContext: contextBytes
+          )
+        )
+
   proc onLightClientOptimisticUpdate(data: ForkedLightClientOptimisticUpdate) =
-    if dag == nil: return
+    if dag == nil:
+      return
     withForkyOptimisticUpdate(data):
       when lcDataFork > LightClientDataFork.None:
         let
@@ -397,21 +414,27 @@ proc loadChainDag(
           contextBytes = dag.forkDigestAtEpoch(contextEpoch)
         eventBus.optUpdateQueue.emit(
           RestVersioned[ForkedLightClientOptimisticUpdate](
-            data: data, jsonVersion: contextFork, sszContext: contextBytes))
+            data: data, jsonVersion: contextFork, sszContext: contextBytes
+          )
+        )
 
   let
     chainDagFlags =
-      if config.strictVerification: {strictVerification}
-      else: {}
+      if config.strictVerification:
+        {strictVerification}
+      else:
+        {}
     onLightClientFinalityUpdateCb =
-      if config.lightClientDataServe: onLightClientFinalityUpdate
-      else: nil
+      if config.lightClientDataServe: onLightClientFinalityUpdate else: nil
     onLightClientOptimisticUpdateCb =
-      if config.lightClientDataServe: onLightClientOptimisticUpdate
-      else: nil
+      if config.lightClientDataServe: onLightClientOptimisticUpdate else: nil
   dag = ChainDAGRef.init(
-    cfg, db, validatorMonitor, chainDagFlags,
-    config.eraDir, config.invalidBlockRoots,
+    cfg,
+    db,
+    validatorMonitor,
+    chainDagFlags,
+    config.eraDir,
+    config.invalidBlockRoots,
     vanityLogs = getVanityLogs(detectTTY(config.logFormat)),
     lcDataConfig = LightClientDataConfig(
       serve: config.lightClientDataServe,
@@ -419,15 +442,17 @@ proc loadChainDag(
       importBackfill: config.lightClientDataImportBackfill,
       maxPeriods: config.lightClientDataMaxPeriods,
       onLightClientFinalityUpdate: onLightClientFinalityUpdateCb,
-      onLightClientOptimisticUpdate: onLightClientOptimisticUpdateCb))
+      onLightClientOptimisticUpdate: onLightClientOptimisticUpdateCb,
+    ),
+  )
 
   if networkGenesisValidatorsRoot.isSome:
     let databaseGenesisValidatorsRoot = dag.headState.genesis_validators_root
     if networkGenesisValidatorsRoot.get != databaseGenesisValidatorsRoot:
       fatal "The specified --data-dir contains data for a different network",
-            networkGenesisValidatorsRoot = networkGenesisValidatorsRoot.get,
-            databaseGenesisValidatorsRoot,
-            dataDir = config.dataDir
+        networkGenesisValidatorsRoot = networkGenesisValidatorsRoot.get,
+        databaseGenesisValidatorsRoot,
+        dataDir = config.dataDir
       quit 1
 
   # The first pruning after restart may take a while..
@@ -437,18 +462,17 @@ proc loadChainDag(
   dag
 
 proc checkWeakSubjectivityCheckpoint(
-    dag: ChainDAGRef,
-    wsCheckpoint: Checkpoint,
-    beaconClock: BeaconClock) =
+    dag: ChainDAGRef, wsCheckpoint: Checkpoint, beaconClock: BeaconClock
+) =
   let
     currentSlot = beaconClock.currentSlot
     isCheckpointStale = not is_within_weak_subjectivity_period(
-      dag.cfg, currentSlot, dag.headState, wsCheckpoint)
+      dag.cfg, currentSlot, dag.headState, wsCheckpoint
+    )
 
   if isCheckpointStale:
     error "Weak subjectivity checkpoint is stale",
-          currentSlot, checkpoint = wsCheckpoint,
-          headStateSlot = dag.headState.slot
+      currentSlot, checkpoint = wsCheckpoint, headStateSlot = dag.headState.slot
     quit 1
 
 from ./spec/state_transition_block import kzg_commitment_to_versioned_hash
@@ -460,102 +484,133 @@ proc initFullNode(
     taskpool: Taskpool,
     getBeaconTime: GetBeaconTimeFn,
 ) {.async: (raises: [CancelledError]).} =
-  template config(): auto = node.config
+  template config(): auto =
+    node.config
 
   proc onSingleAttestationReceived(data: SingleAttestation) =
     node.eventBus.singleAttestQueue.emit(data)
+
   proc onSyncContribution(data: SignedContributionAndProof) =
     node.eventBus.contribQueue.emit(data)
+
   proc onVoluntaryExitAdded(data: SignedVoluntaryExit) =
     node.eventBus.exitQueue.emit(data)
+
   proc onBLSToExecutionChangeAdded(data: SignedBLSToExecutionChange) =
     node.eventBus.blsToExecQueue.emit(data)
+
   proc onProposerSlashingAdded(data: ProposerSlashing) =
     node.eventBus.propSlashQueue.emit(data)
+
   proc onAttesterSlashingAdded(data: gloas.AttesterSlashing) =
     node.eventBus.attSlashQueue.emit(data)
+
   proc onColumnSidecarAdded(data: DataColumnSidecarInfoObject) =
     node.eventBus.columnSidecarQueue.emit(data)
+
   proc onFuluColumnSidecarAdded(data: ref fulu.DataColumnSidecar) =
     node.eventBus.columnSidecarFullQueue.emit(data)
+
   proc onBlockAdded(data: ForkedTrustedSignedBeaconBlock) =
     let optimistic =
       if node.currentSlot().epoch() >= dag.cfg.BELLATRIX_FORK_EPOCH:
         Opt.some node.dag.is_optimistic(data.toBlockId())
       else:
         Opt.none(bool)
-    node.eventBus.blocksQueue.emit(
-      EventBeaconBlockObject.init(data, optimistic))
+    node.eventBus.blocksQueue.emit(EventBeaconBlockObject.init(data, optimistic))
+
   proc onBlockGossipAdded(data: ForkedSignedBeaconBlock) =
-    node.eventBus.blockGossipQueue.emit(
-      EventBeaconBlockGossipObject.init(data))
+    node.eventBus.blockGossipQueue.emit(EventBeaconBlockGossipObject.init(data))
+
   proc onHeadChanged(data: HeadChangeInfoObject) =
     let eventData =
       if node.currentSlot().epoch() >= dag.cfg.BELLATRIX_FORK_EPOCH:
         var res = data
         res.optimistic = Opt.some node.dag.is_optimistic(
-          BlockId(slot: data.slot, root: data.block_root))
+          BlockId(slot: data.slot, root: data.block_root)
+        )
         res
       else:
         data
     node.eventBus.headQueue.emit(eventData)
+
   proc onHeadV2Changed(data: HeadV2ChangeInfoObject) =
     let eventData = block:
       var res = data
       res.data.optimistic = Opt.some dag.is_optimistic(
-        BlockId(slot: data.data.slot, root: data.data.block_root))
+        BlockId(slot: data.data.slot, root: data.data.block_root)
+      )
       res
     node.eventBus.headV2Queue.emit(eventData)
+
   proc onChainReorg(data: ReorgInfoObject) =
     let eventData =
       if node.currentSlot().epoch() >= dag.cfg.BELLATRIX_FORK_EPOCH:
         var res = data
         res.optimistic = Opt.some node.dag.is_optimistic(
-          BlockId(slot: data.slot, root: data.new_head_block))
+          BlockId(slot: data.slot, root: data.new_head_block)
+        )
         res
       else:
         data
     node.eventBus.reorgQueue.emit(eventData)
+
   proc onFastConfirmation(data: FastConfirmationInfoObject) =
     node.eventBus.fastConfirmationQueue.emit(data)
+
   proc onPayloadAttributes(data: EventPayloadAttributesObject) =
     node.eventBus.payloadAttributesQueue.emit(data)
+
   proc onEnvelopeAdded(data: gloas.SignedExecutionPayloadEnvelope) =
-    let optimistic = node.dag.is_optimistic(BlockId(
-      root: data.message.beacon_block_root,
-      slot: data.message.slot))
+    let optimistic = node.dag.is_optimistic(
+      BlockId(root: data.message.beacon_block_root, slot: data.message.slot)
+    )
     node.eventBus.execPayloadAddedQueue.emit(
-      EventExecutionPayloadObject.init(data, optimistic))
+      EventExecutionPayloadObject.init(data, optimistic)
+    )
+
   proc onEnvelopeGossipAdded(data: gloas.SignedExecutionPayloadEnvelope) =
     node.eventBus.execPayloadGossipAddedQueue.emit(
-      EventExecutionPayloadGossipObject.init(data))
+      EventExecutionPayloadGossipObject.init(data)
+    )
+
   proc onEnvelopeAvailable(data: gloas.SignedExecutionPayloadEnvelope) =
     node.eventBus.execPayloadAvlQueue.emit(
-      EventExecutionPayloadAvailableObject.init(data))
+      EventExecutionPayloadAvailableObject.init(data)
+    )
+
   proc onExecutionPayloadBidAdded(data: gloas.SignedExecutionPayloadBid) =
     let epoch = data.message.slot.epoch
     node.eventBus.execPayloadBidQueue.emit(
       RestVersioned[gloas.SignedExecutionPayloadBid](
-        data: data,
-        jsonVersion: node.dag.cfg.consensusForkAtEpoch(epoch)))
+        data: data, jsonVersion: node.dag.cfg.consensusForkAtEpoch(epoch)
+      )
+    )
+
   proc onPayloadAttestationMessageAdded(data: PayloadAttestationMessage) =
     let epoch = data.data.slot.epoch
     node.eventBus.payloadAttMsgQueue.emit(
       RestVersioned[PayloadAttestationMessage](
-        data: data,
-        jsonVersion: node.dag.cfg.consensusForkAtEpoch(epoch)))
+        data: data, jsonVersion: node.dag.cfg.consensusForkAtEpoch(epoch)
+      )
+    )
+
   proc onProposerPreferencesAdded(data: SignedProposerPreferences) =
     let epoch = data.message.proposal_slot.epoch
     node.eventBus.proposerPreferencesQueue.emit(
       RestVersioned[SignedProposerPreferences](
-        data: data,
-        jsonVersion: node.dag.cfg.consensusForkAtEpoch(epoch)))
+        data: data, jsonVersion: node.dag.cfg.consensusForkAtEpoch(epoch)
+      )
+    )
+
   proc makeOnFinalizationCb(
       # This `nimcall` functions helps for keeping track of what
       # needs to be captured by the onFinalization closure.
       eventBus: EventBus,
-      elManager: ELManager): OnFinalizedCallback {.nimcall.} =
-    static: doAssert (elManager is ref)
+      elManager: ELManager,
+  ): OnFinalizedCallback {.nimcall.} =
+    static:
+      doAssert (elManager is ref)
     return proc(dag: ChainDAGRef, data: FinalizationInfoObject) =
       node.updateLightClientFromDag()
       let eventData =
@@ -564,7 +619,8 @@ proc initFullNode(
           # `slot` in this `BlockId` may be higher than block's actual slot,
           # this is alright for the purpose of calling `is_optimistic`.
           res.optimistic = Opt.some node.dag.is_optimistic(
-            BlockId(slot: data.epoch.start_slot, root: data.block_root))
+            BlockId(slot: data.epoch.start_slot, root: data.block_root)
+          )
           res
         else:
           data
@@ -577,30 +633,48 @@ proc initFullNode(
   asyncSpawn eventWaiter()
 
   let
-    quarantine = newClone(
-      Quarantine.init(dag.cfg))
+    quarantine = newClone(Quarantine.init(dag.cfg))
     envelopeQuarantine = newClone(EnvelopeQuarantine.init())
-    attestationPool = newClone(AttestationPool.init(
-      dag, quarantine, getBeaconTime(), onSingleAttestationReceived))
-    syncCommitteeMsgPool = newClone(
-      SyncCommitteeMsgPool.init(rng, dag.cfg, onSyncContribution))
-    lightClientPool = newClone(
-      LightClientPool())
-    validatorChangePool = newClone(ValidatorChangePool.init(
-      dag, attestationPool, onVoluntaryExitAdded, onBLSToExecutionChangeAdded,
-      onProposerSlashingAdded, onAttesterSlashingAdded))
+    attestationPool = newClone(
+      AttestationPool.init(
+        dag, quarantine, getBeaconTime(), onSingleAttestationReceived
+      )
+    )
+    syncCommitteeMsgPool =
+      newClone(SyncCommitteeMsgPool.init(rng, dag.cfg, onSyncContribution))
+    lightClientPool = newClone(LightClientPool())
+    validatorChangePool = newClone(
+      ValidatorChangePool.init(
+        dag, attestationPool, onVoluntaryExitAdded, onBLSToExecutionChangeAdded,
+        onProposerSlashingAdded, onAttesterSlashingAdded,
+      )
+    )
     executionPayloadBidPool = newClone(ExecutionPayloadBidPool.init(dag))
     payloadAttestationPool = newClone(PayloadAttestationPool.init(dag))
     validatorCustody = ValidatorCustodyRef.init(
-      node.config, node.network, dag, node.attachedValidatorBalanceTotal)
+      node.config, node.network, dag, node.attachedValidatorBalanceTotal
+    )
 
   let
-    fuluColumnQuarantine = newClone(FuluColumnQuarantine.init(
-      dag.cfg, validatorCustody.getMap(), dag.db.getQuarantineDB(), 12,
-      onColumnSidecarAdded, onFuluColumnSidecarAdded))
-    gloasColumnQuarantine = newClone(GloasColumnQuarantine.init(
-      dag.cfg, validatorCustody.getMap(), dag.db.getQuarantineDB(), 12,
-      onColumnSidecarAdded))
+    fuluColumnQuarantine = newClone(
+      FuluColumnQuarantine.init(
+        dag.cfg,
+        validatorCustody.getMap(),
+        dag.db.getQuarantineDB(),
+        12,
+        onColumnSidecarAdded,
+        onFuluColumnSidecarAdded,
+      )
+    )
+    gloasColumnQuarantine = newClone(
+      GloasColumnQuarantine.init(
+        dag.cfg,
+        validatorCustody.getMap(),
+        dag.db.getQuarantineDB(),
+        12,
+        onColumnSidecarAdded,
+      )
+    )
     partialColumnQuarantine = newClone(PartialColumnQuarantine.init())
 
   validatorCustody.setQuarantine(fuluColumnQuarantine)
@@ -608,30 +682,34 @@ proc initFullNode(
 
   let
     consensusManager = ConsensusManager.new(
-      dag, attestationPool, quarantine, node.elManager,
+      dag,
+      attestationPool,
+      quarantine,
+      node.elManager,
       ActionTracker.init(
         node.network.nodeId, config.subscribeAllSubnets,
-        dag.cfg.EPOCHS_PER_SUBNET_SUBSCRIPTION,
-        dag.cfg.SUBNETS_PER_NODE),
-      node.dynamicFeeRecipientsStore, config.validatorsDir,
-      config.defaultFeeRecipient, config.suggestedGasLimit)
+        dag.cfg.EPOCHS_PER_SUBNET_SUBSCRIPTION, dag.cfg.SUBNETS_PER_NODE,
+      ),
+      node.dynamicFeeRecipientsStore,
+      config.validatorsDir,
+      config.defaultFeeRecipient,
+      config.suggestedGasLimit,
+    )
     batchVerifier = BatchVerifier.new(rng, taskpool)
     blockProcessor = BlockProcessor.new(
-      config.dumpEnabled, config.dumpDirInvalid, config.dumpDirIncoming,
-      batchVerifier, consensusManager, node.validatorMonitor,
-      fuluColumnQuarantine, gloasColumnQuarantine,
-      envelopeQuarantine, getBeaconTime, config.invalidBlockRoots)
+      config.dumpEnabled, config.dumpDirInvalid, config.dumpDirIncoming, batchVerifier,
+      consensusManager, node.validatorMonitor, fuluColumnQuarantine,
+      gloasColumnQuarantine, envelopeQuarantine, getBeaconTime, config.invalidBlockRoots,
+    )
     processor = Eth2Processor.new(
-      config.doppelgangerDetection,
-      blockProcessor, node.validatorMonitor, dag, attestationPool,
-      validatorChangePool, node.attachedValidators, syncCommitteeMsgPool,
-      lightClientPool, executionPayloadBidPool, payloadAttestationPool,
-      quarantine, fuluColumnQuarantine,
-      gloasColumnQuarantine, envelopeQuarantine, rng, getBeaconTime, taskpool)
+      config.doppelgangerDetection, blockProcessor, node.validatorMonitor, dag,
+      attestationPool, validatorChangePool, node.attachedValidators,
+      syncCommitteeMsgPool, lightClientPool, executionPayloadBidPool,
+      payloadAttestationPool, quarantine, fuluColumnQuarantine, gloasColumnQuarantine,
+      envelopeQuarantine, rng, getBeaconTime, taskpool,
+    )
     eaSlot = dag.head.slot
-    router = (ref MessageRouter)(
-      processor: processor,
-      network: node.network)
+    router = (ref MessageRouter)(processor: processor, network: node.network)
 
   # As per EIP 7594, the BN is now categorised into a
   # `Fullnode` and a `Supernode`, the fullnodes custodies a
@@ -660,9 +738,11 @@ proc initFullNode(
         return
       node.lightClientPool[].latestBroadcastedSlot = slot
 
-      template fut(): auto = node.lightClientPool[].broadcastGossipFut
+      template fut(): auto =
+        node.lightClientPool[].broadcastGossipFut
+
       fut = node.handleLightClientUpdates(slot)
-      fut.addCallback do (p: pointer) {.gcsafe.}:
+      fut.addCallback do(p: pointer) {.gcsafe.}:
         fut = nil
 
     router.onSyncCommitteeMessage = scheduleSendingLightClientUpdates
@@ -698,37 +778,27 @@ proc initFullNode(
   node.blockProcessor = blockProcessor
   node.consensusManager = consensusManager
   node.validatorCustody = validatorCustody
-  node.syncOverseer =
-    SyncOverseerRef2.new(node.network, node.consensusManager, config,
-                         getBeaconTime, node.beaconClock, blockProcessor,
-                         validatorCustody, quarantine,
-                         fuluColumnQuarantine, gloasColumnQuarantine,
-                         envelopeQuarantine,
-                         node.eventBus.blockGossipPeerQueue,
-                         node.eventBus.blocksQueue,
-                         node.eventBus.finalQueue)
-  node.getBlobsService = GetBlobsServiceRef.new(node.eventBus.blockGossipPeerQueue,
-                                                node.eventBus.columnSidecarFullQueue,
-                                                node.blockProcessor,
-                                                node.fuluColumnQuarantine,
-                                                gloasColumnQuarantine,
-                                                partialColumnQuarantine,
-                                                config.partialColumns,
-                                                node.validatorCustody,
-                                                node.network)
-  node.columnReconstructionBackfiller =
-    ColumnReconstructionBackfillerRef.new(
-      node.dag,
-      node.validatorCustody,
-      node.batchVerifier[].taskpool)
+  node.syncOverseer = SyncOverseerRef2.new(
+    node.network, node.consensusManager, config, getBeaconTime, node.beaconClock,
+    blockProcessor, validatorCustody, quarantine, fuluColumnQuarantine,
+    gloasColumnQuarantine, envelopeQuarantine, node.eventBus.blockGossipPeerQueue,
+    node.eventBus.blocksQueue, node.eventBus.finalQueue,
+  )
+  node.getBlobsService = GetBlobsServiceRef.new(
+    node.eventBus.blockGossipPeerQueue, node.eventBus.columnSidecarFullQueue,
+    node.blockProcessor, node.fuluColumnQuarantine, gloasColumnQuarantine,
+    partialColumnQuarantine, config.partialColumns, node.validatorCustody, node.network,
+  )
+  node.columnReconstructionBackfiller = ColumnReconstructionBackfillerRef.new(
+    node.dag, node.validatorCustody, node.batchVerifier[].taskpool
+  )
 
   # Re-evaluate a slot for reconstruction exactly when columns are persisted
   # for it (gossip for the current slot, sync for history) rather than polling.
   block:
     let backfiller = node.columnReconstructionBackfiller
-    blockProcessor.onDataColumnsStored =
-      proc(slot: Slot) {.gcsafe, raises: [].} =
-        backfiller.onColumnsStored(slot)
+    blockProcessor.onDataColumnsStored = proc(slot: Slot) {.gcsafe, raises: [].} =
+      backfiller.onColumnsStored(slot)
 
   node.router = router
 
@@ -746,31 +816,30 @@ proc initFullNode(
         withState(dag.headState):
           let idx = validator.index.get()
           if distinctBase(idx) <= forkyState.data.validators.lenu64:
-            template v: auto = forkyState.data.validators.item(idx)
-            if  is_active_validator(v, wallSlot.epoch) or
+            template v(): auto =
+              forkyState.data.validators.item(idx)
+
+            if is_active_validator(v, wallSlot.epoch) or
                 is_active_validator(v, wallSlot.epoch + 1):
               node.consensusManager[].actionTracker.knownValidators[idx] = wallSlot
             elif is_exited_validator(v, wallSlot.epoch):
               notice "Ignoring exited validator",
-                index = idx,
-                pubkey = shortLog(v.pubkey)
+                index = idx, pubkey = shortLog(v.pubkey)
     let stabilitySubnets =
       node.consensusManager[].actionTracker.stabilitySubnets(wallSlot)
     # Here, we also set the correct ENR should we be in all subnets mode!
     node.network.updateStabilitySubnetMetadata(stabilitySubnets)
 
   node.network.registerProtocol(
-    PeerSync, PeerSync.NetworkState.init(
-      node.dag,
-      node.beaconClock.getBeaconTimeFn(),
-  ))
+    PeerSync, PeerSync.NetworkState.init(node.dag, node.beaconClock.getBeaconTimeFn())
+  )
 
-  node.network.registerProtocol(
-    BeaconSync, BeaconSync.NetworkState.init(node.dag))
+  node.network.registerProtocol(BeaconSync, BeaconSync.NetworkState.init(node.dag))
 
   if node.dag.lcDataStore.serve:
     node.network.registerProtocol(
-      LightClientSync, LightClientSync.NetworkState.init(node.dag))
+      LightClientSync, LightClientSync.NetworkState.init(node.dag)
+    )
 
   node.updateValidatorMetrics()
 
@@ -815,12 +884,13 @@ proc init*(
   # The validatorMonitorTotals flag has been deprecated and should eventually be
   # removed - until then, it's given priority if set so as not to needlessly
   # break existing setups
-  let
-    validatorMonitor = newClone(ValidatorMonitor.init(
+  let validatorMonitor = newClone(
+    ValidatorMonitor.init(
       metadata.cfg,
       config.validatorMonitorAuto,
-      config.validatorMonitorTotals.get(
-        not config.validatorMonitorDetails)))
+      config.validatorMonitorTotals.get(not config.validatorMonitorDetails),
+    )
+  )
 
   for key in config.validatorMonitorPubkeys:
     validatorMonitor[].addMonitor(key, Opt.none(ValidatorIndex))
@@ -828,8 +898,13 @@ proc init*(
   let
     eventBus = EventBus.init()
     dag = loadChainDag(
-      config, metadata.cfg, db, eventBus,
-      validatorMonitor, metadata.bakedGenesisValidatorsRoot())
+      config,
+      metadata.cfg,
+      db,
+      eventBus,
+      validatorMonitor,
+      metadata.bakedGenesisValidatorsRoot(),
+    )
     genesisTime = dag.headState.genesis_time
     beaconClock = BeaconClock.init(metadata.cfg.timeParams, genesisTime).valueOr:
       fatal "Invalid genesis time in state", genesisTime
@@ -847,33 +922,32 @@ proc init*(
 
   if config.weakSubjectivityCheckpoint.isSome:
     dag.checkWeakSubjectivityCheckpoint(
-      config.weakSubjectivityCheckpoint.get, beaconClock)
+      config.weakSubjectivityCheckpoint.get, beaconClock
+    )
 
   if config.engineApiUrls.len == 0:
     notice "Running without execution client - validator features disabled (see https://nimbus.guide/eth1.html)"
 
   let elManager = ELManager.new(config.engineApiUrls, metadata.eth1Network)
 
-  let restServer = if config.restEnabled:
-    RestServerRef.init(config.restAddress, config.restPort,
-                       config.restAllowedOrigin,
-                       validateBeaconApiQueries,
-                       nimbusAgentStr,
-                       config)
-  else:
-    nil
+  let restServer =
+    if config.restEnabled:
+      RestServerRef.init(
+        config.restAddress, config.restPort, config.restAllowedOrigin,
+        validateBeaconApiQueries, nimbusAgentStr, config,
+      )
+    else:
+      nil
 
   let
     netKeys = getPersistentNetKeys(rng, config)
-    nickname = if config.nodeName == "auto": shortForm(netKeys)
-               else: config.nodeName
+    nickname =
+      if config.nodeName == "auto":
+        shortForm(netKeys)
+      else:
+        config.nodeName
     network = createEth2Node(
-      rng,
-      config,
-      netKeys,
-      metadata.cfg,
-      dag.forkDigests,
-      getBeaconTime,
+      rng, config, netKeys, metadata.cfg, dag.forkDigests, getBeaconTime,
       dag.headState.genesis_validators_root,
     ).valueOr:
       error "Failed to initialize node", err = error
@@ -888,8 +962,7 @@ proc init*(
   of SlashingDbKind.both:
     warn "Slashing DB v1 deprecated, writing only v2"
 
-  info "Loading slashing protection database (v2)",
-    path = config.validatorsDir()
+  info "Loading slashing protection database (v2)", path = config.validatorsDir()
 
   func getValidatorAndIdx(pubkey: ValidatorPubKey): Opt[ValidatorAndIndex] =
     getValidator(dag.headState.validators, pubkey)
@@ -908,46 +981,37 @@ proc init*(
 
   let
     keystoreCache = KeystoreCacheRef.init()
-    slashingProtectionDB =
-      SlashingProtectionDB.init(
-          dag.headState.genesis_validators_root,
-          config.validatorsDir(), SlashingDbName)
-    validatorPool = newClone(ValidatorPool.init(
-      slashingProtectionDB, config.doppelgangerDetection))
+    slashingProtectionDB = SlashingProtectionDB.init(
+      dag.headState.genesis_validators_root, config.validatorsDir(), SlashingDbName
+    )
+    validatorPool =
+      newClone(ValidatorPool.init(slashingProtectionDB, config.doppelgangerDetection))
 
     keymanagerInitResult = initKeymanagerServer(config, restServer)
-    keymanagerHost = if keymanagerInitResult.server != nil:
-      newClone KeymanagerHost.init(
-        validatorPool,
-        keystoreCache,
-        rng,
-        metadata.cfg.timeParams,
-        keymanagerInitResult.token,
-        config.validatorsDir,
-        config.secretsDir,
-        config.defaultFeeRecipient,
-        config.suggestedGasLimit,
-        config.defaultGraffitiBytes,
-        config.getDefaultBuilderConfig,
-        getValidatorAndIdx,
-        getBeaconTime,
-        getCapellaForkVersion,
-        getDenebForkEpoch,
-        getForkForEpoch,
-        getGenesisRoot)
-    else: nil
+    keymanagerHost =
+      if keymanagerInitResult.server != nil:
+        newClone KeymanagerHost.init(
+          validatorPool, keystoreCache, rng, metadata.cfg.timeParams,
+          keymanagerInitResult.token, config.validatorsDir, config.secretsDir,
+          config.defaultFeeRecipient, config.suggestedGasLimit,
+          config.defaultGraffitiBytes, config.getDefaultBuilderConfig,
+          getValidatorAndIdx, getBeaconTime, getCapellaForkVersion, getDenebForkEpoch,
+          getForkForEpoch, getGenesisRoot,
+        )
+      else:
+        nil
 
     stateTtlCache =
       if config.restCacheSize > 0:
         StateTtlCache.init(
           cacheSize = config.restCacheSize,
-          cacheTtl = chronos.seconds(config.restCacheTtl))
+          cacheTtl = chronos.seconds(config.restCacheTtl),
+        )
       else:
         nil
 
   if config.payloadBuilderEnable:
-    info "Using external payload builder",
-      payloadBuilderUrl = config.payloadBuilderUrl
+    info "Using external payload builder", payloadBuilderUrl = config.payloadBuilderUrl
 
   let node = BeaconNode(
     nickname: nickname,
@@ -966,11 +1030,12 @@ proc init*(
     validatorMonitor: validatorMonitor,
     stateTtlCache: stateTtlCache,
     shutdownEvent: newAsyncEvent(),
-    dynamicFeeRecipientsStore: newClone(DynamicFeeRecipientsStore.init()))
+    dynamicFeeRecipientsStore: newClone(DynamicFeeRecipientsStore.init()),
+  )
 
   node.initLightClient(
-    rng, metadata.cfg, dag.forkDigests,
-    getBeaconTime, dag.genesis_validators_root)
+    rng, metadata.cfg, dag.forkDigests, getBeaconTime, dag.genesis_validators_root
+  )
 
   await node.initFullNode(rng, dag, taskpool, getBeaconTime)
 
@@ -989,8 +1054,7 @@ func verifyFinalization(node: BeaconNode, slot: Slot) =
   # Intentionally, loudly assert. Point is to fail visibly and unignorably
   # during testing.
   if epoch >= 4 and slot mod SLOTS_PER_EPOCH > SETTLING_TIME_OFFSET:
-    let finalizedEpoch =
-      node.dag.finalizedHead.slot.epoch()
+    let finalizedEpoch = node.dag.finalizedHead.slot.epoch()
     # Finalization rule 234, that has the most lag slots among the cases, sets
     # state.finalized_checkpoint = old_previous_justified_checkpoint.epoch + 3
     # and then state.slot gets incremented, to increase the maximum offset, if
@@ -1009,10 +1073,8 @@ proc updateAttestationSubnetHandlers(node: BeaconNode, slot: Slot) =
     return
 
   let
-    aggregateSubnets =
-      node.consensusManager[].actionTracker.aggregateSubnets(slot)
-    stabilitySubnets =
-      node.consensusManager[].actionTracker.stabilitySubnets(slot)
+    aggregateSubnets = node.consensusManager[].actionTracker.aggregateSubnets(slot)
+    stabilitySubnets = node.consensusManager[].actionTracker.stabilitySubnets(slot)
     subnets = aggregateSubnets + stabilitySubnets
     validatorsCount = node.dag.headState.validators.lenu64
 
@@ -1031,11 +1093,15 @@ proc updateAttestationSubnetHandlers(node: BeaconNode, slot: Slot) =
     let forkDigest = node.dag.forkDigests[].atEpoch(gossipEpoch, node.dag.cfg)
     node.network.unsubscribeAttestationSubnets(unsubscribeSubnets, forkDigest)
     node.network.subscribeAttestationSubnets(
-      subscribeSubnets, forkDigest,
-      getAttestationSubnetTopicParams(node.dag.timeParams, validatorsCount))
+      subscribeSubnets,
+      forkDigest,
+      getAttestationSubnetTopicParams(node.dag.timeParams, validatorsCount),
+    )
 
   debug "Attestation subnets",
-    slot, epoch = slot.epoch, gossipState = node.gossipState,
+    slot,
+    epoch = slot.epoch,
+    gossipState = node.gossipState,
     stabilitySubnets = subnetLog(stabilitySubnets),
     aggregateSubnets = subnetLog(aggregateSubnets),
     prevSubnets = subnetLog(prevSubnets),
@@ -1046,10 +1112,12 @@ proc updateAttestationSubnetHandlers(node: BeaconNode, slot: Slot) =
 template updateNewPayloadGossipStatus(
     currentGossipState: var GossipState,
     name: static string,
-    getTopic: proc (forkDigest: ForkDigest): string {.noSideEffect.},
+    getTopic: proc(forkDigest: ForkDigest): string {.noSideEffect.},
     topicParams: TopicParams,
-    enableTopicMetrics = false): untyped =
-  template cfg(): auto = node.dag.cfg
+    enableTopicMetrics = false,
+): untyped =
+  template cfg(): auto =
+    node.dag.cfg
 
   let
     isBehind =
@@ -1067,8 +1135,7 @@ template updateNewPayloadGossipStatus(
     debug "Enabling " & name & " topic subscriptions",
       wallSlot = slot, targetGossipState
   elif currentGossipState.card > 0 and targetGossipState.card == 0:
-    debug "Disabling " & name & " topic subscriptions",
-      wallSlot = slot
+    debug "Disabling " & name & " topic subscriptions", wallSlot = slot
   else:
     # Individual forks added / removed
     discard
@@ -1083,38 +1150,41 @@ template updateNewPayloadGossipStatus(
 
   for gossipEpoch in newGossipEpochs:
     let forkDigest = node.dag.forkDigests[].atEpoch(gossipEpoch, cfg)
-    node.network.subscribe(
-      getTopic(forkDigest), topicParams, enableTopicMetrics)
+    node.network.subscribe(getTopic(forkDigest), topicParams, enableTopicMetrics)
 
   currentGossipState = targetGossipState
 
-proc updateBlocksGossipStatus*(
-    node: BeaconNode, slot: Slot, dagIsBehind: bool) =
+proc updateBlocksGossipStatus*(node: BeaconNode, slot: Slot, dagIsBehind: bool) =
   node.blocksGossipState.updateNewPayloadGossipStatus(
-    "blocks", getBeaconBlocksTopic,
-    getBlockTopicParams(node.dag.timeParams), enableTopicMetrics = true)
+    "blocks",
+    getBeaconBlocksTopic,
+    getBlockTopicParams(node.dag.timeParams),
+    enableTopicMetrics = true,
+  )
 
-proc updateEnvelopeGossipStatus*(
-    node: BeaconNode, slot: Slot, dagIsBehind: bool) =
+proc updateEnvelopeGossipStatus*(node: BeaconNode, slot: Slot, dagIsBehind: bool) =
   node.envelopeGossipState.updateNewPayloadGossipStatus(
-    "envelope", getExecutionPayloadTopic, basicParams())
+    "envelope", getExecutionPayloadTopic, basicParams()
+  )
 
-proc addPhase0MessageHandlers(
-    node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
+proc addPhase0MessageHandlers(node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
   let validatorsCount = node.dag.headState.validators.lenu64
   node.network.subscribe(
     getAttesterSlashingsTopic(forkDigest),
-    getAttesterSlashingTopicParams(node.dag.timeParams))
+    getAttesterSlashingTopicParams(node.dag.timeParams),
+  )
   node.network.subscribe(
     getProposerSlashingsTopic(forkDigest),
-    getProposerSlashingTopicParams(node.dag.timeParams))
+    getProposerSlashingTopicParams(node.dag.timeParams),
+  )
   node.network.subscribe(
-    getVoluntaryExitsTopic(forkDigest),
-    getVoluntaryExitTopicParams(node.dag.timeParams))
+    getVoluntaryExitsTopic(forkDigest), getVoluntaryExitTopicParams(node.dag.timeParams)
+  )
   node.network.subscribe(
     getAggregateAndProofsTopic(forkDigest),
     getAggregateProofTopicParams(node.dag.timeParams, validatorsCount),
-    enableTopicMetrics = true)
+    enableTopicMetrics = true,
+  )
 
   # updateAttestationSubnetHandlers subscribes attestation subnets
 
@@ -1132,14 +1202,18 @@ proc removePhase0MessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
 func hasSyncPubKey(node: BeaconNode, epoch: Epoch): auto =
   # Only used to determine which gossip topics to which to subscribe
   if node.config.subscribeAllSubnets:
-    (func(pubkey: ValidatorPubKey): bool {.closure.} = true)
+    (
+      func (pubkey: ValidatorPubKey): bool {.closure.} =
+        true
+    )
   else:
-    (func(pubkey: ValidatorPubKey): bool =
-      node.consensusManager[].actionTracker.hasSyncDuty(pubkey, epoch) or
-         pubkey in node.attachedValidators[].validators)
+    (
+      func (pubkey: ValidatorPubKey): bool =
+        node.consensusManager[].actionTracker.hasSyncDuty(pubkey, epoch) or
+          pubkey in node.attachedValidators[].validators
+    )
 
-func getCurrentSyncCommiteeSubnets(
-    node: BeaconNode, epoch: Epoch): SyncnetBits =
+func getCurrentSyncCommiteeSubnets(node: BeaconNode, epoch: Epoch): SyncnetBits =
   let syncCommittee = withState(node.dag.headState):
     when consensusFork >= ConsensusFork.Altair:
       forkyState.data.current_sync_committee
@@ -1148,8 +1222,7 @@ func getCurrentSyncCommiteeSubnets(
 
   getSyncSubnets(node.hasSyncPubKey(epoch), syncCommittee)
 
-func getNextSyncCommitteeSubnets(
-    node: BeaconNode, epoch: Epoch): SyncnetBits =
+func getNextSyncCommitteeSubnets(node: BeaconNode, epoch: Epoch): SyncnetBits =
   let syncCommittee = withState(node.dag.headState):
     when consensusFork >= ConsensusFork.Altair:
       forkyState.data.next_sync_committee
@@ -1158,7 +1231,8 @@ func getNextSyncCommitteeSubnets(
 
   getSyncSubnets(
     node.hasSyncPubKey((epoch.sync_committee_period + 1).start_slot().epoch),
-    syncCommittee)
+    syncCommittee,
+  )
 
 func getSyncCommitteeSubnets(node: BeaconNode, epoch: Epoch): SyncnetBits =
   let
@@ -1168,7 +1242,7 @@ func getSyncCommitteeSubnets(node: BeaconNode, epoch: Epoch): SyncnetBits =
   # The end-slot tracker might call this when it's theoretically applicable,
   # but more than SYNC_COMMITTEE_SUBNET_COUNT epochs from when the next sync
   # committee period begins, in which case `epochsToNextSyncPeriod` is none.
-  if  epochsToSyncPeriod.isNone or
+  if epochsToSyncPeriod.isNone or
       epoch + epochsToSyncPeriod.get < node.dag.cfg.ALTAIR_FORK_EPOCH:
     return subnets
 
@@ -1176,7 +1250,7 @@ func getSyncCommitteeSubnets(node: BeaconNode, epoch: Epoch): SyncnetBits =
 
 proc updateDataColumnSidecarHandlers(node: BeaconNode) =
   let prevSubnets = move(node.lastColumnCustodyIndices)
-  template subscribeSubnets: var seq[CustodyIndex] =
+  template subscribeSubnets(): var seq[CustodyIndex] =
     node.lastColumnCustodyIndices
 
   for i in node.validatorCustody.custodyGroups():
@@ -1185,8 +1259,7 @@ proc updateDataColumnSidecarHandlers(node: BeaconNode) =
       for gossipEpoch in node.gossipState:
         if gossipEpoch >= node.dag.cfg.FULU_FORK_EPOCH:
           let
-            forkDigest = node.dag.forkDigests[].atEpoch(
-              gossipEpoch, node.dag.cfg)
+            forkDigest = node.dag.forkDigests[].atEpoch(gossipEpoch, node.dag.cfg)
             topic = getDataColumnSidecarTopic(forkDigest, i)
           node.network.subscribe(topic, basicParams())
 
@@ -1195,13 +1268,11 @@ proc updateDataColumnSidecarHandlers(node: BeaconNode) =
       for gossipEpoch in node.gossipState:
         if gossipEpoch >= node.dag.cfg.FULU_FORK_EPOCH:
           let
-            forkDigest = node.dag.forkDigests[].atEpoch(
-              gossipEpoch, node.dag.cfg)
+            forkDigest = node.dag.forkDigests[].atEpoch(gossipEpoch, node.dag.cfg)
             topic = getDataColumnSidecarTopic(forkDigest, i)
           node.network.unsubscribe(topic)
 
-proc addAltairMessageHandlers(
-    node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
+proc addAltairMessageHandlers(node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
   node.addPhase0MessageHandlers(forkDigest, slot)
 
   # If this comes online near sync committee period, it'll immediately get
@@ -1214,41 +1285,44 @@ proc addAltairMessageHandlers(
     if syncnets[subcommitteeIdx]:
       node.network.subscribe(
         getSyncCommitteeTopic(forkDigest, subcommitteeIdx),
-        getSyncCommitteeSubnetTopicParams(node.dag.timeParams, validatorsCount))
+        getSyncCommitteeSubnetTopicParams(node.dag.timeParams, validatorsCount),
+      )
 
   node.network.subscribe(
     getSyncCommitteeContributionAndProofTopic(forkDigest),
-    getSyncContributionTopicParams(node.dag.timeParams))
+    getSyncContributionTopicParams(node.dag.timeParams),
+  )
 
   node.network.updateSyncnetsMetadata(syncnets)
 
-proc addCapellaMessageHandlers(
-    node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
+proc addCapellaMessageHandlers(node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
   node.addAltairMessageHandlers(forkDigest, slot)
   node.network.subscribe(
     getBlsToExecutionChangeTopic(forkDigest),
-    getBlsToExecutionChangeTopicParams(node.dag.timeParams))
+    getBlsToExecutionChangeTopicParams(node.dag.timeParams),
+  )
 
-proc addFuluMessageHandlers(
-    node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
+proc addFuluMessageHandlers(node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
   node.addCapellaMessageHandlers(forkDigest, slot)
 
   for i in node.lastColumnCustodyIndices:
     let topic = getDataColumnSidecarTopic(forkDigest, i)
     node.network.subscribe(topic, basicParams())
 
-proc addGloasMessageHandlers(
-    node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
+proc addGloasMessageHandlers(node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
   node.addFuluMessageHandlers(forkDigest, slot)
   node.network.subscribe(
     getExecutionPayloadBidTopic(forkDigest),
-    getExecutionPayloadBidTopicParams(node.dag.timeParams))
+    getExecutionPayloadBidTopicParams(node.dag.timeParams),
+  )
   node.network.subscribe(
     getPayloadAttestationMessageTopic(forkDigest),
-    getPayloadAttestationTopicParams(node.dag.timeParams))
+    getPayloadAttestationTopicParams(node.dag.timeParams),
+  )
   node.network.subscribe(
     getProposerPreferencesTopic(forkDigest),
-    getProposerPreferencesTopicParams(node.dag.timeParams))
+    getProposerPreferencesTopicParams(node.dag.timeParams),
+  )
 
 proc removeAltairMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
   node.removePhase0MessageHandlers(forkDigest)
@@ -1258,8 +1332,7 @@ proc removeAltairMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
       let idx = subcommitteeIdx
       node.network.unsubscribe(getSyncCommitteeTopic(forkDigest, idx))
 
-  node.network.unsubscribe(
-    getSyncCommitteeContributionAndProofTopic(forkDigest))
+  node.network.unsubscribe(getSyncCommitteeContributionAndProofTopic(forkDigest))
 
 proc removeCapellaMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
   node.removeAltairMessageHandlers(forkDigest)
@@ -1284,8 +1357,9 @@ proc removeGloasMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
   node.network.unsubscribe(getProposerPreferencesTopic(forkDigest))
 
 proc updateSyncCommitteeTopics(node: BeaconNode, slot: Slot) =
-  template lastSyncUpdate: untyped =
+  template lastSyncUpdate(): untyped =
     node.consensusManager[].actionTracker.lastSyncUpdate
+
   if lastSyncUpdate == Opt.some(slot.sync_committee_period()) and
       nearSyncCommitteePeriod(slot.epoch).isNone():
     # No need to update unless we're close to the next sync committee period or
@@ -1310,23 +1384,24 @@ proc updateSyncCommitteeTopics(node: BeaconNode, slot: Slot) =
     return
 
   let
-    newSyncnets =
-      syncnets - node.network.metadata.syncnets
-    oldSyncnets =
-      node.network.metadata.syncnets - syncnets
+    newSyncnets = syncnets - node.network.metadata.syncnets
+    oldSyncnets = node.network.metadata.syncnets - syncnets
     validatorsCount = node.dag.headState.validators.lenu64
 
   for subcommitteeIdx in SyncSubcommitteeIndex:
-    doAssert not (newSyncnets[subcommitteeIdx] and
-                  oldSyncnets[subcommitteeIdx])
+    doAssert not (newSyncnets[subcommitteeIdx] and oldSyncnets[subcommitteeIdx])
     for gossipEpoch in node.gossipState:
-      template topic(): auto = getSyncCommitteeTopic(
-        node.dag.forkDigests[].atEpoch(gossipEpoch, node.dag.cfg), subcommitteeIdx)
+      template topic(): auto =
+        getSyncCommitteeTopic(
+          node.dag.forkDigests[].atEpoch(gossipEpoch, node.dag.cfg), subcommitteeIdx
+        )
+
       if oldSyncnets[subcommitteeIdx]:
         node.network.unsubscribe(topic)
       elif newSyncnets[subcommitteeIdx]:
-        node.network.subscribe(topic, getSyncCommitteeSubnetTopicParams(
-          node.dag.timeParams, validatorsCount))
+        node.network.subscribe(
+          topic, getSyncCommitteeSubnetTopicParams(node.dag.timeParams, validatorsCount)
+        )
 
   node.network.updateSyncnetsMetadata(syncnets)
 
@@ -1342,26 +1417,27 @@ proc doppelgangerChecked(node: BeaconNode, epoch: Epoch) =
       validator.doppelgangerChecked(epoch - 1)
 
 proc maybeUpdateActionTrackerNextEpoch(
-    node: BeaconNode, forkyState: ForkyHashedBeaconState, currentSlot: Slot) =
+    node: BeaconNode, forkyState: ForkyHashedBeaconState, currentSlot: Slot
+) =
   let nextEpoch = currentSlot.epoch + 1
-  if node.consensusManager[].actionTracker.needsUpdate(
-      forkyState, nextEpoch):
+  if node.consensusManager[].actionTracker.needsUpdate(forkyState, nextEpoch):
     when typeof(forkyState).kind < ConsensusFork.Fulu:
-      let epochRef =
-        node.dag.getEpochRef(node.dag.head, nextEpoch, false).expect(
-          "Getting head EpochRef should never fail")
+      let epochRef = node.dag.getEpochRef(node.dag.head, nextEpoch, false)
+        .expect("Getting head EpochRef should never fail")
       node.consensusManager[].actionTracker.updateActions(
-        epochRef.shufflingRef, epochRef.beacon_proposers)
+        epochRef.shufflingRef, epochRef.beacon_proposers
+      )
     else:
       let
         shufflingRef = node.dag.getShufflingRef(node.dag.head, nextEpoch, false).valueOr:
           return
         nextEpochProposers = get_beacon_proposer_indices(
-          forkyState.data, shufflingRef.shuffled_active_validator_indices,
-          nextEpoch)
+          forkyState.data, shufflingRef.shuffled_active_validator_indices, nextEpoch
+        )
 
       node.consensusManager[].actionTracker.updateActions(
-        shufflingRef, nextEpochProposers)
+        shufflingRef, nextEpochProposers
+      )
 
 proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
   ## Subscribe to subnets that we are providing stability for or aggregating
@@ -1380,17 +1456,18 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     TOPIC_SUBSCRIBE_THRESHOLD_SLOTS = 64
     HYSTERESIS_BUFFER = 16
 
-  static: doAssert high(ConsensusFork) == ConsensusFork.Heze
+  static:
+    doAssert high(ConsensusFork) == ConsensusFork.Heze
 
   let
     head = node.dag.head
     headDistance =
-      if slot > head.slot: (slot - head.slot).uint64
-      else: 0'u64
-    isBehind =
-      headDistance > TOPIC_SUBSCRIBE_THRESHOLD_SLOTS + HYSTERESIS_BUFFER
-    targetGossipState =
-      getTargetGossipState(slot.epoch, node.dag.cfg, isBehind)
+      if slot > head.slot:
+        (slot - head.slot).uint64
+      else:
+        0'u64
+    isBehind = headDistance > TOPIC_SUBSCRIBE_THRESHOLD_SLOTS + HYSTERESIS_BUFFER
+    targetGossipState = getTargetGossipState(slot.epoch, node.dag.cfg, isBehind)
 
   doAssert targetGossipState.len <= 2
 
@@ -1408,18 +1485,15 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
       res = max(res, distinctBase(gossipEpoch))
     res
 
-  if  maxGossipEpoch(targetGossipState) < maxGossipEpoch(node.gossipState) and
+  if maxGossipEpoch(targetGossipState) < maxGossipEpoch(node.gossipState) and
       targetGossipState.len > 0:
     warn "Unexpected clock regression during transition",
-      targetGossipState,
-      gossipState = node.gossipState
+      targetGossipState, gossipState = node.gossipState
 
   if node.gossipState.len == 0 and targetGossipState.len > 0:
     # We are synced, so we will connect
     debug "Enabling topic subscriptions",
-      wallSlot = slot,
-      headSlot = head.slot,
-      headDistance, targetGossipState
+      wallSlot = slot, headSlot = head.slot, headDistance, targetGossipState
 
     node.processor[].setupDoppelgangerDetection(slot)
 
@@ -1428,56 +1502,56 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
 
     # We "know" the actions for the current and the next epoch
     withState(node.dag.headState):
-      if node.consensusManager[].actionTracker.needsUpdate(
-          forkyState, slot.epoch):
-        let epochRef = node.dag.getEpochRef(head, slot.epoch, false).expect(
-          "Getting head EpochRef should never fail")
+      if node.consensusManager[].actionTracker.needsUpdate(forkyState, slot.epoch):
+        let epochRef = node.dag.getEpochRef(head, slot.epoch, false)
+          .expect("Getting head EpochRef should never fail")
         node.consensusManager[].actionTracker.updateActions(
-          epochRef.shufflingRef, epochRef.beacon_proposers)
+          epochRef.shufflingRef, epochRef.beacon_proposers
+        )
 
       node.maybeUpdateActionTrackerNextEpoch(forkyState, slot)
 
   if node.gossipState.len > 0 and targetGossipState.len == 0:
     debug "Disabling topic subscriptions",
-      wallSlot = slot,
-      headSlot = head.slot,
-      headDistance
+      wallSlot = slot, headSlot = head.slot, headDistance
 
     node.processor[].clearDoppelgangerProtection()
 
   const removeMessageHandlers: array[ConsensusFork, auto] = [
     removePhase0MessageHandlers,
     removeAltairMessageHandlers,
-    removeAltairMessageHandlers,  # bellatrix (altair handlers, different forkDigest)
+    removeAltairMessageHandlers, # bellatrix (altair handlers, different forkDigest)
     removeCapellaMessageHandlers,
-    removeCapellaMessageHandlers,  # deneb (capella handlers, different forkDigest)
-    removeCapellaMessageHandlers,  # electra (capella handlers, different forkDigest)
+    removeCapellaMessageHandlers, # deneb (capella handlers, different forkDigest)
+    removeCapellaMessageHandlers, # electra (capella handlers, different forkDigest)
     removeFuluMessageHandlers,
     removeGloasMessageHandlers,
-    removeGloasMessageHandlers     # heze (gloas handlers, different forkDigest)
+    removeGloasMessageHandlers, # heze (gloas handlers, different forkDigest)
   ]
 
   for gossipEpoch in oldGossipEpochs:
     let gossipFork = node.dag.cfg.consensusForkAtEpoch(gossipEpoch)
     removeMessageHandlers[gossipFork](
-      node, node.dag.forkDigests[].atEpoch(gossipEpoch, node.dag.cfg))
+      node, node.dag.forkDigests[].atEpoch(gossipEpoch, node.dag.cfg)
+    )
 
   const addMessageHandlers: array[ConsensusFork, auto] = [
     addPhase0MessageHandlers,
     addAltairMessageHandlers,
-    addAltairMessageHandlers,  # bellatrix (altair handlers, different forkDigest)
+    addAltairMessageHandlers, # bellatrix (altair handlers, different forkDigest)
     addCapellaMessageHandlers,
-    addCapellaMessageHandlers,  # deneb (capella handlers, different forkDigest)
-    addCapellaMessageHandlers,  # electra (capella handlers, different forkDigest)
+    addCapellaMessageHandlers, # deneb (capella handlers, different forkDigest)
+    addCapellaMessageHandlers, # electra (capella handlers, different forkDigest)
     addFuluMessageHandlers,
     addGloasMessageHandlers,
-    addGloasMessageHandlers     # heze (gloas handlers, different forkDigest)
+    addGloasMessageHandlers, # heze (gloas handlers, different forkDigest)
   ]
 
   for gossipEpoch in newGossipEpochs:
     let gossipFork = node.dag.cfg.consensusForkAtEpoch(gossipEpoch)
     addMessageHandlers[gossipFork](
-      node, node.dag.forkDigests[].atEpoch(gossipEpoch, node.dag.cfg), slot)
+      node, node.dag.forkDigests[].atEpoch(gossipEpoch, node.dag.cfg), slot
+    )
 
   node.gossipState = targetGossipState
 
@@ -1526,34 +1600,39 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
   #
   # This must be before the advanceOffset/advanceCutoff.
   let
-    endOffset = node.dag.timeParams.payloadAttestationSlotOffset + nanos((
-      node.dag.timeParams.SLOT_DURATION.nanoseconds -
-      node.dag.timeParams.payloadAttestationSlotOffset.nanoseconds) div 6)
-    endCutoff = node.beaconClock.fromNow(
-      slot.start_beacon_time(node.dag.timeParams) + endOffset)
+    endOffset =
+      node.dag.timeParams.payloadAttestationSlotOffset +
+      nanos(
+        (
+          node.dag.timeParams.SLOT_DURATION.nanoseconds -
+          node.dag.timeParams.payloadAttestationSlotOffset.nanoseconds
+        ) div 6
+      )
+    endCutoff =
+      node.beaconClock.fromNow(slot.start_beacon_time(node.dag.timeParams) + endOffset)
   if endCutoff.inFuture:
     debug "Waiting for slot end", slot, endCutoff = shortLog(endCutoff.offset)
     await sleepAsync(endCutoff.offset)
 
   if node.dag.needStateCachesAndForkChoicePruning():
     if node.attachedValidators[].validators.len > 0:
-      node.attachedValidators[]
-          .slashingProtection
-          # pruning is only done if the DB is set to pruning mode.
-          .pruneAfterFinalization(
-            node.dag.finalizedHead.slot.epoch()
-          )
+      node.attachedValidators[].slashingProtection
+      # pruning is only done if the DB is set to pruning mode.
+        .pruneAfterFinalization(node.dag.finalizedHead.slot.epoch())
     let backfillSlot =
       if node.dag.needsBackfill():
         Opt.some(node.dag.backfill.slot)
       else:
         Opt.none(Slot)
     node.processor.fuluColumnQuarantine[].pruneAfterFinalization(
-      node.dag.finalizedHead.slot.epoch(), backfillSlot)
+      node.dag.finalizedHead.slot.epoch(), backfillSlot
+    )
     node.processor.gloasColumnQuarantine[].pruneAfterFinalization(
-      node.dag.finalizedHead.slot.epoch(), backfillSlot)
+      node.dag.finalizedHead.slot.epoch(), backfillSlot
+    )
     node.processor.quarantine[].pruneAfterFinalization(
-      node.dag.finalizedHead.slot.epoch())
+      node.dag.finalizedHead.slot.epoch()
+    )
 
   # Delay part of pruning until latency critical duties are done.
   # The other part of pruning, `pruneBlocksDAG`, is done eagerly.
@@ -1606,7 +1685,8 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
     if slot.epoch > 0:
       let justEnded = slot.epoch - Epoch(1)
       node.processor.seenProposerPreferences[
-        justEnded.uint64 mod (MIN_SEED_LOOKAHEAD + 2)].reset()
+        justEnded.uint64 mod (MIN_SEED_LOOKAHEAD + 2)
+      ].reset()
 
   # Update upcoming actions - we do this every slot in case a reorg happens
   let head = node.dag.head
@@ -1629,14 +1709,12 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
     # Pre-heat the shuffling cache for upcoming attestation duties, to avoid
     # having to compute them when REST API is requested at next epoch start.
     if (slot + 1).is_epoch:
-      discard node.dag.getShufflingRef(
-        head, slot.epoch + 2, preFinalized = false)
+      discard node.dag.getShufflingRef(head, slot.epoch + 2, preFinalized = false)
 
   let
     nextAttestationSlot =
       node.consensusManager[].actionTracker.getNextAttestationSlot(slot)
-    nextProposalSlot =
-      node.consensusManager[].actionTracker.getNextProposalSlot(slot)
+    nextProposalSlot = node.consensusManager[].actionTracker.getNextProposalSlot(slot)
     nextActionSlot = min(nextAttestationSlot, nextProposalSlot)
     nextActionWaitTime = saturate(fromNow(node.beaconClock, nextActionSlot))
 
@@ -1663,9 +1741,10 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
         since_sync_committee_period_start(syncCommitteeSlot)
       # int64 conversion is safe
       doAssert slotsToNextSyncCommitteePeriod <= SLOTS_PER_SYNC_COMMITTEE_PERIOD
-      "in " & toTimeLeftString(
-        node.dag.timeParams.SLOT_DURATION *
-        slotsToNextSyncCommitteePeriod.int64)
+      "in " &
+        toTimeLeftString(
+          node.dag.timeParams.SLOT_DURATION * slotsToNextSyncCommitteePeriod.int64
+        )
     else:
       "none"
 
@@ -1688,7 +1767,8 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
     if nextProposalSlot != FAR_FUTURE_SLOT:
       saturate(fromNow(node.beaconClock, nextProposalSlot)).toFloatSeconds()
     else:
-      Inf)
+      Inf
+  )
 
   sync_committee_active.set(if inCurrentSyncCommittee: 1 else: 0)
 
@@ -1703,11 +1783,17 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
   #
   # This must be after the endOffset/endCutoff.
   let
-    advanceOffset = node.dag.timeParams.payloadAttestationSlotOffset + nanos((
-      node.dag.timeParams.SLOT_DURATION.nanoseconds -
-      node.dag.timeParams.payloadAttestationSlotOffset.nanoseconds) div 2)
+    advanceOffset =
+      node.dag.timeParams.payloadAttestationSlotOffset +
+      nanos(
+        (
+          node.dag.timeParams.SLOT_DURATION.nanoseconds -
+          node.dag.timeParams.payloadAttestationSlotOffset.nanoseconds
+        ) div 2
+      )
     advanceCutoff = node.beaconClock.fromNow(
-      slot.start_beacon_time(node.dag.timeParams) + advanceOffset)
+      slot.start_beacon_time(node.dag.timeParams) + advanceOffset
+    )
 
   let proposalFcu =
     if advanceCutoff.inFuture:
@@ -1718,8 +1804,8 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
       await sleepAsync(advanceCutoff.offset)
       let
         nextSlot = slot + 1
-        nextSlotCutoff = node.beaconClock.fromNow(
-          nextSlot.start_beacon_time(node.dag.timeParams))
+        nextSlotCutoff =
+          node.beaconClock.fromNow(nextSlot.start_beacon_time(node.dag.timeParams))
         head = node.dag.head # could be a new head compared to earlier
 
       if nextSlotCutoff.inFuture and node.isSynced(head) and head.executionValid:
@@ -1744,22 +1830,20 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
   node.updateSyncCommitteeTopics(slot + 1)
 
   # TODO (cheatfate): This does not include VC provided validators balances.
-  node.validatorCustody.updateValidatorCustody(
-    slot, node.attachedValidatorBalanceTotal)
+  node.validatorCustody.updateValidatorCustody(slot, node.attachedValidatorBalanceTotal)
 
   # Update nfd field for BPOs
   node.network.updateNextForkDigest(
-    node.dag.cfg.nextForkDigestAtEpoch(node.dag.forkDigests[], epoch))
+    node.dag.cfg.nextForkDigestAtEpoch(node.dag.forkDigests[], epoch)
+  )
 
   await node.updateGossipStatus(slot + 1)
 
   if proposalFcu != nil:
     await proposalFcu
 
-func formatNextConsensusFork(
-    node: BeaconNode, withVanityArt = false): Opt[string] =
-  let consensusFork =
-    node.dag.cfg.consensusForkAtEpoch(node.dag.head.slot.epoch)
+func formatNextConsensusFork(node: BeaconNode, withVanityArt = false): Opt[string] =
+  let consensusFork = node.dag.cfg.consensusForkAtEpoch(node.dag.head.slot.epoch)
   if consensusFork == ConsensusFork.high:
     return Opt.none(string)
   let
@@ -1769,7 +1853,8 @@ func formatNextConsensusFork(
     return Opt.none(string)
   Opt.some(
     (if withVanityArt: nextConsensusFork.getVanityMascot & " " else: "") &
-    $nextConsensusFork & ":" & $nextForkEpoch)
+      $nextConsensusFork & ":" & $nextForkEpoch
+  )
 
 proc syncStatus(node: BeaconNode, wallSlot: Slot): string =
   node.syncOverseer.syncStatusMessage()
@@ -1777,8 +1862,9 @@ proc syncStatus(node: BeaconNode, wallSlot: Slot): string =
 when defined(windows):
   from winservice import establishWindowsService, reportServiceStatusSuccess
 
-proc onSlotStart(node: BeaconNode, wallTime: BeaconTime,
-                 lastSlot: Slot): Future[bool] {.async.} =
+proc onSlotStart(
+    node: BeaconNode, wallTime: BeaconTime, lastSlot: Slot
+): Future[bool] {.async.} =
   ## Called at the beginning of a slot - usually every slot, but sometimes might
   ## skip a few in case we're running late.
   ## wallTime: current system time - we will strive to perform all duties up
@@ -1824,8 +1910,7 @@ proc onSlotStart(node: BeaconNode, wallTime: BeaconTime,
   beacon_current_epoch.set wallSlot.epoch.toGaugeValue
 
   # both non-negative, so difference can't overflow or underflow int64
-  finalization_delay.set(
-    wallSlot.epoch.toGaugeValue - finalizedEpoch.toGaugeValue)
+  finalization_delay.set(wallSlot.epoch.toGaugeValue - finalizedEpoch.toGaugeValue)
 
   if node.config.strictVerification:
     verifyFinalization(node, wallSlot)
@@ -1838,7 +1923,7 @@ proc onSlotStart(node: BeaconNode, wallTime: BeaconTime,
   # https://github.com/ethereum/builder-specs/blob/v0.4.0/specs/bellatrix/validator.md#registration-dissemination
   # This specification suggests validators re-submit to builder software every
   # `EPOCHS_PER_VALIDATOR_REGISTRATION_SUBMISSION` epochs.
-  if  wallSlot.is_epoch and
+  if wallSlot.is_epoch and
       wallSlot.epoch mod EPOCHS_PER_VALIDATOR_REGISTRATION_SUBMISSION == 0:
     asyncSpawn node.registerValidators(wallSlot.epoch)
 
@@ -1864,7 +1949,7 @@ proc runSlotLoop(node: BeaconNode, startTime: BeaconTime) {.async.} =
 
     let
       wallTime = node.beaconClock.now()
-      wallSlot = wallTime.slotOrZero(node.dag.timeParams)  # Always >= GENESIS!
+      wallSlot = wallTime.slotOrZero(node.dag.timeParams) # Always >= GENESIS!
 
     if wallSlot < nextSlot:
       # While we were sleeping, the system clock changed and time moved
@@ -1886,8 +1971,7 @@ proc runSlotLoop(node: BeaconNode, startTime: BeaconTime) {.async.} =
         wallSlot = shortLog(wallSlot)
 
       # cur & next slot remain the same
-      timeToNextSlot =
-        nextSlot.start_beacon_time(node.dag.timeParams) - wallTime
+      timeToNextSlot = nextSlot.start_beacon_time(node.dag.timeParams) - wallTime
       continue
 
     if wallSlot > nextSlot + SLOTS_PER_EPOCH:
@@ -1903,8 +1987,7 @@ proc runSlotLoop(node: BeaconNode, startTime: BeaconTime) {.async.} =
       curSlot = wallSlot - SLOTS_PER_EPOCH
     elif wallSlot > nextSlot:
       notice "Missed expected slot start, catching up",
-        delay = shortLog(
-          wallTime - nextSlot.start_beacon_time(node.dag.timeParams)),
+        delay = shortLog(wallTime - nextSlot.start_beacon_time(node.dag.timeParams)),
         curSlot = shortLog(curSlot),
         nextSlot = shortLog(curSlot)
 
@@ -1973,93 +2056,115 @@ proc installMessageValidators(node: BeaconNode) =
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#beacon_block
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#modified-beacon_block
           node.network.addValidator(
-            getBeaconBlocksTopic(digest), proc (
-              signedBlock: consensusFork.SignedBeaconBlock,
-              src: PeerId,
+            getBeaconBlocksTopic(digest),
+            proc(
+                signedBlock: consensusFork.SignedBeaconBlock, src: PeerId
             ): ValidationResult =
               if node.shouldSyncViaLightClient(node.currentSlot):
                 toValidationResult(
-                  node.lightBlockProcessor.processSignedBeaconBlock(
-                    signedBlock))
+                  node.lightBlockProcessor.processSignedBeaconBlock(signedBlock)
+                )
               else:
-                let res =
-                  toValidationResult(
-                    node.processor[].processSignedBeaconBlock(
-                      MsgSource.gossip, signedBlock))
+                let res = toValidationResult(
+                  node.processor[].processSignedBeaconBlock(
+                    MsgSource.gossip, signedBlock
+                  )
+                )
                 if res == ValidationResult.Accept:
                   node.eventBus.blockGossipPeerQueue.emit(
-                    EventBeaconBlockGossipPeerObject.init(signedBlock, src))
-                res)
+                    EventBeaconBlockGossipPeerObject.init(signedBlock, src)
+                  )
+                res,
+          )
 
           # execution_payload_bid
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-execution_payload_bid
           when consensusFork >= ConsensusFork.Gloas:
             node.network.addValidator(
-              getExecutionPayloadBidTopic(digest), proc (
-                signedBid: gloas.SignedExecutionPayloadBid,
-                src: PeerId
+              getExecutionPayloadBidTopic(digest),
+              proc(
+                  signedBid: gloas.SignedExecutionPayloadBid, src: PeerId
               ): ValidationResult =
                 toValidationResult(
-                  node.processor[].processExecutionPayloadBid(signedBid)))
+                  node.processor[].processExecutionPayloadBid(signedBid)
+                ),
+            )
 
           # execution_payload
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-execution_payload
           when consensusFork >= ConsensusFork.Gloas:
             node.network.addValidator(
-              getExecutionPayloadTopic(digest), proc (
-                signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
-                src: PeerId,
+              getExecutionPayloadTopic(digest),
+              proc(
+                  signedEnvelope: gloas.SignedExecutionPayloadEnvelope, src: PeerId
               ): ValidationResult =
                 if node.shouldSyncViaLightClient(node.currentSlot):
                   toValidationResult(
                     node.lightBlockProcessor.processExecutionPayloadEnvelope(
-                      signedEnvelope))
+                      signedEnvelope
+                    )
+                  )
                 else:
                   toValidationResult(
                     node.processor[].processExecutionPayloadEnvelope(
-                      MsgSource.gossip, signedEnvelope)))
+                      MsgSource.gossip, signedEnvelope
+                    )
+                  ),
+            )
 
           # payload_attestation_message
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-payload_attestation_message
           when consensusFork >= ConsensusFork.Gloas:
             node.network.addAsyncValidator(
-              getPayloadAttestationMessageTopic(digest), proc (
-                payloadAttestationMessage: PayloadAttestationMessage,
-                src: PeerId
-              ): Future[ValidationResult] {.
-                   async: (raises: [CancelledError]).} =
+              getPayloadAttestationMessageTopic(digest),
+              proc(
+                  payloadAttestationMessage: PayloadAttestationMessage, src: PeerId
+              ): Future[ValidationResult] {.async: (raises: [CancelledError]).} =
                 return toValidationResult(
                   await node.processor.processPayloadAttestationMessage(
-                    payloadAttestationMessage, checkSignature = true,
-                    checkValidator = false)))
+                    payloadAttestationMessage,
+                    checkSignature = true,
+                    checkValidator = false,
+                  )
+                ),
+            )
 
           # proposer_preferences
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-proposer_preferences
           when consensusFork >= ConsensusFork.Gloas:
             node.network.addValidator(
-              getProposerPreferencesTopic(digest), proc(
-                signed_preferences: SignedProposerPreferences,
-                src: PeerId
+              getProposerPreferencesTopic(digest),
+              proc(
+                  signed_preferences: SignedProposerPreferences, src: PeerId
               ): ValidationResult =
                 toValidationResult(
                   node.processor.processProposerPreferences(
-                    MsgSource.gossip, signed_preferences)))
+                    MsgSource.gossip, signed_preferences
+                  )
+                ),
+            )
 
           # beacon_attestation_{subnet_id}
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/electra/p2p-interface.md#modified-beacon_attestation_subnet_id
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#modified-beacon_attestation_subnet_id
           for it in SubnetId:
-            closureScope:  # Needed for inner `proc`; don't lift it out of loop.
+            closureScope: # Needed for inner `proc`; don't lift it out of loop.
               let subnet_id = it
               node.network.addAsyncValidator(
-                getAttestationTopic(digest, subnet_id), proc (
-                  attestation: SingleAttestation, src: PeerId
-                ): Future[ValidationResult] {.
-                    async: (raises: [CancelledError]).} =
+                getAttestationTopic(digest, subnet_id),
+                proc(
+                    attestation: SingleAttestation, src: PeerId
+                ): Future[ValidationResult] {.async: (raises: [CancelledError]).} =
                   return toValidationResult(
                     await node.processor.processAttestation(
-                      MsgSource.gossip, attestation, subnet_id,
-                      checkSignature = true, checkValidator = false)))
+                      MsgSource.gossip,
+                      attestation,
+                      subnet_id,
+                      checkSignature = true,
+                      checkValidator = false,
+                    )
+                  ),
+              )
 
           # beacon_aggregate_and_proof
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/electra/p2p-interface.md#modified-beacon_aggregate_and_proof
@@ -2067,136 +2172,158 @@ proc installMessageValidators(node: BeaconNode) =
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#modified-beacon_attestation_subnet_id
           when consensusFork >= ConsensusFork.Gloas:
             node.network.addAsyncValidator(
-              getAggregateAndProofsTopic(digest), proc (
-                signedAggregateAndProof: gloas.SignedAggregateAndProof,
-                src: PeerId
-              ): Future[ValidationResult] {.
-                  async: (raises: [CancelledError]).} =
+              getAggregateAndProofsTopic(digest),
+              proc(
+                  signedAggregateAndProof: gloas.SignedAggregateAndProof, src: PeerId
+              ): Future[ValidationResult] {.async: (raises: [CancelledError]).} =
                 return toValidationResult(
                   await node.processor.processSignedAggregateAndProof(
-                    MsgSource.gossip, signedAggregateAndProof)))
+                    MsgSource.gossip, signedAggregateAndProof
+                  )
+                ),
+            )
           else:
             node.network.addAsyncValidator(
-              getAggregateAndProofsTopic(digest), proc (
-                signedAggregateAndProof: electra.SignedAggregateAndProof,
-                src: PeerId
-              ): Future[ValidationResult] {.
-                  async: (raises: [CancelledError]).} =
+              getAggregateAndProofsTopic(digest),
+              proc(
+                  signedAggregateAndProof: electra.SignedAggregateAndProof, src: PeerId
+              ): Future[ValidationResult] {.async: (raises: [CancelledError]).} =
                 return toValidationResult(
                   await node.processor.processSignedAggregateAndProof(
-                    MsgSource.gossip, signedAggregateAndProof)))
+                    MsgSource.gossip, signedAggregateAndProof
+                  )
+                ),
+            )
 
           # attester_slashing
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#attester_slashing
           # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.6/specs/electra/p2p-interface.md#modifications-in-electra
           when consensusFork >= ConsensusFork.Gloas:
             node.network.addValidator(
-              getAttesterSlashingsTopic(digest), proc (
-                attesterSlashing: gloas.AttesterSlashing,
-                src: PeerId
+              getAttesterSlashingsTopic(digest),
+              proc(
+                  attesterSlashing: gloas.AttesterSlashing, src: PeerId
               ): ValidationResult =
                 toValidationResult(
                   node.processor[].processAttesterSlashing(
-                    MsgSource.gossip, attesterSlashing)))
+                    MsgSource.gossip, attesterSlashing
+                  )
+                ),
+            )
           else:
             node.network.addValidator(
-              getAttesterSlashingsTopic(digest), proc (
-                attesterSlashing: electra.AttesterSlashing,
-                src: PeerId
+              getAttesterSlashingsTopic(digest),
+              proc(
+                  attesterSlashing: electra.AttesterSlashing, src: PeerId
               ): ValidationResult =
                 toValidationResult(
                   node.processor[].processAttesterSlashing(
-                    MsgSource.gossip, attesterSlashing)))
+                    MsgSource.gossip, attesterSlashing
+                  )
+                ),
+            )
 
           # proposer_slashing
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#proposer_slashing
           node.network.addValidator(
-            getProposerSlashingsTopic(digest), proc (
-              proposerSlashing: ProposerSlashing,
-              src: PeerId
-            ): ValidationResult =
+            getProposerSlashingsTopic(digest),
+            proc(proposerSlashing: ProposerSlashing, src: PeerId): ValidationResult =
               toValidationResult(
                 node.processor[].processProposerSlashing(
-                  MsgSource.gossip, proposerSlashing)))
+                  MsgSource.gossip, proposerSlashing
+                )
+              ),
+          )
 
           # voluntary_exit
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#voluntary_exit
           node.network.addValidator(
-            getVoluntaryExitsTopic(digest), proc (
-              signedVoluntaryExit: SignedVoluntaryExit,
-              src: PeerId
+            getVoluntaryExitsTopic(digest),
+            proc(
+                signedVoluntaryExit: SignedVoluntaryExit, src: PeerId
             ): ValidationResult =
               toValidationResult(
                 node.processor[].processSignedVoluntaryExit(
-                  MsgSource.gossip, signedVoluntaryExit)))
+                  MsgSource.gossip, signedVoluntaryExit
+                )
+              ),
+          )
 
           # sync_committee_{subnet_id}
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/altair/p2p-interface.md#new-sync_committee_subnet_id
           for subcommitteeIdx in SyncSubcommitteeIndex:
-            closureScope:  # Needed for inner `proc`; don't lift it out of loop.
+            closureScope: # Needed for inner `proc`; don't lift it out of loop.
               let idx = subcommitteeIdx
               node.network.addAsyncValidator(
-                getSyncCommitteeTopic(digest, idx), proc (
-                  msg: SyncCommitteeMessage,
-                  src: PeerId
-                ): Future[ValidationResult] {.
-                    async: (raises: [CancelledError]).} =
+                getSyncCommitteeTopic(digest, idx),
+                proc(
+                    msg: SyncCommitteeMessage, src: PeerId
+                ): Future[ValidationResult] {.async: (raises: [CancelledError]).} =
                   return toValidationResult(
                     await node.processor.processSyncCommitteeMessage(
-                      MsgSource.gossip, msg, idx)))
+                      MsgSource.gossip, msg, idx
+                    )
+                  ),
+              )
 
           # sync_committee_contribution_and_proof
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/altair/p2p-interface.md#new-sync_committee_contribution_and_proof
           node.network.addAsyncValidator(
-            getSyncCommitteeContributionAndProofTopic(digest), proc (
-              msg: SignedContributionAndProof,
-              src: PeerId
+            getSyncCommitteeContributionAndProofTopic(digest),
+            proc(
+                msg: SignedContributionAndProof, src: PeerId
             ): Future[ValidationResult] {.async: (raises: [CancelledError]).} =
               return toValidationResult(
                 await node.processor.processSignedContributionAndProof(
-                  MsgSource.gossip, msg)))
+                  MsgSource.gossip, msg
+                )
+              ),
+          )
 
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/capella/p2p-interface.md#new-bls_to_execution_change
           node.network.addAsyncValidator(
-            getBlsToExecutionChangeTopic(digest), proc (
-              msg: SignedBLSToExecutionChange,
-              src: PeerId
+            getBlsToExecutionChangeTopic(digest),
+            proc(
+                msg: SignedBLSToExecutionChange, src: PeerId
             ): Future[ValidationResult] {.async: (raises: [CancelledError]).} =
               return toValidationResult(
-                await node.processor.processBlsToExecutionChange(
-                  MsgSource.gossip, msg)))
+                await node.processor.processBlsToExecutionChange(MsgSource.gossip, msg)
+              ),
+          )
 
           # data_column_sidecar_{subnet_id}
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/fulu/p2p-interface.md#new-data_column_sidecar_subnet_id
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#modified-data_column_sidecar_subnet_id
           when consensusFork >= ConsensusFork.Gloas:
-            for it in 0'u64..<node.dag.cfg.NUMBER_OF_CUSTODY_GROUPS:
+            for it in 0'u64 ..< node.dag.cfg.NUMBER_OF_CUSTODY_GROUPS:
               closureScope:
                 let subnet_id = it
                 node.network.addAsyncValidator(
-                  getDataColumnSidecarTopic(digest, subnet_id), proc (
-                    dataColumnSidecar: gloas.DataColumnSidecar,
-                    src: PeerId
-                  ): Future[ValidationResult] {.
-                      async: (raises: [CancelledError]).} =
+                  getDataColumnSidecarTopic(digest, subnet_id),
+                  proc(
+                      dataColumnSidecar: gloas.DataColumnSidecar, src: PeerId
+                  ): Future[ValidationResult] {.async: (raises: [CancelledError]).} =
                     return toValidationResult(
                       await node.processor.processDataColumnSidecar(
-                        MsgSource.gossip, newClone(dataColumnSidecar),
-                        subnet_id)))
+                        MsgSource.gossip, newClone(dataColumnSidecar), subnet_id
+                      )
+                    ),
+                )
           elif consensusFork == ConsensusFork.Fulu:
-            for it in 0'u64..<node.dag.cfg.NUMBER_OF_CUSTODY_GROUPS:
+            for it in 0'u64 ..< node.dag.cfg.NUMBER_OF_CUSTODY_GROUPS:
               closureScope:
                 let subnet_id = it
                 node.network.addAsyncValidator(
-                  getDataColumnSidecarTopic(digest, subnet_id), proc (
-                    dataColumnSidecar: fulu.DataColumnSidecar,
-                    src: PeerId
-                  ): Future[ValidationResult] {.
-                      async: (raises: [CancelledError]).} =
+                  getDataColumnSidecarTopic(digest, subnet_id),
+                  proc(
+                      dataColumnSidecar: fulu.DataColumnSidecar, src: PeerId
+                  ): Future[ValidationResult] {.async: (raises: [CancelledError]).} =
                     return toValidationResult(
                       await node.processor.processDataColumnSidecar(
-                        MsgSource.gossip, newClone(dataColumnSidecar),
-                        subnet_id)))
+                        MsgSource.gossip, newClone(dataColumnSidecar), subnet_id
+                      )
+                    ),
+                )
 
   node.installLightClientMessageValidators()
 
@@ -2230,8 +2357,8 @@ proc run*(node: BeaconNode, stopper: StopFuture) {.raises: [CatchableError].} =
   let
     head = node.dag.head
     finalizedHead = node.dag.finalizedHead
-    genesisTime = node.beaconClock.fromNow(
-      GENESIS_SLOT.start_beacon_time(node.dag.timeParams))
+    genesisTime =
+      node.beaconClock.fromNow(GENESIS_SLOT.start_beacon_time(node.dag.timeParams))
 
   notice "Starting beacon node",
     version = fullVersionStr,
@@ -2239,8 +2366,7 @@ proc run*(node: BeaconNode, stopper: StopFuture) {.raises: [CatchableError].} =
     enr = node.network.announcedENR.toURI,
     peerId = $node.network.switch.peerInfo.peerId,
     timeSinceFinalization =
-      node.beaconClock.now() -
-      finalizedHead.slot.start_beacon_time(node.dag.timeParams),
+      node.beaconClock.now() - finalizedHead.slot.start_beacon_time(node.dag.timeParams),
     head = shortLog(head),
     justified = shortLog(node.dag.headState.current_justified_checkpoint),
     finalized = shortLog(node.dag.headState.finalized_checkpoint),
@@ -2289,7 +2415,8 @@ proc run*(node: BeaconNode, stopper: StopFuture) {.raises: [CatchableError].} =
     # Consider using different strategies that would detect such
     # race conditions.
     asyncSpawn node.pollForDynamicValidators(
-      web3signerUrl, node.config.web3signerUpdateInterval)
+      web3signerUrl, node.config.web3signerUpdateInterval
+    )
 
   asyncSpawn runSlotLoop(node, wallTime)
   asyncSpawn runOnSecondLoop(node)
@@ -2309,22 +2436,25 @@ proc run*(node: BeaconNode, stopper: StopFuture) {.raises: [CatchableError].} =
 
 when not defined(windows):
   proc initStatusBar(node: BeaconNode) {.raises: [ValueError].} =
-    if not isatty(stdout): return
-    if not node.config.statusBarEnabled: return
+    if not isatty(stdout):
+      return
+    if not node.config.statusBarEnabled:
+      return
 
     try:
       enableTrueColors()
     except Exception as exc: # TODO Exception
       error "Couldn't enable colors", err = exc.msg
 
-    template safe: lent BlockId =
+    template safe(): lent BlockId =
       node.attestationPool[].forkChoice.retrieve_fast_confirmed_bid()
 
     var stored_justified: Opt[BlockSlot]
-    template justified: lent BlockSlot =
+    template justified(): lent BlockSlot =
       if stored_justified.isNone:
         stored_justified.ok node.dag.head.atEpochStart(
-          node.dag.headState.current_justified_checkpoint.epoch)
+          node.dag.headState.current_justified_checkpoint.epoch
+        )
       stored_justified.unsafeGet
 
     proc dataResolver(expr: string): string {.raises: [].} =
@@ -2338,13 +2468,10 @@ when not defined(windows):
       case expr.toLowerAscii
       of "version":
         versionAsStr
-
       of "full_version":
         fullVersionStr
-
       of "connected_peers":
         $(node.connectedPeersCount)
-
       of "head_root":
         shortLog(node.dag.head.root)
       of "head_epoch":
@@ -2353,7 +2480,6 @@ when not defined(windows):
         $(node.dag.head.slot.since_epoch_start)
       of "head_slot":
         $(node.dag.head.slot)
-
       of "safe_root":
         shortLog(safe.root)
       of "safe_epoch":
@@ -2362,7 +2488,6 @@ when not defined(windows):
         $(safe.slot.since_epoch_start)
       of "safe_slot":
         $(safe.slot)
-
       of "justifed_root":
         shortLog(justified.blck.root)
       of "justifed_epoch":
@@ -2371,7 +2496,6 @@ when not defined(windows):
         $(justified.slot.since_epoch_start)
       of "justifed_slot":
         $(justified.slot)
-
       of "finalized_root":
         shortLog(node.dag.finalizedHead.blck.root)
       of "finalized_epoch":
@@ -2380,27 +2504,21 @@ when not defined(windows):
         $(node.dag.finalizedHead.slot.since_epoch_start)
       of "finalized_slot":
         $(node.dag.finalizedHead.slot)
-
       of "epoch":
         $node.currentSlot.epoch
-
       of "epoch_slot":
         $(node.currentSlot.since_epoch_start)
-
       of "slot":
         $node.currentSlot
-
       of "slots_per_epoch":
         $SLOTS_PER_EPOCH
-
       of "slot_trailing_digits":
         var slotStr = $node.currentSlot
-        if slotStr.len > 3: slotStr = slotStr[^3..^1]
+        if slotStr.len > 3:
+          slotStr = slotStr[^3 ..^ 1]
         slotStr
-
       of "attached_validators_balance":
         formatGwei(node.attachedValidatorBalanceTotal)
-
       of "next_consensus_fork":
         let nextConsensusForkDescription =
           node.formatNextConsensusFork(withVanityArt = true)
@@ -2408,7 +2526,6 @@ when not defined(windows):
           ""
         else:
           " (scheduled " & nextConsensusForkDescription.get & ")"
-
       of "sync_status":
         node.syncStatus(node.currentSlot)
       else:
@@ -2417,24 +2534,23 @@ when not defined(windows):
         # an error message to the user.
         "$" & expr
 
-    var statusBar = StatusBarView.init(
-      node.config.statusBarContents,
-      dataResolver)
+    var statusBar = StatusBarView.init(node.config.statusBarContents, dataResolver)
 
     when defaultChroniclesStream.outputs.type.arity == 2:
       let tmp = defaultChroniclesStream.outputs[0].writer
 
-      defaultChroniclesStream.outputs[0].writer =
-        proc (logLevel: LogLevel, msg: LogOutputStr) {.raises: [].} =
-          try:
-            # p.hidePrompt
-            erase statusBar
-            # p.writeLine msg
-            tmp(logLevel, msg)
-            render statusBar
-            # p.showPrompt
-          except Exception as e: # render raises Exception
-            logLoggingFailure(cstring(msg), e)
+      defaultChroniclesStream.outputs[0].writer = proc(
+          logLevel: LogLevel, msg: LogOutputStr
+      ) {.raises: [].} =
+        try:
+          # p.hidePrompt
+          erase statusBar
+          # p.writeLine msg
+          tmp(logLevel, msg)
+          render statusBar
+          # p.showPrompt
+        except Exception as e: # render raises Exception
+          logLoggingFailure(cstring(msg), e)
 
     proc statusBarUpdatesPollingLoop() {.async.} =
       try:
@@ -2452,10 +2568,7 @@ proc doRunBeaconNode(
     config: var BeaconNodeConf, rng: ref HmacDrbgContext
 ) {.raises: [CatchableError].} =
   info "Launching beacon node",
-    version = fullVersionStr,
-    const_preset,
-    cmdParams = commandLineParams(),
-    config
+    version = fullVersionStr, const_preset, cmdParams = commandLineParams(), config
 
   ProcessState.setupStopHandlers()
 
@@ -2494,9 +2607,10 @@ proc doRunBeaconNode(
   else:
     node.run(nil)
 
-proc doRecord(config: BeaconNodeConf, rng: ref HmacDrbgContext) {.
-    raises: [CatchableError].} =
-  case config.recordCmd:
+proc doRecord(
+    config: BeaconNodeConf, rng: ref HmacDrbgContext
+) {.raises: [CatchableError].} =
+  case config.recordCmd
   of RecordCmd.create:
     let netKeys = getPersistentNetKeys(rng, config)
 
@@ -2513,28 +2627,38 @@ proc doRecord(config: BeaconNodeConf, rng: ref HmacDrbgContext) {.
         fatal "Invalid field pair"
         quit QuitFailure
 
-    let record = enr.Record.init(
-      config.seqNumber,
-      netKeys.seckey.asEthKey,
-      Opt.some(config.ipExt),
-      if config.tcpExtEnabled: Opt.some(config.tcpPortExt) else: Opt.none(Port),
-      Opt.some(config.udpPortExt),
-      if config.quicExtEnabled: Opt.some(config.quicPortExt) else: Opt.none(Port),
-      fieldPairs).expect("Record within size limits")
+    let record = enr.Record
+      .init(
+        config.seqNumber,
+        netKeys.seckey.asEthKey,
+        Opt.some(config.ipExt),
+        if config.tcpExtEnabled:
+          Opt.some(config.tcpPortExt)
+        else:
+          Opt.none(Port),
+        Opt.some(config.udpPortExt),
+        if config.quicExtEnabled:
+          Opt.some(config.quicPortExt)
+        else:
+          Opt.none(Port),
+        fieldPairs,
+      )
+      .expect("Record within size limits")
 
     echo record.toURI()
-
   of RecordCmd.print:
     echo $config.recordPrint
 
-proc doWeb3Cmd(config: BeaconNodeConf, rng: var HmacDrbgContext)
-    {.raises: [CatchableError].} =
-  case config.web3Cmd:
+proc doWeb3Cmd(
+    config: BeaconNodeConf, rng: var HmacDrbgContext
+) {.raises: [CatchableError].} =
+  case config.web3Cmd
   of Web3Cmd.test:
-    waitFor testWeb3Provider(config.web3TestUrl,
-                             rng.loadJwtSecret(config, allowCreate = true))
+    waitFor testWeb3Provider(
+      config.web3TestUrl, rng.loadJwtSecret(config, allowCreate = true)
+    )
 
-proc doSlashingExport(conf: BeaconNodeConf) {.raises: [IOError].}=
+proc doSlashingExport(conf: BeaconNodeConf) {.raises: [IOError].} =
   let
     dir = conf.validatorsDir()
     filetrunc = SlashingDbName
@@ -2543,7 +2667,7 @@ proc doSlashingExport(conf: BeaconNodeConf) {.raises: [IOError].}=
 
   let interchange = conf.exportedInterchangeFile.string
   db.exportSlashingInterchange(interchange, conf.exportedValidators)
-  echo "Export finished: '", dir/filetrunc & ".sqlite3" , "' into '", interchange, "'"
+  echo "Export finished: '", dir / filetrunc & ".sqlite3", "' into '", interchange, "'"
 
 proc doSlashingImport(conf: BeaconNodeConf) {.raises: [IOError].} =
   let
@@ -2555,8 +2679,7 @@ proc doSlashingImport(conf: BeaconNodeConf) {.raises: [IOError].} =
 
   var spdir: SPDIR
   try:
-    spdir = Json.loadFile(interchange, SPDIR,
-                          requireAllFields = true)
+    spdir = Json.loadFile(interchange, SPDIR, requireAllFields = true)
   except SerializationError as err:
     writeStackTrace()
     stderr.write $Json & " load issue for file \"", interchange, "\"\n"
@@ -2568,7 +2691,7 @@ proc doSlashingImport(conf: BeaconNodeConf) {.raises: [IOError].} =
     genesis_validators_root = Eth2Digest spdir.metadata.genesis_validators_root,
     basePath = dir,
     dbname = filetrunc,
-    modes = {kCompleteArchive}
+    modes = {kCompleteArchive},
   )
 
   # Now import the slashing interchange file
@@ -2578,7 +2701,7 @@ proc doSlashingImport(conf: BeaconNodeConf) {.raises: [IOError].} =
   let status = db.inclSPDIR(spdir)
   doAssert status in {siSuccess, siPartial}
 
-  echo "Import finished: '", interchange, "' into '", dir/filetrunc & ".sqlite3", "'"
+  echo "Import finished: '", interchange, "' into '", dir / filetrunc & ".sqlite3", "'"
 
 proc doSlashingInterchange(conf: BeaconNodeConf) {.raises: [CatchableError].} =
   case conf.slashingdbCmd
@@ -2593,12 +2716,18 @@ proc handleStartUpCmd(config: var BeaconNodeConf) {.raises: [CatchableError].} =
   let rng = HmacDrbgContext.new()
 
   case config.cmd
-  of BNStartUpCmd.beaconNode: doRunBeaconNode(config, rng)
-  of BNStartUpCmd.deposits: doDeposits(config, rng[])
-  of BNStartUpCmd.wallets: doWallets(config, rng[])
-  of BNStartUpCmd.record: doRecord(config, rng)
-  of BNStartUpCmd.web3: doWeb3Cmd(config, rng[])
-  of BNStartUpCmd.slashingdb: doSlashingInterchange(config)
+  of BNStartUpCmd.beaconNode:
+    doRunBeaconNode(config, rng)
+  of BNStartUpCmd.deposits:
+    doDeposits(config, rng[])
+  of BNStartUpCmd.wallets:
+    doWallets(config, rng[])
+  of BNStartUpCmd.record:
+    doRecord(config, rng)
+  of BNStartUpCmd.web3:
+    doWeb3Cmd(config, rng[])
+  of BNStartUpCmd.slashingdb:
+    doSlashingInterchange(config)
   of BNStartUpCmd.trustedNodeSync:
     let metadata = loadEth2Network(config)
 
@@ -2609,20 +2738,14 @@ proc handleStartUpCmd(config: var BeaconNodeConf) {.raises: [CatchableError].} =
     if config.forceResyncTNS and clearDatabase(config.databaseDir).isErr:
       quit 1
     let
-      db = BeaconChainDB.new(
-        config.databaseDir, metadata.cfg, inMemory = false)
+      db = BeaconChainDB.new(config.databaseDir, metadata.cfg, inMemory = false)
       genesisState = (waitFor fetchGenesisState(metadata, config.eraDir)).valueOr:
         quit 1
     waitFor db.doRunTrustedNodeSync(
-      metadata,
-      config.databaseDir,
-      config.eraDir,
-      config.trustedNodeUrl,
-      config.stateId,
-      config.lcTrustedBlockRoot,
-      config.backfillBlocks,
-      config.reindex,
-      genesisState)
+      metadata, config.databaseDir, config.eraDir, config.trustedNodeUrl,
+      config.stateId, config.lcTrustedBlockRoot, config.backfillBlocks, config.reindex,
+      genesisState,
+    )
     db.close()
 
 # noinline to keep it in stack traces
@@ -2652,6 +2775,7 @@ proc main*() {.noinline, raises: [CatchableError].} =
     # No allocations in signal handler
     cstdout.rawWrite("Shutting down after having received SIGINT / ctrl-c")
     quit QuitSuccess
+
   setControlCHook(exitImmediatelyOnCtrlC)
 
   # equivalent SIGTERM handler
@@ -2660,15 +2784,23 @@ proc main*() {.noinline, raises: [CatchableError].} =
       # No allocations in signal handler
       cstdout.rawWrite("Shutting down after having received SIGTERM")
       quit QuitSuccess
+
     c_signal(ansi_c.SIGTERM, exitImmediatelyOnSIGTERM)
 
   when defined(windows):
     if config.runAsService:
       proc exitService() =
         ProcessState.scheduleStop("exitService")
-      establishWindowsService(clientId, copyright, [specBanner],
-                              "nimbus_beacon_node", BeaconNodeConf,
-                              handleStartUpCmd, exitService)
+
+      establishWindowsService(
+        clientId,
+        copyright,
+        [specBanner],
+        "nimbus_beacon_node",
+        BeaconNodeConf,
+        handleStartUpCmd,
+        exitService,
+      )
     else:
       handleStartUpCmd(config)
   else:

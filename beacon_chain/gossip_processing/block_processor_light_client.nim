@@ -8,7 +8,8 @@
 {.push raises: [], gcsafe.}
 
 import
-  chronicles, chronos,
+  chronicles,
+  chronos,
   ../spec/forks,
   ../el/el_manager,
   ../beacon_clock,
@@ -23,13 +24,13 @@ logScope:
   topics = "gossip_opt"
 
 type
-  LightBlockVerifier* = proc(
-      signedBlock: ForkedSignedBeaconBlock
-    ): Future[void] {.async: (raises: [CancelledError]).}
+  LightBlockVerifier* = proc(signedBlock: ForkedSignedBeaconBlock): Future[void] {.
+    async: (raises: [CancelledError])
+  .}
 
   LightEnvelopeVerifier* = proc(
-      signedEnvelope: gloas.SignedExecutionPayloadEnvelope
-    ): Future[void] {.async: (raises: [CancelledError]).}
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope
+  ): Future[void] {.async: (raises: [CancelledError]).}
 
   LightBlockProcessor* = ref object
     timeParams: TimeParams
@@ -44,21 +45,25 @@ proc initLightBlockProcessor*(
     gossipClockDisparity: Duration,
     getBeaconTime: GetBeaconTimeFn,
     lightBlockVerifier: LightBlockVerifier,
-    lightEnvelopeVerifier: LightEnvelopeVerifier): LightBlockProcessor =
+    lightEnvelopeVerifier: LightEnvelopeVerifier,
+): LightBlockProcessor =
   LightBlockProcessor(
     timeParams: timeParams,
     gossipClockDisparity: gossipClockDisparity,
     getBeaconTime: getBeaconTime,
     lightBlockVerifier: lightBlockVerifier,
-    lightEnvelopeVerifier: lightEnvelopeVerifier)
+    lightEnvelopeVerifier: lightEnvelopeVerifier,
+  )
 
 proc validateBeaconBlock(
     self: LightBlockProcessor,
     signed_beacon_block: ForkySignedBeaconBlock,
-    wallTime: BeaconTime): Result[void, ValidationError] =
+    wallTime: BeaconTime,
+): Result[void, ValidationError] =
   ## Minimally validate a block for potential relevance.
   if self.timeParams.is_future_slot(
-      signed_beacon_block.message.slot, wallTime, self.gossipClockDisparity):
+    signed_beacon_block.message.slot, wallTime, self.gossipClockDisparity
+  ):
     return errIgnore("BeaconBlock: slot too high")
 
   if not signed_beacon_block.message.is_execution_block():
@@ -67,8 +72,8 @@ proc validateBeaconBlock(
   ok()
 
 proc processSignedBeaconBlock*(
-    self: LightBlockProcessor,
-    signedBlock: ForkySignedBeaconBlock): ValidationRes =
+    self: LightBlockProcessor, signedBlock: ForkySignedBeaconBlock
+): ValidationRes =
   let
     wallTime = self.getBeaconTime()
     (afterGenesis, wallSlot) = wallTime.toSlot(self.timeParams)
@@ -84,8 +89,7 @@ proc processSignedBeaconBlock*(
     return errIgnore("Block before genesis")
 
   # Potential under/overflows are fine; would just create odd metrics and logs
-  let delay =
-    wallTime - signedBlock.message.slot.start_beacon_time(self.timeParams)
+  let delay = wallTime - signedBlock.message.slot.start_beacon_time(self.timeParams)
 
   # Start of block processing - in reality, we have already gone through SSZ
   # decoding at this stage, which may be significant
@@ -99,8 +103,7 @@ proc processSignedBeaconBlock*(
   # Only process one block at a time (backpressure)
   trace "Light client block validated"
   if self.processFut == nil:
-    self.processFut = self.lightBlockVerifier(
-      ForkedSignedBeaconBlock.init(signedBlock))
+    self.processFut = self.lightBlockVerifier(ForkedSignedBeaconBlock.init(signedBlock))
 
     proc handleFinishedProcess(future: pointer) =
       self.processFut = nil
@@ -117,14 +120,13 @@ proc processSignedBeaconBlock*(
   return errIgnore("Validation delegated to sync committee")
 
 proc newExecutionPayload*(
-    elManager: ELManager,
-    envelope: gloas.ExecutionPayloadEnvelope
+    elManager: ELManager, envelope: gloas.ExecutionPayloadEnvelope
 ): Future[Opt[PayloadExecutionStatus]] {.async: (raises: [CancelledError]).} =
   debug "newPayload: inserting envelope into execution engine",
     payload = shortLog(envelope.payload)
 
-  let payloadStatus = ? await elManager.newPayload(
-    envelope, sleepAsync(NEWPAYLOAD_TIMEOUT), retry = true)
+  let payloadStatus =
+    ?await elManager.newPayload(envelope, sleepAsync(NEWPAYLOAD_TIMEOUT), retry = true)
 
   debug "newPayload: succeeded",
     parentHash = envelope.payload.parent_hash,
@@ -137,11 +139,13 @@ proc newExecutionPayload*(
 proc validateExecutionPayload(
     self: LightBlockProcessor,
     signed_execution_payload_envelope: gloas.SignedExecutionPayloadEnvelope,
-    wallTime: BeaconTime): Result[void, ValidationError] =
+    wallTime: BeaconTime,
+): Result[void, ValidationError] =
   ## Minimally validate an envelope for potential relevance.
-  template envelope: untyped = signed_execution_payload_envelope.message
-  if self.timeParams.is_future_slot(
-      envelope.slot, wallTime, self.gossipClockDisparity):
+  template envelope(): untyped =
+    signed_execution_payload_envelope.message
+
+  if self.timeParams.is_future_slot(envelope.slot, wallTime, self.gossipClockDisparity):
     return errIgnore("ExecutionPayload: slot too high")
 
   if envelope.payload.block_hash.isZero:
@@ -150,8 +154,8 @@ proc validateExecutionPayload(
   ok()
 
 proc processExecutionPayloadEnvelope*(
-    self: LightBlockProcessor,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope): ValidationRes =
+    self: LightBlockProcessor, signedEnvelope: gloas.SignedExecutionPayloadEnvelope
+): ValidationRes =
   let
     wallTime = self.getBeaconTime()
     (afterGenesis, wallSlot) = wallTime.toSlot(self.timeParams)
@@ -167,8 +171,7 @@ proc processExecutionPayloadEnvelope*(
     return errIgnore("Envelope before genesis")
 
   # Potential under/overflows are fine; would just create odd metrics and logs
-  let delay =
-    wallTime - signedEnvelope.message.slot.start_beacon_time(self.timeParams)
+  let delay = wallTime - signedEnvelope.message.slot.start_beacon_time(self.timeParams)
 
   # Start of envelope processing - in reality, we have already gone through SSZ
   # decoding at this stage, which may be significant

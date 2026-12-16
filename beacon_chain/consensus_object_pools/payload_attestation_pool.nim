@@ -18,7 +18,8 @@ import
   ./[spec_cache, blockchain_dag],
   ../beacon_clock
 
-logScope: topics = "payattpool"
+logScope:
+  topics = "payattpool"
 
 declareCounter payload_attestation_pool_block_packing_secs,
   "Total amount of time pent packing payload attestations"
@@ -53,42 +54,44 @@ func pruneOldEntries(pool: var PayloadAttestationPool, wallTime: BeaconTime) =
   for slot in slotsToRemove:
     pool.attestations.del(slot)
 
-func isSeen*(
-    pool: PayloadAttestationPool, message: PayloadAttestationMessage
-): bool =
+func isSeen*(pool: PayloadAttestationPool, message: PayloadAttestationMessage): bool =
   pool.attestations.withValue(message.data.slot, slotState):
     return message.validator_index in slotState.seen
   false
 
 func addPayloadAttestation*(
-    pool: var PayloadAttestationPool, message: PayloadAttestationMessage,
-    wallTime: BeaconTime): bool =
+    pool: var PayloadAttestationPool,
+    message: PayloadAttestationMessage,
+    wallTime: BeaconTime,
+): bool =
   let
     slot = message.data.slot
     validator_index = message.validator_index
 
   pool.pruneOldEntries(wallTime)
 
-  let slotState = addr pool.attestations.mgetOrPut(
-    slot, static(default(PayloadAttestationSlot)))
+  let slotState =
+    addr pool.attestations.mgetOrPut(slot, static(default(PayloadAttestationSlot)))
 
   if slotState[].seen.containsOrIncl(validator_index):
     return false
 
   let
-    key = (message.data.beacon_block_root,
-           message.data.payload_present,
-           message.data.blob_data_available)
+    key = (
+      message.data.beacon_block_root, message.data.payload_present,
+      message.data.blob_data_available,
+    )
     entry = addr slotState[].entries.mgetOrPut(
-      key, PayloadAttestationEntry(data: message.data))
+      key, PayloadAttestationEntry(data: message.data)
+    )
   entry[].messages[validator_index] = message
   entry[].aggregated = Opt.none(PayloadAttestation)
 
   true
 
 func aggregateMessages(
-    pool: PayloadAttestationPool, slot: Slot,
-    entry: var PayloadAttestationEntry): Opt[PayloadAttestation] =
+    pool: PayloadAttestationPool, slot: Slot, entry: var PayloadAttestationEntry
+): Opt[PayloadAttestation] =
   if entry.messages.len == 0:
     return Opt.none(PayloadAttestation)
 
@@ -115,17 +118,20 @@ func aggregateMessages(
     return Opt.none(PayloadAttestation)
 
   var aggregated_signature = AggregateSignature.init(signatures[0])
-  for i in 1..<signatures.len:
+  for i in 1 ..< signatures.len:
     aggregated_signature.aggregate(signatures[i])
 
-  Opt.some(PayloadAttestation(
-    aggregation_bits: aggregation_bits,
-    data: entry.data,
-    signature: (? aggregated_signature.finish()).toValidatorSig()))
+  Opt.some(
+    PayloadAttestation(
+      aggregation_bits: aggregation_bits,
+      data: entry.data,
+      signature: (?aggregated_signature.finish()).toValidatorSig(),
+    )
+  )
 
 func getAggregatedPayloadAttestation*(
-    pool: var PayloadAttestationPool, slot: Slot,
-    key: (Eth2Digest, bool, bool)): Opt[PayloadAttestation] =
+    pool: var PayloadAttestationPool, slot: Slot, key: (Eth2Digest, bool, bool)
+): Opt[PayloadAttestation] =
   ## Get aggregated payload attestation for a specific attestation data
 
   pool.attestations.withValue(slot, slotState):
@@ -137,8 +143,7 @@ func getAggregatedPayloadAttestation*(
   Opt.none(PayloadAttestation)
 
 proc getPayloadAttestationsForBlock*(
-    pool: var PayloadAttestationPool, target_slot: Slot,
-    parent_block_root: Eth2Digest
+    pool: var PayloadAttestationPool, target_slot: Slot, parent_block_root: Eth2Digest
 ): seq[PayloadAttestation] =
   ## Get payload attestations to include in a block for a target slot
   if target_slot == 0:
@@ -165,8 +170,7 @@ proc getPayloadAttestationsForBlock*(
       if key[0] != parent_block_root:
         continue
       totalCandidates += 1
-      let aggregated =
-        pool.getAggregatedPayloadAttestation(attestation_slot, key)
+      let aggregated = pool.getAggregatedPayloadAttestation(attestation_slot, key)
       if aggregated.isSome():
         payload_attestations.add(aggregated.get())
         if payload_attestations.len >= MAX_PAYLOAD_ATTESTATIONS.int:
@@ -175,8 +179,10 @@ proc getPayloadAttestationsForBlock*(
   let packingDur = Moment.now() - startPackingTick
 
   debug "Packed payload attestations for block",
-    target_slot = target_slot, attestation_slot = attestation_slot,
-    packingDur = packingDur, totalCandidates = totalCandidates,
+    target_slot = target_slot,
+    attestation_slot = attestation_slot,
+    packingDur = packingDur,
+    totalCandidates = totalCandidates,
     payload_attestations = payload_attestations.len()
 
   payload_attestation_pool_block_packing_secs.inc(packingDur.toFloatSeconds())

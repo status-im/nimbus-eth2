@@ -9,7 +9,8 @@
 
 import
   std/[algorithm, sequtils],
-  chronos, chronicles,
+  chronos,
+  chronicles,
   eth/p2p/discoveryv5/[protocol, node, random2],
   ../spec/datatypes/[altair, fulu],
   ../spec/[eth2_ssz_serialization, peerdas_helpers, column_map],
@@ -30,8 +31,7 @@ const
   SyncNetScore* = 1
   ColumnNetScore* = 2
 
-func parseBootstrapAddress*(address: string):
-    Result[enr.Record, string] =
+func parseBootstrapAddress*(address: string): Result[enr.Record, string] =
   let lowerCaseAddress = toLowerAscii(address)
   if lowerCaseAddress.startsWith("enr:"):
     let res = enr.Record.fromURI(address)
@@ -52,8 +52,7 @@ iterator strippedLines(filename: string): string {.raises: [ref IOError].} =
     if stripped.len > 0:
       yield stripped
 
-proc addBootstrapNode*(bootstrapAddr: string,
-                       bootstrapEnrs: var seq[enr.Record]) =
+proc addBootstrapNode*(bootstrapAddr: string, bootstrapEnrs: var seq[enr.Record]) =
   # Ignore empty lines or lines starting with #
   if bootstrapAddr.len == 0 or bootstrapAddr[0] == '#':
     return
@@ -64,14 +63,13 @@ proc addBootstrapNode*(bootstrapAddr: string,
   if enrRes.isOk:
     bootstrapEnrs.add enrRes.value
   else:
-    warn "Ignoring invalid bootstrap address",
-          bootstrapAddr, reason = enrRes.error
+    warn "Ignoring invalid bootstrap address", bootstrapAddr, reason = enrRes.error
 
-proc loadBootstrapFile*(bootstrapFile: string,
-                        bootstrapEnrs: var seq[enr.Record]) =
-  if bootstrapFile.len == 0: return
+proc loadBootstrapFile*(bootstrapFile: string, bootstrapEnrs: var seq[enr.Record]) =
+  if bootstrapFile.len == 0:
+    return
   let ext = splitFile(bootstrapFile).ext
-  if cmpIgnoreCase(ext, ".txt") == 0 or cmpIgnoreCase(ext, ".enr") == 0 :
+  if cmpIgnoreCase(ext, ".txt") == 0 or cmpIgnoreCase(ext, ".enr") == 0:
     try:
       for ln in strippedLines(bootstrapFile):
         addBootstrapNode(ln, bootstrapEnrs)
@@ -82,12 +80,15 @@ proc loadBootstrapFile*(bootstrapFile: string,
     error "Unknown bootstrap file format", ext
     quit 1
 
-proc new*(T: type Eth2DiscoveryProtocol,
-          config: BeaconNodeConf | LightClientConf,
-          enrIp: Opt[IpAddress], enrTcpPort, enrQuicPort, enrUdpPort: Opt[Port],
-          pk: PrivateKey,
-          enrFields: openArray[(string, seq[byte])], rng: ref HmacDrbgContext):
-          T =
+proc new*(
+    T: type Eth2DiscoveryProtocol,
+    config: BeaconNodeConf | LightClientConf,
+    enrIp: Opt[IpAddress],
+    enrTcpPort, enrQuicPort, enrUdpPort: Opt[Port],
+    pk: PrivateKey,
+    enrFields: openArray[(string, seq[byte])],
+    rng: ref HmacDrbgContext,
+): T =
   # TODO
   # Implement more configuration options:
   # * for setting up a specific key
@@ -108,9 +109,19 @@ proc new*(T: type Eth2DiscoveryProtocol,
     else:
       Opt.none(IpAddress)
 
-  newProtocol(pk, enrIp, enrTcpPort, enrUdpPort, enrQuicPort, enrFields,
-    bootstrapEnrs, bindPort = config.udpPort, bindIp = listenAddress,
-    enrAutoUpdate = config.enrAutoUpdate, rng = rng)
+  newProtocol(
+    pk,
+    enrIp,
+    enrTcpPort,
+    enrUdpPort,
+    enrQuicPort,
+    enrFields,
+    bootstrapEnrs,
+    bindPort = config.udpPort,
+    bindIp = listenAddress,
+    enrAutoUpdate = config.enrAutoUpdate,
+    rng = rng,
+  )
 
 func isCompatibleForkId*(discoveryForkId: ENRForkID, peerForkId: ENRForkID): bool =
   discoveryForkId.fork_digest == peerForkId.fork_digest
@@ -122,7 +133,7 @@ proc queryRandom*(
     wantedAttnets: AttnetBits,
     wantedSyncnets: SyncnetBits,
     localMap: ColumnMap,
-    minScore: QueryScore
+    minScore: QueryScore,
 ): Future[seq[DiscoveryNode]] {.async: (raises: [CancelledError]).} =
   ## Perform a discovery query for a random target
   ## (forkId) and matching at least one of the attestation subnets.
@@ -164,8 +175,7 @@ proc queryRandom*(
           continue
 
       let peerMap =
-        cfg.resolve_column_map_from_custody_groups(
-          n.id, CustodyIndex(cgcCountNode))
+        cfg.resolve_column_map_from_custody_groups(n.id, CustodyIndex(cgcCountNode))
 
       score[ColumnNetScore] = 100 * len(peerMap and localMap)
 
@@ -179,7 +189,7 @@ proc queryRandom*(
             peer = n.record.toURI(), exception = e.name, msg = e.msg
           continue
 
-      for i in 0..<ATTESTATION_SUBNET_COUNT:
+      for i in 0 ..< ATTESTATION_SUBNET_COUNT:
         if wantedAttnets[i] and attnetsNode[i]:
           score[AttesttationNetScore] += 1
 
@@ -198,7 +208,7 @@ proc queryRandom*(
           score[SyncNetScore] += 10 # connecting to the right syncnet is urgent
 
     if (score[0] >= minScore[0]) and (score[1] >= minScore[1]) and
-       (score[2] >= minScore[2]):
+        (score[2] >= minScore[2]):
       filtered.add((score[0] + score[1] + score[2] + ord(forkMatch), n))
 
   d.rng[].shuffle(filtered)

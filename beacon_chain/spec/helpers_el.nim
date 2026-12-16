@@ -7,20 +7,19 @@
 
 {.push raises: [], gcsafe.}
 
-import
-  std/typetraits,
-  eth/common/eth_types_rlp,
-  ./[helpers, state_transition_block]
+import std/typetraits, eth/common/eth_types_rlp, ./[helpers, state_transition_block]
 
 func readExecutionTransaction(
-    txBytes: bellatrix.Transaction): Result[EthTransaction, string] =
+    txBytes: bellatrix.Transaction
+): Result[EthTransaction, string] =
   try:
     ok rlp.decode(distinctBase(txBytes), EthTransaction)
   except RlpError as exc:
     err("Invalid transaction: " & exc.msg)
 
 func readExecutionTransaction(
-    txBytes: gloas.Transaction): Result[EthTransaction, string] =
+    txBytes: gloas.Transaction
+): Result[EthTransaction, string] =
   try:
     ok rlp.decode(distinctBase(txBytes), EthTransaction)
   except RlpError as exc:
@@ -33,25 +32,25 @@ func all_blob_versioned_hashes*(
   for txBytes in transactions:
     if txBytes.len == 0 or txBytes[0] != TxEip4844.byte:
       continue
-    let tx = ? txBytes.readExecutionTransaction()
+    let tx = ?txBytes.readExecutionTransaction()
     for vHash in tx.versionedHashes:
       hashes.add vHash
   ok hashes
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.4/specs/deneb/beacon-chain.md#is_valid_versioned_hashes
 func is_valid_versioned_hashes*(
-    blck: deneb.BeaconBlock | electra.BeaconBlock | fulu.BeaconBlock |
-          gloas.BeaconBlock,
+    blck: deneb.BeaconBlock | electra.BeaconBlock | fulu.BeaconBlock | gloas.BeaconBlock,
     envelope: NoEnvelope | gloas.ExecutionPayloadEnvelope,
 ): Result[void, string] =
   const consensusFork = typeof(blck).kind
 
-  template transactions: untyped =
+  template transactions(): untyped =
     when consensusFork >= ConsensusFork.Gloas:
       envelope.payload.transactions
     else:
       blck.body.execution_payload.transactions
-  template commitments: untyped =
+
+  template commitments(): untyped =
     when consensusFork >= ConsensusFork.Gloas:
       blck.body.signed_execution_payload_bid.message.blob_kzg_commitments
     else:
@@ -60,8 +59,8 @@ func is_valid_versioned_hashes*(
   var i = 0
   for txBytes in transactions:
     if txBytes.len == 0 or txBytes[0] != TxEip4844.byte:
-      continue  # Only blob transactions may have blobs
-    let tx = ? txBytes.readExecutionTransaction()
+      continue # Only blob transactions may have blobs
+    let tx = ?txBytes.readExecutionTransaction()
     for vHash in tx.versionedHashes:
       if commitments.len <= i:
         return err("Extra blobs without matching `blob_kzg_commitments`")
@@ -73,7 +72,6 @@ func is_valid_versioned_hashes*(
   ok()
 
 func is_valid_versioned_hashes*(
-    blck: deneb.BeaconBlock | electra.BeaconBlock | fulu.BeaconBlock |
-          gloas.BeaconBlock,
+    blck: deneb.BeaconBlock | electra.BeaconBlock | fulu.BeaconBlock | gloas.BeaconBlock
 ): Result[void, string] =
   is_valid_versioned_hashes(blck, noEnvelope)

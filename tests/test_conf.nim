@@ -9,11 +9,7 @@
 {.used.}
 
 import
-  std/strutils,
-  unittest2,
-  chronos,
-  ../beacon_chain/conf,
-  ../beacon_chain/spec/presets
+  std/strutils, unittest2, chronos, ../beacon_chain/conf, ../beacon_chain/spec/presets
 
 const
   root = "0x3c1e98bf132530c669723f58aa3d395be0d0bfaa653152eecb04605e203bfeb5"
@@ -39,17 +35,18 @@ template checkHex(T: type, hex: string, expected: T) =
       Toml.decode("value = \"" & input & "\"", TomlValue[T]).value == expected
 
   for input in [
-      hex[0 .. ^2],
-      hex[0 .. ^3],
-      digits[0 .. ^3],
-      hex & "0",
-      hex & "00",
-      hex[0 .. ^2] & "g",
-      " " & hex,
-      hex & " ",
-      "0x",
-      "5",
-      ""]:
+    hex[0 .. ^2],
+    hex[0 .. ^3],
+    digits[0 .. ^3],
+    hex & "0",
+    hex & "00",
+    hex[0 .. ^2] & "g",
+    " " & hex,
+    hex & " ",
+    "0x",
+    "5",
+    "",
+  ]:
     checkpoint input
     expect ValueError:
       discard T.parseCmdArg(input)
@@ -68,8 +65,7 @@ suite "Configuration parsing":
         c1.root == Eth2Digest.fromHex(root)
         c1 == c2
         c1 == Checkpoint.parseCmdArg("0X" & root[2 .. ^1] & ":31714")
-        c1 == Checkpoint.parseCmdArg(
-          "0x" & root[2 .. ^1].toUpperAscii() & ":31714")
+        c1 == Checkpoint.parseCmdArg("0x" & root[2 .. ^1].toUpperAscii() & ":31714")
 
       #[
       let
@@ -116,8 +112,7 @@ suite "Configuration parsing":
       checkHex(Eth2Digest, root, Eth2Digest.fromHex(root))
 
     test "PubKey0x":
-      checkHex(
-        PubKey0x, pubkey, PubKey0x(ValidatorPubKey.fromHex(pubkey).get().blob))
+      checkHex(PubKey0x, pubkey, PubKey0x(ValidatorPubKey.fromHex(pubkey).get().blob))
 
     test "ValidatorPubKey":
       checkHex(ValidatorPubKey, pubkey, ValidatorPubKey.fromHex(pubkey).get())
@@ -127,11 +122,10 @@ suite "Runtime network configuration":
     let
       base = "PRESET_BASE: " & const_preset & "\n"
       (cfg, unknowns) = readRuntimeConfig(
-        base &
-        "EPOCHS_PER_SUBNET_SUBSCRIPTION: 64\n" &
-        "MAXIMUM_GOSSIP_CLOCK_DISPARITY: 1000\n" &
-        "SUBNETS_PER_NODE: 1\n",
-        "runtime-config-custom")
+        base & "EPOCHS_PER_SUBNET_SUBSCRIPTION: 64\n" &
+          "MAXIMUM_GOSSIP_CLOCK_DISPARITY: 1000\n" & "SUBNETS_PER_NODE: 1\n",
+        "runtime-config-custom",
+      )
 
     check:
       unknowns.len == 0
@@ -145,12 +139,11 @@ suite "Runtime network configuration":
 
     expect PresetFileError:
       discard readRuntimeConfig(
-        base & "EPOCHS_PER_SUBNET_SUBSCRIPTION: 0\n",
-        "runtime-config-epochs-zero")
+        base & "EPOCHS_PER_SUBNET_SUBSCRIPTION: 0\n", "runtime-config-epochs-zero"
+      )
 
-    let (zeroSubnetCfg, zeroSubnetUnknowns) = readRuntimeConfig(
-      base & "SUBNETS_PER_NODE: 0\n",
-      "runtime-config-subnets-zero")
+    let (zeroSubnetCfg, zeroSubnetUnknowns) =
+      readRuntimeConfig(base & "SUBNETS_PER_NODE: 0\n", "runtime-config-subnets-zero")
 
     check:
       zeroSubnetUnknowns.len == 0
@@ -158,28 +151,26 @@ suite "Runtime network configuration":
 
     expect PresetFileError:
       discard readRuntimeConfig(
-        base &
-        "SUBNETS_PER_NODE: " &
-        $(ATTESTATION_SUBNET_COUNT + 1) & "\n",
-        "runtime-config-subnets-too-large")
+        base & "SUBNETS_PER_NODE: " & $(ATTESTATION_SUBNET_COUNT + 1) & "\n",
+        "runtime-config-subnets-too-large",
+      )
 
     expect PresetFileError:
       discard readRuntimeConfig(
-        base &
-        "MAXIMUM_GOSSIP_CLOCK_DISPARITY: " &
-        $(high(uint64)) & "\n",
-        "runtime-config-gossip-disparity-too-large")
+        base & "MAXIMUM_GOSSIP_CLOCK_DISPARITY: " & $(high(uint64)) & "\n",
+        "runtime-config-gossip-disparity-too-large",
+      )
 
     expect PresetFileError:
       discard readRuntimeConfig(
-        base &
-        "MAX_BLOBS_PER_BLOCK_ELECTRA: " &
-        $(MAX_BLOB_COMMITMENTS_PER_BLOCK + 1) & "\n",
-        "runtime-config-blobs-per-block-electra-too-large")
+        base & "MAX_BLOBS_PER_BLOCK_ELECTRA: " & $(MAX_BLOB_COMMITMENTS_PER_BLOCK + 1) &
+          "\n",
+        "runtime-config-blobs-per-block-electra-too-large",
+      )
 
     expect PresetFileError:
       discard readRuntimeConfig(
-        base &
-        "BLOB_SCHEDULE:\n  - EPOCH: 123\n    MAX_BLOBS_PER_BLOCK: " &
-        $(MAX_BLOB_COMMITMENTS_PER_BLOCK + 1) & "\n",
-        "runtime-config-blobs-per-block-schedule-too-large")
+        base & "BLOB_SCHEDULE:\n  - EPOCH: 123\n    MAX_BLOBS_PER_BLOCK: " &
+          $(MAX_BLOB_COMMITMENTS_PER_BLOCK + 1) & "\n",
+        "runtime-config-blobs-per-block-schedule-too-large",
+      )

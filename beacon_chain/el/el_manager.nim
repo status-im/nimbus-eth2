@@ -10,9 +10,12 @@
 import
   std/[json, macros],
   # Nimble packages:
-  chronos, metrics, chronicles/timings,
+  chronos,
+  metrics,
+  chronicles/timings,
   json_rpc/[client, errors],
-  web3, web3/[engine_api, primitives, conversions],
+  web3,
+  web3/[engine_api, primitives, conversions],
   eth/common/eth_types,
   results,
   kzg4844/[kzg_abi, kzg],
@@ -28,8 +31,7 @@ from std/times import getTime, toUnix
 from std/typetraits import distinctBase
 from ../spec/state_transition_block import kzg_commitment_to_versioned_hash
 
-export
-  el_conf, engine_api, base
+export el_conf, engine_api, base
 
 logScope:
   topics = "elman"
@@ -39,7 +41,8 @@ const
   maxBackoff = 160.millis
 
   # Engine API timeouts
-  engineApiConnectionTimeout = 5.seconds  # How long we wait before giving up connecting to the Engine API
+  engineApiConnectionTimeout = 5.seconds
+    # How long we wait before giving up connecting to the Engine API
   web3RequestsTimeout = 8.seconds # How long we wait for eth_* requests
 
   multiTimeout = 1.seconds
@@ -69,9 +72,7 @@ type
   DeadlineFuture* = Future[void].Raising([CancelledError])
 
   SomeEnginePayloadWithValue =
-    GetPayloadV4Response |
-    GetPayloadV5Response |
-    GetPayloadV6Response
+    GetPayloadV4Response | GetPayloadV5Response | GetPayloadV6Response
 
   PayloadParams = object
     ## Parameters given to the latest payload-preparing forkChoiceParameters
@@ -89,8 +90,7 @@ type
       ## If this value is supplied the EL manager will check whether
       ## all configured EL nodes are connected to the same network.
 
-    elConnections: seq[ELConnection]
-      ## All active EL connections
+    elConnections: seq[ELConnection] ## All active EL connections
 
     checkChainIdLoopFut: Future[void]
 
@@ -115,8 +115,7 @@ type
     connectingFut: Future[Result[Web3, string]].Raising([CancelledError])
       ## This future will be replaced when the connection is lost.
 
-    chainIdStatus: ChainIdStatus
-      ## The latest status of the `checkChainId` exchange.
+    chainIdStatus: ChainIdStatus ## The latest status of the `checkChainId` exchange.
 
     state: ELConnectionState
     hysteresisCounter: int
@@ -136,12 +135,11 @@ declareCounter engine_api_responses,
 
 declareHistogram engine_api_request_duration_seconds,
   "Time(s) used to generate signature using remote signer",
-   buckets = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0],
-   labels = ["url", "request"]
+  buckets = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0],
+  labels = ["url", "request"]
 
 declareCounter engine_api_timeouts,
-  "Number of timed-out requests to Engine API end-point",
-  labels = ["url", "request"]
+  "Number of timed-out requests to Engine API end-point", labels = ["url", "request"]
 
 declareCounter engine_api_last_minute_forkchoice_updates_sent,
   "Number of last minute requests to the forkchoiceUpdated Engine API end-point just before block proposals",
@@ -154,12 +152,11 @@ proc close(connection: ELConnection): Future[void] {.async: (raises: []).} =
       await noCancel web3.close().wait(30.seconds)
     except AsyncTimeoutError:
       debug "Failed to close execution layer data provider in time",
-            timeout = 30.seconds
+        timeout = 30.seconds
     except CatchableError as exc:
       # TODO (cheatfate): This handler should be removed when `nim-web3` will
       # adopt `asyncraises`.
-      debug "Failed to close execution layer", error = $exc.name,
-            reason = $exc.msg
+      debug "Failed to close execution layer", error = $exc.name, reason = $exc.msg
 
 func increaseCounterTowardsStateChange(connection: ELConnection): bool =
   result = connection.hysteresisCounter >= connectionStateChangeHysteresisThreshold
@@ -177,10 +174,7 @@ func decreaseCounterTowardsStateChange(connection: ELConnection) =
     connection.hysteresisCounter = connection.hysteresisCounter div 5
 
 proc setDegradedState(
-    connection: ELConnection,
-    requestName: string,
-    statusCode: int,
-    errMsg: string
+    connection: ELConnection, requestName: string, statusCode: int, errMsg: string
 ): Future[void] {.async: (raises: []).} =
   debug "Failed EL Request", requestName, statusCode, err = errMsg
   case connection.state
@@ -189,7 +183,8 @@ proc setDegradedState(
       warn "Connection to EL node degraded",
         url = url(connection.engineUrl),
         failedRequest = requestName,
-        statusCode, err = errMsg
+        statusCode,
+        err = errMsg
 
       connection.state = Degraded
 
@@ -205,8 +200,7 @@ proc setWorkingState(connection: ELConnection) =
     connection.state = Working
   of ELConnectionState.Degraded:
     if connection.increaseCounterTowardsStateChange():
-      info "Connection to EL node restored",
-        url = url(connection.engineUrl)
+      info "Connection to EL node restored", url = url(connection.engineUrl)
       connection.state = Working
   of ELConnectionState.Working:
     connection.decreaseCounterTowardsStateChange()
@@ -252,12 +246,11 @@ func getJsonRpcRequestHeaders(jwtSecret: Opt[JwtSharedKey]): auto =
       @[]
 
 proc newWeb3*(engineUrl: EngineApiUrl): Future[Web3] =
-  newWeb3(engineUrl.url,
-          getJsonRpcRequestHeaders(engineUrl.jwtSecret), httpFlags = {})
+  newWeb3(engineUrl.url, getJsonRpcRequestHeaders(engineUrl.jwtSecret), httpFlags = {})
 
-proc establishEngineApiConnection(url: EngineApiUrl):
-                                  Future[Result[Web3, string]] {.
-                                  async: (raises: [CancelledError]).} =
+proc establishEngineApiConnection(
+    url: EngineApiUrl
+): Future[Result[Web3, string]] {.async: (raises: [CancelledError]).} =
   try:
     ok(await newWeb3(url).wait(engineApiConnectionTimeout))
   except AsyncTimeoutError:
@@ -267,15 +260,15 @@ proc establishEngineApiConnection(url: EngineApiUrl):
   except CatchableError as exc:
     err exc.msg
 
-proc tryConnecting(connection: ELConnection): Future[bool] {.
-     async: (raises: [CancelledError]).} =
+proc tryConnecting(
+    connection: ELConnection
+): Future[bool] {.async: (raises: [CancelledError]).} =
   if connection.isConnected:
     return true
 
-  if connection.connectingFut == nil or
-     connection.connectingFut.finished: # The previous attempt was not successful
-    connection.connectingFut =
-      establishEngineApiConnection(connection.engineUrl)
+  if connection.connectingFut == nil or connection.connectingFut.finished:
+    # The previous attempt was not successful
+    connection.connectingFut = establishEngineApiConnection(connection.engineUrl)
 
   let web3Res = await connection.connectingFut
   if web3Res.isErr:
@@ -291,10 +284,11 @@ proc tryConnecting(connection: ELConnection): Future[bool] {.
     connection.web3 = Opt.some(web3)
     true
 
-proc connectedRpcClient(connection: ELConnection): Future[RpcClient] {.
-     async: (raises: [CancelledError]).} =
+proc connectedRpcClient(
+    connection: ELConnection
+): Future[RpcClient] {.async: (raises: [CancelledError]).} =
   while not connection.isConnected:
-    if not(await connection.tryConnecting()):
+    if not (await connection.tryConnecting()):
       await sleepAsync(chronos.seconds(10))
 
   connection.web3.get.provider
@@ -357,9 +351,10 @@ proc getPayload(
       useLastPayload =
         payloadReq.resp != nil and
         payloadReq.params.state.headBlockHash == params.state.headBlockHash and
-        payloadReq.params.attributes == params.attributes and
-        (not payloadReq.resp.finished or (payloadReq.resp.completed and
-           payloadReq.resp.value().payloadId.isSome()))
+        payloadReq.params.attributes == params.attributes and (
+          not payloadReq.resp.finished or
+          (payloadReq.resp.completed and payloadReq.resp.value().payloadId.isSome())
+        )
 
       forkchoiceUpdated = await(
         if useLastPayload:
@@ -409,12 +404,10 @@ proc getPayload(
       withdrawals_from_el_len = payload.executionPayload.withdrawals.len,
       withdrawals_from_cl =
         mapIt(params.attributes.withdrawals, it.asConsensusWithdrawal),
-      withdrawals_from_el = mapIt(
-        payload.executionPayload.withdrawals, it.asConsensusWithdrawal
-      )
-    raise newException(
-      CatchableError, "Execution client returned mismatching withdrawals"
-    )
+      withdrawals_from_el =
+        mapIt(payload.executionPayload.withdrawals, it.asConsensusWithdrawal)
+    raise
+      newException(CatchableError, "Execution client returned mismatching withdrawals")
 
   payload
 
@@ -483,7 +476,7 @@ func init(
       suggestedFeeRecipient: attributes.suggestedFeeRecipient,
       withdrawals: @[],
       parentBeaconBlockRoot: static(default(Hash32)),
-      slotNumber: FAR_FUTURE_SLOT.Quantity
+      slotNumber: FAR_FUTURE_SLOT.Quantity,
     ),
   )
 
@@ -498,7 +491,7 @@ func init(
       suggestedFeeRecipient: attributes.suggestedFeeRecipient,
       withdrawals: attributes.withdrawals,
       parentBeaconBlockRoot: static(default(Hash32)),
-      slotNumber: FAR_FUTURE_SLOT.Quantity
+      slotNumber: FAR_FUTURE_SLOT.Quantity,
     ),
   )
 
@@ -513,7 +506,7 @@ func init(
       suggestedFeeRecipient: attributes.suggestedFeeRecipient,
       withdrawals: attributes.withdrawals,
       parentBeaconBlockRoot: attributes.parentBeaconBlockRoot,
-      slotNumber: FAR_FUTURE_SLOT.Quantity
+      slotNumber: FAR_FUTURE_SLOT.Quantity,
     ),
   )
 
@@ -627,8 +620,7 @@ proc newPayload(
     )
 
 proc getBlobsV2(
-    connection: ELConnection,
-    versioned_hashes: seq[engine_api.VersionedHash]
+    connection: ELConnection, versioned_hashes: seq[engine_api.VersionedHash]
 ): Future[GetBlobsV2Response] {.async: (raises: [CatchableError]).} =
   let rpcClient = await connection.connectedRpcClient()
   await rpcClient.engine_getBlobsV2(versioned_hashes)
@@ -636,7 +628,7 @@ proc getBlobsV2(
 proc getBlobsV4(
     connection: ELConnection,
     versioned_hashes: seq[engine_api.VersionedHash],
-    indices_bitarray: FixedBytes[16]
+    indices_bitarray: FixedBytes[16],
 ): Future[GetBlobsV4Response] {.async: (raises: [CatchableError]).} =
   let rpcClient = await connection.connectedRpcClient()
   await rpcClient.engine_getBlobsV4(versioned_hashes, indices_bitarray)
@@ -657,83 +649,66 @@ proc getBlockHeaderByNumber(
 
 proc getPayloadBodiesByHashV2(
     connection: ELConnection, blockHashes: seq[Hash32]
-): Future[seq[Opt[ExecutionPayloadBodyV2]]] {.
-    async: (raises: [CatchableError]).} =
+): Future[seq[Opt[ExecutionPayloadBodyV2]]] {.async: (raises: [CatchableError]).} =
   let rpcClient = await connection.connectedRpcClient()
   await rpcClient.engine_getPayloadBodiesByHashV2(blockHashes)
 
 proc getPayloadBodiesByRangeV2(
     connection: ELConnection, start, count: uint64
-): Future[seq[Opt[ExecutionPayloadBodyV2]]] {.
-    async: (raises: [CatchableError]).} =
+): Future[seq[Opt[ExecutionPayloadBodyV2]]] {.async: (raises: [CatchableError]).} =
   let rpcClient = await connection.connectedRpcClient()
-  await rpcClient.engine_getPayloadBodiesByRangeV2(
-    Quantity(start), Quantity(count))
+  await rpcClient.engine_getPayloadBodiesByRangeV2(Quantity(start), Quantity(count))
 
-type
-  StatusRelation = enum
-    newStatusIsPreferable
-    oldStatusIsOk
-    disagreement
+type StatusRelation = enum
+  newStatusIsPreferable
+  oldStatusIsOk
+  disagreement
 
-func compareStatuses(
-    newStatus, prevStatus: PayloadExecutionStatus
-): StatusRelation =
+func compareStatuses(newStatus, prevStatus: PayloadExecutionStatus): StatusRelation =
   case prevStatus
   of PayloadExecutionStatus.syncing:
     if newStatus == PayloadExecutionStatus.syncing:
       oldStatusIsOk
     else:
       newStatusIsPreferable
-
   of PayloadExecutionStatus.valid:
     case newStatus
-    of PayloadExecutionStatus.syncing,
-       PayloadExecutionStatus.accepted,
-       PayloadExecutionStatus.valid:
+    of PayloadExecutionStatus.syncing, PayloadExecutionStatus.accepted,
+        PayloadExecutionStatus.valid:
       oldStatusIsOk
-    of PayloadExecutionStatus.invalid_block_hash,
-       PayloadExecutionStatus.invalid:
+    of PayloadExecutionStatus.invalid_block_hash, PayloadExecutionStatus.invalid:
       disagreement
-
   of PayloadExecutionStatus.invalid:
     case newStatus
-    of PayloadExecutionStatus.syncing,
-       PayloadExecutionStatus.invalid:
+    of PayloadExecutionStatus.syncing, PayloadExecutionStatus.invalid:
       oldStatusIsOk
-    of PayloadExecutionStatus.valid,
-       PayloadExecutionStatus.accepted,
-       PayloadExecutionStatus.invalid_block_hash:
+    of PayloadExecutionStatus.valid, PayloadExecutionStatus.accepted,
+        PayloadExecutionStatus.invalid_block_hash:
       disagreement
-
   of PayloadExecutionStatus.accepted:
     case newStatus
-    of PayloadExecutionStatus.accepted,
-       PayloadExecutionStatus.syncing:
+    of PayloadExecutionStatus.accepted, PayloadExecutionStatus.syncing:
       oldStatusIsOk
     of PayloadExecutionStatus.valid:
       newStatusIsPreferable
-    of PayloadExecutionStatus.invalid_block_hash,
-       PayloadExecutionStatus.invalid:
+    of PayloadExecutionStatus.invalid_block_hash, PayloadExecutionStatus.invalid:
       disagreement
-
   of PayloadExecutionStatus.invalid_block_hash:
     if newStatus == PayloadExecutionStatus.invalid_block_hash:
       oldStatusIsOk
     else:
       disagreement
 
-type
-  ELConsensusViolationDetector = object
-    selectedResponse: Opt[int]
-    selectedStatus: Opt[PayloadExecutionStatus]
-    disagreementAlreadyDetected: bool
+type ELConsensusViolationDetector = object
+  selectedResponse: Opt[int]
+  selectedStatus: Opt[PayloadExecutionStatus]
+  disagreementAlreadyDetected: bool
 
 func init(T: type ELConsensusViolationDetector): T =
   ELConsensusViolationDetector(
     selectedResponse: Opt.none(int),
     selectedStatus: Opt.none(PayloadExecutionStatus),
-    disagreementAlreadyDetected: false
+    disagreementAlreadyDetected: false,
   )
 
 proc hasDisagreement(
@@ -764,14 +739,16 @@ proc hasDisagreement(
     of disagreement:
       d.disagreementAlreadyDetected = true
       error "Execution layer consensus violation detected",
-            responseType = name(elResponseType),
-            url1 = connections[d.selectedResponse.get].engineUrl.url,
-            status1 = prevStatus,
-            url2 = connections[idx].engineUrl.url,
-            status2 = status
+        responseType = name(elResponseType),
+        url1 = connections[d.selectedResponse.get].engineUrl.url,
+        status1 = prevStatus,
+        url2 = connections[idx].engineUrl.url,
+        status2 = status
   d.disagreementAlreadyDetected
 
-proc lazyWait[T: FutureBase](futures: seq[T], deadline: DeadlineFuture) {.async: (raises: []).} =
+proc lazyWait[T: FutureBase](
+    futures: seq[T], deadline: DeadlineFuture
+) {.async: (raises: []).} =
   try:
     discard await race(allFutures(futures), deadline)
   except CancelledError:
@@ -816,11 +793,7 @@ proc getBlobsV2*(
   let deadline = sleepAsync(GETBLOBS_TIMEOUT)
 
   m.elConnections
-    .mapIt(
-      it.getBlobsV2(
-        kzg_commitments.mapIt(kzg_commitment_to_versioned_hash(it))
-      )
-    )
+    .mapIt(it.getBlobsV2(kzg_commitments.mapIt(kzg_commitment_to_versioned_hash(it))))
     .firstOrCancel(deadline)
 
 proc getBlobsV2*(
@@ -834,17 +807,11 @@ proc getBlobsV2*(
   let deadline = sleepAsync(GETBLOBS_TIMEOUT)
 
   m.elConnections
-    .mapIt(
-      it.getBlobsV2(
-        kzg_commitments.mapIt(kzg_commitment_to_versioned_hash(it))
-      )
-    )
+    .mapIt(it.getBlobsV2(kzg_commitments.mapIt(kzg_commitment_to_versioned_hash(it))))
     .firstOrCancel(deadline)
 
 proc getBlobsV4*(
-    m: ELManager,
-    blck: gloas.SignedBeaconBlock,
-    columns: ColumnMap
+    m: ELManager, blck: gloas.SignedBeaconBlock, columns: ColumnMap
 ): Future[Opt[seq[Opt[BlobCellsAndProofsV1]]]] {.
     async: (raises: [CancelledError], raw: true)
 .} =
@@ -859,8 +826,7 @@ proc getBlobsV4*(
   m.elConnections
     .mapIt(
       it.getBlobsV4(
-        kzg_commitments.mapIt(kzg_commitment_to_versioned_hash(it)),
-        indices_bitarray
+        kzg_commitments.mapIt(kzg_commitment_to_versioned_hash(it)), indices_bitarray
       )
     )
     .firstOrCancel(deadline)
@@ -869,30 +835,25 @@ proc getBlockHeaderByHash(
     m: ELManager, blockHash: Eth2Digest, deadline: DeadlineFuture
 ): Future[Opt[BlockObject]] {.async: (raises: [CancelledError], raw: true).} =
   mixin getBlockHeaderByHash
-  m.elConnections
-    .mapIt(it.getBlockHeaderByHash(blockHash.asBlockHash))
+  m.elConnections.mapIt(it.getBlockHeaderByHash(blockHash.asBlockHash))
     .firstOrCancel(deadline)
 
 proc getBlockHeaderByNumber(
     m: ELManager, blockNumber: uint64, deadline: DeadlineFuture
 ): Future[Opt[BlockObject]] {.async: (raises: [CancelledError], raw: true).} =
   mixin getBlockHeaderByNumber
-  m.elConnections
-    .mapIt(it.getBlockHeaderByNumber(blockNumber))
-    .firstOrCancel(deadline)
+  m.elConnections.mapIt(it.getBlockHeaderByNumber(blockNumber)).firstOrCancel(deadline)
 
 proc getExecutionPayloadsByHash*(
     m: ELManager, blockHashes: seq[Eth2Digest]
-): Future[seq[Opt[gloas.ExecutionPayload]]] {.
-    async: (raises: [CancelledError]).} =
+): Future[seq[Opt[gloas.ExecutionPayload]]] {.async: (raises: [CancelledError]).} =
   if len(blockHashes) == 0:
     return @[]
 
   let
     deadline = sleepAsync(GETPAYLOADS_TIMEOUT)
     engineHashes = blockHashes.mapIt(it.asBlockHash)
-    bodiesFut = m.elConnections
-      .mapIt(it.getPayloadBodiesByHashV2(engineHashes))
+    bodiesFut = m.elConnections.mapIt(it.getPayloadBodiesByHashV2(engineHashes))
       .firstOrCancel(deadline)
     headerFuts = blockHashes.mapIt(m.getBlockHeaderByHash(it, deadline))
 
@@ -923,15 +884,13 @@ proc getExecutionPayloadsByHash*(
 
 proc getExecutionPayloadsByRange*(
     m: ELManager, start, count: uint64
-): Future[seq[Opt[gloas.ExecutionPayload]]] {.
-    async: (raises: [CancelledError]).} =
+): Future[seq[Opt[gloas.ExecutionPayload]]] {.async: (raises: [CancelledError]).} =
   if count == 0:
     return @[]
 
   let
     deadline = sleepAsync(GETPAYLOADS_TIMEOUT)
-    bodiesFut = m.elConnections
-      .mapIt(it.getPayloadBodiesByRangeV2(start, count))
+    bodiesFut = m.elConnections.mapIt(it.getPayloadBodiesByRangeV2(start, count))
       .firstOrCancel(deadline)
     headerFuts = (0'u64 ..< count).mapIt:
       m.getBlockHeaderByNumber(start + it, deadline)
@@ -959,7 +918,7 @@ proc getExecutionPayloadsByRange*(
       res[i] = Opt.some(value().asConsensusType())
   res
 
-template sendNewPayload(payload: untyped; args: varargs[untyped]): untyped =
+template sendNewPayload(payload: untyped, args: varargs[untyped]): untyped =
   if m.elConnections.len == 0:
     info "No execution client configured; cannot process block payloads"
     Opt.none(PayloadExecutionStatus)
@@ -987,7 +946,8 @@ template sendNewPayload(payload: untyped; args: varargs[untyped]): untyped =
         raiseAssert "race error cannot happen"
 
       if pending.anyIt responseProcessor.hasDisagreement(
-          PayloadStatusV1, m.elConnections, requests, it):
+        PayloadStatusV1, m.elConnections, requests, it
+      ):
         res.ok PayloadExecutionStatus.invalid
         break
 
@@ -1035,8 +995,7 @@ proc newPayload(
     deadline: DeadlineFuture,
     retry: bool,
 ): Future[Opt[PayloadExecutionStatus]] {.async: (raises: [CancelledError]).} =
-  sendNewPayload(
-    payload, blob_versioned_hashes, parent_root, execution_requests, retry)
+  sendNewPayload(payload, blob_versioned_hashes, parent_root, execution_requests, retry)
 
 proc newPayload*(
     m: ELManager,
@@ -1058,24 +1017,29 @@ proc newPayload*(
   when consensusFork >= ConsensusFork.Gloas:
     await m.newPayload(
       payload,
-      blck.body.signed_execution_payload_bid
-        .message.blob_kzg_commitments.asEngineVersionedHashes(),
+      blck.body.signed_execution_payload_bid.message.blob_kzg_commitments.asEngineVersionedHashes(),
       blck.parent_root.to(Hash32),
       envelope.execution_requests.asEngineExecutionRequests(),
-      deadline, retry)
+      deadline,
+      retry,
+    )
   elif consensusFork >= ConsensusFork.Electra:
     await m.newPayload(
       payload,
       blck.body.blob_kzg_commitments.asEngineVersionedHashes(),
       blck.parent_root.to(Hash32),
       blck.body.execution_requests.asEngineExecutionRequests(),
-      deadline, retry)
+      deadline,
+      retry,
+    )
   elif consensusFork >= ConsensusFork.Deneb:
     await m.newPayload(
       payload,
       blck.body.blob_kzg_commitments.asEngineVersionedHashes(),
       blck.parent_root.to(Hash32),
-      deadline, retry)
+      deadline,
+      retry,
+    )
   elif consensusFork >= ConsensusFork.Bellatrix:
     await m.newPayload(payload, deadline, retry)
   else:
@@ -1087,24 +1051,24 @@ proc newPayload*(
     deadline: DeadlineFuture,
     retry: bool,
 ): Future[Opt[PayloadExecutionStatus]] {.async: (raises: [CancelledError]).} =
-  let blob_versioned_hashes =
-    envelope.payload.transactions.all_blob_versioned_hashes().valueOr:
-      debug "Envelope has invalid blob transaction", err = error
-      return Opt.none(PayloadExecutionStatus)
+  let blob_versioned_hashes = envelope.payload.transactions.all_blob_versioned_hashes().valueOr:
+    debug "Envelope has invalid blob transaction", err = error
+    return Opt.none(PayloadExecutionStatus)
   await m.newPayload(
     envelope.payload.asEngineExecutionPayload(),
     blob_versioned_hashes,
     envelope.parent_beacon_block_root.to(Hash32),
     envelope.execution_requests.asEngineExecutionRequests(),
-    deadline, retry)
+    deadline,
+    retry,
+  )
 
 proc forkchoiceUpdated(
     connection: ELConnection,
     state: ForkchoiceStateV1,
-    payloadAttributes: Opt[PayloadAttributesV1] |
-                       Opt[PayloadAttributesV2] |
-                       Opt[PayloadAttributesV3] |
-                       Opt[PayloadAttributesV4],
+    payloadAttributes:
+      Opt[PayloadAttributesV1] | Opt[PayloadAttributesV2] | Opt[PayloadAttributesV3] |
+      Opt[PayloadAttributesV4],
     retry: bool,
 ): Future[PayloadStatusV1] {.async: (raises: [CatchableError]).} =
   retryUntilCancelled:
@@ -1124,14 +1088,12 @@ proc forkchoiceUpdated(
 proc forkchoiceUpdated*(
     m: ELManager,
     state: ForkchoiceStateV1,
-    payloadAttributes: Opt[PayloadAttributesV1] |
-                       Opt[PayloadAttributesV2] |
-                       Opt[PayloadAttributesV3] |
-                       Opt[PayloadAttributesV4],
+    payloadAttributes:
+      Opt[PayloadAttributesV1] | Opt[PayloadAttributesV2] | Opt[PayloadAttributesV3] |
+      Opt[PayloadAttributesV4],
     deadline: DeadlineFuture,
     retry: bool,
-): Future[(PayloadExecutionStatus, Opt[Hash32])] {.
-   async: (raises: [CancelledError]).} =
+): Future[(PayloadExecutionStatus, Opt[Hash32])] {.async: (raises: [CancelledError]).} =
   # Allow finalizedBlockHash to be 0 to avoid sync deadlocks.
   #
   # https://github.com/ethereum/EIPs/blob/master/EIPS/eip-3675.md#pos-events
@@ -1150,8 +1112,8 @@ proc forkchoiceUpdated*(
 
   var responseProcessor = ELConsensusViolationDetector.init()
   let requests = m.elConnections.mapIt:
-      let req = it.forkchoiceUpdated(state, payloadAttributes, retry)
-      engineApiRequest(it, req, "forkchoiceUpdated", startTime)
+    let req = it.forkchoiceUpdated(state, payloadAttributes, retry)
+    engineApiRequest(it, req, "forkchoiceUpdated", startTime)
   var pending = requests
   let earlyDeadline = sleepAsync(multiTimeout)
 
@@ -1194,12 +1156,12 @@ proc forkchoiceUpdated*(
 proc forkchoiceUpdated*(
     m: ELManager,
     state: ForkchoiceStateV1,
-    payloadAttributes: Opt[PayloadAttributesV1] |
-                       Opt[PayloadAttributesV2] |
-                       Opt[PayloadAttributesV3] |
-                       Opt[PayloadAttributesV4]
+    payloadAttributes:
+      Opt[PayloadAttributesV1] | Opt[PayloadAttributesV2] | Opt[PayloadAttributesV3] |
+      Opt[PayloadAttributesV4],
 ): Future[(PayloadExecutionStatus, Opt[Hash32])] {.
-    async: (raises: [CancelledError], raw: true).} =
+    async: (raises: [CancelledError], raw: true)
+.} =
   forkchoiceUpdated(
     m, state, payloadAttributes, sleepAsync(FORKCHOICEUPDATED_TIMEOUT), true
   )
@@ -1210,16 +1172,15 @@ const
     code: clientCode,
     name: clientName,
     version: clientVersionStr,
-    commit: Bytes4(gitRevisionBytes))
+    commit: Bytes4(gitRevisionBytes),
+  )
 
 proc checkChainId(
-    m: ELManager,
-    connection: ELConnection
+    m: ELManager, connection: ELConnection
 ) {.async: (raises: [CancelledError]).} =
   let rpcClient = await connection.connectedRpcClient()
 
-  if m.eth1Network.isSome and
-     connection.chainIdStatus == ChainIdStatus.notExchangedYet:
+  if m.eth1Network.isSome and connection.chainIdStatus == ChainIdStatus.notExchangedYet:
     try:
       let
         providerChain = await connection.engineApiRequest(
@@ -1227,16 +1188,17 @@ proc checkChainId(
         )
 
         # https://chainid.network/
-        expectedChain = case m.eth1Network.get
+        expectedChain =
+          case m.eth1Network.get
           of mainnet: 1.u256
           of sepolia: 11155111.u256
           of hoodi: 560048.u256
           of plataberget: 7091047534.u256
       if expectedChain != providerChain:
         warn "The specified EL client is connected to a different chain",
-              url = connection.engineUrl,
-              expectedChain = distinctBase(expectedChain),
-              actualChain = distinctBase(providerChain)
+          url = connection.engineUrl,
+          expectedChain = distinctBase(expectedChain),
+          actualChain = distinctBase(providerChain)
         connection.chainIdStatus = ChainIdStatus.mismatch
         return
     except CancelledError as exc:
@@ -1250,8 +1212,7 @@ proc checkChainId(
   connection.chainIdStatus = ChainIdStatus.match
 
   if connection.clientVersion.isNone or
-      Moment.now() - connection.clientVersionCheckedAt >
-        clientVersionRefreshInterval:
+      Moment.now() - connection.clientVersionCheckedAt > clientVersionRefreshInterval:
     # Deliberately not routed through `engineApiRequest`: an optional
     # informational call should not degrade the connection.
     connection.clientVersionCheckedAt = Moment.now()
@@ -1265,9 +1226,7 @@ proc checkChainId(
       debug "Failed to obtain execution client version",
         url = connection.engineUrl.url, reason = exc.msg
 
-proc checkChainId(
-    m: ELManager
-) {.async: (raises: [CancelledError]).} =
+proc checkChainId(m: ELManager) {.async: (raises: [CancelledError]).} =
   if m.elConnections.len == 0:
     return
 
@@ -1280,36 +1239,34 @@ proc checkChainId(
     await cancelAndWait(requests)
     raise exc
 
-  let (pending, failed, finished) =
-    block:
-      var
-        failed = 0
-        done = 0
-        pending: seq[Future[void]]
-      for req in requests:
-        if not req.finished():
-          pending.add(req.cancelAndWait())
+  let (pending, failed, finished) = block:
+    var
+      failed = 0
+      done = 0
+      pending: seq[Future[void]]
+    for req in requests:
+      if not req.finished():
+        pending.add(req.cancelAndWait())
+      else:
+        if req.completed():
+          inc(done)
         else:
-          if req.completed():
-            inc(done)
-          else:
-            inc(failed)
-      (pending, failed, done)
+          inc(failed)
+    (pending, failed, done)
 
   await cancelAndWait(pending)
 
   if (len(pending) > 0) or (failed != 0):
     warn "Failed to exchange configuration with the configured EL end-points",
-         completed = finished, failed = failed, timed_out = len(pending)
+      completed = finished, failed = failed, timed_out = len(pending)
 
 func new*(T: type ELConnection, engineUrl: EngineApiUrl): T =
   ELConnection(engineUrl: engineUrl)
 
-func new*(T: type ELManager,
-          engineApiUrls: seq[EngineApiUrl],
-          eth1Network: Opt[Eth1Network]): T =
-  T(elConnections: mapIt(engineApiUrls, ELConnection.new(it)),
-    eth1Network: eth1Network)
+func new*(
+    T: type ELManager, engineApiUrls: seq[EngineApiUrl], eth1Network: Opt[Eth1Network]
+): T =
+  T(elConnections: mapIt(engineApiUrls, ELConnection.new(it)), eth1Network: eth1Network)
 
 func hasConnection*(m: ELManager): bool =
   m.elConnections.len > 0
@@ -1323,9 +1280,7 @@ func getExecutionClientVersion*(m: ELManager): Opt[ClientVersionV1] =
       return connection.clientVersion
   Opt.none(ClientVersionV1)
 
-proc startCheckChainIdLoop(
-    m: ELManager
-) {.async: (raises: [CancelledError]).} =
+proc startCheckChainIdLoop(m: ELManager) {.async: (raises: [CancelledError]).} =
   debug "Starting chain ID checking loop"
 
   while true:
@@ -1345,8 +1300,7 @@ proc testWeb3Provider*(
   stdout.write "Establishing web3 connection..."
   let web3 =
     try:
-      await newWeb3($web3Url,
-                    getJsonRpcRequestHeaders(jwtSecret)).wait(5.seconds)
+      await newWeb3($web3Url, getJsonRpcRequestHeaders(jwtSecret)).wait(5.seconds)
     except CatchableError as exc:
       stdout.write "\rEstablishing web3 connection: Failure(" & exc.msg & ")\n"
       quit 1

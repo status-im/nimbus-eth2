@@ -7,24 +7,21 @@
 
 {.push raises: [], gcsafe.}
 
-import
-  std/[sets, sequtils],
-  chronicles,
-  ./[common, api]
+import std/[sets, sequtils], chronicles, ./[common, api]
 
 const ServiceName = "payload_attestation_service"
 
-logScope: service = ServiceName
+logScope:
+  service = ServiceName
 
-type
-  PayloadAttestationItem = object
-    validator_index: uint64
-    validator: AttachedValidator
+type PayloadAttestationItem = object
+  validator_index: uint64
+  validator: AttachedValidator
 
 proc servePayloadAttestation(
     service: PayloadAttestationServiceRef,
     data: PayloadAttestationData,
-    item: PayloadAttestationItem
+    item: PayloadAttestationItem,
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   let
     vc = service.client
@@ -36,17 +33,16 @@ proc servePayloadAttestation(
     slot = slot
     validator_index = item.validator_index
 
-  let message =
-    block:
-      let sres = await getPayloadAttestationSignature(
-        item.validator, fork, vc.beaconGenesis.genesis_validators_root, data)
-      if sres.isErr():
-        warn "Unable to sign payload attestation", reason = sres.error()
-        return false
-      PayloadAttestationMessage(
-        validator_index: item.validator_index,
-        data: data,
-        signature: sres.get())
+  let message = block:
+    let sres = await getPayloadAttestationSignature(
+      item.validator, fork, vc.beaconGenesis.genesis_validators_root, data
+    )
+    if sres.isErr():
+      warn "Unable to sign payload attestation", reason = sres.error()
+      return false
+    PayloadAttestationMessage(
+      validator_index: item.validator_index, data: data, signature: sres.get()
+    )
 
   logScope:
     delay = vc.getDelay(slot.payload_attestation_deadline(vc.timeParams))
@@ -54,11 +50,10 @@ proc servePayloadAttestation(
   let res =
     try:
       await vc.submitPoolPayloadAttestations(
-        @[message], consensusFork,
-        vc.getMode()[FnKind.submitPoolPayloadAttestations])
+        @[message], consensusFork, vc.getMode()[FnKind.submitPoolPayloadAttestations]
+      )
     except ValidatorApiError as exc:
-      warn "Unable to publish payload attestation",
-           reason = exc.getFailureReason()
+      warn "Unable to publish payload attestation", reason = exc.getFailureReason()
       return false
     except CancelledError as exc:
       debug "Payload attestation publishing was interrupted"
@@ -71,9 +66,7 @@ proc servePayloadAttestation(
   res
 
 proc servePayloadAttestations(
-    service: PayloadAttestationServiceRef,
-    slot: Slot,
-    duties: seq[RestPtcDuty]
+    service: PayloadAttestationServiceRef, slot: Slot, duties: seq[RestPtcDuty]
 ) {.async: (raises: [CancelledError]).} =
   let vc = service.client
 
@@ -81,18 +74,20 @@ proc servePayloadAttestations(
     slot = slot
 
   await vc.waitForPayload(slot, vc.timeParams.payloadSlotOffset)
-  
-  let deadline = slot.start_beacon_time(vc.timeParams) +
-    vc.timeParams.payloadAttestationSlotOffset
+
+  let deadline =
+    slot.start_beacon_time(vc.timeParams) + vc.timeParams.payloadAttestationSlotOffset
 
   proc producePayloadData(): Future[Opt[PayloadAttestationData]] {.
-       async: (raises: [CancelledError]).} =
+      async: (raises: [CancelledError])
+  .} =
     try:
       await vc.producePayloadAttestationData(
-        slot, vc.getMode()[FnKind.producePayloadAttestationData])
+        slot, vc.getMode()[FnKind.producePayloadAttestationData]
+      )
     except ValidatorApiError as exc:
       warn "Unable to produce payload attestation data",
-           duties_count = len(duties), reason = exc.getFailureReason()
+        duties_count = len(duties), reason = exc.getFailureReason()
       Opt.none(PayloadAttestationData)
 
   var data = (await producePayloadData()).valueOr:
@@ -105,7 +100,7 @@ proc servePayloadAttestations(
     let remaining = deadline - vc.beaconClock.now()
     if remaining.nanoseconds > 0'i64:
       debug "Blob data not yet available; waiting for deadline",
-            slot = slot, payload_present = data.payload_present
+        slot = slot, payload_present = data.payload_present
       await sleepAsync(nanoseconds(remaining.nanoseconds))
       let payloadPresent = data.payload_present
       data = (await producePayloadData()).valueOr:
@@ -113,38 +108,35 @@ proc servePayloadAttestations(
       data.payload_present = payloadPresent
 
   if data.slot != slot:
-    warn "Inconsistent payload attestation data received",
-         data_slot = data.slot
+    warn "Inconsistent payload attestation data received", data_slot = data.slot
     return
 
-  let items =
-    block:
-      var 
-        res: seq[PayloadAttestationItem]
-        seen: HashSet[uint64]
-      for duty in duties:
-        if seen.containsOrIncl(uint64(duty.validator_index)):
-          continue
-        let validator = vc.getValidatorForDuties(
-            duty.pubkey, slot, slashingSafe = true).valueOr:
-          continue
-        res.add(PayloadAttestationItem(
-          validator_index: uint64(duty.validator_index),
-          validator: validator))
-      res
+  let items = block:
+    var
+      res: seq[PayloadAttestationItem]
+      seen: HashSet[uint64]
+    for duty in duties:
+      if seen.containsOrIncl(uint64(duty.validator_index)):
+        continue
+      let validator = vc.getValidatorForDuties(duty.pubkey, slot, slashingSafe = true).valueOr:
+        continue
+      res.add(
+        PayloadAttestationItem(
+          validator_index: uint64(duty.validator_index), validator: validator
+        )
+      )
+    res
 
   if len(items) == 0:
     debug "No payload attestation duties for slot"
     return
 
-  let pending =
-    items.mapIt(service.servePayloadAttestation(data, it))
+  let pending = items.mapIt(service.servePayloadAttestation(data, it))
 
   try:
     await allFutures(pending)
   except CancelledError as exc:
-    let unfinished =
-      pending.filterIt(not(it.finished())).mapIt(it.cancelAndWait())
+    let unfinished = pending.filterIt(not (it.finished())).mapIt(it.cancelAndWait())
     await noCancel allFutures(unfinished)
     raise exc
 
@@ -152,12 +144,10 @@ proc servePayloadAttestations(
   if published == 0:
     debug "No payload attestations were published", duties_count = len(items)
   else:
-    debug "Payload attestations published", count = published,
-          duties_count = len(items)
+    debug "Payload attestations published", count = published, duties_count = len(items)
 
 proc spawnPayloadAttestationTasks(
-    service: PayloadAttestationServiceRef,
-    slot: Slot
+    service: PayloadAttestationServiceRef, slot: Slot
 ) {.async: (raises: [CancelledError]).} =
   let
     vc = service.client
@@ -185,7 +175,7 @@ proc mainLoop(service: PayloadAttestationServiceRef) {.async: (raises: []).} =
       vc.preGenesisEvent.wait(),
       vc.genesisEvent.wait(),
       vc.indicesAvailable.wait(),
-      vc.forksAvailable.wait()
+      vc.forksAvailable.wait(),
     )
   except CancelledError:
     debug "Service interrupted"
@@ -196,8 +186,7 @@ proc mainLoop(service: PayloadAttestationServiceRef) {.async: (raises: []).} =
   var currentSlot: Opt[Slot]
   while true:
     try:
-      let slot = await vc.checkedWaitForNextSlot(
-        currentSlot, ZeroTimeDiff, false)
+      let slot = await vc.checkedWaitForNextSlot(currentSlot, ZeroTimeDiff, false)
       if slot.isNone():
         debug "System time adjusted backwards significantly, exiting"
         return
@@ -210,13 +199,13 @@ proc mainLoop(service: PayloadAttestationServiceRef) {.async: (raises: []).} =
       return
 
 proc init*(
-    t: typedesc[PayloadAttestationServiceRef],
-    vc: ValidatorClientRef
+    t: typedesc[PayloadAttestationServiceRef], vc: ValidatorClientRef
 ): Future[PayloadAttestationServiceRef] {.async: (raises: []).} =
-  logScope: service = ServiceName
-  let res = PayloadAttestationServiceRef(name: ServiceName,
-                                         client: vc,
-                                         state: ServiceState.Initialized)
+  logScope:
+    service = ServiceName
+  let res = PayloadAttestationServiceRef(
+    name: ServiceName, client: vc, state: ServiceState.Initialized
+  )
   debug "Initializing service"
   res
 

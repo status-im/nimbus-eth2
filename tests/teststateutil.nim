@@ -45,9 +45,13 @@ proc initGenesisState*(
   withState(result[]):
     forkyState.data.latest_block_header.body_root =
       when consensusFork >= ConsensusFork.Gloas:
-        hash_tree_root(consensusFork.BeaconBlockBody(
-          signed_execution_payload_bid: gloas.SignedExecutionPayloadBid(
-            message: forkyState.data.latest_execution_payload_bid)))
+        hash_tree_root(
+          consensusFork.BeaconBlockBody(
+            signed_execution_payload_bid: gloas.SignedExecutionPayloadBid(
+              message: forkyState.data.latest_execution_payload_bid
+            )
+          )
+        )
       else:
         hash_tree_root(default(consensusFork.BeaconBlockBody))
     forkyState.root = hash_tree_root(forkyState.data)
@@ -64,12 +68,12 @@ proc initGenesisState*(
   )
 
 proc mockUpdateStateForNewDeposit(
-       state: var ForkyBeaconState,
-       validator_index: int,
-       amount: Gwei,
-       # withdrawal_credentials: Eth2Digest
-       flags: UpdateFlags
-    ): Deposit =
+    state: var ForkyBeaconState,
+    validator_index: int,
+    amount: Gwei,
+    # withdrawal_credentials: Eth2Digest
+    flags: UpdateFlags,
+): Deposit =
   # TODO withdrawal credentials
 
   result.data = makeDepositData(validator_index, amount, flags)
@@ -88,20 +92,22 @@ proc valid_deposit(state: var ForkyHashedBeaconState) =
   const deposit_amount = MAX_EFFECTIVE_BALANCE.Gwei
   let validator_index = state.data.validators.len
   let deposit = mockUpdateStateForNewDeposit(
-                  state.data,
-                  validator_index,
-                  deposit_amount,
-                  flags = {}
-                )
+    state.data, validator_index, deposit_amount, flags = {}
+  )
 
   let pre_val_count = state.data.validators.len
-  let pre_balance = if validator_index < pre_val_count:
-                      state.data.balances.item(validator_index)
-                    else:
-                      0.Gwei
+  let pre_balance =
+    if validator_index < pre_val_count:
+      state.data.balances.item(validator_index)
+    else:
+      0.Gwei
   doAssert process_deposit(
-    defaultRuntimeConfig, state.data,
-    sortValidatorBuckets(state.data.validators.asSeq)[], deposit, {}).isOk
+    defaultRuntimeConfig,
+    state.data,
+    sortValidatorBuckets(state.data.validators.asSeq)[],
+    deposit,
+    {},
+  ).isOk
   doAssert state.data.validators.len == pre_val_count + 1
   when typeof(state).kind >= ConsensusFork.Electra:
     doAssert state.data.balances.item(validator_index) == pre_balance
@@ -111,30 +117,40 @@ proc valid_deposit(state: var ForkyHashedBeaconState) =
 
   doAssert state.data.validators.item(validator_index).effective_balance ==
     round_multiple_down(
-      min(
-        MAX_EFFECTIVE_BALANCE.Gwei,
-        state.data.balances.item(validator_index)),
-      EFFECTIVE_BALANCE_INCREMENT.Gwei
+      min(MAX_EFFECTIVE_BALANCE.Gwei, state.data.balances.item(validator_index)),
+      EFFECTIVE_BALANCE_INCREMENT.Gwei,
     )
   state.root = hash_tree_root(state.data)
 
 proc getTestStates*(
-    initialState: ForkedHashedBeaconState, consensusFork: ConsensusFork):
-    seq[ref ForkedHashedBeaconState] =
+    initialState: ForkedHashedBeaconState, consensusFork: ConsensusFork
+): seq[ref ForkedHashedBeaconState] =
   # Randomly generated slot numbers, with a jump to around
   # SLOTS_PER_HISTORICAL_ROOT to force wraparound of those
   # slot-based mod/increment fields.
   const stateEpochs = [
-    0, 1,
+    0,
+    1,
 
     # Around minimal wraparound SLOTS_PER_HISTORICAL_ROOT wraparound
-    7, 8, 9,
+    7,
+    8,
+    9,
 
     # Unexceptional cases, with 2 and 3-long runs
-    39, 40, 114, 115, 116, 130, 131,
+    39,
+    40,
+    114,
+    115,
+    116,
+    130,
+    131,
 
     # Approaching and passing mainnet SLOTS_PER_HISTORICAL_ROOT wraparound
-    255, 256, 257]
+    255,
+    256,
+    257,
+  ]
 
   let tmpState = assignClone(initialState)
   var
@@ -142,7 +158,8 @@ proc getTestStates*(
     info: ForkedEpochInfo
     cfg = defaultRuntimeConfig
 
-  static: doAssert high(ConsensusFork) == ConsensusFork.Heze
+  static:
+    doAssert high(ConsensusFork) == ConsensusFork.Heze
   if consensusFork >= ConsensusFork.Altair:
     cfg.ALTAIR_FORK_EPOCH = 1.Epoch
   if consensusFork >= ConsensusFork.Bellatrix:
@@ -163,8 +180,7 @@ proc getTestStates*(
   for i, epoch in stateEpochs:
     let slot = epoch.Epoch.start_slot
     if tmpState[].slot < slot:
-      process_slots(
-        cfg, tmpState[], slot, cache, info, {}).expect("no failure")
+      process_slots(cfg, tmpState[], slot, cache, info, {}).expect("no failure")
 
     if i mod 3 == 0:
       withState(tmpState[]):

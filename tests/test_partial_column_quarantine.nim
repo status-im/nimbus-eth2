@@ -35,7 +35,8 @@ func gen[T](index: int): T =
 
 func gid(slot: int, rootSeed: int): gloas.PartialDataColumnGroupID =
   gloas.PartialDataColumnGroupID(
-    slot: Slot(slot), beacon_block_root: genDigest(rootSeed))
+    slot: Slot(slot), beacon_block_root: genDigest(rootSeed)
+  )
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/partial-columns/p2p-interface.md#modified-partialdatacolumnsidecar
 func genSidecar(
@@ -45,7 +46,11 @@ func genSidecar(
   ## startCellId.
   var
     bitmap = gloas.CellsPresentBits.init(
-      if blobIndices.len == 0: 0 else: max(blobIndices) + 1)
+      if blobIndices.len == 0:
+        0
+      else:
+        max(blobIndices) + 1
+    )
     cells = newSeqOfCap[KzgCell](blobIndices.len)
     proofs = newSeqOfCap[KzgProof](blobIndices.len)
   for i, blobIdx in blobIndices:
@@ -53,9 +58,8 @@ func genSidecar(
     cells.add(gen[KzgCell](startCellId + i))
     proofs.add(gen[KzgProof](startCellId + i))
   (ref gloas.PartialDataColumnSidecar)(
-    cells_present_bitmap: bitmap,
-    partial_column: cells,
-    kzg_proofs: proofs)
+    cells_present_bitmap: bitmap, partial_column: cells, kzg_proofs: proofs
+  )
 
 suite "Partial Column Quarantine":
   test "Init creates empty quarantine":
@@ -135,11 +139,11 @@ suite "Partial Column Quarantine":
   test "Entry LRU evicts oldest entry when full":
     var quarantine = PartialColumnQuarantine.init()
     for i in 0 ..< MaxPartialEntries + 5:
-      quarantine.putEntry(
-        gid(i, i), ColumnIndex(0), PartialColumnEntryRef.init(1))
+      quarantine.putEntry(gid(i, i), ColumnIndex(0), PartialColumnEntryRef.init(1))
     check:
       quarantine.hasEntry(
-        gid(MaxPartialEntries + 4, MaxPartialEntries + 4), ColumnIndex(0))
+        gid(MaxPartialEntries + 4, MaxPartialEntries + 4), ColumnIndex(0)
+      )
       not quarantine.hasEntry(gid(0, 0), ColumnIndex(0))
 
   test "Get entry for unknown key returns none":
@@ -327,8 +331,7 @@ suite "Partial Column Quarantine":
       id = gid(1, 1)
       col0 = quarantine.getOrCreateEntry(id, ColumnIndex(0), numBlobs = 2)
       col1 = quarantine.getOrCreateEntry(id, ColumnIndex(1), numBlobs = 2)
-      other = quarantine.getOrCreateEntry(
-        gid(2, 2), ColumnIndex(0), numBlobs = 2)
+      other = quarantine.getOrCreateEntry(gid(2, 2), ColumnIndex(0), numBlobs = 2)
     check:
       col0 != col1
       col0 != other
@@ -480,7 +483,8 @@ suite "Partial Column Quarantine":
   test "markCellReceived with data on non-existent entry is no-op":
     var quarantine = PartialColumnQuarantine.init()
     quarantine.markCellReceived(
-      gid(99, 99), ColumnIndex(0), 0, gen[KzgCell](1), gen[KzgProof](1))
+      gid(99, 99), ColumnIndex(0), 0, gen[KzgCell](1), gen[KzgProof](1)
+    )
     check not quarantine.hasCellReceived(gid(99, 99), ColumnIndex(0), 0)
 
   test "markCellReceived with data out-of-bounds is no-op":
@@ -489,7 +493,8 @@ suite "Partial Column Quarantine":
     let entry = quarantine.getOrCreateEntry(id, ColumnIndex(0), numBlobs = 2)
     check entry == quarantine.getEntry(id, ColumnIndex(0)).get()
     quarantine.markCellReceived(
-      id, ColumnIndex(0), 10, gen[KzgCell](1), gen[KzgProof](1))
+      id, ColumnIndex(0), 10, gen[KzgCell](1), gen[KzgProof](1)
+    )
     check not quarantine.hasCellReceived(id, ColumnIndex(0), 10)
 
   # --- Keys and hashing ---
@@ -524,7 +529,8 @@ suite "Partial Column Quarantine":
       k3 = PartialColumnKey(groupId: gid(1, 2), columnIndex: ColumnIndex(0))
     check:
       hash(k1) == hash(
-        PartialColumnKey(groupId: gid(1, 1), columnIndex: ColumnIndex(0)))
+        PartialColumnKey(groupId: gid(1, 1), columnIndex: ColumnIndex(0))
+      )
       hash(k1) != hash(k2)
       hash(k1) != hash(k3)
       hash(k2) != hash(k3)
@@ -609,8 +615,7 @@ suite "Partial Column Quarantine":
 
   test "addCells on non-existent entry is no-op":
     var quarantine = PartialColumnQuarantine.init()
-    quarantine.addCells(
-      gid(99, 99), ColumnIndex(0), genSidecar([0], startCellId = 1))
+    quarantine.addCells(gid(99, 99), ColumnIndex(0), genSidecar([0], startCellId = 1))
     check not quarantine.hasEntry(gid(99, 99), ColumnIndex(0))
 
   test "addCells with overlapping bitmap overwrites existing cells":
@@ -623,12 +628,10 @@ suite "Partial Column Quarantine":
     check entry == quarantine.getEntry(id, colIdx).get()
 
     quarantine.addCells(id, colIdx, genSidecar([1], startCellId = 50))
-    check quarantine.getEntry(id, colIdx).get().cells[1] ==
-      gen[KzgCell](50)
+    check quarantine.getEntry(id, colIdx).get().cells[1] == gen[KzgCell](50)
 
     quarantine.addCells(id, colIdx, genSidecar([1], startCellId = 99))
-    check quarantine.getEntry(id, colIdx).get().cells[1] ==
-      gen[KzgCell](99)
+    check quarantine.getEntry(id, colIdx).get().cells[1] == gen[KzgCell](99)
 
   test "addCells is independent across columns":
     var quarantine = PartialColumnQuarantine.init()
@@ -653,7 +656,8 @@ suite "Partial Column Quarantine":
   test "cellsConsistent is true when no entry exists":
     var quarantine = PartialColumnQuarantine.init()
     check quarantine.cellsConsistent(
-      gid(99, 99), ColumnIndex(0), genSidecar([0], startCellId = 1))
+      gid(99, 99), ColumnIndex(0), genSidecar([0], startCellId = 1)
+    )
 
   test "cellsConsistent is true when cells do not overlap":
     var quarantine = PartialColumnQuarantine.init()
@@ -665,8 +669,7 @@ suite "Partial Column Quarantine":
     check entry == quarantine.getEntry(id, colIdx).get()
     quarantine.addCells(id, colIdx, genSidecar([0], startCellId = 10))
 
-    check quarantine.cellsConsistent(
-      id, colIdx, genSidecar([2], startCellId = 20))
+    check quarantine.cellsConsistent(id, colIdx, genSidecar([2], startCellId = 20))
 
   test "cellsConsistent is true when overlapping cells match":
     var quarantine = PartialColumnQuarantine.init()
@@ -678,8 +681,7 @@ suite "Partial Column Quarantine":
     check entry == quarantine.getEntry(id, colIdx).get()
     quarantine.addCells(id, colIdx, genSidecar([1], startCellId = 10))
 
-    check quarantine.cellsConsistent(
-      id, colIdx, genSidecar([1], startCellId = 10))
+    check quarantine.cellsConsistent(id, colIdx, genSidecar([1], startCellId = 10))
 
   test "cellsConsistent is false when an overlapping cell differs":
     var quarantine = PartialColumnQuarantine.init()
@@ -691,8 +693,7 @@ suite "Partial Column Quarantine":
     check entry == quarantine.getEntry(id, colIdx).get()
     quarantine.addCells(id, colIdx, genSidecar([1], startCellId = 10))
 
-    check not quarantine.cellsConsistent(
-      id, colIdx, genSidecar([1], startCellId = 99))
+    check not quarantine.cellsConsistent(id, colIdx, genSidecar([1], startCellId = 99))
 
   test "cellsConsistent is false when an overlapping proof differs":
     var quarantine = PartialColumnQuarantine.init()
@@ -790,8 +791,7 @@ suite "Partial Column Quarantine":
 
   test "assembleDataColumnSidecar returns none for non-existent entry":
     var quarantine = PartialColumnQuarantine.init()
-    check quarantine.assembleDataColumnSidecar(
-      gid(99, 99), ColumnIndex(0)).isNone()
+    check quarantine.assembleDataColumnSidecar(gid(99, 99), ColumnIndex(0)).isNone()
 
   test "assembleDataColumnSidecar returns none when group id not validated":
     var quarantine = PartialColumnQuarantine.init()
@@ -987,8 +987,7 @@ suite "Partial Column Quarantine":
 
     quarantine.putGroupId(id)
     for columnIndex in 0 ..< 3:
-      discard quarantine.getOrCreateEntry(
-        id, ColumnIndex(columnIndex), numBlobs = 2)
+      discard quarantine.getOrCreateEntry(id, ColumnIndex(columnIndex), numBlobs = 2)
 
     quarantine.pruneForBlock(id)
 

@@ -11,7 +11,8 @@
 import
   std/[os, strutils],
   chronos/unittest2/asynctests,
-  chronos, eth/enr/enr,
+  chronos,
+  eth/enr/enr,
   ../beacon_chain/spec/[presets, forks, network, column_map, peerdas_helpers],
   ../beacon_chain/networking/[eth2_network, eth2_discovery],
   ./testutil
@@ -25,24 +26,45 @@ proc discoveryPort(offset: int): Port =
       5000
   Port(base + offset)
 
-proc new(T: type Eth2DiscoveryProtocol,
+proc new(
+    T: type Eth2DiscoveryProtocol,
     pk: keys.PrivateKey,
-    enrIp: Opt[IpAddress], enrTcpPort, enrUdpPort: Opt[Port],
-    bindPort: Port, bindIp: IpAddress,
+    enrIp: Opt[IpAddress],
+    enrTcpPort, enrUdpPort: Opt[Port],
+    bindPort: Port,
+    bindIp: IpAddress,
     enrFields: openArray[(string, seq[byte])] = [],
-    rng: ref HmacDrbgContext): T =
-  newProtocol(pk, enrIp, enrTcpPort, enrUdpPort, enrFields,
-    bindPort = bindPort, bindIp = Opt.some(bindIp), rng = rng)
+    rng: ref HmacDrbgContext,
+): T =
+  newProtocol(
+    pk,
+    enrIp,
+    enrTcpPort,
+    enrUdpPort,
+    enrFields,
+    bindPort = bindPort,
+    bindIp = Opt.some(bindIp),
+    rng = rng,
+  )
 
-proc generateNode(rng: ref HmacDrbgContext, port: Port,
-    enrFields: openArray[(string, seq[byte])] = []): Eth2DiscoveryProtocol =
+proc generateNode(
+    rng: ref HmacDrbgContext, port: Port, enrFields: openArray[(string, seq[byte])] = []
+): Eth2DiscoveryProtocol =
   let ip =
     try:
       parseIpAddress("127.0.0.1")
     except ValueError:
       raiseAssert "Argument is a valid IP address"
-  Eth2DiscoveryProtocol.new(keys.PrivateKey.random(rng[]),
-        Opt.some(ip), Opt.some(port), Opt.some(port), port, ip, enrFields, rng = rng)
+  Eth2DiscoveryProtocol.new(
+    keys.PrivateKey.random(rng[]),
+    Opt.some(ip),
+    Opt.some(port),
+    Opt.some(port),
+    port,
+    ip,
+    enrFields,
+    rng = rng,
+  )
 
 proc generateIntersectMap(map: ColumnMap, intersection, total: int): ColumnMap =
   doAssert(total <= NUMBER_OF_COLUMNS)
@@ -75,7 +97,8 @@ suite "Eth2 specific discovery tests":
       enrForkId = ENRForkID(
         fork_digest: ForkDigest([byte 0, 1, 2, 3]),
         next_fork_version: Version([byte 0, 0, 0, 0]),
-        next_fork_epoch: Epoch(0))
+        next_fork_epoch: Epoch(0),
+      )
 
   asyncTest "Attestation subnet query":
     var attnets: AttnetBits
@@ -83,10 +106,14 @@ suite "Eth2 specific discovery tests":
 
     let
       node1 = generateNode(rng, discoveryPort(0))
-      node2 = generateNode(rng, discoveryPort(1), {
-        enrForkIdField: SSZ.encode(enrForkId),
-        enrAttestationSubnetsField: SSZ.encode(attnets)
-      })
+      node2 = generateNode(
+        rng,
+        discoveryPort(1),
+        {
+          enrForkIdField: SSZ.encode(enrForkId),
+          enrAttestationSubnetsField: SSZ.encode(attnets),
+        },
+      )
 
     node1.open()
     node2.open()
@@ -100,8 +127,12 @@ suite "Eth2 specific discovery tests":
 
     let discovered = await node1.queryRandom(
       defaultRuntimeConfig,
-      enrForkId, attnetsSelected, noSyncnetsPreference,
-      noCgcnetsPreference, [1, 0, 0])
+      enrForkId,
+      attnetsSelected,
+      noSyncnetsPreference,
+      noCgcnetsPreference,
+      [1, 0, 0],
+    )
     check discovered.len == 1
 
     await node1.closeWait()
@@ -113,10 +144,14 @@ suite "Eth2 specific discovery tests":
 
     let
       node1 = generateNode(rng, discoveryPort(0))
-      node2 = generateNode(rng, discoveryPort(1), {
-        enrForkIdField: SSZ.encode(enrForkId),
-        enrSyncSubnetsField: SSZ.encode(syncnets)
-      })
+      node2 = generateNode(
+        rng,
+        discoveryPort(1),
+        {
+          enrForkIdField: SSZ.encode(enrForkId),
+          enrSyncSubnetsField: SSZ.encode(syncnets),
+        },
+      )
 
     node1.open()
     node2.open()
@@ -130,8 +165,12 @@ suite "Eth2 specific discovery tests":
 
     let discovered = await node1.queryRandom(
       defaultRuntimeConfig,
-      enrForkId, noAttnetsPreference, syncnetsSelected,
-      noCgcnetsPreference, [0, 10, 0])
+      enrForkId,
+      noAttnetsPreference,
+      syncnetsSelected,
+      noCgcnetsPreference,
+      [0, 10, 0],
+    )
     check discovered.len == 1
 
     await node1.closeWait()
@@ -141,10 +180,14 @@ suite "Eth2 specific discovery tests":
     let cgcCountNode = CustodyIndex(8)
     let
       node1 = generateNode(rng, discoveryPort(0))
-      node2 = generateNode(rng, discoveryPort(1), {
-        enrForkIdField: SSZ.encode(enrForkId),
-        enrCustodyGroupCountField: SSZ.encode(cgcCountNode)
-      })
+      node2 = generateNode(
+        rng,
+        discoveryPort(1),
+        {
+          enrForkIdField: SSZ.encode(enrForkId),
+          enrCustodyGroupCountField: SSZ.encode(cgcCountNode),
+        },
+      )
 
     node1.open()
     node2.open()
@@ -152,12 +195,11 @@ suite "Eth2 specific discovery tests":
     # ping in one direction to add node2 to routing table of node1
     check (await node2.ping(node1.localNode.toNode())).isOk()
 
-    let node2map =
-      defaultRuntimeConfig.resolve_column_map_from_custody_groups(
-        node2.localNode.id, cgcCountNode)
+    let node2map = defaultRuntimeConfig.resolve_column_map_from_custody_groups(
+      node2.localNode.id, cgcCountNode
+    )
 
     check len(node2map) == int(cgcCountNode)
-
 
     for i in 1 ..< int(cgcCountNode):
       # create local map just with cgcCountNode columns and where `i` columns
@@ -166,16 +208,24 @@ suite "Eth2 specific discovery tests":
         localMap = generateIntersectMap(node2map, i, 8)
         discovered = await node1.queryRandom(
           defaultRuntimeConfig,
-          enrForkId, noAttnetsPreference, noSyncnetsPreference,
-          localMap, [0, 0, 100])
+          enrForkId,
+          noAttnetsPreference,
+          noSyncnetsPreference,
+          localMap,
+          [0, 0, 100],
+        )
       check discovered.len == 1
 
     let
       localMap = generateIntersectMap(node2map, 0, 8)
       discovered = await node1.queryRandom(
         defaultRuntimeConfig,
-        enrForkId, noAttnetsPreference, noSyncnetsPreference,
-        localMap, [0, 0, 100])
+        enrForkId,
+        noAttnetsPreference,
+        noSyncnetsPreference,
+        localMap,
+        [0, 0, 100],
+      )
     check discovered.len == 0
 
     await node1.closeWait()
@@ -192,12 +242,16 @@ suite "Eth2 specific discovery tests":
     let cgcCountNode = CustodyIndex(8)
     let
       node1 = generateNode(rng, discoveryPort(0))
-      node2 = generateNode(rng, discoveryPort(1), {
-        enrForkIdField: SSZ.encode(enrForkId),
-        enrAttestationSubnetsField: SSZ.encode(attnets),
-        enrSyncSubnetsField: SSZ.encode(syncnets),
-        enrCustodyGroupCountField: SSZ.encode(cgcCountNode)
-      })
+      node2 = generateNode(
+        rng,
+        discoveryPort(1),
+        {
+          enrForkIdField: SSZ.encode(enrForkId),
+          enrAttestationSubnetsField: SSZ.encode(attnets),
+          enrSyncSubnetsField: SSZ.encode(syncnets),
+          enrCustodyGroupCountField: SSZ.encode(cgcCountNode),
+        },
+      )
 
     node1.open()
     node2.open()
@@ -205,9 +259,9 @@ suite "Eth2 specific discovery tests":
     # ping in one direction to add node2 to routing table of node1
     check (await node2.ping(node1.localNode.toNode())).isOk()
 
-    let node2map =
-      defaultRuntimeConfig.resolve_column_map_from_custody_groups(
-        node2.localNode.id, cgcCountNode)
+    let node2map = defaultRuntimeConfig.resolve_column_map_from_custody_groups(
+      node2.localNode.id, cgcCountNode
+    )
 
     check len(node2map) == int(cgcCountNode)
 
@@ -219,13 +273,16 @@ suite "Eth2 specific discovery tests":
     attnetsSelected.setBit(42)
     attnetsSelected.setBit(34)
 
-    let
-      localMap = generateIntersectMap(node2map, 2, 8)
+    let localMap = generateIntersectMap(node2map, 2, 8)
 
     let discovered = await node1.queryRandom(
       defaultRuntimeConfig,
-      enrForkId, attnetsSelected, syncnetsSelected,
-      localMap, [1, 10, 200])
+      enrForkId,
+      attnetsSelected,
+      syncnetsSelected,
+      localMap,
+      [1, 10, 200],
+    )
 
     check discovered.len == 1
 
@@ -243,14 +300,22 @@ suite "Eth2 specific discovery tests":
 
     let
       node1 = generateNode(rng, discoveryPort(0))
-      node2 = generateNode(rng, discoveryPort(1), {
-        enrForkIdField: SSZ.encode(enrForkId),
-        enrAttestationSubnetsField: SSZ.encode(invalidAttnets)
-      })
-      node3 = generateNode(rng, discoveryPort(2), {
-        enrForkIdField: SSZ.encode(enrForkId),
-        enrAttestationSubnetsField: SSZ.encode(attnets)
-      })
+      node2 = generateNode(
+        rng,
+        discoveryPort(1),
+        {
+          enrForkIdField: SSZ.encode(enrForkId),
+          enrAttestationSubnetsField: SSZ.encode(invalidAttnets),
+        },
+      )
+      node3 = generateNode(
+        rng,
+        discoveryPort(2),
+        {
+          enrForkIdField: SSZ.encode(enrForkId),
+          enrAttestationSubnetsField: SSZ.encode(attnets),
+        },
+      )
 
     node1.open()
     node2.open()
@@ -265,8 +330,12 @@ suite "Eth2 specific discovery tests":
 
     let discovered = await node1.queryRandom(
       defaultRuntimeConfig,
-      enrForkId, attnetsSelected, noSyncnetsPreference,
-      noCgcnetsPreference, [1, 0, 0])
+      enrForkId,
+      attnetsSelected,
+      noSyncnetsPreference,
+      noCgcnetsPreference,
+      [1, 0, 0],
+    )
     check discovered.len == 1
 
     await node1.closeWait()
@@ -279,10 +348,14 @@ suite "Eth2 specific discovery tests":
 
     let
       node1 = generateNode(rng, discoveryPort(0))
-      node2 = generateNode(rng, discoveryPort(1), {
-        enrForkIdField: SSZ.encode(enrForkId),
-        enrAttestationSubnetsField: SSZ.encode(attnets)
-      })
+      node2 = generateNode(
+        rng,
+        discoveryPort(1),
+        {
+          enrForkIdField: SSZ.encode(enrForkId),
+          enrAttestationSubnetsField: SSZ.encode(attnets),
+        },
+      )
 
     node1.open()
     node2.open()
@@ -295,16 +368,24 @@ suite "Eth2 specific discovery tests":
     block:
       let discovered = await node1.queryRandom(
         defaultRuntimeConfig,
-        enrForkId, attnetsSelected, noSyncnetsPreference,
-        noCgcnetsPreference, [1, 0, 0])
+        enrForkId,
+        attnetsSelected,
+        noSyncnetsPreference,
+        noCgcnetsPreference,
+        [1, 0, 0],
+      )
       check discovered.len == 0
 
     block:
       attnets.setBit(2)
-      check node2.updateRecord({
-        enrForkIdField: SSZ.encode(enrForkId),
-        enrAttestationSubnetsField: SSZ.encode(attnets)
-      }).isOk()
+      check node2
+        .updateRecord(
+          {
+            enrForkIdField: SSZ.encode(enrForkId),
+            enrAttestationSubnetsField: SSZ.encode(attnets),
+          }
+        )
+        .isOk()
 
       let nodes = await node1.findNode(node2.localNode.toNode(), @[0'u16])
       check nodes.isOk() and nodes[].len > 0
@@ -312,8 +393,12 @@ suite "Eth2 specific discovery tests":
 
       let discovered = await node1.queryRandom(
         defaultRuntimeConfig,
-        enrForkId, attnetsSelected, noSyncnetsPreference,
-        noCgcnetsPreference, [1, 0, 0])
+        enrForkId,
+        attnetsSelected,
+        noSyncnetsPreference,
+        noCgcnetsPreference,
+        [1, 0, 0],
+      )
       check discovered.len == 1
 
     await node1.closeWait()
@@ -325,21 +410,27 @@ suite "Fork id compatibility test":
       ENRForkID(
         fork_digest: ForkDigest([byte 0, 1, 2, 3]),
         next_fork_version: Version([byte 0, 0, 0, 0]),
-        next_fork_epoch: Epoch(0)),
+        next_fork_epoch: Epoch(0),
+      ),
       ENRForkID(
         fork_digest: ForkDigest([byte 9, 9, 9, 9]),
         next_fork_version: Version([byte 0, 0, 0, 0]),
-        next_fork_epoch: Epoch(0)))
+        next_fork_epoch: Epoch(0),
+      ),
+    )
 
     check isCompatibleForkId(
       ENRForkID(
         fork_digest: ForkDigest([byte 0, 1, 2, 3]),
         next_fork_version: Version([byte 0, 0, 0, 0]),
-        next_fork_epoch: Epoch(0)),
+        next_fork_epoch: Epoch(0),
+      ),
       ENRForkID(
         fork_digest: ForkDigest([byte 0, 1, 2, 3]),
         next_fork_version: Version([byte 0, 0, 0, 0]),
-        next_fork_epoch: Epoch(0)))
+        next_fork_epoch: Epoch(0),
+      ),
+    )
 
   test "Fork check":
     # Future fork should work
@@ -347,32 +438,41 @@ suite "Fork id compatibility test":
       ENRForkID(
         fork_digest: ForkDigest([byte 0, 1, 2, 3]),
         next_fork_version: Version([byte 0, 0, 0, 0]),
-        next_fork_epoch: Epoch(0)),
+        next_fork_epoch: Epoch(0),
+      ),
       ENRForkID(
         fork_digest: ForkDigest([byte 0, 1, 2, 3]),
         next_fork_version: Version([byte 2, 2, 2, 2]),
-        next_fork_epoch: Epoch(2)))
+        next_fork_epoch: Epoch(2),
+      ),
+    )
 
     check isCompatibleForkId(
       ENRForkID(
         fork_digest: ForkDigest([byte 0, 1, 2, 3]),
         next_fork_version: Version([byte 0, 0, 0, 1]),
-        next_fork_epoch: Epoch(0)),
+        next_fork_epoch: Epoch(0),
+      ),
       ENRForkID(
         fork_digest: ForkDigest([byte 0, 1, 2, 3]),
         next_fork_version: Version([byte 0, 0, 0, 0]),
-        next_fork_epoch: Epoch(0)))
+        next_fork_epoch: Epoch(0),
+      ),
+    )
 
   test "Next fork epoch check":
     check isCompatibleForkId(
       ENRForkID(
         fork_digest: ForkDigest([byte 0, 1, 2, 3]),
         next_fork_version: Version([byte 0, 0, 0, 0]),
-        next_fork_epoch: Epoch(0)),
+        next_fork_epoch: Epoch(0),
+      ),
       ENRForkID(
         fork_digest: ForkDigest([byte 0, 1, 2, 3]),
         next_fork_version: Version([byte 0, 0, 0, 0]),
-        next_fork_epoch: Epoch(2)))
+        next_fork_epoch: Epoch(2),
+      ),
+    )
 
 suite "Discovery fork ID":
   test "Expected fork IDs":
@@ -387,12 +487,13 @@ suite "Discovery fork ID":
         let
           current_fork_version = cfg.GENESIS_FORK_VERSION
           next_fork_version = current_fork_version
-          fork_digest = compute_fork_digest(
-            current_fork_version, genesis_validators_root)
+          fork_digest =
+            compute_fork_digest(current_fork_version, genesis_validators_root)
           forkId = ENRForkID(
             fork_digest: fork_digest,
             next_fork_version: next_fork_version,
-            next_fork_epoch: cfg.ALTAIR_FORK_EPOCH)
+            next_fork_epoch: cfg.ALTAIR_FORK_EPOCH,
+          )
         for epoch in GENESIS_EPOCH ..< cfg.ALTAIR_FORK_EPOCH - 1:
           check cfg.getDiscoveryForkID(epoch, genesis_validators_root) == forkId
         forkId
@@ -402,12 +503,13 @@ suite "Discovery fork ID":
         let
           current_fork_version = cfg.GENESIS_FORK_VERSION
           next_fork_version = cfg.ALTAIR_FORK_VERSION
-          fork_digest = compute_fork_digest(
-            current_fork_version, genesis_validators_root)
+          fork_digest =
+            compute_fork_digest(current_fork_version, genesis_validators_root)
           forkId = ENRForkID(
             fork_digest: fork_digest,
             next_fork_version: next_fork_version,
-            next_fork_epoch: cfg.ALTAIR_FORK_EPOCH)
+            next_fork_epoch: cfg.ALTAIR_FORK_EPOCH,
+          )
         for epoch in cfg.ALTAIR_FORK_EPOCH - 1 ..< cfg.ALTAIR_FORK_EPOCH:
           check cfg.getDiscoveryForkID(epoch, genesis_validators_root) == forkId
         forkId
@@ -417,12 +519,13 @@ suite "Discovery fork ID":
         let
           current_fork_version = cfg.ALTAIR_FORK_VERSION
           next_fork_version = current_fork_version
-          fork_digest = compute_fork_digest(
-            current_fork_version, genesis_validators_root)
+          fork_digest =
+            compute_fork_digest(current_fork_version, genesis_validators_root)
           forkId = ENRForkID(
             fork_digest: fork_digest,
             next_fork_version: next_fork_version,
-            next_fork_epoch: cfg.BELLATRIX_FORK_EPOCH)
+            next_fork_epoch: cfg.BELLATRIX_FORK_EPOCH,
+          )
         for epoch in cfg.ALTAIR_FORK_EPOCH ..< cfg.BELLATRIX_FORK_EPOCH - 1:
           check cfg.getDiscoveryForkID(epoch, genesis_validators_root) == forkId
         forkId
@@ -432,12 +535,13 @@ suite "Discovery fork ID":
         let
           current_fork_version = cfg.ALTAIR_FORK_VERSION
           next_fork_version = cfg.BELLATRIX_FORK_VERSION
-          fork_digest = compute_fork_digest(
-            current_fork_version, genesis_validators_root)
+          fork_digest =
+            compute_fork_digest(current_fork_version, genesis_validators_root)
           forkId = ENRForkID(
             fork_digest: fork_digest,
             next_fork_version: next_fork_version,
-            next_fork_epoch: cfg.BELLATRIX_FORK_EPOCH)
+            next_fork_epoch: cfg.BELLATRIX_FORK_EPOCH,
+          )
         for epoch in cfg.BELLATRIX_FORK_EPOCH - 1 ..< cfg.BELLATRIX_FORK_EPOCH:
           check cfg.getDiscoveryForkID(epoch, genesis_validators_root) == forkId
         forkId
@@ -447,24 +551,25 @@ suite "Discovery fork ID":
         let
           current_fork_version = cfg.BELLATRIX_FORK_VERSION
           next_fork_version = current_fork_version
-          fork_digest = compute_fork_digest(
-            current_fork_version, genesis_validators_root)
+          fork_digest =
+            compute_fork_digest(current_fork_version, genesis_validators_root)
           forkId = ENRForkID(
             fork_digest: fork_digest,
             next_fork_version: next_fork_version,
-            next_fork_epoch: FAR_FUTURE_EPOCH)
+            next_fork_epoch: FAR_FUTURE_EPOCH,
+          )
         for epoch in cfg.BELLATRIX_FORK_EPOCH ..< cfg.BELLATRIX_FORK_EPOCH + 5:
           check cfg.getDiscoveryForkID(epoch, genesis_validators_root) == forkId
         forkId
 
-    check:  # isCompatibleForkId(ourForkId, peerForkId)
+    check: # isCompatibleForkId(ourForkId, peerForkId)
       isCompatibleForkId(phase0ForkId, phase0ForkId)
       isCompatibleForkId(phase0ForkId, phase0AltairForkId)
       not isCompatibleForkId(phase0ForkId, altairForkId)
       not isCompatibleForkId(phase0ForkId, altairBellatrixForkId)
       not isCompatibleForkId(phase0ForkId, bellatrixForkId)
 
-      isCompatibleForkId(phase0AltairForkId, phase0ForkId)  # fork -1 epoch
+      isCompatibleForkId(phase0AltairForkId, phase0ForkId) # fork -1 epoch
       isCompatibleForkId(phase0AltairForkId, phase0AltairForkId)
       not isCompatibleForkId(phase0AltairForkId, altairForkId)
       not isCompatibleForkId(phase0AltairForkId, altairBellatrixForkId)
@@ -478,7 +583,7 @@ suite "Discovery fork ID":
 
       not isCompatibleForkId(altairBellatrixForkId, phase0ForkId)
       not isCompatibleForkId(altairBellatrixForkId, phase0AltairForkId)
-      isCompatibleForkId(altairBellatrixForkId, altairForkId)  # fork -1 ep
+      isCompatibleForkId(altairBellatrixForkId, altairForkId) # fork -1 ep
       isCompatibleForkId(altairBellatrixForkId, altairBellatrixForkId)
       not isCompatibleForkId(altairBellatrixForkId, bellatrixForkId)
 
@@ -494,12 +599,26 @@ suite "toPeerAddr port handling":
       rng = HmacDrbgContext.new()
       pk = keys.PrivateKey.random(rng[])
       ip = IpAddress(family: IpAddressFamily.IPv4, address_v4: [127'u8, 0, 0, 1])
-      zeroTcp = enr.Record.init(1'u64, pk, Opt.some(ip),
-        tcpPort = Opt.some(Port(0)), udpPort = Opt.some(Port(9000))).get()
-      goodTcp = enr.Record.init(2'u64, pk, Opt.some(ip),
-        tcpPort = Opt.some(Port(9000)), udpPort = Opt.some(Port(9000))).get()
-      zeroQuic = enr.Record.init(3'u64, pk, Opt.some(ip),
-        quicPort = Opt.some(Port(0))).get()
+      zeroTcp = enr.Record
+        .init(
+          1'u64,
+          pk,
+          Opt.some(ip),
+          tcpPort = Opt.some(Port(0)),
+          udpPort = Opt.some(Port(9000)),
+        )
+        .get()
+      goodTcp = enr.Record
+        .init(
+          2'u64,
+          pk,
+          Opt.some(ip),
+          tcpPort = Opt.some(Port(9000)),
+          udpPort = Opt.some(Port(9000)),
+        )
+        .get()
+      zeroQuic =
+        enr.Record.init(3'u64, pk, Opt.some(ip), quicPort = Opt.some(Port(0))).get()
 
     check:
       TypedRecord.fromRecord(zeroTcp).toPeerAddr([PeerAddrProto.TCP]).isErr()

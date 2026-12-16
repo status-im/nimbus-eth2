@@ -10,50 +10,71 @@
 import
   std/[algorithm, sequtils, tables, sets],
   stew/[arrayops, assign2, bitops2, byteutils],
-  chronos, metrics, results, snappy, chronicles,
-  ../spec/[beaconstate, eth2_merkleization, eth2_ssz_serialization, helpers,
-    state_transition, validator],
+  chronos,
+  metrics,
+  results,
+  snappy,
+  chronicles,
+  ../spec/[
+    beaconstate, eth2_merkleization, eth2_ssz_serialization, helpers, state_transition,
+    validator,
+  ],
   ../spec/forks,
   ../[beacon_chain_db, beacon_clock, era_db],
   ./[block_pools_types, block_quarantine]
 
 export
-  eth2_merkleization, eth2_ssz_serialization,
-  block_pools_types, results, beacon_chain_db
+  eth2_merkleization, eth2_ssz_serialization, block_pools_types, results,
+  beacon_chain_db
 
-logScope: topics = "chaindag"
+logScope:
+  topics = "chaindag"
 
 # https://github.com/ethereum/beacon-metrics/blob/master/metrics.md#interop-metrics
 declareGauge beacon_head_root, "Root of the head block of the beacon chain"
 declareGauge beacon_head_slot, "Slot of the head block of the beacon chain"
 declareGauge beacon_finalized_epoch, "Current finalized epoch" # On epoch transition
 declareGauge beacon_finalized_root, "Current finalized root" # On epoch transition
-declareGauge beacon_current_justified_epoch, "Current justified epoch" # On epoch transition
-declareGauge beacon_current_justified_root, "Current justified root" # On epoch transition
-declareGauge beacon_previous_justified_epoch, "Current previously justified epoch" # On epoch transition
-declareGauge beacon_previous_justified_root, "Current previously justified root" # On epoch transition
+declareGauge beacon_current_justified_epoch, "Current justified epoch"
+  # On epoch transition
+declareGauge beacon_current_justified_root, "Current justified root"
+  # On epoch transition
+declareGauge beacon_previous_justified_epoch, "Current previously justified epoch"
+  # On epoch transition
+declareGauge beacon_previous_justified_root, "Current previously justified root"
+  # On epoch transition
 
-declareGauge beacon_reorgs_total_total, "Total occurrences of reorganizations of the chain" # On fork choice; backwards-compat name (used to be a counter)
-declareGauge beacon_reorgs_total, "Total occurrences of reorganizations of the chain" # Interop copy
+declareGauge beacon_reorgs_total_total,
+  "Total occurrences of reorganizations of the chain"
+  # On fork choice; backwards-compat name (used to be a counter)
+declareGauge beacon_reorgs_total, "Total occurrences of reorganizations of the chain"
+  # Interop copy
 
 declareGauge beacon_safe_root, "Root of the safe block"
 declareGauge beacon_safe_slot, "Slot of the safe block"
-declareGauge beacon_safe_reorgs_total, "Total occurrences of reorganizations of the safe block"
-declareGauge beacon_safe_reverts_epoch_total, "Total FCR reverts to finalized at epoch boundary"
-declareGauge beacon_safe_reverts_head_total, "Total FCR reverts to finalized on head change"
-declareGauge beacon_safe_restarts_total, "Total FCR restarts to observed justified checkpoint"
+declareGauge beacon_safe_reorgs_total,
+  "Total occurrences of reorganizations of the safe block"
+declareGauge beacon_safe_reverts_epoch_total,
+  "Total FCR reverts to finalized at epoch boundary"
+declareGauge beacon_safe_reverts_head_total,
+  "Total FCR reverts to finalized on head change"
+declareGauge beacon_safe_restarts_total,
+  "Total FCR restarts to observed justified checkpoint"
 declareGauge beacon_safe_errors_total, "Total FCR internal errors"
 
 declareCounter beacon_state_data_cache_hits, "EpochRef hits"
 declareCounter beacon_state_data_cache_misses, "EpochRef misses"
 declareCounter beacon_state_rewinds, "State database rewinds"
 
-declareGauge beacon_active_validators, "Number of validators in the active validator set"
-declareGauge beacon_current_active_validators, "Number of validators in the active validator set" # Interop copy
+declareGauge beacon_active_validators,
+  "Number of validators in the active validator set"
+declareGauge beacon_current_active_validators,
+  "Number of validators in the active validator set" # Interop copy
 
 declareCounter beacon_dag_state_replay_seconds, "Time spent replaying states"
 
-declareGauge beacon_head_execution_number, "Execuction block number of the beacon head block"
+declareGauge beacon_head_execution_number,
+  "Execuction block number of the beacon head block"
 
 const
   EPOCHS_PER_STATE_SNAPSHOT* = 32
@@ -66,21 +87,28 @@ const
     ## to be pruned every time the prune call is made (once per slot typically)
     ## unless head is moving faster (ie during sync)
 
-proc putBlock*(
-    dag: ChainDAGRef, signedBlock: ForkyTrustedSignedBeaconBlock) =
+proc putBlock*(dag: ChainDAGRef, signedBlock: ForkyTrustedSignedBeaconBlock) =
   dag.db.putBlock(signedBlock)
 
 proc didUpdateHeads(dag: ChainDAGRef) =
   dag.db.putHeadBlocks(dag.heads.mapIt(it.bid.root))
 
 proc updateState*(
-    dag: ChainDAGRef, state: var ForkedHashedBeaconState, bsi: BlockSlotId,
-    save: bool, cache: var StateCache,
-    updateFlags: UpdateFlags): bool {.gcsafe.}
+  dag: ChainDAGRef,
+  state: var ForkedHashedBeaconState,
+  bsi: BlockSlotId,
+  save: bool,
+  cache: var StateCache,
+  updateFlags: UpdateFlags,
+): bool {.gcsafe.}
 
 template withUpdatedState*(
-    dag: ChainDAGRef, stateParam: var ForkedHashedBeaconState,
-    bsiParam: BlockSlotId, okBody: untyped, failureBody: untyped): untyped =
+    dag: ChainDAGRef,
+    stateParam: var ForkedHashedBeaconState,
+    bsiParam: BlockSlotId,
+    okBody: untyped,
+    failureBody: untyped,
+): untyped =
   ## Helper template that updates stateData to a particular BlockSlot - usage of
   ## stateData is unsafe outside of block, or across `await` boundaries
 
@@ -88,24 +116,28 @@ template withUpdatedState*(
     let bsi {.inject.} = bsiParam
     var cache {.inject.} = StateCache()
     if updateState(dag, stateParam, bsi, false, cache, dag.updateFlags):
-      template bid(): BlockId {.inject, used.} = bsi.bid
+      template bid(): BlockId {.inject, used.} =
+        bsi.bid
+
       template updatedState(): ForkedHashedBeaconState {.inject, used.} =
         stateParam
+
       okBody
     else:
       failureBody
 
-template toSszType*(v: ForkChoiceBalance): auto = uint64(v)
+template toSszType*(v: ForkChoiceBalance): auto =
+  uint64(v)
 
 const
-  NumInfoBits = (3 * SLOTS_PER_EPOCH.bitWidth) + 1  # See fast_confirmation.nim
+  NumInfoBits = (3 * SLOTS_PER_EPOCH.bitWidth) + 1 # See fast_confirmation.nim
   ForkChoiceInfoOffset* = bitsof(distinctBase(Gwei)) - NumInfoBits
   ForkChoiceInfoMask =
     ((distinctBase(1.Gwei) shl NumInfoBits) - 1) shl ForkChoiceInfoOffset
   EffectiveBalanceMask = not ForkChoiceInfoMask
   SlashedBit* = distinctBase(1.Gwei) shl ForkChoiceInfoOffset
-static: doAssert(
-  max(MAX_EFFECTIVE_BALANCE, MAX_EFFECTIVE_BALANCE_ELECTRA) < SlashedBit)
+static:
+  doAssert(max(MAX_EFFECTIVE_BALANCE, MAX_EFFECTIVE_BALANCE_ELECTRA) < SlashedBit)
 
 template slashed*(balance: ForkChoiceBalance): bool =
   (distinctBase(balance) and SlashedBit) == SlashedBit
@@ -114,21 +146,18 @@ template effective_balance*(balance: ForkChoiceBalance): Gwei =
   (distinctBase(balance) and EffectiveBalanceMask).Gwei
 
 template unslashed_balance*(balance: ForkChoiceBalance): Gwei =
-  if balance.slashed:
-    0.Gwei
-  else:
-    balance.effective_balance
+  if balance.slashed: 0.Gwei else: balance.effective_balance
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/phase0/fork-choice.md#calculate_committee_fraction
-func get_unslashed_active_balance*(
-    balances: openArray[ForkChoiceBalance]): Gwei =
+func get_unslashed_active_balance*(balances: openArray[ForkChoiceBalance]): Gwei =
   var res = 0.Gwei
   for balance in balances:
     res += balance.unslashed_balance
   max(EFFECTIVE_BALANCE_INCREMENT.Gwei, res)
 
 func get_fork_choice_balances*(
-    validators: openArray[Validator], epoch: Epoch): seq[ForkChoiceBalance] =
+    validators: openArray[Validator], epoch: Epoch
+): seq[ForkChoiceBalance] =
   ## Get the balances from a state as counted for fork choice
   result.newSeq(validators.len) # zero-init
 
@@ -140,11 +169,12 @@ func get_fork_choice_balances*(
         if validator[].slashed:
           distinctBase(validator[].effective_balance) or SlashedBit
         else:
-          distinctBase(validator[].effective_balance))
+          distinctBase(validator[].effective_balance)
+      )
 
 proc updateValidatorKeys*(
-    dag: ChainDAGRef, validators: openArray[Validator],
-    afterCapella: static bool) =
+    dag: ChainDAGRef, validators: openArray[Validator], afterCapella: static bool
+) =
   # Update validator key cache - must be called every time a valid block is
   # applied to the state - this is important to ensure that when we sync blocks
   # without storing a state (non-epoch blocks essentially), the deposits from
@@ -153,7 +183,8 @@ proc updateValidatorKeys*(
   dag.db.updateImmutableValidators(validators, afterCapella)
 
 proc updateFinalizedBlocks*(db: BeaconChainDB, newFinalized: openArray[BlockId]) =
-  if db.db.readOnly: return # TODO abstraction leak - where to put this?
+  if db.db.readOnly:
+    return # TODO abstraction leak - where to put this?
 
   db.withManyWrites:
     for bid in newFinalized:
@@ -163,7 +194,8 @@ proc updateFrontfillBlocks*(dag: ChainDAGRef) =
   # When backfilling is done and manages to reach the frontfill point, we can
   # write the frontfill index knowing that the block information in the
   # era files match the chain
-  if dag.db.db.readOnly: return # TODO abstraction leak - where to put this?
+  if dag.db.db.readOnly:
+    return # TODO abstraction leak - where to put this?
 
   if dag.frontfillBlocks.len == 0 or dag.backfill.slot > GENESIS_SLOT:
     return
@@ -171,30 +203,30 @@ proc updateFrontfillBlocks*(dag: ChainDAGRef) =
   info "Writing frontfill index", slots = dag.frontfillBlocks.len
 
   dag.db.withManyWrites:
-    let low = dag.db.finalizedBlocks.low.expect(
-      "wrote at least tailRef during init")
+    let low = dag.db.finalizedBlocks.low.expect("wrote at least tailRef during init")
     let blocks = min(low.int, dag.frontfillBlocks.len - 1)
     var parent: Eth2Digest
-    for i in 0..blocks:
+    for i in 0 .. blocks:
       let root = dag.frontfillBlocks[i]
       if not isZero(root):
         dag.db.finalizedBlocks.insert(Slot(i), root)
         dag.db.putBeaconBlockSummary(
-          root, BeaconBlockSummary(slot: Slot(i), parent_root: parent))
+          root, BeaconBlockSummary(slot: Slot(i), parent_root: parent)
+        )
         parent = root
 
     reset(dag.frontfillBlocks)
 
 func validatorKey*(
-    dag: ChainDAGRef, index: ValidatorIndex or uint64): Opt[CookedPubKey] =
+    dag: ChainDAGRef, index: ValidatorIndex or uint64
+): Opt[CookedPubKey] =
   ## Returns the validator pubkey for the index, assuming it's been observed
   ## at any point in time - this function may return pubkeys for indicies that
   ## are not (yet) part of the head state (if the key has been observed on a
   ## non-head branch)!
   dag.db.immutableValidators.load(index)
 
-template is_merge_transition_complete*(
-    stateParam: ForkedHashedBeaconState): bool =
+template is_merge_transition_complete*(stateParam: ForkedHashedBeaconState): bool =
   withState(stateParam):
     when consensusFork >= ConsensusFork.Bellatrix:
       is_merge_transition_complete(forkyState.data)
@@ -205,7 +237,8 @@ func fork_choice_balances*(epochRef: EpochRef): seq[ForkChoiceBalance] =
   try:
     SSZ.decode(
       snappy.decode(epochRef.fork_choice_balances_bytes, uint32.high),
-      seq[ForkChoiceBalance])
+      seq[ForkChoiceBalance],
+    )
   except CatchableError as exc:
     raiseAssert exc.msg
 
@@ -217,18 +250,19 @@ func getBlockRef*(dag: ChainDAGRef, root: Eth2Digest): Opt[BlockRef] =
   # HashSet lacks the api to do check-and-get in one lookup - `[]` will return
   # the copy of the instance in the set which has more fields than `root` set!
   if key in dag.forkBlocks:
-    try: ok(dag.forkBlocks[key].blockRef())
-    except KeyError: raiseAssert "contains"
+    try:
+      ok(dag.forkBlocks[key].blockRef())
+    except KeyError:
+      raiseAssert "contains"
   else:
     err()
 
-func getBlockIdAtSlot*(
-    state: ForkyHashedBeaconState, slot: Slot): Opt[BlockSlotId] =
+func getBlockIdAtSlot*(state: ForkyHashedBeaconState, slot: Slot): Opt[BlockSlotId] =
   ## Use given state to attempt to find a historical `BlockSlotId`.
   if slot > state.data.slot:
-    return Opt.none(BlockSlotId)  # State does not know about requested slot
+    return Opt.none(BlockSlotId) # State does not know about requested slot
   if state.data.slot > slot + SLOTS_PER_HISTORICAL_ROOT:
-    return Opt.none(BlockSlotId)  # Cache has expired
+    return Opt.none(BlockSlotId) # Cache has expired
 
   var idx = slot mod SLOTS_PER_HISTORICAL_ROOT
   let root =
@@ -250,7 +284,7 @@ func getBlockIdAtSlot*(
 
   if bid.slot == GENESIS_SLOT:
     return Opt.some BlockSlotId.init(bid, slot)
-  Opt.none(BlockSlotId)  # Unknown if there are more empty slots before
+  Opt.none(BlockSlotId) # Unknown if there are more empty slots before
 
 func getBlockIdAtSlot*(dag: ChainDAGRef, slot: Slot): Opt[BlockSlotId] =
   ## Retrieve the canonical block at the given slot, or the last block that
@@ -275,11 +309,12 @@ func getBlockIdAtSlot*(dag: ChainDAGRef, slot: Slot): Opt[BlockSlotId] =
       withState(state):
         # State must be a descendent of the finalized chain to be viable
         let finBsi = forkyState.getBlockIdAtSlot(dag.finalizedHead.slot)
-        if finBsi.isSome and  # DAG finalized bid slot wrong if CP not @ epoch
-            finBsi.unsafeGet.bid.root == dag.finalizedHead.blck.bid.root:
+        if finBsi.isSome and # DAG finalized bid slot wrong if CP not @ epoch
+        finBsi.unsafeGet.bid.root == dag.finalizedHead.blck.bid.root:
           let bsi = forkyState.getBlockIdAtSlot(slot)
           if bsi.isSome:
             return bsi
+
   tryWithState dag.headState
   tryWithState dag.epochRefState
   tryWithState dag.clearanceState
@@ -305,64 +340,65 @@ func getBlockIdAtSlot*(dag: ChainDAGRef, slot: Slot): Opt[BlockSlotId] =
   err() # not backfilled yet
 
 proc containsBlock(
-    cfg: RuntimeConfig, db: BeaconChainDB, slot: Slot, root: Eth2Digest): bool =
+    cfg: RuntimeConfig, db: BeaconChainDB, slot: Slot, root: Eth2Digest
+): bool =
   db.containsBlock(root, cfg.consensusForkAtEpoch(slot.epoch))
 
 proc containsBlock*(dag: ChainDAGRef, bid: BlockId): bool =
   dag.cfg.containsBlock(dag.db, bid.slot, bid.root)
 
-proc getForkedBlock*(db: BeaconChainDB, root: Eth2Digest):
-    Opt[ForkedTrustedSignedBeaconBlock] =
+proc getForkedBlock*(
+    db: BeaconChainDB, root: Eth2Digest
+): Opt[ForkedTrustedSignedBeaconBlock] =
   # When we only have a digest, we don't know which fork it's from so we try
   # them one by one - this should be used sparingly
-  static: doAssert high(ConsensusFork) == ConsensusFork.Heze
+  static:
+    doAssert high(ConsensusFork) == ConsensusFork.Heze
   debugHezeComment "use Heze getBlock"
-  if   (let blck = db.getBlock(root, gloas.TrustedSignedBeaconBlock);
-      blck.isSome()):
+  if (let blck = db.getBlock(root, gloas.TrustedSignedBeaconBlock); blck.isSome()):
     ok(ForkedTrustedSignedBeaconBlock.init(blck.get()))
-  elif (let blck = db.getBlock(root, fulu.TrustedSignedBeaconBlock);
-      blck.isSome()):
+  elif (let blck = db.getBlock(root, fulu.TrustedSignedBeaconBlock); blck.isSome()):
     ok(ForkedTrustedSignedBeaconBlock.init(blck.get()))
-  elif (let blck = db.getBlock(root, electra.TrustedSignedBeaconBlock);
-      blck.isSome()):
+  elif (let blck = db.getBlock(root, electra.TrustedSignedBeaconBlock); blck.isSome()):
     ok(ForkedTrustedSignedBeaconBlock.init(blck.get()))
-  elif (let blck = db.getBlock(root, deneb.TrustedSignedBeaconBlock);
-      blck.isSome()):
+  elif (let blck = db.getBlock(root, deneb.TrustedSignedBeaconBlock); blck.isSome()):
     ok(ForkedTrustedSignedBeaconBlock.init(blck.get()))
-  elif (let blck = db.getBlock(root, capella.TrustedSignedBeaconBlock);
-      blck.isSome()):
+  elif (let blck = db.getBlock(root, capella.TrustedSignedBeaconBlock); blck.isSome()):
     ok(ForkedTrustedSignedBeaconBlock.init(blck.get()))
-  elif (let blck = db.getBlock(root, bellatrix.TrustedSignedBeaconBlock);
-      blck.isSome()):
+  elif (let blck = db.getBlock(root, bellatrix.TrustedSignedBeaconBlock); blck.isSome()):
     ok(ForkedTrustedSignedBeaconBlock.init(blck.get()))
-  elif (let blck = db.getBlock(root, altair.TrustedSignedBeaconBlock);
-      blck.isSome()):
+  elif (let blck = db.getBlock(root, altair.TrustedSignedBeaconBlock); blck.isSome()):
     ok(ForkedTrustedSignedBeaconBlock.init(blck.get()))
-  elif (let blck = db.getBlock(root, phase0.TrustedSignedBeaconBlock);
-      blck.isSome()):
+  elif (let blck = db.getBlock(root, phase0.TrustedSignedBeaconBlock); blck.isSome()):
     ok(ForkedTrustedSignedBeaconBlock.init(blck.get()))
   else:
     err()
 
 proc getBlock*(
-    dag: ChainDAGRef, bid: BlockId,
-    T: type ForkyTrustedSignedBeaconBlock): Opt[T] =
+    dag: ChainDAGRef, bid: BlockId, T: type ForkyTrustedSignedBeaconBlock
+): Opt[T] =
   dag.db.getBlock(bid.root, T) or
     getBlock(
-      dag.era, dag.headState.historical_roots.asSeq,
+      dag.era,
+      dag.headState.historical_roots.asSeq,
       dag.headState.historical_summaries.asSeq,
-      bid.slot, Opt[Eth2Digest].ok(bid.root), T)
+      bid.slot,
+      Opt[Eth2Digest].ok(bid.root),
+      T,
+    )
 
 proc getBlockSSZ*(dag: ChainDAGRef, bid: BlockId, bytes: var seq[byte]): bool =
   # Load the SSZ-encoded data of a block into `bytes`, overwriting the existing
   # content
   let fork = dag.cfg.consensusForkAtEpoch(bid.slot.epoch)
-  dag.db.getBlockSSZ(bid.root, bytes, fork) or
-    (bid.slot <= dag.finalizedHead.slot and
-      getBlockSSZ(
-        dag.era, dag.headState.historical_roots.asSeq,
-        dag.headState.historical_summaries.asSeq,
-        bid.slot, bytes).isOk() and bytes.len > 0)
+  dag.db.getBlockSSZ(bid.root, bytes, fork) or (
+    bid.slot <= dag.finalizedHead.slot and
+    getBlockSSZ(
+      dag.era, dag.headState.historical_roots.asSeq,
+      dag.headState.historical_summaries.asSeq, bid.slot, bytes,
+    )
+    .isOk() and bytes.len > 0
+  )
 
 proc getBlockSZ*(dag: ChainDAGRef, bid: BlockId, bytes: var seq[byte]): bool =
   # Load the snappy-frame-compressed ("SZ") SSZ-encoded data of a block into
@@ -370,27 +406,32 @@ proc getBlockSZ*(dag: ChainDAGRef, bid: BlockId, bytes: var seq[byte]): bool =
   # careful: there are two snappy encodings in use, with and without framing!
   # Returns true if the block is found, false if not
   let fork = dag.cfg.consensusForkAtEpoch(bid.slot.epoch)
-  dag.db.getBlockSZ(bid.root, bytes, fork) or
-    (bid.slot <= dag.finalizedHead.slot and
-      getBlockSZ(
-        dag.era, dag.headState.historical_roots.asSeq,
-        dag.headState.historical_summaries.asSeq,
-        bid.slot, bytes).isOk and bytes.len > 0)
+  dag.db.getBlockSZ(bid.root, bytes, fork) or (
+    bid.slot <= dag.finalizedHead.slot and
+    getBlockSZ(
+      dag.era, dag.headState.historical_roots.asSeq,
+      dag.headState.historical_summaries.asSeq, bid.slot, bytes,
+    ).isOk and bytes.len > 0
+  )
 
 proc getForkedBlock*(
-    dag: ChainDAGRef, bid: BlockId): Opt[ForkedTrustedSignedBeaconBlock] =
-
+    dag: ChainDAGRef, bid: BlockId
+): Opt[ForkedTrustedSignedBeaconBlock] =
   let fork = dag.cfg.consensusForkAtEpoch(bid.slot.epoch)
   result.ok(ForkedTrustedSignedBeaconBlock(kind: fork))
   withBlck(result.get()):
     type T = type(forkyBlck)
     forkyBlck = getBlock(dag, bid, T).valueOr:
-        getBlock(
-            dag.era, dag.headState.historical_roots.asSeq,
-            dag.headState.historical_summaries.asSeq,
-            bid.slot, Opt[Eth2Digest].ok(bid.root), T).valueOr:
-          result.err()
-          return
+      getBlock(
+        dag.era,
+        dag.headState.historical_roots.asSeq,
+        dag.headState.historical_summaries.asSeq,
+        bid.slot,
+        Opt[Eth2Digest].ok(bid.root),
+        T,
+      ).valueOr:
+        result.err()
+        return
 
 proc getBlockId*(db: BeaconChainDB, root: Eth2Digest): Opt[BlockId] =
   block: # We might have a summary in the database
@@ -407,7 +448,8 @@ proc getBlockId*(db: BeaconChainDB, root: Eth2Digest): Opt[BlockId] =
       # Shouldn't happen too often but..
       let
         blck = forked.get()
-        summary = withBlck(blck): forkyBlck.message.toBeaconBlockSummary()
+        summary = withBlck(blck):
+          forkyBlck.message.toBeaconBlockSummary()
       debug "Writing summary", blck = shortLog(blck)
       db.putBeaconBlockSummary(root, summary)
       return ok(BlockId(root: root, slot: summary.slot))
@@ -427,7 +469,8 @@ proc getBlockId*(dag: ChainDAGRef, root: Eth2Digest): Opt[BlockId] =
   dag.db.getBlockId(root)
 
 proc getForkedBlock*(
-    dag: ChainDAGRef, root: Eth2Digest): Opt[ForkedTrustedSignedBeaconBlock] =
+    dag: ChainDAGRef, root: Eth2Digest
+): Opt[ForkedTrustedSignedBeaconBlock] =
   let bid = dag.getBlockId(root)
   if bid.isSome():
     dag.getForkedBlock(bid.get())
@@ -450,12 +493,13 @@ func isFinalized*(dag: ChainDAGRef, bid: BlockId): bool =
 func isAncestorOf*(dag: ChainDAGRef, a, b: BlockId): bool =
   ## Returns `true` if the given `a` is part of the history selected by `b`.
   ## Does not depend on `dag.head`.
-  if a == b: return true
-  if a.slot >= b.slot: return false
+  if a == b:
+    return true
+  if a.slot >= b.slot:
+    return false
   let
     a_blck = dag.getBlockRef(a.root).valueOr:
-      return dag.isCanonical(a) and
-        (dag.getBlockRef(b.root).isOk or dag.isCanonical(b))
+      return dag.isCanonical(a) and (dag.getBlockRef(b.root).isOk or dag.isCanonical(b))
     b_blck = dag.getBlockRef(b.root).valueOr:
       return false
   a_blck.isAncestorOf(b_blck)
@@ -466,12 +510,12 @@ func parent*(dag: ChainDAGRef, bid: BlockId): Opt[BlockId] =
 
   if bid.slot > dag.finalizedHead.slot:
     # Make sure we follow the correct history as there may be forks
-    let blck = ? dag.getBlockRef(bid.root)
+    let blck = ?dag.getBlockRef(bid.root)
 
     doAssert not isNil(blck.parent), "should reach finalized head"
     return ok blck.parent.bid
 
-  let bids = ? dag.getBlockIdAtSlot(bid.slot - 1)
+  let bids = ?dag.getBlockIdAtSlot(bid.slot - 1)
   ok(bids.bid)
 
 func parentOrSlot*(dag: ChainDAGRef, bsi: BlockSlotId): Opt[BlockSlotId] =
@@ -479,21 +523,21 @@ func parentOrSlot*(dag: ChainDAGRef, bsi: BlockSlotId): Opt[BlockSlotId] =
     return err()
 
   if bsi.isProposed:
-    let parent = ? dag.parent(bsi.bid)
+    let parent = ?dag.parent(bsi.bid)
     ok BlockSlotId.init(parent, bsi.slot)
   else:
     ok BlockSlotId.init(bsi.bid, bsi.slot - 1)
 
 func atSlot*(dag: ChainDAGRef, bid: BlockId, slot: Slot): Opt[BlockSlotId] =
   if bid.slot > dag.finalizedHead.slot:
-    let blck = ? dag.getBlockRef(bid.root)
+    let blck = ?dag.getBlockRef(bid.root)
 
     if slot > dag.finalizedHead.slot:
       return blck.atSlot(slot).toBlockSlotId()
   else:
     # Check if the given `bid` is still part of history - it might hail from an
     # orphaned fork
-    let existing = ? dag.getBlockIdAtSlot(bid.slot)
+    let existing = ?dag.getBlockIdAtSlot(bid.slot)
     if existing.bid != bid:
       return err() # Not part of known / relevant history
 
@@ -507,7 +551,8 @@ func atSlot*(dag: ChainDAGRef, bid: BlockId, slot: Slot): Opt[BlockSlotId] =
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#modified-get_dependent_root
 func get_dependent_root*(
-    dag: ChainDAGRef, bid: BlockId, current_slot: Slot): Eth2Digest =
+    dag: ChainDAGRef, bid: BlockId, current_slot: Slot
+): Eth2Digest =
   let epoch = current_slot.epoch
   if epoch <= MIN_SEED_LOOKAHEAD:
     return ZERO_HASH
@@ -517,8 +562,7 @@ func get_dependent_root*(
   dependent.bid.root
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-is_valid_dependent_root
-func is_valid_dependent_root*(
-    dag: ChainDAGRef, root: Eth2Digest, epoch: Epoch): bool =
+func is_valid_dependent_root*(dag: ChainDAGRef, root: Eth2Digest, epoch: Epoch): bool =
   ## Check if the block with the given ``root`` is a possible dependent block
   ## for the given ``epoch``, meaning that on some branch it is, or could
   ## become, the latest block prior to the start of the epoch.
@@ -536,7 +580,9 @@ type LRUCache[I: static[int], T] = block_pools_types.LRUCache[I, T]
 func nextTimestamp[I, T](cache: var LRUCache[I, T]): uint32 =
   if cache.timestamp == uint32.high:
     for i in 0 ..< I:
-      template e: untyped = cache.entries[i]
+      template e(): untyped =
+        cache.entries[i]
+
       if e.lastUsed != 0:
         e.lastUsed = 1
     cache.timestamp = 1
@@ -547,8 +593,12 @@ template peekIt[I, T](cache: var LRUCache[I, T], predicate: untyped): Opt[T] =
   block:
     var res: Opt[T]
     for i in 0 ..< I:
-      template e: untyped = cache.entries[i]
-      template it: untyped {.inject, used.} = e.value
+      template e(): untyped =
+        cache.entries[i]
+
+      template it(): untyped {.inject, used.} =
+        e.value
+
       if e.lastUsed != 0 and predicate:
         res.ok it
         break
@@ -558,8 +608,12 @@ template findIt[I, T](cache: var LRUCache[I, T], predicate: untyped): Opt[T] =
   block:
     var res: Opt[T]
     for i in 0 ..< I:
-      template e: untyped = cache.entries[i]
-      template it: untyped {.inject, used.} = e.value
+      template e(): untyped =
+        cache.entries[i]
+
+      template it(): untyped {.inject, used.} =
+        e.value
+
       if e.lastUsed != 0 and predicate:
         e.lastUsed = cache.nextTimestamp
         res.ok it
@@ -569,8 +623,12 @@ template findIt[I, T](cache: var LRUCache[I, T], predicate: untyped): Opt[T] =
 template delIt[I, T](cache: var LRUCache[I, T], predicate: untyped) =
   block:
     for i in 0 ..< I:
-      template e: untyped = cache.entries[i]
-      template it: untyped {.inject, used.} = e.value
+      template e(): untyped =
+        cache.entries[i]
+
+      template it(): untyped {.inject, used.} =
+        e.value
+
       if e.lastUsed != 0 and predicate:
         e.reset()
 
@@ -579,19 +637,22 @@ func put[I, T](cache: var LRUCache[I, T], value: T) =
   block:
     var min = uint32.high
     for i in 0 ..< I:
-      template e: untyped = cache.entries[i]
+      template e(): untyped =
+        cache.entries[i]
+
       if e.lastUsed < min:
         min = e.lastUsed
         lru = i
         if min == 0:
           break
 
-  template e: untyped = cache.entries[lru]
+  template e(): untyped =
+    cache.entries[lru]
+
   e.value = value
   e.lastUsed = cache.nextTimestamp
 
-func epochAncestor(dag: ChainDAGRef, bid: BlockId, epoch: Epoch):
-    Opt[BlockSlotId] =
+func epochAncestor(dag: ChainDAGRef, bid: BlockId, epoch: Epoch): Opt[BlockSlotId] =
   ## The epoch ancestor is the last block that has an effect on the epoch-
   ## related state data, as updated in `process_epoch` - this block determines
   ## effective balances, validator addtions and removals etc and serves as a
@@ -608,7 +669,7 @@ func epochAncestor(dag: ChainDAGRef, bid: BlockId, epoch: Epoch):
         dag.tail.slot
       else:
         epoch.start_slot() - 1
-    bsi = ? dag.atSlot(bid, dependentSlot)
+    bsi = ?dag.atSlot(bid, dependentSlot)
     epochSlot =
       if epoch == dag.tail.slot.epoch:
         dag.tail.slot
@@ -630,13 +691,13 @@ func epochKey(dag: ChainDAGRef, bid: BlockId, epoch: Epoch): Opt[EpochKey] =
 
   Opt.some(EpochKey(bid: bsi.bid, epoch: epoch))
 
-func putParticipatingBalances*(
-    dag: ChainDAGRef, value: CachedParticipatingBalances) =
+func putParticipatingBalances*(dag: ChainDAGRef, value: CachedParticipatingBalances) =
   dag.participatingBalances.put value
 
 func findParticipatingBalances*(
-    dag: ChainDAGRef, bid: BlockId): Opt[ParticipatingBalances] =
-  ok (? dag.participatingBalances.findIt(it.bid == bid)).balances
+    dag: ChainDAGRef, bid: BlockId
+): Opt[ParticipatingBalances] =
+  ok (?dag.participatingBalances.findIt(it.bid == bid)).balances
 
 func putShufflingRef*(dag: ChainDAGRef, shufflingRef: ShufflingRef) =
   ## Store shuffling in the cache
@@ -648,34 +709,36 @@ func putShufflingRef*(dag: ChainDAGRef, shufflingRef: ShufflingRef) =
   dag.shufflingRefs.put shufflingRef
 
 func findShufflingRef*(
-    dag: ChainDAGRef, bid: BlockId, epoch: Epoch): Opt[ShufflingRef] =
+    dag: ChainDAGRef, bid: BlockId, epoch: Epoch
+): Opt[ShufflingRef] =
   ## Lookup a shuffling in the cache, returning `none` if it's not present - see
   ## `getShufflingRef` for a version that creates a new instance if it's missing
   let
     dependent_slot = epoch.attester_dependent_slot()
-    dependent_bsi = ? dag.atSlot(bid, dependent_slot)
+    dependent_bsi = ?dag.atSlot(bid, dependent_slot)
 
   # Check `ShufflingRef` cache
   let shufflingRef = dag.shufflingRefs.findIt(
-    it.epoch == epoch and it.attester_dependent_root == dependent_bsi.bid.root)
+    it.epoch == epoch and it.attester_dependent_root == dependent_bsi.bid.root
+  )
   if shufflingRef.isOk:
     return shufflingRef
 
   # Check `EpochRef` cache
   let epochRef = dag.epochRefs.peekIt(
     it.shufflingRef.epoch == epoch and
-    it.shufflingRef.attester_dependent_root == dependent_bsi.bid.root)
+      it.shufflingRef.attester_dependent_root == dependent_bsi.bid.root
+  )
   if epochRef.isOk:
     dag.putShufflingRef(epochRef.get.shufflingRef)
     return ok epochRef.get.shufflingRef
 
   err()
 
-func findEpochRef*(
-    dag: ChainDAGRef, bid: BlockId, epoch: Epoch): Opt[EpochRef] =
+func findEpochRef*(dag: ChainDAGRef, bid: BlockId, epoch: Epoch): Opt[EpochRef] =
   ## Lookup an EpochRef in the cache, returning `none` if it's not present - see
   ## `getEpochRef` for a version that creates a new instance if it's missing
-  let key = ? dag.epochKey(bid, epoch)
+  let key = ?dag.epochKey(bid, epoch)
 
   dag.epochRefs.findIt(it.key == key)
 
@@ -688,10 +751,13 @@ func putEpochRef(dag: ChainDAGRef, epochRef: EpochRef) =
   dag.epochRefs.put epochRef
 
 func init*(
-    T: type ShufflingRef, state: ForkedHashedBeaconState,
-    cache: var StateCache, epoch: Epoch): T =
-  let attester_dependent_root =
-    withState(state): forkyState.dependent_root(epoch.get_previous_epoch)
+    T: type ShufflingRef,
+    state: ForkedHashedBeaconState,
+    cache: var StateCache,
+    epoch: Epoch,
+): T =
+  let attester_dependent_root = withState(state):
+    forkyState.dependent_root(epoch.get_previous_epoch)
 
   ShufflingRef(
     epoch: epoch,
@@ -701,8 +767,11 @@ func init*(
   )
 
 func init*(
-    T: type EpochRef, dag: ChainDAGRef, state: ForkedHashedBeaconState,
-    cache: var StateCache): T =
+    T: type EpochRef,
+    dag: ChainDAGRef,
+    state: ForkedHashedBeaconState,
+    cache: var StateCache,
+): T =
   let
     epoch = state.get_current_epoch()
     proposer_dependent_root = withState(state):
@@ -715,22 +784,21 @@ func init*(
     total_active_balance = withState(state):
       get_total_active_balance(forkyState.data, cache)
     epochRef = EpochRef(
-      key: dag.epochKey(state.latest_block_id, epoch).expect(
-        "Valid epoch ancestor when processing state"),
-
+      key: dag.epochKey(state.latest_block_id, epoch)
+        .expect("Valid epoch ancestor when processing state"),
       checkpoints: FinalityCheckpoints(
         justified: state.current_justified_checkpoint,
-        finalized: state.finalized_checkpoint),
+        finalized: state.finalized_checkpoint,
+      ),
 
       # beacon_proposers: Separately filled below
       proposer_dependent_root: proposer_dependent_root,
-
       shufflingRef: shufflingRef,
-      total_active_balance: total_active_balance
+      total_active_balance: total_active_balance,
     )
     epochStart = epoch.start_slot()
 
-  for i in 0'u64..<SLOTS_PER_EPOCH:
+  for i in 0'u64 ..< SLOTS_PER_EPOCH:
     epochRef.beacon_proposers[i] =
       get_beacon_proposer_index(state, cache, epochStart + i)
 
@@ -752,13 +820,14 @@ func init*(
     except CatchableError as err:
       raiseAssert err.msg
 
-  epochRef.fork_choice_balances_bytes = snappyEncode(
-    SSZ.encode(get_fork_choice_balances(state.validators, epoch)))
+  epochRef.fork_choice_balances_bytes =
+    snappyEncode(SSZ.encode(get_fork_choice_balances(state.validators, epoch)))
 
   epochRef
 
 func loadStateCache*(
-    dag: ChainDAGRef, cache: var StateCache, bid: BlockId, epoch: Epoch) =
+    dag: ChainDAGRef, cache: var StateCache, bid: BlockId, epoch: Epoch
+) =
   # When creating a state cache, we want the current and the previous epoch
   # information to be preloaded as both of these are used in state transition
   # functions
@@ -785,15 +854,13 @@ func loadStateCache*(
 
   if dag.head != nil: # nil during init.. sigh
     let period = dag.head.slot.sync_committee_period
-    if period == epoch.sync_committee_period and
-        period notin cache.sync_committees and
+    if period == epoch.sync_committee_period and period notin cache.sync_committees and
         period > dag.cfg.ALTAIR_FORK_EPOCH.sync_committee_period():
       # If the block we're aiming for shares ancestry with head, we can reuse
       # the cached head committee - this accounts for most "live" cases like
       # syncing and checking blocks since the committees rarely change
       let periodBsi = dag.atSlot(bid, period.start_slot)
-      if periodBsi.isSome and periodBsi ==
-          dag.atSlot(dag.head.bid, period.start_slot):
+      if periodBsi.isSome and periodBsi == dag.atSlot(dag.head.bid, period.start_slot):
         # We often end up sharing sync committees with head during sync / gossip
         # validation / head updates
         cache.sync_committees[period] = dag.headSyncCommittees
@@ -822,25 +889,33 @@ func isStateCheckpoint(dag: ChainDAGRef, bsi: BlockSlotId): bool =
 
   # The tail block also counts as a state checkpoint!
   (bsi.isProposed and bsi.bid == dag.tail) or
-  (bsi.slot.is_epoch and bsi.slot.epoch == (bsi.bid.slot.epoch + 1))
+    (bsi.slot.is_epoch and bsi.slot.epoch == (bsi.bid.slot.epoch + 1))
 
 proc getState(
-    db: BeaconChainDB, cfg: RuntimeConfig, block_root: Eth2Digest, slot: Slot,
-    state: var ForkedHashedBeaconState, rollback: RollbackProc): bool =
+    db: BeaconChainDB,
+    cfg: RuntimeConfig,
+    block_root: Eth2Digest,
+    slot: Slot,
+    state: var ForkedHashedBeaconState,
+    rollback: RollbackProc,
+): bool =
   let state_root = db.getStateRoot(block_root, slot).valueOr:
     return false
 
   db.getState(cfg.consensusForkAtEpoch(slot.epoch), state_root, state, rollback)
 
 proc containsState*(
-    db: BeaconChainDB, cfg: RuntimeConfig, block_root: Eth2Digest,
-    slots: Slice[Slot], legacy = true): bool =
+    db: BeaconChainDB,
+    cfg: RuntimeConfig,
+    block_root: Eth2Digest,
+    slots: Slice[Slot],
+    legacy = true,
+): bool =
   var slot = slots.b
   while slot >= slots.a:
     let state_root = db.getStateRoot(block_root, slot)
     if state_root.isSome() and
-        db.containsState(
-          cfg.consensusForkAtEpoch(slot.epoch), state_root.get(), legacy):
+        db.containsState(cfg.consensusForkAtEpoch(slot.epoch), state_root.get(), legacy):
       return true
 
     if slot == slots.a: # avoid underflow at genesis
@@ -849,16 +924,20 @@ proc containsState*(
   false
 
 proc getState*(
-    db: BeaconChainDB, cfg: RuntimeConfig, block_root: Eth2Digest,
-    slots: Slice[Slot], state: var ForkedHashedBeaconState,
-    rollback: RollbackProc): bool =
+    db: BeaconChainDB,
+    cfg: RuntimeConfig,
+    block_root: Eth2Digest,
+    slots: Slice[Slot],
+    state: var ForkedHashedBeaconState,
+    rollback: RollbackProc,
+): bool =
   var slot = slots.b
   while slot >= slots.a:
     let state_root = db.getStateRoot(block_root, slot)
     if state_root.isSome() and
         db.getState(
-          cfg.consensusForkAtEpoch(slot.epoch), state_root.get(), state,
-          rollback):
+          cfg.consensusForkAtEpoch(slot.epoch), state_root.get(), state, rollback
+        ):
       return true
 
     if slot == slots.a: # avoid underflow at genesis
@@ -867,7 +946,8 @@ proc getState*(
   false
 
 proc getState(
-    dag: ChainDAGRef, bsi: BlockSlotId, state: var ForkedHashedBeaconState): bool =
+    dag: ChainDAGRef, bsi: BlockSlotId, state: var ForkedHashedBeaconState
+): bool =
   ## Load a state from the database given a block and a slot - this will first
   ## lookup the state root in the state root table then load the corresponding
   ## state, if it exists
@@ -888,7 +968,8 @@ proc getState(
   dag.db.getState(dag.cfg, bsi.bid.root, bsi.slot, state, rollback)
 
 proc getStateByParent(
-    dag: ChainDAGRef, bid: BlockId, state: var ForkedHashedBeaconState): bool =
+    dag: ChainDAGRef, bid: BlockId, state: var ForkedHashedBeaconState
+): bool =
   ## Try to load the state referenced by the parent of the given `bid` - this
   ## state can be used to advance to the `bid` state itself.
   let slot = bid.slot
@@ -896,17 +977,20 @@ proc getStateByParent(
   let
     summary = dag.db.getBeaconBlockSummary(bid.root).valueOr:
       return false
-    parentMinSlot =
-      dag.db.getBeaconBlockSummary(summary.parent_root).
-        map(proc(x: auto): auto = x.slot).valueOr:
-      # in the cases that we don't have slot information, we'll search for the
-      # state for a few back from the `bid` slot - if there are gaps of empty
-      # slots larger than this, we will not be able to load the state using this
-      # trick
-      if slot.uint64 >= (EPOCHS_PER_STATE_SNAPSHOT * 2) * SLOTS_PER_EPOCH:
-        slot - (EPOCHS_PER_STATE_SNAPSHOT * 2) * SLOTS_PER_EPOCH
-      else:
-        Slot(0)
+    parentMinSlot = dag.db
+      .getBeaconBlockSummary(summary.parent_root)
+      .map(
+        proc(x: auto): auto =
+          x.slot
+      ).valueOr:
+        # in the cases that we don't have slot information, we'll search for the
+        # state for a few back from the `bid` slot - if there are gaps of empty
+        # slots larger than this, we will not be able to load the state using this
+        # trick
+        if slot.uint64 >= (EPOCHS_PER_STATE_SNAPSHOT * 2) * SLOTS_PER_EPOCH:
+          slot - (EPOCHS_PER_STATE_SNAPSHOT * 2) * SLOTS_PER_EPOCH
+        else:
+          Slot(0)
 
   let rollbackAddr =
     # Any restore point will do as long as it's not the object being updated
@@ -919,12 +1003,11 @@ proc getStateByParent(
   func rollback() =
     assign(v[], rollbackAddr[])
 
-  dag.db.getState(
-    dag.cfg, summary.parent_root, parentMinSlot..slot, state, rollback)
+  dag.db.getState(dag.cfg, summary.parent_root, parentMinSlot .. slot, state, rollback)
 
 proc getNearbyState(
-    dag: ChainDAGRef, state: var ForkedHashedBeaconState, bid: BlockId,
-    lowSlot: Slot): Opt[void] =
+    dag: ChainDAGRef, state: var ForkedHashedBeaconState, bid: BlockId, lowSlot: Slot
+): Opt[void] =
   ## Load state from DB that is close to `bid` and has at least slot `lowSlot`.
   var
     e = bid.slot.epoch
@@ -933,7 +1016,7 @@ proc getNearbyState(
     let stateSlot = e.start_slot
     if stateSlot < lowSlot:
       return err()
-    b = (? dag.atSlot(b, max(stateSlot, 1.Slot) - 1)).bid
+    b = (?dag.atSlot(b, max(stateSlot, 1.Slot) - 1)).bid
     let bsi = BlockSlotId.init(b, stateSlot)
     if not dag.getState(bsi, state):
       if e == GENESIS_EPOCH:
@@ -943,9 +1026,8 @@ proc getNearbyState(
     return ok()
 
 proc currentSyncCommitteeForPeriod*(
-    dag: ChainDAGRef,
-    tmpState: var ForkedHashedBeaconState,
-    period: SyncCommitteePeriod): Opt[SyncCommittee] =
+    dag: ChainDAGRef, tmpState: var ForkedHashedBeaconState, period: SyncCommitteePeriod
+): Opt[SyncCommittee] =
   ## Fetch a `SyncCommittee` for a given sync committee period.
   ## For non-finalized periods, follow the chain as selected by fork choice.
   let lowSlot = max(dag.tail.slot, dag.cfg.ALTAIR_FORK_EPOCH.start_slot)
@@ -954,16 +1036,19 @@ proc currentSyncCommitteeForPeriod*(
   let
     periodStartSlot = period.start_slot
     syncCommitteeSlot = max(periodStartSlot, lowSlot)
-    bsi = ? dag.getBlockIdAtSlot(syncCommitteeSlot)
-  dag.withUpdatedState(tmpState, bsi) do:
+    bsi = ?dag.getBlockIdAtSlot(syncCommitteeSlot)
+  dag.withUpdatedState(tmpState, bsi):
     withState(updatedState):
       when consensusFork >= ConsensusFork.Altair:
         ok forkyState.data.current_sync_committee
-      else: err()
-  do: err()
+      else:
+        err()
+  do:
+    err()
 
 proc getBlockIdAtSlot*(
-    dag: ChainDAGRef, state: ForkyHashedBeaconState, slot: Slot): Opt[BlockId] =
+    dag: ChainDAGRef, state: ForkyHashedBeaconState, slot: Slot
+): Opt[BlockId] =
   if slot >= state.data.slot:
     Opt.some state.latest_block_id
   elif state.data.slot <= slot + SLOTS_PER_HISTORICAL_ROOT:
@@ -972,27 +1057,31 @@ proc getBlockIdAtSlot*(
     Opt.none(BlockId)
 
 proc updateBeaconMetrics(
-    state: ForkedHashedBeaconState, bid: BlockId, cache: var StateCache) =
+    state: ForkedHashedBeaconState, bid: BlockId, cache: var StateCache
+) =
   # https://github.com/ethereum/beacon-metrics/blob/master/metrics.md#additional-metrics
   beacon_head_root.set(bid.root.toGaugeValue)
   beacon_head_slot.set(bid.slot.toGaugeValue)
 
   withState(state):
     beacon_current_justified_epoch.set(
-      forkyState.data.current_justified_checkpoint.epoch.toGaugeValue)
+      forkyState.data.current_justified_checkpoint.epoch.toGaugeValue
+    )
     beacon_current_justified_root.set(
-      forkyState.data.current_justified_checkpoint.root.toGaugeValue)
+      forkyState.data.current_justified_checkpoint.root.toGaugeValue
+    )
     beacon_previous_justified_epoch.set(
-      forkyState.data.previous_justified_checkpoint.epoch.toGaugeValue)
+      forkyState.data.previous_justified_checkpoint.epoch.toGaugeValue
+    )
     beacon_previous_justified_root.set(
-      forkyState.data.previous_justified_checkpoint.root.toGaugeValue)
-    beacon_finalized_epoch.set(
-      forkyState.data.finalized_checkpoint.epoch.toGaugeValue)
-    beacon_finalized_root.set(
-      forkyState.data.finalized_checkpoint.root.toGaugeValue)
+      forkyState.data.previous_justified_checkpoint.root.toGaugeValue
+    )
+    beacon_finalized_epoch.set(forkyState.data.finalized_checkpoint.epoch.toGaugeValue)
+    beacon_finalized_root.set(forkyState.data.finalized_checkpoint.root.toGaugeValue)
 
     let active_validators = count_active_validators(
-      forkyState.data, forkyState.data.slot.epoch, cache).toGaugeValue
+      forkyState.data, forkyState.data.slot.epoch, cache
+    ).toGaugeValue
     beacon_active_validators.set(active_validators)
     beacon_current_active_validators.set(active_validators)
 
@@ -1059,8 +1148,8 @@ proc putState(dag: ChainDAGRef, state: ForkedHashedBeaconState, bid: BlockId) =
   # Don't consider legacy tables here, they are slow to read so we'll want to
   # rewrite things in the new table anyway.
   if dag.db.containsState(
-      dag.cfg.consensusForkAtEpoch(slot.epoch), state.root,
-      legacy = false):
+    dag.cfg.consensusForkAtEpoch(slot.epoch), state.root, legacy = false
+  ):
     return
 
   let startTick = Moment.now()
@@ -1073,9 +1162,14 @@ proc putState(dag: ChainDAGRef, state: ForkedHashedBeaconState, bid: BlockId) =
   debug "Stored state", putStateDur = Moment.now() - startTick
 
 proc advanceSlots*(
-    dag: ChainDAGRef, state: var ForkedHashedBeaconState, slot: Slot, save: bool,
-    cache: var StateCache, info: var ForkedEpochInfo,
-    updateFlags: UpdateFlags) =
+    dag: ChainDAGRef,
+    state: var ForkedHashedBeaconState,
+    slot: Slot,
+    save: bool,
+    cache: var StateCache,
+    info: var ForkedEpochInfo,
+    updateFlags: UpdateFlags,
+) =
   # Given a state, advance it zero or more slots by applying empty slot
   # processing - the state must be positioned at or before `slot`
   doAssert state.slot <= slot
@@ -1086,9 +1180,8 @@ proc advanceSlots*(
 
     loadStateCache(dag, cache, stateBid, state.slot.epoch)
 
-    process_slots(
-      dag.cfg, state, state.slot + 1, cache, info,
-      updateFlags).expect("process_slots shouldn't fail when state slot is correct")
+    process_slots(dag.cfg, state, state.slot + 1, cache, info, updateFlags)
+      .expect("process_slots shouldn't fail when state slot is correct")
     if save:
       dag.putState(state, stateBid)
 
@@ -1105,11 +1198,11 @@ proc advanceSlots*(
           if epochRef.isSome():
             proposers = epochRef[][].beacon_proposers
 
-          dag.validatorMonitor[].registerEpochInfo(
-            forkyState.data, proposers, info)
+          dag.validatorMonitor[].registerEpochInfo(forkyState.data, proposers, info)
 
-proc loadExecutionAndParentBlockHash*(dag: ChainDAGRef, bid: BlockId):
-    tuple[blockHash: Opt[Eth2Digest], parentHash: Opt[Eth2Digest]] =
+proc loadExecutionAndParentBlockHash*(
+    dag: ChainDAGRef, bid: BlockId
+): tuple[blockHash: Opt[Eth2Digest], parentHash: Opt[Eth2Digest]] =
   let blockData = dag.getForkedBlock(bid).valueOr:
     # Besides database inconsistency issues, this is hit with checkpoint sync.
     # The initial `BlockRef` is created before the checkpoint block is loaded.
@@ -1118,21 +1211,18 @@ proc loadExecutionAndParentBlockHash*(dag: ChainDAGRef, bid: BlockId):
 
   withBlck(blockData):
     when consensusFork >= ConsensusFork.Gloas:
-      template bid(): auto = forkyBlck.message.body.signed_execution_payload_bid
-      (
-        Opt.some bid.message.block_hash,
-        Opt.some bid.message.parent_block_hash
-      )
+      template bid(): auto =
+        forkyBlck.message.body.signed_execution_payload_bid
+
+      (Opt.some bid.message.block_hash, Opt.some bid.message.parent_block_hash)
     elif consensusFork in ConsensusFork.Bellatrix .. ConsensusFork.Fulu:
-      (
-        Opt.some forkyBlck.message.body.execution_payload.block_hash,
-        Opt.some ZERO_HASH
-      )
+      (Opt.some forkyBlck.message.body.execution_payload.block_hash, Opt.some ZERO_HASH)
     else:
       (Opt.some ZERO_HASH, Opt.some ZERO_HASH)
 
-proc loadExecutionAndParentBlockHash*(dag: ChainDAGRef, blck: BlockRef):
-    tuple[blockHash: Opt[Eth2Digest], parentHash: Opt[Eth2Digest]] =
+proc loadExecutionAndParentBlockHash*(
+    dag: ChainDAGRef, blck: BlockRef
+): tuple[blockHash: Opt[Eth2Digest], parentHash: Opt[Eth2Digest]] =
   if blck.executionBlockHash.isNone() or blck.executionParentHash.isNone():
     let (blockHash, parentHash) = dag.loadExecutionAndParentBlockHash(blck.bid)
     blck.executionBlockHash = blockHash
@@ -1151,17 +1241,21 @@ proc loadExecutionAndParentBlockHash*(dag: ChainDAGRef, blck: BlockRef):
   (blck.executionBlockHash, blck.executionParentHash)
 
 proc applyBlock(
-    dag: ChainDAGRef, state: var ForkedHashedBeaconState, bid: BlockId,
-    cache: var StateCache, info: var ForkedEpochInfo,
-    updateFlags: UpdateFlags): Result[void, cstring] =
+    dag: ChainDAGRef,
+    state: var ForkedHashedBeaconState,
+    bid: BlockId,
+    cache: var StateCache,
+    info: var ForkedEpochInfo,
+    updateFlags: UpdateFlags,
+): Result[void, cstring] =
   loadStateCache(dag, cache, bid, state.slot.epoch)
 
   withConsensusFork(dag.cfg.consensusForkAtEpoch(bid.slot.epoch)):
     let data = getBlock(dag, bid, consensusFork.TrustedSignedBeaconBlock).valueOr:
       return err("Block load failed")
-    discard ? state_transition(
-      dag.cfg, state, data, cache, info,
-      updateFlags + {slotProcessed}, noRollback)
+    discard ?state_transition(
+      dag.cfg, state, data, cache, info, updateFlags + {slotProcessed}, noRollback
+    )
 
   ok()
 
@@ -1181,9 +1275,12 @@ proc registerHead*(dag: ChainDAGRef, headRef: BlockRef, persistToDb = true) =
     dag.didUpdateHeads()
 
 proc loadHead(
-    dag: ChainDAGRef, headRoot: Eth2Digest, finalizedSlot: Slot,
-    invalidBlockRoots: openArray[Eth2Digest]): Result[BlockRef, string] =
-  template tmpState: var ForkedHashedBeaconState =
+    dag: ChainDAGRef,
+    headRoot: Eth2Digest,
+    finalizedSlot: Slot,
+    invalidBlockRoots: openArray[Eth2Digest],
+): Result[BlockRef, string] =
+  template tmpState(): var ForkedHashedBeaconState =
     (if dag.head == nil: addr dag.headState else: addr dag.clearanceState)[]
 
   let head = dag.db.getBlockId(headRoot).valueOr:
@@ -1237,7 +1334,8 @@ proc loadHead(
 
     if not foundHeadState:
       foundHeadState = dag.db.getState(
-        dag.cfg, blck.root, blck.summary.slot .. slot, tmpState, noRollback)
+        dag.cfg, blck.root, blck.summary.slot .. slot, tmpState, noRollback
+      )
       slot = blck.summary.slot
 
       if not foundHeadState:
@@ -1279,7 +1377,7 @@ proc loadHead(
       if dag.getStateByParent(curRef.bid, tmpState):
         true
       elif dag.head == nil:
-        false  # DAG states not yet initialized -> updateState unavailable
+        false # DAG states not yet initialized -> updateState unavailable
       elif (let bsi = curRef.atSlot.parent.toBlockSlotId(); bsi.isSome):
         assign(tmpState, dag.headState)
         dag.updateState(tmpState, bsi.unsafeGet, false, cache, dag.updateFlags)
@@ -1300,8 +1398,7 @@ proc loadHead(
 
   var info: ForkedEpochInfo
   for i in countdown(headBlocks.high, 0):
-    dag.applyBlock(
-        tmpState, headBlocks[i].bid, cache, info, dag.updateFlags).isOkOr:
+    dag.applyBlock(tmpState, headBlocks[i].bid, cache, info, dag.updateFlags).isOkOr:
       while headRef != curRef:
         dag.forkBlocks.excl(KeyedBlockRef.init(headRef))
         headRef = headRef.parent
@@ -1339,7 +1436,8 @@ proc updateFinalizedBlocks(dag: ChainDAGRef, withAncestors = false) =
   dag.db.updateFinalizedBlocks(newFinalized)
 
 proc collectOrphanedAncestors(
-    orphans: var HashSet[BlockId], dag: ChainDAGRef, headRoot: Eth2Digest) =
+    orphans: var HashSet[BlockId], dag: ChainDAGRef, headRoot: Eth2Digest
+) =
   for blck in dag.db.getAncestorSummaries(headRoot):
     if dag.getBlockRef(blck.root).isSome:
       break
@@ -1360,8 +1458,7 @@ proc delState(dag: ChainDAGRef, bsi: BlockSlotId) =
   if (let root = dag.db.getStateRoot(bsi.bid.root, bsi.slot); root.isSome()):
     dag.db.withManyWrites:
       dag.db.delStateRoot(bsi.bid.root, bsi.slot)
-      dag.db.delState(
-        dag.cfg.consensusForkAtEpoch(bsi.slot.epoch), root.get())
+      dag.db.delState(dag.cfg.consensusForkAtEpoch(bsi.slot.epoch), root.get())
 
 proc pruneBlockSlot(dag: ChainDAGRef, bs: BlockSlot) =
   # TODO: should we move that disk I/O to `onSlotEnd`
@@ -1382,13 +1479,20 @@ proc pruneBlockId(dag: ChainDAGRef, bid: BlockId) =
   dag.pruneBlockSlot(BlockRef.init(dag.cfg, bid.root, bid.slot).atSlot())
 
 proc init*(
-    T: type ChainDAGRef, cfg: RuntimeConfig, db: BeaconChainDB,
-    validatorMonitor: ref ValidatorMonitor, updateFlags: UpdateFlags,
-    eraPath = ".", invalidBlockRoots: openArray[Eth2Digest] = [],
-    onBlockCb: OnBlockCallback = nil, onHeadCb: OnHeadCallback = nil,
-    onReorgCb: OnReorgCallback = nil, onFinCb: OnFinalizedCallback = nil,
+    T: type ChainDAGRef,
+    cfg: RuntimeConfig,
+    db: BeaconChainDB,
+    validatorMonitor: ref ValidatorMonitor,
+    updateFlags: UpdateFlags,
+    eraPath = ".",
+    invalidBlockRoots: openArray[Eth2Digest] = [],
+    onBlockCb: OnBlockCallback = nil,
+    onHeadCb: OnHeadCallback = nil,
+    onReorgCb: OnReorgCallback = nil,
+    onFinCb: OnFinalizedCallback = nil,
     vanityLogs = default(VanityLogs),
-    lcDataConfig = default(LightClientDataConfig)): ChainDAGRef =
+    lcDataConfig = default(LightClientDataConfig),
+): ChainDAGRef =
   doAssert updateFlags - {strictVerification} == {},
     "Other flags not supported in ChainDAG"
 
@@ -1400,10 +1504,10 @@ proc init*(
   let
     startTick = Moment.now()
     genesisRoot = db.getGenesisBlock()
-    tailRoot = db.getTailBlock().expect(
-      "preInit should have initialized the database with a tail block root")
-    tail = db.getBlockId(tailRoot).expect(
-      "tail block summary in database, database corrupt?")
+    tailRoot = db.getTailBlock()
+      .expect("preInit should have initialized the database with a tail block root")
+    tail = db.getBlockId(tailRoot)
+      .expect("tail block summary in database, database corrupt?")
     headRoot = db.getHeadBlock().expect("head root, database corrupt?")
 
     # Have to be careful with this instance, it is not yet fully initialized so
@@ -1412,19 +1516,18 @@ proc init*(
       db: db,
       validatorMonitor: validatorMonitor,
       genesis: genesisRoot.map(
-        proc(x: auto): auto = BlockId(root: x, slot: GENESIS_SLOT)),
+        proc(x: auto): auto =
+          BlockId(root: x, slot: GENESIS_SLOT)
+      ),
       tail: tail,
 
       # The only allowed flag right now is strictVerification, as the others all
       # allow skipping some validation.
       updateFlags: updateFlags * {strictVerification},
       cfg: cfg,
-
       vanityLogs: vanityLogs,
-
-      lcDataStore: initLightClientDataStore(
-        lcDataConfig, cfg, db.getLightClientDataDB()),
-
+      lcDataStore:
+        initLightClientDataStore(lcDataConfig, cfg, db.getLightClientDataDB()),
       onBlockAdded: onBlockCb,
       onHeadChanged: onHeadCb,
       onReorgHappened: onReorgCb,
@@ -1435,8 +1538,7 @@ proc init*(
   # To know the finalized checkpoint of the head, we need to recreate its
   # state - the tail is implicitly finalized, and if we have a finalized block
   # table, that provides another hint
-  var finalizedSlot =
-    db.finalizedBlocks.high.get(tail.slot).nextEpochBoundarySlot
+  var finalizedSlot = db.finalizedBlocks.high.get(tail.slot).nextEpochBoundarySlot
 
   dag.head = dag.loadHead(headRoot, finalizedSlot, invalidBlockRoots).valueOr:
     fatal "Error while loading head from database", reason = error, headRoot
@@ -1459,16 +1561,26 @@ proc init*(
       max(finalizedSlot, dag.headState.finalized_checkpoint.epoch.start_slot)
 
   let
-    configFork = case dag.headState.kind
-      of ConsensusFork.Phase0:    genesisFork(cfg)
-      of ConsensusFork.Altair:    altairFork(cfg)
-      of ConsensusFork.Bellatrix: bellatrixFork(cfg)
-      of ConsensusFork.Capella:   capellaFork(cfg)
-      of ConsensusFork.Deneb:     denebFork(cfg)
-      of ConsensusFork.Electra:   electraFork(cfg)
-      of ConsensusFork.Fulu:      fuluFork(cfg)
-      of ConsensusFork.Gloas:     gloasFork(cfg)
-      of ConsensusFork.Heze:      hezeFork(cfg)
+    configFork =
+      case dag.headState.kind
+      of ConsensusFork.Phase0:
+        genesisFork(cfg)
+      of ConsensusFork.Altair:
+        altairFork(cfg)
+      of ConsensusFork.Bellatrix:
+        bellatrixFork(cfg)
+      of ConsensusFork.Capella:
+        capellaFork(cfg)
+      of ConsensusFork.Deneb:
+        denebFork(cfg)
+      of ConsensusFork.Electra:
+        electraFork(cfg)
+      of ConsensusFork.Fulu:
+        fuluFork(cfg)
+      of ConsensusFork.Gloas:
+        gloasFork(cfg)
+      of ConsensusFork.Heze:
+        hezeFork(cfg)
     stateFork = dag.headState.fork
 
   # Here, we check only the `current_version` field because the spec
@@ -1491,8 +1603,7 @@ proc init*(
   dag.finalizedHead = dag.head.atSlot(finalizedSlot)
   dag.lastPrunePoint = dag.finalizedHead.toBlockSlotId().expect("not nil")
 
-  doAssert dag.finalizedHead.blck != nil,
-    "The finalized head should exist at the slot"
+  doAssert dag.finalizedHead.blck != nil, "The finalized head should exist at the slot"
 
   block: # Top up finalized blocks
     if db.finalizedBlocks.high.isNone or
@@ -1501,8 +1612,7 @@ proc init*(
       # database, and / or the application might have crashed between the head
       # and finalized blocks updates.
       info "Loading finalized blocks",
-        finHigh = db.finalizedBlocks.high,
-        finalizedHead = shortLog(dag.finalizedHead)
+        finHigh = db.finalizedBlocks.high, finalizedHead = shortLog(dag.finalizedHead)
 
       dag.updateFinalizedBlocks(withAncestors = true)
 
@@ -1510,12 +1620,14 @@ proc init*(
     "The finalized head is the last BlockRef with a parent"
 
   block:
-    let finalized = db.finalizedBlocks.get(db.finalizedBlocks.high.get()).expect(
-      "tail at least")
+    let finalized =
+      db.finalizedBlocks.get(db.finalizedBlocks.high.get()).expect("tail at least")
     if finalized != dag.finalizedHead.blck.root:
       fatal "Head does not lead to finalized block, database corrupt?",
-        head = shortLog(dag.head), finalizedHead = shortLog(dag.finalizedHead),
-        tail = shortLog(dag.tail), finalized = shortLog(finalized)
+        head = shortLog(dag.head),
+        finalizedHead = shortLog(dag.finalizedHead),
+        tail = shortLog(dag.tail),
+        finalized = shortLog(finalized)
       quit 1
 
   dag.backfill = block:
@@ -1524,19 +1636,17 @@ proc init*(
       # Backfill done, no need to load anything
       BeaconBlockSummary()
     elif backfillSlot < dag.tail.slot:
-      let backfillRoot = db.finalizedBlocks.get(backfillSlot).expect(
-        "low to be loadable")
+      let backfillRoot =
+        db.finalizedBlocks.get(backfillSlot).expect("low to be loadable")
 
-      db.getBeaconBlockSummary(backfillRoot).expect(
-        "Backfill block must have a summary: " & $backfillRoot)
+      db.getBeaconBlockSummary(backfillRoot)
+        .expect("Backfill block must have a summary: " & $backfillRoot)
     elif dag.containsBlock(dag.tail):
-      db.getBeaconBlockSummary(dag.tail.root).expect(
-        "Tail block must have a summary: " & $dag.tail.root)
+      db.getBeaconBlockSummary(dag.tail.root)
+        .expect("Tail block must have a summary: " & $dag.tail.root)
     else:
       # Checkpoint sync, checkpoint block unavailable
-      BeaconBlockSummary(
-        slot: dag.tail.slot + 1,
-        parent_root: dag.tail.root)
+      BeaconBlockSummary(slot: dag.tail.slot + 1, parent_root: dag.tail.root)
 
   dag.forkDigests = newClone ForkDigests.init(cfg, dag.genesis_validators_root)
 
@@ -1550,8 +1660,7 @@ proc init*(
   let finalizedTick = Moment.now()
 
   for additionalHeadRoot in db.getHeadBlocks():
-    let headRef = dag.loadHead(
-        additionalHeadRoot, finalizedSlot, invalidBlockRoots).valueOr:
+    let headRef = dag.loadHead(additionalHeadRoot, finalizedSlot, invalidBlockRoots).valueOr:
       info "Skipped loading head from database",
         reason = error, headRoot = additionalHeadRoot
       hasOrphans = true
@@ -1573,7 +1682,7 @@ proc init*(
 
   let additionalHeadsTick = Moment.now()
 
-  if dag.backfill.slot > GENESIS_SLOT:  # Try frontfill from era files
+  if dag.backfill.slot > GENESIS_SLOT: # Try frontfill from era files
     let backfillSlot = dag.backfill.slot - 1
     dag.frontfillBlocks = newSeqOfCap[Eth2Digest](backfillSlot.int)
 
@@ -1581,8 +1690,7 @@ proc init*(
       historical_roots = dag.headState.historical_roots.asSeq()
       historical_summaries = dag.headState.historical_summaries.asSeq()
 
-    var
-      blocks = 0
+    var blocks = 0
 
     # Here, we'll build up the slot->root mapping in memory for the range of
     # blocks from genesis to backfill, if possible.
@@ -1594,7 +1702,8 @@ proc init*(
     #      this will ensure that we download the missing block as part of
     #      regular syncing instead of waiting for backfill.
     for bid in dag.era.getBlockIds(
-        historical_roots, historical_summaries, Slot(0), Eth2Digest()):
+      historical_roots, historical_summaries, Slot(0), Eth2Digest()
+    ):
       # We perform this check to avoid situation, where the database history is
       # not connected to the ERA files blocks. Connection check performed lower
       # in the code via ``bid.root == dag.backfill.parent_root``.
@@ -1608,8 +1717,10 @@ proc init*(
         # If we end up in here, we failed the root comparison just below in
         # an earlier iteration
         fatal "Era summaries don't lead up to backfill, database or era files corrupt?",
-          bid, backfill = shortLog(dag.backfill),
-          finalizedHead = shortLog(dag.finalizedHead), tail = shortLog(dag.tail),
+          bid,
+          backfill = shortLog(dag.backfill),
+          finalizedHead = shortLog(dag.finalizedHead),
+          tail = shortLog(dag.tail),
           frontfill = dag.frontfillBlocks.len
         quit 1
 
@@ -1641,7 +1752,8 @@ proc init*(
   # have a cache
   withState(dag.headState):
     dag.updateValidatorKeys(
-      forkyState.data.validators.asSeq, consensusFork >= ConsensusFork.Capella)
+      forkyState.data.validators.asSeq, consensusFork >= ConsensusFork.Capella
+    )
 
   # Initialize pruning such that when starting with a database that hasn't been
   # pruned, we work our way from the tail to the horizon in incremental steps
@@ -1658,7 +1770,6 @@ proc init*(
     finalizedHead = shortLog(dag.finalizedHead),
     tail = shortLog(dag.tail),
     backfill = shortLog(dag.backfill),
-
     loadDur = loadTick - startTick,
     summariesDur = summariesTick - loadTick,
     finalizedDur = finalizedTick - summariesTick,
@@ -1677,7 +1788,8 @@ func forkDigestAtEpoch*(dag: ChainDAGRef, epoch: Epoch): ForkDigest =
   dag.forkDigests[].atEpoch(epoch, dag.cfg)
 
 func getEpochRef*(
-    dag: ChainDAGRef, state: ForkedHashedBeaconState, cache: var StateCache): EpochRef =
+    dag: ChainDAGRef, state: ForkedHashedBeaconState, cache: var StateCache
+): EpochRef =
   ## Get a cached `EpochRef` or construct one based on the given state - always
   ## returns an EpochRef instance
   let
@@ -1690,8 +1802,8 @@ func getEpochRef*(
     res
 
 proc getEpochRef*(
-    dag: ChainDAGRef, bid: BlockId, epoch: Epoch,
-    preFinalized: bool): Result[EpochRef, cstring] =
+    dag: ChainDAGRef, bid: BlockId, epoch: Epoch, preFinalized: bool
+): Result[EpochRef, cstring] =
   ## Return a cached EpochRef or construct one from the database, if possible -
   ## returns `none` on failure.
   ##
@@ -1719,88 +1831,93 @@ proc getEpochRef*(
 
   beacon_state_data_cache_misses.inc
 
-  let
-    ancestor = dag.epochAncestor(bid, epoch).valueOr:
-      # If we got in here, the bid must be unknown or we would have gotten
-      # _some_ ancestor (like the tail)
-      return err("Requesting EpochRef for non-canonical block")
+  let ancestor = dag.epochAncestor(bid, epoch).valueOr:
+    # If we got in here, the bid must be unknown or we would have gotten
+    # _some_ ancestor (like the tail)
+    return err("Requesting EpochRef for non-canonical block")
 
   var cache: StateCache
   # Empty-slot advances can't satisfy finality checks
-  if not updateState(dag, dag.epochRefState, ancestor, false, cache,
-                     dag.updateFlags - {strictVerification}):
+  if not updateState(
+    dag,
+    dag.epochRefState,
+    ancestor,
+    false,
+    cache,
+    dag.updateFlags - {strictVerification},
+  ):
     return err("Could not load requested state")
 
   ok(dag.getEpochRef(dag.epochRefState, cache))
 
 proc getEpochRef*(
-    dag: ChainDAGRef, blck: BlockRef, epoch: Epoch,
-    preFinalized: bool): Result[EpochRef, cstring] =
+    dag: ChainDAGRef, blck: BlockRef, epoch: Epoch, preFinalized: bool
+): Result[EpochRef, cstring] =
   dag.getEpochRef(blck.bid, epoch, preFinalized)
 
 proc getFinalizedEpochRef*(dag: ChainDAGRef): EpochRef =
-  dag.getEpochRef(
-    dag.finalizedHead.blck, dag.finalizedHead.slot.epoch, false).expect(
-      "getEpochRef for finalized head should always succeed")
+  dag.getEpochRef(dag.finalizedHead.blck, dag.finalizedHead.slot.epoch, false)
+    .expect("getEpochRef for finalized head should always succeed")
 
 proc ancestorSlot*(
-    dag: ChainDAGRef, state: ForkyHashedBeaconState, bid: BlockId,
-    lowSlot: Slot): Opt[Slot] =
+    dag: ChainDAGRef, state: ForkyHashedBeaconState, bid: BlockId, lowSlot: Slot
+): Opt[Slot] =
   ## Return common ancestor slot of `bid` and `state`, if at least `lowSlot`.
   ## Return `none` if no common ancestor is found with slot >= `lowSlot`.
   if state.data.slot < lowSlot or bid.slot < lowSlot:
     return Opt.none(Slot)
 
-  var stateBid = ? dag.getBlockIdAtSlot(state, bid.slot)
+  var stateBid = ?dag.getBlockIdAtSlot(state, bid.slot)
   if stateBid.slot < lowSlot:
     return Opt.none(Slot)
 
-  var blockBid = (? dag.atSlot(bid, stateBid.slot)).bid
+  var blockBid = (?dag.atSlot(bid, stateBid.slot)).bid
   if blockBid.slot < lowSlot:
     return Opt.none(Slot)
 
   while stateBid != blockBid:
     if stateBid.slot >= blockBid.slot:
-      stateBid = ? dag.getBlockIdAtSlot(
-        state, min(blockBid.slot, stateBid.slot - 1))
+      stateBid = ?dag.getBlockIdAtSlot(state, min(blockBid.slot, stateBid.slot - 1))
       if stateBid.slot < lowSlot:
         return Opt.none(Slot)
     else:
-      blockBid = ? dag.parent(blockBid)
+      blockBid = ?dag.parent(blockBid)
       if blockBid.slot < lowSlot:
         return Opt.none(Slot)
 
   Opt.some stateBid.slot
 
-proc computeRandaoMix(
-    bdata: ForkedTrustedSignedBeaconBlock): Opt[Eth2Digest] =
+proc computeRandaoMix(bdata: ForkedTrustedSignedBeaconBlock): Opt[Eth2Digest] =
   ## Compute the requested RANDAO mix for `bdata` without `state`, if possible.
   withBlck(bdata):
     when consensusFork >= ConsensusFork.Bellatrix:
-      template bdata: auto = forkyBlck.message
+      template bdata(): auto =
+        forkyBlck.message
+
       if bdata.slot > GENESIS_SLOT and bdata.is_execution_block:
         var mix = eth2digest(bdata.body.randao_reveal.toRaw())
         mix.data.mxor(
           when consensusFork >= ConsensusFork.Gloas:
             bdata.body.signed_execution_payload_bid.message.prev_randao.data
           else:
-            bdata.body.execution_payload.prev_randao.data)
+            bdata.body.execution_payload.prev_randao.data
+        )
         return ok mix
   Opt.none(Eth2Digest)
 
 proc computeRandaoMix*(
-    dag: ChainDAGRef, state: ForkyHashedBeaconState, bid: BlockId,
-    lowSlot: Slot): Opt[Eth2Digest] =
+    dag: ChainDAGRef, state: ForkyHashedBeaconState, bid: BlockId, lowSlot: Slot
+): Opt[Eth2Digest] =
   ## Compute the requested RANDAO mix for `bid` based on `state`.
   ## Return `none` if `state` and `bid` do not share a common ancestor
   ## with slot >= `lowSlot`.
-  let ancestorSlot = ? dag.ancestorSlot(state, bid, lowSlot)
+  let ancestorSlot = ?dag.ancestorSlot(state, bid, lowSlot)
   doAssert ancestorSlot <= state.data.slot
   doAssert ancestorSlot <= bid.slot
 
   # If `blck` is post merge, RANDAO information is immediately available
   let
-    bdata = ? dag.getForkedBlock(bid)
+    bdata = ?dag.getForkedBlock(bid)
     fullMix = computeRandaoMix(bdata)
   if fullMix.isSome:
     return fullMix
@@ -1811,18 +1928,19 @@ proc computeRandaoMix*(
     ## Mix in/out RANDAO reveals back to `ancestorSlot`
     var bid = highBid
     while bid.slot > ancestorSlot:
-      let bdata = ? dag.getForkedBlock(bid)
-      withBlck(bdata):  # See `process_randao` / `process_randao_mixes_reset`
-        mix.data.mxor eth2digest(
-          forkyBlck.message.body.randao_reveal.toRaw()).data
-      bid = ? dag.parent(bid)
+      let bdata = ?dag.getForkedBlock(bid)
+      withBlck( # See `process_randao` / `process_randao_mixes_reset`
+        bdata
+      ):
+        mix.data.mxor eth2digest(forkyBlck.message.body.randao_reveal.toRaw()).data
+      bid = ?dag.parent(bid)
     ok()
 
   # Mix in RANDAO from `bid`
   if ancestorSlot < bid.slot:
     withBlck(bdata):
       mix = eth2digest(forkyBlck.message.body.randao_reveal.toRaw())
-    ? mixToAncestor(? dag.parent(bid))
+    ?mixToAncestor(?dag.parent(bid))
   else:
     mix.reset()
 
@@ -1833,20 +1951,21 @@ proc computeRandaoMix*(
   let mixRoot = state.dependent_root(ancestorEpoch + 1)
   if mixRoot.isZero:
     return Opt.none(Eth2Digest)
-  ? mixToAncestor(? dag.getBlockId(mixRoot))
+  ?mixToAncestor(?dag.getBlockId(mixRoot))
   mix.data.mxor state.data.get_randao_mix(ancestorEpoch).data
 
   ok mix
 
 proc computeRandaoMixFromMemory*(
-    dag: ChainDAGRef, bid: BlockId, lowSlot: Slot): Opt[Eth2Digest] =
+    dag: ChainDAGRef, bid: BlockId, lowSlot: Slot
+): Opt[Eth2Digest] =
   ## Compute requested RANDAO mix for `bid` from available states (~5 ms).
   template tryLatestBid(state: ForkedHashedBeaconState) =
     withState(state):
       if forkyState.data.latest_block_header.slot == bid.slot and
           forkyState.latest_block_root == bid.root:
-        return ok forkyState.data.get_randao_mix(
-          get_current_epoch(forkyState.data))
+        return ok forkyState.data.get_randao_mix(get_current_epoch(forkyState.data))
+
   tryLatestBid dag.headState
   tryLatestBid dag.epochRefState
   tryLatestBid dag.clearanceState
@@ -1857,20 +1976,21 @@ proc computeRandaoMixFromMemory*(
         let mix = dag.computeRandaoMix(forkyState, bid, lowSlot)
         if mix.isSome:
           return mix
+
   tryWithState dag.headState
   tryWithState dag.epochRefState
   tryWithState dag.clearanceState
 
 proc computeRandaoMixFromDatabase*(
-    dag: ChainDAGRef, bid: BlockId, lowSlot: Slot): Opt[Eth2Digest] =
+    dag: ChainDAGRef, bid: BlockId, lowSlot: Slot
+): Opt[Eth2Digest] =
   ## Compute requested RANDAO mix for `bid` using closest DB state (~500 ms).
   let state = assignClone(dag.headState)
-  ? dag.getNearbyState(state[], bid, lowSlot)
+  ?dag.getNearbyState(state[], bid, lowSlot)
   withState(state[]):
     dag.computeRandaoMix(forkyState, bid, lowSlot)
 
-proc computeRandaoMix(
-    dag: ChainDAGRef, bid: BlockId, lowSlot: Slot): Opt[Eth2Digest] =
+proc computeRandaoMix(dag: ChainDAGRef, bid: BlockId, lowSlot: Slot): Opt[Eth2Digest] =
   # Try to compute from states available in memory
   let mix = dag.computeRandaoMixFromMemory(bid, lowSlot)
   if mix.isSome:
@@ -1878,7 +1998,7 @@ proc computeRandaoMix(
 
   # If `blck` is post merge, RANDAO information is immediately available
   let
-    bdata = ? dag.getForkedBlock(bid)
+    bdata = ?dag.getForkedBlock(bid)
     fullMix = computeRandaoMix(bdata)
   if fullMix.isSome:
     return fullMix
@@ -1903,24 +2023,26 @@ proc lowSlotForAttesterShuffling*(epoch: Epoch): Slot =
   lowEpoch.start_slot
 
 proc computeShufflingRef*(
-    dag: ChainDAGRef, state: ForkyHashedBeaconState,
-    blck: BlockRef, epoch: Epoch): Opt[ShufflingRef] =
+    dag: ChainDAGRef, state: ForkyHashedBeaconState, blck: BlockRef, epoch: Epoch
+): Opt[ShufflingRef] =
   ## Compute `ShufflingRef` for `blck@epoch` based on `state`.
   ## If `state` has unviable `get_active_validator_indices`, return `none`.
 
   let
-    dependentBid = (? dag.atSlot(blck.bid, epoch.attester_dependent_slot)).bid
+    dependentBid = (?dag.atSlot(blck.bid, epoch.attester_dependent_slot)).bid
     lowSlot = epoch.lowSlotForAttesterShuffling
-    mix = ? dag.computeRandaoMix(state, dependentBid, lowSlot)
+    mix = ?dag.computeRandaoMix(state, dependentBid, lowSlot)
 
   return ok ShufflingRef(
     epoch: epoch,
     attester_dependent_root: dependentBid.root,
     shuffled_active_validator_indices:
-      state.data.get_shuffled_active_validator_indices(epoch, mix))
+      state.data.get_shuffled_active_validator_indices(epoch, mix),
+  )
 
 proc computeShufflingRefFromMemory*(
-    dag: ChainDAGRef, blck: BlockRef, epoch: Epoch): Opt[ShufflingRef] =
+    dag: ChainDAGRef, blck: BlockRef, epoch: Epoch
+): Opt[ShufflingRef] =
   ## Compute `ShufflingRef` from available states (~5 ms).
   template tryWithState(state: ForkedHashedBeaconState) =
     block:
@@ -1928,13 +2050,14 @@ proc computeShufflingRefFromMemory*(
         let shufflingRef = dag.computeShufflingRef(forkyState, blck, epoch)
         if shufflingRef.isOk:
           return shufflingRef
+
   tryWithState dag.headState
   tryWithState dag.epochRefState
   tryWithState dag.clearanceState
 
 proc getShufflingRef*(
-    dag: ChainDAGRef, blck: BlockRef, epoch: Epoch,
-    preFinalized: bool): Opt[ShufflingRef] =
+    dag: ChainDAGRef, blck: BlockRef, epoch: Epoch, preFinalized: bool
+): Opt[ShufflingRef] =
   ## Return the shuffling in the given history and epoch - this potentially is
   ## faster than returning a full EpochRef because the shuffling is determined
   ## an epoch in advance and therefore is less sensitive to reorgs
@@ -1969,8 +2092,8 @@ template forkAtEpoch*(dag: ChainDAGRef, epoch: Epoch): Fork =
   forkAtEpoch(dag.cfg, epoch)
 
 proc getBlockRange*(
-    dag: ChainDAGRef, startSlot: Slot,
-    output: var openArray[BlockId]): Natural =
+    dag: ChainDAGRef, startSlot: Slot, output: var openArray[BlockId]
+): Natural =
   ## This function populates an `output` buffer of blocks
   ## with a slots ranging from `startSlot` up to, but not including,
   ## `startSlot + output.len`, skipping any slots that don't have
@@ -2026,8 +2149,13 @@ proc getBlockRange*(
   o # Return the index of the first non-nil item in the output
 
 proc updateState*(
-    dag: ChainDAGRef, state: var ForkedHashedBeaconState, bsi: BlockSlotId,
-    save: bool, cache: var StateCache, updateFlags: UpdateFlags): bool =
+    dag: ChainDAGRef,
+    state: var ForkedHashedBeaconState,
+    bsi: BlockSlotId,
+    save: bool,
+    cache: var StateCache,
+    updateFlags: UpdateFlags,
+): bool =
   ## Rewind or advance state such that it matches the given block and slot -
   ## this may include replaying from an earlier snapshot if blck is on a
   ## different branch or has advanced to a higher slot number than slot
@@ -2145,23 +2273,26 @@ proc updateState*(
         # eventually reach bs
         ancestors.add(cur.bid)
 
-      if cur.slot == GENESIS_SLOT or (cur.slot < dag.finalizedHead.slot and
-          cur.slot.epoch + uint64(EPOCHS_PER_STATE_SNAPSHOT) * 2 < startEpoch):
+      if cur.slot == GENESIS_SLOT or (
+        cur.slot < dag.finalizedHead.slot and
+        cur.slot.epoch + uint64(EPOCHS_PER_STATE_SNAPSHOT) * 2 < startEpoch
+      ):
         # We've either walked two full state snapshot lengths or hit the tail
         # and still can't find a matching state: this can happen when
         # starting the node from an arbitrary finalized checkpoint and not
         # backfilling the states
         notice "Request for pruned historical state",
-          request = shortLog(bsi), tail = shortLog(dag.tail),
-          cur = shortLog(cur), finalized = shortLog(dag.finalizedHead)
+          request = shortLog(bsi),
+          tail = shortLog(dag.tail),
+          cur = shortLog(cur),
+          finalized = shortLog(dag.finalizedHead)
         return false
 
       # Move slot by slot to capture epoch boundary states
       cur = dag.parentOrSlot(cur).valueOr:
         if not dag.getStateByParent(cur.bid, state):
           notice "Request for pruned historical state",
-            request = shortLog(bsi), tail = shortLog(dag.tail),
-            cur = shortLog(cur)
+            request = shortLog(bsi), tail = shortLog(dag.tail), cur = shortLog(cur)
           return false
         break
 
@@ -2181,8 +2312,10 @@ proc updateState*(
     # again. Also, because we're applying blocks that were loaded from the
     # database, we can skip certain checks that have already been performed
     # before adding the block to the database.
-    if (let res = dag.applyBlock(state, ancestors[i], cache, info,
-                                 updateFlags); res.isErr):
+    if (
+      let res = dag.applyBlock(state, ancestors[i], cache, info, updateFlags)
+      res.isErr
+    ):
       warn "Failed to apply block from database",
         blck = shortLog(ancestors[i]),
         state_bid = shortLog(state.latest_block_id),
@@ -2261,7 +2394,7 @@ proc pruneBlocksDAG(dag: ChainDAGRef) =
   # it also means we're no longer interested in any branches from that chain
   # up to the finalization point
   let hlen = dag.heads.len
-  for i in 0..<hlen:
+  for i in 0 ..< hlen:
     let n = hlen - i - 1
     let head = dag.heads[n]
     if dag.finalizedHead.blck.isAncestorOf(head):
@@ -2304,8 +2437,8 @@ func is_optimistic*(dag: ChainDAGRef, bid: BlockId): bool =
   not blck.executionValid
 
 iterator syncSubcommittee*(
-    syncCommittee: openArray[ValidatorIndex],
-    subcommitteeIdx: SyncSubcommitteeIndex): ValidatorIndex =
+    syncCommittee: openArray[ValidatorIndex], subcommitteeIdx: SyncSubcommitteeIndex
+): ValidatorIndex =
   var i = subcommitteeIdx.asInt * SYNC_SUBCOMMITTEE_SIZE
   let onePastEndIdx = min(syncCommittee.len, i + SYNC_SUBCOMMITTEE_SIZE)
 
@@ -2313,8 +2446,7 @@ iterator syncSubcommittee*(
     yield syncCommittee[i]
     inc i
 
-func syncCommitteeParticipants*(dag: ChainDAGRef,
-                                slot: Slot): seq[ValidatorIndex] =
+func syncCommitteeParticipants*(dag: ChainDAGRef, slot: Slot): seq[ValidatorIndex] =
   withState(dag.headState):
     when consensusFork >= ConsensusFork.Altair:
       let
@@ -2325,7 +2457,8 @@ func syncCommitteeParticipants*(dag: ChainDAGRef,
         @(dag.headSyncCommittees.current_sync_committee)
       elif period == curPeriod + 1:
         @(dag.headSyncCommittees.next_sync_committee)
-      else: @[]
+      else:
+        @[]
     else:
       @[]
 
@@ -2333,7 +2466,8 @@ func getSubcommitteePositionsAux(
     dag: ChainDAGRef,
     syncCommittee: openArray[ValidatorIndex],
     subcommitteeIdx: SyncSubcommitteeIndex,
-    validatorIdx: uint64): seq[uint64] =
+    validatorIdx: uint64,
+): seq[uint64] =
   var pos = 0'u64
   for valIdx in syncCommittee.syncSubcommittee(subcommitteeIdx):
     if validatorIdx == uint64(valIdx):
@@ -2344,7 +2478,8 @@ func getSubcommitteePositions*(
     dag: ChainDAGRef,
     slot: Slot,
     subcommitteeIdx: SyncSubcommitteeIndex,
-    validatorIdx: uint64): seq[uint64] =
+    validatorIdx: uint64,
+): seq[uint64] =
   withState(dag.headState):
     when consensusFork >= ConsensusFork.Altair:
       let
@@ -2352,21 +2487,20 @@ func getSubcommitteePositions*(
         curPeriod = sync_committee_period(forkyState.data.slot)
 
       template search(syncCommittee: openArray[ValidatorIndex]): seq[uint64] =
-        dag.getSubcommitteePositionsAux(
-          syncCommittee, subcommitteeIdx, validatorIdx)
+        dag.getSubcommitteePositionsAux(syncCommittee, subcommitteeIdx, validatorIdx)
 
       if period == curPeriod:
         search(dag.headSyncCommittees.current_sync_committee)
       elif period == curPeriod + 1:
         search(dag.headSyncCommittees.next_sync_committee)
-      else: @[]
+      else:
+        @[]
     else:
       @[]
 
 template syncCommitteeParticipants*(
-    dag: ChainDAGRef,
-    slot: Slot,
-    subcommitteeIdx: SyncSubcommitteeIndex): seq[ValidatorIndex] =
+    dag: ChainDAGRef, slot: Slot, subcommitteeIdx: SyncSubcommitteeIndex
+): seq[ValidatorIndex] =
   toSeq(syncSubcommittee(dag.syncCommitteeParticipants(slot), subcommitteeIdx))
 
 func needStateCachesAndForkChoicePruning*(dag: ChainDAGRef): bool =
@@ -2391,8 +2525,7 @@ proc pruneStateCachesDAG*(dag: ChainDAGRef) =
 
     while cur.isSome and prev.isSome and cur.get() != prev.get():
       let bs = cur.get()
-      if not isFinalizedStateSnapshot(bs.slot) and
-          bs.slot != dag.tail.slot:
+      if not isFinalizedStateSnapshot(bs.slot) and bs.slot != dag.tail.slot:
         dag.delState(bs)
       let tmp = cur.get()
       cur = dag.parentOrSlot(tmp)
@@ -2413,15 +2546,15 @@ proc pruneStateCachesDAG*(dag: ChainDAGRef) =
     statePruneDur = statePruneTick - startTick,
     epochRefPruneDur = epochRefPruneTick - statePruneTick
 
-func pruneStep(horizon, lastHorizon, lastBlockHorizon: Slot):
-    tuple[stateHorizon, blockHorizon: Slot] =
+func pruneStep(
+    horizon, lastHorizon, lastBlockHorizon: Slot
+): tuple[stateHorizon, blockHorizon: Slot] =
   ## Compute a reasonable incremental pruning step considering the current
   ## horizon, how far the database has been pruned already and where we want the
   ## tail to be - the return value shows the first state and block that we
   ## should _keep_ (inclusive).
 
-  const SLOTS_PER_STATE_SNAPSHOT =
-    uint64(EPOCHS_PER_STATE_SNAPSHOT * SLOTS_PER_EPOCH)
+  const SLOTS_PER_STATE_SNAPSHOT = uint64(EPOCHS_PER_STATE_SNAPSHOT * SLOTS_PER_EPOCH)
 
   let
     blockHorizon = block:
@@ -2448,8 +2581,8 @@ func pruneStep(horizon, lastHorizon, lastBlockHorizon: Slot):
 
     # Round up such that we remove state only once blocks have been removed
     stateHorizon =
-      ((blockHorizon + SLOTS_PER_STATE_SNAPSHOT - 1) div
-        SLOTS_PER_STATE_SNAPSHOT) * SLOTS_PER_STATE_SNAPSHOT
+      ((blockHorizon + SLOTS_PER_STATE_SNAPSHOT - 1) div SLOTS_PER_STATE_SNAPSHOT) *
+      SLOTS_PER_STATE_SNAPSHOT
 
   (Slot(stateHorizon), blockHorizon)
 
@@ -2460,17 +2593,20 @@ proc pruneHistory*(dag: ChainDAGRef, startup = false) =
 
   let
     horizon = dag.horizon()
-    (stateHorizon, blockHorizon) = pruneStep(
-      horizon, dag.lastHistoryPruneHorizon, dag.lastHistoryPruneBlockHorizon)
+    (stateHorizon, blockHorizon) =
+      pruneStep(horizon, dag.lastHistoryPruneHorizon, dag.lastHistoryPruneBlockHorizon)
 
   doAssert blockHorizon <= stateHorizon,
     "we must never prune blocks while leaving the state"
 
   debug "Pruning history",
-    horizon, blockHorizon, stateHorizon,
+    horizon,
+    blockHorizon,
+    stateHorizon,
     lastHorizon = dag.lastHistoryPruneHorizon,
     lastBlockHorizon = dag.lastHistoryPruneBlockHorizon,
-    tail = dag.tail, head = dag.head
+    tail = dag.tail,
+    head = dag.head
 
   dag.lastHistoryPruneHorizon = horizon
   dag.lastHistoryPruneBlockHorizon = blockHorizon
@@ -2480,8 +2616,7 @@ proc pruneHistory*(dag: ChainDAGRef, startup = false) =
       # First, we want to see if it's possible to prune any states - we store one
       # state every EPOCHS_PER_STATE_SNAPSHOT, so this happens infrequently.
 
-      var
-        cur = dag.getBlockIdAtSlot(stateHorizon)
+      var cur = dag.getBlockIdAtSlot(stateHorizon)
 
       var first = true
       while cur.isSome():
@@ -2489,7 +2624,8 @@ proc pruneHistory*(dag: ChainDAGRef, startup = false) =
         # We don't delete legacy states because the legacy database is openend
         # in read-only and slow to delete from due to its sub-optimal structure
         if dag.db.containsState(
-            dag.cfg, bs.bid.root, bs.slot..bs.slot, legacy = first):
+          dag.cfg, bs.bid.root, bs.slot .. bs.slot, legacy = first
+        ):
           if first:
             # We leave the state on the prune horizon intact and update the tail
             # to point to this state, indicating the new point in time from
@@ -2512,7 +2648,9 @@ proc pruneHistory*(dag: ChainDAGRef, startup = false) =
           cur = dag.parentOrSlot(bs)
         elif bs.slot.epoch > EPOCHS_PER_STATE_SNAPSHOT:
           # Jump one snapshot interval at a time, but don't prune genesis
-          cur = dag.getBlockIdAtSlot(start_slot(bs.slot.epoch() - EPOCHS_PER_STATE_SNAPSHOT))
+          cur = dag.getBlockIdAtSlot(
+            start_slot(bs.slot.epoch() - EPOCHS_PER_STATE_SNAPSHOT)
+          )
         else:
           break
 
@@ -2524,7 +2662,11 @@ proc pruneHistory*(dag: ChainDAGRef, startup = false) =
     if blockHorizon > GENESIS_SLOT and blockHorizon <= dag.tail.slot:
       var
         # Leave the horizon block itself
-        cur = dag.getBlockIdAtSlot(blockHorizon - 1).map(proc(x: auto): auto = x.bid)
+        cur = dag.getBlockIdAtSlot(blockHorizon - 1)
+          .map(
+            proc(x: auto): auto =
+              x.bid
+          )
 
       while cur.isSome:
         let
@@ -2551,8 +2693,7 @@ proc pruneHistory*(dag: ChainDAGRef, startup = false) =
 
     # TODO There have been varied reports of startup pruning causing long
     #      startup times - an incremental approach would be needed here also
-    if false and
-        startup and
+    if false and startup and
         dag.cfg.consensusForkAtEpoch(blockHorizon.epoch) > ConsensusFork.Phase0:
       # Once during start, we'll clear all "old fork" data - this ensures we get
       # rid of any leftover junk in the tables - we do so after linear pruning
@@ -2562,14 +2703,14 @@ proc pruneHistory*(dag: ChainDAGRef, startup = false) =
       let stateFork = dag.cfg.consensusForkAtEpoch(dag.tail.slot.epoch)
       var clearedStates = false
       if stateFork > ConsensusFork.Phase0:
-        for fork in ConsensusFork.Phase0..<stateFork:
+        for fork in ConsensusFork.Phase0 ..< stateFork:
           if dag.db.clearStates(fork):
             clearedStates = true
             break
 
       let blockFork = dag.cfg.consensusForkAtEpoch(blockHorizon.epoch)
       if not clearedStates and blockFork > ConsensusFork.Phase0:
-        for fork in ConsensusFork.Phase0..<blockFork:
+        for fork in ConsensusFork.Phase0 ..< blockFork:
           if dag.db.clearBlocks(fork):
             break
 
@@ -2580,8 +2721,8 @@ proc loadExecutionBlockHash*(dag: ChainDAGRef, blck: BlockRef): Opt[Eth2Digest] 
   dag.loadExecutionAndParentBlockHash(blck)[0]
 
 proc executionParent*(
-    dag: ChainDAGRef, parentRef: BlockRef,
-    parentBlockHash: Eth2Digest): Opt[BlockRef] =
+    dag: ChainDAGRef, parentRef: BlockRef, parentBlockHash: Eth2Digest
+): Opt[BlockRef] =
   ## Find parent block by execution parent block hash. In the worst case
   ## scenario that if all blocks built on EMPTY payload, we might need to
   ## navigate up to the finalized head.
@@ -2615,8 +2756,7 @@ proc executionParent*(
 
   var cur = parentRef
   while not isNil(cur):
-    let (curBlockHash, curParentHash) =
-      dag.loadExecutionAndParentBlockHash(cur)
+    let (curBlockHash, curParentHash) = dag.loadExecutionAndParentBlockHash(cur)
     if ?curBlockHash == parentBlockHash:
       return Opt.some(cur)
     # Blocks before the execution parent had no payload, so they build on the
@@ -2627,8 +2767,8 @@ proc executionParent*(
   Opt.none(BlockRef)
 
 proc hasExecutionCheckpoint*(
-    dag: ChainDAGRef, parentRef: BlockRef,
-    parentBlockHash: Eth2Digest): bool =
+    dag: ChainDAGRef, parentRef: BlockRef, parentBlockHash: Eth2Digest
+): bool =
   ## After the database initialized from checkpoint, we may not have enough
   ## ancestors for finding the execution parent. It allows accepting blocks
   ## faster without the need of backfilling.
@@ -2644,10 +2784,12 @@ proc hasExecutionCheckpoint*(
         when consensusFork >= ConsensusFork.Gloas:
           template latestBid(): auto =
             forkyState.data.latest_execution_payload_bid
+
           (latestBid.block_hash, latestBid.parent_block_hash)
         elif consensusFork in ConsensusFork.Bellatrix .. ConsensusFork.Fulu:
           template latestPayload(): auto =
             forkyState.data.latest_execution_payload_header
+
           (latestPayload.block_hash, latestPayload.parent_hash)
         else:
           return false
@@ -2655,8 +2797,7 @@ proc hasExecutionCheckpoint*(
     #    throughout the fork and so the execution parent may be a block before
     #    the checkpoint.
     else:
-      let (blockHash, parentHash) =
-        dag.loadExecutionAndParentBlockHash(parentRef)
+      let (blockHash, parentHash) = dag.loadExecutionAndParentBlockHash(parentRef)
       if blockHash.isNone() or parentHash.isNone():
         return false
       (blockHash.get(), parentHash.get())
@@ -2666,7 +2807,8 @@ proc hasExecutionCheckpoint*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.13/specs/gloas/validator.md#attestation
 func attestationDataIndex*(
-    dag: ChainDAGRef, blck: BlockRef, slot: Slot): CommitteeIndex =
+    dag: ChainDAGRef, blck: BlockRef, slot: Slot
+): CommitteeIndex =
   if slot.epoch < dag.cfg.GLOAS_FORK_EPOCH or blck.slot >= slot:
     return 0.CommitteeIndex
 
@@ -2679,7 +2821,8 @@ func attestationDataIndex*(
       withState(dag.headState):
         when consensusFork >= ConsensusFork.Gloas:
           forkyState.data.execution_payload_availability[
-            blck.slot mod SLOTS_PER_HISTORICAL_ROOT]
+            blck.slot mod SLOTS_PER_HISTORICAL_ROOT
+          ]
         else:
           false
 
@@ -2688,18 +2831,19 @@ func attestationDataIndex*(
 from std/packedsets import PackedSet, incl, items
 
 func getBlsToExecutionChangeStatuses(
-    state: ForkedHashedBeaconState, vis: openArray[ValidatorIndex]):
-    PackedSet[ValidatorIndex] =
+    state: ForkedHashedBeaconState, vis: openArray[ValidatorIndex]
+): PackedSet[ValidatorIndex] =
   var res: PackedSet[ValidatorIndex]
   withState(state):
     for vi in vis:
-      if  forkyState.data.validators[vi].withdrawal_credentials.data[0] ==
+      if forkyState.data.validators[vi].withdrawal_credentials.data[0] ==
           BLS_WITHDRAWAL_PREFIX:
         res.incl vi
   res
 
 func checkBlsToExecutionChanges(
-    state: ForkedHashedBeaconState, vis: PackedSet[ValidatorIndex]): bool =
+    state: ForkedHashedBeaconState, vis: PackedSet[ValidatorIndex]
+): bool =
   # Within each fork, BLS_WITHDRAWAL_PREFIX to ETH1_ADDRESS_WITHDRAWAL_PREFIX
   # and never ETH1_ADDRESS_WITHDRAWAL_PREFIX to BLS_WITHDRAWAL_PREFIX. Latter
   # can still happen via reorgs.
@@ -2721,50 +2865,52 @@ func checkBlsToExecutionChanges(
     anyIt(vis, forkyState.data.validators[it].has_eth1_withdrawal_credential)
 
 func getCompoundingStatuses(
-    state: ForkedHashedBeaconState, vis: openArray[ValidatorIndex]):
-    PackedSet[ValidatorIndex] =
+    state: ForkedHashedBeaconState, vis: openArray[ValidatorIndex]
+): PackedSet[ValidatorIndex] =
   var res: PackedSet[ValidatorIndex]
   withState(state):
     for vi in vis:
-      if  forkyState.data.validators[vi].withdrawal_credentials.data[0] !=
+      if forkyState.data.validators[vi].withdrawal_credentials.data[0] !=
           COMPOUNDING_WITHDRAWAL_PREFIX:
         res.incl vi
   res
 
 func checkCompoundingChanges(
-    state: ForkedHashedBeaconState, vis: PackedSet[ValidatorIndex]): bool =
+    state: ForkedHashedBeaconState, vis: PackedSet[ValidatorIndex]
+): bool =
   # Since it tracks head, it's possible reorgs trigger reporting the same
   # validator indices multiple times; this is fine.
   withState(state):
-    anyIt(vis, has_compounding_withdrawal_credential(
-      consensusFork, forkyState.data.validators[it]))
+    anyIt(
+      vis,
+      has_compounding_withdrawal_credential(
+        consensusFork, forkyState.data.validators[it]
+      ),
+    )
 
 func trackVanityState(
-    dag: ChainDAGRef, knownValidators: openArray[ValidatorIndex]): auto =
+    dag: ChainDAGRef, knownValidators: openArray[ValidatorIndex]
+): auto =
   (
     lastHeadKind: dag.headState.kind,
     lastHeadEpoch: dag.headState.slot.epoch,
     lastKnownValidatorsChangeStatuses:
       dag.headState.getBlsToExecutionChangeStatuses(knownValidators),
     lastKnownCompoundingChangeStatuses:
-      dag.headState.getCompoundingStatuses(knownValidators)
+      dag.headState.getCompoundingStatuses(knownValidators),
   )
 
 proc processVanityLogs(dag: ChainDAGRef, vanityState: auto) =
   if dag.headState.kind > vanityState.lastHeadKind:
     proc logForkUpgrade(consensusFork: ConsensusFork, handler: LogProc) =
-      if handler != nil and
-          dag.headState.kind >= consensusFork and
+      if handler != nil and dag.headState.kind >= consensusFork and
           vanityState.lastHeadKind < consensusFork:
         handler()
 
     # Policy: Retain back through Mainnet's second latest fork.
-    ConsensusFork.Electra.logForkUpgrade(
-      dag.vanityLogs.onUpgradeToElectra)
-    ConsensusFork.Fulu.logForkUpgrade(
-      dag.vanityLogs.onUpgradeToFulu)
-    ConsensusFork.Gloas.logForkUpgrade(
-      dag.vanityLogs.onUpgradeToGloas)
+    ConsensusFork.Electra.logForkUpgrade(dag.vanityLogs.onUpgradeToElectra)
+    ConsensusFork.Fulu.logForkUpgrade(dag.vanityLogs.onUpgradeToFulu)
+    ConsensusFork.Gloas.logForkUpgrade(dag.vanityLogs.onUpgradeToGloas)
   else:
     if dag.vanityLogs.onBlobParametersUpdate != nil and
         dag.headState.kind >= ConsensusFork.Fulu:
@@ -2776,18 +2922,19 @@ proc processVanityLogs(dag: ChainDAGRef, vanityState: auto) =
               dag.vanityLogs.onBlobParametersUpdate()
             break
 
-  if  dag.vanityLogs.onKnownBlsToExecutionChange != nil and
+  if dag.vanityLogs.onKnownBlsToExecutionChange != nil and
       checkBlsToExecutionChanges(
-        dag.headState, vanityState.lastKnownValidatorsChangeStatuses):
+        dag.headState, vanityState.lastKnownValidatorsChangeStatuses
+      ):
     dag.vanityLogs.onKnownBlsToExecutionChange()
 
-  if  dag.vanityLogs.onKnownCompoundingChange != nil and
+  if dag.vanityLogs.onKnownCompoundingChange != nil and
       checkCompoundingChanges(
-        dag.headState, vanityState.lastKnownCompoundingChangeStatuses):
+        dag.headState, vanityState.lastKnownCompoundingChangeStatuses
+      ):
     dag.vanityLogs.onKnownCompoundingChange()
 
-proc getEpochDepRoot(
-    dag: ChainDAGRef, headEpoch: Epoch, delta: uint64): Eth2Digest =
+proc getEpochDepRoot(dag: ChainDAGRef, headEpoch: Epoch, delta: uint64): Eth2Digest =
   ## Used for head_v2 SSE events, to return genesis block root when it is
   ## underflow.
 
@@ -2797,8 +2944,11 @@ proc getEpochDepRoot(
     get_block_root_at_slot(dag.headState, (headEpoch - delta).start_slot - 1)
 
 proc updateHead*(
-    dag: ChainDAGRef, newHead: BlockRef, quarantine: var Quarantine,
-    knownValidators: openArray[ValidatorIndex]) =
+    dag: ChainDAGRef,
+    newHead: BlockRef,
+    quarantine: var Quarantine,
+    knownValidators: openArray[ValidatorIndex],
+) =
   ## Update what we consider to be the current head, as given by the fork
   ## choice.
   ##
@@ -2810,8 +2960,7 @@ proc updateHead*(
 
   # Could happen if enough blocks get invalidated and would corrupt database -
   # When finalized checkpoint is empty, the slot may also be smaller
-  doAssert newHead.slot >= dag.finalizedHead.slot or
-    newHead == dag.finalizedHead.blck
+  doAssert newHead.slot >= dag.finalizedHead.slot or newHead == dag.finalizedHead.blck
 
   let lastHead = dag.head
 
@@ -2839,7 +2988,8 @@ proc updateHead*(
   # to use existing in-memory states to make this smooth
   var cache: StateCache
   if not updateState(
-      dag, dag.headState, newHead.bid.atSlot(), false, cache, dag.updateFlags):
+    dag, dag.headState, newHead.bid.atSlot(), false, cache, dag.updateFlags
+  ):
     # Advancing the head state should never fail, given that the tail is
     # implicitly finalised, the head is an ancestor of the tail and we always
     # store the tail state in the database, as well as every epoch slot state in
@@ -2859,8 +3009,7 @@ proc updateHead*(
       dag.headSyncCommittees = forkyState.data.get_sync_committee_cache(cache)
 
   let
-    finalized_checkpoint =
-      dag.headState.finalized_checkpoint
+    finalized_checkpoint = dag.headState.finalized_checkpoint
     finalizedSlot =
       # finalized checkpoint may move back in the head state compared to what
       # we've seen in other forks - it does not move back in fork choice
@@ -2878,20 +3027,21 @@ proc updateHead*(
   # `head` events are then only required when a new block is imported
   # or when a reorg changes the head block
   # https://github.com/ethereum/beacon-APIs/pull/117
-  if not(isNil(dag.onHeadChanged)):
+  if not (isNil(dag.onHeadChanged)):
     let
-      depRoot = withState(dag.headState): forkyState.proposer_dependent_root
+      depRoot = withState(dag.headState):
+        forkyState.proposer_dependent_root
       prevDepRoot = withState(dag.headState):
         forkyState.attester_dependent_root
       # TODO (cheatfate): Proper implementation required
-      data = HeadChangeInfoObject.init(dag.head.slot, dag.head.root,
-                                       dag.headState.root,
-                                       epochTransition, prevDepRoot,
-                                       depRoot)
+      data = HeadChangeInfoObject.init(
+        dag.head.slot, dag.head.root, dag.headState.root, epochTransition, prevDepRoot,
+        depRoot,
+      )
     dag.onHeadChanged(data)
 
   let (isAncestor, ancestorDepth) = lastHead.getDepth(newHead)
-  if not(isAncestor):
+  if not (isAncestor):
     notice "Updated head block with chain reorg",
       headParent = shortLog(newHead.parent),
       stateRoot = shortLog(dag.headState.root),
@@ -2899,13 +3049,17 @@ proc updateHead*(
       finalized = shortLog(dag.headState.finalized_checkpoint),
       optStatus = newHead.optimisticStatus
 
-    if not(isNil(dag.onReorgHappened)):
+    if not (isNil(dag.onReorgHappened)):
       let
         # TODO (cheatfate): Proper implementation required
-        data = ReorgInfoObject.init(dag.head.slot, uint64(ancestorDepth),
-                                    lastHead.root, newHead.root,
-                                    lastHeadStateRoot,
-                                    dag.headState.root)
+        data = ReorgInfoObject.init(
+          dag.head.slot,
+          uint64(ancestorDepth),
+          lastHead.root,
+          newHead.root,
+          lastHeadStateRoot,
+          dag.headState.root,
+        )
       dag.onReorgHappened(data)
 
     # A reasonable criterion for "reorganizations of the chain"
@@ -2948,21 +3102,23 @@ proc updateHead*(
     dag.processFinalizationForLightClient(oldFinalizedHead)
 
     # Send notification about new finalization point via callback.
-    if not(isNil(dag.onFinHappened)):
+    if not (isNil(dag.onFinHappened)):
       let stateRoot =
-        if dag.finalizedHead.slot == dag.head.slot: dag.headState.root
+        if dag.finalizedHead.slot == dag.head.slot:
+          dag.headState.root
         elif dag.finalizedHead.slot + SLOTS_PER_HISTORICAL_ROOT > dag.head.slot:
           dag.headState.state_roots.data[
-            int(dag.finalizedHead.slot mod SLOTS_PER_HISTORICAL_ROOT)]
+            int(dag.finalizedHead.slot mod SLOTS_PER_HISTORICAL_ROOT)
+          ]
         else:
           Eth2Digest() # The thing that finalized was >8192 blocks old?
       # TODO (cheatfate): Proper implementation required
       let data = FinalizationInfoObject.init(
-        dag.finalizedHead.blck.root, stateRoot, dag.finalizedHead.slot.epoch)
+        dag.finalizedHead.blck.root, stateRoot, dag.finalizedHead.slot.epoch
+      )
       dag.onFinHappened(dag, data)
 
-proc updateHeadExecutionPayload*(
-    dag: ChainDAGRef, full: bool, headChanged: bool) =
+proc updateHeadExecutionPayload*(dag: ChainDAGRef, full: bool, headChanged: bool) =
   ## Update the execution payload of the head block since Gloas, which should
   ## usually be invoked after the call of updateHead().
   if dag.head.slot.epoch < dag.cfg.GLOAS_FORK_EPOCH:
@@ -2987,10 +3143,12 @@ proc updateHeadExecutionPayload*(
       curEpochDepRoot = dag.getEpochDepRoot(headEpoch, 1)
       nextEpochDepRoot = dag.getEpochDepRoot(headEpoch, 0)
 
-    dag.onHeadV2Changed(HeadV2ChangeInfoObject.init(
-      dag.headState.kind, dag.head.slot, dag.head.root,
-      dag.headState.root, full, epochTransition, curEpochDepRoot,
-      nextEpochDepRoot))
+    dag.onHeadV2Changed(
+      HeadV2ChangeInfoObject.init(
+        dag.headState.kind, dag.head.slot, dag.head.root, dag.headState.root, full,
+        epochTransition, curEpochDepRoot, nextEpochDepRoot,
+      )
+    )
 
 proc isInitialized*(T: type ChainDAGRef, db: BeaconChainDB): Result[void, cstring] =
   ## Lightweight check to see if it is likely that the given database has been
@@ -3003,8 +3161,7 @@ proc isInitialized*(T: type ChainDAGRef, db: BeaconChainDB): Result[void, cstrin
 
   ok()
 
-proc preInit*(
-    T: type ChainDAGRef, db: BeaconChainDB, state: ForkedHashedBeaconState) =
+proc preInit*(T: type ChainDAGRef, db: BeaconChainDB, state: ForkedHashedBeaconState) =
   ## Initialize a database using the given state, which potentially may be a
   ## non-genesis state.
   ##
@@ -3014,8 +3171,7 @@ proc preInit*(
     stateRoot = $state.root
     stateSlot = state.slot
 
-  doAssert state.slot.is_epoch,
-    "Can only initialize database from epoch states"
+  doAssert state.slot.is_epoch, "Can only initialize database from epoch states"
 
   withState(state):
     db.putState(forkyState)
@@ -3028,16 +3184,18 @@ proc preInit*(
       db.putHeadBlocks(@[blck.root])
       db.putTailBlock(blck.root)
 
-      notice "Database initialized from genesis",
-        blockRoot = $blck.root
+      notice "Database initialized from genesis", blockRoot = $blck.root
     else:
       let blockRoot = forkyState.latest_block_root()
       # We write a summary but not the block contents - these will have to be
       # backfilled from the network
-      db.putBeaconBlockSummary(blockRoot, BeaconBlockSummary(
-        slot: forkyState.data.latest_block_header.slot,
-        parent_root: forkyState.data.latest_block_header.parent_root
-      ))
+      db.putBeaconBlockSummary(
+        blockRoot,
+        BeaconBlockSummary(
+          slot: forkyState.data.latest_block_header.slot,
+          parent_root: forkyState.data.latest_block_header.parent_root,
+        ),
+      )
       db.putHeadBlock(blockRoot)
       db.putHeadBlocks(@[blockRoot])
       db.putTailBlock(blockRoot)
@@ -3047,8 +3205,7 @@ proc preInit*(
       else:
         notice "Database initialized from checkpoint", blockRoot = $blockRoot
 
-proc getProposer*(
-    dag: ChainDAGRef, head: BlockRef, slot: Slot): Opt[ValidatorIndex] =
+proc getProposer*(dag: ChainDAGRef, head: BlockRef, slot: Slot): Opt[ValidatorIndex] =
   let
     epochRef = dag.getEpochRef(head.bid, slot.epoch(), false).valueOr:
       notice "Cannot load EpochRef for given head", head, slot, error
@@ -3069,8 +3226,8 @@ proc getProposer*(
   proposer
 
 proc getProposalState*(
-    dag: ChainDAGRef, head: BlockRef, slot: Slot, cache: var StateCache):
-    Opt[ref ForkedHashedBeaconState] =
+    dag: ChainDAGRef, head: BlockRef, slot: Slot, cache: var StateCache
+): Opt[ref ForkedHashedBeaconState] =
   ## Return a state suitable for making proposals for the given head and slot -
   ## in particular, the state can be discarded after use and does not have a
   ## state root set
@@ -3079,31 +3236,32 @@ proc getProposalState*(
   # and thus has a hot hash tree cache
   let state = assignClone(dag.clearanceState)
 
-  var
-    info = ForkedEpochInfo()
+  var info = ForkedEpochInfo()
   if not state[].can_advance_slots(head.root, slot):
     # The last state root will be computed as part of block production, so skip
     # it now
     if not dag.updateState(
-        state[], head.atSlot(slot - 1).toBlockSlotId().expect("not nil"),
-        false, cache, dag.updateFlags):
+      state[],
+      head.atSlot(slot - 1).toBlockSlotId().expect("not nil"),
+      false,
+      cache,
+      dag.updateFlags,
+    ):
       error "Cannot get proposal state - skipping block production, database corrupt?",
-        head = shortLog(head),
-        slot
+        head = shortLog(head), slot
       return err()
   else:
     loadStateCache(dag, cache, head.bid, slot.epoch)
 
   if state[].slot < slot:
-    process_slots(
-      dag.cfg, state[], slot, cache, info,
-      {skipLastStateRootCalculation}).expect("advancing 1 slot should not fail")
+    process_slots(dag.cfg, state[], slot, cache, info, {skipLastStateRootCalculation})
+      .expect("advancing 1 slot should not fail")
 
   ok state
 
 func aggregateAll*(
-  dag: ChainDAGRef,
-  validator_indices: openArray[ValidatorIndex]): Result[CookedPubKey, cstring] =
+    dag: ChainDAGRef, validator_indices: openArray[ValidatorIndex]
+): Result[CookedPubKey, cstring] =
   if validator_indices.len == 0:
     # Aggregation spec requires non-empty collection
     # - https://tools.ietf.org/html/draft-irtf-cfrg-bls-signature-04
@@ -3111,11 +3269,10 @@ func aggregateAll*(
     # - https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/beacon-chain.md#is_valid_indexed_attestation
     return err("aggregate: no attesting keys")
 
-  let
-    firstKey = dag.validatorKey(validator_indices[0]).valueOr:
-      return err("aggregate: invalid validator index")
+  let firstKey = dag.validatorKey(validator_indices[0]).valueOr:
+    return err("aggregate: invalid validator index")
 
-  var aggregateKey{.noinit.}: AggregatePublicKey
+  var aggregateKey {.noinit.}: AggregatePublicKey
 
   aggregateKey.init(firstKey)
 
@@ -3127,17 +3284,18 @@ func aggregateAll*(
   ok(finish(aggregateKey))
 
 func aggregateAll*(
-  dag: ChainDAGRef,
-  validator_indices: openArray[ValidatorIndex|uint64],
-  bits: BitSeq | BitArray): Result[CookedPubKey, cstring] =
+    dag: ChainDAGRef,
+    validator_indices: openArray[ValidatorIndex | uint64],
+    bits: BitSeq | BitArray,
+): Result[CookedPubKey, cstring] =
   if validator_indices.len() != bits.len():
     return err("aggregateAll: mismatch in bits length")
 
   var
-    aggregateKey{.noinit.}: AggregatePublicKey
+    aggregateKey {.noinit.}: AggregatePublicKey
     inited = false
 
-  for i in 0..<bits.len():
+  for i in 0 ..< bits.len():
     if bits[i]:
       let key = dag.validatorKey(validator_indices[i]).valueOr:
         return err("aggregate: invalid validator index")
@@ -3170,7 +3328,8 @@ proc rebuildIndex*(dag: ChainDAGRef, cancel: proc(): bool {.raises: [], gcsafe.}
   var
     canonical = newSeq[Eth2Digest](
       (dag.finalizedHead.slot.epoch + EPOCHS_PER_STATE_SNAPSHOT - 1) div
-      EPOCHS_PER_STATE_SNAPSHOT)
+        EPOCHS_PER_STATE_SNAPSHOT
+    )
     # `junk` puts in place some infrastructure to prune unnecessary states - it
     # will be more useful in the future as a base for pruning
     junk: seq[((Slot, Eth2Digest), Eth2Digest)]
@@ -3223,17 +3382,16 @@ proc rebuildIndex*(dag: ChainDAGRef, cancel: proc(): bool {.raises: [], gcsafe.}
       if state_root.isZero:
         # If we can find an era file with this state, use it as an alternative
         # starting point - ignore failures for now
-        if dag.era.getState(
-            historicalRoots, historicalSummaries, slot, state[]).isOk():
+        if dag.era.getState(historicalRoots, historicalSummaries, slot, state[]).isOk():
           state_root = state[].root
 
-          withState(state[]): dag.db.putState(forkyState)
+          withState(state[]):
+            dag.db.putState(forkyState)
           tailBid = Opt.some state[].latest_block_id()
-
       else:
         if not dag.db.getState(
-            dag.cfg.consensusForkAtEpoch(slot.epoch), state_root, state[],
-            noRollback):
+          dag.cfg.consensusForkAtEpoch(slot.epoch), state_root, state[], noRollback
+        ):
           fatal "Cannot load state, database corrupt or created for a different network?",
             state_root, slot
           quit 1
@@ -3251,38 +3409,37 @@ proc rebuildIndex*(dag: ChainDAGRef, cancel: proc(): bool {.raises: [], gcsafe.}
 
     let startSlot = Epoch((i - 1) * EPOCHS_PER_STATE_SNAPSHOT).start_slot
 
-    info "Recreating state snapshot",
-      slot, startStateRoot = canonical[i - 1],  startSlot
+    info "Recreating state snapshot", slot, startStateRoot = canonical[i - 1], startSlot
 
     if state[].root != canonical[i - 1]:
       if not dag.db.getState(
-          dag.cfg.consensusForkAtEpoch(startSlot.epoch), canonical[i - 1],
-          state[], noRollback):
+        dag.cfg.consensusForkAtEpoch(startSlot.epoch),
+        canonical[i - 1],
+        state[],
+        noRollback,
+      ):
         error "Can't load start state, database corrupt?",
           startStateRoot = shortLog(canonical[i - 1]), slot = startSlot
         return
 
-    for slot in startSlot..<startSlot + (EPOCHS_PER_STATE_SNAPSHOT * SLOTS_PER_EPOCH):
+    for slot in startSlot ..< startSlot + (EPOCHS_PER_STATE_SNAPSHOT * SLOTS_PER_EPOCH):
       let bids = dag.getBlockIdAtSlot(slot).valueOr:
         warn "Block id missing, cannot continue - database corrupt?", slot
         return
 
       # The slot check is needed to avoid re-applying a block
       if bids.isProposed and state[].latest_block_header.slot < bids.bid.slot:
-        let res = dag.applyBlock(state[], bids.bid, cache, info,
-                                 dag.updateFlags)
+        let res = dag.applyBlock(state[], bids.bid, cache, info, dag.updateFlags)
         if res.isErr:
           error "Failed to apply block while building index",
-            state_bid = shortLog(state[].latest_block_id()),
-            error = res.error()
+            state_bid = shortLog(state[].latest_block_id()), error = res.error()
           return
 
         if slot.is_epoch:
           cache.prune(slot.epoch)
 
-    process_slots(
-      dag.cfg, state[], slot, cache, info,
-      dag.updateFlags).expect("process_slots shouldn't fail when state slot is correct")
+    process_slots(dag.cfg, state[], slot, cache, info, dag.updateFlags)
+      .expect("process_slots shouldn't fail when state slot is correct")
 
     withState(state[]):
       dag.db.putState(forkyState)
@@ -3309,11 +3466,14 @@ proc rebuildIndex*(dag: ChainDAGRef, cancel: proc(): bool {.raises: [], gcsafe.}
 # Reference: https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fork-choice.md#is_proposer_equivocation
 proc is_proposer_equivocation*(dag: ChainDAGRef, root: Eth2Digest): bool =
   let
-    blck = dag.getBlockRef(root).valueOr: return false
-    proposer = dag.getProposer(blck, blck.slot).valueOr: return false
+    blck = dag.getBlockRef(root).valueOr:
+      return false
+    proposer = dag.getProposer(blck, blck.slot).valueOr:
+      return false
   var count = 0
   for other in dag.heads:
-    if blck.slot != other.slot: continue
+    if blck.slot != other.slot:
+      continue
     if dag.getProposer(other, other.slot) == Opt.some(proposer):
       inc count
   count > 1

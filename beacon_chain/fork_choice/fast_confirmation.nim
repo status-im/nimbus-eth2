@@ -8,14 +8,15 @@
 {.push raises: [], gcsafe.}
 
 import
-  std/[sets, tables], stew/bitops2, chronicles,
+  std/[sets, tables],
+  stew/bitops2,
+  chronicles,
   ../consensus_object_pools/spec_cache,
   ./[fork_choice_types, proto_array]
 
 from ../consensus_object_pools/blockchain_dag import
-  ForkChoiceInfoOffset, fork_choice_balances,
-  slashed, effective_balance, unslashed_balance,
-  getBlockIdAtSlot, getBlockRef, getEpochRef, getShufflingRef
+  ForkChoiceInfoOffset, fork_choice_balances, slashed, effective_balance,
+  unslashed_balance, getBlockIdAtSlot, getBlockRef, getEpochRef, getShufflingRef
 
 from ../spec/beaconstate import latest_block_root
 
@@ -28,29 +29,24 @@ const
   AttesterDutyOffsets* = [
     ForkChoiceInfoOffset + 1,
     ForkChoiceInfoOffset + 1 + SLOTS_PER_EPOCH.bitWidth,
-    ForkChoiceInfoOffset + 1 + SLOTS_PER_EPOCH.bitWidth * 2]
+    ForkChoiceInfoOffset + 1 + SLOTS_PER_EPOCH.bitWidth * 2,
+  ]
   NumAttesterDuties* = AttesterDutyOffsets.len
   AttesterDutyMask = (distinctBase(1.Gwei) shl SLOTS_PER_EPOCH.bitWidth) - 1
   AttesterDutyMasks = [
     AttesterDutyMask shl AttesterDutyOffsets[0],
     AttesterDutyMask shl AttesterDutyOffsets[1],
-    AttesterDutyMask shl AttesterDutyOffsets[2]]
+    AttesterDutyMask shl AttesterDutyOffsets[2],
+  ]
   AllAttesterDutiesMask =
-    AttesterDutyMasks[0] or
-    AttesterDutyMasks[1] or
-    AttesterDutyMasks[2]
-  ClearAttesterDutyMasks = [
-    not AttesterDutyMasks[0],
-    not AttesterDutyMasks[1],
-    not AttesterDutyMasks[2]]
+    AttesterDutyMasks[0] or AttesterDutyMasks[1] or AttesterDutyMasks[2]
+  ClearAttesterDutyMasks =
+    [not AttesterDutyMasks[0], not AttesterDutyMasks[1], not AttesterDutyMasks[2]]
   ClearAllAttesterDutiesMask =
-    ClearAttesterDutyMasks[0] and
-    ClearAttesterDutyMasks[1] and
-    ClearAttesterDutyMasks[2]
-  DefaultShufflingEpochs* = [
-    FAR_FUTURE_EPOCH,
-    FAR_FUTURE_EPOCH,
-    FAR_FUTURE_EPOCH]
+    ClearAttesterDutyMasks[0] and ClearAttesterDutyMasks[1] and ClearAttesterDutyMasks[
+      2
+    ]
+  DefaultShufflingEpochs* = [FAR_FUTURE_EPOCH, FAR_FUTURE_EPOCH, FAR_FUTURE_EPOCH]
 
 func balance_source*(checkpoint: BalanceCheckpoint): BalanceSource =
   BalanceSource(info: checkpoint, shuffling_epochs: DefaultShufflingEpochs)
@@ -59,14 +55,13 @@ func shuffling_index*(epoch: Epoch): int =
   (epoch mod NumAttesterDuties.uint64).int
 
 func has_shuffling(
-    balance_source: BalanceSource,
-    epoch: Epoch, attester_dependent_root: Eth2Digest): bool =
+    balance_source: BalanceSource, epoch: Epoch, attester_dependent_root: Eth2Digest
+): bool =
   let i = epoch.shuffling_index
   balance_source.shuffling_epochs[i] == epoch and
-  balance_source.shuffling_roots[i] == attester_dependent_root
+    balance_source.shuffling_roots[i] == attester_dependent_root
 
-func record_shuffling(
-    balance_source: var BalanceSource, shufflingRef: ShufflingRef) =
+func record_shuffling(balance_source: var BalanceSource, shufflingRef: ShufflingRef) =
   let
     i = shufflingRef.epoch.shuffling_index
     offset = AttesterDutyOffsets[i]
@@ -78,14 +73,19 @@ func record_shuffling(
     for committee_index in get_committee_indices(shufflingRef):
       for _, val in shufflingRef.get_beacon_committee(slot, committee_index):
         balance_source.balances.extend(val.int + 1)
-        template balance: ForkChoiceBalance = balance_source.balances[val]
+        template balance(): ForkChoiceBalance =
+          balance_source.balances[val]
+
         balance = ForkChoiceBalance(distinctBase(balance) or duty_mask)
   balance_source.shuffling_epochs[i] = shufflingRef.epoch
   balance_source.shuffling_roots[i] = shufflingRef.attester_dependent_root
 
 proc do_update_shufflings(
-    balance_source: var BalanceSource, dag: ChainDAGRef,
-    blck: BlockRef, current_slot: Slot): FcResult[void] =
+    balance_source: var BalanceSource,
+    dag: ChainDAGRef,
+    blck: BlockRef,
+    current_slot: Slot,
+): FcResult[void] =
   var
     blck = blck
     epoch = current_slot.epoch
@@ -102,7 +102,8 @@ proc do_update_shufflings(
             return err ForkChoiceError(
               kind: fcUnknownBlockIdAtSlot,
               shufflingRoot: blck.bid.root,
-              shufflingEpoch: epoch)
+              shufflingEpoch: epoch,
+            )
           bsi.bid.root
       shufflingRef =
         if balance_source.has_shuffling(epoch, dependent_root):
@@ -112,7 +113,8 @@ proc do_update_shufflings(
             return err ForkChoiceError(
               kind: fcUnknownShufflingRef,
               shufflingRoot: blck.bid.root,
-              shufflingEpoch: epoch)
+              shufflingEpoch: epoch,
+            )
     balance_source.record_shuffling(shufflingRef)
     if epoch <= GENESIS_EPOCH:
       return ok()
@@ -120,15 +122,18 @@ proc do_update_shufflings(
   ok()
 
 proc update_latest_shufflings(
-    balance_source: var BalanceSource, dag: ChainDAGRef,
-    blck: BlockRef, current_slot: Slot): FcResult[void] =
+    balance_source: var BalanceSource,
+    dag: ChainDAGRef,
+    blck: BlockRef,
+    current_slot: Slot,
+): FcResult[void] =
   result = balance_source.do_update_shufflings(dag, blck, current_slot)
   if result.isErr:
     balance_source.shuffling_epochs = DefaultShufflingEpochs
 
 proc update_latest_shufflings*(
-    balance_source: var BalanceSource, dag: ChainDAGRef,
-    current_slot: Slot): FcResult[void] =
+    balance_source: var BalanceSource, dag: ChainDAGRef, current_slot: Slot
+): FcResult[void] =
   balance_source.update_latest_shufflings(dag, dag.head, current_slot)
 
 func assign_shufflings*(dst: var BalanceSource, src: BalanceSource) =
@@ -137,26 +142,31 @@ func assign_shufflings*(dst: var BalanceSource, src: BalanceSource) =
     duty_mask = AllAttesterDutiesMask
   if dst.balances.len > src.balances.len:
     for val in src.balances.len ..< dst.balances.len:
-      template balance: ForkChoiceBalance = dst.balances[val]
+      template balance(): ForkChoiceBalance =
+        dst.balances[val]
+
       balance = ForkChoiceBalance(distinctBase(balance) and clear_mask)
   else:
     dst.balances.extend(src.balances.len)
   for val in 0 ..< src.balances.len:
-    template balance: ForkChoiceBalance = dst.balances[val]
+    template balance(): ForkChoiceBalance =
+      dst.balances[val]
+
     balance = ForkChoiceBalance(
       (distinctBase(balance) and clear_mask) or
-      (distinctBase(src.balances[val]) and duty_mask))
+        (distinctBase(src.balances[val]) and duty_mask)
+    )
   dst.shuffling_epochs = src.shuffling_epochs
   dst.shuffling_roots = src.shuffling_roots
 
-func attester_duty(
-    balance: ForkChoiceBalance, i: int): uint64 =
+func attester_duty(balance: ForkChoiceBalance, i: int): uint64 =
   # 0: Validator was not assigned duties in this epoch (inactive)
   # 1-SLOTS_PER_EPOCH: (1 + since_epoch_start) of attester duty assignment
   (distinctBase(balance) shr AttesterDutyOffsets[i]) and AttesterDutyMask
 
 iterator assigned_slots*(
-    balance_source: BalanceSource, val_index: ValidatorIndex, o = 0): Slot =
+    balance_source: BalanceSource, val_index: ValidatorIndex, o = 0
+): Slot =
   if val_index < balance_source.balances.len.ValidatorIndex:
     var i = o
     while true:
@@ -179,7 +189,8 @@ type SlotInfo* = object
   total_adversarial*: Gwei
 
 func get_ancestor_info*(
-    blck: BlockRef, terminal_bid: BlockId, current_slot: Slot): seq[SlotInfo] =
+    blck: BlockRef, terminal_bid: BlockId, current_slot: Slot
+): seq[SlotInfo] =
   ## Return a list of ancestors of ``blck`` inclusive back through the last
   ## slot of ``current_slot.epoch - 2``, or ``terminal_bid``, whichever is
   ## encountered first, iff ``terminal_bid`` is an ancestor of ``blck``.
@@ -220,8 +231,8 @@ func low_slot(chain: seq[SlotInfo], current_slot: Slot): Slot =
     last_slot + 1
 
 func noncanonical_ancestors(
-    chain: seq[SlotInfo], heads: seq[BlockRef],
-    low_slot, current_slot: Slot): Table[Eth2Digest, int] =
+    chain: seq[SlotInfo], heads: seq[BlockRef], low_slot, current_slot: Slot
+): Table[Eth2Digest, int] =
   if chain.len == 0:
     return result
 
@@ -247,9 +258,13 @@ func noncanonical_ancestors(
       blck = blck.parent
 
 func get_ancestor_support_by_slot*(
-    self: ForkChoiceBackend, balance_source: BalanceSource,
-    heads: seq[BlockRef], blck: BlockRef, terminal_bid: BlockId,
-    current_slot: Slot): seq[SlotInfo] =
+    self: ForkChoiceBackend,
+    balance_source: BalanceSource,
+    heads: seq[BlockRef],
+    blck: BlockRef,
+    terminal_bid: BlockId,
+    current_slot: Slot,
+): seq[SlotInfo] =
   ## Return support of the ancestors of ``blck`` grouped by originating slot.
   result = blck.get_ancestor_info(terminal_bid, current_slot)
   if result.len == 0:
@@ -259,8 +274,12 @@ func get_ancestor_support_by_slot*(
     low_slot = result.low_slot(current_slot)
     noncanonical = result.noncanonical_ancestors(heads, low_slot, current_slot)
   for val in 0 ..< min(self.votes.len, balance_source.balances.len):
-    template balance: ForkChoiceBalance = balance_source.balances[val]
-    template vote: VoteTracker = self.votes[val]
+    template balance(): ForkChoiceBalance =
+      balance_source.balances[val]
+
+    template vote(): VoteTracker =
+      self.votes[val]
+
     if vote.slot != FAR_FUTURE_SLOT:
       # Collect support of the block per slot:
       # - get_block_support_between_slots (per slot, canonical only)
@@ -285,7 +304,6 @@ func get_ancestor_support_by_slot*(
         let ancestor_i = noncanonical.getOrDefault(vote.next_root, -1)
         if ancestor_i != -1:
           result[ancestor_i].total_support += balance.unslashed_balance
-
     else:
       # Collect weight of equivocating participants:
       # - get_equivocation_score (per slot, between blocks)
@@ -310,7 +328,8 @@ func get_ancestor_support_by_slot*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#get_block_support_between_slots
 func get_block_support_between_slots(
-    chain: seq[SlotInfo], slots: Slice[Slot], current_slot: Slot): Gwei =
+    chain: seq[SlotInfo], slots: Slice[Slot], current_slot: Slot
+): Gwei =
   ## Return support of the block within ``slots``.
   let
     a = chain.index(slots.a, current_slot)
@@ -341,7 +360,8 @@ func adjust_committee_weight_estimate_to_ensure_safety(estimate: Gwei): Gwei =
   ceil * (1000 + COMMITTEE_WEIGHT_ESTIMATION_ADJUSTMENT_FACTOR)
 
 func estimate_committee_weight_between_slots(
-    total_active_balance: Gwei, slots: Slice[Slot]): Gwei =
+    total_active_balance: Gwei, slots: Slice[Slot]
+): Gwei =
   ## Return estimate of the total weight of committees within ``slots``.
 
   # Sanity check
@@ -379,11 +399,13 @@ func estimate_committee_weight_between_slots(
         start_epoch_weight div SLOTS_PER_EPOCH * remaining_slots_in_end_epoch
 
     adjust_committee_weight_estimate_to_ensure_safety(
-      start_epoch_weight_pro_rated + end_epoch_weight)
+      start_epoch_weight_pro_rated + end_epoch_weight
+    )
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#get_equivocation_score
 func get_equivocation_score(
-    chain: seq[SlotInfo], slots: Slice[Slot], current_slot: Slot): Gwei =
+    chain: seq[SlotInfo], slots: Slice[Slot], current_slot: Slot
+): Gwei =
   ## Return total weight of equivocating participants of all committees
   ## in the slots within ``slots``.
   let
@@ -394,13 +416,16 @@ func get_equivocation_score(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#compute_adversarial_weight
 func compute_adversarial_weight(
-    equivocation_score: Gwei, slots: Slice[Slot],
-    total_active_balance: Gwei, byzantine_threshold: uint64): Gwei =
+    equivocation_score: Gwei,
+    slots: Slice[Slot],
+    total_active_balance: Gwei,
+    byzantine_threshold: uint64,
+): Gwei =
   ## Return maximum possible adversarial weight in the committees of the slots
   ## within ``slots``.
   let
-    maximum_weight = estimate_committee_weight_between_slots(
-      total_active_balance, slots)
+    maximum_weight =
+      estimate_committee_weight_between_slots(total_active_balance, slots)
     max_adversarial_weight = maximum_weight div 100 * byzantine_threshold
 
   # Discount total weight of equivocating validators.
@@ -411,30 +436,43 @@ func compute_adversarial_weight(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#compute_adversarial_weight
 func compute_adversarial_weight(
-    chain: seq[SlotInfo], slots: Slice[Slot], current_slot: Slot,
-    total_active_balance: Gwei, byzantine_threshold: uint64): Gwei =
+    chain: seq[SlotInfo],
+    slots: Slice[Slot],
+    current_slot: Slot,
+    total_active_balance: Gwei,
+    byzantine_threshold: uint64,
+): Gwei =
   ## Return maximum possible adversarial weight in the committees of the slots
   ## within ``slots``.
   let equivocation_score = chain.get_equivocation_score(slots, current_slot)
   equivocation_score.compute_adversarial_weight(
-    slots, total_active_balance, byzantine_threshold)
+    slots, total_active_balance, byzantine_threshold
+  )
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#compute_adversarial_weight
 func compute_adversarial_weight(
-    chain: seq[SlotInfo], start_slot, current_slot: Slot,
-    total_active_balance: Gwei, byzantine_threshold: uint64): Gwei =
+    chain: seq[SlotInfo],
+    start_slot, current_slot: Slot,
+    total_active_balance: Gwei,
+    byzantine_threshold: uint64,
+): Gwei =
   ## Return maximum possible adversarial weight in the committees of the slots
   ## between ``start_slot`` and ``current_slot - 1`` (inclusive of both).
   let
     i = chain.index(start_slot, current_slot)
     equivocation_score = chain[i].total_adversarial
   equivocation_score.compute_adversarial_weight(
-    start_slot ..< current_slot, total_active_balance, byzantine_threshold)
+    start_slot ..< current_slot, total_active_balance, byzantine_threshold
+  )
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#get_adversarial_weight
 func get_adversarial_weight(
-    chain: seq[SlotInfo], i: int, current_slot: Slot,
-    total_active_balance: Gwei, byzantine_threshold: uint64): Gwei =
+    chain: seq[SlotInfo],
+    i: int,
+    current_slot: Slot,
+    total_active_balance: Gwei,
+    byzantine_threshold: uint64,
+): Gwei =
   ## Return maximum adversarial weight that can support the block.
   let start_slot =
     if chain[i].blck.slot.epoch > chain[i + 1].blck.slot.epoch:
@@ -443,12 +481,17 @@ func get_adversarial_weight(
     else:
       chain[i].blck.slot
   chain.compute_adversarial_weight(
-    start_slot, current_slot, total_active_balance, byzantine_threshold)
+    start_slot, current_slot, total_active_balance, byzantine_threshold
+  )
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#compute_empty_slot_support_discount
 func compute_empty_slot_support_discount(
-    chain: seq[SlotInfo], i: int, current_slot: Slot,
-    total_active_balance: Gwei, byzantine_threshold: uint64): Gwei =
+    chain: seq[SlotInfo],
+    i: int,
+    current_slot: Slot,
+    total_active_balance: Gwei,
+    byzantine_threshold: uint64,
+): Gwei =
   ## Return weight that can be discounted during the safety threshold
   ## computation if there are empty slots preceding the block.
 
@@ -461,11 +504,12 @@ func compute_empty_slot_support_discount(
     empty_slots = parent_blck.slot + 1 ..< chain[i].blck.slot
     # Discount votes supporting the parent block if they are from
     # the committees of empty slots.
-    parent_support_in_empty_slots = chain.get_block_support_between_slots(
-      empty_slots, current_slot)
+    parent_support_in_empty_slots =
+      chain.get_block_support_between_slots(empty_slots, current_slot)
     # Adversarial weight is not discounted.
     adversarial_weight = chain.compute_adversarial_weight(
-      empty_slots, current_slot, total_active_balance, byzantine_threshold)
+      empty_slots, current_slot, total_active_balance, byzantine_threshold
+    )
   if parent_support_in_empty_slots > adversarial_weight:
     parent_support_in_empty_slots - adversarial_weight
   else:
@@ -473,31 +517,42 @@ func compute_empty_slot_support_discount(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#get_support_discount
 func get_support_discount(
-    chain: seq[SlotInfo], i: int, current_slot: Slot,
-    total_active_balance: Gwei, byzantine_threshold: uint64): Gwei =
+    chain: seq[SlotInfo],
+    i: int,
+    current_slot: Slot,
+    total_active_balance: Gwei,
+    byzantine_threshold: uint64,
+): Gwei =
   ## Return weight that can be discounted during the safety threshold
   ## computation for the block.
 
   # Empty slot support discount
   chain.compute_empty_slot_support_discount(
-    i, current_slot, total_active_balance, byzantine_threshold)
+    i, current_slot, total_active_balance, byzantine_threshold
+  )
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#compute_safety_threshold
 func compute_safety_threshold(
-    chain: seq[SlotInfo], i: int, current_slot: Slot,
+    chain: seq[SlotInfo],
+    i: int,
+    current_slot: Slot,
     total_active_balance, unslashed_active_balance: Gwei,
-    byzantine_threshold: uint64): Gwei =
+    byzantine_threshold: uint64,
+): Gwei =
   ## Compute the LMD-GHOST safety threshold for ``chain[i].blck.root``.
   let
     parent_blck = chain[i + 1].blck
 
     proposer_score = compute_proposer_score(unslashed_active_balance)
     maximum_support = estimate_committee_weight_between_slots(
-      total_active_balance, parent_blck.slot + 1 ..< current_slot)
+      total_active_balance, parent_blck.slot + 1 ..< current_slot
+    )
     support_discount = chain.get_support_discount(
-      i, current_slot, total_active_balance, byzantine_threshold)
+      i, current_slot, total_active_balance, byzantine_threshold
+    )
     adversarial_weight = chain.get_adversarial_weight(
-      i, current_slot, total_active_balance, byzantine_threshold)
+      i, current_slot, total_active_balance, byzantine_threshold
+    )
 
     # Return (maximum_support + proposer_score - support_discount) // 2 +
     # adversarial_weight with an underflow guard
@@ -509,18 +564,22 @@ func compute_safety_threshold(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#is_one_confirmed
 func is_one_confirmed(
-    chain: seq[SlotInfo], i: int, current_slot: Slot,
+    chain: seq[SlotInfo],
+    i: int,
+    current_slot: Slot,
     total_active_balance, unslashed_active_balance: Gwei,
-    byzantine_threshold: uint64): bool =
+    byzantine_threshold: uint64,
+): bool =
   ## Return ``true`` if and only if the block is LMD-GHOST safe.
   if not chain[i].blck.executionValid:
-    return false  # Do not confirm optimistically imported / invalid blocks
+    return false # Do not confirm optimistically imported / invalid blocks
 
   let
     support = chain[i].total_support
     safety_threshold = chain.compute_safety_threshold(
       i, current_slot, total_active_balance, unslashed_active_balance,
-      byzantine_threshold)
+      byzantine_threshold,
+    )
 
   support > safety_threshold
 
@@ -533,28 +592,30 @@ type FcrDiagnostics* = object
   byzantine_threshold*: uint64
 
 func `$`*(diag: FcrDiagnostics): string =
-  shortLog(diag.failed_block) & ": " &
-  formatGwei(diag.support) & " <= " &
-  formatGwei(diag.safety_threshold) & " (" &
-  formatGwei(diag.total_active_balance) & " total, " &
-  $diag.byzantine_threshold & "% byz, " &
-  $diag.chain_len & " blks)"
+  shortLog(diag.failed_block) & ": " & formatGwei(diag.support) & " <= " &
+    formatGwei(diag.safety_threshold) & " (" & formatGwei(diag.total_active_balance) &
+    " total, " & $diag.byzantine_threshold & "% byz, " & $diag.chain_len & " blks)"
 
-chronicles.formatIt FcrDiagnostics: $it
+chronicles.formatIt FcrDiagnostics:
+  $it
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.8/specs/phase0/fast-confirmation.md#is_confirmed_chain_safe
 func is_confirmed_chain_safe(
-    self: ForkChoiceBackend, dag: ChainDAGRef, confirmed: BlockId,
-    current_slot: Slot, diag: var FcrDiagnostics): FcResult[bool] =
+    self: ForkChoiceBackend,
+    dag: ChainDAGRef,
+    confirmed: BlockId,
+    current_slot: Slot,
+    diag: var FcrDiagnostics,
+): FcResult[bool] =
   ## Return ``true`` if and only if all blocks of the confirmed chain starting
   ## from current_epoch_observed_justified.checkpoint are LMD-GHOST safe.
 
-  template balance_source: BalanceSource =
+  template balance_source(): BalanceSource =
     # This is still get_previous_balance_source. Caller's responsibility
     # to update _after_ reconfirmation via update_unrealized_justified
     self.current_epoch_observed_justified
 
-  template current_epoch_justified: Checkpoint =
+  template current_epoch_justified(): Checkpoint =
     # This is what current_epoch_observed_justified.checkpoint will hold
     # after the balance source gets updated via update_unrealized_justified
     self.previous_epoch_greatest_unrealized_checkpoint
@@ -565,14 +626,14 @@ func is_confirmed_chain_safe(
   # as if it's successful, reconfirmation of the ancestors is implied.
   let
     confirmed = dag.getBlockRef(confirmed.root).valueOr:
-      return err ForkChoiceError(
-        kind: fcConfirmedNodeUnknown,
-        blockRoot: confirmed.root)
+      return
+        err ForkChoiceError(kind: fcConfirmedNodeUnknown, blockRoot: confirmed.root)
     current_justified = BlockId(
-      slot: current_epoch_justified.epoch.start_slot,
-      root: current_epoch_justified.root)
+      slot: current_epoch_justified.epoch.start_slot, root: current_epoch_justified.root
+    )
     chain = self.get_ancestor_support_by_slot(
-      balance_source, dag.heads, confirmed, current_justified, current_slot)
+      balance_source, dag.heads, confirmed, current_justified, current_slot
+    )
 
   # Check if the confirmed.root has current_epoch_observed_justified.checkpoint
   # in its chain.
@@ -589,24 +650,31 @@ func is_confirmed_chain_safe(
     if chain[i].blck == chain[i + 1].blck:
       continue
     if not chain.is_one_confirmed(
-        i, current_slot, total_active_balance, unslashed_active_balance,
-        byzantine_threshold):
+      i, current_slot, total_active_balance, unslashed_active_balance,
+      byzantine_threshold,
+    ):
       diag = FcrDiagnostics(
         chain_len: chain.len,
         failed_block: chain[i].blck.bid,
         support: chain[i].total_support,
         safety_threshold: chain.compute_safety_threshold(
           i, current_slot, total_active_balance, unslashed_active_balance,
-          byzantine_threshold),
+          byzantine_threshold,
+        ),
         total_active_balance: total_active_balance,
-        byzantine_threshold: byzantine_threshold)
+        byzantine_threshold: byzantine_threshold,
+      )
       return ok false
   ok true
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#get_latest_confirmed
 proc should_revert_confirmed_on_new_epoch*(
-    self: var ForkChoiceBackend, dag: ChainDAGRef, confirmed: BlockId,
-    current_slot: Slot, diag: var FcrDiagnostics): FcResult[bool] =
+    self: var ForkChoiceBackend,
+    dag: ChainDAGRef,
+    confirmed: BlockId,
+    current_slot: Slot,
+    diag: var FcrDiagnostics,
+): FcResult[bool] =
   # Revert to finalized block if either of the following is true:
   # 1) the latest confirmed block's epoch is older than the previous epoch,
   # 2) [...],
@@ -615,15 +683,17 @@ proc should_revert_confirmed_on_new_epoch*(
   if confirmed.slot.epoch + 1 < current_slot.epoch:
     return ok true
 
-  template balance_source: BalanceSource = self.current_epoch_observed_justified
-  ? balance_source.update_latest_shufflings(dag, current_slot)
+  template balance_source(): BalanceSource =
+    self.current_epoch_observed_justified
 
-  ok not ? self.is_confirmed_chain_safe(dag, confirmed, current_slot, diag)
+  ?balance_source.update_latest_shufflings(dag, current_slot)
+
+  ok not ?self.is_confirmed_chain_safe(dag, confirmed, current_slot, diag)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#get_latest_confirmed
 func should_revert_confirmed_on_new_head*(
-    self: ForkChoiceBackend, blck: BlockRef,
-    confirmed: BlockId, current_slot: Slot): FcResult[bool] =
+    self: ForkChoiceBackend, blck: BlockRef, confirmed: BlockId, current_slot: Slot
+): FcResult[bool] =
   # Revert to finalized block if either of the following is true:
   # 1) [...],
   # 2) the latest confirmed block doesn't belong to the canonical chain,
@@ -638,8 +708,8 @@ func should_revert_confirmed_on_new_head*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#get_latest_confirmed
 func should_restart_confirmation_chain*(
-    self: ForkChoiceBackend,
-    confirmed: BlockId, current_slot: Slot): FcResult[bool] =
+    self: ForkChoiceBackend, confirmed: BlockId, current_slot: Slot
+): FcResult[bool] =
   # Restart the confirmation chain if each of the following conditions are true:
   # 1) it is the start of the current epoch,
   # 2) epoch of self.current_epoch_observed_justified.checkpoint.root
@@ -652,8 +722,9 @@ func should_restart_confirmation_chain*(
   if not is_epoch_start:
     return ok false
 
-  template current_epoch_justified: Checkpoint =
+  template current_epoch_justified(): Checkpoint =
     self.current_epoch_observed_justified.checkpoint
+
   let
     observed_justified_block_slot =
       self.current_epoch_observed_justified.info.block_slot
@@ -663,11 +734,12 @@ func should_restart_confirmation_chain*(
     return ok false
 
   let
-    head_unrealized_justified =
-      self.proto_array.unrealized_justified(self.current_slot_head).valueOr:
-        return err ForkChoiceError(
-          kind: fcCurrentHeadUnknown,
-          blockRoot: self.current_slot_head)
+    head_unrealized_justified = self.proto_array.unrealized_justified(
+      self.current_slot_head
+    ).valueOr:
+      return err ForkChoiceError(
+        kind: fcCurrentHeadUnknown, blockRoot: self.current_slot_head
+      )
     is_head_unrealized_justified_ok =
       current_epoch_justified == head_unrealized_justified
   if not is_head_unrealized_justified_ok:
@@ -681,8 +753,8 @@ func get_current_target(blck: BlockRef, current_slot: Slot): Checkpoint =
   ## Return current epoch target.
   let current_epoch = current_slot.epoch
   Checkpoint(
-    epoch: current_epoch,
-    root: blck.atSlot(current_epoch.start_slot).blck.root)
+    epoch: current_epoch, root: blck.atSlot(current_epoch.start_slot).blck.root
+  )
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#get_current_target_score
 type CurrentTargetInfo* = object
@@ -691,8 +763,8 @@ type CurrentTargetInfo* = object
   total_adversarial*: Gwei
 
 func all_current_target_descendants*(
-    blck: BlockRef, heads: seq[BlockRef],
-    current_slot: Slot): HashSet[Eth2Digest] =
+    blck: BlockRef, heads: seq[BlockRef], current_slot: Slot
+): HashSet[Eth2Digest] =
   let target_slot = current_slot.epoch.start_slot
   var target = blck
   while target != nil and target.slot > target_slot:
@@ -707,21 +779,28 @@ func all_current_target_descendants*(
         blck = blck.parent
 
 func get_current_target_info*[T: Validator | ForkChoiceBalance](
-    self: ForkChoiceBackend, roots: HashSet[Eth2Digest],
-    shufflingRef: ShufflingRef, validators: seq[T],
-    current_slot: Slot): CurrentTargetInfo =
+    self: ForkChoiceBackend,
+    roots: HashSet[Eth2Digest],
+    shufflingRef: ShufflingRef,
+    validators: seq[T],
+    current_slot: Slot,
+): CurrentTargetInfo =
   let current_epoch = current_slot.epoch
   for slot in current_slot.epoch.slots:
     for committee_index in get_committee_indices(shufflingRef):
       for _, val in shufflingRef.get_beacon_committee(slot, committee_index):
         if val < validators.lenu64:
-          template validator: T = validators[val]
+          template validator(): T =
+            validators[val]
+
           let eb = validator.effective_balance
           result.total_active_balance += eb
           if val < self.votes.lenu64:
-            template vote: VoteTracker = self.votes[val]
-            if vote.slot.epoch == current_epoch and
-                not validator.slashed and vote.next_root in roots:
+            template vote(): VoteTracker =
+              self.votes[val]
+
+            if vote.slot.epoch == current_epoch and not validator.slashed and
+                vote.next_root in roots:
               result.total_support += eb
             elif vote.slot == FAR_FUTURE_SLOT and slot < current_slot:
               result.total_adversarial += eb
@@ -729,8 +808,8 @@ func get_current_target_info*[T: Validator | ForkChoiceBalance](
               discard
 
 proc get_current_target_info*(
-    self: ForkChoiceBackend, dag: ChainDAGRef,
-    blck: BlockRef, current_slot: Slot): FcResult[CurrentTargetInfo] =
+    self: ForkChoiceBackend, dag: ChainDAGRef, blck: BlockRef, current_slot: Slot
+): FcResult[CurrentTargetInfo] =
   ## Return the estimate of FFG support of the current epoch target
   ## by using LMD-GHOST votes.
   let
@@ -739,13 +818,14 @@ proc get_current_target_info*(
       return err ForkChoiceError(
         kind: fcUnknownShufflingRef,
         shufflingRoot: blck.root,
-        shufflingEpoch: current_epoch)
+        shufflingEpoch: current_epoch,
+      )
     roots = blck.all_current_target_descendants(dag.heads, current_slot)
 
   template isCompatible(state: ForkedHashedBeaconState): bool =
     withState(state):
       forkyState.data.slot.epoch == current_epoch and
-      forkyState.latest_block_root == blck.root
+        forkyState.latest_block_root == blck.root
 
   let state =
     if dag.clearanceState.isCompatible:
@@ -758,20 +838,23 @@ proc get_current_target_info*(
       nil
   if state != nil:
     result.ok self.get_current_target_info(
-      roots, shufflingRef, state[].validators, current_slot)
+      roots, shufflingRef, state[].validators, current_slot
+    )
   else:
     let epochRef = dag.getEpochRef(blck, current_epoch, false).valueOr:
       return err ForkChoiceError(
         kind: fcUnknownShufflingRef,
         shufflingRoot: blck.root,
-        shufflingEpoch: current_epoch)
+        shufflingEpoch: current_epoch,
+      )
     result.ok self.get_current_target_info(
-      roots, epochRef.shufflingRef, epochRef.fork_choice_balances, current_slot)
+      roots, epochRef.shufflingRef, epochRef.fork_choice_balances, current_slot
+    )
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#compute_honest_ffg_support_for_current_target
 func compute_honest_ffg_support_for_current_target(
-    info: CurrentTargetInfo, current_slot: Slot,
-    byzantine_threshold: uint64): Gwei =
+    info: CurrentTargetInfo, current_slot: Slot, byzantine_threshold: uint64
+): Gwei =
   ## Compute honest FFG support of the current epoch target.
   let
     slots = current_slot.epoch.start_slot ..< current_slot
@@ -780,8 +863,8 @@ func compute_honest_ffg_support_for_current_target(
     ffg_support_for_checkpoint = info.total_support
 
     # Compute total FFG weight till current slot exclusive
-    ffg_weight_till_now = estimate_committee_weight_between_slots(
-      info.total_active_balance, slots)
+    ffg_weight_till_now =
+      estimate_committee_weight_between_slots(info.total_active_balance, slots)
 
     # Compute remaining honest FFG weight
     remaining_ffg_weight = info.total_active_balance - ffg_weight_till_now
@@ -790,18 +873,23 @@ func compute_honest_ffg_support_for_current_target(
 
     # Compute potential adversarial weight
     adversarial_weight = info.total_adversarial.compute_adversarial_weight(
-      slots, info.total_active_balance, byzantine_threshold)
+      slots, info.total_active_balance, byzantine_threshold
+    )
 
     # Compute min honest FFG support
-    min_honest_ffg_support = ffg_support_for_checkpoint -
-      min(adversarial_weight, ffg_support_for_checkpoint)
+    min_honest_ffg_support =
+      ffg_support_for_checkpoint - min(adversarial_weight, ffg_support_for_checkpoint)
 
   min_honest_ffg_support + remaining_honest_ffg_weight
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#will_no_conflicting_checkpoint_be_justified
 func will_no_conflicting_checkpoint_be_justified(
-    info: CurrentTargetInfo, blck: BlockRef, unrealized: Checkpoint,
-    current_slot: Slot, byzantine_threshold: uint64): bool =
+    info: CurrentTargetInfo,
+    blck: BlockRef,
+    unrealized: Checkpoint,
+    current_slot: Slot,
+    byzantine_threshold: uint64,
+): bool =
   ## Return ``true`` if and only if no checkpoint conflicting with the
   ## current target can ever be justified.
 
@@ -811,28 +899,34 @@ func will_no_conflicting_checkpoint_be_justified(
     return true
 
   let honest_ffg_support = info.compute_honest_ffg_support_for_current_target(
-    current_slot, byzantine_threshold)
+    current_slot, byzantine_threshold
+  )
   3 * honest_ffg_support > 1 * info.total_active_balance
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#will_current_target_be_justified
 func will_current_target_be_justified(
-    info: CurrentTargetInfo,
-    current_slot: Slot, byzantine_threshold: uint64): bool =
+    info: CurrentTargetInfo, current_slot: Slot, byzantine_threshold: uint64
+): bool =
   ## Return ``true`` if and only if the current target will eventually
   ## be justified.
   let honest_ffg_support = info.compute_honest_ffg_support_for_current_target(
-    current_slot, byzantine_threshold)
+    current_slot, byzantine_threshold
+  )
   3 * honest_ffg_support >= 2 * info.total_active_balance
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#find_latest_confirmed_descendant
 proc find_latest_confirmed_descendant*(
-    self: var ForkChoiceBackend, dag: ChainDAGRef,
-    blck: BlockRef, unrealized: Checkpoint,
-    confirmed: BlockId, current_slot: Slot): FcResult[BlockId] =
+    self: var ForkChoiceBackend,
+    dag: ChainDAGRef,
+    blck: BlockRef,
+    unrealized: Checkpoint,
+    confirmed: BlockId,
+    current_slot: Slot,
+): FcResult[BlockId] =
   ## Return the most recent confirmed block in the suffix of the canonical chain
   ## starting from ``confirmed.root``.
 
-  template balance_source: BalanceSource =
+  template balance_source(): BalanceSource =
     self.current_epoch_observed_justified
 
   let
@@ -842,44 +936,51 @@ proc find_latest_confirmed_descendant*(
     byzantine_threshold = self.confirmation_byzantine_threshold
     previous = self.proto_array.checkpoints(self.previous_slot_head).valueOr:
       return err ForkChoiceError(
-        kind: fcPreviousHeadUnknown,
-        blockRoot: self.previous_slot_head)
+        kind: fcPreviousHeadUnknown, blockRoot: self.previous_slot_head
+      )
     current = self.proto_array.checkpoints(self.current_slot_head).valueOr:
       return err ForkChoiceError(
-        kind: fcCurrentHeadUnknown,
-        blockRoot: self.current_slot_head)
+        kind: fcCurrentHeadUnknown, blockRoot: self.current_slot_head
+      )
 
   var stored_info: Opt[CurrentTargetInfo]
-  template info: lent CurrentTargetInfo =
+  template info(): lent CurrentTargetInfo =
     if stored_info.isNone:
-      stored_info.ok(? self.get_current_target_info(dag, blck, current_slot))
+      stored_info.ok(?self.get_current_target_info(dag, blck, current_slot))
     stored_info.unsafeGet
 
   var stored_no_conflict: Opt[bool]
-  template will_no_conflicting_be_justified: bool =
+  template will_no_conflicting_be_justified(): bool =
     if stored_no_conflict.isNone:
       stored_no_conflict.ok info.will_no_conflicting_checkpoint_be_justified(
-        blck, unrealized, current_slot, byzantine_threshold)
+        blck, unrealized, current_slot, byzantine_threshold
+      )
     stored_no_conflict.unsafeGet
 
   var
     stored_chain: Opt[seq[SlotInfo]]
     confirmed_i = -1
-  template chain: lent seq[SlotInfo] = stored_chain.unsafeGet
-  template init_chain =
+  template chain(): lent seq[SlotInfo] =
+    stored_chain.unsafeGet
+
+  template init_chain() =
     if stored_chain.isNone:
-      ? balance_source.update_latest_shufflings(dag, blck, current_slot)
+      ?balance_source.update_latest_shufflings(dag, blck, current_slot)
       stored_chain.ok self.get_ancestor_support_by_slot(
-        balance_source, dag.heads, blck, confirmed, current_slot)
+        balance_source, dag.heads, blck, confirmed, current_slot
+      )
       confirmed_i = chain.high
 
   result.ok confirmed
   if confirmed.slot.epoch + 1 == current_epoch and
       previous.voting_source.epoch + 2 >= current_epoch and (
-        current_slot.is_epoch or (
-          will_no_conflicting_be_justified and (
-            previous.unrealized_justified.epoch + 1 >= current_epoch or
-            current.unrealized_justified.epoch + 1 >= current_epoch))):
+    current_slot.is_epoch or (
+      will_no_conflicting_be_justified and (
+        previous.unrealized_justified.epoch + 1 >= current_epoch or
+        current.unrealized_justified.epoch + 1 >= current_epoch
+      )
+    )
+  ):
     # Get suffix of the canonical chain
     init_chain()
 
@@ -889,8 +990,8 @@ proc find_latest_confirmed_descendant*(
       var
         blck = dag.getBlockRef(self.previous_slot_head).valueOr:
           return err ForkChoiceError(
-            kind: fcPreviousHeadUnknown,
-            blockRoot: self.previous_slot_head)
+            kind: fcPreviousHeadUnknown, blockRoot: self.previous_slot_head
+          )
         j = chain.index(blck.slot, current_slot)
       while j < chain.high and chain[j].blck != blck:
         blck = blck.parent
@@ -912,14 +1013,14 @@ proc find_latest_confirmed_descendant*(
         if chain[i].blck == chain[i + 1].blck:
           continue
         if not chain.is_one_confirmed(
-            i, current_slot, total_active_balance, unslashed_active_balance,
-            byzantine_threshold):
+          i, current_slot, total_active_balance, unslashed_active_balance,
+          byzantine_threshold,
+        ):
           break
         result.ok chain[i].blck.bid
         confirmed_i = i
 
-  if current_slot.is_epoch or
-      current.unrealized_justified.epoch + 1 >= current_epoch:
+  if current_slot.is_epoch or current.unrealized_justified.epoch + 1 >= current_epoch:
     # Get suffix of the canonical chain
     init_chain()
 
@@ -937,26 +1038,27 @@ proc find_latest_confirmed_descendant*(
       if block_epoch > tentative_confirmed_epoch:
         # To confirm blocks from the current epoch ensure that
         # current epoch target will be justified
-        if not info.will_current_target_be_justified(
-            current_slot, byzantine_threshold):
+        if not info.will_current_target_be_justified(current_slot, byzantine_threshold):
           break
 
       if not chain.is_one_confirmed(
-          i, current_slot, total_active_balance, unslashed_active_balance,
-          byzantine_threshold):
+        i, current_slot, total_active_balance, unslashed_active_balance,
+        byzantine_threshold,
+      ):
         break
 
       tentative_confirmed = chain[i].blck.bid
 
     # The tentative_confirmed.root can only be confirmed if it is for sure
     # not going to be reorged out in either the current or next epoch.
-    template tentative_voting_source: Checkpoint =
+    template tentative_voting_source(): Checkpoint =
       self.proto_array.voting_source(tentative_confirmed.root).valueOr:
         return err ForkChoiceError(
-          kind: fcConfirmedNodeUnknown,
-          blockRoot: tentative_confirmed.root)
+          kind: fcConfirmedNodeUnknown, blockRoot: tentative_confirmed.root
+        )
+
     if tentative_confirmed.slot.epoch == current_epoch or (
-        tentative_voting_source.epoch + 2 >= current_epoch and (
-          current_slot.is_epoch or
-          will_no_conflicting_be_justified)):
+      tentative_voting_source.epoch + 2 >= current_epoch and
+      (current_slot.is_epoch or will_no_conflicting_be_justified)
+    ):
       result.ok tentative_confirmed

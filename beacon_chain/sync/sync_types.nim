@@ -7,26 +7,27 @@
 
 {.push raises: [], gcsafe.}
 
-import results, chronos,
-       ../spec/[forks_light_client, signatures_batch, weak_subjectivity],
-       ../consensus_object_pools/[block_pools_types, blockchain_dag,
-         attestation_pool, column_quarantine, block_quarantine,
-         envelope_quarantine, consensus_manager],
-       ../gossip_processing/block_processor,
-       ../validators/validator_monitor,
-       ../[beacon_clock, conf],
-       ../networking/eth2_network,
-       ./[validator_custody, sync_dag, sync_queue, block_buffer]
+import
+  results,
+  chronos,
+  ../spec/[forks_light_client, signatures_batch, weak_subjectivity],
+  ../consensus_object_pools/[
+    block_pools_types, blockchain_dag, attestation_pool, column_quarantine,
+    block_quarantine, envelope_quarantine, consensus_manager,
+  ],
+  ../gossip_processing/block_processor,
+  ../validators/validator_monitor,
+  ../[beacon_clock, conf],
+  ../networking/eth2_network,
+  ./[validator_custody, sync_dag, sync_queue, block_buffer]
 
 export results, chronos, block_pools_types, conf, sync_dag
 
-const
-  WeakSubjectivityLogMessage* =
-    "Database state missing or too old, cannot sync - resync the client " &
-    "using a trusted node or allow lenient long-range syncing with the " &
-    "`--long-range-sync=lenient` option. See " &
-    "https://nimbus.guide/faq.html#what-is-long-range-sync " &
-    "for more information"
+const WeakSubjectivityLogMessage* =
+  "Database state missing or too old, cannot sync - resync the client " &
+  "using a trusted node or allow lenient long-range syncing with the " &
+  "`--long-range-sync=lenient` option. See " &
+  "https://nimbus.guide/faq.html#what-is-long-range-sync " & "for more information"
 
 type
   SyncMoment* = object
@@ -88,7 +89,7 @@ proc new*(
     blocksQueue: AsyncEventQueue[EventBeaconBlockObject],
     finalizationQueue: AsyncEventQueue[FinalizationInfoObject],
     blocksChunkSize = int(SLOTS_PER_EPOCH),
-    sidecarsChunkSize = int(SLOTS_PER_EPOCH)
+    sidecarsChunkSize = int(SLOTS_PER_EPOCH),
 ): SyncOverseerRef2 =
   SyncOverseerRef2(
     network: net,
@@ -141,7 +142,7 @@ proc toTimeLeftString*(d: Duration): string =
       res = res & (if nhours < 10: "0" & $nhours else: $nhours) & "h"
       v = v - chronos.hours(nhours)
     else:
-      res =  res & "00h"
+      res = res & "00h"
 
     let nmins = chronos.minutes(v)
     if nmins > 0:
@@ -152,9 +153,8 @@ proc toTimeLeftString*(d: Duration): string =
     res
 
 func isSlotWithinWeakSubjectivityPeriod*(dag: ChainDAGRef, slot: Slot): bool =
-  let
-    checkpoint = Checkpoint(
-      epoch: dag.headState.slot.epoch(),
-      root: dag.headState.latest_block_header.state_root)
-  is_within_weak_subjectivity_period(dag.cfg, slot,
-                                     dag.headState, checkpoint)
+  let checkpoint = Checkpoint(
+    epoch: dag.headState.slot.epoch(),
+    root: dag.headState.latest_block_header.state_root,
+  )
+  is_within_weak_subjectivity_period(dag.cfg, slot, dag.headState, checkpoint)

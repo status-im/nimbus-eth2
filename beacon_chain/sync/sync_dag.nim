@@ -14,21 +14,31 @@ import ../consensus_object_pools/blockchain_dag
 
 from std/sequtils import mapIt
 
-const
-  MaxConcurrentDownloads = 2
+const MaxConcurrentDownloads = 2
 
 type
   DagEntryFlag* {.pure.} = enum
-    Local, Unviable, Finalized, Pending, MissingSidecars, MissingEnvelope
+    Local
+    Unviable
+    Finalized
+    Pending
+    MissingSidecars
+    MissingEnvelope
 
   DagPeerEntryFlag {.pure.} = enum
     WorkDone
 
   DagBlockSourceType* {.pure.} = enum
-    Orphan, Sidecarless, Envelopeless, Dag, Unviable
+    Orphan
+    Sidecarless
+    Envelopeless
+    Dag
+    Unviable
 
   DagEntity* {.pure.} = enum
-    Blocks, Sidecars, Envelopes
+    Blocks
+    Sidecars
+    Envelopes
 
   SyncDagEntryRef* = ref object
     blockId*: BlockId
@@ -109,15 +119,12 @@ iterator items*(rq: RootQueue): Eth2Digest =
     yield item
 
 func isExpired(s: SyncDagEntryRef, currentTime: Moment): bool =
-  doAssert(not(isNil(s)))
+  doAssert(not (isNil(s)))
   if DagEntryFlag.Pending notin s.flags:
     return false
   if currentTime < s.moment:
     return false
-  if (currentTime - s.moment) >= PendingExpirationTime:
-    true
-  else:
-    false
+  if (currentTime - s.moment) >= PendingExpirationTime: true else: false
 
 func shortLog*(s: SyncDagEntryRef): string =
   if isNil(s):
@@ -126,23 +133,36 @@ func shortLog*(s: SyncDagEntryRef): string =
 
 func fullLog*(s: set[DagEntryFlag], isHead, isFinalizedHead: bool): string =
   var res: seq[string]
-  if DagEntryFlag.Local in s: res.add("local")
-  if DagEntryFlag.Pending in s: res.add("pending")
-  if DagEntryFlag.Unviable in s: res.add("unviable")
-  if DagEntryFlag.Finalized in s: res.add("finalized")
-  if DagEntryFlag.MissingSidecars in s: res.add("missing_sidecars")
-  if DagEntryFlag.MissingEnvelope in s: res.add("missing_envelope")
-  if isHead: res.add("current_head")
-  if isFinalizedHead: res.add("current_finalized_head")
+  if DagEntryFlag.Local in s:
+    res.add("local")
+  if DagEntryFlag.Pending in s:
+    res.add("pending")
+  if DagEntryFlag.Unviable in s:
+    res.add("unviable")
+  if DagEntryFlag.Finalized in s:
+    res.add("finalized")
+  if DagEntryFlag.MissingSidecars in s:
+    res.add("missing_sidecars")
+  if DagEntryFlag.MissingEnvelope in s:
+    res.add("missing_envelope")
+  if isHead:
+    res.add("current_head")
+  if isFinalizedHead:
+    res.add("current_finalized_head")
   "[" & res.join(",") & "]"
 
 func fullLog*(s: set[DagBlockSourceType]): string =
   var res: seq[string]
-  if DagBlockSourceType.Orphan in s: res.add("missing")
-  if DagBlockSourceType.Unviable in s: res.add("unviable")
-  if DagBlockSourceType.Dag in s: res.add("dag")
-  if DagBlockSourceType.Sidecarless in s: res.add("sidecarless")
-  if DagBlockSourceType.Envelopeless in s: res.add("envelopeless")
+  if DagBlockSourceType.Orphan in s:
+    res.add("missing")
+  if DagBlockSourceType.Unviable in s:
+    res.add("unviable")
+  if DagBlockSourceType.Dag in s:
+    res.add("dag")
+  if DagBlockSourceType.Sidecarless in s:
+    res.add("sidecarless")
+  if DagBlockSourceType.Envelopeless in s:
+    res.add("envelopeless")
   "[" & res.join(",") & "]"
 
 proc hash*(entry: SyncDagEntryRef): Hash =
@@ -151,60 +171,45 @@ proc hash*(entry: SyncDagEntryRef): Hash =
 func toBlockId*(checkpoint: Checkpoint): BlockId =
   BlockId(root: checkpoint.root, slot: checkpoint.epoch.start_slot())
 
-proc init*(
-    t: typedesc[SyncDagEntryRef],
-    blockId: BlockId
-): SyncDagEntryRef =
-  SyncDagEntryRef(
-    blockId: blockId,
-    flags: {DagEntryFlag.Pending},
-    moment: Moment.now())
+proc init*(t: typedesc[SyncDagEntryRef], blockId: BlockId): SyncDagEntryRef =
+  SyncDagEntryRef(blockId: blockId, flags: {DagEntryFlag.Pending}, moment: Moment.now())
 
-proc init*(
-    t: typedesc[SyncDagEntryRef],
-    root: Eth2Digest
-): SyncDagEntryRef =
+proc init*(t: typedesc[SyncDagEntryRef], root: Eth2Digest): SyncDagEntryRef =
   SyncDagEntryRef(
     blockId: BlockId(root: root, slot: FAR_FUTURE_SLOT),
     flags: {DagEntryFlag.Pending},
-    moment: Moment.now())
+    moment: Moment.now(),
+  )
 
-proc init*(
-    t: typedesc[SyncDagEntryRef],
-    checkpoint: Checkpoint
-): SyncDagEntryRef =
+proc init*(t: typedesc[SyncDagEntryRef], checkpoint: Checkpoint): SyncDagEntryRef =
   SyncDagEntryRef(
     blockId: checkpoint.toBlockId(),
     flags: {DagEntryFlag.Finalized, DagEntryFlag.Pending},
-    moment: Moment.now())
+    moment: Moment.now(),
+  )
 
 proc initGenesis*(
-    t: typedesc[SyncDagEntryRef],
-    root: Eth2Digest,
-    parent: SyncDagEntryRef
+    t: typedesc[SyncDagEntryRef], root: Eth2Digest, parent: SyncDagEntryRef
 ): SyncDagEntryRef =
   SyncDagEntryRef(
     blockId: BlockId(root: root, slot: GENESIS_SLOT),
     flags: {DagEntryFlag.Finalized},
     source: {DagBlockSourceType.Dag},
     parent: parent,
-    moment: Moment.now())
+    moment: Moment.now(),
+  )
 
-func init*[T](
-    t: typedesc[PeerEntryRef],
-    cfg: RuntimeConfig,
-    peer: T,
-): PeerEntryRef[T] =
+func init*[T](t: typedesc[PeerEntryRef], cfg: RuntimeConfig, peer: T): PeerEntryRef[T] =
   PeerEntryRef[T](
     pendingRoots: RootQueue.init(),
     peer: peer,
     maxBlocksPerRequest: int(MAX_REQUEST_BLOCKS_DENEB div 4),
     maxSidecarsPerRequest: int(cfg.MAX_REQUEST_DATA_COLUMN_SIDECARS div 16),
-    maxEnvelopesPerRequest: int(MAX_REQUEST_PAYLOADS div 4)
+    maxEnvelopesPerRequest: int(MAX_REQUEST_PAYLOADS div 4),
   )
 
 iterator parents*(entry: SyncDagEntryRef): SyncDagEntryRef =
-  doAssert(not(isNil(entry)), "Entry should not be nil")
+  doAssert(not (isNil(entry)), "Entry should not be nil")
   # Floyd's cycle-finding algorithm to handle potential cyclicity
   var
     slow = entry
@@ -222,8 +227,7 @@ iterator parents*(entry: SyncDagEntryRef): SyncDagEntryRef =
         break
 
 proc getPeerKnownRoots*[A, B](
-    sdag: SyncDag[A, B],
-    peerHead: Eth2Digest
+    sdag: SyncDag[A, B], peerHead: Eth2Digest
 ): HashSet[Eth2Digest] =
   var res: HashSet[Eth2Digest]
   let entry = sdag.roots.getOrDefault(peerHead)
@@ -234,9 +238,7 @@ proc getPeerKnownRoots*[A, B](
     res.incl(currentEntry.blockId.root)
   res
 
-proc getPendingParent*(
-    entry: SyncDagEntryRef
-): Opt[SyncDagEntryRef] =
+proc getPendingParent*(entry: SyncDagEntryRef): Opt[SyncDagEntryRef] =
   for currentEntry in entry.parents():
     if DagEntryFlag.Finalized in currentEntry.flags:
       # We reach finalized root, so this is finish.
@@ -246,61 +248,42 @@ proc getPendingParent*(
       return Opt.some(currentEntry)
   Opt.some(entry)
 
-proc getPendingParentRoot*(
-    entry: SyncDagEntryRef
-): Opt[Eth2Digest] =
+proc getPendingParentRoot*(entry: SyncDagEntryRef): Opt[Eth2Digest] =
   let res = getPendingParent(entry).valueOr:
     return Opt.none(Eth2Digest)
   Opt.some(res.blockId.root)
 
-proc getFinalizedParent*(
-    entry: SyncDagEntryRef
-): Opt[SyncDagEntryRef] =
+proc getFinalizedParent*(entry: SyncDagEntryRef): Opt[SyncDagEntryRef] =
   for currentEntry in entry.parents():
     if DagEntryFlag.Finalized in currentEntry.flags:
       return Opt.some(currentEntry)
   Opt.none(SyncDagEntryRef)
 
 proc getFinalizedParent*[A, B](
-    sdag: SyncDag[A, B],
-    root: Eth2Digest
+    sdag: SyncDag[A, B], root: Eth2Digest
 ): Opt[SyncDagEntryRef] =
   let entry = sdag.roots.getOrDefault(root)
   if isNil(entry):
     return Opt.none(SyncDagEntryRef)
   getFinalizedParent(entry)
 
-proc storeGenesisBlock*[A, B](
-    sdag: var SyncDag[A, B],
-    root: Eth2Digest
-) =
+proc storeGenesisBlock*[A, B](sdag: var SyncDag[A, B], root: Eth2Digest) =
   let genesis = SyncDagEntryRef.initGenesis(Eth2Digest(), nil)
   sdag.roots[root] = SyncDagEntryRef.initGenesis(root, genesis)
 
-proc mgetOrPut*[A, B](
-    sdag: var SyncDag[A, B],
-    bid: BlockId
-): var SyncDagEntryRef =
+proc mgetOrPut*[A, B](sdag: var SyncDag[A, B], bid: BlockId): var SyncDagEntryRef =
   sdag.roots.mgetOrPut(bid.root, SyncDagEntryRef.init(bid))
 
 proc mgetOrPut*[A, B](
-    sdag: var SyncDag[A, B],
-    checkpoint: Checkpoint
+    sdag: var SyncDag[A, B], checkpoint: Checkpoint
 ): var SyncDagEntryRef =
   sdag.roots.mgetOrPut(checkpoint.root, SyncDagEntryRef.init(checkpoint))
 
-proc mgetOrPut*[A, B](
-    sdag: var SyncDag[A, B],
-    peer: A
-): var PeerEntryRef[A] =
+proc mgetOrPut*[A, B](sdag: var SyncDag[A, B], peer: A): var PeerEntryRef[A] =
   mixin getKey
   sdag.peers.mgetOrPut(peer.getKey(), PeerEntryRef.init(sdag.config, peer))
 
-proc updateSlot*[A, B](
-    sdag: var SyncDag[A, B],
-    slot: Slot,
-    root: Eth2Digest
-) =
+proc updateSlot*[A, B](sdag: var SyncDag[A, B], slot: Slot, root: Eth2Digest) =
   sdag.slots.mgetOrPut(slot, default(HashSet[Eth2Digest])).incl(root)
   if sdag.lastSlot < slot:
     sdag.lastSlot = slot
@@ -319,11 +302,7 @@ proc shortLog*(a: set[DagEntryFlag]): string =
     res.add("U")
   res
 
-func getRootItem(
-    root: Eth2Digest,
-    slot: Slot,
-    flags: set[DagEntryFlag]
-): string =
+func getRootItem(root: Eth2Digest, slot: Slot, flags: set[DagEntryFlag]): string =
   $slot & "@" & shortLog(root) & "[" & shortLog(flags) & "]"
 
 proc getRootMap*[A, B](sdag: SyncDag[A, B], root: Eth2Digest): string =
@@ -367,9 +346,8 @@ func getShortRootMap*[A, B](sdag: SyncDag[A, B], root: Eth2Digest): string =
     res.add(getRootItem(centry.blockId.root, centry.blockId.slot, centry.flags))
     if DagEntryFlag.Finalized in centry.flags:
       break
-  res[^1] & "..." & res[0] &
-  "[P:" & $pendingBlocks & "/M:" & $missingSidecars & "/E:" & $missingEnvelope &
-  " of " & $count & "]"
+  res[^1] & "..." & res[0] & "[P:" & $pendingBlocks & "/M:" & $missingSidecars & "/E:" &
+    $missingEnvelope & " of " & $count & "]"
 
 proc updateRoot*[A, B](
     sdag: var SyncDag[A, B],
@@ -378,9 +356,8 @@ proc updateRoot*[A, B](
     parent_root: Eth2Digest,
     sidecarsMissed: bool,
     envelopeMissed: bool,
-    src: DagBlockSourceType
+    src: DagBlockSourceType,
 ): Opt[Eth2Digest] =
-
   if root.isZero():
     return Opt.none(Eth2Digest)
 
@@ -390,16 +367,15 @@ proc updateRoot*[A, B](
     # made.
     return Opt.none(Eth2Digest)
 
-  let
-    parentEntry =
-      if parent_root.isZero():
-        nil
+  let parentEntry =
+    if parent_root.isZero():
+      nil
+    else:
+      if DagEntryFlag.Finalized in entry.flags:
+        sdag.roots.getOrDefault(parent_root)
       else:
-        if DagEntryFlag.Finalized in entry.flags:
-          sdag.roots.getOrDefault(parent_root)
-        else:
-          let bid = BlockId(root: parent_root, slot: FAR_FUTURE_SLOT)
-          sdag.mgetOrPut(bid)
+        let bid = BlockId(root: parent_root, slot: FAR_FUTURE_SLOT)
+        sdag.mgetOrPut(bid)
 
   # It is possible that data is already in SyncDag, because different peers
   # could follow same history and we could receive equal data from 2 peers.
@@ -449,10 +425,7 @@ proc updateRoot*[A, B](
     # to find last pending root.
     getPendingParentRoot(parentEntry)
 
-proc prune*[A, B](
-    sdag: var SyncDag[A, B],
-    epoch: Epoch
-) =
+proc prune*[A, B](sdag: var SyncDag[A, B], epoch: Epoch) =
   var
     rootsToDelete: HashSet[Eth2Digest]
     slotsToDelete: seq[Slot]
@@ -491,28 +464,24 @@ proc prune*[A, B](
       entry = nil
 
 iterator ancestors*[A, B](
-    sdag: SyncDag[A, B],
-    entry: SyncDagEntryRef
+    sdag: SyncDag[A, B], entry: SyncDagEntryRef
 ): SyncDagEntryRef =
-  doAssert(not(isNil(entry)))
+  doAssert(not (isNil(entry)))
   if entry[].blockId.slot < FAR_FUTURE_SLOT:
     var slot = entry[].blockId.slot + 1'u64
     while slot <= sdag.lastSlot:
       for blockRoot in sdag.slots.getOrDefault(slot):
         let mentry = sdag.roots.getOrDefault(blockRoot)
-        if not(isNil(mentry)):
+        if not (isNil(mentry)):
           if mentry.parent == entry:
             yield mentry
       if slot == FAR_FUTURE_SLOT:
         break
       inc(slot)
 
-iterator ancestors*[A, B](
-    sdag: SyncDag[A, B],
-    blockRoot: Eth2Digest
-): SyncDagEntryRef =
+iterator ancestors*[A, B](sdag: SyncDag[A, B], blockRoot: Eth2Digest): SyncDagEntryRef =
   let entry = sdag.roots.getOrDefault(blockRoot)
-  if not(isNil(entry)):
+  if not (isNil(entry)):
     for item in sdag.ancestors(entry):
       yield item
 
@@ -521,53 +490,37 @@ proc init*(
     A: typedesc,
     B: typedesc,
     cfg: RuntimeConfig,
-    genesisBlockRoot: Eth2Digest
+    genesisBlockRoot: Eth2Digest,
 ): SyncDag[A, B] =
   var res = SyncDag[A, B](config: cfg)
   res.storeGenesisBlock(genesisBlockRoot)
   res
 
-func getPeerEntry*[A, B](
-    sdag: SyncDag[A, B],
-    peerKey: B
-): Opt[PeerEntryRef[A]] =
+func getPeerEntry*[A, B](sdag: SyncDag[A, B], peerKey: B): Opt[PeerEntryRef[A]] =
   let res = sdag.peers.getOrDefault(peerKey)
   if isNil(res):
     return Opt.none(PeerEntryRef[A])
   Opt.some(res)
 
-func getRootEntry*[A, B](
-    sdag: SyncDag[A, B],
-    root: Eth2Digest
-): Opt[SyncDagEntryRef] =
+func getRootEntry*[A, B](sdag: SyncDag[A, B], root: Eth2Digest): Opt[SyncDagEntryRef] =
   let res = sdag.roots.getOrDefault(root)
   if isNil(res):
     return Opt.none(SyncDagEntryRef)
   Opt.some(res)
 
 proc downloadAvailable*[A, B](
-    sdag: SyncDag[A, B],
-    root: Eth2Digest,
-    d: DagEntity
+    sdag: SyncDag[A, B], root: Eth2Digest, d: DagEntity
 ): bool =
   let entry = sdag.getRootEntry(root).valueOr:
     return false
   entry.downloadAvailable(d)
 
-proc useDownload*[A, B](
-    sdag: SyncDag[A, B],
-    root: Eth2Digest,
-    d: DagEntity
-) =
+proc useDownload*[A, B](sdag: SyncDag[A, B], root: Eth2Digest, d: DagEntity) =
   let entry = sdag.getRootEntry(root).valueOr:
     return
   entry.useDownload(d)
 
-proc restoreDownload*[A, B](
-    sdag: SyncDag[A, B],
-    root: Eth2Digest,
-    d: DagEntity
-) =
+proc restoreDownload*[A, B](sdag: SyncDag[A, B], root: Eth2Digest, d: DagEntity) =
   let entry = sdag.getRootEntry(root).valueOr:
     return
   entry.restoreDownload(d)
@@ -604,20 +557,15 @@ func cleanMissingEnvelopeRoots*(entry: SyncDagEntryRef) =
   for currentEntry in entry.parents():
     currentEntry.flags.excl(DagEntryFlag.MissingEnvelope)
 
-func increaseBlocksCount*[A](
-    entry: PeerEntryRef[A],
-    fork: ConsensusFork
-) =
+func increaseBlocksCount*[A](entry: PeerEntryRef[A], fork: ConsensusFork) =
   # We increase by 1/4, but not bigger than fork's limit value.
   let
-    maxCount =
-      withConsensusFork(fork):
-        when consensusFork <= ConsensusFork.Gloas:
-          int(MAX_REQUEST_BLOCKS_DENEB)
-        else:
-          raiseAssert "Unsupported fork!"
-    res =
-      entry.maxBlocksPerRequest + max(1, entry.maxBlocksPerRequest div 4)
+    maxCount = withConsensusFork(fork):
+      when consensusFork <= ConsensusFork.Gloas:
+        int(MAX_REQUEST_BLOCKS_DENEB)
+      else:
+        raiseAssert "Unsupported fork!"
+    res = entry.maxBlocksPerRequest + max(1, entry.maxBlocksPerRequest div 4)
 
   if res > maxCount:
     entry.maxBlocksPerRequest = maxCount
@@ -625,43 +573,34 @@ func increaseBlocksCount*[A](
     entry.maxBlocksPerRequest = res
 
 func increaseSidecarsCount*[A](
-    entry: PeerEntryRef[A],
-    cfg: RuntimeConfig,
-    fork: ConsensusFork
+    entry: PeerEntryRef[A], cfg: RuntimeConfig, fork: ConsensusFork
 ) =
   # We increase by 1/4, but not bigger than fork's limit value.
   let
-    maxCount =
-      withConsensusFork(fork):
-        when consensusFork <= ConsensusFork.Electra:
-          0
-        elif consensusFork <= ConsensusFork.Gloas:
-          int(cfg.MAX_REQUEST_DATA_COLUMN_SIDECARS)
-        else:
-          raiseAssert "Unsupported fork!"
-    res =
-      entry.maxSidecarsPerRequest + max(1, entry.maxSidecarsPerRequest div 4)
+    maxCount = withConsensusFork(fork):
+      when consensusFork <= ConsensusFork.Electra:
+        0
+      elif consensusFork <= ConsensusFork.Gloas:
+        int(cfg.MAX_REQUEST_DATA_COLUMN_SIDECARS)
+      else:
+        raiseAssert "Unsupported fork!"
+    res = entry.maxSidecarsPerRequest + max(1, entry.maxSidecarsPerRequest div 4)
   if res > maxCount:
     entry.maxSidecarsPerRequest = maxCount
   else:
     entry.maxSidecarsPerRequest = res
 
-func increaseEnvelopesCount*[A](
-    entry: PeerEntryRef[A],
-    fork: ConsensusFork
-) =
+func increaseEnvelopesCount*[A](entry: PeerEntryRef[A], fork: ConsensusFork) =
   # We increase by 1/4, but not bigger than fork's limit value.
   let
-    maxCount =
-      withConsensusFork(fork):
-        when consensusFork <= ConsensusFork.Fulu:
-          0
-        elif consensusFork == ConsensusFork.Gloas:
-          int(MAX_REQUEST_PAYLOADS)
-        else:
-          raiseAssert "Unsupported fork!"
-    res =
-      entry.maxEnvelopesPerRequest + max(1, entry.maxEnvelopesPerRequest div 4)
+    maxCount = withConsensusFork(fork):
+      when consensusFork <= ConsensusFork.Fulu:
+        0
+      elif consensusFork == ConsensusFork.Gloas:
+        int(MAX_REQUEST_PAYLOADS)
+      else:
+        raiseAssert "Unsupported fork!"
+    res = entry.maxEnvelopesPerRequest + max(1, entry.maxEnvelopesPerRequest div 4)
 
   if res > maxCount:
     entry.maxEnvelopesPerRequest = maxCount
@@ -707,16 +646,14 @@ proc jsonLog*[A](entry: PeerEntryRef[A]): string =
         $entry.minBackCarSlot.get()
       else:
         "not available"
-    pendingRoots =
-      "[" & entry.pendingRoots.mapIt(shortLog(it)).join(",") & "]"
+    pendingRoots = "[" & entry.pendingRoots.mapIt(shortLog(it)).join(",") & "]"
 
-  "{\"peer\":\"" & shortLog(entry.peer) &
-  "\",\"min_backfilll_block_slot\":\"" & backBlockSlot &
-  "\",\"min_backfilll_sidecar_slot\":\"" & backCarSlot &
-  "\",\"max_blocks_per_request\":" & $entry.maxBlocksPerRequest &
-  ",\"max_sidecars_per_request\":" & $entry.maxSidecarsPerRequest &
-  ",\"max_envelopes_per_request\":" & $entry.maxEnvelopesPerRequest &
-  ",\"pending_roots\":" & pendingRoots & "}"
+  "{\"peer\":\"" & shortLog(entry.peer) & "\",\"min_backfilll_block_slot\":\"" &
+    backBlockSlot & "\",\"min_backfilll_sidecar_slot\":\"" & backCarSlot &
+    "\",\"max_blocks_per_request\":" & $entry.maxBlocksPerRequest &
+    ",\"max_sidecars_per_request\":" & $entry.maxSidecarsPerRequest &
+    ",\"max_envelopes_per_request\":" & $entry.maxEnvelopesPerRequest &
+    ",\"pending_roots\":" & pendingRoots & "}"
 
 proc jsonLog(a: array[3, int]): string =
   "[" & $a[0] & "," & $a[1] & "," & $a[2] & "]"
@@ -740,13 +677,13 @@ proc debugJsonDump*(sdag: SyncDag, dag: ChainDAGRef): string =
           shortLog(item.blockId)
       currentHead = (dag.head.bid.root == item.blockId.root)
       currentFinHead = (dag.finalizedHead.blck.bid.root == item.blockId.root)
-      data = "{" & "\"bid\":\"" & bid &
-        "\",\"flags\":\"" & fullLog(item.flags, currentHead, currentFinHead) &
-        "\",\"source\":\"" & fullLog(item.source) &
-        "\",\"parent_bid\":\"" & shortLog(item.parent) &
-        "\",\"downloads\":" & jsonLog(item.downloads) &
-        ",\"last_download\":\"" & shortLog(currentTime - item.downloadsMoment) &
-        "\",\"duration\":\"" & shortLog(currentTime - item.moment) & "\"}"
+      data =
+        "{" & "\"bid\":\"" & bid & "\",\"flags\":\"" &
+        fullLog(item.flags, currentHead, currentFinHead) & "\",\"source\":\"" &
+        fullLog(item.source) & "\",\"parent_bid\":\"" & shortLog(item.parent) &
+        "\",\"downloads\":" & jsonLog(item.downloads) & ",\"last_download\":\"" &
+        shortLog(currentTime - item.downloadsMoment) & "\",\"duration\":\"" &
+        shortLog(currentTime - item.moment) & "\"}"
     res.add((item.blockId, data))
     if DagEntryFlag.Pending notin item.flags:
       if minSlot.isNone() or item.blockId.slot < minSlot.get():
@@ -755,11 +692,16 @@ proc debugJsonDump*(sdag: SyncDag, dag: ChainDAGRef): string =
         maxSlot = Opt.some(item.blockId.slot)
   res.sort(cmp)
   let
-    sminSlot = if minSlot.isNone(): "not available" else: $minSlot.get()
-    smaxSlot = if maxSlot.isNone(): "not available" else: $maxSlot.get()
-    speers =
-      sdag.peers.values().toSeq().mapIt(jsonLog(it)).join(",")
-  "{\"min_slot\":\"" & sminSlot &
-    "\",\"max_slot\":\"" & smaxSlot &
-    "\",\"records\":[" & res.mapIt(it.item).join(",") &
-    "],\"peers\":[" & speers & "]}"
+    sminSlot =
+      if minSlot.isNone():
+        "not available"
+      else:
+        $minSlot.get()
+    smaxSlot =
+      if maxSlot.isNone():
+        "not available"
+      else:
+        $maxSlot.get()
+    speers = sdag.peers.values().toSeq().mapIt(jsonLog(it)).join(",")
+  "{\"min_slot\":\"" & sminSlot & "\",\"max_slot\":\"" & smaxSlot & "\",\"records\":[" &
+    res.mapIt(it.item).join(",") & "],\"peers\":[" & speers & "]}"

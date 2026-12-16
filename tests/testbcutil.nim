@@ -13,8 +13,7 @@ from ../beacon_chain/consensus_object_pools/attestation_pool import
   AttestationPool, willSelectNewHead
 from ../beacon_chain/consensus_object_pools/block_clearance import
   addHeadBlockWithParent
-from ../beacon_chain/consensus_object_pools/block_dag import
-  BlockRef, OptimisticStatus
+from ../beacon_chain/consensus_object_pools/block_dag import BlockRef, OptimisticStatus
 from ../beacon_chain/consensus_object_pools/block_pools_types import
   ChainDAGRef, OnBlockAdded, VerifierError
 from ../beacon_chain/spec/beacon_time import start_beacon_time
@@ -22,26 +21,32 @@ from ../beacon_chain/spec/forks import ForkySignedBeaconBlock
 from ../beacon_chain/spec/signatures_batch import BatchVerifier
 
 proc addHeadBlockImpl(
-    dag: ChainDAGRef, verifier: var BatchVerifier,
+    dag: ChainDAGRef,
+    verifier: var BatchVerifier,
     signedBlock: ForkySignedBeaconBlock,
-    onBlockAdded: OnBlockAdded, optimisticStatus: OptimisticStatus
-    ): Result[BlockRef, VerifierError] =
+    onBlockAdded: OnBlockAdded,
+    optimisticStatus: OptimisticStatus,
+): Result[BlockRef, VerifierError] =
   addHeadBlockWithParent(
-    dag, verifier, signedBlock, ? dag.checkHeadBlock(signedBlock),
-    optimisticStatus, onBlockAdded)
+    dag,
+    verifier,
+    signedBlock,
+    ?dag.checkHeadBlock(signedBlock),
+    optimisticStatus,
+    onBlockAdded,
+  )
 
 template addHeadBlock*(
-    dag: ChainDAGRef, verifier: var BatchVerifier,
+    dag: ChainDAGRef,
+    verifier: var BatchVerifier,
     signedBlock: ForkySignedBeaconBlock,
     onBlockAddedParam: untyped,
-    optimisticStatus = OptimisticStatus.valid
-    ): Result[BlockRef, VerifierError] =
+    optimisticStatus = OptimisticStatus.valid,
+): Result[BlockRef, VerifierError] =
   let onBlockAdded: OnBlockAdded[typeof(signedBlock).kind] = onBlockAddedParam
 
   addHeadBlockImpl(dag, verifier, signedBlock, onBlockAdded, optimisticStatus)
 
-proc willSelectNewHead*(
-    pool: var AttestationPool, headBlock: BlockRef): Opt[void] =
-  let wallTime =
-    pool.dag.head.bid.slot.start_beacon_time(pool.dag.cfg.timeParams)
+proc willSelectNewHead*(pool: var AttestationPool, headBlock: BlockRef): Opt[void] =
+  let wallTime = pool.dag.head.bid.slot.start_beacon_time(pool.dag.cfg.timeParams)
   pool.willSelectNewHead(headBlock, wallTime)

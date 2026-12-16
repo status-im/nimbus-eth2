@@ -7,11 +7,7 @@
 
 {.push raises: [], gcsafe.}
 
-import
-  std/tables,
-  minilru, chronos,
-  ./quarantine_types,
-  ../spec/[digest, forks]
+import std/tables, minilru, chronos, ./quarantine_types, ../spec/[digest, forks]
 
 export tables, minilru, forks, quarantine_types
 
@@ -19,12 +15,9 @@ from std/sequtils import countIt, toSeq, mapIt
 from std/strutils import join
 
 const
-  MaxOrphans = int(SLOTS_PER_EPOCH * 3)
-    ## Set to same as max block orphans
-  MaxUnviables = 16 * 1024
-    ## Set to same as max unviable blocks
-  MaxUntrustedEnvelopes = 8
-    ## Limit space and cpu usage on signature verification
+  MaxOrphans = int(SLOTS_PER_EPOCH * 3) ## Set to same as max block orphans
+  MaxUnviables = 16 * 1024 ## Set to same as max unviable blocks
+  MaxUntrustedEnvelopes = 8 ## Limit space and cpu usage on signature verification
 
 type
   OrphanCacheKey = (Eth2Digest, uint64, ValidatorSig)
@@ -50,18 +43,18 @@ type
       ## have not got yet. Missing envelopes should usually be found when we
       ## received a block, blob or data column.
 
-    unviable*: UnviableLru
-      ## List of block roots whose canonical envelopes are unviable.
+    unviable*: UnviableLru ## List of block roots whose canonical envelopes are unviable.
 
     missingEvent*: AsyncEvent
       ## This asynchronous event is triggered when a new orphaned block is added
       ## to the quarantine.
 
 template toOrphanCacheKey(
-    envelope: gloas.SignedExecutionPayloadEnvelope): OrphanCacheKey =
+    envelope: gloas.SignedExecutionPayloadEnvelope
+): OrphanCacheKey =
   (
-    envelope.message.beacon_block_root,
-    envelope.message.builder_index, envelope.signature,
+    envelope.message.beacon_block_root, envelope.message.builder_index,
+    envelope.signature,
   )
 
 proc init*(T: typedesc[EnvelopeQuarantine]): T =
@@ -70,7 +63,7 @@ proc init*(T: typedesc[EnvelopeQuarantine]): T =
     orphans: OrphanLru.init(MaxOrphans),
     unviable: UnviableLru.init(MaxUnviables),
     missing: MissingTable.init(missingEvent),
-    missingEvent: missingEvent
+    missingEvent: missingEvent,
   )
 
 proc addMissing*(self: var EnvelopeQuarantine, root: Eth2Digest) =
@@ -91,14 +84,13 @@ func cleanupOrphans(self: var EnvelopeQuarantine, finalizedSlot: Slot) =
     self.orphans.del k
 
 iterator peekOrphans(
-    self: EnvelopeQuarantine, root: Eth2Digest,
-    builderIdx: uint64): (lent OrphanCacheKey, lent OrphanRecord) =
+    self: EnvelopeQuarantine, root: Eth2Digest, builderIdx: uint64
+): (lent OrphanCacheKey, lent OrphanRecord) =
   for k, v in self.orphans:
     if k[0] == root and k[1] == builderIdx:
       yield (k, v)
 
-func delOrphan(
-    self: var EnvelopeQuarantine, root: Eth2Digest, builderIdx: uint64) =
+func delOrphan(self: var EnvelopeQuarantine, root: Eth2Digest, builderIdx: uint64) =
   var toDel: seq[OrphanCacheKey]
 
   for k, _ in self.peekOrphans(root, builderIdx):
@@ -108,7 +100,8 @@ func delOrphan(
     self.orphans.del(k)
 
 func hasTrustedOrphan*(
-    self: EnvelopeQuarantine, root: Eth2Digest, builderIdx: uint64): bool =
+    self: EnvelopeQuarantine, root: Eth2Digest, builderIdx: uint64
+): bool =
   for _, v in self.peekOrphans(root, builderIdx):
     return v.trusted
   false
@@ -120,14 +113,15 @@ func hasOrphan*(self: EnvelopeQuarantine, root: Eth2Digest): bool =
   false
 
 func hasOrphan*(
-    self: EnvelopeQuarantine,
-    envelope: gloas.SignedExecutionPayloadEnvelope): bool =
+    self: EnvelopeQuarantine, envelope: gloas.SignedExecutionPayloadEnvelope
+): bool =
   envelope.toOrphanCacheKey() in self.orphans
 
 func addOrphan(
     self: var EnvelopeQuarantine,
     envelope: gloas.SignedExecutionPayloadEnvelope,
-    trusted: bool) =
+    trusted: bool,
+) =
   let cacheKey = envelope.toOrphanCacheKey()
 
   if self.hasTrustedOrphan(cacheKey[0], cacheKey[1]):
@@ -146,8 +140,7 @@ func addOrphan(
       if cacheKey in self.orphans:
         return
 
-    if countIt(self.peekOrphans(cacheKey[0], cacheKey[1]), true) >=
-        MaxUntrustedEnvelopes:
+    if countIt(self.peekOrphans(cacheKey[0], cacheKey[1]), true) >= MaxUntrustedEnvelopes:
       return
 
   self.orphans.put(cacheKey, OrphanRecord(envelope: envelope, trusted: trusted))
@@ -155,24 +148,24 @@ func addOrphan(
 func addOrphan*(
     self: var EnvelopeQuarantine,
     finalizedSlot: Slot,
-    envelope: gloas.SignedExecutionPayloadEnvelope) =
+    envelope: gloas.SignedExecutionPayloadEnvelope,
+) =
   self.cleanupOrphans(finalizedSlot)
   self.addOrphan(envelope, true)
 
 func addUntrustedOrphan*(
     self: var EnvelopeQuarantine,
     finalizedSlot: Slot,
-    envelope: gloas.SignedExecutionPayloadEnvelope) =
+    envelope: gloas.SignedExecutionPayloadEnvelope,
+) =
   self.cleanupOrphans(finalizedSlot)
   self.addOrphan(envelope, false)
 
 func popOrphan*(
-    self: var EnvelopeQuarantine,
-    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    self: var EnvelopeQuarantine, blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock
 ): Opt[gloas.SignedExecutionPayloadEnvelope] =
   ## Pop orphaned envelope from trusted source
-  let builderIdx =
-    blck.message.body.signed_execution_payload_bid.message.builder_index
+  let builderIdx = blck.message.body.signed_execution_payload_bid.message.builder_index
 
   for k, v in self.peekOrphans(blck.root, builderIdx):
     if v.trusted:
@@ -182,12 +175,10 @@ func popOrphan*(
   Opt.none(gloas.SignedExecutionPayloadEnvelope)
 
 func popUntrustedOrphans*(
-    self: var EnvelopeQuarantine,
-    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    self: var EnvelopeQuarantine, blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock
 ): seq[gloas.SignedExecutionPayloadEnvelope] =
   ## Pop orphaned envelope from untrusted source
-  let builderIdx =
-    blck.message.body.signed_execution_payload_bid.message.builder_index
+  let builderIdx = blck.message.body.signed_execution_payload_bid.message.builder_index
 
   var
     res: seq[gloas.SignedExecutionPayloadEnvelope]
@@ -223,13 +214,11 @@ func jsonLog*(envelope: gloas.SignedExecutionPayloadEnvelope): string =
     shortLog(envelope.message.parent_beacon_block_root)
 
 func debugMissingJsonDump*(q: EnvelopeQuarantine): string =
-  let res =
-    q.missing.items.keys().toSeq().mapIt("\"" & shortLog(it) & "\"").join(",")
+  let res = q.missing.items.keys().toSeq().mapIt("\"" & shortLog(it) & "\"").join(",")
   "{\"count\":" & $len(q.missing.items) & ",\"items\":[" & res & "]}"
 
 func debugUnviablesJsonDump*(q: EnvelopeQuarantine): string =
-  let res =
-    q.unviable.keys().toSeq().mapIt("\"" & shortLog(it) & "\"").join(",")
+  let res = q.unviable.keys().toSeq().mapIt("\"" & shortLog(it) & "\"").join(",")
   "{\"count\":" & $len(q.unviable) & ",\"items\":[" & res & "]}"
 
 func debugOrphansJsonDump*(q: EnvelopeQuarantine): string =
@@ -247,16 +236,21 @@ func debugOrphansJsonDump*(q: EnvelopeQuarantine): string =
     res.add("\"" & jsonLog(value.envelope) & "\"")
 
   let
-    sminBlockSlot = if len(q.orphans) == 0: "not available" else: $minBlockSlot
-    smaxBlockSlot = if len(q.orphans) == 0: "not available" else: $maxBlockSlot
+    sminBlockSlot =
+      if len(q.orphans) == 0:
+        "not available"
+      else:
+        $minBlockSlot
+    smaxBlockSlot =
+      if len(q.orphans) == 0:
+        "not available"
+      else:
+        $maxBlockSlot
 
-  "{\"count\":" & $len(q.orphans) &
-    ",\"max_orphans_items\":" & $MaxOrphans &
-    ",\"min_block_slot\":\"" & sminBlockSlot & "\"" &
-    ",\"max_block_slot\":\"" & smaxBlockSlot & "\"" &
-    ",\"items\":[" & res.join(",") & "]}"
+  "{\"count\":" & $len(q.orphans) & ",\"max_orphans_items\":" & $MaxOrphans &
+    ",\"min_block_slot\":\"" & sminBlockSlot & "\"" & ",\"max_block_slot\":\"" &
+    smaxBlockSlot & "\"" & ",\"items\":[" & res.join(",") & "]}"
 
 func debugJsonDump*(q: EnvelopeQuarantine): string =
-  "{\"orphans\":" & q.debugOrphansJsonDump() &
-    ",\"missing\":" & q.debugMissingJsonDump() &
+  "{\"orphans\":" & q.debugOrphansJsonDump() & ",\"missing\":" & q.debugMissingJsonDump() &
     ",\"unviable\":" & q.debugUnviablesJsonDump() & "}"

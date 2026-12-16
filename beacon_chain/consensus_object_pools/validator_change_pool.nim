@@ -30,48 +30,35 @@ const
   BLS_TO_EXECUTION_CHANGES_BOUND = 16384'u64
 
 type
-  OnVoluntaryExitCallback =
-    proc(data: SignedVoluntaryExit) {.gcsafe, raises: [].}
+  OnVoluntaryExitCallback = proc(data: SignedVoluntaryExit) {.gcsafe, raises: [].}
   OnBLSToExecutionChangeCallback =
     proc(data: SignedBLSToExecutionChange) {.gcsafe, raises: [].}
-  OnProposerSlashingCallback =
-    proc(data: ProposerSlashing) {.gcsafe, raises: [].}
-  OnAttesterSlashingCallback =
-    proc(data: gloas.AttesterSlashing) {.gcsafe, raises: [].}
+  OnProposerSlashingCallback = proc(data: ProposerSlashing) {.gcsafe, raises: [].}
+  OnAttesterSlashingCallback = proc(data: gloas.AttesterSlashing) {.gcsafe, raises: [].}
 
   ValidatorChangePool* = object
     ## The validator change pool tracks attester slashings, proposer slashings,
     ## voluntary exits, and BLS to execution changes that could be added to a
     ## proposed block.
-
-    attester_slashings*: Deque[gloas.AttesterSlashing]  ## \
+    attester_slashings*: Deque[gloas.AttesterSlashing] ## \
     ## Not a function of chain DAG branch; just used as a FIFO queue for blocks
-
-    proposer_slashings*: Deque[ProposerSlashing]  ## \
+    proposer_slashings*: Deque[ProposerSlashing] ## \
     ## Not a function of chain DAG branch; just used as a FIFO queue for blocks
-
-    voluntary_exits*: Deque[SignedVoluntaryExit]  ## \
+    voluntary_exits*: Deque[SignedVoluntaryExit] ## \
     ## Not a function of chain DAG branch; just used as a FIFO queue for blocks
-
-    bls_to_execution_changes_gossip*: Deque[SignedBLSToExecutionChange]  ## \
+    bls_to_execution_changes_gossip*: Deque[SignedBLSToExecutionChange] ## \
     ## Not a function of chain DAG branch; just used as a FIFO queue for blocks
-
-    bls_to_execution_changes_api*: Deque[SignedBLSToExecutionChange]  ## \
+    bls_to_execution_changes_api*: Deque[SignedBLSToExecutionChange] ## \
     ## Not a function of chain DAG branch; just used as a FIFO queue for blocks
-
     prior_seen_attester_slashed_indices: HashSet[uint64] ## \
     ## Records attester-slashed indices seen. Share these across attester
     ## slashing types.
-
     prior_seen_proposer_slashed_indices: HashSet[uint64] ## \
     ## Records proposer-slashed indices seen.
-
     prior_seen_voluntary_exit_indices: HashSet[uint64] ##\
     ## Records voluntary exit indices seen.
-
     prior_seen_bls_to_execution_change_indices: HashSet[uint64] ##\
     ## Records BLS to execution change indices seen.
-
     dag*: ChainDAGRef
     attestationPool: ref AttestationPool
     onVoluntaryExitReceived*: OnVoluntaryExitCallback
@@ -79,18 +66,20 @@ type
     onProposerSlashingReceived*: OnProposerSlashingCallback
     onAttesterSlashingReceived*: OnAttesterSlashingCallback
 
-func init*(T: type ValidatorChangePool, dag: ChainDAGRef,
-           attestationPool: ref AttestationPool = nil,
-           onVoluntaryExit: OnVoluntaryExitCallback = nil,
-           onBLSToExecutionChange: OnBLSToExecutionChangeCallback = nil,
-           onProposerSlashing: OnProposerSlashingCallback = nil,
-           onAttesterSlashing: OnAttesterSlashingCallback = nil):
-           T =
+func init*(
+    T: type ValidatorChangePool,
+    dag: ChainDAGRef,
+    attestationPool: ref AttestationPool = nil,
+    onVoluntaryExit: OnVoluntaryExitCallback = nil,
+    onBLSToExecutionChange: OnBLSToExecutionChangeCallback = nil,
+    onProposerSlashing: OnProposerSlashingCallback = nil,
+    onAttesterSlashing: OnAttesterSlashingCallback = nil,
+): T =
   ## Initialize an ValidatorChangePool from the dag `headState`
   T(
     # Allow filtering some validator change messages during block production
-    attester_slashings: initDeque[gloas.AttesterSlashing](
-      initialSize = ATTESTER_SLASHINGS_BOUND.int),
+    attester_slashings:
+      initDeque[gloas.AttesterSlashing](initialSize = ATTESTER_SLASHINGS_BOUND.int),
     proposer_slashings:
       initDeque[ProposerSlashing](initialSize = PROPOSER_SLASHINGS_BOUND.int),
     voluntary_exits:
@@ -110,10 +99,12 @@ func init*(T: type ValidatorChangePool, dag: ChainDAGRef,
     onVoluntaryExitReceived: onVoluntaryExit,
     onBLSToExecutionChangeReceived: onBLSToExecutionChange,
     onProposerSlashingReceived: onProposerSlashing,
-    onAttesterSlashingReceived: onAttesterSlashing)
+    onAttesterSlashingReceived: onAttesterSlashing,
+  )
 
 func addValidatorChangeMessage(
-    subpool: var auto, validatorChangeMessage: auto, bound: static[uint64]) =
+    subpool: var auto, validatorChangeMessage: auto, bound: static[uint64]
+) =
   # Prefer newer to older validator change messages. A dropped message stays
   # seen, so gossip still ignores later messages for its validators.
   while subpool.lenu64 >= bound:
@@ -129,12 +120,13 @@ iterator getValidatorIndices(voluntary_exit: SignedVoluntaryExit): uint64 =
   yield voluntary_exit.message.validator_index
 
 iterator getValidatorIndices(
-    bls_to_execution_change: SignedBLSToExecutionChange): uint64 =
+    bls_to_execution_change: SignedBLSToExecutionChange
+): uint64 =
   yield bls_to_execution_change.message.validator_index
 
 func isSeen*(
-    pool: ValidatorChangePool,
-    msg: electra.AttesterSlashing | gloas.AttesterSlashing): bool =
+    pool: ValidatorChangePool, msg: electra.AttesterSlashing | gloas.AttesterSlashing
+): bool =
   for idx in getValidatorIndices(msg):
     # One index is enough!
     if idx notin pool.prior_seen_attester_slashed_indices:
@@ -142,19 +134,18 @@ func isSeen*(
   true
 
 func isSeen*(pool: ValidatorChangePool, msg: ProposerSlashing): bool =
-  msg.signed_header_1.message.proposer_index in
-    pool.prior_seen_proposer_slashed_indices
+  msg.signed_header_1.message.proposer_index in pool.prior_seen_proposer_slashed_indices
 
 func isSeen*(pool: ValidatorChangePool, msg: SignedVoluntaryExit): bool =
   msg.message.validator_index in pool.prior_seen_voluntary_exit_indices
 
 func isSeen*(pool: ValidatorChangePool, msg: SignedBLSToExecutionChange): bool =
-  msg.message.validator_index in
-    pool.prior_seen_bls_to_execution_change_indices
+  msg.message.validator_index in pool.prior_seen_bls_to_execution_change_indices
 
 func addMessage*(
     pool: var ValidatorChangePool,
-    msg: electra.AttesterSlashing | gloas.AttesterSlashing) =
+    msg: electra.AttesterSlashing | gloas.AttesterSlashing,
+) =
   for idx in getValidatorIndices(msg):
     pool.prior_seen_attester_slashed_indices.incl idx
     if not pool.attestationPool.isNil:
@@ -163,55 +154,66 @@ func addMessage*(
       pool.attestationPool.forkChoice.process_equivocation(i)
 
   when msg is gloas.AttesterSlashing:
-    pool.attester_slashings.addValidatorChangeMessage(
-      msg, ATTESTER_SLASHINGS_BOUND)
+    pool.attester_slashings.addValidatorChangeMessage(msg, ATTESTER_SLASHINGS_BOUND)
   else:
     pool.attester_slashings.addValidatorChangeMessage(
-      upgrade_attester_slashing_to_gloas(msg), ATTESTER_SLASHINGS_BOUND)
+      upgrade_attester_slashing_to_gloas(msg), ATTESTER_SLASHINGS_BOUND
+    )
 
 func addMessage*(pool: var ValidatorChangePool, msg: ProposerSlashing) =
   pool.prior_seen_proposer_slashed_indices.incl(
-    msg.signed_header_1.message.proposer_index)
-  pool.proposer_slashings.addValidatorChangeMessage(
-    msg, PROPOSER_SLASHINGS_BOUND)
+    msg.signed_header_1.message.proposer_index
+  )
+  pool.proposer_slashings.addValidatorChangeMessage(msg, PROPOSER_SLASHINGS_BOUND)
 
 func addMessage*(pool: var ValidatorChangePool, msg: SignedVoluntaryExit) =
-  pool.prior_seen_voluntary_exit_indices.incl(
-    msg.message.validator_index)
-  pool.voluntary_exits.addValidatorChangeMessage(
-    msg, VOLUNTARY_EXITS_BOUND)
+  pool.prior_seen_voluntary_exit_indices.incl(msg.message.validator_index)
+  pool.voluntary_exits.addValidatorChangeMessage(msg, VOLUNTARY_EXITS_BOUND)
 
 func addMessage*(
-    pool: var ValidatorChangePool, msg: SignedBLSToExecutionChange,
-    localPriorityMessage: bool) =
-  pool.prior_seen_bls_to_execution_change_indices.incl(
-    msg.message.validator_index)
+    pool: var ValidatorChangePool,
+    msg: SignedBLSToExecutionChange,
+    localPriorityMessage: bool,
+) =
+  pool.prior_seen_bls_to_execution_change_indices.incl(msg.message.validator_index)
   template addMessageAux(subpool) =
     addValidatorChangeMessage(subpool, msg, BLS_TO_EXECUTION_CHANGES_BOUND)
+
   if localPriorityMessage:
     addMessageAux(pool.bls_to_execution_changes_api)
   else:
     addMessageAux(pool.bls_to_execution_changes_gossip)
 
 proc validateValidatorChangeMessage(
-    _: RuntimeConfig, state: ForkyBeaconState, msg: ProposerSlashing): bool =
+    _: RuntimeConfig, state: ForkyBeaconState, msg: ProposerSlashing
+): bool =
   check_proposer_slashing(state, msg, {}).isOk
+
 proc validateValidatorChangeMessage(
-    _: RuntimeConfig, state: ForkyBeaconState,
-    msg: electra.AttesterSlashing | gloas.AttesterSlashing): bool =
+    _: RuntimeConfig,
+    state: ForkyBeaconState,
+    msg: electra.AttesterSlashing | gloas.AttesterSlashing,
+): bool =
   check_attester_slashing(state, msg, {}).isOk
+
 proc validateValidatorChangeMessage(
-    cfg: RuntimeConfig, state: ForkyBeaconState,
-    msg: SignedVoluntaryExit): bool =
+    cfg: RuntimeConfig, state: ForkyBeaconState, msg: SignedVoluntaryExit
+): bool =
   check_voluntary_exit(cfg, state, msg, {}).isOk
+
 proc validateValidatorChangeMessage(
-    cfg: RuntimeConfig, state: ForkyBeaconState,
-    msg: SignedBLSToExecutionChange): bool =
+    cfg: RuntimeConfig, state: ForkyBeaconState, msg: SignedBLSToExecutionChange
+): bool =
   check_bls_to_execution_change(cfg.GENESIS_FORK_VERSION, state, msg, {}).isOk
 
 proc getValidatorChangeMessagesForBlock(
-    subpool: var Deque, cfg: RuntimeConfig, state: ForkyBeaconState,
-    seen: var HashSet, output: var seq, cap: uint64) =
+    subpool: var Deque,
+    cfg: RuntimeConfig,
+    state: ForkyBeaconState,
+    seen: var HashSet,
+    output: var seq,
+    cap: uint64,
+) =
   # Approach taken here is to simply collect messages, effectively, a circular
   # buffer and only re-validate that they haven't already found themselves out
   # of the network eventually via some exit message at block construction time
@@ -249,24 +251,27 @@ proc getValidatorChangeMessagesForBlock(
     output.add validator_change_message
 
 proc getBeaconBlockValidatorChanges*(
-    pool: var ValidatorChangePool, cfg: RuntimeConfig,
-    state: electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
-           heze.BeaconState):
-    BeaconBlockValidatorChanges =
+    pool: var ValidatorChangePool,
+    cfg: RuntimeConfig,
+    state: electra.BeaconState | fulu.BeaconState | gloas.BeaconState | heze.BeaconState,
+): BeaconBlockValidatorChanges =
   var res: BeaconBlockValidatorChanges
 
   # Exits (with priority on slashings)
   block:
     var indices: HashSet[uint64]
     getValidatorChangeMessagesForBlock(
-      pool.attester_slashings, cfg, state, indices,
-      res.attester_slashings, MAX_ATTESTER_SLASHINGS_ELECTRA)
+      pool.attester_slashings, cfg, state, indices, res.attester_slashings,
+      MAX_ATTESTER_SLASHINGS_ELECTRA,
+    )
     getValidatorChangeMessagesForBlock(
-      pool.proposer_slashings, cfg, state, indices,
-      res.proposer_slashings, MAX_PROPOSER_SLASHINGS)
+      pool.proposer_slashings, cfg, state, indices, res.proposer_slashings,
+      MAX_PROPOSER_SLASHINGS,
+    )
     getValidatorChangeMessagesForBlock(
-      pool.voluntary_exits, cfg, state, indices,
-      res.voluntary_exits, MAX_VOLUNTARY_EXITS)
+      pool.voluntary_exits, cfg, state, indices, res.voluntary_exits,
+      MAX_VOLUNTARY_EXITS,
+    )
 
   # Credential changes (can be combined with exit)
   when typeof(state).kind >= ConsensusFork.Capella:
@@ -275,9 +280,11 @@ proc getBeaconBlockValidatorChanges*(
       # Prioritize those from API
       getValidatorChangeMessagesForBlock(
         pool.bls_to_execution_changes_api, cfg, state, indices,
-        res.bls_to_execution_changes, MAX_BLS_TO_EXECUTION_CHANGES)
+        res.bls_to_execution_changes, MAX_BLS_TO_EXECUTION_CHANGES,
+      )
       getValidatorChangeMessagesForBlock(
         pool.bls_to_execution_changes_gossip, cfg, state, indices,
-        res.bls_to_execution_changes, MAX_BLS_TO_EXECUTION_CHANGES)
+        res.bls_to_execution_changes, MAX_BLS_TO_EXECUTION_CHANGES,
+      )
 
   res

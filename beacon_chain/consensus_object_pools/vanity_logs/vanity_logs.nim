@@ -44,15 +44,29 @@ type
 #
 # Policy: Retain retired art files in the directory, but don't link them anymore
 
-proc capellaMono*()  = notice "\n" & staticRead("capella" / "mono.txt")
-proc capellaBlink*() = notice "\n" & staticRead("capella" / "blink.ans")
+proc capellaMono*() =
+  notice "\n" & staticRead("capella" / "mono.txt")
 
-proc electraMono*()  = notice "\n" & staticRead("electra" / "mono.txt")
-proc electraColor*() = notice "\n" & staticRead("electra" / "color.ans")
-proc electraBlink*() = notice "\n" & staticRead("electra" / "blink.ans")
+proc capellaBlink*() =
+  notice "\n" & staticRead("capella" / "blink.ans")
 
-proc fuluMono*()  = notice "\n" & staticRead("fulu" / "mono.txt")
-proc fuluColor*() = notice "\n" & staticRead("fulu" / "color.ans")
+proc electraMono*() =
+  notice "\n" & staticRead("electra" / "mono.txt")
 
-proc gloasMono*()  = notice "\n" & staticRead("gloas" / "mono.txt")
-proc gloasColor*() = notice "\n" & staticRead("gloas" / "color.ans")
+proc electraColor*() =
+  notice "\n" & staticRead("electra" / "color.ans")
+
+proc electraBlink*() =
+  notice "\n" & staticRead("electra" / "blink.ans")
+
+proc fuluMono*() =
+  notice "\n" & staticRead("fulu" / "mono.txt")
+
+proc fuluColor*() =
+  notice "\n" & staticRead("fulu" / "color.ans")
+
+proc gloasMono*() =
+  notice "\n" & staticRead("gloas" / "mono.txt")
+
+proc gloasColor*() =
+  notice "\n" & staticRead("gloas" / "color.ans")

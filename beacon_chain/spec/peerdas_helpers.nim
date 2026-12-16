@@ -9,7 +9,11 @@
 
 # Uncategorized helper functions from the spec
 import
-  chronos, chronos/threadsync, chronicles, results, taskpools,
+  chronos,
+  chronos/threadsync,
+  chronicles,
+  results,
+  taskpools,
   eth/p2p/discoveryv5/node,
   kzg4844/kzg,
   ssz_serialization/[proofs, types],
@@ -33,16 +37,16 @@ type
   ProofBytes = array[fulu.CELLS_PER_EXT_BLOB, KzgProof]
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.4/specs/fulu/das-core.md#compute_columns_for_custody_group
-iterator compute_columns_for_custody_group*(cfg: RuntimeConfig,
-                                            custody_group: CustodyIndex):
-                                            ColumnIndex =
+iterator compute_columns_for_custody_group*(
+    cfg: RuntimeConfig, custody_group: CustodyIndex
+): ColumnIndex =
   let columns_per_group = NUMBER_OF_COLUMNS div cfg.NUMBER_OF_CUSTODY_GROUPS
   for i in 0'u64 ..< columns_per_group:
     yield ColumnIndex(cfg.NUMBER_OF_CUSTODY_GROUPS * i + custody_group)
 
-func handle_custody_groups(cfg: RuntimeConfig, node_id: NodeId,
-                           custody_group_count: CustodyIndex):
-                           HashSet[CustodyIndex] =
+func handle_custody_groups(
+    cfg: RuntimeConfig, node_id: NodeId, custody_group_count: CustodyIndex
+): HashSet[CustodyIndex] =
   # Decouples the custody group computation from
   # `get_custody_groups`, in order to later use this custody
   # group list across various types of output types
@@ -59,9 +63,8 @@ func handle_custody_groups(cfg: RuntimeConfig, node_id: NodeId,
       current_id_bytes = current_id.toBytesLE()
       hashed_current_id = eth2digest(current_id_bytes)
 
-    hashed_bytes[0..7] = hashed_current_id.data.toOpenArray(0,7)
-    let custody_group = bytes_to_uint64(hashed_bytes) mod
-      cfg.NUMBER_OF_CUSTODY_GROUPS
+    hashed_bytes[0 .. 7] = hashed_current_id.data.toOpenArray(0, 7)
+    let custody_group = bytes_to_uint64(hashed_bytes) mod cfg.NUMBER_OF_CUSTODY_GROUPS
 
     custody_groups.incl custody_group
 
@@ -70,19 +73,18 @@ func handle_custody_groups(cfg: RuntimeConfig, node_id: NodeId,
   custody_groups
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.10/specs/fulu/das-core.md#get_custody_groups
-func get_custody_groups*(cfg: RuntimeConfig, node_id: NodeId,
-                         custody_group_count: CustodyIndex):
-                         seq[CustodyIndex] =
-  let custody_groups =
-    cfg.handle_custody_groups(node_id, custody_group_count)
+func get_custody_groups*(
+    cfg: RuntimeConfig, node_id: NodeId, custody_group_count: CustodyIndex
+): seq[CustodyIndex] =
+  let custody_groups = cfg.handle_custody_groups(node_id, custody_group_count)
 
   var groups = custody_groups.toSeq()
   groups.sort()
   groups
 
-func resolve_columns_from_custody_groups*(cfg: RuntimeConfig, node_id: NodeId,
-                                          custody_group_count: CustodyIndex):
-                                          HashSet[ColumnIndex] =
+func resolve_columns_from_custody_groups*(
+    cfg: RuntimeConfig, node_id: NodeId, custody_group_count: CustodyIndex
+): HashSet[ColumnIndex] =
   ## Returns a set of unique columns for the custody groups of a node.
   let custody_groups = cfg.handle_custody_groups(node_id, custody_group_count)
   var columns: HashSet[ColumnIndex]
@@ -92,9 +94,7 @@ func resolve_columns_from_custody_groups*(cfg: RuntimeConfig, node_id: NodeId,
   columns
 
 func resolve_column_map_from_custody_groups*(
-    cfg: RuntimeConfig,
-    node_id: NodeId,
-    custody_group_count: CustodyIndex
+    cfg: RuntimeConfig, node_id: NodeId, custody_group_count: CustodyIndex
 ): ColumnMap =
   let custody_groups = cfg.handle_custody_groups(node_id, custody_group_count)
   var columns: ColumnMap
@@ -105,9 +105,8 @@ func resolve_column_map_from_custody_groups*(
 
 proc recover_cells_and_proofs_parallel*(
     tp: Taskpool,
-    dataColumns: seq[ref fulu.DataColumnSidecar] |
-                 seq[ref gloas.DataColumnSidecar]):
-    Future[Result[seq[CellsAndProofs], cstring]] {.async: (raises: []).} =
+    dataColumns: seq[ref fulu.DataColumnSidecar] | seq[ref gloas.DataColumnSidecar],
+): Future[Result[seq[CellsAndProofs], cstring]] {.async: (raises: []).} =
   ## Recover blobs from data column sidecars in parallel.
   ## Only the `index`/`column` fields are consumed, which both the Fulu and
   ## Gloas sidecar layouts share, so the input is a type class over either.
@@ -148,8 +147,13 @@ proc recover_cells_and_proofs_parallel*(
     pendingCells: seq[Cell]
     ok: Flowvar[bool]
 
-  proc workerRecover(idxPtr: ptr CellIndex, cellsPtr: ptr Cell,
-                     columnCount: int, res: ptr CellsAndProofs, tsp: ThreadSignalPtr): bool =
+  proc workerRecover(
+      idxPtr: ptr CellIndex,
+      cellsPtr: ptr Cell,
+      columnCount: int,
+      res: ptr CellsAndProofs,
+      tsp: ThreadSignalPtr,
+  ): bool =
     let
       idxArr = cast[ptr UncheckedArray[CellIndex]](idxPtr)
       cellsArr = cast[ptr UncheckedArray[Cell]](cellsPtr)
@@ -158,9 +162,9 @@ proc recover_cells_and_proofs_parallel*(
       discard tsp.fireSync()
 
     res[] = recoverCellsAndKzgProofs(
-      idxArr.toOpenArray(0, columnCount - 1),
-      cellsArr.toOpenArray(0, columnCount - 1)).valueOr:
-        return false
+      idxArr.toOpenArray(0, columnCount - 1), cellsArr.toOpenArray(0, columnCount - 1)
+    ).valueOr:
+      return false
     true
 
   var
@@ -191,7 +195,7 @@ proc recover_cells_and_proofs_parallel*(
         trace "PeerDAS reconstruction timed out before spawning task",
           spawned = spawned, total = blobCount
         hadTimeout = true
-        break spawning  # Stop spawning new tasks
+        break spawning # Stop spawning new tasks
 
       # Find a free task, waiting for some unfinished tasks if none are available
       let taskPtr = block:
@@ -260,7 +264,8 @@ proc assemble_data_column_sidecars*(
       array[KZG_COMMITMENTS_INCLUSION_PROOF_DEPTH, Eth2Digest],
     blobs: seq[KzgBlob],
     cell_proofs: seq[KzgProof],
-    columns: ColumnMap): fulu.DataColumnSidecars =
+    columns: ColumnMap,
+): fulu.DataColumnSidecars =
   ## Variant used by the column-first sidecar retrieval path: assembles
   ## column sidecars from the per-block constants carried by an existing
   ## column sidecar (header, commitments, inclusion proof) plus blobs and
@@ -299,19 +304,25 @@ proc assemble_data_column_sidecars*(
       kzg_commitments: kzg_commitments,
       kzg_proofs: deneb.KzgProofs.init(kzgProofOfColumn),
       signed_block_header: signed_block_header,
-      kzg_commitments_inclusion_proof: kzg_commitments_inclusion_proof)
+      kzg_commitments_inclusion_proof: kzg_commitments_inclusion_proof,
+    )
 
   sidecars
 
 proc assemble_data_column_sidecars*(
     signed_beacon_block: fulu.SignedBeaconBlock,
-    blobs: seq[KzgBlob], cell_proofs: seq[KzgProof],
-    columns: ColumnMap): fulu.DataColumnSidecars =
-  template blck(): auto = signed_beacon_block.message
+    blobs: seq[KzgBlob],
+    cell_proofs: seq[KzgProof],
+    columns: ColumnMap,
+): fulu.DataColumnSidecars =
+  template blck(): auto =
+    signed_beacon_block.message
+
   var sidecars = newSeqOfCap[ref fulu.DataColumnSidecar](columns.len)
 
-  template kzg_commitments: untyped =
+  template kzg_commitments(): untyped =
     signed_beacon_block.message.body.blob_kzg_commitments
+
   if kzg_commitments.len == 0:
     return sidecars
   if blobs.len != kzg_commitments.len:
@@ -323,18 +334,17 @@ proc assemble_data_column_sidecars*(
   let
     inclusion_proof =
       blck.body.hash_tree_root(helper_indices, body_root).expect("Valid gindex")
-    beacon_block_header =
-      BeaconBlockHeader(
-        slot: blck.slot,
-        proposer_index: blck.proposer_index,
-        parent_root: blck.parent_root,
-        state_root: blck.state_root,
-        body_root: body_root)
+    beacon_block_header = BeaconBlockHeader(
+      slot: blck.slot,
+      proposer_index: blck.proposer_index,
+      parent_root: blck.parent_root,
+      state_root: blck.state_root,
+      body_root: body_root,
+    )
 
-    signed_beacon_block_header =
-      SignedBeaconBlockHeader(
-        message: beacon_block_header,
-        signature: signed_beacon_block.signature)
+    signed_beacon_block_header = SignedBeaconBlockHeader(
+      message: beacon_block_header, signature: signed_beacon_block.signature
+    )
 
   var
     cells = newSeq[CellBytes](blobs.len)
@@ -351,7 +361,7 @@ proc assemble_data_column_sidecars*(
     var
       column = newSeqOfCap[KzgCell](blobs.len)
       kzgProofOfColumn = newSeqOfCap[KzgProof](blobs.len)
-    for rowIndex in 0..<blobs.len:
+    for rowIndex in 0 ..< blobs.len:
       column.add(cells[rowIndex][columnIndex])
       kzgProofOfColumn.add(proofs[rowIndex][columnIndex])
 
@@ -361,15 +371,18 @@ proc assemble_data_column_sidecars*(
       kzg_commitments: blck.body.blob_kzg_commitments,
       kzg_proofs: deneb.KzgProofs.init(kzgProofOfColumn),
       signed_block_header: signed_beacon_block_header,
-      kzg_commitments_inclusion_proof: inclusion_proof)
+      kzg_commitments_inclusion_proof: inclusion_proof,
+    )
 
   sidecars
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/builder.md#modified-get_data_column_sidecars
 proc assemble_data_column_sidecars*(
     signed_beacon_block: gloas.SignedBeaconBlock,
-    blobs: seq[KzgBlob], cell_proofs: seq[KzgProof],
-    columns: ColumnMap): gloas.DataColumnSidecars =
+    blobs: seq[KzgBlob],
+    cell_proofs: seq[KzgProof],
+    columns: ColumnMap,
+): gloas.DataColumnSidecars =
   template kzg_commitments(): auto =
     signed_beacon_block.message.body.signed_execution_payload_bid.message.blob_kzg_commitments
 
@@ -395,14 +408,15 @@ proc assemble_data_column_sidecars*(
       staticFor j, 0 ..< CELLS_PER_EXT_BLOB:
         assign(proofElem[][j], cell_proofs[i * CELLS_PER_EXT_BLOB + j])
 
-  template beacon_block_root: untyped = signed_beacon_block.root
+  template beacon_block_root(): untyped =
+    signed_beacon_block.root
 
   for columnIndex in columns:
     var
       column = newSeqOfCap[KzgCell](blobs.len)
       kzgProofOfColumn = newSeqOfCap[KzgProof](blobs.len)
 
-    for rowIndex in 0..<blobs.len:
+    for rowIndex in 0 ..< blobs.len:
       column.add(cells[rowIndex][columnIndex])
       kzgProofOfColumn.add(proofs[rowIndex][columnIndex])
 
@@ -411,7 +425,8 @@ proc assemble_data_column_sidecars*(
       column: column,
       kzg_proofs: kzgProofOfColumn,
       slot: signed_beacon_block.message.slot,
-      beacon_block_root: beacon_block_root)
+      beacon_block_root: beacon_block_root,
+    )
 
   sidecars
 
@@ -419,16 +434,18 @@ proc assemble_data_column_sidecars*(
 func partial_data_column_kzg_inputs*(
     sidecar: gloas.PartialDataColumnSidecar,
     all_commitments: gloas.KzgCommitments,
-    already_verified: BitSeq):
-      Result[tuple[commitments: seq[KzgCommitment],
-                   cells: seq[KzgCell],
-                   proofs: seq[KzgProof]], cstring] =
+    already_verified: BitSeq,
+): Result[
+    tuple[commitments: seq[KzgCommitment], cells: seq[KzgCell], proofs: seq[KzgProof]],
+    cstring,
+] =
   ## Gather the commitment/cell/proof triples that still need verifying.
   ## Blob indices set in `already_verified` are skipped: those cells were
   ## checked against the same commitments when first received, and the
   ## caller has confirmed the incoming bytes match the stored copy.
   let cellsPresent = (0 ..< sidecar.cells_present_bitmap.len).countIt(
-    sidecar.cells_present_bitmap[Natural(it)])
+    sidecar.cells_present_bitmap[Natural(it)]
+  )
 
   if sidecar.cells_present_bitmap.len != all_commitments.len:
     return err("PartialDataColumnSidecar: bitmap length does not match commitments")
@@ -459,15 +476,18 @@ func partial_data_column_kzg_inputs*(
 proc verify_partial_data_column_sidecar_kzg_proofs*(
     sidecar: gloas.PartialDataColumnSidecar,
     all_commitments: gloas.KzgCommitments,
-    column_index: ColumnIndex): Result[void, cstring] =
+    column_index: ColumnIndex,
+): Result[void, cstring] =
   ## Verify the KZG proofs for partial data column sidecars.
-  let inputs =
-    ? partial_data_column_kzg_inputs(sidecar, all_commitments, BitSeq.init(0))
+  let inputs = ?partial_data_column_kzg_inputs(sidecar, all_commitments, BitSeq.init(0))
 
   # The cell index is the column index for all cells in this column
   let res = verifyCellKzgProofBatch(
-      inputs.commitments, repeat(CellIndex(column_index), inputs.cells.len),
-      inputs.cells, inputs.proofs).valueOr:
+    inputs.commitments,
+    repeat(CellIndex(column_index), inputs.cells.len),
+    inputs.cells,
+    inputs.proofs,
+  ).valueOr:
     return err("PartialDataColumnSidecar: validation error")
 
   if not res:
@@ -477,11 +497,13 @@ proc verify_partial_data_column_sidecar_kzg_proofs*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/partial-columns/p2p-interface.md#modified-data_column_sidecar_subnet_id-partial-messages
 func verify_partial_data_column_sidecar*(
-    sidecar: gloas.PartialDataColumnSidecar): Result[void, cstring] =
+    sidecar: gloas.PartialDataColumnSidecar
+): Result[void, cstring] =
   ## Self-consistency [REJECT] rules, i.e. those needing neither chain state
   ## nor KZG.
   let cellsPresent = (0 ..< sidecar.cells_present_bitmap.len).countIt(
-    sidecar.cells_present_bitmap[Natural(it)])
+    sidecar.cells_present_bitmap[Natural(it)]
+  )
 
   if cellsPresent == 0:
     return err("PartialDataColumnSidecar: partial message is semantically empty")
@@ -496,7 +518,8 @@ func verify_partial_data_column_sidecar*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/fulu/p2p-interface.md#new-verify_data_column_sidecar
 func verify_data_column_sidecar*(
-    cfg: RuntimeConfig, sidecar: fulu.DataColumnSidecar): Result[void, cstring] =
+    cfg: RuntimeConfig, sidecar: fulu.DataColumnSidecar
+): Result[void, cstring] =
   ## Verify if the data column sidecar is valid.
 
   # The sidecar index must be within the valid range
@@ -508,9 +531,10 @@ func verify_data_column_sidecar*(
     return err("Data column contains zero blobs")
 
   # Check that the sidecar respects the blob limit
-  template epoch: untyped = sidecar.signed_block_header.message.slot.epoch()
-  if sidecar.kzg_commitments.lenu64 >
-      cfg.get_blob_parameters(epoch).MAX_BLOBS_PER_BLOCK:
+  template epoch(): untyped =
+    sidecar.signed_block_header.message.slot.epoch()
+
+  if sidecar.kzg_commitments.lenu64 > cfg.get_blob_parameters(epoch).MAX_BLOBS_PER_BLOCK:
     return err("Data column contains too many blobs")
 
   # The column length must be equal to the number of commitments/proofs
@@ -522,8 +546,10 @@ func verify_data_column_sidecar*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#modified-verify_data_column_sidecar
 func verify_data_column_sidecar*(
-    cfg: RuntimeConfig, sidecar: gloas.DataColumnSidecar,
-    kzg_commitments: gloas.KzgCommitments): Result[void, cstring] =
+    cfg: RuntimeConfig,
+    sidecar: gloas.DataColumnSidecar,
+    kzg_commitments: gloas.KzgCommitments,
+): Result[void, cstring] =
   ## Verify if the data column sidecar is valid.
 
   # The sidecar index must be within the valid range
@@ -545,15 +571,17 @@ func verify_data_column_sidecar*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/fulu/p2p-interface.md#new-verify_data_column_sidecar_inclusion_proof
 func verify_data_column_sidecar_inclusion_proof*(
-    sidecar: fulu.DataColumnSidecar): Result[void, cstring] =
+    sidecar: fulu.DataColumnSidecar
+): Result[void, cstring] =
   ## Verify if the given KZG commitments included in the given beacon block.
   const gindex = KZG_COMMITMENTS_GINDEX
   if not is_valid_merkle_branch(
-      hash_tree_root(sidecar.kzg_commitments),
-      sidecar.kzg_commitments_inclusion_proof,
-      KZG_COMMITMENTS_INCLUSION_PROOF_DEPTH.int,
-      get_subtree_index(gindex),
-      sidecar.signed_block_header.message.body_root):
+    hash_tree_root(sidecar.kzg_commitments),
+    sidecar.kzg_commitments_inclusion_proof,
+    KZG_COMMITMENTS_INCLUSION_PROOF_DEPTH.int,
+    get_subtree_index(gindex),
+    sidecar.signed_block_header.message.body_root,
+  ):
     return err("DataColumnSidecar: Inclusion proof is invalid")
 
   ok()
@@ -562,18 +590,16 @@ func verify_data_column_sidecar_inclusion_proof*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#modified-verify_data_column_sidecar_kzg_proofs
 proc verify_data_column_sidecar_kzg_proofs*[
     T: fulu.DataColumnSidecar | gloas.DataColumnSidecar,
-    K: deneb.KzgCommitments | gloas.KzgCommitments](
-    sidecar: T, kzg_commitments: K): Result[void, cstring] =
+    K: deneb.KzgCommitments | gloas.KzgCommitments,
+](sidecar: T, kzg_commitments: K): Result[void, cstring] =
   ## Verify if the KZG proofs are correct.
 
   # The column index also represents the cell index
   let cellIndices = repeat(CellIndex(sidecar.index), sidecar.column.len)
 
   let res = verifyCellKzgProofBatch(
-      kzg_commitments.asSeq,
-      cellIndices,
-      sidecar.column.asSeq,
-      sidecar.kzg_proofs.asSeq).valueOr:
+    kzg_commitments.asSeq, cellIndices, sidecar.column.asSeq, sidecar.kzg_proofs.asSeq
+  ).valueOr:
     return err("DataColumnSidecar: validation error")
 
   if not res:
@@ -581,13 +607,13 @@ proc verify_data_column_sidecar_kzg_proofs*[
 
   ok()
 
-proc verify_data_column_sidecar_kzg_proofs*(sidecar: fulu.DataColumnSidecar):
-                                            Result[void, cstring] =
+proc verify_data_column_sidecar_kzg_proofs*(
+    sidecar: fulu.DataColumnSidecar
+): Result[void, cstring] =
   ## Verify if the KZG proofs are correct.
   verify_data_column_sidecar_kzg_proofs(sidecar, sidecar.kzg_commitments)
 
-template verifyKzgBatchBody(
-    sidecarsArg, expectedLen, commitmentAt: untyped) =
+template verifyKzgBatchBody(sidecarsArg, expectedLen, commitmentAt: untyped) =
   if sidecarsArg.len == 0:
     return err("DataColumnSidecar: not available")
 
@@ -602,7 +628,8 @@ template verifyKzgBatchBody(
           sidecar.column.len != sidecar.kzg_proofs.len or
           sidecar.column.len != sidecar.kzg_commitments.len:
         return err("DataColumnSidecar: length mismatch")
-    else: {.error: "Unsupported " & $typeof(sidecar).}
+    else:
+      {.error: "Unsupported " & $typeof(sidecar).}
 
     totalCells += sidecar.column.len
 
@@ -620,8 +647,7 @@ template verifyKzgBatchBody(
       cells.add(sidecar.column[blobIdx])
       proofs.add(sidecar.kzg_proofs[blobIdx])
 
-  let res = verifyCellKzgProofBatch(
-      commitments, cellIndices, cells, proofs).valueOr:
+  let res = verifyCellKzgProofBatch(commitments, cellIndices, cells, proofs).valueOr:
     return err("DataColumnSidecar: validation error")
 
   if not res:
@@ -630,37 +656,40 @@ template verifyKzgBatchBody(
   ok()
 
 proc verify_data_column_sidecar_kzg_proofs*[
-    T: fulu.DataColumnSidecar | gloas.DataColumnSidecar |
-       ref fulu.DataColumnSidecar | ref gloas.DataColumnSidecar,
-    K: deneb.KzgCommitments | gloas.KzgCommitments](
-    sidecars: openArray[T],
-    kzg_commitments: K): Result[void, cstring] =
+    T:
+      fulu.DataColumnSidecar | gloas.DataColumnSidecar | ref fulu.DataColumnSidecar |
+      ref gloas.DataColumnSidecar,
+    K: deneb.KzgCommitments | gloas.KzgCommitments,
+](sidecars: openArray[T], kzg_commitments: K): Result[void, cstring] =
   ## Batch verify KZG proofs across multiple DataColumnSidecars against a
   ## single shared `kzg_commitments` array (e.g. gloas, where commitments
   ## come from the bid). Accepts either values or refs.
   verifyKzgBatchBody(sidecars, kzg_commitments.len, kzg_commitments[blobIdx])
 
 proc verify_data_column_sidecar_kzg_proofs*[
-    T: fulu.DataColumnSidecar | ref fulu.DataColumnSidecar](
-    sidecars: openArray[T]): Result[void, cstring] =
+    T: fulu.DataColumnSidecar | ref fulu.DataColumnSidecar
+](sidecars: openArray[T]): Result[void, cstring] =
   ## Batch verify KZG proofs across multiple fulu DataColumnSidecars using
   ## each sidecar's own `kzg_commitments`. Equivalent to verifying each
   ## sidecar individually: a sidecar carrying commitments that don't match
   ## its cells/proofs is rejected regardless of its position in the batch.
   verifyKzgBatchBody(
-    sidecars, sidecar.kzg_commitments.len, sidecar.kzg_commitments[blobIdx])
+    sidecars, sidecar.kzg_commitments.len, sidecar.kzg_commitments[blobIdx]
+  )
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.4/specs/fulu/validator.md#validator-custody
-func get_validators_custody_requirement*(cfg: RuntimeConfig,
-                                         total_node_balance: Gwei):
-                                         uint64 =
+func get_validators_custody_requirement*(
+    cfg: RuntimeConfig, total_node_balance: Gwei
+): uint64 =
   let count = total_node_balance div cfg.BALANCE_PER_ADDITIONAL_CUSTODY_GROUP
-  min(max(count.uint64, cfg.VALIDATOR_CUSTODY_REQUIREMENT),
-      cfg.NUMBER_OF_CUSTODY_GROUPS.uint64)
+  min(
+    max(count.uint64, cfg.VALIDATOR_CUSTODY_REQUIREMENT),
+    cfg.NUMBER_OF_CUSTODY_GROUPS.uint64,
+  )
 
 proc recover_blobs_from_data_columns*[
-    T: fulu.DataColumnSidecar | gloas.DataColumnSidecar](
-    dataColumns: openArray[ref T]): Blobs =
+    T: fulu.DataColumnSidecar | gloas.DataColumnSidecar
+](dataColumns: openArray[ref T]): Blobs =
   const numCols = CELLS_PER_EXT_BLOB div 2
   var blobs: Blobs
 
@@ -679,7 +708,7 @@ proc recover_blobs_from_data_columns*[
         offset = colIdx * fulu.BYTES_PER_CELL
       assign(
         blobBytes.toOpenArray(offset, offset + fulu.BYTES_PER_CELL - 1),
-        cellBytes.toOpenArray(0, fulu.BYTES_PER_CELL - 1)
+        cellBytes.toOpenArray(0, fulu.BYTES_PER_CELL - 1),
       )
     discard blobs.add(blobBytes)
 
