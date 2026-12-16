@@ -241,7 +241,7 @@ proc dumpBlock(
 
 from ../consensus_object_pools/block_clearance import
   addBackfillBlock, addBackfillExecutionPayload, addHeadBlockWithParent,
-  addHeadExecutionPayload, checkHeadBlock, verifyBlockProposer
+  addHeadExecutionPayload, checkHeadBlock, verifyBlockProposer, verifyEnvelope
 
 proc verifySidecars(
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
@@ -661,110 +661,6 @@ proc verifyPayload(
       executionPayload = shortLog(signedEnvelope.message.payload)
     return err(PayloadVerifierError.Invalid)
   ok(OptimisticStatus.notValidated)
-
-proc verifyEnvelope(
-    dag: ChainDAGRef,
-    state: gloas.BeaconState | heze.BeaconState,
-    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope,
-): bool =
-  ## Simplified version of the execution_payload gossip topic.
-  ## ref: https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-execution_payload
-  ##
-  ## This probably needs refactoring once
-  ## https://github.com/ethereum/consensus-specs/pull/5819 is merged
-
-  template bid: auto =
-    signedBlock.message.body.signed_execution_payload_bid.message
-  template envelope: auto = signedEnvelope.message
-  template payload: auto = envelope.payload
-  template reqs: auto = envelope.execution_requests
-
-  let blckRef = dag.getBlockRef(envelope.beacon_block_root).valueOr:
-    return false
-
-  if not (
-    # [REJECT] The envelope's block passes validation
-    envelope.beacon_block_root == signedBlock.root and
-
-    # [IGNORE] The envelope is from a slot greater than or equal to the latest
-    # finalized slot
-    payload.slot_number >= dag.finalizedHead.slot and
-
-    # [REJECT] The block's slot matches the payload's slot number
-    payload.slot_number == signedBlock.message.slot and
-
-    # [REJECT] The envelope's parent beacon block root matches the block's
-    # parent root
-    envelope.parent_beacon_block_root == signedBlock.message.parent_root and
-
-    # [REJECT] The envelope is from the builder committed to by the bid
-    envelope.builder_index == bid.builder_index and
-
-    # [REJECT] The payload's previous randao matches the bid's previous randao
-    payload.prev_randao == bid.prev_randao and
-
-    # [REJECT] The payload's gas limit matches the bid's gas limit
-    payload.gas_limit == bid.gas_limit and
-
-    # [REJECT] The payload's block hash matches the bid's block hash
-    payload.block_hash == bid.block_hash and
-
-    # [REJECT] The payload builds on the execution head of the block's
-    # post-state
-    payload.parent_hash == bid.parent_block_hash and
-
-    # [REJECT] The envelope's execution requests root matches the bid's
-    # execution requests root
-    hash_tree_root(reqs) == bid.execution_requests_root and
-
-    # [REJECT] The execution request counts are within their limits
-    reqs.deposits.lenu64 <= MAX_DEPOSIT_REQUESTS_PER_PAYLOAD and
-    verify_execution_requests_limits(reqs).isOk and
-
-    # [REJECT] The number of withdrawals is within the limit
-    payload.withdrawals.lenu64 <= MAX_WITHDRAWALS_PER_PAYLOAD and
-
-    # [REJECT] The number of transactions is within the limit implied by the
-    # parent payload's gas limit
-    payload.transactions.lenu64() <= get_max_payload_gas_limit(
-      dag, blckRef.parent, bid.parent_block_hash, bid.gas_limit
-    ) div dag.cfg.MIN_TRANSACTION_GAS and
-
-    # [REJECT] The payload contains no empty transactions
-    payload.transactions.asSeq().allIt(it.len() > 0) and
-
-    # [REJECT] The payload's block hash is computed correctly
-    payload.block_hash == envelope.compute_execution_block_hash() and
-
-    # [REJECT] The payload's timestamp is correct with respect to the slot
-    payload.timestamp == dag.timeParams.compute_timestamp_at_slot(
-      state, signedBlock.message.slot) and
-
-    # [REJECT] The payload's withdrawals match the withdrawals expected by the
-    # block's post-state
-    hash_tree_root(payload.withdrawals) ==
-      hash_tree_root(state.payload_expected_withdrawals)
-  ):
-    return false
-
-  # [REJECT] The envelope signature is valid
-  let builderKey =
-    if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
-      state.validators.item(
-        signedBlock.message.proposer_index).pubkey
-    else:
-      if bid.builder_index >= state.builders.lenu64:
-        return false
-      state.builders.item(bid.builder_index).pubkey
-  verify_execution_payload_envelope_signature(
-    dag.forkAtEpoch(envelope.slot.epoch),
-    dag.genesis_validators_root,
-    envelope.slot.epoch,
-    envelope,
-    builderKey,
-    signedEnvelope.signature)
 
 func slotMaybeFinalized(currentSlot, lastPayload, wallSlot: Slot): bool =
   (lastPayload + SLOTS_PER_PAYLOAD) > currentSlot and
