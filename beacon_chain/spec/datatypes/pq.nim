@@ -269,8 +269,8 @@ type
 
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#beaconstate
   BeaconState* {.sszActiveFields: [
-      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+      1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+      1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
       1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1].} = object
     # Versioning
     genesis_time*: uint64
@@ -289,11 +289,8 @@ type
     historical_roots*: HashList[Eth2Digest, Limit HISTORICAL_ROOTS_LIMIT]
       ## Frozen in Capella, replaced by historical_summaries
 
-    # Eth1
-    eth1_data*: Eth1Data
-    eth1_data_votes*:
-      HashList[Eth1Data, Limit(EPOCHS_PER_ETH1_VOTING_PERIOD * SLOTS_PER_EPOCH)]
-    eth1_deposit_index*: uint64
+    # [Modified in Heze:EIP8015]
+    # Removed `eth1_data`, `eth1_data_votes` and `eth1_deposit_index`
 
     # Registry
     # [Modified in PQ]
@@ -336,7 +333,8 @@ type
     historical_summaries*:
       HashList[HistoricalSummary, Limit HISTORICAL_ROOTS_LIMIT]
 
-    deposit_requests_start_index*: uint64
+    # [Modified in Heze:EIP8015]
+    # Removed `deposit_requests_start_index`
     deposit_balance_to_consume*: Gwei
     exit_balance_to_consume*: Gwei
     earliest_exit_epoch*: Epoch
@@ -413,15 +411,17 @@ type
 
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#beaconblockbody
   BeaconBlockBody* {.sszActiveFields: [
-      1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1].} = object
+      1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1].} = object
     # [Modified in PQ]
     randao_reveal*: VRFProof
-    eth1_data*: Eth1Data
+    # [Modified in Heze:EIP8015]
+    # Removed `eth1_data`
     graffiti*: GraffitiBytes
     proposer_slashings*: seq[PqProposerSlashing]
     attester_slashings*: seq[AttesterSlashing]
     attestations*: seq[Attestation]
-    deposits*: seq[Deposit]
+    # [Modified in Heze:EIP8015]
+    # Removed `deposits`
     # [Modified in PQ]
     # Removed `voluntary_exits`
     # Removed `sync_aggregate`
@@ -434,27 +434,23 @@ type
     proof*: AttestationProof
 
   SigVerifiedBeaconBlockBody* {.sszActiveFields: [
-      1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1].} = object
+      1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1].} = object
     randao_reveal*: VRFProof
-    eth1_data*: Eth1Data
     graffiti*: GraffitiBytes
     proposer_slashings*: seq[PqTrustedProposerSlashing]
     attester_slashings*: seq[TrustedAttesterSlashing]
     attestations*: seq[TrustedAttestation]
-    deposits*: seq[Deposit]
     signed_execution_payload_bid*: SignedExecutionPayloadBid
     parent_execution_requests*: ExecutionRequests
     proof*: AttestationProof
 
   TrustedBeaconBlockBody* {.sszActiveFields: [
-      1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1].} = object
+      1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1].} = object
     randao_reveal*: VRFProof
-    eth1_data*: Eth1Data
     graffiti*: GraffitiBytes
     proposer_slashings*: seq[PqTrustedProposerSlashing]
     attester_slashings*: seq[TrustedAttesterSlashing]
     attestations*: seq[TrustedAttestation]
-    deposits*: seq[Deposit]
     signed_execution_payload_bid*: SignedExecutionPayloadBid
     parent_execution_requests*: ExecutionRequests
     proof*: AttestationProof
@@ -515,12 +511,12 @@ func shortLog*(v: SomeBeaconBlock): auto =
     proposer_index: v.proposer_index,
     parent_root: shortLog(v.parent_root),
     state_root: shortLog(v.state_root),
-    eth1data: v.body.eth1_data,
+    eth1data: default(Eth1Data),
     graffiti: $v.body.graffiti,
     proposer_slashings_len: v.body.proposer_slashings.len(),
     attester_slashings_len: v.body.attester_slashings.len(),
     attestations_len: v.body.attestations.len(),
-    deposits_len: v.body.deposits.len(),
+    deposits_len: 0,
     voluntary_exits_len: 0,
     sync_committee_participants: -1,
     block_number: 0'u64,

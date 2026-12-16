@@ -25,7 +25,7 @@ suite "Light client" & preset():
     headPeriod = 4.SyncCommitteePeriod
   let
     cfg = block:  # Fork schedule that covers each `LightClientDataFork`
-      static: doAssert ConsensusFork.high == ConsensusFork.Heze
+      static: doAssert ConsensusFork.high == ConsensusFork.Pq
       var res = defaultRuntimeConfig
       res.ALTAIR_FORK_EPOCH = 0.SyncCommitteePeriod.start_epoch + 1
       res.BELLATRIX_FORK_EPOCH = 0.SyncCommitteePeriod.start_epoch + 2

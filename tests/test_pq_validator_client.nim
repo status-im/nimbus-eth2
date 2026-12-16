@@ -39,6 +39,7 @@ const
     # Small ranges, so that the tests hash few keys
     xmss: (0'u32, 2047'u32), vrf: (0'u32, 4095'u32))
   gloasVersion = Version([byte 0x80, 0, 0, 0x38])
+  hezeVersion = Version([byte 0xa0, 0, 0, 0x38])
 
 suite "PQ validator client":
   test "Fork configuration of a beacon node that does not know PQ":
@@ -64,19 +65,25 @@ suite "PQ validator client":
   test "Fork configuration of a PQ network":
     let config = forkKeys(
       @fuluForks & @[("GLOAS", "0x80000038", 0'u64),
-                     ("PQ", "0x90000038", 0'u64),
-                     ("HEZE", "0xa0000038", uint64(FAR_FUTURE_EPOCH))]
+                     ("HEZE", "0xa0000038", 0'u64),
+                     ("PQ", "0x90000038", 0'u64)]
     ).getConsensusForkConfig(OptionalForks)
     check:
       config.isOk
+      config.get()[ConsensusFork.Heze].epoch == Epoch(0)
       config.get()[ConsensusFork.Pq].epoch == Epoch(0)
       config.get()[ConsensusFork.Pq].version == pqVersion
-      config.get()[ConsensusFork.Heze].epoch == FAR_FUTURE_EPOCH
 
   test "Fork configuration with PQ before the fork it builds on":
     check:
       forkKeys(
-        @fuluForks & @[("GLOAS", "0x80000038", 7'u64),
+        @fuluForks & @[("GLOAS", "0x80000038", 1'u64),
+                       ("HEZE", "0xa0000038", 7'u64),
+                       ("PQ", "0x90000038", 3'u64)]
+      ).getConsensusForkConfig(OptionalForks).isErr
+      # PQ follows Heze
+      forkKeys(
+        @fuluForks & @[("GLOAS", "0x80000038", 1'u64),
                        ("PQ", "0x90000038", 3'u64)]
       ).getConsensusForkConfig(OptionalForks).isErr
       # A fork that is not optional has to be configured
@@ -86,13 +93,14 @@ suite "PQ validator client":
     let
       known = forkKeys(
         @fuluForks & @[("GLOAS", "0x80000038", 2'u64),
+                       ("HEZE", "0xa0000038", 3'u64),
                        ("PQ", "0x90000038", 4'u64)]
       ).getConsensusForkConfig(OptionalForks).expect("valid")
       unknown = forkKeys(
         @fuluForks & @[("GLOAS", "0x80000038", 2'u64)]
       ).getConsensusForkConfig(OptionalForks).expect("valid")
       pqFork = Fork(
-        previous_version: gloasVersion, current_version: pqVersion,
+        previous_version: hezeVersion, current_version: pqVersion,
         epoch: Epoch(4))
     check:
       known.getConsensusFork(pqFork) == ConsensusFork.Pq

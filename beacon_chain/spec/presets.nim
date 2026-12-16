@@ -313,7 +313,7 @@ when const_preset == "mainnet":
     GLOAS_FORK_VERSION: Version [byte 0x07, 0x00, 0x00, 0x00],
     GLOAS_FORK_EPOCH: FAR_FUTURE_EPOCH,
     # PQ
-    PQ_FORK_VERSION: Version [byte 0xe0, 0x00, 0x00, 0x00],
+    PQ_FORK_VERSION: Version [byte 0xef, 0x00, 0x00, 0x00],
     PQ_FORK_EPOCH: FAR_FUTURE_EPOCH,
     # Heze
     HEZE_FORK_VERSION: Version [byte 0x08, 0x00, 0x00, 0x00],
@@ -540,7 +540,7 @@ elif const_preset == "gnosis":
     GLOAS_FORK_VERSION: Version [byte 0x07, 0x00, 0x00, 0x64],
     GLOAS_FORK_EPOCH: FAR_FUTURE_EPOCH,
     # PQ
-    PQ_FORK_VERSION: Version [byte 0xe0, 0x00, 0x00, 0x64],
+    PQ_FORK_VERSION: Version [byte 0xef, 0x00, 0x00, 0x64],
     PQ_FORK_EPOCH: FAR_FUTURE_EPOCH,
     # Heze
     HEZE_FORK_VERSION: Version [byte 0x08, 0x00, 0x00, 0x64],
@@ -761,7 +761,7 @@ elif const_preset == "minimal":
     GLOAS_FORK_VERSION: Version [byte 0x07, 0x00, 0x00, 0x01],
     GLOAS_FORK_EPOCH: Epoch(uint64.high),
     # PQ
-    PQ_FORK_VERSION: Version [byte 0xe0, 0x00, 0x00, 0x01],
+    PQ_FORK_VERSION: Version [byte 0xef, 0x00, 0x00, 0x01],
     PQ_FORK_EPOCH: Epoch(uint64.high),
     # Heze
     HEZE_FORK_VERSION: Version [byte 0x08, 0x00, 0x00, 0x01],

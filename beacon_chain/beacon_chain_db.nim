@@ -572,12 +572,12 @@ proc new*(T: type BeaconChainDB,
         kvStore db.openKvStore("gloas_blocks").expectDb()
       else:
         nil,
-      if cfg.PQ_FORK_EPOCH != FAR_FUTURE_EPOCH:
-        kvStore db.openKvStore("pq_blocks").expectDb()
-      else:
-        nil,
       if cfg.HEZE_FORK_EPOCH != FAR_FUTURE_EPOCH:
         kvStore db.openKvStore("heze_blocks").expectDb()
+      else:
+        nil,
+      if cfg.PQ_FORK_EPOCH != FAR_FUTURE_EPOCH:
+        kvStore db.openKvStore("pq_blocks").expectDb()
       else:
         nil
     ]
@@ -596,13 +596,13 @@ proc new*(T: type BeaconChainDB,
         kvStore db.openKvStore("gloas_state_no_validator_pubkeys").expectDb()
       else:
         nil,
+      if cfg.HEZE_FORK_EPOCH != FAR_FUTURE_EPOCH:
+        kvStore db.openKvStore("heze_state_no_validator_pubkeys").expectDb()
+      else:
+        nil,
       # PQ states are stored whole: XMSS keys are not split off
       if cfg.PQ_FORK_EPOCH != FAR_FUTURE_EPOCH:
         kvStore db.openKvStore("pq_state").expectDb()
-      else:
-        nil,
-      if cfg.HEZE_FORK_EPOCH != FAR_FUTURE_EPOCH:
-        kvStore db.openKvStore("heze_state_no_validator_pubkeys").expectDb()
       else:
         nil
     ]
@@ -657,8 +657,8 @@ proc new*(T: type BeaconChainDB,
     nil, # Electra
     kvStore db.openKvStore("fulu_columns").expectDb(),
     gloasColumns, # Gloas
-    gloasColumns, # PQ
-    gloasColumns  # Heze
+    gloasColumns, # Heze
+    gloasColumns  # PQ
   ]
 
   var envelopes, pqEnvelopes: KvStoreRef
