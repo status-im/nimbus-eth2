@@ -10,11 +10,6 @@
 # Minimal preset - PQ
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/presets/minimal/pq.yaml
 const
-  # Misc
-  # ---------------------------------------------------------------
-  # [customized] 2**2 (= 4) committees
-  MAX_COMMITTEES_PER_SLOT_PQ*: uint64 = 4
-
   # Time parameters
   # ---------------------------------------------------------------
   # 2**1 (= 2) slots

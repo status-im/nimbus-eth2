@@ -29,11 +29,7 @@ func count_active_validators*(shufflingRef: ShufflingRef): uint64 =
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/phase0/beacon-chain.md#get_committee_count_per_slot
 func get_committee_count_per_slot*(shufflingRef: ShufflingRef): uint64 =
-  if shufflingRef.isPq:
-    committeeCountPerSlotPq(
-      count_active_validators(shufflingRef), shufflingRef.epoch)
-  else:
-    get_committee_count_per_slot(count_active_validators(shufflingRef))
+  get_committee_count_per_slot(count_active_validators(shufflingRef))
 
 iterator get_committee_indices*(shufflingRef: ShufflingRef): CommitteeIndex =
   let committees_per_slot = get_committee_count_per_slot(shufflingRef)

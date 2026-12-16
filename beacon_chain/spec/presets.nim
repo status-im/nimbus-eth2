@@ -143,10 +143,6 @@ type
     MIN_VALIDATOR_WITHDRAWABILITY_DELAY*: uint64
     MIN_BUILDER_WITHDRAWABILITY_DELAY*: uint64
     UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY*: uint64
-    X_MAX_COMMITTEE_COUNT_PER_SLOT*: uint64
-    X_COMMITTEE_COUNTS*: seq[uint64]
-      ## Committee counts per slot, eight epochs each from genesis, then
-      ## from the first one again; empty for the static rule
       ## Temporary and only for testing: a devnet lowers it to put its
       ## validators into fewer, larger committees
     SHARD_COMMITTEE_PERIOD*: uint64
@@ -372,8 +368,6 @@ when const_preset == "mainnet":
     MIN_BUILDER_WITHDRAWABILITY_DELAY: 64,
     # 2**14 (= 16,384) epochs
     UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
-    # `MAX_COMMITTEES_PER_SLOT_PQ` committees, temporary and only for testing
-    X_MAX_COMMITTEE_COUNT_PER_SLOT: MAX_COMMITTEES_PER_SLOT_PQ,
     # 2**8 (= 256) epochs ~27 hours
     SHARD_COMMITTEE_PERIOD: 256,
     # 2**11 (= 2,048) Eth1 blocks ~8 hours
@@ -602,8 +596,6 @@ elif const_preset == "gnosis":
     MIN_BUILDER_WITHDRAWABILITY_DELAY: 64,
     # 2**14 (= 16,384) epochs
     UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
-    # `MAX_COMMITTEES_PER_SLOT_PQ` committees, temporary and only for testing
-    X_MAX_COMMITTEE_COUNT_PER_SLOT: MAX_COMMITTEES_PER_SLOT_PQ,
     # 2**8 (= 256) epochs ~27 hours
     SHARD_COMMITTEE_PERIOD: 256,
     # 2**11 (= 2,048) Eth1 blocks ~8 hours
@@ -826,8 +818,6 @@ elif const_preset == "minimal":
     MIN_BUILDER_WITHDRAWABILITY_DELAY: 2,
     # 2**14 (= 16,384) epochs
     UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
-    # `MAX_COMMITTEES_PER_SLOT_PQ` committees, temporary and only for testing
-    X_MAX_COMMITTEE_COUNT_PER_SLOT: MAX_COMMITTEES_PER_SLOT_PQ,
     # [customized] higher frequency of committee turnover and faster time to acceptable voluntary exit
     SHARD_COMMITTEE_PERIOD: 64,
     # [customized] process deposits more quickly, but insecure
@@ -982,19 +972,6 @@ func parse(T: type array[4, byte], input: string): T
 func parse(T: type Version, input: string): T
            {.raises: [ValueError].} =
   Version parse0xHex(input, 4)
-
-func parse(T: type seq[uint64], input: string): T
-           {.raises: [ValueError].} =
-  ## An inline list of integers, as in `[16, 8, 4, 2, 1]` or `[]`.
-  let input = input.strip()
-  if input.len < 2 or input[0] != '[' or input[^1] != ']':
-    raise newException(ValueError, "The value should be an inline list")
-  let items = input[1 ..^ 2].strip()
-  var res: seq[uint64]
-  if items.len > 0:
-    for item in items.split(','):
-      res.add parse(uint64, item.strip())
-  res
 
 template parse(T: type Epoch, input: string): T =
   Epoch parse(uint64, input)
@@ -1324,28 +1301,6 @@ proc readRuntimeConfig*(
     checkParsedValue(
       "PAYLOAD_ATTESTATION_DUE_BPS", cfg.timeParams.PAYLOAD_ATTESTATION_DUE_BPS,
       cfg.timeParams.PAYLOAD_DUE_BPS ..< MAX_BPS, `in`)
-    # It must not exceed the number of bits in `CommitteeBits`
-    checkParsedValue(
-      "X_MAX_COMMITTEE_COUNT_PER_SLOT", cfg.X_MAX_COMMITTEE_COUNT_PER_SLOT,
-      1'u64 .. MAX_COMMITTEES_PER_SLOT_PQ, `in`)
-    # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#experimental-committee-rotation
-    for i, count in cfg.X_COMMITTEE_COUNTS:
-      if count == 0 or (count and (count - 1)) != 0:
-        raise (ref PresetFileError)(msg:
-          "X_COMMITTEE_COUNTS entries must be powers of two" &
-          " - config: " & $cfg.X_COMMITTEE_COUNTS)
-      if count > cfg.X_MAX_COMMITTEE_COUNT_PER_SLOT:
-        raise (ref PresetFileError)(msg:
-          "X_COMMITTEE_COUNTS entries must not exceed" &
-          " X_MAX_COMMITTEE_COUNT_PER_SLOT - config: " &
-          $cfg.X_COMMITTEE_COUNTS)
-      if count in cfg.X_COMMITTEE_COUNTS.toOpenArray(0, i - 1):
-        raise (ref PresetFileError)(msg:
-          "X_COMMITTEE_COUNTS entries must be distinct - config: " &
-          $cfg.X_COMMITTEE_COUNTS)
-    if cfg.X_COMMITTEE_COUNTS.len > 0 and cfg.PQ_FORK_EPOCH.uint64 != 0:
-      raise (ref PresetFileError)(msg:
-        "X_COMMITTEE_COUNTS needs the PQ fork at genesis")
     checkParsedValue(
       "AGGREGATION_CUTOFF_BPS", cfg.timeParams.AGGREGATION_CUTOFF_BPS,
       cfg.timeParams.ATTESTATION_DUE_BPS_GLOAS ..< MAX_BPS, `in`)

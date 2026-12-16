@@ -50,7 +50,6 @@ proc testConfig*(testDir: string): RuntimeConfig =
         raiseAssert "config of " & testDir & ": " & exc.msg
     else:
       defaultRuntimeConfig
-  setXMaxCommitteeCountPerSlot(cfg)
   cfg
 
 proc parentSlot(testDir: string): Slot =

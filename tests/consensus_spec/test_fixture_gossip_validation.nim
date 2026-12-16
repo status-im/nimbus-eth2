@@ -48,7 +48,6 @@ from ../../beacon_chain/consensus_object_pools/validator_change_pool import
   ValidatorChangePool, init, addMessage, getPqBeaconBlockValidatorChanges
 from ../../beacon_chain/fork_choice/fork_choice import on_execution_payload
 from ../../beacon_chain/spec/signatures_batch import BatchVerifier, init
-from ../../beacon_chain/spec/validator import setXMaxCommitteeCountPerSlot
 from ../../beacon_chain/telemetry/pq_events import beginPqAggregateAttempt
 from ../testbcutil import addHeadBlock
 
@@ -143,10 +142,6 @@ proc initDag(
         consensusFork.genesisTestRuntimeConfig
     db = BeaconChainDB.new("", cfg, inMemory = true)
     state = loadForkedState(path/"state.ssz_snappy", consensusFork)
-
-  when consensusFork == ConsensusFork.Pq:
-    # The committee counts of PQ are those of the config of the process
-    setXMaxCommitteeCountPerSlot(cfg)
 
   let blck = loadBlock(path/meta.blocks[0].name & ".ssz_snappy", consensusFork)
   doAssert blck.message.state_root == state[].root,
