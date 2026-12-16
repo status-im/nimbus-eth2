@@ -687,13 +687,6 @@ type
         defaultValue: 10
         name: "local-block-value-boost" .}: uint8
 
-      pqProverThreads* {.
-        hidden
-        desc: "Number of threads of the prover of PQ signature aggregates; " &
-              "0 uses one per physical core"
-        defaultValue: 0
-        name: "pq-prover-threads" .}: int
-
       vrfCacheUrl* {.
         hidden
         desc: "URL or path of the `.vrf` file of the genesis tooling of the " &
@@ -736,7 +729,7 @@ type
       telemetryEvents* {.
         hidden
         desc: "Families of measurement events to export as OTLP logs: " &
-              "`pq`, `cl` or `pq,cl`. The OTEL_EXPORTER_OTLP_LOGS_* " &
+              "`cl`. The OTEL_EXPORTER_OTLP_LOGS_* " &
               "variables of the environment set the receiver, and " &
               "eth.node.id in OTEL_RESOURCE_ATTRIBUTES names the node"
         name: "telemetry-events" .}: Option[string]
@@ -763,12 +756,6 @@ type
               "through the 131072 accounts from the first one"
         defaultValue: 0
         name: "pq-seed-account-max" .}: uint64
-
-      pqStarkLogInvRate* {.
-        hidden
-        desc: "Base-2 logarithm of the inverse rate of PQ aggregate proofs"
-        defaultValue: 2
-        name: "pq-stark-log-inv-rate" .}: uint8
 
       historyMode* {.
         desc: "Retention strategy for historical data (prune/archive/column-archive)"

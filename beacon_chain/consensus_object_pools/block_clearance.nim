@@ -374,7 +374,7 @@ proc addHeadBlockWithParent*(
 
   # First, batch-verify all signatures in block
   when typeof(signedBlock).kind == ConsensusFork.Pq:
-    # [Modified in PQ] XMSS signatures and STARK proofs are not batched
+    # [Modified in PQ] XMSS signatures are not batched
     if skipBlsValidation notin dag.updateFlags:
       verifyPqBlockCrypto(
           dag.clearanceState.pqData.data, signedBlock, cache).isOkOr:

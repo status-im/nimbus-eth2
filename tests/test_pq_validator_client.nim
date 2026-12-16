@@ -207,8 +207,7 @@ suite "PQ validator client":
     let attesterDuty = pool.toLocalDuty(RestPqAttesterDuty(
       pubkey: xmssKey, validator_index: index,
       committee_index: CommitteeIndex(2), committee_length: 11,
-      committees_at_slot: 4, validator_committee_index: 6, slot: Slot(9),
-      is_aggregator: true))
+      committees_at_slot: 4, validator_committee_index: 6, slot: Slot(9)))
     check:
       attesterDuty == Opt.some(RestAttesterDuty(
         pubkey: validator.pubkey, validator_index: index,

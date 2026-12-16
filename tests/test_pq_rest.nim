@@ -103,8 +103,7 @@ suite "PQ REST encoding and decoding":
       attester = RestPqAttesterDuty(
         pubkey: testPubkey(2), validator_index: 7.ValidatorIndex,
         committee_index: 1.CommitteeIndex, committee_length: 4,
-        committees_at_slot: 2, validator_committee_index: 3, slot: 9.Slot,
-        is_aggregator: true)
+        committees_at_slot: 2, validator_committee_index: 3, slot: 9.Slot)
       proposer = RestPqProposerDuty(
         pubkey: testPubkey(3), validator_index: 8.ValidatorIndex,
         slot: 10.Slot)
@@ -119,7 +118,7 @@ suite "PQ REST encoding and decoding":
         "{\"pubkey\":\"0x" & "02".repeat(40) & "\",\"validator_index\":\"7\"," &
         "\"committee_index\":\"1\",\"committee_length\":\"4\"," &
         "\"committees_at_slot\":\"2\",\"validator_committee_index\":\"3\"," &
-        "\"slot\":\"9\",\"is_aggregator\":true}"
+        "\"slot\":\"9\"}"
       RestJson.encode(proposer) ==
         "{\"pubkey\":\"0x" & "03".repeat(40) &
         "\",\"validator_index\":\"8\",\"slot\":\"10\"}"
@@ -168,54 +167,31 @@ suite "PQ REST encoding and decoding":
       node[0]["data"]["slot"].getStr() == "9"
       node[0]["signature"].getStr().len == 2 + 2 * XMSS_SIGNATURE_SIZE
 
-  test "Aggregate and proof":
+  test "Attestation":
     var attestation = pq.Attestation(
       aggregation_bits: gloas.AggregationBits.init(4),
-      data: testAttestationData())
+      data: testAttestationData(),
+      signature: @[testSignature(5), testSignature(6)])
     attestation.aggregation_bits[1] = true
+    attestation.aggregation_bits[3] = true
     attestation.committee_bits[1] = true
-    let
-      aggregate = RestPqAggregate(
-        aggregate: attestation,
-        proof: AttestationProof.init(@[byte 1, 2, 3, 4]))
-      signed = @[pq.SignedAggregateAndProof(
-        message: pq.AggregateAndProof(
-          aggregator_index: 7, aggregate: attestation,
-          proof: aggregate.proof),
-        signature: testSignature(9))]
+    let node =
+      try:
+        parseJson(RestJson.encode(attestation))
+      except CatchableError:
+        raiseAssert "valid JSON"
     check:
-      jsonRoundTrip(aggregate)
-      SSZ.decode(SSZ.encode(aggregate), RestPqAggregate) == aggregate
-      jsonRoundTrip(signed)
-      RestJson.decode(
-        string.fromBytes(encodeBytes(signed, jsonType).get()),
-        seq[pq.SignedAggregateAndProof]) == signed
-
-    # As a validator client reads the aggregate
-    let
-      body = "{\"version\":\"pq\",\"data\":" & RestJson.encode(aggregate) & "}"
-      decoded = decodeBytes(
-        GetPqAggregateResponse, body.toBytes(),
-        Opt.some(getContentType(jsonType).get()))
-      node =
-        try:
-          parseJson(body)
-        except CatchableError:
-          raiseAssert "valid JSON"
-    check:
-      decoded.isOk()
-      decoded.get().data == aggregate
-      node["data"]["proof"].getStr() == "0x01020304"
-      node["data"]["aggregate"].hasKey("aggregation_bits")
-      node["data"]["aggregate"].hasKey("committee_bits")
-      not node["data"]["aggregate"].hasKey("signature")
+      jsonRoundTrip(attestation)
+      SSZ.decode(SSZ.encode(attestation), pq.Attestation) == attestation
+      # [Modified in PQ:EIP8558] One signature for each attester
+      node["signature"].len == 2
+      node["signature"][0].getStr() == "0x" & toHex(testSignature(5).blob)
 
   test "Produced block":
     var contents = PqProducedBlockContents()
     contents.`block`.slot = 9.Slot
     contents.`block`.proposer_index = 7
     contents.`block`.body.randao_reveal = testVrfProof()
-    contents.`block`.body.proof = AttestationProof.init(@[byte 5, 6])
     contents.execution_payload_envelope.beacon_block_root =
       hash_tree_root(contents.`block`)
     contents.execution_payload_envelope.payload.slot_number = 9.Slot
@@ -243,7 +219,8 @@ suite "PQ REST encoding and decoding":
       node["execution_payload_included"].getBool()
       node["data"]["block"]["slot"].getStr() == "9"
       node["data"]["block"]["body"]["randao_reveal"].len == VRF_TREE_DEPTH + 1
-      node["data"]["block"]["body"]["proof"].getStr() == "0x0506"
+      # [Modified in PQ:EIP8558] No aggregate proof
+      not node["data"]["block"]["body"].hasKey("proof")
       node["data"]["execution_payload_envelope"]["builder_index"].getStr() ==
         "0"
       node["data"]["kzg_proofs"].len == 0

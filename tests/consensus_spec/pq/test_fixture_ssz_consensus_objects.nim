@@ -76,7 +76,6 @@ proc checkType(
     sszType, path: string, hash: SSZHashTreeRoot
 ) {.raises: [IOError, SerializationError, UnconsumedInput, ValueError].} =
   case sszType
-  of "AggregateAndProof": checkSSZ(pq.AggregateAndProof, path, hash)
   of "Attestation": checkSSZ(pq.Attestation, path, hash)
   of "AttestationData": checkSSZ(AttestationData, path, hash)
   of "AttesterSlashing": checkSSZ(pq.AttesterSlashing, path, hash)
@@ -133,8 +132,6 @@ proc checkType(
   of "PowBlock": checkSSZ(PowBlock, path, hash)
   of "ProposerPreferences": checkSSZ(ProposerPreferences, path, hash)
   of "ProposerSlashing": checkSSZ(PqProposerSlashing, path, hash)
-  of "SignedAggregateAndProof":
-    checkSSZ(pq.SignedAggregateAndProof, path, hash)
   of "SignedBeaconBlock": checkSSZ(pq.SignedBeaconBlock, path, hash)
   of "SignedBeaconBlockHeader":
     checkSSZ(PqSignedBeaconBlockHeader, path, hash)

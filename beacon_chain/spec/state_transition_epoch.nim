@@ -1887,24 +1887,6 @@ func process_pending_deposits*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-process_aggregation_committee_window
-proc process_aggregation_committee_window*(
-    state: var pq.BeaconState, cache: var StateCache) =
-  ## Update the cached aggregator window.
-  let new_epoch = state.get_current_epoch() + MIN_SEED_LOOKAHEAD + 1
-
-  # Shift all epochs forward by one
-  for i in 0 ..< (1 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH:
-    state.aggregation_committee_window[i] =
-      state.aggregation_committee_window.item(i + SLOTS_PER_EPOCH)
-
-  # Fill in the last epoch
-  const base_index = (1 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH
-  for slot_offset in 0 ..< SLOTS_PER_EPOCH:
-    let slot = new_epoch.start_slot() + slot_offset
-    state.aggregation_committee_window[base_index + slot_offset] =
-      compute_aggregation_committees(state, slot, cache)
-
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-process_preregistration_expiry
 func process_preregistration_expiry*(state: var pq.BeaconState) =
   ## Expiry is evaluated against the epoch of the latest payload: its
@@ -1968,8 +1950,6 @@ proc process_epoch*(
   # [Modified in PQ] Removed `process_sync_committee_updates`
   ? process_proposer_lookahead(state, cache)
   process_ptc_window(state, cache)
-  # [New in PQ]
-  process_aggregation_committee_window(state, cache)
   # [New in PQ:EIP8205]
   process_preregistration_expiry(state)
   ok()

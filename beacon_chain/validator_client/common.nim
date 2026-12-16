@@ -107,9 +107,6 @@ type
     dependentRoot*: Eth2Digest
     data*: RestAttesterDuty
     slotSig*: Opt[ValidatorSig]
-    isAggregator*: bool
-      ## `is_aggregator` of a PQ duty: the beacon node selects the
-      ## aggregators, without a selection proof
 
   SyncCommitteeDuty* = RestSyncCommitteeDuty
 
@@ -766,10 +763,7 @@ func getTimeParams*(c: VCRuntimeConfig): Opt[TimeParams] =
     # Ignore pre-https://github.com/ethereum/consensus-specs/pull/5414
     # PAYLOAD_DUE_BPS values from Lighthouse 8.2.2 and Caplin
     PAYLOAD_DUE_BPS: defaultRuntimeConfig.timeParams.PAYLOAD_DUE_BPS,
-    PAYLOAD_ATTESTATION_DUE_BPS: parseBps "PAYLOAD_ATTESTATION_DUE_BPS",
-    AGGREGATION_CUTOFF_BPS: parseBps "AGGREGATION_CUTOFF_BPS",
-    AGGREGATE_DUE_BPS_PQ: parseBps "AGGREGATE_DUE_BPS_PQ",
-    AGGREGATOR_DELAY_BPS: parseBps "AGGREGATOR_DELAY_BPS")
+    PAYLOAD_ATTESTATION_DUE_BPS: parseBps "PAYLOAD_ATTESTATION_DUE_BPS")
   if not res.get.isValid:
     return Opt.none TimeParams
   res

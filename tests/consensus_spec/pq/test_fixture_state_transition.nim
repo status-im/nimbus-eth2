@@ -26,8 +26,8 @@ const
   # The handlers of the `epoch_processing` runner that are run below. One
   # that is not listed fails the suite.
   knownEpochHandlers = [
-    "aggregation_committee_window", "builder_pending_payments",
-    "effective_balance_updates", "eth1_data_reset",
+    "builder_pending_payments",
+    "effective_balance_updates",
     "historical_summaries_update", "inactivity_updates",
     "justification_and_finalization", "participation_flag_updates",
     "pending_consolidations", "pending_deposits", "pending_deposits_churn",
@@ -153,14 +153,10 @@ proc runEpochProcessingTests() {.raises: [OSError].} =
     call
     Result[void, cstring].ok()
 
-  runEpochCases("aggregation_committee_window", "Aggregation committee window"):
-    unconditional process_aggregation_committee_window(state, cache)
   runEpochCases("builder_pending_payments", "Builder pending payments"):
     process_builder_pending_payments(cfg, state, cache)
   runEpochCases("effective_balance_updates", "Effective balance updates"):
     unconditional process_effective_balance_updates(state)
-  runEpochCases("eth1_data_reset", "Eth1 data reset"):
-    unconditional process_eth1_data_reset(state)
   runEpochCases("historical_summaries_update", "Historical summaries update"):
     process_historical_summaries_update(state)
   runEpochCases("inactivity_updates", "Inactivity"):

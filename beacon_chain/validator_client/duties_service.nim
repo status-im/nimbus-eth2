@@ -385,7 +385,6 @@ proc pollForAttesterDuties*(
     vc = service.client
     indices = toSeq(vc.attachedValidators[].indices())
     pqEpoch = vc.isPqEpoch(epoch)
-  var pqAggregators: HashSet[ValidatorPubKey]
   let
     relevantDuties =
       if len(indices) > 0:
@@ -398,7 +397,6 @@ proc pollForAttesterDuties*(
                   try:
                     if pqEpoch:
                       # [Modified in PQ] Duties name validators by XMSS key
-                      # and say which of them aggregate
                       let pqDuties = await vc.getPqAttesterDuties(
                         epoch, chunk,
                         vc.getMode()[FnKind.getAttesterDuties])
@@ -410,8 +408,6 @@ proc pollForAttesterDuties*(
                           vc.attachedValidators[].toLocalDuty(duty).valueOr:
                             continue
                         local.data.add(localDuty)
-                        if duty.is_aggregator:
-                          pqAggregators.incl(localDuty.pubkey)
                       local
                     else:
                       await vc.getAttesterDuties(
@@ -435,7 +431,6 @@ proc pollForAttesterDuties*(
                     # if it got changed it means that some reorg was happened in
                     # beacon node and we should re-request all queries again.
                     duties.setLen(0)
-                    pqAggregators.clear()
                     currentRoot = Opt.none(Eth2Digest)
                     break innerLoop
 
@@ -472,9 +467,8 @@ proc pollForAttesterDuties*(
       res
 
   for item in addOrReplaceItems:
-    var dap = DutyAndProof.init(item.epoch, currentRoot.get(), item.duty,
+    let dap = DutyAndProof.init(item.epoch, currentRoot.get(), item.duty,
                                 Opt.none(ValidatorSig))
-    dap.isAggregator = item.duty.pubkey in pqAggregators
     vc.attesters.mgetOrPut(dap.data.pubkey,
                            default(EpochDuties)).duties[dap.epoch] = dap
   return len(addOrReplaceItems)
@@ -890,10 +884,9 @@ proc sendPqCommitteeSubscriptions(
     service: DutiesServiceRef,
     currentSlot: Slot
 ) {.async: (raises: [CancelledError]).} =
-  ## The beacon committee subscriptions of the PQ fork, where the beacon node
-  ## selects the aggregators and proves the aggregate of each committee that
-  ## a subscription has an aggregator in: there are no selection proofs to
-  ## wait for, so the duties of this and the next epoch are announced from
+  ## The beacon committee subscriptions of the PQ fork, where no validator
+  ## aggregates: there are no selection proofs to wait for, so the duties of
+  ## this and the next epoch are announced from
   ## when they are known until their slot.
   let
     vc = service.client
@@ -909,7 +902,7 @@ proc sendPqCommitteeSubscriptions(
                 committee_index: duty.data.committee_index,
                 committees_at_slot: duty.data.committees_at_slot,
                 slot: duty.data.slot,
-                is_aggregator: duty.isAggregator))
+                is_aggregator: false))
         res
 
   if len(subscriptions) > 0:
