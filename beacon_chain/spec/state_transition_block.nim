@@ -2635,10 +2635,9 @@ proc verify_execution_payload_envelope*(
           return err("verify_execution_payload_envelope: invalid builder index")
         state.data.builders.item(builderIndex).pubkey
 
-  # [Modified in PQ] Signed at the leaf of the slot of its beacon block
   if not verify_execution_payload_envelope_signature(
       fork, genesis_validators_root, payload.slot_number.epoch, envelope,
-      state.data.latest_block_header.slot, pubkey, signed_envelope.signature):
+      pubkey, signed_envelope.signature):
     return err("verify_execution_payload_envelope: invalid signature")
 
   var header = state.data.latest_block_header

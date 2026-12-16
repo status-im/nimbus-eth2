@@ -110,11 +110,17 @@ type
   PqValidatorKeys* = ref object
     xmss*: XMSSSecretKeyRef
     vrf*: VrfKeyRef
-    signedLeaves: Table[uint64, Eth2Digest]
-      ## Signing root signed at each leaf: an XMSS key must never sign two
-      ## different messages at the same leaf.
+    leafCounter: XMSSLeafCounter
+      ## The next leaf to sign at: an XMSS key must never sign two different
+      ## messages at the same leaf, so each message gets a leaf of its own
     leafRecord: XmssLeafRecord
-      ## Persistent copy of `signedLeaves`, when configured
+      ## Persistent copy of `leafCounter`, when configured
+    recentSignatures: Table[Eth2Digest, XMSSSignature]
+      ## Signatures of the last signing roots: one asked for again is given
+      ## again, without using another leaf
+    signedPreferences: Table[Slot, Eth2Digest]
+      ## The signing root of the proposer preferences signed for each proposal
+      ## slot: no others are signed for it
     taskpool: Taskpool
       ## Threads that sign, when configured
 
@@ -151,7 +157,8 @@ type
       ## cache of the DAG
     slashingProtection*: SlashingProtectionDB
     xmssLeafRecord*: XmssLeafRecord
-      ## Signed XMSS leaves of PQ validators, kept across restarts
+      ## The leaf counters of the XMSS keys of PQ validators, kept across
+      ## restarts
     pqTaskpool*: Taskpool
       ## Threads that make the XMSS signatures of PQ validators
     pqKeyRanges*: Opt[PqKeyRanges]
@@ -1353,28 +1360,35 @@ proc savePqTreeCache*(pool: var ValidatorPool) =
     path = pool.pqTreeCachePath, validators = current.len,
     dur = Moment.now() - start
 
+const MaxRecentSignatures = 64
+
 proc xmssSign(
-    v: AttachedValidator, leaf_index: uint64,
-    signing_root: Eth2Digest): Future[PqSignatureResult] {.
-    async: (raises: [CancelledError]).} =
-  ## Sign ``signing_root`` at ``leaf_index``, in a thread when the pool has
-  ## any. The leaf is recorded as signed before, on the event loop.
+    v: AttachedValidator, signing_root: Eth2Digest
+): Future[PqSignatureResult] {.async: (raises: [CancelledError]).} =
+  ## Sign ``signing_root`` at the next unused leaf of the key, in a thread when
+  ## the pool has any. The leaf is recorded as used before, on the event loop.
+  ##
+  ## https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#protection-best-practices
   if v.kind != ValidatorKind.Local:
     return err("PQ signing supports local validators only")
   if v.pqKeys.isNil:
     return err("PQ keys not derived")
-  v.pqKeys.signedLeaves.withValue(leaf_index, signed):
-    if signed[] != signing_root:
-      return err("Refusing to sign another message at XMSS leaf " &
-        $leaf_index)
-  if not v.pqKeys.leafRecord.isNil:
-    v.pqKeys.leafRecord.register(
-        v.pqKeys.xmss.pubkey, leaf_index, signing_root).isOkOr:
-      return err("Refusing to sign: " & error)
-  v.pqKeys.signedLeaves[leaf_index] = signing_root
-  let signature = (await v.pqKeys.xmss.signAsync(
-      leaf_index, signing_root.data, v.pqKeys.taskpool)).valueOr:
-    return err("XMSS signing failed")
+  v.pqKeys.recentSignatures.withValue(signing_root, signature):
+    return ok signature[]
+  let
+    keys = v.pqKeys
+    leaf_index =
+      if keys.leafRecord.isNil:
+        ? keys.leafCounter.nextLeaf(keys.xmss.leaves)
+      else:
+        ? keys.leafRecord.reserve(
+          keys.xmss.pubkey, keys.xmss.leaves, keys.leafCounter)
+    signature = (await keys.xmss.signAsync(
+        leaf_index, signing_root.data, keys.taskpool)).valueOr:
+      return err("XMSS signing failed")
+  if keys.recentSignatures.len >= MaxRecentSignatures:
+    keys.recentSignatures.clear()
+  keys.recentSignatures[signing_root] = signature
   ok signature
 
 proc getVrfProof*(v: AttachedValidator, slot: Slot): Result[VRFProof, string] =
@@ -1393,18 +1407,13 @@ proc getPqBlockSignature*(
     slot: Slot, block_root: Eth2Digest): Future[PqSignatureResult] {.
     async: (raises: [CancelledError], raw: true).} =
   v.xmssSign(
-    compute_xmss_leaf_index(slot, LEAF_OFFSET_BEACON_PROPOSER),
     compute_block_signing_root(fork, genesis_validators_root, slot, block_root))
 
 proc getPqAttestationSignature*(
     v: AttachedValidator, fork: Fork, genesis_validators_root: Eth2Digest,
     data: AttestationData): Future[PqSignatureResult] {.
-    async: (raises: [CancelledError]).} =
-  let leaf_index = compute_xmss_attestation_leaf_index(
-      data.target.epoch).valueOr:
-    return err("Target epoch has no XMSS leaf")
-  await v.xmssSign(
-    leaf_index,
+    async: (raises: [CancelledError], raw: true).} =
+  v.xmssSign(
     compute_attestation_signing_root(fork, genesis_validators_root, data))
 
 proc getPqPayloadAttestationSignature*(
@@ -1412,7 +1421,6 @@ proc getPqPayloadAttestationSignature*(
     data: PayloadAttestationData): Future[PqSignatureResult] {.
     async: (raises: [CancelledError], raw: true).} =
   v.xmssSign(
-    compute_xmss_leaf_index(data.slot, LEAF_OFFSET_PTC_ATTESTER),
     compute_payload_attestation_message_signing_root(
       fork, genesis_validators_root, data))
 
@@ -1421,20 +1429,31 @@ proc getPqExecutionPayloadEnvelopeSignature*(
     block_slot: Slot, envelope: PqExecutionPayloadEnvelope):
     Future[PqSignatureResult] {.
     async: (raises: [CancelledError], raw: true).} =
-  ## The envelope is signed at the leaf of the slot of its beacon block.
   v.xmssSign(
-    compute_xmss_leaf_index(block_slot, LEAF_OFFSET_EXECUTION_PAYLOAD_ENVELOPE),
     compute_execution_payload_envelope_signing_root(
       fork, genesis_validators_root, envelope.slot.epoch, envelope))
 
 proc getPqProposerPreferencesSignature*(
     v: AttachedValidator, fork: Fork, genesis_validators_root: Eth2Digest,
     data: ProposerPreferences): Future[PqSignatureResult] {.
-    async: (raises: [CancelledError], raw: true).} =
+    async: (raises: [CancelledError]).} =
   ## A validator MUST NOT sign two different preferences for the same
   ## proposal slot, even if the dependent root changes.
-  v.xmssSign(
-    compute_xmss_leaf_index(
-      data.proposal_slot, LEAF_OFFSET_PROPOSER_PREFERENCES),
-    compute_proposer_preferences_signing_root(
-      fork, genesis_validators_root, data))
+  if v.pqKeys.isNil:
+    return err("PQ keys not derived")
+  let signing_root = compute_proposer_preferences_signing_root(
+    fork, genesis_validators_root, data)
+  v.pqKeys.signedPreferences.withValue(data.proposal_slot, signed):
+    if signed[] != signing_root:
+      return err("Other proposer preferences are signed for slot " &
+        $data.proposal_slot)
+  do:
+    # Those of past epochs are of no more use
+    var past: seq[Slot]
+    for slot in v.pqKeys.signedPreferences.keys:
+      if slot.epoch + 2 < data.proposal_slot.epoch:
+        past.add slot
+    for slot in past:
+      v.pqKeys.signedPreferences.del slot
+    v.pqKeys.signedPreferences[data.proposal_slot] = signing_root
+  await v.xmssSign(signing_root)

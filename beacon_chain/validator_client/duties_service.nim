@@ -1140,9 +1140,9 @@ proc sendProposerPreferences*(
         target_gas_limit: vc.getGasLimit(validator))
 
       if vc.isPqEpoch(duty.slot.epoch):
-        # [Modified in PQ] An XMSS signature at the leaf of the proposal slot:
-        # signing other preferences for that slot, such as after a change of
-        # the dependent root, is refused, and not tried again
+        # [Modified in PQ] The validator pool refuses to sign other
+        # preferences for a slot, such as after a change of the dependent
+        # root, which are then not tried again
         let signature = (await validator.getPqProposerPreferencesSignature(
             fork, genesis_validators_root, data)).valueOr:
           warn "Unable to sign proposer preferences",
