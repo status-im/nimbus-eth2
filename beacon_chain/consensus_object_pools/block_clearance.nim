@@ -558,7 +558,6 @@ proc verifyEnvelope*(
     hash_tree_root(reqs) == bid.execution_requests_root and
 
     # [REJECT] The execution request counts are within their limits
-    reqs.deposits.lenu64 <= MAX_DEPOSIT_REQUESTS_PER_PAYLOAD and
     verify_execution_requests_limits(reqs).isOk and
 
     # [REJECT] The number of withdrawals is within the limit
