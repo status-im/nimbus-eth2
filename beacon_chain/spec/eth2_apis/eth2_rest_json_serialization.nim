@@ -638,7 +638,8 @@ proc writeValue*(w: var RestJsonWriter, value: HashedValidatorPubKey) {.writer.}
 
 proc readValue*(
     r: var RestJsonReader,
-    value: var (Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes64)
+    value: var (Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes40 |
+      heze.Bytes80)
 ) {.reader.} =
   try:
     hexToByteArray(r.readValue(string), value.data)
@@ -647,7 +648,8 @@ proc readValue*(
 
 proc writeValue*(
     w: var RestJsonWriter,
-    value: Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes64
+    value: Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes40 |
+      heze.Bytes80
 ) {.writer.} =
   w.write0xHex(value.data)
 

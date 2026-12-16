@@ -1477,7 +1477,7 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     TOPIC_SUBSCRIBE_THRESHOLD_SLOTS = 64
     HYSTERESIS_BUFFER = 16
 
-  static: doAssert high(ConsensusFork) == ConsensusFork.Heze
+  static: doAssert high(ConsensusFork) == ConsensusFork.Pq
 
   let
     head = node.dag.head
@@ -1551,8 +1551,8 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     removeCapellaMessageHandlers,  # electra (capella handlers, different forkDigest)
     removeFuluMessageHandlers,
     removeGloasMessageHandlers,
-    removePqMessageHandlers,
-    removeGloasMessageHandlers     # heze (gloas handlers, different forkDigest)
+    removeGloasMessageHandlers,    # heze (gloas handlers, different forkDigest)
+    removePqMessageHandlers
   ]
 
   for gossipEpoch in oldGossipEpochs:
@@ -1569,8 +1569,8 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     addCapellaMessageHandlers,  # electra (capella handlers, different forkDigest)
     addFuluMessageHandlers,
     addGloasMessageHandlers,
-    addPqMessageHandlers,
-    addGloasMessageHandlers     # heze (gloas handlers, different forkDigest)
+    addGloasMessageHandlers,    # heze (gloas handlers, different forkDigest)
+    addPqMessageHandlers
   ]
 
   for gossipEpoch in newGossipEpochs:

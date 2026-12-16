@@ -1042,7 +1042,7 @@ proc buildPqBlock*(
       if shouldExtendPayload: {skipApplyParentExecutionPayload} else: {}
     blck = makeBeaconBlockWithRewards(
         node.dag.cfg, pqState, cache[], validator_index, randao_reveal,
-        Eth1Data(), graffiti, attestations, proof,
+        graffiti, attestations, proof,
         node.validatorChangePool[].getPqBeaconBlockValidatorChanges(
           node.dag.cfg, pqState.data),
         bid, parentExecutionRequests, verificationFlags).valueOr:
