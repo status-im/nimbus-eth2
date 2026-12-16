@@ -26,7 +26,7 @@ const
   # The handlers of the `epoch_processing` runner that are run below. One
   # that is not listed fails the suite.
   knownEpochHandlers = [
-    "builder_pending_payments",
+    "attesting_set_update", "builder_pending_payments",
     "effective_balance_updates",
     "historical_summaries_update", "inactivity_updates",
     "justification_and_finalization", "participation_flag_updates",
@@ -153,6 +153,8 @@ proc runEpochProcessingTests() {.raises: [OSError].} =
     call
     Result[void, cstring].ok()
 
+  runEpochCases("attesting_set_update", "Attesting set update"):
+    unconditional process_attesting_set_update(cfg, state, cache)
   runEpochCases("builder_pending_payments", "Builder pending payments"):
     process_builder_pending_payments(cfg, state, cache)
   runEpochCases("effective_balance_updates", "Effective balance updates"):
@@ -209,7 +211,7 @@ proc runRewardsCase(testDir: string) =
     var info: altair.EpochInfo
     info.init(state[])
     let base_reward_per_increment =
-      get_base_reward_per_increment(info.balances.current_epoch)
+      get_base_reward_per_increment(info.balances.total_active_stake)
     var
       flagDeltas2 = [
         Deltas.init(state[].validators.len),

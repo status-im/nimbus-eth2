@@ -178,17 +178,31 @@ proc getAttestationsForBlock*(
   var
     res: seq[pq.Attestation]
     signature_count = 0'u64
+    orbit_signature_count = 0'u64
   for candidate in candidates:
     if signature_count == signature_budget or
         res.lenu64 == MAX_ATTESTATIONS_PQ:
       break
-    let room = (signature_budget - signature_count).int
-    var group = candidate.attesters
-    if group.len > room:
-      # The attesters of the lowest indices, as the spec takes them in the
-      # order received and this pool has no order of arrival
-      group.setLen(room)
-    signature_count += group.lenu64
+    # The attesters of the lowest indices, as the spec takes them in the
+    # order received and this pool has no order of arrival, with at most
+    # `MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK` of the orbit
+    let epoch = candidate.data.slot.epoch
+    var group: seq[PqSingleAttestation]
+    for single in candidate.attesters:
+      if signature_count == signature_budget:
+        break
+      let is_orbit =
+        state.has_attesting_set(epoch) and
+        state.get_attesting_set(epoch).orbit.binarySearch(
+          single.attester_index) >= 0
+      if is_orbit:
+        if orbit_signature_count == MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK:
+          continue
+        inc orbit_signature_count
+      group.add single
+      inc signature_count
+    if group.len == 0:
+      continue
 
     # `compute_attestation_from_group`
     var

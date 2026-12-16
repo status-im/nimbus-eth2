@@ -2060,7 +2060,7 @@ proc process_block*(
 # PQ block processing
 # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#block-processing
 #
-# Execution layer requests name validators and builders by 16 zero bytes
+# Execution layer requests name validators and builders by 8 zero bytes
 # followed by their XMSS public key. Registries are searched linearly, as in
 # the spec; the devnet registries are small.
 
@@ -2110,13 +2110,17 @@ proc process_randao*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-process_deposit_request
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-process_deposit_request
 func process_deposit_request*(
     cfg: RuntimeConfig, state: var pq.BeaconState,
     deposit_request: DepositRequest,
     flags: UpdateFlags): Result[void, cstring] =
+  # [New in PQ:EIP8530] A deposit to a BLS key is ignored
+  if is_legacy_pubkey(deposit_request.pubkey):
+    return ok()
+  let pubkey = compute_validator_deposit_pubkey(
+    deposit_request.pubkey, deposit_request.withdrawal_credentials)
   # [New in PQ:EIP8205]
-  let pubkey = compute_deposit_pubkey(deposit_request.pubkey)
   state.get_validator_preregistration(pubkey).isErrOr:
     if deposit_request.withdrawal_credentials != value.withdrawal_credentials:
       return ok()
@@ -2358,8 +2362,11 @@ func process_validator_preregistration_request*(
     return
   if state.findValidatorIndex(request.pubkey).isSome:
     return
+  # `is_pending_validator`
   for pending_deposit in state.pending_deposits:
-    if compute_deposit_pubkey(pending_deposit.pubkey) == request.pubkey:
+    if compute_validator_deposit_pubkey(
+        pending_deposit.pubkey, pending_deposit.withdrawal_credentials) ==
+        request.pubkey:
       return
 
   state.validator_preregistrations.add ValidatorPreregistration(
@@ -2404,9 +2411,11 @@ func process_voluntary_exit_request*(
 
   discard initiate_validator_exit(cfg, state, index, ExitQueueInfo(), cache)
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-verify_execution_requests_limits
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/p2p-interface.md#modified-verify_execution_requests_limits
 func verify_execution_requests_limits*(
     requests: pq.ExecutionRequests): Result[void, cstring] =
+  ## PQ keeps the limits of Heze: the preregistration and voluntary exit
+  ## requests have none.
   if requests.withdrawals.lenu64 > MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD:
     return err("too many withdrawal requests")
   if requests.consolidations.lenu64 > MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD:
@@ -2416,29 +2425,24 @@ func verify_execution_requests_limits*(
     return err("too many builder deposit requests")
   if requests.builder_exits.lenu64 > MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD:
     return err("too many builder exit requests")
-  # [New in PQ:EIP8205]
-  if requests.validator_preregistrations.lenu64 >
-      MAX_VALIDATOR_PREREGISTRATION_REQUESTS_PER_PAYLOAD:
-    return err("too many validator preregistration requests")
-  if requests.builder_preregistrations.lenu64 >
-      MAX_BUILDER_PREREGISTRATION_REQUESTS_PER_PAYLOAD:
-    return err("too many builder preregistration requests")
-  # [New in PQ]
-  if requests.voluntary_exits.lenu64 > MAX_VOLUNTARY_EXIT_REQUESTS_PER_PAYLOAD:
-    return err("too many voluntary exit requests")
+  if requests.validator_pq_registrations.lenu64 >
+      MAX_VALIDATOR_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD:
+    return err("too many validator PQ registration requests")
+  if requests.builder_pq_registrations.lenu64 >
+      MAX_BUILDER_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD:
+    return err("too many builder PQ registration requests")
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#modified-apply_parent_execution_payload
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-apply_parent_execution_payload
 proc apply_parent_execution_payload*(
     cfg: RuntimeConfig, state: var pq.BeaconState,
     requests: pq.ExecutionRequests,
     cache: var StateCache): Result[void, cstring] =
+  ## The PQ registration requests of a Heze payload are not processed.
   let
     parent_bid = state.latest_execution_payload_bid
     parent_slot = state.latest_block_header.slot
     parent_epoch = parent_slot.epoch
-
-  ? verify_execution_requests_limits(requests)
 
   # Settle the builder payment before the requests so that a builder exit
   # request is rejected while the payment is pending
@@ -2478,7 +2482,20 @@ proc apply_parent_execution_payload*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-process_parent_execution_payload
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-compute_pre_fork_execution_requests_root
+func compute_pre_fork_execution_requests_root*(
+    requests: pq.ExecutionRequests): Eth2Digest =
+  ## The root of ``requests`` as the Heze ``ExecutionRequests``.
+  hash_tree_root(heze.ExecutionRequests(
+    deposits: requests.deposits,
+    withdrawals: requests.withdrawals,
+    consolidations: requests.consolidations,
+    builder_deposits: requests.builder_deposits,
+    builder_exits: requests.builder_exits,
+    validator_pq_registrations: requests.validator_pq_registrations,
+    builder_pq_registrations: requests.builder_pq_registrations))
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-process_parent_execution_payload
 proc process_parent_execution_payload*(
     cfg: RuntimeConfig, state: var pq.BeaconState,
     blck: pq.SomeBeaconBlock, flags: UpdateFlags,
@@ -2494,8 +2511,21 @@ proc process_parent_execution_payload*(
         "process_parent_execution_payload: execution requests not empty")
     return ok()
 
+  # [Modified in PQ:EIP8530]
+  let requests_root =
+    if parent_bid.slot.epoch < cfg.PQ_FORK_EPOCH:
+      # Parent was FULL before the upgrade -- its bid commits to the Heze type
+      if requests.validator_preregistrations.len > 0 or
+          requests.builder_preregistrations.len > 0 or
+          requests.voluntary_exits.len > 0:
+        return err(
+          "process_parent_execution_payload: PQ requests in a Heze payload")
+      compute_pre_fork_execution_requests_root(requests)
+    else:
+      hash_tree_root(requests)
+
   # Parent was FULL -- verify the bid commitment and apply the payload
-  if not (hash_tree_root(requests) == parent_bid.execution_requests_root):
+  if not (requests_root == parent_bid.execution_requests_root):
     return err(
       "process_parent_execution_payload: execution requests root mismatch")
 
@@ -2559,6 +2589,10 @@ proc process_operations(
   for op in body.attestations:
     operations_rewards.attestations += ? process_attestation(
       state, op, flags, base_reward_per_increment, parent_slot, cache)
+  # [New in PQ:EIP8558]
+  if get_orbit_attestation_signature_count(state, body, cache) >
+      MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK:
+    return err("too many orbit attestation signatures")
 
   ok(operations_rewards)
 
@@ -2642,10 +2676,9 @@ proc process_block*(
   ? process_randao(state, blck.body, flags, cache)
   # [Modified in Heze:EIP8015] Removed `process_eth1_data`
 
-  let
-    total_active_balance = get_total_active_balance(state, cache)
-    base_reward_per_increment =
-      get_base_reward_per_increment(total_active_balance)
+  # [Modified in PQ:EIP8558] Of the stake of all active validators
+  let base_reward_per_increment =
+    get_base_reward_per_increment(get_total_active_stake(state))
   # [Modified in PQ] Removed `process_sync_aggregate`
   process_operations(
     cfg, state, blck.body, base_reward_per_increment, flags, cache,

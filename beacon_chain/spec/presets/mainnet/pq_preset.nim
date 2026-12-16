@@ -10,6 +10,15 @@
 # Mainnet preset - PQ
 # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/presets/mainnet/pq.yaml
 const
+  # Misc
+  # ---------------------------------------------------------------
+  # 2**5 (= 32)
+  PTC_SIZE_PQ*: uint64 = 32
+  # 3 epochs
+  ATTESTING_SET_EPOCHS*: uint64 = 3
+  # 2**14 (= 16,384) validators
+  ATTESTING_SET_LIMIT*: uint64 = 16384
+
   # Max operations per block
   # ---------------------------------------------------------------
   # 2**4 (= 16)
@@ -18,6 +27,8 @@ const
   MAX_ATTESTATION_SIGNATURES_PER_BLOCK*: uint64 = 1024
   # 2**7 (= 128) signatures
   MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK*: uint64 = 128
+  # 2**7 (= 128) signatures
+  MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK*: uint64 = 128
   # 2**6 (= 64) attester slashings
   MAX_ATTESTER_SLASHINGS_PQ*: uint64 = 64
 

@@ -556,6 +556,7 @@ proc process_block*(
 
       let tally = self.backend.mgetPtcTally(
         pa.data.beacon_block_root, pa.data.slot)
+      tally.ptc_size = seats.len
       for i in 0 ..< seats.len:
         if seats[i] in attesting:
           tally.voted[i] = true

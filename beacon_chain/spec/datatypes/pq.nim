@@ -32,9 +32,11 @@ import
   ../[digest, xmss, pq_vrf],
   kzg4844/[kzg, kzg_abi]
 
-from ./altair import ParticipationFlags
+from ./altair import ParticipationFlags, TIMELY_TARGET_WEIGHT
 from ./capella import HistoricalSummary, Withdrawal
 from ./deneb import Blobs
+from ./heze import
+  ValidatorPQRegistrationRequests, BuilderPQRegistrationRequests
 from ./gloas import
   Builder, SignedExecutionPayloadEnvelope, AggregationBits, AttestingIndices,
   BuilderDepositRequests,
@@ -52,6 +54,23 @@ const
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#legacy-domains
   LEGACY_XMSS_PUBKEY_DOMAIN*: byte = 0x00
   LEGACY_VRF_ROOT_DOMAIN*: byte = 0x01
+  LEGACY_DEPOSIT_PUBKEY_DOMAIN*: byte = 0x02
+
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#incentivization-weights
+  TIMELY_SOURCE_WEIGHT_PQ*: uint64 = 15
+  TIMELY_HEAD_WEIGHT_PQ*: uint64 = 15
+
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#participation-flag-weights
+  PARTICIPATION_FLAG_WEIGHTS_PQ*: array[TimelyFlag, uint64] = [
+    TIMELY_SOURCE_WEIGHT_PQ, uint64 altair.TIMELY_TARGET_WEIGHT,
+    TIMELY_HEAD_WEIGHT_PQ]
+
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#domains
+  DOMAIN_ORBIT* = DomainType([byte 0x12, 0x00, 0x00, 0x00])
+
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/beacon-chain.md#execution-layer-triggered-requests
+  VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE*: byte = 0x05
+  BUILDER_PQ_REGISTRATION_REQUEST_TYPE*: byte = 0x06
 
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#execution-layer-triggered-requests
   VALIDATOR_PREREGISTRATION_REQUEST_TYPE*: byte = 0x07
@@ -179,6 +198,24 @@ type
     pubkey*: XMSSPubkey
     withdrawal_credentials*: Eth2Digest
 
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-attestingsetindices
+  AttestingSetIndices* = seq[uint64]
+    ## A progressive list of up to `ATTESTING_SET_LIMIT` validator indices,
+    ## of a core or an orbit
+
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-attestingset
+  AttestingSet* = object
+    epoch*: Epoch
+    core*: AttestingSetIndices
+      ## Ordered by core rank
+    orbit*: AttestingSetIndices
+      ## Ordered by index
+    orbit_candidate_count*: uint64
+
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-attestingsets
+  AttestingSets* = HashArray[Limit ATTESTING_SET_EPOCHS, AttestingSet]
+    ## Indexed by epoch modulo `ATTESTING_SET_EPOCHS`
+
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#builderpreregistration
   BuilderPreregistration* = object
     pubkey*: XMSSPubkey
@@ -193,17 +230,18 @@ type
   BuilderPreregistrationRequests* = seq[BuilderPreregistrationRequest]
   VoluntaryExitRequests* = seq[VoluntaryExitRequest]
 
-  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#executionrequests
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#executionrequests
   ExecutionRequests* {.sszActiveFields: [
-      1, 1, 1, 1, 1, 0, 0, 1, 1, 1].} = object
+      1, 1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
     deposits*: DepositRequests
     withdrawals*: WithdrawalRequests
     consolidations*: ConsolidationRequests
     builder_deposits*: BuilderDepositRequests
     builder_exits*: BuilderExitRequests
-    # [Modified in PQ]
-    # Removed `validator_pq_registrations`
-    # Removed `builder_pq_registrations`
+    # Kept for the requests of a Heze payload that a PQ block applies, and
+    # otherwise not processed
+    validator_pq_registrations*: heze.ValidatorPQRegistrationRequests
+    builder_pq_registrations*: heze.BuilderPQRegistrationRequests
     # [New in PQ:EIP8205]
     validator_preregistrations*: ValidatorPreregistrationRequests
     builder_preregistrations*: BuilderPreregistrationRequests
@@ -244,7 +282,7 @@ type
   BeaconState* {.sszActiveFields: [
       1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
       1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 1, 1, 1, 1, 0, 0, 1, 1].} = object
+      1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1].} = object
     # Versioning
     genesis_time*: uint64
     genesis_validators_root*: Eth2Digest
@@ -332,9 +370,10 @@ type
     latest_execution_payload_bid*: gloas.ExecutionPayloadBid
 
     payload_expected_withdrawals*: HashSeq[Withdrawal]
+    # [Modified in PQ:EIP8530] Each committee has `PTC_SIZE_PQ` members
     ptc_window*:
       HashArray[Limit ((2 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH),
-        HashArray[Limit PTC_SIZE, uint64]]
+        HashArray[Limit PTC_SIZE_PQ, uint64]]
 
     # [Modified in PQ]
     # Removed `validator_pq_registrations`
@@ -344,6 +383,9 @@ type
     builder_preregistrations*: HashSeq[BuilderPreregistration]
     # [Modified in PQ:EIP8558]
     # Removed `aggregation_committee_window`
+    # [New in PQ:EIP8558]
+    attesting_sets*: AttestingSets
+    core_entry_balance*: Gwei
 
   # TODO Careful, not nil analysis is broken / incomplete and the semantics will
   #      likely change in future versions of the language:

@@ -486,7 +486,7 @@ proc getExecutionPayload*(
   ok EngineBid[consensusFork](eps: eps, execution_requests: requests)
 
 # PQ
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#execution-requests
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#execution-requests
 
 func decodePqPayloadRequests(
     eps: gloas.ExecutionPayloadForSigning): Result[pq.ExecutionRequests, string] =
@@ -509,6 +509,10 @@ func decodePqPayloadRequests(
       of CONSOLIDATION_REQUEST_TYPE: decodeInto(consolidations)
       of BUILDER_DEPOSIT_REQUEST_TYPE: decodeInto(builder_deposits)
       of BUILDER_EXIT_REQUEST_TYPE: decodeInto(builder_exits)
+      of VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE:
+        decodeInto(validator_pq_registrations)
+      of BUILDER_PQ_REGISTRATION_REQUEST_TYPE:
+        decodeInto(builder_pq_registrations)
       # [New in PQ:EIP8205]
       of VALIDATOR_PREREGISTRATION_REQUEST_TYPE:
         decodeInto(validator_preregistrations)

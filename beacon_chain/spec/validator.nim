@@ -570,7 +570,16 @@ func get_beacon_proposer_indices*(
   let seed = get_seed(state, epoch, DOMAIN_BEACON_PROPOSER)
 
   debugGloasComment "temporary workaround for Gloas"
-  when typeof(state).kind >= ConsensusFork.Gloas:
+  when state is pq.BeaconState:
+    # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-get_beacon_proposer_indices
+    # [Modified in PQ:EIP8558] Proposers are drawn from all the attesting
+    # candidates, not only the attesting set
+    var indices = newSeqOfCap[ValidatorIndex](state.validators.len)
+    for vidx in get_attesting_candidates(state, epoch):
+      indices.add vidx
+    let proposers = compute_proposer_indices(state, epoch, seed, indices)
+    proposers.mapIt(Opt.some(it))
+  elif typeof(state).kind >= ConsensusFork.Gloas:
     # [Modified in Gloas:EIP8045] Build the active-and-unslashed candidate
     # set in a single pass, avoiding a second copy of the active indices.
     var indices = newSeqOfCap[ValidatorIndex](state.validators.len)

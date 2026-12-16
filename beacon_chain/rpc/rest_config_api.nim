@@ -223,6 +223,10 @@ proc installConfigApiHandlers*(router: var RestRouter, node: BeaconNode) =
             Base10.toString(uint64(cfg.PQ_FORK_EPOCH)),
           UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY:
             Base10.toString(cfg.UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY),
+          CORE_SIZE:
+            Base10.toString(cfg.CORE_SIZE),
+          ORBIT_SIZE:
+            Base10.toString(cfg.ORBIT_SIZE),
 
           SECONDS_PER_SLOT:
             Base10.toString(uint64(cfg.timeParams.SLOT_DURATION.seconds)),
