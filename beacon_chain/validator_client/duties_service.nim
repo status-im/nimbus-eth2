@@ -80,17 +80,17 @@ func isPqEpoch(vc: ValidatorClientRef, epoch: Epoch): bool =
   vc.isPqScheduled() and len(vc.forks) > 0 and vc.isPastPqFork(epoch)
 
 proc fetchPqXmssCaches(
-    vc: ValidatorClientRef, records: Table[ValidatorPubKey, uint64]
+    vc: ValidatorClientRef, files: PqKeyFiles, ranges: PqKeyRanges
 ): Future[XmssTreeCaches] {.async: (raises: [CancelledError]).} =
-  ## The XMSS tree caches of the local validators of ``records``, their
-  ## records in the files of `--vrf-state-url` and `--xmss-cache-url`. A cache
-  ## loads against the XMSS public key only, which is not known without the
-  ## trees: it is that of the validator whose index is the index of the
-  ## record, as on a devnet, if that validator has the public parameter of
-  ## the local key.
+  ## The caches of the PQ keys of the local validators: those the validator
+  ## client wrote when it last ran, and for the others, their records in the
+  ## files of the genesis tooling. The records of a validator are those of
+  ## its account in the mnemonic of the network, as on a devnet, if the
+  ## validator of that index has the public parameter of the local key: a
+  ## cache loads against the XMSS public key only, which is not known
+  ## without the trees.
   var res = vc.attachedValidators[].loadPqTreeCache()
-  let cacheSource = xmssCacheSource(
-      vc.config.xmssCacheUrl, vc.config.vrfStateUrl).valueOr:
+  if files.xmss.isNone and files.vrf.isNone:
     return res
   var
     params: Table[ValidatorPubKey, array[XMSS_PUBLIC_PARAM_SIZE, byte]]
@@ -102,8 +102,13 @@ proc fetchPqXmssCaches(
       params[pubkey] = param
   if len(params) == 0:
     return res
-  for pubkey, record in records:
-    if record > uint64(high(int32)) or pubkey notin params:
+  for pubkey in params.keys:
+    let
+      validator = vc.attachedValidators[].getValidator(pubkey).valueOr:
+        continue
+      record = validator.pqAccount.valueOr:
+        continue
+    if record > uint64(high(int32)):
       continue
     let item =
       try:
@@ -112,78 +117,21 @@ proc fetchPqXmssCaches(
                          index: RestValidatorIndex(record)),
           vc.getMode()[FnKind.getValidators])
       except ValidatorApiError as exc:
-        debug "Unable to get validator of XMSS tree cache record",
+        debug "Unable to get validator of PQ key cache record",
               record = record, reason = exc.getFailureReason()
         continue
     if item.isSome() and params.getOrDefault(pubkey) ==
         item.get().validator.pubkey.publicParam:
       owners[record] = (pubkey, item.get().validator.pubkey)
   for pubkey, cache in await fetchXmssTreeCaches(
-      cacheSource, owners, len(params)):
+      files, ranges, owners, len(params)):
     res[pubkey] = cache
   res
-
-proc loadPqVrfTreeStates(
-    vc: ValidatorClientRef, leaves: Table[Eth2Digest, ValidatorPubKey]) =
-  ## Complete the VRF trees of the local validators of ``leaves``, named by
-  ## leaf 1 of their tree, from the file of `--vrf-state-url`.
-  let
-    pool = vc.attachedValidators
-    records = findVrfTreeStates(vc.pqVrfTreeStates, leaves)
-  var states: seq[(AttachedValidator, VrfTreeState)]
-  for pubkey in leaves.values:
-    let validator = pool[].getValidator(pubkey).valueOr:
-      continue
-    if not validator.needsVrfTreeState:
-      continue
-    let state =
-      if pubkey in records:
-        VrfTreeState.init(vc.pqVrfTreeStates, records.getOrDefault(pubkey))
-      else:
-        Opt.none(VrfTreeState)
-    if state.isNone:
-      error "No VRF tree state for PQ validator, it cannot propose; " &
-            "see --vrf-state-url", validator = shortLog(validator)
-      continue
-    states.add (validator, state.get)
-  for validator in pool[].loadVrfTreeStates(states):
-    error "VRF tree state is not that of the PQ validator",
-          validator = shortLog(validator)
-
-proc scheduleVrfTreeStatesRetry(vc: ValidatorClientRef) =
-  vc.pqVrfRetryPause =
-    if vc.pqVrfRetryPause == ZeroDuration:
-      chronos.seconds(15)
-    else:
-      min(vc.pqVrfRetryPause * 2, chronos.minutes(5))
-  vc.pqVrfRetryAt = Moment.now() + vc.pqVrfRetryPause
-
-proc retryVrfTreeStates(
-    vc: ValidatorClientRef) {.async: (raises: [CancelledError]).} =
-  ## Download the file of `--vrf-state-url` again, with growing pauses, when
-  ## the download failed and local validators lack their VRF tree state,
-  ## without which they cannot propose.
-  if vc.config.vrfStateUrl.isNone or len(vc.pqVrfTreeStates) > 0 or
-      Moment.now() < vc.pqVrfRetryAt:
-    return
-  let missing = vc.attachedValidators[].pqVrfMissingLeaves()
-  if len(missing) == 0:
-    return
-  vc.pqVrfTreeStates = await fetchVrfTreeStates(vc.config.vrfStateUrl.get)
-  if len(vc.pqVrfTreeStates) == 0:
-    vc.scheduleVrfTreeStatesRetry()
-    info "VRF tree states not available, PQ validators cannot propose; " &
-         "trying again", url = vc.config.vrfStateUrl.get,
-         pause = vc.pqVrfRetryPause
-    return
-  vc.loadPqVrfTreeStates(missing)
-  if len(vc.attachedValidators[].pqVrfMissingLeaves()) == 0:
-    info "Loaded VRF tree states of PQ validators, they can propose"
 
 proc derivePqKeys(
     service: DutiesServiceRef
 ) {.async: (raises: [CancelledError]).} =
-  ## Derive the XMSS key and the VRF tree of the local validators that do not
+  ## Derive the XMSS key and the VRF key of the local validators that do not
   ## have them yet, as the beacon node does for its validators.
   let
     vc = service.client
@@ -219,11 +167,23 @@ proc derivePqKeys(
     pool[].pqSeedSource = Opt.some seedSource
   pool[].assignPqAccountSeeds()
 
-  await vc.retryVrfTreeStates()
-
-  let secondLeaves = pool[].pqVrfSecondLeaves()
-  if len(secondLeaves) == 0:
+  var pending = 0
+  for validator in pool[].items():
+    if validator.needsPqKeys:
+      inc pending
+  if pending == 0:
     return
+
+  let files = pqKeyFiles(vc.config.xmssCacheUrl, vc.config.pqVrfCacheUrl())
+  if pool[].pqKeyRanges.isNone:
+    let ranges = (await fetchPqKeyRanges(
+        files, vc.config.pqXmssLeaves, vc.config.pqVrfSlots)).valueOr:
+      if not vc.pqKeyRangesLogged:
+        vc.pqKeyRangesLogged = true
+        error "PQ validator keys cannot be derived, the validators cannot " &
+              "do duties", reason = error
+      return
+    pool[].pqKeyRanges = Opt.some ranges
 
   if pool[].xmssLeafRecord.isNil:
     # An XMSS key must never sign two messages at one leaf, across restarts
@@ -237,22 +197,9 @@ proc derivePqKeys(
   if len(pool[].pqTreeCachePath) == 0:
     pool[].pqTreeCachePath = vc.config.validatorsDir() / PqTreeCacheName
 
-  if not vc.pqArtifactsFetched:
-    if vc.config.vrfStateUrl.isSome:
-      vc.pqVrfTreeStates = await fetchVrfTreeStates(vc.config.vrfStateUrl.get)
-      if len(vc.pqVrfTreeStates) == 0:
-        # A network that comes back later is not missed
-        vc.scheduleVrfTreeStatesRetry()
-    vc.pqArtifactsFetched = true
-
-  let
-    records = findVrfTreeStates(vc.pqVrfTreeStates, secondLeaves)
-    xmssCaches = await vc.fetchPqXmssCaches(records)
+  let xmssCaches =
+    await vc.fetchPqXmssCaches(files, pool[].pqKeyRanges.get)
   pool[].initPqKeys(xmssCaches)
-  vc.loadPqVrfTreeStates(secondLeaves)
-
-  info "Preparing XMSS bottom trees", validators = len(secondLeaves)
-  pool.preparePqLeavesFrom(vc.currentSlot())
   pool[].savePqTreeCache()
 
 proc pollForPqValidatorIndices(
@@ -262,17 +209,9 @@ proc pollForPqValidatorIndices(
   ## keys of the validators: each local validator is looked up by the key
   ## derived from its keystore.
   const ConcurrentRequests = 16
-  let
-    vc = service.client
-    currentSlot = vc.currentSlot()
+  let vc = service.client
 
   await service.derivePqKeys()
-
-  if vc.pqLeavesAheadEpoch != Opt.some(currentSlot.epoch()):
-    # The leaves of slots cross into their next tree every 8192 slots, first
-    # at slot 4096, for all keys at once
-    vc.pqLeavesAheadEpoch = Opt.some(currentSlot.epoch())
-    vc.attachedValidators.preparePqLeavesAhead(currentSlot)
 
   let
     start = Moment.now()
@@ -334,7 +273,8 @@ proc pollForPqValidatorIndices(
         if validator.vrfRoot.isSome and
             validator.vrfRoot != Opt.some(data.validator.vrf_root):
           # Its RANDAO reveals would not verify: every proposal is invalid
-          error "VRF root of PQ validator does not match its VRF tree",
+          error "VRF root of PQ validator does not match its VRF key; " &
+                "see --pq-vrf-slots",
                 validator = shortLog(validator), index = data.index,
                 vrf_root = shortLog(data.validator.vrf_root),
                 derived = shortLog(validator.vrfRoot.get())

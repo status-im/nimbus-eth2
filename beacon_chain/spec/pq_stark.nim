@@ -52,7 +52,7 @@ type
     threads*: int
       ## Threads of the leanVM prover; 0: one per physical core
 
-  Claim = array[64, byte]
+  Claim = array[XMSS_PUBKEY_SIZE + XMSS_MESSAGE_SIZE, byte]
 
   StarkError* = object of CatchableError
 
@@ -155,8 +155,10 @@ func sortedClaims(statements: openArray[XMSSAggregateStatement]): seq[Claim] =
   for statement in statements:
     for pubkey in statement.pubkeys:
       var claim: Claim
-      claim[0 ..< 32] = pubkey.blob
-      claim[32 ..< 64] = statement.message.data
+      # The message of a claim is the signing root padded to 40 bytes, as
+      # leanXMSS signs it
+      claim[0 ..< XMSS_PUBKEY_SIZE] = pubkey.blob
+      claim[XMSS_PUBKEY_SIZE ..< XMSS_PUBKEY_SIZE + 32] = statement.message.data
       claims.add claim
   claims.sort(cmpClaim)
   var res: seq[Claim]
@@ -167,7 +169,7 @@ func sortedClaims(statements: openArray[XMSSAggregateStatement]): seq[Claim] =
 
 func encodeClaims(claims: openArray[Claim]): seq[byte] =
   ## `AggregateClaims::to_bytes`: XMSS claims, no SPHINCS claims, no DA root.
-  var res = newSeqOfCap[byte](8 + 64 * claims.len + 8 + 1)
+  var res = newSeqOfCap[byte](8 + sizeof(Claim) * claims.len + 8 + 1)
   res.add claims.len.uint64.toBytesLE()
   for claim in claims:
     res.add claim
@@ -211,7 +213,7 @@ func encodeAggregate(
   res.addU64(rawXmss.len.uint64)
   for (pubkey, message, signature) in rawXmss:
     res.add pubkey.blob
-    res.add message.data
+    res.add toXmssMessage(message.data).expect("a signing root")
     res.add signature.blob
   res
 

@@ -9,9 +9,9 @@
 {.used.}
 
 import
-  std/[algorithm, options, os],
+  std/[options, os],
   unittest2,
-  stew/io2,
+  stew/[byteutils, io2],
   ../beacon_chain/spec/[pq_vrf, xmss],
   ../beacon_chain/beacon_clock,
   ../beacon_chain/validators/[pq_key_files, pq_tree_cache, validator_duties],
@@ -35,6 +35,9 @@ const
     ("CAPELLA", "0x40000038", 0'u64), ("DENEB", "0x50000038", 0'u64),
     ("ELECTRA", "0x60000038", 0'u64), ("FULU", "0x70000038", 0'u64)]
   pqVersion = Version([byte 0x90, 0, 0, 0x38])
+  testRanges = PqKeyRanges(
+    # Small ranges, so that the tests hash few keys
+    xmss: (0'u32, 2047'u32), vrf: (0'u32, 4095'u32))
   gloasVersion = Version([byte 0x80, 0, 0, 0x38])
 
 suite "PQ validator client":
@@ -103,45 +106,53 @@ suite "PQ validator client":
         previous_version: gloasVersion, current_version: pqVersion,
         epoch: Epoch(1))) == ConsensusFork.Fulu
 
-  test "XMSS tree cache source":
+  test "Files of the genesis tooling":
+    let
+      none = pqKeyFiles(none(string), none(string))
+      both = pqKeyFiles(some("/a/keys.xmss"), some("/b/keys.vrf"))
+      fromVrf = pqKeyFiles(none(string), some("https://host/keys.vrf"))
+      fromXmss = pqKeyFiles(some("/a/keys.xmss"), none(string))
+      other = pqKeyFiles(none(string), some("https://host/keys.bin"))
     check:
-      xmssCacheSource(none(string), none(string)).isNone
-      xmssCacheSource(some("/a/keys.xmss"), some("/b/keys.vrf")) ==
-        Opt.some((source: "/a/keys.xmss", guessed: false))
-      xmssCacheSource(none(string), some("https://host/keys.vrf")) ==
-        Opt.some((source: "https://host/keys.xmss", guessed: true))
-      # Only a `.vrf` file has a cache file beside it
-      xmssCacheSource(none(string), some("https://host/keys.bin")).isNone
+      none.xmss.isNone and none.vrf.isNone and none.params.isNone
+      both.xmss == Opt.some("/a/keys.xmss")
+      both.vrf == Opt.some("/b/keys.vrf")
+      both.params == Opt.some("/a/keys.json")
+      not both.guessed
+      fromVrf.xmss == Opt.some("https://host/keys.xmss")
+      fromVrf.params == Opt.some("https://host/keys.json")
+      fromVrf.guessed
+      fromXmss.vrf == Opt.some("/a/keys.vrf")
+      # Only files of known suffixes have others beside them
+      other.vrf == Opt.some("https://host/keys.bin")
+      other.xmss.isNone and other.params.isNone
 
-  test "Runs of XMSS tree cache records":
+  test "Runs of PQ key cache records":
     check:
       toRuns(default(seq[uint64])).len == 0
       toRuns([3'u64, 4, 5, 9, 11, 12]) ==
         @[(first: 3'u64, count: 3'u64), (first: 9'u64, count: 1'u64),
           (first: 11'u64, count: 2'u64)]
 
-  test "VRF tree state records of local keys":
-    var
-      data = newSeq[byte](3 * VRF_TREE_STATE_SIZE + 5)
-      secondLeaves: Table[Eth2Digest, ValidatorPubKey]
-    let
-      seeds = [vrfSeed([byte 1]), vrfSeed([byte 2]), vrfSeed([byte 3])]
-      keys = [
-        MockPubKeys[ValidatorIndex(0)], MockPubKeys[ValidatorIndex(1)],
-        MockPubKeys[ValidatorIndex(2)]]
-    # Records of the keys 1, 0 and of a key that is not local; key 2 has none
-    for record, seed in [seeds[1], seeds[0], vrfSeed([byte 9])]:
-      let at = record * VRF_TREE_STATE_SIZE + 36
-      data[at ..< at + 32] = vrfLeaf(seed, 1).data
-    for i, seed in seeds:
-      secondLeaves[vrfLeaf(seed, 1)] = keys[i]
-    let records = findVrfTreeStates(data, secondLeaves)
+  test "Ranges of PQ keys":
     check:
-      records.len == 2
-      records.getOrDefault(keys[0], 99) == 1
-      records.getOrDefault(keys[1], 99) == 0
-      keys[2] notin records
-      findVrfTreeStates(default(seq[byte]), secondLeaves).len == 0
+      parsePqRange("0:65535") == Result[tuple[first, last: uint32], string].ok(
+        (0'u32, 65535'u32))
+      parsePqRange("full").get() == (0'u32, high(uint32))
+      parsePqRange("5:4").isErr
+      parsePqRange("0:4294967296").isErr
+      parsePqRange("0-5").isErr
+      parsePqRange("a:5").isErr
+    let ranges = parsePqKeyParams((
+      """{"leanvm":"0.24","xmss_leaves":"0:65535",""" &
+      """"vrf_slots":"0:1048575"}""").toBytes).expect("ranges")
+    check:
+      ranges.xmss == (0'u32, 65535'u32)
+      ranges.vrf == (0'u32, 1048575'u32)
+      # Those of builders, who have no VRF key
+      parsePqKeyParams(
+        """{"leanvm":"0.24","xmss_leaves":"0:65535"}""".toBytes).isErr
+      parsePqKeyParams("""{"leanvm":"0.24"}""".toBytes).isErr
 
   test "Duties of local validators by XMSS public key":
     var pool = ValidatorPool.init(nil, false)
@@ -165,9 +176,12 @@ suite "PQ validator client":
     check pool.toLocalDuty(RestPqProposerDuty(
       validator_index: index, slot: Slot(3))).isNone
 
-    check:
-      pool.pqVrfSecondLeaves().len == 2
-      pool.pqPublicParams().len == 2
+    # Without the ranges of the keys of the network, none is derived
+    check pool.pqPublicParams().len == 0
+    pool.initPqKeys(default(XmssTreeCaches))
+    check validator.xmssPubkey.isNone
+    pool.pqKeyRanges = Opt.some testRanges
+    check pool.pqPublicParams().len == 2
     pool.initPqKeys(default(XmssTreeCaches))
     let
       xmssKey = validator.xmssPubkey.expect("derived")
@@ -177,8 +191,10 @@ suite "PQ validator client":
       xmssKey.publicParam ==
         xmssPublicParam(toSha256Digest(
           @("leanxmss-seed".toOpenArrayByte(0, 12)) &
-          @(MockPrivKeys[ValidatorIndex(0)].toRaw()))).expect("param")
-      pool.pqVrfSecondLeaves().len == 0
+          @(MockPrivKeys[ValidatorIndex(0)].toRaw())),
+          testRanges.xmss).expect("param")
+      validator.vrfRoot.isSome
+      pool.pqPublicParams().len == 0
 
     let attesterDuty = pool.toLocalDuty(RestPqAttesterDuty(
       pubkey: xmssKey, validator_index: index,
@@ -209,25 +225,20 @@ suite "PQ validator client":
         pubkey: xmssKey, validator_index: ValidatorIndex(1000),
         slot: Slot(3))).isNone
 
-proc testRecord(index: int, bottomTrees: int): PqTreeCacheRecord =
-  ## A record with trees of the sizes of real ones; the file does not look
+proc testRecord(index: int, xmssNodes = 2, vrfNodes = 64): PqTreeCacheRecord =
+  ## A record with caches of the layout of real ones; the file does not look
   ## into them.
   var record = PqTreeCacheRecord(
     pubkey: MockPubKeys[ValidatorIndex(index)],
-    xmssTrees: newSeq[byte](
-      XMSS_CACHED_TOP_TREE_SIZE + bottomTrees * XMSS_CACHED_BOTTOM_TREE_SIZE),
-    vrfSubtreeRoots: newSeq[byte](VRF_SUBTREE_ROOTS_SIZE))
+    xmssTrees: newSeq[byte](8 + XMSS_PUBLIC_PARAM_SIZE * xmssNodes),
+    vrfRecord:
+      if vrfNodes == 0: @[]
+      else: newSeq[byte](VRF_VALUE_SIZE + 8 + VRF_VALUE_SIZE * vrfNodes))
   record.xmssPubkey.blob[0] = byte(index + 1)
   for i in 0 ..< record.xmssTrees.len:
     record.xmssTrees[i] = byte((i + index) mod 251)
-  for i in 0 ..< bottomTrees:
-    # The index of a bottom tree is what it starts with
-    record.xmssTrees[
-      XMSS_CACHED_TOP_TREE_SIZE + i * XMSS_CACHED_BOTTOM_TREE_SIZE ..<
-      XMSS_CACHED_TOP_TREE_SIZE + i * XMSS_CACHED_BOTTOM_TREE_SIZE + 4] =
-        [byte(9 - i), 0, 0, 0]
-  for i in 0 ..< record.vrfSubtreeRoots.len:
-    record.vrfSubtreeRoots[i] = byte((i * 7 + index) mod 253)
+  for i in 0 ..< record.vrfRecord.len:
+    record.vrfRecord[i] = byte((i * 7 + index) mod 253)
   record
 
 proc writeRecords(path: string, records: openArray[PqTreeCacheRecord]) =
@@ -238,27 +249,6 @@ proc writeRecords(path: string, records: openArray[PqTreeCacheRecord]) =
 
 proc testPath(): string =
   getTempDir() / "nimbus_pq_tree_cache_test_" & $getCurrentProcessId() & ".bin"
-
-func vrfTreeStateOf(subtreeRoots: seq[byte], secondLeaf: Eth2Digest):
-    VrfTreeState =
-  ## The state of the VRF tree of ``subtreeRoots``, which starts with
-  ## ``secondLeaf``, with zero siblings above its populated part. The siblings
-  ## below that, other than leaf 1, are not looked at.
-  var level = newSeq[Eth2Digest](VRF_SUBTREE_ROOTS_SIZE div 32)
-  for k in 0 ..< level.len:
-    level[k].data[0 ..< 32] = subtreeRoots.toOpenArray(32 * k, 32 * k + 31)
-  while level.len > 1:
-    var next = newSeq[Eth2Digest](level.len div 2)
-    for i in 0 ..< next.len:
-      next[i] = hashPair(level[2 * i], level[2 * i + 1])
-    level = next
-  var res: VrfTreeState
-  res.siblings[0] = secondLeaf
-  var node = level[0]
-  for depth in VRF_POPULATED_DEPTH ..< VRF_TREE_DEPTH:
-    node = hashPair(node, res.siblings[depth])
-  res.root = node
-  res
 
 suite "PQ attestation timing":
   # The clock is the wall clock: a genesis whole seconds ago puts now in the
@@ -302,27 +292,26 @@ suite "PQ tree cache":
     discard tryRemoveFile(path & ".tmp")
 
   test "Records are read back":
-    var noVrf = testRecord(2, 0)
-    noVrf.vrfSubtreeRoots.setLen(0)
-    let records = [testRecord(0, 2), testRecord(1, 4), noVrf]
+    let records = [testRecord(0), testRecord(1, 5), testRecord(2, vrfNodes = 0)]
     writeRecords(path, records)
     check:
       readPqTreeCache(path) == @records
-      xmssBottomTrees(records[1].xmssTrees) == @[9'u32, 8, 7, 6]
-      xmssBottomTrees(records[2].xmssTrees).len == 0
       not fileExists(path & ".tmp")
       readPqTreeCache(path & ".absent").len == 0
 
-  test "Trees of unexpected sizes are not written":
+  test "Caches of unexpected sizes are not written":
     var
       writer = PqTreeCacheWriter.init(path).expect("writer")
-      record = testRecord(0, 1)
+      record = testRecord(0)
     record.xmssTrees.setLen(record.xmssTrees.len - 1)
     check writer.add(record).isErr
-    record = testRecord(0, XMSS_MAX_CACHED_BOTTOM_TREES + 1)
+    record = testRecord(0, xmssNodes = 0)
     check writer.add(record).isErr
-    record = testRecord(0, 1)
-    record.vrfSubtreeRoots.setLen(32)
+    record = testRecord(0)
+    record.vrfRecord.setLen(VRF_VALUE_SIZE + 8)
+    check writer.add(record).isErr
+    record = testRecord(0)
+    record.vrfRecord.setLen(record.vrfRecord.len - 1)
     check writer.add(record).isErr
     writer.abandon()
     check:
@@ -330,11 +319,11 @@ suite "PQ tree cache":
       not fileExists(path & ".tmp")
 
   test "A damaged record ends the reading":
-    let records = [testRecord(0, 1), testRecord(1, 1), testRecord(2, 1)]
+    let records = [testRecord(0), testRecord(1), testRecord(2)]
     writeRecords(path, records)
     let data = io2.readAllBytes(path).expect("file")
 
-    # In the trees of the second record
+    # In the caches of the second record
     var damaged = data
     damaged[data.len div 2] = damaged[data.len div 2] xor 1
     check io2.writeFile(path, damaged).isOk
@@ -351,156 +340,105 @@ suite "PQ tree cache":
     check readPqTreeCache(path).len == 0
 
   test "A file that is not finished leaves the previous one":
-    let records = [testRecord(0, 1)]
+    let records = [testRecord(0)]
     writeRecords(path, records)
     var writer = PqTreeCacheWriter.init(path).expect("writer")
-    writer.add(testRecord(1, 2)).expect("record written")
+    writer.add(testRecord(1)).expect("record written")
     writer.abandon()
     check:
       readPqTreeCache(path) == @records
       not fileExists(path & ".tmp")
 
-  test "Trees of local validators are kept across restarts":
-    proc newPool(): ValidatorPool =
-      var pool = ValidatorPool.init(nil, false)
-      for i in 0 ..< 2:
-        discard pool.addValidator(
-          KeystoreData(
-            kind: KeystoreKind.Local,
-            pubkey: MockPubKeys[ValidatorIndex(i)],
-            privateKey: MockPrivKeys[ValidatorIndex(i)]),
-          default(Eth1Address), 0'u64)
-      pool.pqTreeCachePath = path
-      pool
+  proc newPool(path: string): ValidatorPool =
+    var pool = ValidatorPool.init(nil, false)
+    for i in 0 ..< 2:
+      discard pool.addValidator(
+        KeystoreData(
+          kind: KeystoreKind.Local,
+          pubkey: MockPubKeys[ValidatorIndex(i)],
+          privateKey: MockPrivKeys[ValidatorIndex(i)]),
+        default(Eth1Address), 0'u64)
+    pool.pqTreeCachePath = path
+    pool.pqKeyRanges = Opt.some testRanges
+    pool
 
-    proc bottomTrees(pool: ValidatorPool, index: int): seq[uint32] =
-      let validator = pool.getValidator(
-        MockPubKeys[ValidatorIndex(index)]).expect("validator")
-      sorted(xmssBottomTrees(validator.pqKeys.xmss.treeCache()))
+  proc validator(pool: ValidatorPool, index: int): AttachedValidator =
+    pool.getValidator(MockPubKeys[ValidatorIndex(index)]).expect("validator")
 
-    const
-      slotLeaf = 3'u64 shl XMSS_LAYER_HEIGHT
-      laterLeaf = 4'u64 shl XMSS_LAYER_HEIGHT
-
-    # The first run hashes the trees and writes them
-    var first = newPool()
+  test "Keys of local validators are kept across restarts":
+    # The first run hashes the trees and writes their caches
+    var first = newPool(path)
     check first.loadPqTreeCache().len == 0
     first.initPqKeys(default(XmssTreeCaches))
-    first.preparePqLeaves([slotLeaf, slotLeaf + 5])
-    check:
-      first.bottomTrees(0) == @[3'u32]
-      not fileExists(path)
+    check not fileExists(path)
     first.savePqTreeCache()
-    check readPqTreeCache(path).len == 2
+    let written = readPqTreeCache(path)
+    check written.len == 2
+    for record in written:
+      check:
+        record.xmssTrees.len == xmssCacheSize(testRanges.xmss)
+        record.vrfRecord.len == vrfRecordSize(testRanges.vrf)
 
-    # The next one loads them: no tree is hashed
-    var second = newPool()
+    # The next one loads them
+    var second = newPool(path)
     let caches = second.loadPqTreeCache()
     check caches.len == 2
-    for cache in caches.values:
-      check cache.vrfSubtreeRoots.len == VRF_SUBTREE_ROOTS_SIZE
     second.initPqKeys(caches)
     for i in 0 ..< 2:
       let
-        pubkey = MockPubKeys[ValidatorIndex(i)]
-        loaded = second.getValidator(pubkey).expect("validator")
-        hashed = first.getValidator(pubkey).expect("validator")
+        loaded = second.validator(i)
+        hashed = first.validator(i)
       check:
-        loaded.xmssPubkey == hashed.xmssPubkey
         loaded.xmssPubkey.isSome
-        second.bottomTrees(i) == @[3'u32]
-        loaded.pqKeys.vrf.subtreeRoots == hashed.pqKeys.vrf.subtreeRoots
+        loaded.xmssPubkey == hashed.xmssPubkey
+        loaded.vrfRoot == hashed.vrfRoot
+        loaded.pqKeys.vrf.proof(77) == hashed.pqKeys.vrf.proof(77)
     # Validators with PQ keys are not loaded again
     check second.loadPqTreeCache().len == 0
 
-    # The file is written again only when the trees have changed
+    # The file is written again only when the keys have changed
     check tryRemoveFile(path)
     second.savePqTreeCache()
     check not fileExists(path)
-    second.preparePqLeaves([laterLeaf])
-    second.savePqTreeCache()
-    let records = readPqTreeCache(path)
-    check records.len == 2
-    for record in records:
-      check sorted(xmssBottomTrees(record.xmssTrees)) == @[3'u32, 4]
 
-    # A file of other keys is not used: the trees are hashed
-    var others = [testRecord(0, 1), testRecord(1, 1)]
-    writeRecords(path, others)
-    var third = newPool()
-    third.initPqKeys(third.loadPqTreeCache())
-    check:
-      third.getValidator(MockPubKeys[ValidatorIndex(0)]).expect(
-        "validator").xmssPubkey ==
-          first.getValidator(MockPubKeys[ValidatorIndex(0)]).expect(
-            "validator").xmssPubkey
-      third.bottomTrees(0).len == 0
-
-  test "VRF trees of a cache that do not follow their state are hashed again":
-    proc newPool(): ValidatorPool =
-      var pool = ValidatorPool.init(nil, false)
-      for i in 0 ..< 2:
-        discard pool.addValidator(
-          KeystoreData(
-            kind: KeystoreKind.Local,
-            pubkey: MockPubKeys[ValidatorIndex(i)],
-            privateKey: MockPrivKeys[ValidatorIndex(i)]),
-          default(Eth1Address), 0'u64)
-      pool.pqTreeCachePath = path
-      pool
-
-    proc validator(pool: ValidatorPool, index: int): AttachedValidator =
-      pool.getValidator(MockPubKeys[ValidatorIndex(index)]).expect("validator")
-
-    # The trees as hashed, and the state of each
-    var first = newPool()
+  test "Caches of other keys are not used: the trees are hashed":
+    var first = newPool(path)
     first.initPqKeys(default(XmssTreeCaches))
     first.savePqTreeCache()
-    var
-      roots: array[2, seq[byte]]
-      states: array[2, VrfTreeState]
-    for leaf, pubkey in first.pqVrfMissingLeaves():
-      let i = if pubkey == MockPubKeys[ValidatorIndex(0)]: 0 else: 1
-      roots[i] = first.validator(i).pqKeys.vrf.subtreeRoots
-      states[i] = vrfTreeStateOf(roots[i], leaf)
-    check:
-      first.loadVrfTreeStates(
-        [(first.validator(0), states[0]),
-         (first.validator(1), states[1])]).len == 0
-      first.pqVrfMissingLeaves().len == 0
-      first.validator(0).vrfRoot == Opt.some(states[0].root)
 
-    # A cache whose VRF roots of the first validator are wrong, with a digest
-    # that matches them
+    # The XMSS cache of the first validator is that of another key, and its
+    # VRF cache is damaged, with a digest that matches them
     var records = readPqTreeCache(path)
     check records.len == 2
     for record in records.mitems:
       if record.pubkey == MockPubKeys[ValidatorIndex(0)]:
-        record.vrfSubtreeRoots[100] = record.vrfSubtreeRoots[100] xor 1
+        record.xmssPubkey.blob[0] = record.xmssPubkey.blob[0] xor 1
+        record.vrfRecord[^1] = record.vrfRecord[^1] xor 1
     writeRecords(path, records)
 
-    var second = newPool()
+    var second = newPool(path)
     second.initPqKeys(second.loadPqTreeCache())
-    check:
-      second.validator(0).pqKeys.vrf.subtreeRoots != roots[0]
-      second.validator(1).pqKeys.vrf.subtreeRoots == roots[1]
-      second.pqVrfMissingLeaves().len == 2
-      # A state that is not that of the tree, as its leaf 1 shows, is not
-      # taken as a sign of wrong roots: nothing is hashed
-      second.loadVrfTreeStates([(second.validator(0), states[1])]) ==
-        @[second.validator(0)]
-      second.validator(0).pqKeys.vrf.subtreeRoots != roots[0]
-
-    # The state of the tree finds the roots wrong: they are hashed again and
-    # the cache is written anew
-    check:
-      second.loadVrfTreeStates(
-        [(second.validator(0), states[0]),
-         (second.validator(1), states[1])]).len == 0
-      second.validator(0).pqKeys.vrf.subtreeRoots == roots[0]
-      second.validator(0).vrfRoot == Opt.some(states[0].root)
-      second.validator(1).vrfRoot == Opt.some(states[1].root)
-      second.pqVrfMissingLeaves().len == 0
+    for i in 0 ..< 2:
+      check:
+        second.validator(i).xmssPubkey == first.validator(i).xmssPubkey
+        second.validator(i).vrfRoot == first.validator(i).vrfRoot
+    # The keys hashed again are written anew
+    second.savePqTreeCache()
     for record in readPqTreeCache(path):
       let i = if record.pubkey == MockPubKeys[ValidatorIndex(0)]: 0 else: 1
-      check record.vrfSubtreeRoots == roots[i]
+      check record.xmssPubkey == first.validator(i).xmssPubkey.get
+
+  test "Keys over other ranges are other keys":
+    var
+      first = newPool(path)
+      second = newPool(path & ".other")
+    second.pqKeyRanges = Opt.some PqKeyRanges(
+      xmss: (0'u32, 1023'u32), vrf: (0'u32, 2047'u32))
+    first.initPqKeys(default(XmssTreeCaches))
+    second.initPqKeys(default(XmssTreeCaches))
+    check:
+      first.validator(0).xmssPubkey != second.validator(0).xmssPubkey
+      first.validator(0).vrfRoot != second.validator(0).vrfRoot
+      # A slot outside the range of the VRF key has no RANDAO reveal
+      second.validator(0).getVrfProof(Slot(2047)).isOk
+      second.validator(0).getVrfProof(Slot(2048)).isErr

@@ -29,8 +29,8 @@ func testSignature(fill: byte): XMSSSignature =
 func testVrfProof(): VRFProof =
   var res: VRFProof
   for i in 0 ..< res.len:
-    for j in 0 ..< 32:
-      res[i].data[j] = byte((i * 32 + j) mod 251)
+    for j in 0 ..< res[i].blob.len:
+      res[i].blob[j] = byte((i * res[i].blob.len + j) mod 251)
   res
 
 func testAttestationData(): AttestationData =
@@ -52,7 +52,7 @@ suite "PQ REST encoding and decoding":
   test "ValidatorIdent of an XMSS public key":
     let
       pubkey = testPubkey(0xab)
-      hex = "0x" & "ab".repeat(32)
+      hex = "0x" & "ab".repeat(40)
       ident = ValidatorIdent.parse(hex)
     check:
       ident.isOk()
@@ -69,15 +69,15 @@ suite "PQ REST encoding and decoding":
       ValidatorIdent.parse(
         "0x" & ValidatorPubKey.default.toHex()).get().kind ==
           ValidatorQueryKind.Key
-      ValidatorIdent.parse("0x" & "ab".repeat(31)).isErr()
-      ValidatorIdent.parse("0x" & "zz".repeat(32)).isErr()
+      ValidatorIdent.parse("0x" & "ab".repeat(39)).isErr()
+      ValidatorIdent.parse("0x" & "zz".repeat(40)).isErr()
 
   test "PQ validator":
     let validator = RestPqValidator.init(
       5.ValidatorIndex, 32_000_000_000.Gwei, "active_ongoing",
       PqValidator(
         pubkey: testPubkey(1),
-        vrf_root: Eth2Digest.fromHex("0x" & "33".repeat(32)),
+        vrf_root: VRFRoot.fromHex("0x" & "33".repeat(40)).expect("root"),
         effective_balance: 32_000_000_000.Gwei,
         exit_epoch: FAR_FUTURE_EPOCH,
         withdrawable_epoch: FAR_FUTURE_EPOCH))
@@ -91,8 +91,8 @@ suite "PQ REST encoding and decoding":
       node["index"].getStr() == "5"
       node["balance"].getStr() == "32000000000"
       node["status"].getStr() == "active_ongoing"
-      node["validator"]["pubkey"].getStr() == "0x" & "01".repeat(32)
-      node["validator"]["vrf_root"].getStr() == "0x" & "33".repeat(32)
+      node["validator"]["pubkey"].getStr() == "0x" & "01".repeat(40)
+      node["validator"]["vrf_root"].getStr() == "0x" & "33".repeat(40)
       node["validator"]["exit_epoch"].getStr() == "18446744073709551615"
       jsonRoundTrip(RestPqValidatorIdentity(
         index: 5.ValidatorIndex, pubkey: testPubkey(1),
@@ -116,12 +116,12 @@ suite "PQ REST encoding and decoding":
       jsonRoundTrip(proposer)
       jsonRoundTrip(ptc)
       RestJson.encode(attester) ==
-        "{\"pubkey\":\"0x" & "02".repeat(32) & "\",\"validator_index\":\"7\"," &
+        "{\"pubkey\":\"0x" & "02".repeat(40) & "\",\"validator_index\":\"7\"," &
         "\"committee_index\":\"1\",\"committee_length\":\"4\"," &
         "\"committees_at_slot\":\"2\",\"validator_committee_index\":\"3\"," &
         "\"slot\":\"9\",\"is_aggregator\":true}"
       RestJson.encode(proposer) ==
-        "{\"pubkey\":\"0x" & "03".repeat(32) &
+        "{\"pubkey\":\"0x" & "03".repeat(40) &
         "\",\"validator_index\":\"8\",\"slot\":\"10\"}"
 
     # As a validator client reads them
@@ -141,12 +141,12 @@ suite "PQ REST encoding and decoding":
       proof = testVrfProof()
       encoded = encodeString(proof).get()
     check:
-      encoded.len == 2 + 2 * 1024
+      encoded.len == 2 + 2 * VRF_PROOF_SIZE
       encoded == to0xHex(SSZ.encode(proof))
       decodeString(VRFProof, encoded).get() == proof
       decodeString(VRFProof, encoded[2 .. ^1]).isErr()
       decodeString(VRFProof, encoded[0 ..< encoded.len - 2]).isErr()
-      decodeString(VRFProof, "0x" & "zz".repeat(1024)).isErr()
+      decodeString(VRFProof, "0x" & "zz".repeat(1320)).isErr()
       # A BLS signature is not one
       decodeString(VRFProof, "0x" & "00".repeat(96)).isErr()
 
@@ -242,7 +242,7 @@ suite "PQ REST encoding and decoding":
       node["execution_payload_value"].getStr() == "12345"
       node["execution_payload_included"].getBool()
       node["data"]["block"]["slot"].getStr() == "9"
-      node["data"]["block"]["body"]["randao_reveal"].len == 32
+      node["data"]["block"]["body"]["randao_reveal"].len == VRF_TREE_DEPTH + 1
       node["data"]["block"]["body"]["proof"].getStr() == "0x0506"
       node["data"]["execution_payload_envelope"]["builder_index"].getStr() ==
         "0"
@@ -341,7 +341,7 @@ suite "PQ REST encoding and decoding":
     for message in messages:
       concatenated.add SSZ.encode(message)
     check:
-      SSZ.encode(messages[0]).len == 2454
+      SSZ.encode(messages[0]).len == 50 + XMSS_SIGNATURE_SIZE
       ssz == concatenated
 
     for contentType in [jsonType, sszType]:
@@ -376,7 +376,7 @@ suite "PQ REST encoding and decoding":
     for item in preferences:
       concatenated.add SSZ.encode(item)
     check:
-      SSZ.encode(preferences[0]).len == 2480
+      SSZ.encode(preferences[0]).len == 76 + XMSS_SIGNATURE_SIZE
       ssz == concatenated
 
     for contentType in [jsonType, sszType]:

@@ -44,8 +44,8 @@ const
   GraffitiBytesFilename = "graffiti.hex"
   BuilderConfigPath = "payload_builder.json"
   KeyNameSize = 98 # 0x + hexadecimal key representation 96 characters.
-  PqKeyNameSize = 66
-    # 0x + the 64 characters of a leanXMSS public key: the directory of an
+  PqKeyNameSize = 2 + 2 * XMSS_PUBKEY_SIZE
+    # 0x + the 80 characters of a leanXMSS public key: the directory of an
     # ERC-8519 keystore
   MaxKeystoreFileSize = 65536
 
@@ -480,19 +480,11 @@ proc loadRemoteKeystoreImpl(validatorsDir,
 proc decryptPqKeystoreChecked(
     keystore: PqKeystore, password: KeystorePass,
     cache: KeystoreCacheRef): KsResult[PqKeystoreSeed] =
-  ## The account seed of ``keystore``, when the leanXMSS key of the seed can
-  ## be the one that the keystore names. Only the public parameter of the key
-  ## is compared here, a single hash: the Merkle root in the other half takes
-  ## the trees of the key and is compared once they are there, see
+  ## The account seed of ``keystore``. Whether its leanXMSS key is the one
+  ## that the keystore names cannot be told before the range of leaves of
+  ## the network's keys is known: the key is compared once derived, see
   ## `initPqKeys`.
-  let
-    seed = ? decryptPqKeystore(keystore, password, cache)
-    param = xmssPublicParam(derive_xmss_seed(seed)).valueOr:
-      return err("Cannot derive the leanXMSS key of the keystore")
-  if param != XMSSPubkey(blob: distinctBase(keystore.pubkey)).publicParam:
-    return err("The leanXMSS key of the seed in the keystore is not the " &
-      "public key that the keystore names")
-  ok seed
+  decryptPqKeystore(keystore, password, cache)
 
 proc loadPqKeystoreImpl(
     buffer, keystorePath, passphrasePath, validatorsDir, secretsDir,

@@ -694,20 +694,44 @@ type
         defaultValue: 0
         name: "pq-prover-threads" .}: int
 
+      vrfCacheUrl* {.
+        hidden
+        desc: "URL or path of the `.vrf` file of the genesis tooling of the " &
+              "PQ network: per validator index, the root of its VRF key and the " &
+              "cache of the key. By default, the `.vrf` file beside the `.xmss` " &
+              "file of --xmss-cache-url. Without it, the VRF trees of local " &
+              "validators are hashed at startup"
+        name: "vrf-cache-url" .}: Option[string]
+
       vrfStateUrl* {.
         hidden
-        desc: "URL or path of a file of precomputed VRF tree states of the " &
-              "PQ validators, 1028 bytes per validator index; without it, " &
-              "local validators cannot propose"
+        desc: "Former name of --vrf-cache-url, which the ethereum-package " &
+              "passes"
         name: "vrf-state-url" .}: Option[string]
 
       xmssCacheUrl* {.
         hidden
-        desc: "URL or path of a file of precomputed XMSS tree caches of the " &
-              "PQ validators, 14696 bytes per validator index; by default, " &
-              "the `.xmss` file beside the `.vrf` file of --vrf-state-url. " &
-              "Without it, the trees of local validators are hashed at startup"
+        desc: "URL or path of the `.xmss` file of the genesis tooling of the " &
+              "PQ network: per validator index, the cache of its leanXMSS key. " &
+              "By default, the `.xmss` file beside the `.vrf` file of " &
+              "--vrf-cache-url. The ranges of the keys are read from the " &
+              "`.json` file beside it. Without it, the trees of local " &
+              "validators are hashed at startup"
         name: "xmss-cache-url" .}: Option[string]
+
+      pqXmssLeaves* {.
+        hidden
+        desc: "Leaf indices `first:last` (or `full`) that the leanXMSS keys " &
+              "of the PQ network are built over; by default, `xmss_leaves` of " &
+              "the `.json` file of the genesis tooling"
+        name: "pq-xmss-leaves" .}: Option[string]
+
+      pqVrfSlots* {.
+        hidden
+        desc: "Slots `first:last` (or `full`) that the VRF keys of the PQ " &
+              "network are built over; by default, `vrf_slots` of the `.json` " &
+              "file of the genesis tooling"
+        name: "pq-vrf-slots" .}: Option[string]
 
       telemetryEvents* {.
         hidden
@@ -1214,20 +1238,44 @@ type
             "cores available)"
       name: "num-threads" .}: int
 
+    vrfCacheUrl* {.
+      hidden
+      desc: "URL or path of the `.vrf` file of the genesis tooling of the " &
+            "PQ network: per validator index, the root of its VRF key and the " &
+            "cache of the key. By default, the `.vrf` file beside the `.xmss` " &
+            "file of --xmss-cache-url. Without it, the VRF trees of local " &
+            "validators are hashed at startup"
+      name: "vrf-cache-url" .}: Option[string]
+
     vrfStateUrl* {.
       hidden
-      desc: "URL or path of a file of precomputed VRF tree states of the " &
-            "PQ validators, 1028 bytes per key; without it, the validators " &
-            "cannot propose"
+      desc: "Former name of --vrf-cache-url, which the ethereum-package " &
+            "passes"
       name: "vrf-state-url" .}: Option[string]
 
     xmssCacheUrl* {.
       hidden
-      desc: "URL or path of a file of precomputed XMSS tree caches of the " &
-            "PQ validators, 14696 bytes per key; by default, the `.xmss` " &
-            "file beside the `.vrf` file of --vrf-state-url. Without it, " &
-            "the trees of the validators are hashed at startup"
+      desc: "URL or path of the `.xmss` file of the genesis tooling of the " &
+            "PQ network: per validator index, the cache of its leanXMSS key. " &
+            "By default, the `.xmss` file beside the `.vrf` file of " &
+            "--vrf-cache-url. The ranges of the keys are read from the " &
+            "`.json` file beside it. Without it, the trees of local " &
+            "validators are hashed at startup"
       name: "xmss-cache-url" .}: Option[string]
+
+    pqXmssLeaves* {.
+      hidden
+      desc: "Leaf indices `first:last` (or `full`) that the leanXMSS keys " &
+            "of the PQ network are built over; by default, `xmss_leaves` of " &
+            "the `.json` file of the genesis tooling"
+      name: "pq-xmss-leaves" .}: Option[string]
+
+    pqVrfSlots* {.
+      hidden
+      desc: "Slots `first:last` (or `full`) that the VRF keys of the PQ " &
+            "network are built over; by default, `vrf_slots` of the `.json` " &
+            "file of the genesis tooling"
+      name: "pq-vrf-slots" .}: Option[string]
 
     pqSeedMnemonicFile* {.
       hidden
@@ -1709,3 +1757,11 @@ proc engineApiUrls*(config: auto): seq[EngineApiUrl] =
     config.elUrls
 
   (elUrls & config.web3Urls).toFinalEngineApiUrls(config.jwtSecretOpt)
+
+func pqVrfCacheUrl*(config: BeaconNodeConf | ValidatorClientConf):
+    Option[string] =
+  ## --vrf-cache-url, or its former name --vrf-state-url
+  if config.vrfCacheUrl.isSome:
+    config.vrfCacheUrl
+  else:
+    config.vrfStateUrl

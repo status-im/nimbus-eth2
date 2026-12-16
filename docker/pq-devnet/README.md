@@ -7,10 +7,12 @@ staggered aggregators and VRF leaves that commit to secrets).
 
 - `Dockerfile`: an image with the beacon node, which signs with leanXMSS and
   proves and verifies PQ signature aggregates with leanVM in its own process.
-  `beacon_chain/pq/leanxmss_ffi` pins leanVM to the `bindings-v0.19.2` tag:
-  all clients of a devnet have to be on compatible leanVM versions, as
-  proofs of an incompatible one do not verify (those of `bindings-v0.19.0`
-  and `bindings-v0.19.2` verify with either). Building needs Rust 1.99 or
+  `beacon_chain/pq/leanxmss_ffi` pins leanVM to the `bindings-v0.24.0` tag
+  (`PROTOCOL_VERSION` 9: 160-bit leanXMSS, 40-byte public keys and messages,
+  2264-byte signatures, leanVRF over SHAKE256): all clients of a devnet have
+  to be on compatible leanVM versions, as proofs of an incompatible one do
+  not verify, and the keys and proofs of 0.19 to 0.23 are not those of 0.24.
+  Building needs Rust 1.99 or
   later. The beacon node is the host build.
 - `build-image.sh`: builds `nimbus-eth2/pq-devnet-1`. Run `make nimbus_beacon_node`
   first, then either the script or, from the repository root,
@@ -27,37 +29,33 @@ staggered aggregators and VRF leaves that commit to secrets).
   validators inside the beacon nodes, mainnet preset, PQ at genesis, Heze
   disabled) on the pinned ethereum-package.
 
-`network.yaml` pins a genesis generator image that hashes all 2**31 leaves of
-the VRF tree with keccak256; for pq-devnet-1 it has to be one built with
-eth-beacon-genesis `d1a8253d` or later, whose leaves commit to secrets. The beacon node hashes the leaves of the first 2**20 slots
-only and takes the rest of each tree from the precomputed states of
-`--vrf-state-url`, which `network.yaml` points at the states of the default
-mnemonic in the ethereum-package. Without them, or with an older genesis
-generator image, validators cannot propose; the startup log says which. A
-download that fails is tried again, after 15 seconds and then after pauses
-that double up to 5 minutes, until it succeeds.
+A leanXMSS key is one tree of 2**32 leaves and a leanVRF key one of 2**32
+slots, but a key covers a range of them only: the leaves it signs at and the
+slots it reveals RANDAO for. The public key and the VRF root depend on the
+range, so every client of a network has to derive its keys over the ranges
+the genesis tooling used. `eth2-val-tools pq-keys` writes them to
+`<name>.json` (`xmss_leaves` and `vrf_slots`, each `first:last`) beside the
+caches of the keys, `<name>.xmss` and `<name>.vrf`, one record per account
+of the mnemonic.
 
-`--xmss-cache-url` likewise points at precomputed XMSS trees of the default
-mnemonic, 14696 bytes per validator index: the top tree of a key and the
-bottom trees of its first attestations and slot duties. The node fetches the
-records of its own validators with range requests and loads their keys in
-milliseconds; a key whose record is missing or does not match it has its
-trees hashed at startup, which takes a few seconds per key on all cores.
-Without the option, the node looks for the caches in the `.xmss` file beside
-the `.vrf` file of `--vrf-state-url`, where the devnet tooling publishes them.
+`--xmss-cache-url` and `--vrf-cache-url` point at those caches, a local path
+or an `http(s)` URL; one of them is enough, the other files are found beside
+it. The node reads the ranges from `<name>.json`, fetches the records of its
+own validators with range requests and loads their keys in milliseconds: an
+XMSS record holds the nodes of the tree at level 10 over the range of the
+key (1288 bytes for 65536 leaves), a VRF record the root and one layer of
+the tree (41008 bytes for 2**20 slots). A key whose record is missing or
+does not match it has its trees hashed at startup, about a second per key on
+all cores for the ranges of a devnet. `--pq-xmss-leaves` and
+`--pq-vrf-slots` (`first:last`, or `full`) give the ranges without the
+files; without either, the node cannot derive PQ keys and says so.
 
-Those files hold the trees a key signs with at the start of the network. A
-key moves to another bottom tree for its slot duties at slot 4096 and every
-8192 slots from there, and the node builds that tree 128 epochs ahead, in the
-background. The trees a node has hashed or built are written to
-`pq_tree_cache.bin` in the validators directory, once built and when the node
-stops, and are read from it when the node starts again: a restart then takes
-no hashing. The file holds no secret and can be deleted; it has to be on
-storage that outlives the container for a restart to find it. Without it, a
-node that starts after slot 4096 builds the current bottom tree of every key
-before its validators do any duty, several seconds per key on all cores. A
-VRF tree of the file that does not lead to the VRF tree state of its key is
-hashed again, and the file is written anew.
+The keys a node has loaded or hashed are written to `pq_tree_cache.bin` in
+the validators directory, and are read from it when the node starts again: a
+restart then takes no hashing. The file holds no secret and can be deleted;
+it has to be on storage that outlives the container for a restart to find
+it. A record of the file that does not match the key of its validator, or
+that covers other ranges, is hashed again, and the file is written anew.
 
 XMSS signatures are made in the threads of `--num-threads`: a signature
 takes about 100 ms, and a node with 625 validators makes some 40 per slot.

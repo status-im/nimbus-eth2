@@ -1826,12 +1826,9 @@ proc computeRandaoMix(
       # [Modified in PQ] The mix is hashed, not xored, with the VRF leaf
       template bdata: auto = forkyBlck.message
       if bdata.slot > GENESIS_SLOT:
-        var buf: array[32 + 32 + 4, byte]
-        buf[0 ..< 32] =
-          bdata.body.signed_execution_payload_bid.message.prev_randao.data
-        buf[32 ..< 64] = bdata.body.randao_reveal[0].data
-        buf[64 ..< 68] = distinctBase(DOMAIN_RANDAO)
-        return ok eth2digest(buf)
+        return ok compute_pq_randao_mix(
+          bdata.body.signed_execution_payload_bid.message.prev_randao,
+          bdata.body.randao_reveal)
     elif consensusFork >= ConsensusFork.Bellatrix:
       template bdata: auto = forkyBlck.message
       if bdata.slot > GENESIS_SLOT and bdata.is_execution_block:
