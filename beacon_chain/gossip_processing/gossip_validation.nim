@@ -907,8 +907,6 @@ proc validateExecutionPayload*(
 
   # [REJECT] The execution request counts are within their limits
   template reqs: untyped = envelope.execution_requests
-  if reqs.deposits.lenu64 > MAX_DEPOSIT_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("ExecutionPayload: too many deposit requests")
   verify_execution_requests_limits(reqs).isOkOr:
     return dag.checkedReject(error)
 

@@ -738,10 +738,8 @@ clean: | clean-common
 
 libnfuzz.so: | build deps
 	+ echo -e $(BUILD_MSG) "build/$@" && \
-		$(ENV_SCRIPT) $(NIMC) c -d:release --app:lib --noMain --nimcache:nimcache/libnfuzz -o:build/$@.0 $(NIM_PARAMS) nfuzz/libnfuzz.nim $(SILENCE_WARNINGS) && \
-		echo -e $(BUILD_END_MSG) "build/$@" && \
-		rm -f build/$@ && \
-		ln -s $@.0 build/$@
+		$(ENV_SCRIPT) $(NIMC) c -d:release --app:lib --noMain --nimcache:nimcache/libnfuzz -o:build/$@ $(NIM_PARAMS) nfuzz/libnfuzz.nim $(SILENCE_WARNINGS) && \
+		echo -e $(BUILD_END_MSG) "build/$@"
 
 libnfuzz.a: | build deps
 	+ echo -e $(BUILD_MSG) "build/$@" && \

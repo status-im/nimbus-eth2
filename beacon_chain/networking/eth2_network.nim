@@ -881,8 +881,7 @@ func chunkMaxSize[T](cfg: RuntimeConfig): uint32 =
         uint64(T.maxLen) * uint64(fixedPortionSize(ElemType(T))),
         MAX_PAYLOAD_SIZE)
     else:
-      static: doAssert MAX_PAYLOAD_SIZE < high(uint32).uint64
-      MAX_PAYLOAD_SIZE.uint32
+      uint32 min(uint64(maxSize(T)), MAX_PAYLOAD_SIZE)
   elif T is gloas.DataColumnSidecar:
     # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.3/specs/gloas/p2p-interface.md#type-specific-ssz-bounds
     static: doAssert RuntimeConfig(
