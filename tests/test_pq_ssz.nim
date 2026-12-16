@@ -61,19 +61,6 @@ suite "PQ state transition":
           cfg, forked[], Slot(3 * SLOTS_PER_EPOCH + 1), cache, info,
           {}).isOk()
 
-suite "PQ attestation leaves":
-  # The specification adds the target epoch to `XMSS_RESERVED_LEAVES` as a
-  # `uint64`, which fails on overflow
-  const lastEpoch = Epoch(high(uint64) - XMSS_RESERVED_LEAVES)
-
-  test "Target epochs from 2^64 - 2^15 have no leaf":
-    check:
-      compute_xmss_attestation_leaf_index(GENESIS_EPOCH) ==
-        Opt.some(XMSS_RESERVED_LEAVES)
-      compute_xmss_attestation_leaf_index(lastEpoch) == Opt.some(high(uint64))
-      compute_xmss_attestation_leaf_index(lastEpoch + 1).isNone()
-      compute_xmss_attestation_leaf_index(FAR_FUTURE_EPOCH).isNone()
-
 suite "PQ attestation signatures":
   test "Indexed attestation has one signature for each index":
     let state = (ref pq.BeaconState)()

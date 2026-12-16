@@ -770,11 +770,9 @@ proc verifyEnvelope(
           forkyState.data.builders.item(bid.builder_index).pubkey
         else:
           return false
-  # [Modified in PQ] Signed at the leaf of the slot of its beacon block
   verify_execution_payload_envelope_signature(
     dag.forkAtEpoch(envelope.slot.epoch), dag.genesis_validators_root,
-    envelope.slot.epoch, envelope, signedBlock.message.slot, builderKey,
-    signedEnvelope.signature)
+    envelope.slot.epoch, envelope, builderKey, signedEnvelope.signature)
 
 func slotMaybeFinalized(currentSlot, lastPayload, wallSlot: Slot): bool =
   (lastPayload + SLOTS_PER_PAYLOAD) > currentSlot and
