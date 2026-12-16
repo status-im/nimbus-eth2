@@ -57,9 +57,10 @@ type
     Electra = "electra"
     Fulu = "fulu"
     Gloas = "gloas"
-    Pq = "pq"
     Heze = "heze"
     Izar = "izar"
+    Pq = "pq"
+      ## PQ follows Heze, whose PQ registrations it takes the keys of
 
   ForkyBeaconState* =
     phase0.BeaconState |
@@ -923,13 +924,12 @@ template Forky*(
 
 template withAll*(
     x: typedesc[ConsensusFork], body: untyped): untyped =
-  static: doAssert ConsensusFork.high == ConsensusFork.Izar
-  debugIzarComment "add Izar to withAll (currently only used by tests)"
-  block:
-    const consensusFork {.inject, used.} = ConsensusFork.Heze
-    body
+  static: doAssert ConsensusFork.high == ConsensusFork.Pq
   block:
     const consensusFork {.inject, used.} = ConsensusFork.Pq
+    body
+  block:
+    const consensusFork {.inject, used.} = ConsensusFork.Heze
     body
   block:
     const consensusFork {.inject, used.} = ConsensusFork.Gloas
@@ -1022,8 +1022,7 @@ template PayloadAttributes*(
 
 # `eth2_merkleization` cannot import `forks` (circular), so the check is here
 debugHezeComment "actually verify this"
-debugIzarComment "actually verify this"
-static: doAssert ConsensusFork.high == ConsensusFork.Izar,
+static: doAssert ConsensusFork.high == ConsensusFork.Pq,
   "eth2_merkleization has been checked and `hash_tree_root` is up to date"
 
 # TODO when https://github.com/nim-lang/Nim/issues/21086 fixed, use return type
@@ -1323,10 +1322,9 @@ func consensusForkEpoch*(
 func consensusForkAtEpoch*(cfg: RuntimeConfig, epoch: Epoch): ConsensusFork =
   ## Return the current fork for the given epoch.
   static:
-    doAssert high(ConsensusFork) == ConsensusFork.Izar
-    doAssert ConsensusFork.Izar      > ConsensusFork.Heze
-    doAssert ConsensusFork.Heze      > ConsensusFork.Pq
-    doAssert ConsensusFork.Pq        > ConsensusFork.Gloas
+    doAssert high(ConsensusFork) == ConsensusFork.Pq
+    doAssert ConsensusFork.Pq        > ConsensusFork.Heze
+    doAssert ConsensusFork.Heze      > ConsensusFork.Gloas
     doAssert ConsensusFork.Gloas     > ConsensusFork.Fulu
     doAssert ConsensusFork.Fulu      > ConsensusFork.Electra
     doAssert ConsensusFork.Electra   > ConsensusFork.Deneb
@@ -1336,9 +1334,8 @@ func consensusForkAtEpoch*(cfg: RuntimeConfig, epoch: Epoch): ConsensusFork =
     doAssert ConsensusFork.Altair    > ConsensusFork.Phase0
     doAssert GENESIS_EPOCH == 0
 
-  if   epoch >= cfg.IZAR_FORK_EPOCH:      ConsensusFork.Izar
+  if   epoch >= cfg.PQ_FORK_EPOCH:        ConsensusFork.Pq
   elif epoch >= cfg.HEZE_FORK_EPOCH:      ConsensusFork.Heze
-  elif epoch >= cfg.PQ_FORK_EPOCH:        ConsensusFork.Pq
   elif epoch >= cfg.GLOAS_FORK_EPOCH:     ConsensusFork.Gloas
   elif epoch >= cfg.FULU_FORK_EPOCH:      ConsensusFork.Fulu
   elif epoch >= cfg.ELECTRA_FORK_EPOCH:   ConsensusFork.Electra
@@ -1703,7 +1700,7 @@ func gloasFork*(cfg: RuntimeConfig): Fork =
 
 func pqFork*(cfg: RuntimeConfig): Fork =
   Fork(
-    previous_version: cfg.GLOAS_FORK_VERSION,
+    previous_version: cfg.HEZE_FORK_VERSION,
     current_version: cfg.PQ_FORK_VERSION,
     epoch: cfg.PQ_FORK_EPOCH)
 
@@ -1833,18 +1830,16 @@ static:
         else:
           discard  # Light client data does not track execution data
 
-func getForkSchedule*(cfg: RuntimeConfig): array[9, Fork] =
+func getForkSchedule*(cfg: RuntimeConfig): array[10, Fork] =
   ## This procedure returns list of known and/or scheduled forks.
   ##
   ## This procedure is used by HTTP REST framework and validator client.
   ##
   ## NOTE: Update this procedure when new fork will be scheduled.
-  debugHezeComment "add hezeFork to getForkSchedule"
-  debugIzarComment "add izarFork to getForkSchedule"
-  static: doAssert high(ConsensusFork) == ConsensusFork.Izar
+  static: doAssert high(ConsensusFork) == ConsensusFork.Pq
   [cfg.genesisFork(), cfg.altairFork(), cfg.bellatrixFork(), cfg.capellaFork(),
    cfg.denebFork(), cfg.electraFork(), cfg.fuluFork(), cfg.gloasFork(),
-   cfg.pqFork()]
+   cfg.hezeFork(), cfg.pqFork()]
 
 type
   # The first few fields of a state, shared across all forks
@@ -1973,12 +1968,10 @@ func init*(T: type ForkDigests,
             cfg, genesis_validators_root, cfg.FULU_FORK_EPOCH)),
            (cfg.GLOAS_FORK_EPOCH, ConsensusFork.Gloas, compute_fork_digest_fulu(
             cfg, genesis_validators_root, cfg.GLOAS_FORK_EPOCH)),
-           (cfg.PQ_FORK_EPOCH, ConsensusFork.Pq, compute_fork_digest_fulu(
-            cfg, genesis_validators_root, cfg.PQ_FORK_EPOCH)),
            (cfg.HEZE_FORK_EPOCH, ConsensusFork.Heze, compute_fork_digest_fulu(
             cfg, genesis_validators_root, cfg.HEZE_FORK_EPOCH)),
-           (cfg.IZAR_FORK_EPOCH, ConsensusFork.Izar, compute_fork_digest_fulu(
-            cfg, genesis_validators_root, cfg.IZAR_FORK_EPOCH))]
+           (cfg.PQ_FORK_EPOCH, ConsensusFork.Pq, compute_fork_digest_fulu(
+            cfg, genesis_validators_root, cfg.PQ_FORK_EPOCH))]
             .filterIt(it[0] != FAR_FUTURE_EPOCH and
                       consensusForkAtEpoch(cfg, it[0]) == it[1]) &
           mapIt(cfg.BLOB_SCHEDULE, (

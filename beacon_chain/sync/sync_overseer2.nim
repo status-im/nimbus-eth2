@@ -1210,10 +1210,10 @@ proc verifyBlock(
 ): Future[Result[void, SyncVerifierError]] {.
   async: (raw: true, raises: [CancelledError]).} =
   withBlck(signedBlock[]):
-    when consensusFork <= ConsensusFork.Pq:
-      verifyBlock(overseer, forkyBlck, maybeFinalized)
-    else:
+    when consensusFork == ConsensusFork.Heze:
       raiseAssert "Unsupported fork!"
+    else:
+      verifyBlock(overseer, forkyBlck, maybeFinalized)
 
 proc getStatusPeriod(
     overseer: SyncOverseerRef2,

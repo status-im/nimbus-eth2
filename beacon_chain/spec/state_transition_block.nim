@@ -720,7 +720,7 @@ func process_consolidation_request*(
   discard state.pending_consolidations.add(PendingConsolidation(
     source_index: source_index.uint64, target_index: target_index.uint64))
 
-  # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-initiate_validator_consolidation
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/beacon-chain.md#modified-initiate_validator_consolidation
   # [New in Heze:EIP8483]
   when typeof(state).kind >= ConsensusFork.Heze:
     remove_validator_pq_registration(state, source_index)
@@ -1189,7 +1189,7 @@ func process_builder_exit_request*(
 
   initiate_builder_exit(cfg, state, builder_index)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0/specs/heze/beacon-chain.md#new-process_validator_pq_registration_request
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/beacon-chain.md#new-process_validator_pq_registration_request
 func process_validator_pq_registration_request*(
     state: var (heze.BeaconState | izar.BeaconState),
     bucketSortedValidators: BucketSortedValidators,
@@ -1214,17 +1214,13 @@ func process_validator_pq_registration_request*(
       request.source_address.data:
     return
 
-  # A request is a consolidation if the first 32 bytes of its PQ data are zero
-  const zeroPrefix = default(array[32, byte])
-  let (target_index, pq_data) =
-    if request.pq_data.data.toOpenArray(0, 31) != zeroPrefix:
-      # Verify the first 40 bytes of the PQ data are not already registered
-      for registration in state.validator_pq_registrations:
-        if registration.validator_index == validator_index.uint64:
-          continue
-        if registration.pq_data.data.toOpenArray(0, 39) ==
-            request.pq_data.data.toOpenArray(0, 39):
-          return
+  # Verify the first 40 bytes of the PQ data are not already registered
+  for registration in state.validator_pq_registrations:
+    if registration.validator_index == validator_index.uint64:
+      continue
+    if registration.pq_data.data.toOpenArray(0, 39) ==
+        request.pq_data.data.toOpenArray(0, 39):
+      return
 
       (validator_index, request.pq_data)
     else:
@@ -1266,21 +1262,15 @@ func process_validator_pq_registration_request*(
   for i in 0 ..< state.validator_pq_registrations.len:
     if state.validator_pq_registrations.item(i).validator_index ==
         validator_index.uint64:
-      let registration = addr state.validator_pq_registrations.mitem(i)
-      assign(registration.pq_data, pq_data)
-      registration.target_index = target_index.uint64
-      registration.sweep_threshold = request.sweep_threshold
-      registration.slot = state.slot
+      state.validator_pq_registrations.mitem(i).pq_data = request.pq_data
+      state.validator_pq_registrations.mitem(i).slot = state.slot
       return
 
   discard state.validator_pq_registrations.add(heze.ValidatorPQRegistration(
-    validator_index: validator_index.uint64,
-    pq_data: pq_data,
-    target_index: target_index.uint64,
-    sweep_threshold: request.sweep_threshold,
+    validator_index: validator_index.uint64, pq_data: request.pq_data,
     slot: state.slot))
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0/specs/heze/beacon-chain.md#new-process_builder_pq_registration_request
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/beacon-chain.md#new-process_builder_pq_registration_request
 func process_builder_pq_registration_request*(
     state: var (heze.BeaconState | izar.BeaconState),
     bucket_sorted_builders: BucketSortedValidators,
@@ -1309,9 +1299,8 @@ func process_builder_pq_registration_request*(
   for i in 0 ..< state.builder_pq_registrations.len:
     if state.builder_pq_registrations.item(i).builder_pubkey ==
         request.builder_pubkey:
-      let registration = addr state.builder_pq_registrations.mitem(i)
-      assign(registration.pq_data, request.pq_data)
-      registration.slot = state.slot
+      state.builder_pq_registrations.mitem(i).pq_data = request.pq_data
+      state.builder_pq_registrations.mitem(i).slot = state.slot
       return
 
   discard state.builder_pq_registrations.add(heze.BuilderPQRegistration(
@@ -1320,7 +1309,7 @@ func process_builder_pq_registration_request*(
     slot: state.slot))
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.3/specs/gloas/beacon-chain.md#new-apply_parent_execution_payload
-# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-apply_parent_execution_payload
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/beacon-chain.md#modified-apply_parent_execution_payload
 proc apply_parent_execution_payload*(
     cfg: RuntimeConfig,
     state: var (gloas.BeaconState | heze.BeaconState | izar.BeaconState),
@@ -2604,8 +2593,6 @@ proc process_operations(
     body: pq.SomeBeaconBlockBody, base_reward_per_increment: Gwei,
     flags: UpdateFlags, cache: var StateCache,
     parent_slot: Slot): Result[BlockRewards, cstring] =
-  if body.deposits.len != 0:
-    return err("incorrect number of deposits")
   if body.proposer_slashings.lenu64 > MAX_PROPOSER_SLASHINGS:
     return err("too many proposer_slashings")
   if body.attester_slashings.lenu64 > MAX_ATTESTER_SLASHINGS_ELECTRA:
@@ -2719,7 +2706,7 @@ proc process_block*(
   discard ? process_execution_payload_bid(
     cfg, state, blck.body.signed_execution_payload_bid, cache, flags)
   ? process_randao(state, blck.body, flags, cache)
-  ? process_eth1_data(state, blck.body)
+  # [Modified in Heze:EIP8015] Removed `process_eth1_data`
 
   let
     total_active_balance = get_total_active_balance(state, cache)

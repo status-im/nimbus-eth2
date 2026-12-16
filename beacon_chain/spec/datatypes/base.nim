@@ -1103,9 +1103,8 @@ func checkForkConsistency(cfg: RuntimeConfig) =
   assertForkEpochOrder(cfg.DENEB_FORK_EPOCH, cfg.ELECTRA_FORK_EPOCH)
   assertForkEpochOrder(cfg.ELECTRA_FORK_EPOCH, cfg.FULU_FORK_EPOCH)
   assertForkEpochOrder(cfg.FULU_FORK_EPOCH, cfg.GLOAS_FORK_EPOCH)
-  assertForkEpochOrder(cfg.GLOAS_FORK_EPOCH, cfg.PQ_FORK_EPOCH)
-  assertForkEpochOrder(cfg.PQ_FORK_EPOCH, cfg.HEZE_FORK_EPOCH)
-  assertForkEpochOrder(cfg.HEZE_FORK_EPOCH, cfg.IZAR_FORK_EPOCH)
+  assertForkEpochOrder(cfg.GLOAS_FORK_EPOCH, cfg.HEZE_FORK_EPOCH)
+  assertForkEpochOrder(cfg.HEZE_FORK_EPOCH, cfg.PQ_FORK_EPOCH)
 
   doAssert isSorted(cfg.BLOB_SCHEDULE, cmp = cmpBlobParameters)
 

@@ -385,7 +385,7 @@ func verify_block_body_operation_limits*(
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-verify_execution_requests_limits
-# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/p2p-interface.md#modified-verify_execution_requests_limits
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/p2p-interface.md#modified-verify_execution_requests_limits
 func verify_execution_requests_limits*(
     execution_requests: gloas.ExecutionRequests | heze.ExecutionRequests
 ): Result[void, cstring] =
@@ -423,8 +423,6 @@ func verify_block_body_operation_limits*(
   # [Modified in PQ]
   if body.attestations.lenu64 > MAX_ATTESTATIONS_PQ:
     return err("too many attestations")
-  if body.deposits.lenu64 != 0:
-    return err("block must not contain deposits")
   # [Modified in PQ] Voluntary exits, BLS to execution changes and payload
   # attestations have no limit of their own
   ok()
