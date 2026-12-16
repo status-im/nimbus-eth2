@@ -46,18 +46,8 @@ from ./gloas import
 export json_serialization, base, xmss, pq_vrf
 
 const
-  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#xmss
-  XMSS_RESERVED_LEAVES*: uint64 = 1'u64 shl 15
-  XMSS_ATTESTATION_LEAVES*: uint64 = 1'u64 shl 29
-  XMSS_BUILDER_BID_LEAVES*: uint64 = 1'u64 shl 30
-  XMSS_LEAVES_PER_SLOT*: uint64 = 8
-
-  # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#xmss-leaf-offsets
-  LEAF_OFFSET_BEACON_PROPOSER*: uint64 = 0
-  LEAF_OFFSET_AGGREGATE_AND_PROOF*: uint64 = 1
-  LEAF_OFFSET_PTC_ATTESTER*: uint64 = 2
-  LEAF_OFFSET_PROPOSER_PREFERENCES*: uint64 = 3
-  LEAF_OFFSET_EXECUTION_PAYLOAD_ENVELOPE*: uint64 = 4
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#misc
+  XMSS_KEY_LEAVES*: uint64 = 1'u64 shl 32
 
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#legacy-domains
   LEGACY_XMSS_PUBKEY_DOMAIN*: byte = 0x00
@@ -644,25 +634,16 @@ func compute_pq_randao_mix*(
   buf[32 + VRF_VALUE_SIZE ..< buf.len] = distinctBase(DOMAIN_RANDAO)
   eth2digest(buf)
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-compute_xmss_attestation_leaf_index
-func compute_xmss_attestation_leaf_index*(epoch: Epoch): Opt[uint64] =
-  ## Return the XMSS leaf at which an attestation is signed for target
-  ## ``epoch``.
-  ## The specification computes it as a `uint64`, which fails on overflow:
-  ## an epoch from `2^64 - XMSS_RESERVED_LEAVES` has no leaf.
-  if distinctBase(epoch) > high(uint64) - XMSS_RESERVED_LEAVES:
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#new-xmssleafcounter
+type XMSSLeafCounter* = object
+  next_leaf_index*: uint64
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#new-get_next_xmss_leaf_index
+func get_next_xmss_leaf_index*(counter: var XMSSLeafCounter): Opt[uint64] =
+  ## Return the next unused leaf of an XMSS key and advance ``counter`` past
+  ## it; none once all `XMSS_KEY_LEAVES` leaves are used.
+  if not (counter.next_leaf_index < XMSS_KEY_LEAVES):
     return Opt.none(uint64)
-  Opt.some(XMSS_RESERVED_LEAVES + distinctBase(epoch))
-
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-compute_xmss_leaf_index
-func compute_xmss_leaf_index*(slot: Slot, leaf_offset: uint64): uint64 =
-  ## Return the XMSS leaf at which a message of the type given by
-  ## ``leaf_offset`` is signed for ``slot``.
-  XMSS_RESERVED_LEAVES + XMSS_ATTESTATION_LEAVES + XMSS_BUILDER_BID_LEAVES +
-    distinctBase(slot) * XMSS_LEAVES_PER_SLOT + leaf_offset
-
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#new-is_builder_bid_leaf_index
-func is_builder_bid_leaf_index*(leaf_index: uint64): bool =
-  ## Check if ``leaf_index`` is one of the leaves reserved for builder bids.
-  const start = XMSS_RESERVED_LEAVES + XMSS_ATTESTATION_LEAVES
-  start <= leaf_index and leaf_index < start + XMSS_BUILDER_BID_LEAVES
+  let leaf_index = counter.next_leaf_index
+  counter.next_leaf_index += 1
+  Opt.some(leaf_index)

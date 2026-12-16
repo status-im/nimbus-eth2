@@ -917,9 +917,12 @@ AllTests-mainnet
 + VRF tree states are read by validator index                                                OK
 + VRF trees hashed in a batch are the same trees                                             OK
 ```
-## PQ attestation leaves
+## PQ XMSS leaf counter
 ```diff
-+ Target epochs from 2^64 - 2^15 have no leaf                                                OK
++ Leaves within the range of the key, each once                                              OK
++ Messages are verified at the leaf their signature carries                                  OK
++ The record keeps the counter across restarts                                               OK
++ get_next_xmss_leaf_index stops at XMSS_KEY_LEAVES                                          OK
 ```
 ## PQ attestation signatures
 ```diff

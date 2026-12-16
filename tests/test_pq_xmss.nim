@@ -343,3 +343,75 @@ suite "PQ key seeds (ERC-8517)":
         "b6903608efa51df64db66792d6000d31fc2d5b95e1f7ed53a8dc203bc1838cb1"
       derive_vrf_seed(account1).toHex() ==
         "7982f43ebd688c15a05996ac701abbf8968821a2753ec5d66f30b68971d2292d"
+
+import
+  std/os,
+  ../beacon_chain/spec/[signatures, forks],
+  ../beacon_chain/validators/xmss_leaf_record
+
+suite "PQ XMSS leaf counter":
+  test "get_next_xmss_leaf_index stops at XMSS_KEY_LEAVES":
+    var counter = XMSSLeafCounter(next_leaf_index: XMSS_KEY_LEAVES - 1)
+    check:
+      get_next_xmss_leaf_index(counter) == Opt.some(XMSS_KEY_LEAVES - 1)
+      counter.next_leaf_index == XMSS_KEY_LEAVES
+      get_next_xmss_leaf_index(counter).isNone()
+
+  test "Leaves within the range of the key, each once":
+    var counter: XMSSLeafCounter
+    check:
+      counter.nextLeaf((5'u32, 6'u32)) == Result[uint64, string].ok(5'u64)
+      counter.nextLeaf((5'u32, 6'u32)) == Result[uint64, string].ok(6'u64)
+      counter.nextLeaf((5'u32, 6'u32)).isErr()
+      counter.nextLeaf((5'u32, 6'u32)).isErr()
+
+  test "The record keeps the counter across restarts":
+    let
+      dir = getTempDir() / "nimbus-test-xmss-leaf-record-" & $getCurrentProcessId()
+      a = default(XMSSPubkey)
+      b = block:
+        var res: XMSSPubkey
+        res.blob[0] = 1
+        res
+    try:
+      os.removeDir(dir)
+      os.createDir(dir)
+    except OSError:
+      raiseAssert "temporary directory"
+    block:
+      let record = XmssLeafRecord.init(dir).expect("record")
+      var ca, cb: XMSSLeafCounter
+      check:
+        record.counter(a).get().isNone()
+        record.reserve(a, leaves, ca).get() == 1000
+        record.reserve(a, leaves, ca).get() == 1001
+        record.reserve(b, leaves, cb).get() == 1000
+        record.counter(a).get() == Opt.some XMSSLeafCounter(next_leaf_index: 1002)
+      record.close()
+    block:
+      # A counter in memory that is behind the record, as after a restart,
+      # continues from the record
+      let record = XmssLeafRecord.init(dir).expect("record")
+      var ca: XMSSLeafCounter
+      check record.reserve(a, leaves, ca).get() == 1002
+      record.close()
+    try:
+      os.removeDir(dir)
+    except OSError:
+      discard
+
+  test "Messages are verified at the leaf their signature carries":
+    let
+      key = newXMSSSecretKey(toSha256Digest("seed".toBytes), leaves).expect(
+        "key")
+      fork = Fork()
+      gvr = default(Eth2Digest)
+      data = AttestationData(slot: Slot(3))
+    for leaf in [1000'u64, 1777]:
+      let sig = get_attestation_signature(
+        fork, gvr, data, key, leaf).expect("sig")
+      check:
+        sig.getLeafIndex() == leaf
+        verify_attestation_signature(fork, gvr, data, key.pubkey, sig)
+        not verify_attestation_signature(
+          fork, gvr, AttestationData(slot: Slot(4)), key.pubkey, sig)
