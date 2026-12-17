@@ -794,11 +794,21 @@ template get_flag_and_inactivity_delta(
   let
     base_reward = get_base_reward_increment(state, vidx, base_reward_per_increment)
     pflags =
-      if  is_active_validator(state.validators[vidx], previous_epoch) and
-          not state.validators[vidx].slashed:
-        epoch_participation[][vidx]
+      when state is pq.BeaconState:
+        # [Modified in PQ:EIP8558] The active validators of the previous
+        # epoch are its attesting set: the eligible validators that are not
+        # slashed (`get_unslashed_participating_indices`)
+        if is_eligible_validator(info.validators[vidx]) and
+            not state.validators[vidx].slashed:
+          epoch_participation[][vidx]
+        else:
+          0
       else:
-        0
+        if  is_active_validator(state.validators[vidx], previous_epoch) and
+            not state.validators[vidx].slashed:
+          epoch_participation[][vidx]
+        else:
+          0
 
   if has_flag(pflags, TIMELY_SOURCE_FLAG_INDEX):
     info.validators[vidx].flags.incl ParticipationFlag.timelySourceAttester
@@ -1272,8 +1282,17 @@ template compute_inactivity_update(
   var inactivity_score = pre_inactivity_score
   # TODO activeness already checked; remove redundant checks between
   # is_active_validator and is_unslashed_participating_index
-  if is_unslashed_participating_index(
-      state, TIMELY_TARGET_FLAG_INDEX, previous_epoch, index):
+  let participating =
+    when state is pq.BeaconState:
+      # [Modified in PQ:EIP8558] The validator is eligible, so a member of
+      # the attesting set of the previous epoch unless it is slashed
+      not state.validators.asSeq()[index].slashed and has_flag(
+        state.previous_epoch_participation.asSeq()[index],
+        TIMELY_TARGET_FLAG_INDEX)
+    else:
+      is_unslashed_participating_index(
+        state, TIMELY_TARGET_FLAG_INDEX, previous_epoch, index)
+  if participating:
     inactivity_score -= min(1'u64, inactivity_score)
   else:
     inactivity_score += cfg.INACTIVITY_SCORE_BIAS
