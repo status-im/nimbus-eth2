@@ -14,6 +14,7 @@ import
   ../consensus_object_pools/spec_cache,
   ../gossip_processing/eth2_processor,
   ../networking/eth2_network,
+  ../telemetry/[cl_events, cl_attestation_events],
   ./activity_metrics
 
 from std/sequtils import filterIt, mapIt
@@ -121,12 +122,25 @@ proc validateRouteBlock(
 
 proc publishRouteBlock(
     router: ref MessageRouter,
-    blck: ForkySignedBeaconBlock
+    blck: ForkySignedBeaconBlock,
+    fromApi: bool
 ): Future[void] {.async: (raises: [CancelledError]).} =
   let
     sendTime = router[].getCurrentBeaconTime()
     delay = sendTime - blck.message.slot.block_deadline(router[].dag.timeParams)
-    res = await router[].network.broadcastBeaconBlock(blck)
+    info = if clTel(): GossipPublishInfo() else: nil
+    res = await router[].network.broadcastBeaconBlock(blck, info)
+
+  if not info.isNil:
+    let tel = telemetry()
+    recordClPublication(
+      ClObjectKind.BeaconBlock,
+      clBlockObject(blck.message.slot, blck.root, blck.message.proposer_index),
+      info.topic, info.gossipId,
+      (if fromApi: ClPublishRole.ApiSubmission else: ClPublishRole.Originator),
+      "proposal-" & $blck.message.slot & "-" & $blck.message.proposer_index,
+      tel.at(info.handoff), tel.at(info.invoked), tel.at(info.returned),
+      info.peers)
 
   if res.isErr():
     notice "Block not sent",
@@ -147,7 +161,7 @@ proc publishRouteBlock(
 
 proc publishSidecars(
     router: ref MessageRouter,
-    _: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    _: gloas.SignedBeaconBlock | pq.SignedBeaconBlock | heze.SignedBeaconBlock,
     sidecarsOpt: Opt[gloas.DataColumnSidecars]
 ): Future[Opt[gloas.DataColumnSidecars]] {.async: (raises: [CancelledError]).} =
   let cols = sidecarsOpt.get()
@@ -250,7 +264,7 @@ proc routeSignedBeaconBlock*(
   ? router.validateRouteBlock(blck, checkValidator)
 
   # 2. Publish block
-  await router.publishRouteBlock(blck)
+  await router.publishRouteBlock(blck, fromApi = checkValidator)
 
   # 3. Publish sidecars
   let finalSidecars = await publishSidecars(router, blck, someSidecars)
@@ -260,7 +274,7 @@ proc routeSignedBeaconBlock*(
 
 proc routeSignedBeaconBlock*(
     router: ref MessageRouter,
-    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    blck: gloas.SignedBeaconBlock | pq.SignedBeaconBlock | heze.SignedBeaconBlock,
     checkValidator: bool
 ): Future[RouteBlockResult] {.async: (raises: [CancelledError]).} =
   ## Same as pre-Gloas block but no sidecars publishing.
@@ -269,7 +283,7 @@ proc routeSignedBeaconBlock*(
   ? router.validateRouteBlock(blck, checkValidator)
 
   # 2. Publish block
-  await router.publishRouteBlock(blck)
+  await router.publishRouteBlock(blck, fromApi = checkValidator)
 
   # 3. Add block to DAG
   return await router.addRoutedBlock(blck, noSidecars)
@@ -297,7 +311,19 @@ proc routeAttestation*(
     consensusFork = router[].dag.cfg.consensusForkAtEpoch(slot.epoch)
     delay = sendTime - slot.attestation_deadline(
       router[].dag.timeParams, consensusFork)
-    res = await router[].network.broadcastAttestation(subnet_id, attestation)
+    info = if attTel(): GossipPublishInfo() else: nil
+    res = await router[].network.broadcastAttestation(
+      subnet_id, attestation, info)
+
+  if not info.isNil:
+    let tel = telemetry()
+    recordAttestationPublication(
+      slot, attestation.data.beacon_block_root, attestation.committee_index,
+      attestation.attester_index, info.topic, info.gossipId,
+      (if checkValidator: ClPublishRole.ApiSubmission
+       else: ClPublishRole.Originator),
+      tel.at(info.handoff), tel.at(info.invoked), tel.at(info.returned),
+      info.peers)
 
   if res.isOk():
     beacon_attestations_sent.inc()
@@ -606,7 +632,8 @@ proc routeSignedVoluntaryExit*(
 
 proc routeAttesterSlashing*(
     router: ref MessageRouter,
-    slashing: electra.AttesterSlashing | gloas.AttesterSlashing):
+    slashing:
+      electra.AttesterSlashing | gloas.AttesterSlashing | pq.AttesterSlashing):
     Future[SendResult] {.async: (raises: [CancelledError]).} =
   block:
     let res =
@@ -627,7 +654,7 @@ proc routeAttesterSlashing*(
   ok()
 
 proc routeProposerSlashing*(
-    router: ref MessageRouter, slashing: ProposerSlashing):
+    router: ref MessageRouter, slashing: ProposerSlashing | PqProposerSlashing):
     Future[SendResult] {.async: (raises: [CancelledError]).} =
   block:
     let res =
@@ -718,8 +745,11 @@ proc routePayloadAttestationMessage*(
 
 proc validateAndPublishEnvelope*(
     router: ref MessageRouter,
-    signedEnvelope: ForkySignedExecutionPayloadEnvelope
+    signedEnvelope: ForkySignedExecutionPayloadEnvelope,
+    local = false
 ): Future[Result[void, cstring]] {.async: (raises: [CancelledError]).} =
+  ## ``local`` is for the envelope of a block that a validator of this node
+  ## proposed.
   if router[].dag.cfg.is_future_slot(
       signedEnvelope.message.slot, router[].getCurrentBeaconTime()):
     const reason = "Envelope is from a future slot"
@@ -741,7 +771,23 @@ proc validateAndPublishEnvelope*(
     return err(vRes.error()[1])
 
   # Publish envelope
-  let res = await router[].network.broadcastExecutionPayloadEnvelope(signedEnvelope)
+  let
+    info = if clTel(): GossipPublishInfo() else: nil
+    res = await router[].network.broadcastExecutionPayloadEnvelope(
+      signedEnvelope, info)
+  if not info.isNil:
+    let tel = telemetry()
+    recordClPublication(
+      ClObjectKind.Envelope,
+      clEnvelopeObject(
+        signedEnvelope.message.slot, signedEnvelope.message.beacon_block_root,
+        signedEnvelope.message.builder_index.uint64,
+        signedEnvelope.message.payload.block_hash),
+      info.topic, info.gossipId,
+      (if local: ClPublishRole.Originator else: ClPublishRole.ApiSubmission),
+      "envelope-" & $signedEnvelope.message.slot,
+      tel.at(info.handoff), tel.at(info.invoked), tel.at(info.returned),
+      info.peers)
   if res.isErr():
     notice "Envelope not sent",
       envelope = shortLog(signedEnvelope.message), error = res.error()
@@ -753,13 +799,14 @@ proc validateAndPublishEnvelope*(
 
 proc routeExecutionPayloadEnvelope*(
     router: ref MessageRouter,
-    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                 pq.SignedBeaconBlock,
+    signedEnvelope: ForkySignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
+    local = false
 ): Future[Result[void, cstring]] {.async: (raises: [CancelledError]).} =
   static: doAssert typeof(signedEnvelope).kind == typeof(signedBlock).kind
-  (await router.validateAndPublishEnvelope(signedEnvelope)).isOkOr:
+  (await router.validateAndPublishEnvelope(signedEnvelope, local)).isOkOr:
     return err(error())
 
   # Publish sidecars
@@ -819,5 +866,148 @@ proc routeExecutionPayloadBid*(
   else:
     notice "Execution payload bid not sent",
       bid = shortLog(signedBid.message), error = res.error()
+
+  ok()
+
+# ----------------------------------------------------------------------------
+# PQ
+
+proc routePqAttestation*(
+    router: ref MessageRouter, attestation: PqSingleAttestation,
+    subnet_id: SubnetId, checkSignature, checkValidator: bool):
+    Future[SendResult] {.async: (raises: [CancelledError]).} =
+  ## Process and broadcast a PQ attestation - processing registers it with the
+  ## PQ attestation pool
+  block:
+    let res = router[].processor.processPqAttestation(
+      MsgSource.api, attestation, subnet_id, checkSignature, checkValidator)
+    if not res.isGoodForSending:
+      warn "Attestation failed validation",
+        attestation = shortLog(attestation), error = res.error()
+      return err(res.error()[1])
+
+  let
+    sendTime = router[].processor.getCurrentBeaconTime()
+    slot = attestation.data.slot
+    delay = sendTime - slot.attestation_deadline(
+      router[].dag.timeParams, ConsensusFork.Pq)
+    info = if attTel(): GossipPublishInfo() else: nil
+    res = await router[].network.broadcastAttestation(
+      subnet_id, attestation, info)
+
+  if not info.isNil:
+    let tel = telemetry()
+    recordAttestationPublication(
+      slot, attestation.data.beacon_block_root, attestation.committee_index,
+      attestation.attester_index, info.topic, info.gossipId,
+      (if checkValidator: ClPublishRole.ApiSubmission
+       else: ClPublishRole.Originator),
+      tel.at(info.handoff), tel.at(info.invoked), tel.at(info.returned),
+      info.peers)
+
+  if res.isOk():
+    beacon_attestations_sent.inc()
+    beacon_attestation_sent_delay.observe(delay.toFloatSeconds())
+    info "Attestation sent",
+      attestation = shortLog(attestation), delay, subnet_id
+  else: # "no broadcast" is not a fatal error
+    notice "Attestation not sent",
+      attestation = shortLog(attestation), error = res.error()
+
+  ok()
+
+proc routePqAttestation*(
+    router: ref MessageRouter, attestation: PqSingleAttestation):
+    Future[SendResult] {.async: (raises: [CancelledError]).} =
+  ## Compute the subnet of an attestation that did not originate here, such
+  ## as one of a validator client, then check and route it
+  let wallTime = router[].getCurrentBeaconTime()
+  if router[].dag.cfg.is_future_slot(attestation.data.slot, wallTime):
+    const reason = "Attestation slot is from a future slot"
+    warn reason, attestation = shortLog(attestation)
+    return err(reason)
+  if router[].dag.cfg.is_future_epoch(attestation.data.target.epoch, wallTime):
+    const reason = "Attestation target is from a future epoch"
+    warn reason, attestation = shortLog(attestation)
+    return err(reason)
+
+  let
+    target = router[].dag.getBlockRef(attestation.data.target.root).valueOr:
+      notice "Attempt to send attestation for unknown target",
+            attestation = shortLog(attestation)
+      return err(
+        "Attempt to send attestation for unknown target")
+
+    shufflingRef = router[].dag.getShufflingRef(
+        target, attestation.data.target.epoch, false).valueOr:
+      warn "Cannot construct shuffling for attestation, skipping send - report bug",
+        target = shortLog(target),
+        attestation = shortLog(attestation)
+      return err("Cannot construct shuffling for attestation")
+    committee_index =
+      shufflingRef.get_committee_index(attestation.committee_index).valueOr:
+        notice "Invalid committee index in attestation",
+          attestation = shortLog(attestation)
+        return err("Invalid committee index in attestation")
+    subnet_id = compute_subnet_for_attestation_pq(
+      get_committee_count_per_slot(shufflingRef), attestation.data.slot,
+      committee_index)
+
+  return await router.routePqAttestation(
+    attestation, subnet_id, checkSignature = true, checkValidator = true)
+
+proc routePqPayloadAttestationMessage*(
+    router: ref MessageRouter, message: PqPayloadAttestationMessage
+): Future[SendResult] {.async: (raises: [CancelledError]).} =
+  block:
+    let res = router[].processor.processPqPayloadAttestationMessage(message)
+    if not res.isGoodForSending:
+      warn "Payload attestation failed validation",
+        slot = message.data.slot,
+        validator_index = message.validator_index, error = res.error()
+      return err(res.error()[1])
+
+  let
+    sendTime = router[].processor.getCurrentBeaconTime()
+    delay = sendTime -
+      message.data.slot.payload_attestation_deadline(router[].dag.timeParams)
+    res = await router[].network.broadcastPayloadAttestationMessage(message)
+
+  if res.isOk():
+    info "Payload attestation sent",
+      slot = message.data.slot,
+      beacon_block_root = shortLog(message.data.beacon_block_root),
+      payload_present = message.data.payload_present,
+      validator_index = message.validator_index, delay
+  else: # "no broadcast" is not a fatal error
+    notice "Payload attestation not sent",
+      slot = message.data.slot, error = res.error()
+
+  ok()
+
+proc routePqProposerPreferences*(
+    router: ref MessageRouter,
+    signed_preferences: PqSignedProposerPreferences):
+    Future[SendResult] {.async: (raises: [CancelledError]).} =
+  block:
+    let res = router[].processor.processPqProposerPreferences(
+      MsgSource.api, signed_preferences)
+    if not res.isGoodForSending:
+      warn "Proposer preferences failed validation",
+        proposal_slot = signed_preferences.message.proposal_slot,
+        error = res.error()
+      return err(res.error()[1])
+
+  let res =
+    await router[].network.broadcastProposerPreferences(signed_preferences)
+
+  if res.isOk():
+    info "Proposer preferences sent",
+      proposal_slot = signed_preferences.message.proposal_slot,
+      validator_index = signed_preferences.message.validator_index
+  else:
+    notice "Proposer preferences not sent",
+      proposal_slot = signed_preferences.message.proposal_slot,
+      error = res.error()
 
   ok()

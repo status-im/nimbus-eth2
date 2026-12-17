@@ -46,7 +46,7 @@ proc initGenesisState*(
     forkyState.data.latest_block_header.body_root =
       when consensusFork >= ConsensusFork.Gloas:
         hash_tree_root(consensusFork.BeaconBlockBody(
-          signed_execution_payload_bid: gloas.SignedExecutionPayloadBid(
+          signed_execution_payload_bid: consensusFork.SignedExecutionPayloadBid(
             message: forkyState.data.latest_execution_payload_bid)))
       else:
         hash_tree_root(default(consensusFork.BeaconBlockBody))
@@ -142,7 +142,7 @@ proc getTestStates*(
     info: ForkedEpochInfo
     cfg = defaultRuntimeConfig
 
-  static: doAssert high(ConsensusFork) == ConsensusFork.Heze
+  static: doAssert high(ConsensusFork) == ConsensusFork.Pq
   if consensusFork >= ConsensusFork.Altair:
     cfg.ALTAIR_FORK_EPOCH = 1.Epoch
   if consensusFork >= ConsensusFork.Bellatrix:
@@ -168,7 +168,9 @@ proc getTestStates*(
 
     if i mod 3 == 0:
       withState(tmpState[]):
-        when consensusFork < ConsensusFork.Heze:
+        # PQ deposits are requests with XMSS keys
+        when consensusFork < ConsensusFork.Heze and
+            consensusFork != ConsensusFork.Pq:
           valid_deposit(forkyState)
     doAssert tmpState[].slot == slot
 

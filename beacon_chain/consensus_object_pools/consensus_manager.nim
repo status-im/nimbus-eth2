@@ -59,6 +59,11 @@ type
     validatorsDir: string
     defaultFeeRecipient: Opt[Eth1Address]
     defaultGasLimit: uint64
+    localPqProposerKey*:
+      proc(index: ValidatorIndex): Opt[ValidatorPubKey] {.gcsafe, raises: [].}
+      ## The keystore key of the local PQ validator ``index``, by which its
+      ## fee recipient and gas limit are configured: the state holds no BLS
+      ## key of a PQ validator
 
     # Tracking last proposal forkchoiceUpdated payload information
     # ----------------------------------------------------------------
@@ -280,6 +285,8 @@ func isSynced(dag: ChainDAGRef, wallSlot: Slot): bool =
 proc checkNextProposer(
     dag: ChainDAGRef, actionTracker: ActionTracker,
     dynamicFeeRecipientsStore: ref DynamicFeeRecipientsStore,
+    localPqProposerKey:
+      proc(index: ValidatorIndex): Opt[ValidatorPubKey] {.gcsafe, raises: [].},
     wallSlot: Slot):
     Opt[(ValidatorIndex, ValidatorPubKey)] =
   let nextWallSlot = wallSlot + 1
@@ -296,13 +303,23 @@ proc checkNextProposer(
       dynamicFeeRecipientsStore[].getDynamicFeeRecipient(
         proposer, nextWallSlot.epoch).isNone:
     return Opt.none((ValidatorIndex, ValidatorPubKey))
-  let proposerKey = dag.validatorKey(proposer).get().toPubKey
-  Opt.some((proposer, proposerKey))
+  let proposerKey = dag.validatorKey(proposer).valueOr:
+    # PQ validators are not in the BLS key cache: a local one is configured
+    # by the key of its keystore, that of a validator client by none, as when
+    # its block is built
+    let localKey =
+      if localPqProposerKey != nil:
+        localPqProposerKey(proposer)
+      else:
+        Opt.none(ValidatorPubKey)
+    return Opt.some((proposer, localKey.get(default(ValidatorPubKey))))
+  Opt.some((proposer, proposerKey.toPubKey))
 
 proc checkNextProposer*(self: ref ConsensusManager, wallSlot: Slot):
     Opt[(ValidatorIndex, ValidatorPubKey)] =
   self.dag.checkNextProposer(
-    self.actionTracker, self.dynamicFeeRecipientsStore, wallSlot)
+    self.actionTracker, self.dynamicFeeRecipientsStore,
+    self.localPqProposerKey, wallSlot)
 
 proc getFeeRecipient*(
     self: ConsensusManager, pubkey: ValidatorPubKey,
@@ -311,10 +328,14 @@ proc getFeeRecipient*(
   let validator =
     if validatorIdx.isSome():
       withState(self.dag.headState):
-        if validatorIdx.get < forkyState.data.validators.lenu64:
-          Opt.some forkyState.data.validators.item(validatorIdx.get)
-        else:
+        when consensusFork == ConsensusFork.Pq:
+          # TODO PQ: default fee recipients from PQ withdrawal credentials
           Opt.none Validator
+        else:
+          if validatorIdx.get < forkyState.data.validators.lenu64:
+            Opt.some forkyState.data.validators.item(validatorIdx.get)
+          else:
+            Opt.none Validator
     else:
       Opt.none Validator
 
@@ -326,7 +347,7 @@ proc getGasLimit*(self: ConsensusManager, pubkey: ValidatorPubKey): uint64 =
   getGasLimit(self.validatorsDir, self.defaultGasLimit, pubkey)
 
 func pendingBuilderPayment(
-    state: gloas.BeaconState | heze.BeaconState
+    state: gloas.BeaconState | pq.BeaconState | heze.BeaconState
 ): Opt[BuilderPendingWithdrawal] =
   ## The `BuilderPendingPayment` from `process_execution_payload_bid`
   template bid: untyped = state.latest_execution_payload_bid

@@ -31,6 +31,14 @@ func getPtcTally*(self: var ForkChoiceBackend, root: Eth2Digest): PtcVoteTally =
       return tally[]
   default(PtcVoteTally)
 
+func threshold(tally: PtcVoteTally, ptc_size_threshold: uint64): uint64 =
+  ## `ptc_size // 2`: the threshold of a PTC of `PTC_SIZE`, or that of the
+  ## PTC the votes of ``tally`` are of.
+  if tally.ptc_size == 0 or tally.ptc_size == PTC_SIZE.int:
+    ptc_size_threshold
+  else:
+    tally.ptc_size.uint64 div 2
+
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-payload_timeliness
 func payload_timeliness*(
     self: var ForkChoiceBackend, root: Eth2Digest, timely: bool): bool =
@@ -47,7 +55,7 @@ func payload_timeliness*(
   for i in 0 ..< tally.voted.len:
     if tally.voted[i] and tally.present[i] == timely:
       inc count
-  count > PAYLOAD_TIMELY_THRESHOLD
+  count > tally.threshold(PAYLOAD_TIMELY_THRESHOLD)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-payload_data_availability
 func payload_data_availability*(
@@ -65,15 +73,35 @@ func payload_data_availability*(
   for i in 0 ..< tally.voted.len:
     if tally.voted[i] and tally.available[i] == available:
       inc count
-  count > DATA_AVAILABILITY_TIMELY_THRESHOLD
+  count > tally.threshold(DATA_AVAILABILITY_TIMELY_THRESHOLD)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-should_extend_payload
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/fork-choice.md#new-has_payload_vote_margin
+func has_payload_vote_margin(
+    tally: PtcVoteTally, votes: BitArray[int PTC_SIZE]): bool =
+  ## Whether the votes in favor exceed those against by more than
+  ## ``PROPOSER_SCORE_BOOST`` percent of the PTC.
+  var score = 0
+  for i in 0 ..< tally.ptc_size:
+    if tally.voted[i]:
+      if votes[i]: inc score else: dec score
+  score > tally.ptc_size * PROPOSER_SCORE_BOOST.int div 100
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/fork-choice.md#modified-should_extend_payload
 func should_extend_payload*(
     self: var ForkChoiceBackend, root: Eth2Digest): bool =
   if root notin self.proto_array.fullBlockIndices:
     return false
-  self.payload_timeliness(root, timely = true) and
-    self.payload_data_availability(root, available = true)
+  if not (self.payload_timeliness(root, timely = true) and
+      self.payload_data_availability(root, available = true)):
+    return false
+  let tally = self.getPtcTally(root)
+  if tally.isPq:
+    # [New in PQ:EIP8558] Blocks carry no PTC votes, so a PTC member can
+    # equivocate: the PTC overrules the proposer only with a margin
+    return has_payload_vote_margin(tally, tally.present) and
+      has_payload_vote_margin(tally, tally.available)
+  true
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-should_build_on_full
 func should_build_on_full*(
@@ -243,6 +271,8 @@ proc on_payload_attestation_message*(
     if vidx == valIdx:
       if tally.isNil:
         tally = self.backend.mgetPtcTally(beacon_block_root, slot)
+        tally.ptc_size = epochRef.ptc[slot.since_epoch_start].len
+        tally.isPq = epochRef.shufflingRef.isPq
       tally.voted[ptc_index] = true
       tally.present[ptc_index] = data.payload_present
       tally.available[ptc_index] = data.blob_data_available

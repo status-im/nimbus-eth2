@@ -37,6 +37,8 @@ from ../../beacon_chain/spec/state_transition_block import
   check_attester_slashing, validate_blobs
 from ../../beacon_chain/spec/beaconstate import
   is_valid_indexed_payload_attestation
+from ../../beacon_chain/spec/signatures import
+  verify_payload_attestation_message_signature
 
 block:
   template sourceDir: string = currentSourcePath.rsplit(io2.DirSep, 1)[0]
@@ -61,6 +63,10 @@ type
     opOnGloasExecutionPayload
     opOnHezeExecutionPayload
     opOnPayloadAttestation
+    opOnPqAttestation
+    opOnPqAttesterSlashing
+    opOnPqExecutionPayload
+    opOnPqPayloadAttestation
     opChecks
 
   BlobData = object
@@ -96,8 +102,29 @@ type
       hezeExecutionPayload: heze.SignedExecutionPayloadEnvelope
     of opOnPayloadAttestation:
       payloadAttestation: gloas.PayloadAttestationMessage
+    of opOnPqAttestation:
+      pqAtt: pq.Attestation
+    of opOnPqAttesterSlashing:
+      pqAttesterSlashing: pq.AttesterSlashing
+    of opOnPqExecutionPayload:
+      pqExecutionPayload: PqSignedExecutionPayloadEnvelope
+    of opOnPqPayloadAttestation:
+      pqPayloadAttestation: PqPayloadAttestationMessage
     of opChecks:
       checks: JsonNode
+
+proc testRuntimeConfig(path: string, fork: ConsensusFork): RuntimeConfig =
+  ## The tests of the PQ fork come with their config, which also holds the
+  ## committee counts of the process.
+  if fork == ConsensusFork.Pq and os_ops.fileExists(path/"config.yaml"):
+    let cfg =
+      try:
+        readRuntimeConfig(path/"config.yaml")[0]
+      except IOError, PresetFileError, PresetIncompatibleError:
+        raiseAssert "Unreadable config: " & path
+    cfg
+  else:
+    fork.genesisTestRuntimeConfig
 
 proc initialLoad(
     path: string, db: BeaconChainDB,
@@ -111,7 +138,7 @@ proc initialLoad(
   ChainDAGRef.preInit(db, forkedState[])
 
   let
-    cfg = forkedState[].kind.genesisTestRuntimeConfig
+    cfg = testRuntimeConfig(path, forkedState[].kind)
     validatorMonitor = newClone(ValidatorMonitor.init(cfg))
     dag = ChainDAGRef.init(cfg, db, validatorMonitor, {})
     fkChoice = newClone(ForkChoice.init(
@@ -136,7 +163,11 @@ proc loadOps(
         tick: step["tick"].getInt())
     elif step.hasKey"attestation":
       let filename = step["attestation"].getStr()
-      if fork >= ConsensusFork.Electra:
+      if fork == ConsensusFork.Pq:
+        result.add Operation(
+          kind: opOnPqAttestation, pqAtt: parseTest(
+            path/filename & ".ssz_snappy", SSZ, pq.Attestation))
+      elif fork >= ConsensusFork.Electra:
         result.add Operation(
           kind: opOnElectraAttestation, electraAtt: parseTest(
             path/filename & ".ssz_snappy", SSZ, electra.Attestation))
@@ -185,7 +216,11 @@ proc loadOps(
           columns: columns)
     elif step.hasKey"attester_slashing":
       let filename = step["attester_slashing"].getStr()
-      if fork >= ConsensusFork.Electra:
+      if fork == ConsensusFork.Pq:
+        result.add Operation(kind: opOnPqAttesterSlashing,
+          pqAttesterSlashing: parseTest(
+            path/filename & ".ssz_snappy", SSZ, pq.AttesterSlashing))
+      elif fork >= ConsensusFork.Electra:
         result.add Operation(kind: opOnElectraAttesterSlashing,
           electraAttesterSlashing: parseTest(
             path/filename & ".ssz_snappy", SSZ, electra.AttesterSlashing))
@@ -202,7 +237,12 @@ proc loadOps(
             step["payload_status"]["latest_valid_hash"].getStr()))
     elif step.hasKey"execution_payload":
       let filename = step["execution_payload"].getStr()
-      if fork >= ConsensusFork.Heze:
+      if fork == ConsensusFork.Pq:
+        result.add Operation(kind: opOnPqExecutionPayload,
+          pqExecutionPayload: parseTest(
+            path/filename & ".ssz_snappy", SSZ,
+            PqSignedExecutionPayloadEnvelope))
+      elif fork >= ConsensusFork.Heze:
         result.add Operation(kind: opOnHezeExecutionPayload,
           hezeExecutionPayload: parseTest(
             path/filename & ".ssz_snappy", SSZ,
@@ -219,10 +259,16 @@ proc loadOps(
           step["payload_attestation"].getStr()
         else:
           step["payload_attestation_message"].getStr()
-      result.add Operation(kind: opOnPayloadAttestation,
-        payloadAttestation: parseTest(
-          path/filename & ".ssz_snappy", SSZ,
-          gloas.PayloadAttestationMessage))
+      if fork == ConsensusFork.Pq:
+        result.add Operation(kind: opOnPqPayloadAttestation,
+          pqPayloadAttestation: parseTest(
+            path/filename & ".ssz_snappy", SSZ,
+            PqPayloadAttestationMessage))
+      else:
+        result.add Operation(kind: opOnPayloadAttestation,
+          payloadAttestation: parseTest(
+            path/filename & ".ssz_snappy", SSZ,
+            gloas.PayloadAttestationMessage))
     elif step.hasKey"checks":
       result.add Operation(kind: opChecks,
         checks: step["checks"])
@@ -302,7 +348,8 @@ proc stepOnBlock(
   # would also have `true` validity because it'd not be known they weren't, so
   # adding this mock of the block processor is realistic and sufficient.
   when consensusFork >= ConsensusFork.Bellatrix and
-       consensusFork notin [ConsensusFork.Gloas, ConsensusFork.Heze]:
+       consensusFork notin
+         [ConsensusFork.Gloas, ConsensusFork.Pq, ConsensusFork.Heze]:
     let executionBlockHash =
       signedBlock.message.body.execution_payload.block_hash
     if executionBlockHash in invalidatedHashes:
@@ -474,9 +521,8 @@ proc stepChecks(
 proc doRunTest(
     path: string, fork: ConsensusFork,
     verifier: var BatchVerifier) {.raises: [KeyError, ValueError].} =
-  let db = withConsensusFork(fork):
-    BeaconChainDB.new(
-      "", consensusFork.genesisTestRuntimeConfig, inMemory = true)
+  let db = BeaconChainDB.new(
+    "", testRuntimeConfig(path, fork), inMemory = true)
   defer:
     db.close()
 
@@ -536,6 +582,14 @@ proc doRunTest(
         toSeq(stores.dag.get_attesting_indices(step.electraAtt)),
         CommitteeIndex(step.electraAtt.data.index), time)
       doAssert status.isOk == step.valid
+    of opOnPqAttestation:
+      # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/fork-choice.md#modified-on_attestation
+      let
+        indices = toSeq(stores.dag.get_attesting_indices(step.pqAtt))
+        status = stores.fkChoice[].on_attestation(
+          stores.dag, step.pqAtt.data.slot, step.pqAtt.data.beacon_block_root,
+          indices, CommitteeIndex(step.pqAtt.data.index), time)
+      doAssert (status.isOk and indices.len > 0) == step.valid
     of opOnBlock:
       withBlck(step.blck):
         let status = stepOnBlock(
@@ -560,8 +614,31 @@ proc doRunTest(
         for idx in indices.get:
           stores.fkChoice[].process_equivocation(idx)
       doAssert indices.isOk == step.valid
+    of opOnPqAttesterSlashing:
+      let indices = check_attester_slashing(
+        state[], step.pqAttesterSlashing, flags = stores.dag.updateFlags)
+      if indices.isOk:
+        for idx in indices.get:
+          stores.fkChoice[].process_equivocation(idx)
+      doAssert indices.isOk == step.valid
     of opInvalidateHash:
       invalidatedHashes[step.invalidatedHash] = step.latestValidHash
+    of opOnPqExecutionPayload:
+      stepOnExecutionPayload(step.pqExecutionPayload, step.valid)
+    of opOnPqPayloadAttestation:
+      # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/fork-choice.md#modified-on_payload_attestation_message
+      # This suite has no gossip layer, which is what checks the signature
+      template pa: untyped = step.pqPayloadAttestation
+      let
+        dag = stores.dag
+        pubkey = dag.pqValidatorKey(pa.validator_index)
+        valid =
+          pubkey.isSome and verify_payload_attestation_message_signature(
+            dag.forkAtEpoch(pa.data.slot.epoch), dag.genesis_validators_root,
+            pa.data, pubkey.get, pa.signature) and
+          stores.fkChoice[].on_payload_attestation_message(
+            dag, pa.validator_index, pa.data, time).isOk
+      doAssert valid == step.valid
     of opOnGloasExecutionPayload:
       stepOnExecutionPayload(step.gloasExecutionPayload, step.valid)
     of opOnHezeExecutionPayload:
@@ -572,7 +649,8 @@ proc doRunTest(
       #  signature check gossip does before recording.
       var valid = false
       withState(stores.dag.headState):
-        when consensusFork >= ConsensusFork.Gloas:
+        when consensusFork >= ConsensusFork.Gloas and
+            consensusFork != ConsensusFork.Pq:
           var attesting_indices: List[uint64, Limit PTC_SIZE]
           discard attesting_indices.add(pa.validator_index)
           if is_valid_indexed_payload_attestation(forkyState.data,

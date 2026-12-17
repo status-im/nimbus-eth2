@@ -9,7 +9,7 @@
 
 import
   kzg4844/[kzg_abi, kzg],
-  ../spec/datatypes/[bellatrix, capella, deneb, electra, fulu, gloas, heze],
+  ../spec/datatypes/[bellatrix, capella, deneb, electra, fulu, gloas, heze, pq],
   ../spec/[eth2_ssz_serialization, state_transition_block],
   web3/engine_api_types
 
@@ -336,6 +336,32 @@ proc asEngineExecutionRequests*(
     SSZ.encode(execution_requests.withdrawals),
     SSZ.encode(execution_requests.consolidations),
   ]:
+    if request_data.len > 0:
+      requests.add @[request_type.byte] & request_data
+  requests
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-get_execution_requests_list
+proc asEngineExecutionRequests*(
+    execution_requests: pq.ExecutionRequests): seq[seq[byte]] =
+  var requests: seq[seq[byte]]
+  for (request_type, request_data) in [
+      (DEPOSIT_REQUEST_TYPE, SSZ.encode(execution_requests.deposits)),
+      (WITHDRAWAL_REQUEST_TYPE, SSZ.encode(execution_requests.withdrawals)),
+      (CONSOLIDATION_REQUEST_TYPE,
+       SSZ.encode(execution_requests.consolidations)),
+      (BUILDER_DEPOSIT_REQUEST_TYPE,
+       SSZ.encode(execution_requests.builder_deposits)),
+      (BUILDER_EXIT_REQUEST_TYPE, SSZ.encode(execution_requests.builder_exits)),
+      (VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE,
+       SSZ.encode(execution_requests.validator_pq_registrations)),
+      (BUILDER_PQ_REGISTRATION_REQUEST_TYPE,
+       SSZ.encode(execution_requests.builder_pq_registrations)),
+      (VALIDATOR_PREREGISTRATION_REQUEST_TYPE,
+       SSZ.encode(execution_requests.validator_preregistrations)),
+      (BUILDER_PREREGISTRATION_REQUEST_TYPE,
+       SSZ.encode(execution_requests.builder_preregistrations)),
+      (VOLUNTARY_EXIT_REQUEST_TYPE,
+       SSZ.encode(execution_requests.voluntary_exits))]:
     if request_data.len > 0:
       requests.add @[request_type.byte] & request_data
   requests

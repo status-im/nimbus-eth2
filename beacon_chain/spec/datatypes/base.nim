@@ -415,6 +415,9 @@ type
       ## Sum of the public keys of each beacon committee, computed on first use
       ## and indexed by `slot_in_epoch * committees_per_slot + committee_index`
 
+    isPq*: bool
+      ## Whether the shuffling is of a PQ epoch
+
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/beacon-chain.md#participation-flag-indices
   TimelyFlag* {.pure.} = enum
     TIMELY_SOURCE_FLAG_INDEX = 0
@@ -425,6 +428,14 @@ type
     previous_epoch*: array[TimelyFlag, Gwei]
     current_epoch_TIMELY_TARGET*: Gwei
     current_epoch*: Gwei  # aka total_active_balance
+
+    # PQ only: justification counts the core, rewards scale with the stake of
+    # all active validators and the attesting set of the previous epoch
+    core_current_epoch*: Gwei  # get_total_core_balance
+    core_previous_epoch_TIMELY_TARGET*: Gwei
+    core_current_epoch_TIMELY_TARGET*: Gwei
+    previous_epoch_attesting*: Gwei
+    total_active_stake*: Gwei
 
   # This doesn't know about forks or branches in the DAG. It's for straight,
   # linear chunks of the chain.
@@ -705,8 +716,13 @@ template `[]`*[T](a: seq[T], b: ValidatorIndex): auto = # Also var seq (!)
   a[b.int]
 
 iterator vindices*(
-    a: HashList[Validator, Limit VALIDATOR_REGISTRY_LIMIT] |
-       HashSeq[Validator]): ValidatorIndex =
+    a: HashList[Validator, Limit VALIDATOR_REGISTRY_LIMIT]): ValidatorIndex =
+  static: doAssert distinctBase(ValidatorIndex) is uint32
+  for i in 0..<a.len.uint32:
+    yield i.ValidatorIndex
+
+iterator vindices*[T: object](a: HashSeq[T]): ValidatorIndex =
+  ## Gloas and later validator registries (`Validator`, PQ's `PqValidator`)
   static: doAssert distinctBase(ValidatorIndex) is uint32
   for i in 0..<a.len.uint32:
     yield i.ValidatorIndex
@@ -1076,7 +1092,8 @@ func checkForkConsistency(cfg: RuntimeConfig) =
     [cfg.GENESIS_FORK_VERSION, cfg.ALTAIR_FORK_VERSION,
      cfg.BELLATRIX_FORK_VERSION, cfg.CAPELLA_FORK_VERSION,
      cfg.DENEB_FORK_VERSION, cfg.ELECTRA_FORK_VERSION,
-     cfg.FULU_FORK_VERSION, cfg.GLOAS_FORK_VERSION, cfg.HEZE_FORK_VERSION]
+     cfg.FULU_FORK_VERSION, cfg.GLOAS_FORK_VERSION, cfg.PQ_FORK_VERSION,
+     cfg.HEZE_FORK_VERSION]
 
   for i in 0 ..< forkVersions.len:
     for j in i+1 ..< forkVersions.len:
@@ -1098,6 +1115,7 @@ func checkForkConsistency(cfg: RuntimeConfig) =
   assertForkEpochOrder(cfg.ELECTRA_FORK_EPOCH, cfg.FULU_FORK_EPOCH)
   assertForkEpochOrder(cfg.FULU_FORK_EPOCH, cfg.GLOAS_FORK_EPOCH)
   assertForkEpochOrder(cfg.GLOAS_FORK_EPOCH, cfg.HEZE_FORK_EPOCH)
+  assertForkEpochOrder(cfg.HEZE_FORK_EPOCH, cfg.PQ_FORK_EPOCH)
 
   doAssert isSorted(cfg.BLOB_SCHEDULE, cmp = cmpBlobParameters)
 

@@ -19,6 +19,7 @@ import
   # Internal
   ./[eth2_merkleization, forks, ssz_codec]
 
+from std/algorithm import sort
 from std/sequtils import allIt
 from std/strutils import toLowerAscii, contains, endsWith
 from std/uri import parseUri, UriParseError
@@ -92,15 +93,15 @@ func integer_squareroot*(n: SomeInteger): SomeInteger =
   x
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.7/specs/phase0/beacon-chain.md#is_active_validator
-func is_active_validator*(validator: Validator, epoch: Epoch): bool =
+func is_active_validator*(validator: AnyValidator, epoch: Epoch): bool =
   ## Check if ``validator`` is active.
   validator.activation_epoch <= epoch and epoch < validator.exit_epoch
 
-func is_exited_validator*(validator: Validator, epoch: Epoch): bool =
+func is_exited_validator*(validator: AnyValidator, epoch: Epoch): bool =
   ## Check if ``validator`` is exited.
   validator.exit_epoch <= epoch
 
-func is_withdrawable_validator*(validator: Validator, epoch: Epoch): bool =
+func is_withdrawable_validator*(validator: AnyValidator, epoch: Epoch): bool =
   epoch >= validator.withdrawable_epoch
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#get_active_validator_indices
@@ -123,6 +124,61 @@ func get_active_validator_indices_len*(state: ForkyBeaconState, epoch: Epoch):
   for vidx in state.validators.vindices:
     if is_active_validator(state.validators.item(vidx), epoch):
       inc result
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-get_attesting_set
+func has_attesting_set*(state: pq.BeaconState, epoch: Epoch): bool =
+  ## Whether ``state`` holds the attesting set of ``epoch``: those of the
+  ## previous, current and next epochs.
+  state.attesting_sets.item(epoch mod ATTESTING_SET_EPOCHS).epoch == epoch
+
+template get_attesting_set*(state: pq.BeaconState, epoch: Epoch): AttestingSet =
+  ## Return the attesting set of ``epoch``, which `has_attesting_set` must
+  ## hold for.
+  state.attesting_sets.item(epoch mod ATTESTING_SET_EPOCHS)
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-get_active_validator_indices
+func get_attesting_set_indices*(state: pq.BeaconState, epoch: Epoch):
+    seq[ValidatorIndex] =
+  ## [Modified in PQ:EIP8558] Return the attesting set (core and orbit) of
+  ## ``epoch``, in the order of the indices. It is empty for an epoch whose
+  ## attesting set ``state`` does not hold, where the spec fails.
+  if not state.has_attesting_set(epoch):
+    return
+  template attesting_set: untyped = state.get_attesting_set(epoch)
+  var res = newSeqOfCap[ValidatorIndex](
+    attesting_set.core.len + attesting_set.orbit.len)
+  for index in attesting_set.core:
+    res.add ValidatorIndex(index)
+  for index in attesting_set.orbit:
+    res.add ValidatorIndex(index)
+  res.sort()
+  res
+
+func get_active_validator_indices*(state: pq.BeaconState, epoch: Epoch):
+    seq[ValidatorIndex] =
+  get_attesting_set_indices(state, epoch)
+
+iterator get_active_validator_indices*(state: pq.BeaconState, epoch: Epoch):
+    ValidatorIndex =
+  for vidx in get_attesting_set_indices(state, epoch):
+    yield vidx
+
+func get_active_validator_indices_len*(state: pq.BeaconState, epoch: Epoch):
+    uint64 =
+  if state.has_attesting_set(epoch):
+    template attesting_set: untyped = state.get_attesting_set(epoch)
+    attesting_set.core.lenu64 + attesting_set.orbit.lenu64
+  else:
+    0
+
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-get_attesting_candidates
+iterator get_attesting_candidates*(state: pq.BeaconState, epoch: Epoch):
+    ValidatorIndex =
+  ## The validators that can be in the attesting set at ``epoch``.
+  for vidx in state.validators.vindices:
+    let validator = state.validators.item(vidx)
+    if is_active_validator(validator, epoch) and not validator.slashed:
+      yield vidx
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#get_current_epoch
 func get_current_epoch*(state: ForkyBeaconState): Epoch =
@@ -361,7 +417,7 @@ func is_merge_transition_complete*(
   state.latest_execution_payload_header != defaultExecutionPayloadHeader
 
 func is_merge_transition_complete*(
-    state: gloas.BeaconState | heze.BeaconState): bool =
+    state: gloas.BeaconState | pq.BeaconState | heze.BeaconState): bool =
   not state.latest_block_hash.isZero
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/p2p-interface.md#modified-verify_block_body_operation_limits
@@ -383,7 +439,7 @@ func verify_block_body_operation_limits*(
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-verify_execution_requests_limits
-# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/p2p-interface.md#modified-verify_execution_requests_limits
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/p2p-interface.md#modified-verify_execution_requests_limits
 func verify_execution_requests_limits*(
     execution_requests: gloas.ExecutionRequests | heze.ExecutionRequests
 ): Result[void, cstring] =
@@ -409,6 +465,20 @@ func verify_execution_requests_limits*(
     if execution_requests.builder_pq_registrations.lenu64 >
         MAX_BUILDER_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD:
       return err("too many builder PQ registration requests")
+  ok()
+
+func verify_block_body_operation_limits*(
+    body: pq.SomeBeaconBlockBody): Result[void, cstring] =
+  ## The limits of the progressive lists of ``body``, which its SSZ type does
+  ## not bound; `has_valid_signature_counts` bounds its signatures.
+  if body.proposer_slashings.lenu64 > MAX_PROPOSER_SLASHINGS:
+    return err("too many proposer slashings")
+  if body.attester_slashings.lenu64 > MAX_ATTESTER_SLASHINGS_PQ:
+    return err("too many attester slashings")
+  if body.attestations.lenu64 > MAX_ATTESTATIONS_PQ:
+    return err("too many attestations")
+  # [Modified in PQ] Voluntary exits, BLS to execution changes and payload
+  # attestations have no limit of their own
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.9/sync/optimistic.md#helpers
@@ -535,6 +605,48 @@ func computeRequestsHash*(
 
   requestsHash.to(EthHash32)
 
+# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-get_execution_requests_list
+func computeRequestsHash*(
+    requests: pq.ExecutionRequests): EthHash32 =
+
+  template individualHash(requestType, requestList): Digest =
+    computeDigest:
+      h.update([requestType.byte])
+      for request in requestList:
+        h.update SSZ.encode(request)
+
+  let requestsHash = computeDigest:
+    template mixInRequests(requestType, requestList): untyped =
+      if requestList.len > 0:
+        h.update(individualHash(requestType, requestList).data)
+
+    static:
+      doAssert BUILDER_EXIT_REQUEST_TYPE < VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE
+      doAssert VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE <
+        BUILDER_PQ_REGISTRATION_REQUEST_TYPE
+      doAssert BUILDER_PQ_REGISTRATION_REQUEST_TYPE <
+        VALIDATOR_PREREGISTRATION_REQUEST_TYPE
+      doAssert VALIDATOR_PREREGISTRATION_REQUEST_TYPE <
+        BUILDER_PREREGISTRATION_REQUEST_TYPE
+      doAssert BUILDER_PREREGISTRATION_REQUEST_TYPE < VOLUNTARY_EXIT_REQUEST_TYPE
+    mixInRequests(DEPOSIT_REQUEST_TYPE, requests.deposits)
+    mixInRequests(WITHDRAWAL_REQUEST_TYPE, requests.withdrawals)
+    mixInRequests(CONSOLIDATION_REQUEST_TYPE, requests.consolidations)
+    mixInRequests(BUILDER_DEPOSIT_REQUEST_TYPE, requests.builder_deposits)
+    mixInRequests(BUILDER_EXIT_REQUEST_TYPE, requests.builder_exits)
+    mixInRequests(
+      VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE,
+      requests.validator_pq_registrations)
+    mixInRequests(
+      BUILDER_PQ_REGISTRATION_REQUEST_TYPE, requests.builder_pq_registrations)
+    mixInRequests(
+      VALIDATOR_PREREGISTRATION_REQUEST_TYPE, requests.validator_preregistrations)
+    mixInRequests(
+      BUILDER_PREREGISTRATION_REQUEST_TYPE, requests.builder_preregistrations)
+    mixInRequests(VOLUNTARY_EXIT_REQUEST_TYPE, requests.voluntary_exits)
+
+  requestsHash.to(EthHash32)
+
 func toExecutionBlockHeader(
     payload: ForkyExecutionPayload,
     parentRoot: Opt[Eth2Digest],
@@ -637,8 +749,8 @@ func compute_execution_block_hash*(blck: ForkyBeaconBlock): Eth2Digest =
   blck.body.compute_execution_block_hash(blck.parent_root)
 
 func compute_execution_block_hash*(
-    envelope: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope):
-    Eth2Digest =
+    envelope: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope |
+              pq.PqExecutionPayloadEnvelope): Eth2Digest =
   const consensusFork = typeof(envelope).kind
   compute_execution_block_hash(
     consensusFork,
@@ -658,6 +770,7 @@ func attestation_deadline*(
 func aggregate_deadline*(
     s: Slot, timeParams: TimeParams,
     consensusFork: ConsensusFork): BeaconTime =
+  # PQ has no aggregates
   if consensusFork >= ConsensusFork.Gloas:
     aggregate_deadline_gloas(s, timeParams)
   else:

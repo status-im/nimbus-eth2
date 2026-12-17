@@ -18,7 +18,7 @@ from std/sequtils import countIt
 from ../../beacon_chain/spec/presets import
   const_preset, defaultRuntimeConfig, readRuntimeConfig
 from ./fixtures_utils import
-  SSZ, SszTestsDir, hash_tree_root, loadBlock,
+  SSZ, SszTestsDir, hasStaleFixtures, hash_tree_root, loadBlock,
   loadForkedState, parseTest, readSszBytes, toSszType
 
 proc runTest(
@@ -99,4 +99,7 @@ template runForkBlockTests(consensusFork: static ConsensusFork) =
         RandomDir, suiteName, path)
 
 withAll(ConsensusFork):
-  runForkBlockTests(consensusFork)
+  # The tests of the PQ feature fork are run by `pq/all_pq_fixtures`
+  when consensusFork != ConsensusFork.Pq and
+      not consensusFork.hasStaleFixtures:
+    runForkBlockTests(consensusFork)

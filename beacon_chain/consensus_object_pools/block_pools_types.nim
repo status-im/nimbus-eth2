@@ -309,6 +309,10 @@ type
       ## On proposer preferences gossip/API added callback
 
     headSyncCommittees*: SyncCommitteeCache
+
+    pqValidatorKeys*: seq[XMSSPubkey]
+      ## XMSS public keys of PQ validators, by index, as observed in any state
+      ## (PQ validators are not in the BLS `immutableValidators` cache)
       ## A cache of the sync committees, as they appear in the head state -
       ## using the head state is slightly wrong - if a reorg deeper than
       ## EPOCHS_PER_SYNC_COMMITTEE_PERIOD is happening, some valid sync
@@ -332,7 +336,8 @@ type
     checkpoints*: FinalityCheckpoints
 
     beacon_proposers*: array[SLOTS_PER_EPOCH, Opt[ValidatorIndex]]
-    ptc*: array[SLOTS_PER_EPOCH, array[PTC_SIZE, ValidatorIndex]]
+    ptc*: array[SLOTS_PER_EPOCH, seq[ValidatorIndex]]
+      ## `PTC_SIZE` members a slot, `PTC_SIZE_PQ` in PQ
     proposer_dependent_root*: Eth2Digest
 
     shufflingRef*: ShufflingRef
@@ -667,8 +672,7 @@ func init*(
 
 func init*(
     T: typedesc[EventExecutionPayloadGossipObject],
-    v: gloas.SignedExecutionPayloadEnvelope |
-       heze.SignedExecutionPayloadEnvelope,
+    v: ForkySignedExecutionPayloadEnvelope,
 ): EventExecutionPayloadGossipObject =
   EventExecutionPayloadGossipObject(
     slot: v.message.slot,

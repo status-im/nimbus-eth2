@@ -140,7 +140,7 @@ proc installRewardsApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
       sync_aggregate =
         withBlck(bdata):
-          when consensusFork > ConsensusFork.Phase0:
+          when consensusFork.hasSyncCommittees:
             forkyBlck.message.body.sync_aggregate
           else:
             default(TrustedSyncAggregate)
@@ -170,7 +170,7 @@ proc installRewardsApiHandlers*(router: var RestRouter, node: BeaconNode) =
     let response =
       withState(tmpState[]):
         var resp: seq[RestSyncCommitteeReward]
-        when consensusFork > ConsensusFork.Phase0:
+        when consensusFork.hasSyncCommittees:
           let
             total_active_balance =
               get_total_active_balance(forkyState.data, cache)
@@ -194,6 +194,10 @@ proc installRewardsApiHandlers*(router: var RestRouter, node: BeaconNode) =
                     res.incl(forkyState.data.validators.item(vindex).pubkey)
                   of ValidatorQueryKind.Key:
                     res.incl(item.key)
+                  of ValidatorQueryKind.XmssKey:
+                    # PQ validators are in no sync committee
+                    return RestApiResponse.jsonError(
+                      Http400, ValidatorNotFoundError)
                 res
 
             committeeKeys =
@@ -299,11 +303,14 @@ proc installRewardsApiHandlers*(router: var RestRouter, node: BeaconNode) =
           of ValidatorIndexError.UnsupportedValue:
             return RestApiResponse.jsonError(
               Http400, UnsupportedValidatorIndexValueError)
-        if uint64(vindex) >= lenu64(tmpState[].validators):
+        if uint64(vindex) >= tmpState[].validatorsLen:
           return RestApiResponse.jsonError(Http400, ValidatorNotFoundError)
         selected.incl(vindex)
       of ValidatorQueryKind.Key:
         keys.add(item.key)
+      of ValidatorQueryKind.XmssKey:
+        # TODO PQ: rewards of validators named by XMSS key
+        return RestApiResponse.jsonError(Http400, ValidatorNotFoundError)
 
     for optIndex in keysToIndices(node.restKeysCache, tmpState[], keys):
       let vindex = optIndex.valueOr:

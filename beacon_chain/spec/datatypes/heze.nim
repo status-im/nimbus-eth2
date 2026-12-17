@@ -40,45 +40,49 @@ from ./gloas import
 export json_serialization, base
 
 type
-  Bytes36* = object
-    data*: array[36, byte]
+  Bytes40* = object
+    data*: array[40, byte]
 
-  Bytes72* = object
-    data*: array[72, byte]
+  Bytes80* = object
+    data*: array[80, byte]
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#validatorpqregistrationrequest
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/beacon-chain.md#validatorpqregistrationrequest
   # [New in Heze:EIP8483]
   ValidatorPQRegistrationRequest* = object
     source_address*: ExecutionAddress
     validator_pubkey*: ValidatorPubKey
-    pq_data*: Bytes72
+    pq_data*: Bytes80
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#validatorpqregistration
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/beacon-chain.md#validatorpqregistration
   # [New in Heze:EIP8483]
   ValidatorPQRegistration* = object
     validator_index*: uint64
-    pq_data*: Bytes72
+    pq_data*: Bytes80
+    slot*: Slot
+      ## Slot of the latest write to the registration
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#builderpqregistrationrequest
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/beacon-chain.md#builderpqregistrationrequest
   # [New in Heze:EIP8483]
   BuilderPQRegistrationRequest* = object
     source_address*: ExecutionAddress
     builder_pubkey*: ValidatorPubKey
-    pq_data*: Bytes36
+    pq_data*: Bytes40
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#builderpqregistration
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/beacon-chain.md#builderpqregistration
   # [New in Heze:EIP8483]
   BuilderPQRegistration* = object
     builder_pubkey*: ValidatorPubKey
-    pq_data*: Bytes36
+    pq_data*: Bytes40
+    slot*: Slot
+      ## Slot of the latest write to the registration
 
-  # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#types
-  ValidatorPQRegistrationRequests = seq[ValidatorPQRegistrationRequest]
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/beacon-chain.md#types
+  ValidatorPQRegistrationRequests* = seq[ValidatorPQRegistrationRequest]
   ValidatorPQRegistrations* = HashSeq[ValidatorPQRegistration]
-  BuilderPQRegistrationRequests = seq[BuilderPQRegistrationRequest]
+  BuilderPQRegistrationRequests* = seq[BuilderPQRegistrationRequest]
   BuilderPQRegistrations* = HashSeq[BuilderPQRegistration]
 
-  # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#executionrequests
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/beacon-chain.md#executionrequests
   ExecutionRequests* {.sszActiveFields: [1, 1, 1, 1, 1, 1, 1].} = object
     deposits*: DepositRequests
     withdrawals*: WithdrawalRequests
@@ -114,7 +118,7 @@ type
     message*: TrustedExecutionPayloadEnvelope
     signature*: TrustedSig
 
-  # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#beaconstate
+  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/beacon-chain.md#beaconstate
   BeaconState* {.sszActiveFields: [
       1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
       1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
