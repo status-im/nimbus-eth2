@@ -523,70 +523,32 @@ proc verifyEnvelope*(
     return false
 
   if not (
-    # [REJECT] The envelope's block passes validation
     envelope.beacon_block_root == signedBlock.root and
-
-    # [IGNORE] The envelope is from a slot greater than or equal to the latest
-    # finalized slot
     payload.slot_number >= dag.finalizedHead.slot and
-
-    # [REJECT] The block's slot matches the payload's slot number
     payload.slot_number == signedBlock.message.slot and
-
-    # [REJECT] The envelope's parent beacon block root matches the block's
-    # parent root
     envelope.parent_beacon_block_root == signedBlock.message.parent_root and
-
-    # [REJECT] The envelope is from the builder committed to by the bid
     envelope.builder_index == bid.builder_index and
-
-    # [REJECT] The payload's previous randao matches the bid's previous randao
     payload.prev_randao == bid.prev_randao and
-
-    # [REJECT] The payload's gas limit matches the bid's gas limit
     payload.gas_limit == bid.gas_limit and
-
-    # [REJECT] The payload's block hash matches the bid's block hash
     payload.block_hash == bid.block_hash and
-
-    # [REJECT] The payload builds on the execution head of the block's
-    # post-state
     payload.parent_hash == bid.parent_block_hash and
 
-    # [REJECT] The envelope's execution requests root matches the bid's
-    # execution requests root
     hash_tree_root(reqs) == bid.execution_requests_root and
-
-    # [REJECT] The execution request counts are within their limits
     verify_execution_requests_limits(reqs).isOk and
 
-    # [REJECT] The number of withdrawals is within the limit
     payload.withdrawals.lenu64 <= MAX_WITHDRAWALS_PER_PAYLOAD and
-
-    # [REJECT] The number of transactions is within the limit implied by the
-    # parent payload's gas limit
     payload.transactions.lenu64() <= get_max_payload_gas_limit(
       dag, blckRef.parent, bid.parent_block_hash, bid.gas_limit
     ) div dag.cfg.MIN_TRANSACTION_GAS and
-
-    # [REJECT] The payload contains no empty transactions
     payload.transactions.asSeq().allIt(it.len() > 0) and
-
-    # [REJECT] The payload's block hash is computed correctly
     payload.block_hash == envelope.compute_execution_block_hash() and
-
-    # [REJECT] The payload's timestamp is correct with respect to the slot
     payload.timestamp == dag.timeParams.compute_timestamp_at_slot(
       state, signedBlock.message.slot) and
-
-    # [REJECT] The payload's withdrawals match the withdrawals expected by the
-    # block's post-state
     hash_tree_root(payload.withdrawals) ==
       hash_tree_root(state.payload_expected_withdrawals)
   ):
     return false
 
-  # [REJECT] The envelope signature is valid
   let builderKey =
     if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
       state.validators.item(
