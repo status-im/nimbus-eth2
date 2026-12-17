@@ -17,11 +17,10 @@ import
   ../spec/datatypes/[phase0, altair, bellatrix],
   # Fork choice
   ../consensus_object_pools/[spec_cache, blockchain_dag],
-  ./[fork_choice_types, proto_array, fast_confirmation, fork_choice_epbs,
-     fork_choice_focil]
+  ./[fork_choice_types, proto_array, fast_confirmation, fork_choice_epbs]
 
 from std/sequtils import keepItIf
-export results, fork_choice_types, fork_choice_epbs, fork_choice_focil
+export results, fork_choice_types, fork_choice_epbs
 export proto_array.len
 
 # This is a port of https://github.com/sigp/lighthouse/pull/804
@@ -48,7 +47,6 @@ func compute_deltas(
 
 func find_head(
     self: var ForkChoiceBackend,
-    cfg: RuntimeConfig,
     current_slot: Slot,
     checkpoints: Checkpoints,
     proposerBoostRoot: Eth2Digest): FcResult[tuple[root: Eth2Digest, full: bool]]
@@ -295,7 +293,7 @@ proc reconfirm_fcr(
   self.update_unrealized_justified(dag)
 
   # Restart confirmation chain if necessary
-  fcr.current_slot_head = (? fcr.find_head(dag.cfg, current_slot, self.checkpoints,
+  fcr.current_slot_head = (? fcr.find_head(current_slot, self.checkpoints,
                                            self.checkpoints.proposer_boost_root)).root
   if ? fcr.should_restart_confirmation_chain(confirmed, current_slot):
     reason = "restart/e"
@@ -444,7 +442,7 @@ func process_block*(
   self.proto_array.onBlock(
     bid, parent_root, checkpoints, unrealized, parent_payload_status)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#modified-record_block_timeliness
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/fork-choice.md#modified-record_block_timeliness
 func record_block_timeliness(
     self: var ForkChoice, timeParams: TimeParams,
     blckRef: BlockRef, blck: ForkyTrustedBeaconBlock,
@@ -452,15 +450,20 @@ func record_block_timeliness(
   ## Record whether the block is PTC-timely (read by `should_apply_proposer_boost`)
   ## and return whether it is attestation-timely (used by `update_proposer_boost_root`).
   const consensusFork = typeof(blck).kind
-  let isCurrentSlot = current_slot == blck.slot
+  let
+    isCurrentSlot = current_slot == blck.slot
+    timelyAttestation =
+      isCurrentSlot and self.checkpoints.time <
+        blck.slot.attestation_deadline(timeParams, consensusFork)
 
   when consensusFork >= ConsensusFork.Gloas:
     if isCurrentSlot and self.checkpoints.time <
         blck.slot.payload_attestation_deadline(timeParams):
       self.backend.timely_proposer_blocks.incl blckRef.root
+    if timelyAttestation:
+      self.backend.timely_attestation.incl blckRef.root
 
-  isCurrentSlot and self.checkpoints.time <
-    blck.slot.attestation_deadline(timeParams, consensusFork)
+  timelyAttestation
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#modified-update_proposer_boost_root
 func update_proposer_boost_root(
@@ -500,9 +503,17 @@ proc process_block*(
       let votedBlck =
         dag.getBlockRef(attestation.data.beacon_block_root).valueOr:
           continue
-      if votedBlck.atCheckpoint(attestation.data.target).isNone:
+
+      # Attestations must not be for blocks in the future.
+      # If not, the attestation should not be considered.
+      if votedBlck.slot > attestation.data.slot or
+          votedBlck.atCheckpoint(attestation.data.target).isNone:
         continue
       when typeof(blck).kind >= ConsensusFork.Gloas:
+        if self.validate_on_attestation(
+            dag.cfg, attestation.data.beacon_block_root, attestation.data.slot,
+            CommitteeIndex(attestation.data.index.uint8)).isErr:
+          continue
         let payloadPresent = attestation.data.index == 1
         for vidx in dag.get_attesting_indices(attestation):
           self.backend.process_attestation(
@@ -520,10 +531,31 @@ proc process_block*(
     for pa in blck.body.payload_attestations:
       if pa.data.slot + 1 < slot:
         continue
+      if pa.data.slot.epoch < dag.cfg.GLOAS_FORK_EPOCH:
+        continue
+
+      let attested = dag.getBlockRef(pa.data.beacon_block_root).valueOr:
+        continue
+      if attested.slot != pa.data.slot:
+        continue
+
+      let paEpochRef =
+        dag.getEpochRef(attested, pa.data.slot.epoch, false).valueOr:
+          continue
+      template seats: untyped = paEpochRef.ptc[pa.data.slot.since_epoch_start]
+
+      var attesting: HashSet[ValidatorIndex]
+      for i in 0 ..< seats.len:
+        if pa.aggregation_bits[i]:
+          attesting.incl seats[i]
+
+      if attesting.len == 0:
+        continue
+
       let tally = self.backend.mgetPtcTally(
         pa.data.beacon_block_root, pa.data.slot)
-      for i in 0 ..< pa.aggregation_bits.len:
-        if pa.aggregation_bits[i]:
+      for i in 0 ..< seats.len:
+        if seats[i] in attesting:
           tally.voted[i] = true
           tally.present[i] = pa.data.payload_present
           tally.available[i] = pa.data.blob_data_available
@@ -574,7 +606,6 @@ proc process_block*(
 
 func find_head(
     self: var ForkChoiceBackend,
-    cfg: RuntimeConfig,
     current_slot: Slot,
     checkpoints: Checkpoints,
     proposerBoostRoot: Eth2Digest
@@ -609,7 +640,7 @@ func find_head(
       break maybeEmptyPreferred
     let parentRoot = parentNode.bid.root
     if not self.proto_array.isFullNode(parentRoot, parentIdx) and
-        not self.should_extend_payload(cfg, parentRoot):
+        not self.should_extend_payload(parentRoot):
       emptyPreferredRoot = parentRoot
 
   # `compute_deltas` accumulated the same-slot (PENDING-only) vote weight into
@@ -653,7 +684,7 @@ proc get_head*(
       ZERO_HASH
     else:
       self.checkpoints.proposer_boost_root
-  self.backend.find_head(dag.cfg, current_slot, self.checkpoints, boostRoot)
+  self.backend.find_head(current_slot, self.checkpoints, boostRoot)
 
 proc advance_fcr(
     self: var ForkChoice, dag: ChainDAGRef, blckRef: BlockRef,
@@ -725,14 +756,15 @@ proc prune(
 
   # Drop per-block fork-choice state for blocks no longer in the proto-array.
   var staleRoots: seq[Eth2Digest]
+  for root in self.timely_attestation:
+    if root notin self.proto_array.indices:
+      staleRoots.add root
   for root in self.timely_proposer_blocks:
     if root notin self.proto_array.indices:
       staleRoots.add root
   for root in staleRoots:
+    self.timely_attestation.excl root
     self.timely_proposer_blocks.excl root
-
-  # [New in Heze:EIP7805]
-  self.prune_payload_inclusion_list_satisfaction()
 
   ok()
 
@@ -879,7 +911,7 @@ when isMainModule:
 
     const validator_count = 16
     var
-      deltas = newSeqUninit[Delta](validator_count)
+      deltas = newSeq[Delta](validator_count)
       pendingDeltas = newSeq[Delta](deltas.len)
 
       indices: Table[Eth2Digest, Index]
@@ -913,7 +945,7 @@ when isMainModule:
       Balance = ForkChoiceBalance(42)
       validator_count = 16
     var
-      deltas = newSeqUninit[Delta](validator_count)
+      deltas = newSeq[Delta](validator_count)
       pendingDeltas = newSeq[Delta](deltas.len)
 
       indices: Table[Eth2Digest, Index]
@@ -956,7 +988,7 @@ when isMainModule:
       Balance = ForkChoiceBalance(42)
       validator_count = 16
     var
-      deltas = newSeqUninit[Delta](validator_count)
+      deltas = newSeq[Delta](validator_count)
       pendingDeltas = newSeq[Delta](deltas.len)
 
       indices: Table[Eth2Digest, Index]
@@ -996,7 +1028,7 @@ when isMainModule:
       validator_count = 16
       TotalDeltas = Delta(Balance.unslashed_balance * validator_count)
     var
-      deltas = newSeqUninit[Delta](validator_count)
+      deltas = newSeq[Delta](validator_count)
       pendingDeltas = newSeq[Delta](deltas.len)
 
       indices: Table[Eth2Digest, Index]
@@ -1049,7 +1081,7 @@ when isMainModule:
 
     # 2 validators
     var
-      deltas = newSeqUninit[Delta](2)
+      deltas = newSeq[Delta](2)
       pendingDeltas = newSeq[Delta](deltas.len)
     let
       old_balances = @[Balance, Balance]
@@ -1091,7 +1123,7 @@ when isMainModule:
       TotalOldDeltas = Delta(OldBalance.unslashed_balance * validator_count)
       TotalNewDeltas = Delta(NewBalance.unslashed_balance * validator_count)
     var
-      deltas = newSeqUninit[Delta](validator_count)
+      deltas = newSeq[Delta](validator_count)
       pendingDeltas = newSeq[Delta](deltas.len)
 
       indices: Table[Eth2Digest, Index]
@@ -1147,7 +1179,7 @@ when isMainModule:
 
     # 1 validator at the start, 2 at the end
     var
-      deltas = newSeqUninit[Delta](2)
+      deltas = newSeq[Delta](2)
       pendingDeltas = newSeq[Delta](deltas.len)
     let
       old_balances = @[Balance]
@@ -1191,7 +1223,7 @@ when isMainModule:
 
     # 2 validator at the start, 1 at the end
     var
-      deltas = newSeqUninit[Delta](2)
+      deltas = newSeq[Delta](2)
       pendingDeltas = newSeq[Delta](deltas.len)
     let
       old_balances = @[Balance, Balance]

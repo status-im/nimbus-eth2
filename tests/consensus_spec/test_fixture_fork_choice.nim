@@ -32,7 +32,6 @@ from std/strutils import contains, rsplit
 from stew/byteutils import fromHex
 from ../testbcutil import addHeadBlock
 from ../../beacon_chain/spec/peerdas_helpers import
-  verify_data_column_sidecar_inclusion_proof,
   verify_data_column_sidecar_kzg_proofs
 from ../../beacon_chain/spec/state_transition_block import
   check_attester_slashing, validate_blobs
@@ -59,7 +58,8 @@ type
     opOnPhase0AttesterSlashing
     opOnElectraAttesterSlashing
     opInvalidateHash
-    opOnExecutionPayload
+    opOnGloasExecutionPayload
+    opOnHezeExecutionPayload
     opOnPayloadAttestation
     opChecks
 
@@ -80,7 +80,7 @@ type
     of opOnBlock:
       blck: ForkedSignedBeaconBlock
       blobData: Opt[BlobData]
-      columnsValid: bool
+      columns: seq[fulu.DataColumnSidecar]
     of opOnMergeBlock:
       powBlock: PowBlock
     of opOnPhase0AttesterSlashing:
@@ -90,8 +90,10 @@ type
     of opInvalidateHash:
       invalidatedHash: Eth2Digest
       latestValidHash: Eth2Digest
-    of opOnExecutionPayload:
-      executionPayload: gloas.SignedExecutionPayloadEnvelope
+    of opOnGloasExecutionPayload:
+      gloasExecutionPayload: gloas.SignedExecutionPayloadEnvelope
+    of opOnHezeExecutionPayload:
+      hezeExecutionPayload: heze.SignedExecutionPayloadEnvelope
     of opOnPayloadAttestation:
       payloadAttestation: gloas.PayloadAttestationMessage
     of opChecks:
@@ -164,29 +166,23 @@ proc loadOps(
               doAssert not step.hasKey"blobs"
               Opt.none(BlobData)
 
-        var columnsValid = true
+        var columns: seq[fulu.DataColumnSidecar]
         when consensusFork >= ConsensusFork.Fulu:
           doAssert not step.hasKey"blobs"
           if step.hasKey"columns":
             numExtraFields += 1
-            if step["columns"].len < 64:
-              columnsValid = false
             for column_name in step["columns"]:
               let column = parseTest(
                 path/(column_name.getStr()) & ".ssz_snappy", SSZ,
                 fulu.DataColumnSidecar)
-              columnsValid = columnsValid and
-                verify_data_column_sidecar_inclusion_proof(column).isOk and
-                verify_data_column_sidecar_kzg_proofs(column).isOk
-              if not columnsValid:
-                break
+              columns.add(column)
         else:
           doAssert not step.hasKey"columns"
 
         result.add Operation(kind: opOnBlock,
           blck: ForkedSignedBeaconBlock.init(blck),
           blobData: blobData,
-          columnsValid: columnsValid)
+          columns: columns)
     elif step.hasKey"attester_slashing":
       let filename = step["attester_slashing"].getStr()
       if fork >= ConsensusFork.Electra:
@@ -206,10 +202,16 @@ proc loadOps(
             step["payload_status"]["latest_valid_hash"].getStr()))
     elif step.hasKey"execution_payload":
       let filename = step["execution_payload"].getStr()
-      result.add Operation(kind: opOnExecutionPayload,
-        executionPayload: parseTest(
-          path/filename & ".ssz_snappy", SSZ,
-          gloas.SignedExecutionPayloadEnvelope))
+      if fork >= ConsensusFork.Heze:
+        result.add Operation(kind: opOnHezeExecutionPayload,
+          hezeExecutionPayload: parseTest(
+            path/filename & ".ssz_snappy", SSZ,
+            heze.SignedExecutionPayloadEnvelope))
+      else:
+        result.add Operation(kind: opOnGloasExecutionPayload,
+          gloasExecutionPayload: parseTest(
+            path/filename & ".ssz_snappy", SSZ,
+            gloas.SignedExecutionPayloadEnvelope))
     elif step.hasKey"payload_attestation" or
          step.hasKey"payload_attestation_message":
       let filename =
@@ -257,12 +259,23 @@ proc stepOnBlock(
     stateCache: var StateCache,
     signedBlock: ForkySignedBeaconBlock,
     blobData: Opt[BlobData],
-    columnsValid: bool,
+    columns: seq[fulu.DataColumnSidecar],
     time: BeaconTime,
     invalidatedHashes: Table[Eth2Digest, Eth2Digest]
 ): Result[BlockRef, VerifierError] =
   # 1. Validate blobs and columns
-  when typeof(signedBlock).kind in [ConsensusFork.Deneb, ConsensusFork.Electra]:
+  const consensusFork = typeof(signedBlock).kind
+  when consensusFork >= ConsensusFork.Fulu:
+    let kzgCommits =
+      when consensusFork >= ConsensusFork.Gloas:
+        signedBlock.message.body
+          .signed_execution_payload_bid.message.blob_kzg_commitments
+      else:
+        signedBlock.message.body.blob_kzg_commitments
+    if kzgCommits.len() > 0:
+      if verify_data_column_sidecar_kzg_proofs(columns, kzgCommits).isErr():
+        return err(VerifierError.Invalid)
+  elif consensusFork in ConsensusFork.Deneb..ConsensusFork.Electra:
     let kzgCommits = signedBlock.message.body.blob_kzg_commitments.asSeq
     if kzgCommits.len > 0 or blobData.isSome:
       if blobData.isNone or kzgCommits.validate_blobs(
@@ -270,9 +283,6 @@ proc stepOnBlock(
         return err(VerifierError.Invalid)
   else:
     doAssert blobData.isNone, "Pre-Deneb test with specified blob data"
-
-  if not columnsValid:
-    return err(VerifierError.Invalid)
 
   # 2. Move state to proper slot
   doAssert dag.updateState(
@@ -285,8 +295,6 @@ proc stepOnBlock(
   )
 
   # 3. Add block to DAG
-  const consensusFork = typeof(signedBlock).kind
-
   # In normal Nimbus flow, for this (effectively) newPayload-based INVALID, it
   # is checked even before entering the DAG, by the block processor. Currently
   # the optimistic sync test(s) don't include a later-fcU-INVALID case. Whilst
@@ -494,6 +502,19 @@ proc doRunTest(
   let state = newClone(stores.dag.headState)
   var stateCache = StateCache()
 
+  template stepOnExecutionPayload(envelope: untyped, expectValid: bool) =
+    var valid = false
+    if envelope.message.beacon_block_root in gloasBlocks:
+      withBlck(gloasBlocks[envelope.message.beacon_block_root]):
+        when consensusFork == typeof(envelope).kind:
+          let addRes = stores.dag.addHeadExecutionPayload(
+            forkyBlck, envelope, OptimisticStatus.notValidated)
+          if addRes.isOk:
+            doAssert stores.fkChoice[].on_execution_payload(
+              stores.dag.cfg, stores.dag.timeParams, envelope).isOk
+          valid = addRes.isOk
+    doAssert valid == expectValid
+
   for step in steps:
     case step.kind
     of opOnTick:
@@ -520,7 +541,7 @@ proc doRunTest(
         let status = stepOnBlock(
           stores.dag, stores.fkChoice,
           verifier, state[], stateCache,
-          forkyBlck, step.blobData, step.columnsValid, time, invalidatedHashes)
+          forkyBlck, step.blobData, step.columns, time, invalidatedHashes)
         doAssert status.isOk == step.valid
         when typeof(forkyBlck.message).kind >= ConsensusFork.Gloas:
           if status.isOk:
@@ -541,20 +562,10 @@ proc doRunTest(
       doAssert indices.isOk == step.valid
     of opInvalidateHash:
       invalidatedHashes[step.invalidatedHash] = step.latestValidHash
-    of opOnExecutionPayload:
-      let envBlockRoot = step.executionPayload.message.beacon_block_root
-      var valid = false
-      if envBlockRoot in gloasBlocks:
-        withBlck(gloasBlocks[envBlockRoot]):
-          when consensusFork == ConsensusFork.Gloas:
-            let addRes = stores.dag.addHeadExecutionPayload(
-              forkyBlck, step.executionPayload, OptimisticStatus.notValidated)
-            if addRes.isOk:
-              doAssert stores.fkChoice[].on_execution_payload(
-                stores.dag.cfg, stores.dag.timeParams,
-                step.executionPayload).isOk
-            valid = addRes.isOk
-      doAssert valid == step.valid
+    of opOnGloasExecutionPayload:
+      stepOnExecutionPayload(step.gloasExecutionPayload, step.valid)
+    of opOnHezeExecutionPayload:
+      stepOnExecutionPayload(step.hezeExecutionPayload, step.valid)
     of opOnPayloadAttestation:
       let pa = step.payloadAttestation
       # This suite has no gossip layer, so mirror the
@@ -569,7 +580,7 @@ proc doRunTest(
                 attesting_indices: attesting_indices,
                 data: pa.data, signature: pa.signature)):
             valid = stores.fkChoice[].on_payload_attestation_message(
-              stores.dag, pa.validator_index, pa.data).isOk
+              stores.dag, pa.validator_index, pa.data, time).isOk
       doAssert valid == step.valid
     of opChecks:
       stepChecks(step.checks, stores.dag, stores.fkChoice, time)
@@ -625,8 +636,6 @@ template fcSuite(suiteName: static[string], testPathElem: static[string]) =
     for kind, path in walkDir(presetPath, relative = true, checkDir = true):
       let testsPath = presetPath/path/testPathElem
       if kind != pcDir or not os_ops.dirExists(testsPath):
-        continue
-      if path.contains("heze"):
         continue
       let fork = forkForPathComponent(path).valueOr:
         raiseAssert "Unknown test fork: " & testsPath

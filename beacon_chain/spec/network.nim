@@ -26,7 +26,6 @@ const
   topicExecutionPayloadSuffix = "execution_payload/ssz_snappy"
   topicPayloadAttestationMessageSuffix = "payload_attestation_message/ssz_snappy"
   topicProposerPreferencesSuffix = "proposer_preferences/ssz_snappy"
-  topicInclusionListSuffix = "inclusion_list/ssz_snappy"
 
 const
   # The spec now includes this as a bare uint64 as `RESP_TIMEOUT`
@@ -118,10 +117,6 @@ func getPayloadAttestationMessageTopic*(forkDigest: ForkDigest): string =
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-proposer_preferences
 func getProposerPreferencesTopic*(forkDigest: ForkDigest): string =
   eth2Prefix(forkDigest) & topicProposerPreferencesSuffix
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/heze/p2p-interface.md#new-inclusion_list
-func getInclusionListTopic*(forkDigest: ForkDigest): string =
-  eth2Prefix(forkDigest) & topicInclusionListSuffix
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.2/specs/phase0/validator.md#broadcast-attestation
 func compute_subnet_for_attestation*(
@@ -242,6 +237,7 @@ func getTargetGossipState*(epoch: Epoch, cfg: RuntimeConfig, isBehind: bool):
   epochs.add cfg.ELECTRA_FORK_EPOCH
   epochs.add cfg.FULU_FORK_EPOCH
   epochs.add cfg.GLOAS_FORK_EPOCH
+  epochs.add cfg.HEZE_FORK_EPOCH
 
   # Fusaka, Glamsterdam, and further forks' BPOs epochs interleave with fork
   # epochs; ensure they're treated uniformly.

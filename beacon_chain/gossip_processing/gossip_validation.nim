@@ -14,13 +14,13 @@ import
   kzg4844/[kzg, kzg_abi],
   # Internals
   ../spec/[
-    beaconstate, state_transition_block, forks, helpers, inclusion_list,
-    network, signatures, peerdas_helpers],
+    beaconstate, state_transition_block, forks, helpers, network, signatures,
+    peerdas_helpers],
   ../consensus_object_pools/[
     attestation_pool, blockchain_dag, block_clearance, block_quarantine,
     column_quarantine, envelope_quarantine, execution_payload_pool,
-    inclusion_list_pool, light_client_pool, payload_attestation_pool,
-    spec_cache, sync_committee_msg_pool, validator_change_pool],
+    light_client_pool, payload_attestation_pool, spec_cache,
+    sync_committee_msg_pool, validator_change_pool],
   ../beacon_clock,
   ./batch_validation
 
@@ -559,7 +559,7 @@ template validateBeaconBlockPerFork(
       blob_params.MAX_BLOBS_PER_BLOCK):
     return dag.checkedReject("BeaconBlock: too many blob kzg commitments")
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#modified-beacon_block
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/gloas/p2p-interface.md#modified-beacon_block
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/p2p-interface.md#modified-verify_block_body_operation_limits
 template validateBeaconBlockPerFork(
     dag: ChainDAGRef,
@@ -574,15 +574,21 @@ template validateBeaconBlockPerFork(
   if not (bid.parent_block_root == blck.parent_root):
     return dag.checkedReject("BeaconBlock: bid's parent does not equal block's parent")
 
-  let executionParent =
-    dag.executionParent(parent, bid.parent_block_hash).valueOr:
-      if dag.hasExecutionCheckpoint(parent, bid.parent_block_hash):
-        BlockRef(nil)
-      else:
-        # [REJECT] If the parent is not full, the bid builds on the parent's
-        # execution head
-        return dag.checkedReject(
-          "BeaconBlock: bid does not build on the parent's execution head")
+  let executionParent = block:
+    let ancestor = dag.executionParent(parent, bid.parent_block_hash)
+    # The parent's own payload or the one the parent built on
+    if ancestor.isSome and (ancestor.get == parent or
+        dag.loadExecutionAndParentBlockHash(parent).parentHash ==
+          Opt.some(bid.parent_block_hash)):
+      ancestor.get
+    elif ancestor.isNone and
+        dag.hasExecutionCheckpoint(parent, bid.parent_block_hash):
+      BlockRef(nil)
+    else:
+      # [REJECT] If the parent is not full, the bid builds on the parent's
+      # execution head
+      return dag.checkedReject(
+        "BeaconBlock: bid does not build on the parent's execution head")
 
   # [IGNORE] If the parent block is full, the parent payload is valid
   # (MAY be queued until the parent payload is verified)
@@ -607,38 +613,17 @@ template validateBeaconBlockPerFork(
 
   # [REJECT] The counts of `block.body.parent_execution_requests` are within
   # their respective limits.
-  template parent_execution_requests: untyped =
-    blck.body.parent_execution_requests
-  if parent_execution_requests.withdrawals.lenu64 >
-      MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("BeaconBlock: too many withdrawal requests")
-  if parent_execution_requests.consolidations.lenu64 >
-      MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("BeaconBlock: too many consolidation requests")
-  if parent_execution_requests.builder_deposits.lenu64 >
-      MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("BeaconBlock: too many builder deposit requests")
-  if parent_execution_requests.builder_exits.lenu64 >
-      MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("BeaconBlock: too many builder exit requests")
+  verify_execution_requests_limits(
+      blck.body.parent_execution_requests).isOkOr:
+    return dag.checkedReject(error)
 
   # [REJECT] The counts of the block body operations are within their
   # respective limits.
-  if blck.body.proposer_slashings.lenu64 > MAX_PROPOSER_SLASHINGS:
-    return dag.checkedReject("BeaconBlock: too many proposer slashings")
-  if blck.body.attester_slashings.lenu64 > MAX_ATTESTER_SLASHINGS_ELECTRA:
-    return dag.checkedReject("BeaconBlock: too many attester slashings")
-  if blck.body.attestations.lenu64 > MAX_ATTESTATIONS_ELECTRA:
-    return dag.checkedReject("BeaconBlock: too many attestations")
   when typeof(signed_beacon_block).kind < ConsensusFork.Heze:
     if blck.body.deposits.lenu64 != 0:
       return dag.checkedReject("BeaconBlock: block must not contain deposits")
-  if blck.body.voluntary_exits.lenu64 > MAX_VOLUNTARY_EXITS:
-    return dag.checkedReject("BeaconBlock: too many voluntary exits")
-  if blck.body.bls_to_execution_changes.lenu64 > MAX_BLS_TO_EXECUTION_CHANGES:
-    return dag.checkedReject("BeaconBlock: too many bls to execution changes")
-  if blck.body.payload_attestations.lenu64 > MAX_PAYLOAD_ATTESTATIONS:
-    return dag.checkedReject("BeaconBlock: too many payload attestations")
+  verify_block_body_operation_limits(blck.body).isOkOr:
+    return dag.checkedReject(error)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#beacon_block
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/bellatrix/p2p-interface.md#modified-beacon_block
@@ -817,19 +802,43 @@ proc validateBeaconBlock*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.2/specs/gloas/p2p-interface.md#new-execution_payload
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-get_max_payload_gas_limit
+proc get_max_payload_gas_limit(
+    dag: ChainDAGRef, parentRef: BlockRef, parentBlockHash: Eth2Digest,
+    bidGasLimit: uint64): uint64 =
+  let
+    executionParent = dag.executionParent(
+        parentRef, parentBlockHash).valueOr:
+      return bidGasLimit
+    executionParentBlock = dag.getForkedBlock(executionParent.bid).valueOr:
+      return bidGasLimit
+    parentGasLimit =
+      withBlck(executionParentBlock):
+        when consensusFork >= ConsensusFork.Gloas:
+          forkyBlck.message.body.signed_execution_payload_bid.message.gas_limit
+        else:
+          return bidGasLimit
+    q = parentGasLimit div 1024
+  parentGasLimit + (if q > 1: q - 1 else: 0)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-execution_payload
 proc validateExecutionPayload*(
     dag: ChainDAGRef, quarantine: ref Quarantine,
     envelopeQuarantine: ref EnvelopeQuarantine,
-    signed_execution_payload_envelope: SignedExecutionPayloadEnvelope,
+    signed_execution_payload_envelope: ForkySignedExecutionPayloadEnvelope,
     wallTime: BeaconTime): Result[void, ValidationError] =
   template envelope: untyped = signed_execution_payload_envelope.message
+  template payload: auto = envelope.payload
 
   # [IGNORE] The node has not seen another valid envelope for this block root
   # from this builder
   if dag.db.containsExecutionPayloadEnvelope(envelope.beacon_block_root) or
       envelope.beacon_block_root in envelopeQuarantine.unviable or
-      (envelope.beacon_block_root, envelope.builder_index) in envelopeQuarantine.orphans:
+      # Check if a valid envelope exists by the key
+      envelopeQuarantine[].hasTrustedOrphan(
+        envelope.beacon_block_root, envelope.builder_index) or
+      # Check if it is already queued
+      envelopeQuarantine[].hasOrphan(signed_execution_payload_envelope):
     return errIgnore(
       "ExecutionPayload: already seen envelope for this block root from this builder")
 
@@ -848,7 +857,7 @@ proc validateExecutionPayload*(
       # quarantined and processed locally once the block arrives, but never
       # re-gossiped to peers who may also be missing it.
       discard quarantine[].addMissing(envelope.beacon_block_root)
-      envelopeQuarantine[].addOrphan(
+      envelopeQuarantine[].addUntrustedOrphan(
         dag.finalizedHead.slot, signed_execution_payload_envelope)
     return errIgnore("ExecutionPayload: envelope's block has not been seen")
 
@@ -871,22 +880,40 @@ proc validateExecutionPayload*(
            forkyBlck.message.parent_root,
            (builder_index: forkyBid.builder_index,
             block_hash: forkyBid.block_hash,
-            execution_requests_root: forkyBid.execution_requests_root))
+            parent_block_hash: forkyBid.parent_block_hash,
+            execution_requests_root: forkyBid.execution_requests_root,
+            prev_randao: forkyBid.prev_randao,
+            gas_limit: forkyBid.gas_limit))
         else:
           return dag.checkedReject("ExecutionPayload: invalid fork")
 
   # [REJECT] The block's slot matches the payload's slot number
-  if not (blockSlot == envelope.payload.slot_number):
+  if not (blockSlot == payload.slot_number):
     return dag.checkedReject(
       "ExecutionPayload: block's slot does not match payload's slot number")
+
+  # [REJECT] The envelope's parent beacon block root matches the block's parent root
+  if envelope.parent_beacon_block_root != parentRoot:
+    return dag.checkedReject(
+      "ExecutionPayload: envelope parent block root mismatch")
 
   # [REJECT] The envelope is from the builder committed to by the bid
   if not (envelope.builder_index == bid.builder_index):
     return dag.checkedReject(
       "ExecutionPayload: envelope's builder index does not match the bid's builder index")
 
+  # [REJECT] The payload's previous randao matches the bid's previous randao
+  if payload.prev_randao != bid.prev_randao:
+    return dag.checkedReject(
+      "ExecutionPayload: payload's previous randao does not match the bid's previous randao")
+
+  # [REJECT] The payload's gas limit matches the bid's gas limit
+  if payload.gas_limit != bid.gas_limit:
+    return dag.checkedReject(
+      "ExecutionPayload: payload's gas limit does not match the bid's gas limit")
+
   # [REJECT] The payload's block hash matches the bid's block hash
-  if not (envelope.payload.block_hash == bid.block_hash):
+  if not (payload.block_hash == bid.block_hash):
     return dag.checkedReject(
       "ExecutionPayload: payload's block hash does not match the bid's block hash")
 
@@ -899,40 +926,51 @@ proc validateExecutionPayload*(
 
   # [REJECT] The execution request counts are within their limits
   template reqs: untyped = envelope.execution_requests
-  if reqs.deposits.lenu64 > MAX_DEPOSIT_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("ExecutionPayload: too many deposit requests")
-  if reqs.withdrawals.lenu64 > MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("ExecutionPayload: too many withdrawal requests")
-  if reqs.consolidations.lenu64 > MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject(
-      "ExecutionPayload: too many consolidation requests")
-  if reqs.builder_deposits.lenu64 > MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject(
-      "ExecutionPayload: too many builder deposit requests")
-  if reqs.builder_exits.lenu64 > MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("ExecutionPayload: too many builder exit requests")
+  verify_execution_requests_limits(reqs).isOkOr:
+    return dag.checkedReject(error)
 
   # [REJECT] The number of withdrawals is within the limit
-  if envelope.payload.withdrawals.lenu64 > MAX_WITHDRAWALS_PER_PAYLOAD:
+  if payload.withdrawals.lenu64 > MAX_WITHDRAWALS_PER_PAYLOAD:
     return dag.checkedReject("ExecutionPayload: too many withdrawals")
 
-  if envelope.parent_beacon_block_root != parentRoot:
-    return errIgnore("ExecutionPayload: envelope parent block root mismatch")
+  # [REJECT] The number of transactions is within the limit implied by the
+  # parent payload's gas limit
+  let
+    max_gas_limit = get_max_payload_gas_limit(
+      dag, blckRef.parent, bid.parent_block_hash, bid.gas_limit)
+    max_payload_transactions = max_gas_limit div dag.cfg.MIN_TRANSACTION_GAS
+  if payload.transactions.lenu64() > max_payload_transactions:
+    return dag.checkedReject("ExecutionPayload: too many transactions")
+
+  # [REJECT] The payload contains no empty transactions
+  if payload.transactions.asSeq().anyIt(it.len() == 0):
+    return dag.checkedReject(
+      "ExecutionPayload: payload contains an empty transaction")
+
+  # [REJECT] The payload's block hash is computed correctly
+  if payload.block_hash != envelope.compute_execution_block_hash():
+    return dag.checkedReject(
+      "ExecutionPayload: payload's block hash is not computed correctly")
+
+  # [REJECT] The payload builds on the execution head of the block's post-state
+  #
+  # blckRef has been checked valid so checking with the block instead of state
+  if payload.parent_hash != bid.parent_block_hash:
+    return dag.checkedReject(
+      "ExecutionPayload: payload's parent hash does not match the latest block hash")
+
+  let builderKey = withState(dag.headState):
+    when consensusFork >= ConsensusFork.Gloas:
+      if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
+        forkyState.data.validators.item(proposerIndex).pubkey
+      else:
+        if bid.builder_index >= forkyState.data.builders.lenu64:
+          return dag.checkedReject("ExecutionPayload: unknown builder")
+        forkyState.data.builders.item(bid.builder_index).pubkey
+    else:
+      return dag.checkedReject("ExecutionPayload: invalid fork")
 
   # [REJECT] The envelope signature is valid
-  # TODO: headState may not match the envelope's fork during extended
-  # non-finality.
-  let builderKey =
-    withState(dag.headState):
-      when consensusFork >= ConsensusFork.Gloas:
-        if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
-          forkyState.data.validators.item(proposerIndex).pubkey
-        else:
-          if bid.builder_index >= forkyState.data.builders.lenu64:
-            return dag.checkedReject("ExecutionPayload: unknown builder")
-          forkyState.data.builders.item(bid.builder_index).pubkey
-      else:
-        return dag.checkedReject("ExecutionPayload: invalid fork")
   if not verify_execution_payload_envelope_signature(
       dag.forkAtEpoch(envelope.slot.epoch),
       dag.genesis_validators_root,
@@ -941,6 +979,42 @@ proc validateExecutionPayload*(
       builderKey,
       signed_execution_payload_envelope.signature):
     return dag.checkedReject("ExecutionPayload: invalid envelope signature")
+
+  let bsi = BlockSlotId.init(blckRef.bid, payload.slot_number)
+
+  template isAtBlock(state: ForkedHashedBeaconState): bool =
+    state.matches_block_slot(bsi.bid.root, bsi.slot)
+
+  let state =
+    if dag.clearanceState.isAtBlock:
+      addr dag.clearanceState
+    elif dag.headState.isAtBlock:
+      addr dag.headState
+    elif dag.epochRefState.isAtBlock:
+      addr dag.epochRefState
+    else:
+      debugGloasComment("revisit if we can avoid updateState")
+      var cache: StateCache
+      dag.loadStateCache(cache, bsi.bid, blckRef.slot.epoch())
+      if not dag.updateState(dag.clearanceState, bsi, false, cache, {}):
+        return errIgnore("ExecutionPayload: cannot get the targeted state")
+      addr dag.clearanceState
+  withState(state[]):
+    when consensusFork >= ConsensusFork.Gloas:
+      # [REJECT] The payload's timestamp is correct with respect to the slot
+      if payload.timestamp !=
+          dag.timeParams.compute_timestamp_at_slot(forkyState.data, blockSlot):
+        return dag.checkedReject(
+          "ExecutionPayload: incorrect execution payload timestamp")
+
+      # [REJECT] The payload's withdrawals match the withdrawals expected by the
+      # block's post-state
+      if hash_tree_root(payload.withdrawals) !=
+          hash_tree_root(forkyState.data.payload_expected_withdrawals):
+        return dag.checkedReject(
+          "ExecutionPayload: payload's withdrawals do not match the expected withdrawals")
+    else:
+      return dag.checkedReject("ExecutionPayload: invalid fork")
 
   ok()
 
@@ -1046,8 +1120,8 @@ proc validateAttestation*(
     let
       fork = pool.dag.forkAtEpoch(attestation.data.slot.epoch)
       pubkey = pool.dag.validatorKey(validator_index).valueOr:
-        # can't happen, in theory, because we checked the aggregator index above
-        return errIgnore("SingleAttestation: cannot find validator pubkey")
+        # an index without a known pubkey is not a committee member
+        return pool.checkedReject("SingleAttestation: cannot find validator pubkey")
 
     sigchecked = true
     if checkSignature:
@@ -1292,7 +1366,7 @@ proc validateAggregate*(
 
   if checkSignature:
     let (aggregatorFut, slotFut, aggregateFut) = batchCrypto.scheduleAggregateChecks(
-      fork, signedAggregateAndProof, sig, pool.dag, attesting_indices
+      fork, signedAggregateAndProof, sig, pool.dag, shufflingRef, attesting_indices
     ).valueOr:
       return pool.checkedReject(error)
 
@@ -1464,7 +1538,8 @@ proc validateProposerSlashing*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#voluntary_exit
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/phase0/p2p-interface.md#voluntary_exit
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/electra/p2p-interface.md#modified-voluntary_exit
 proc validateVoluntaryExit*(
     pool: ValidatorChangePool, signed_voluntary_exit: SignedVoluntaryExit,
     wallTime: BeaconTime): Result[void, ValidationError] =
@@ -1502,6 +1577,15 @@ proc validateVoluntaryExit*(
         validator[].activation_epoch + pool.dag.cfg.SHARD_COMMITTEE_PERIOD:
       return pool.checkedReject(
         "VoluntaryExit: validator has not been active long enough")
+
+    when consensusFork >= ConsensusFork.Electra:
+      # [New in Electra:EIP7251]
+      # [IGNORE] The validator has no pending partial withdrawals
+      if get_pending_balance_to_withdraw(
+          forkyState.data,
+          voluntary_exit.validator_index.ValidatorIndex) != Gwei(0):
+        return errIgnore(
+          "VoluntaryExit: validator has pending partial withdrawals")
 
     # [REJECT] The signature is valid
     let voluntary_exit_fork = consensusFork.voluntary_exit_signature_fork(
@@ -1772,7 +1856,8 @@ proc validateLightClientFinalityUpdate*(
         GENESIS_SLOT
     currentTime = wallTime + dag.cfg.gossipClockDisparityDuration
     forwardTime = signature_slot
-      .light_client_finality_update_time(dag.timeParams)
+      .light_client_finality_update_time(
+        dag.timeParams, dag.cfg.consensusForkAtEpoch(signature_slot.epoch))
   if currentTime < forwardTime:
     # [IGNORE] The `finality_update` is received after the block at
     # `signature_slot` was given enough time to propagate through the network.
@@ -1810,7 +1895,8 @@ proc validateLightClientOptimisticUpdate*(
         GENESIS_SLOT
     currentTime = wallTime + dag.cfg.gossipClockDisparityDuration
     forwardTime = signature_slot
-      .light_client_optimistic_update_time(dag.timeParams)
+      .light_client_optimistic_update_time(
+        dag.timeParams, dag.cfg.consensusForkAtEpoch(signature_slot.epoch))
   if currentTime < forwardTime:
     # [IGNORE] The `optimistic_update` is received after the block at
     # `signature_slot` was given enough time to propagate through the network.
@@ -1824,7 +1910,7 @@ proc validateLightClientOptimisticUpdate*(
   pool.latestForwardedOptimisticSlot = attested_slot
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-execution_payload_bid
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-execution_payload_bid
 proc validateExecutionPayloadBid*(
     dag: ChainDAGRef,
     forkChoice: var ForkChoice,
@@ -1840,6 +1926,12 @@ proc validateExecutionPayloadBid*(
         dag.cfg.check_slot_exact(bid.slot - 1, wallTime).isErr):
     return errIgnore("ExecutionPayloadBid: " &
       "bid's slot is not the current or next slot")
+
+  # [IGNORE] The bid is received after the payload attestation deadline of the
+  # previous slot
+  if wallTime < (bid.slot - 1).payload_attestation_deadline(dag.cfg.timeParams):
+    return errIgnore(
+      "ExecutionPayloadBid: bid is received before the payload attestation deadline")
 
   # [REJECT] The bid's execution payment is zero
   if bid.execution_payment != 0.Gwei:
@@ -1900,12 +1992,14 @@ proc validateExecutionPayloadBid*(
         highestBid = executionPayloadBidPool[].getHighestBidForSlotAndParent(
           bid.slot, bid.parent_block_root, payloadAvailability)
 
-      # [IGNORE] This is the first bid for this slot, parent, and builder
-      if executionPayloadBidPool[].hasSeenBidFromBuilder(
-          bid.slot, bid.builder_index, bid.parent_block_root,
-          payloadAvailability):
-        return errIgnore(
-          "ExecutionPayloadBid: already seen valid bid for this slot, parent, and builder")
+      # [IGNORE] The builder has not reached its bid limit for this slot and parent
+      let bid_limit = get_builder_bid_limit(forkyState.data, bid.builder_index)
+      if executionPayloadBidPool[].getSeenBidCount(
+          bid.slot,
+          bid.builder_index,
+          bid.parent_block_root,
+          payloadAvailability).uint64 >= bid_limit:
+        return errIgnore("ExecutionPayloadBid: builder has reached its bid limit for this slot and parent")
 
       # [IGNORE] This is the highest value bid seen for the slot and parent
       highestBid.isErrOr:
@@ -1951,39 +2045,28 @@ proc validateExecutionPayloadBid*(
         executionParent =
           dag.executionParent(parentBlck, bid.parent_block_hash).valueOr:
             return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
-        parentPayload =
-          dag.db.getExecutionPayloadEnvelope(executionParent.root)
-      if parentPayload.isNone and
-          executionParent.slot.epoch() >= dag.cfg.GLOAS_FORK_EPOCH:
-        return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
+        builder = addr forkyState.data.builders.item(bid.builder_index)
 
-      let builder = addr forkyState.data.builders.item(bid.builder_index)
+      withConsensusFork(
+          dag.cfg.consensusForkAtEpoch(executionParent.slot.epoch())):
+        when consensusFork >= ConsensusFork.Gloas:
+          let parentPayload = dag.db.getExecutionPayloadEnvelope(
+              consensusFork, executionParent.root).valueOr:
+            return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
 
-      # [IGNORE] The parent's payload does not try to exit the builder
-      if parentPayload.isSome and
-          executionParent.root == bid.parent_block_root and
-          parentPayload.get().message.execution_requests.builder_exits.anyIt(
-            it.pubkey == builder[].pubkey and
-            it.source_address == builder[].execution_address):
-        return errIgnore("ExecutionPayloadBid: builder may exit")
+          # [IGNORE] The parent's payload does not try to exit the builder
+          if executionParent.root == bid.parent_block_root and
+              parentPayload.message.execution_requests.builder_exits.anyIt(
+                it.pubkey == builder[].pubkey and
+                it.source_address == builder[].execution_address):
+            return errIgnore("ExecutionPayloadBid: builder may exit")
 
-      # [IGNORE] The bid's gas limit is compatible with the proposer's target
-      # gas limit
-      if parentPayload.isSome and not is_gas_limit_target_compatible(
-          parentPayload.get().message.payload.gas_limit, bid.gas_limit,
-          seenPref.target_gas_limit):
-        return errIgnore("ExecutionPayloadBid: bid's gas limit is not compatible with the proposer's target")
-
-      # Blocked on the bid type here being `heze.SignedExecutionPayloadBid`,
-      # which is what carries `inclusion_list_bits`; the check itself is
-      # `inclusionListPool[].isInclusionListBitsInclusive(bid.slot - 1, ...)`.
-      debugHezeComment """
-- _[IGNORE]_ `bid.inclusion_list_bits` is inclusive of the node's view of
-inclusion lists for the slot preceding the bid's slot -- i.e.
-`is_inclusion_list_bits_inclusive(get_inclusion_list_store(), state, Slot(bid.slot - 1), bid.inclusion_list_bits, only_timely=True)`
-returns `True`, where `state` is the head state corresponding to processing
-the block up to the current slot as determined by the fork choice.
-"""
+          # [IGNORE] The bid's gas limit is compatible with the proposer's
+          # target gas limit
+          if not is_gas_limit_target_compatible(
+              parentPayload.message.payload.gas_limit, bid.gas_limit,
+              seenPref.target_gas_limit):
+            return errIgnore("ExecutionPayloadBid: bid's gas limit is not compatible with the proposer's target")
 
       # [REJECT] The bid signature is valid
       if not verify_execution_payload_bid_signature(
@@ -2156,117 +2239,4 @@ proc validateProposerPreferences*(
       "ProposerPreferences: invalid proposer preferences signature")
 
   seen[bucket][slotInEpoch][preferences.dependent_root] = signed_preferences
-  ok()
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/heze/p2p-interface.md#new-inclusion_list
-proc validateInclusionList*(
-    dag: ChainDAGRef,
-    inclusionListPool: ref InclusionListPool,
-    batchCrypto: ref BatchCrypto,
-    signed_inclusion_list: SignedInclusionList,
-    wallTime: BeaconTime
-): Future[Result[void, ValidationError]] {.async: (raises: [CancelledError]).} =
-  template message: untyped = signed_inclusion_list.message
-
-  # [IGNORE] The slot `message.slot` is equal to the current slot (with a
-  # `MAXIMUM_GOSSIP_CLOCK_DISPARITY` allowance), i.e.
-  # `message.slot == current_slot`.
-  block:
-    let v = dag.cfg.check_slot_exact(message.slot, wallTime)
-    if v.isErr():
-      return err(v.error())
-
-  let epoch = message.slot.epoch
-  if epoch < dag.cfg.HEZE_FORK_EPOCH:
-    return dag.checkedReject("InclusionList: only valid for Heze fork or later")
-
-  # [IGNORE] The `message` is either the first or second valid message received
-  # from the validator with index `message.validator_index`.
-  if inclusionListPool[].numSeen(message.slot, message.validator_index) >=
-      MAX_INCLUSION_LISTS_PER_VALIDATOR:
-    return errIgnore(
-      "InclusionList: already seen two messages from this validator")
-
-  var transactions_size = 0'u64
-  for transaction in message.transactions:
-    transactions_size += transaction.lenu64
-
-  # [IGNORE] The size of `message.transactions` is greater than 0.
-  if transactions_size == 0:
-    return errIgnore("InclusionList: no transactions")
-
-  # [REJECT] The size of `message.transactions` is within upperbound
-  # `MAX_TRANSACTIONS_BYTES_PER_INCLUSION_LIST`.
-  if transactions_size > dag.cfg.MAX_TRANSACTIONS_BYTES_PER_INCLUSION_LIST:
-    return dag.checkedReject(
-      "InclusionList: transactions exceed MAX_TRANSACTIONS_BYTES_PER_INCLUSION_LIST")
-
-  # [REJECT] Every transaction in `message.transactions` is non-empty.
-  for transaction in message.transactions:
-    if transaction.len == 0:
-      return dag.checkedReject("InclusionList: empty transaction")
-
-  # [IGNORE] The block with root `message.dependent_root` has been seen (via
-  # gossip or non-gossip sources) (a client MAY queue the message for processing
-  # once the block is retrieved).
-  let dependentRef = dag.getBlockRef(message.dependent_root).valueOr:
-    return errIgnore("InclusionList: dependent block has not been seen")
-
-  # [REJECT] The slot of the block with root `message.dependent_root` is
-  # strictly less than
-  # `compute_start_slot_at_epoch(compute_epoch_at_slot(message.slot) - MIN_SEED_LOOKAHEAD)`.
-  if dependentRef.slot > epoch.attester_dependent_slot:
-    return dag.checkedReject(
-      "InclusionList: dependent block is after the shuffling dependent slot")
-
-  # [IGNORE] `is_valid_dependent_root(store, message.dependent_root, epoch)`
-  # returns `True`, where `store` is the fork choice store and `epoch` is
-  # `compute_epoch_at_slot(message.slot) - MIN_SEED_LOOKAHEAD`.
-  let lookaheadEpoch =
-    if epoch <= MIN_SEED_LOOKAHEAD: GENESIS_EPOCH
-    else: epoch - MIN_SEED_LOOKAHEAD
-  if not dag.is_valid_dependent_root(message.dependent_root, lookaheadEpoch):
-    return errIgnore(
-      "InclusionList: dependent block is not a possible dependent block")
-
-  # [REJECT] The message's validator index is in
-  # `get_inclusion_list_committee(state, message.slot)`, where `state` is the
-  # state corresponding to processing the block with root `message.dependent_root`
-  # up to the slot `message.slot`.
-  let shufflingRef = dag.getShufflingRef(dependentRef, epoch, false).valueOr:
-    return errIgnore("InclusionList: no shuffling for slot")
-
-  var isMember = false
-  for _, validator_index in get_inclusion_list_committee(
-      shufflingRef, message.slot):
-    if validator_index == message.validator_index:
-      isMember = true
-      break
-
-  if not isMember:
-    return dag.checkedReject(
-      "InclusionList: validator not in inclusion list committee")
-
-  # [REJECT] The signature of `signed_inclusion_list.signature` is valid with
-  # respect to the validator's public key.
-  let
-    vidx = ValidatorIndex.init(message.validator_index).valueOr:
-      return dag.checkedReject("InclusionList: invalid validator index")
-    pubkey = dag.validatorKey(vidx).valueOr:
-      return dag.checkedReject("InclusionList: invalid validator index")
-    deferredCrypto = batchCrypto.scheduleInclusionListCheck(
-      dag.forkAtEpoch(epoch), dag.genesis_validators_root, message, pubkey,
-      signed_inclusion_list.signature)
-  if deferredCrypto.isErr():
-    return dag.checkedReject(deferredCrypto.error)
-
-  let (cryptoFut, _) = deferredCrypto.get()
-  case await cryptoFut
-  of BatchResult.Invalid:
-    return dag.checkedReject("InclusionList: invalid signature")
-  of BatchResult.Timeout:
-    return errIgnore("InclusionList: timeout checking signature")
-  of BatchResult.Valid:
-    discard
-
   ok()

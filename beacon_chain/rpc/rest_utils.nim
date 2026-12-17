@@ -7,7 +7,7 @@
 
 {.push raises: [], gcsafe.}
 
-import std/macros,
+import std/[macros, sets],
        results, stew/byteutils, presto/route,
        ../spec/[forks],
        ../spec/eth2_apis/[rest_types, eth2_rest_serialization, rest_common],
@@ -242,6 +242,23 @@ func keysToIndices*(cacheTable: var Table[ValidatorPubKey, ValidatorIndex],
         # Fill result sequence.
         indices[listIndex[]] = Opt.some(ValidatorIndex(validatorIndex))
   indices
+
+func selectBlobs*(
+    blobs: openArray[deneb.Blob], blobHashes: openArray[VersionedHash],
+    versionedHashes: openArray[VersionedHash]): Blobs =
+  ## Return one blob for each versioned hash in `versionedHashes` that matches
+  ## a blob in the block, ordered by the first occurrence of the matching
+  ## commitment in the block.
+  ## https://github.com/ethereum/beacon-APIs/pull/676
+  doAssert blobs.len == blobHashes.len
+  var
+    res: Blobs
+    pending = versionedHashes.toHashSet()
+  for i, blobHash in blobHashes:
+    # Removing a hash once it matches skips later blobs with the same hash
+    if not pending.missingOrExcl(blobHash):
+      discard res.add blobs[i]
+  res
 
 proc getBidOptimistic*(node: BeaconNode, bid: BlockId): Opt[bool] =
   if node.currentSlot().epoch() >= node.dag.cfg.BELLATRIX_FORK_EPOCH:

@@ -9,11 +9,12 @@
 
 import
   kzg4844/[kzg_abi, kzg],
-  ../spec/datatypes/[bellatrix, capella, deneb, electra, fulu, gloas],
+  ../spec/datatypes/[bellatrix, capella, deneb, electra, fulu, gloas, heze],
   ../spec/[eth2_ssz_serialization, state_transition_block],
   web3/engine_api_types
 
 from std/sequtils import mapIt
+from web3/eth_api_types import BlockObject
 
 func asEth2Digest*(x: Hash32|Bytes32): Eth2Digest =
   Eth2Digest(data: array[32, byte](x))
@@ -281,6 +282,38 @@ func asEngineExecutionPayload*(executionPayload: gloas.ExecutionPayload):
     blockAccessList: executionPayload.block_access_list.asSeq,
     slotNumber: Quantity(executionPayload.slot_number))
 
+func asEngineExecutionPayload*(
+    header: BlockObject, body: ExecutionPayloadBodyV2):
+    Opt[ExecutionPayloadV4] =
+  if header.isNil or
+      header.baseFeePerGas.isNone or header.blobGasUsed.isNone or
+      header.excessBlobGas.isNone or header.slotNumber.isNone or
+      body.withdrawals.isNone or body.blockAccessList.isNone or
+      header.extraData.data.len > MAX_EXTRA_DATA_BYTES:
+    return Opt.none(ExecutionPayloadV4)
+
+  Opt.some(ExecutionPayloadV4(
+    parentHash: header.parentHash,
+    feeRecipient: header.miner,
+    stateRoot: header.stateRoot,
+    receiptsRoot: header.receiptsRoot,
+    logsBloom: header.logsBloom,
+    prevRandao: Bytes32(header.mixHash),
+    blockNumber: header.number,
+    gasLimit: header.gasLimit,
+    gasUsed: header.gasUsed,
+    timestamp: header.timestamp,
+    extraData: DynamicBytes[0, MAX_EXTRA_DATA_BYTES](header.extraData.data),
+    baseFeePerGas: header.baseFeePerGas.get(),
+    blockHash: header.hash,
+    transactions: body.transactions,
+    withdrawals: body.withdrawals.get(),
+    blobGasUsed: header.blobGasUsed.get(),
+    excessBlobGas: header.excessBlobGas.get(),
+    blockAccessList: body.blockAccessList.get(),
+    slotNumber: Quantity(header.slotNumber.get())
+  ))
+
 proc asEngineVersionedHashes*(
     blob_kzg_commitments: deneb.KzgCommitments | gloas.KzgCommitments
 ): seq[VersionedHash] =
@@ -325,6 +358,31 @@ proc asEngineExecutionRequests*(
     SSZ.encode(execution_requests.consolidations),
     SSZ.encode(execution_requests.builder_deposits),
     SSZ.encode(execution_requests.builder_exits),
+  ]:
+    if request_data.len > 0:
+      requests.add @[request_type.byte] & request_data
+  requests
+
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-get_execution_requests_list
+proc asEngineExecutionRequests*(
+    execution_requests: heze.ExecutionRequests): seq[seq[byte]] =
+  static:
+    doAssert DEPOSIT_REQUEST_TYPE == 0
+    doAssert WITHDRAWAL_REQUEST_TYPE == 1
+    doAssert CONSOLIDATION_REQUEST_TYPE == 2
+    doAssert BUILDER_DEPOSIT_REQUEST_TYPE == 3
+    doAssert BUILDER_EXIT_REQUEST_TYPE == 4
+    doAssert VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE == 5
+    doAssert BUILDER_PQ_REGISTRATION_REQUEST_TYPE == 6
+  var requests: seq[seq[byte]]
+  for request_type, request_data in [
+    SSZ.encode(execution_requests.deposits),
+    SSZ.encode(execution_requests.withdrawals),
+    SSZ.encode(execution_requests.consolidations),
+    SSZ.encode(execution_requests.builder_deposits),
+    SSZ.encode(execution_requests.builder_exits),
+    SSZ.encode(execution_requests.validator_pq_registrations),
+    SSZ.encode(execution_requests.builder_pq_registrations),
   ]:
     if request_data.len > 0:
       requests.add @[request_type.byte] & request_data

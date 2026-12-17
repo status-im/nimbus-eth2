@@ -40,6 +40,7 @@ type
     insertStmt: SqliteStmt[(int64, array[32, byte]), void]
     selectStmt: SqliteStmt[int64, array[32, byte]]
     selectAllStmt: SqliteStmt[NoParams, (int64, array[32, byte])]
+    selectAtOrBeforeStmt: SqliteStmt[int64, (int64, array[32, byte])]
 
     low*: Opt[Slot]
     high*: Opt[Slot]
@@ -388,6 +389,9 @@ proc init*(T: type FinalizedBlocks, db: SqStoreRef, name: string,
       selectAllStmt = db.prepareStmt(
         "SELECT id, value FROM '" & name & "' ORDER BY id;",
         NoParams, (int64, array[32, byte]), managed = false).expect("this is a valid statement")
+      selectAtOrBeforeStmt = db.prepareStmt(
+        "SELECT id, value FROM '" & name & "' WHERE id <= ? ORDER BY id DESC LIMIT 1;",
+        int64, (int64, array[32, byte]), managed = false).expect("this is a valid statement")
 
       maxIdStmt = db.prepareStmt(
         "SELECT MAX(id) FROM '" & name & "';",
@@ -417,6 +421,7 @@ proc init*(T: type FinalizedBlocks, db: SqStoreRef, name: string,
     ok(T(insertStmt: insertStmt,
           selectStmt: selectStmt,
           selectAllStmt: selectAllStmt,
+          selectAtOrBeforeStmt: selectAtOrBeforeStmt,
           low: low,
           high: high))
   else:
@@ -426,6 +431,7 @@ proc close*(s: var FinalizedBlocks) =
   s.insertStmt.dispose()
   s.selectStmt.dispose()
   s.selectAllStmt.dispose()
+  s.selectAtOrBeforeStmt.dispose()
   reset(s)
 
 proc insert*(s: var FinalizedBlocks, slot: Slot, val: Eth2Digest) =
@@ -444,6 +450,15 @@ proc get*(s: FinalizedBlocks, idx: Slot): Opt[Eth2Digest] =
     return ok(Eth2Digest(data: row))
 
   return Opt.none(Eth2Digest)
+
+func getAtOrBefore*(s: FinalizedBlocks, idx: Slot): Opt[BlockId] =
+  if distinctBase(s.selectAtOrBeforeStmt) == nil: return Opt.none(BlockId)
+  var row: s.selectAtOrBeforeStmt.Result
+  for rowRes in s.selectAtOrBeforeStmt.exec(int64(idx), row):
+    expectDb rowRes
+    return ok(BlockId(slot: Slot(row[0]), root: Eth2Digest(data: row[1])))
+
+  return Opt.none(BlockId)
 
 iterator pairs*(s: FinalizedBlocks): (Slot, Eth2Digest) =
   if distinctBase(s.selectAllStmt) != nil:
@@ -558,7 +573,7 @@ proc new*(T: type BeaconChainDB,
       else:
         nil,
       if cfg.HEZE_FORK_EPOCH != FAR_FUTURE_EPOCH:
-        kvStore db.openKvStore("321cd149fc98434fa315ce9afd563ad1").expectDb()
+        kvStore db.openKvStore("heze_blocks").expectDb()
       else:
         nil
     ]
@@ -578,7 +593,7 @@ proc new*(T: type BeaconChainDB,
       else:
         nil,
       if cfg.HEZE_FORK_EPOCH != FAR_FUTURE_EPOCH:
-        kvStore db.openKvStore("92859b2e460944169bcca68d8a620069").expectDb()
+        kvStore db.openKvStore("heze_state_no_validator_pubkeys").expectDb()
       else:
         nil
     ]
@@ -617,6 +632,13 @@ proc new*(T: type BeaconChainDB,
 
   let blobs = kvStore db.openKvStore("deneb_blobs").expectDb()
 
+  # Heze reuses `gloas.DataColumnSidecar`, so it shares the Gloas table
+  let gloasColumns =
+    if cfg.GLOAS_FORK_EPOCH != FAR_FUTURE_EPOCH:
+      kvStore db.openKvStore("gloas_columns").expectDb()
+    else:
+      nil
+
   let columns = [
     nil, # Phase0
     nil, # Altair
@@ -625,10 +647,8 @@ proc new*(T: type BeaconChainDB,
     nil, # Deneb
     nil, # Electra
     kvStore db.openKvStore("fulu_columns").expectDb(),
-    if cfg.GLOAS_FORK_EPOCH != FAR_FUTURE_EPOCH:
-      kvStore db.openKvStore("gloas_columns").expectDb()
-    else: nil,
-    nil  # Heze
+    gloasColumns, # Gloas
+    gloasColumns  # Heze
   ]
 
   var envelopes: KvStoreRef
@@ -961,7 +981,7 @@ proc delDataColumnSidecars*(
   let tableName =
     case consensusFork
     of ConsensusFork.Fulu: "fulu_columns"
-    of ConsensusFork.Gloas: "gloas_columns"
+    of ConsensusFork.Gloas, ConsensusFork.Heze: "gloas_columns"
     else: return 0
 
   var bounds: (array[40, byte], array[40, byte])
@@ -985,7 +1005,7 @@ proc delDataColumnSidecars*(
   deleted
 
 proc putExecutionPayloadEnvelope*(
-    db: BeaconChainDB, value: SignedExecutionPayloadEnvelope) =
+    db: BeaconChainDB, value: ForkySignedExecutionPayloadEnvelope) =
   template key: untyped = value.message.beacon_block_root
   db.envelopes.putSZSSZ(key.data, value)
 
@@ -1250,11 +1270,12 @@ proc getSidecar*(
     sidecar: var (fulu.DataColumnSidecar | gloas.DataColumnSidecar)): bool =
   db.getDataColumnSidecar(root, index, sidecar)
 
-proc getExecutionPayloadEnvelope*(db: BeaconChainDB, root: Eth2Digest):
-    Opt[TrustedSignedExecutionPayloadEnvelope] =
+proc getExecutionPayloadEnvelope*(
+    db: BeaconChainDB, consensusFork: static ConsensusFork, root: Eth2Digest
+): Opt[consensusFork.TrustedSignedExecutionPayloadEnvelope] =
   if db.envelopes == nil:
-    return Opt.none(TrustedSignedExecutionPayloadEnvelope)
-  result.ok(TrustedSignedExecutionPayloadEnvelope())
+    return Opt.none(consensusFork.TrustedSignedExecutionPayloadEnvelope)
+  result.ok(default(consensusFork.TrustedSignedExecutionPayloadEnvelope))
   if db.envelopes.getSZSSZ(root.data, result.get) != GetResult.found:
     result.err()
 
@@ -1392,8 +1413,7 @@ proc getState*(
     db: BeaconChainDB, fork: ConsensusFork, state_root: Eth2Digest,
     state: var ForkedHashedBeaconState, rollback: RollbackProc): bool =
   if state.kind != fork:
-    # Avoid temporary (!)
-    state = (ref ForkedHashedBeaconState)(kind: fork)[]
+    state = ForkedHashedBeaconState(kind: fork)
 
   withState(state):
     if not db.getState(state_root, forkyState.data, rollback):
@@ -1609,13 +1629,11 @@ iterator getAncestorSummaries*(db: BeaconChainDB, root: Eth2Digest):
   while true:
     var found = false
     withAll(ConsensusFork):
-      debugHezeComment "enable Heze block retrieval for backwards compat"
-      when consensusFork != ConsensusFork.Heze:
-        if not found:
-          let blck = db.getBlock(res.root, consensusFork.TrustedSignedBeaconBlock)
-          if blck.isSome:
-            res.summary = blck.unsafeGet.message.toBeaconBlockSummary()
-            found = true
+      if not found:
+        let blck = db.getBlock(res.root, consensusFork.TrustedSignedBeaconBlock)
+        if blck.isSome:
+          res.summary = blck.unsafeGet.message.toBeaconBlockSummary()
+          found = true
     found = found or db.v0.backend.getSnappySSZ(
       subkey(BeaconBlockSummary, res.root), res.summary) == GetResult.found
     if not found:

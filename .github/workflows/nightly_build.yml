@@ -21,11 +21,6 @@ jobs:
     name: Linux AMD64 release asset
     runs-on: ubuntu-latest
     steps:
-      - name: Fix nim cache conflicts
-        run: |
-          echo "XDG_CACHE_HOME=${{ runner.temp }}/.nim-cache" >> $GITHUB_ENV
-          echo "CI_CACHE=${{ runner.temp }}/.nbs-cache" >> $GITHUB_ENV
-
       - name: Checkout code
         uses: actions/checkout@v5
         with:
@@ -72,18 +67,13 @@ jobs:
     name: Linux ARM64 release asset
     runs-on: ubuntu-latest
     steps:
-      - name: Fix nim cache conflicts
-        run: |
-          echo "XDG_CACHE_HOME=${{ runner.temp }}/.nim-cache" >> $GITHUB_ENV
-          echo "CI_CACHE=${{ runner.temp }}/.nbs-cache" >> $GITHUB_ENV
-
       - name: Install packages
         env:
           DEBIAN_FRONTEND: "noninteractive"
           TZ: "Etc/UTC"
         run: |
           sudo apt-get -qq update
-          sudo apt-get -qq -y install binfmt-support qemu-user-static
+          sudo apt-get -qq -y install qemu-user qemu-user-binfmt
 
       - name: Checkout code
         uses: actions/checkout@v5
@@ -131,18 +121,13 @@ jobs:
     name: Linux ARM release asset
     runs-on: ubuntu-latest
     steps:
-      - name: Fix nim cache conflicts
-        run: |
-          echo "XDG_CACHE_HOME=${{ runner.temp }}/.nim-cache" >> $GITHUB_ENV
-          echo "CI_CACHE=${{ runner.temp }}/.nbs-cache" >> $GITHUB_ENV
-
       - name: Install packages
         env:
           DEBIAN_FRONTEND: "noninteractive"
           TZ: "Etc/UTC"
         run: |
           sudo apt-get -qq update
-          sudo apt-get -qq -y install binfmt-support qemu-user-static
+          sudo apt-get -qq -y install qemu-user qemu-user-binfmt
 
       - name: Checkout code
         uses: actions/checkout@v5
@@ -190,11 +175,6 @@ jobs:
     name: Windows AMD64 release asset
     runs-on: ubuntu-latest
     steps:
-      - name: Fix nim cache conflicts
-        run: |
-          echo "XDG_CACHE_HOME=${{ runner.temp }}/.nim-cache" >> $GITHUB_ENV
-          echo "CI_CACHE=${{ runner.temp }}/.nbs-cache" >> $GITHUB_ENV
-
       - name: Checkout code
         uses: actions/checkout@v5
         with:
@@ -241,11 +221,6 @@ jobs:
     name: macOS ARM64 release asset
     runs-on: ubuntu-latest
     steps:
-      - name: Fix nim cache conflicts
-        run: |
-          echo "XDG_CACHE_HOME=${{ runner.temp }}/.nim-cache" >> $GITHUB_ENV
-          echo "CI_CACHE=${{ runner.temp }}/.nbs-cache" >> $GITHUB_ENV
-
       - name: Checkout code
         uses: actions/checkout@v5
         with:

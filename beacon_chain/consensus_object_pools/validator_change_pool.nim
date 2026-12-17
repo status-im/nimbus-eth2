@@ -113,15 +113,11 @@ func init*(T: type ValidatorChangePool, dag: ChainDAGRef,
     onAttesterSlashingReceived: onAttesterSlashing)
 
 func addValidatorChangeMessage(
-    subpool: var auto, seenpool: var auto, validatorChangeMessage: auto,
-    bound: static[uint64]) =
-  # Prefer newer to older validator change messages
+    subpool: var auto, validatorChangeMessage: auto, bound: static[uint64]) =
+  # Prefer newer to older validator change messages. A dropped message stays
+  # seen, so gossip still ignores later messages for its validators.
   while subpool.lenu64 >= bound:
-    # TODO remove temporary workaround once capella happens
-    when bound == BLS_TO_EXECUTION_CHANGES_BOUND:
-      seenpool.excl subpool.popFirst().message.validator_index
-    else:
-      discard subpool.popFirst()
+    discard subpool.popFirst()
 
   subpool.addLast(validatorChangeMessage)
   doAssert subpool.lenu64 <= bound
@@ -168,23 +164,22 @@ func addMessage*(
 
   when msg is gloas.AttesterSlashing:
     pool.attester_slashings.addValidatorChangeMessage(
-      pool.prior_seen_attester_slashed_indices, msg, ATTESTER_SLASHINGS_BOUND)
+      msg, ATTESTER_SLASHINGS_BOUND)
   else:
     pool.attester_slashings.addValidatorChangeMessage(
-      pool.prior_seen_attester_slashed_indices,
       upgrade_attester_slashing_to_gloas(msg), ATTESTER_SLASHINGS_BOUND)
 
 func addMessage*(pool: var ValidatorChangePool, msg: ProposerSlashing) =
   pool.prior_seen_proposer_slashed_indices.incl(
     msg.signed_header_1.message.proposer_index)
   pool.proposer_slashings.addValidatorChangeMessage(
-    pool.prior_seen_proposer_slashed_indices, msg, PROPOSER_SLASHINGS_BOUND)
+    msg, PROPOSER_SLASHINGS_BOUND)
 
 func addMessage*(pool: var ValidatorChangePool, msg: SignedVoluntaryExit) =
   pool.prior_seen_voluntary_exit_indices.incl(
     msg.message.validator_index)
   pool.voluntary_exits.addValidatorChangeMessage(
-    pool.prior_seen_voluntary_exit_indices, msg, VOLUNTARY_EXITS_BOUND)
+    msg, VOLUNTARY_EXITS_BOUND)
 
 func addMessage*(
     pool: var ValidatorChangePool, msg: SignedBLSToExecutionChange,
@@ -192,9 +187,7 @@ func addMessage*(
   pool.prior_seen_bls_to_execution_change_indices.incl(
     msg.message.validator_index)
   template addMessageAux(subpool) =
-    addValidatorChangeMessage(
-      subpool, pool.prior_seen_bls_to_execution_change_indices, msg,
-      BLS_TO_EXECUTION_CHANGES_BOUND)
+    addValidatorChangeMessage(subpool, msg, BLS_TO_EXECUTION_CHANGES_BOUND)
   if localPriorityMessage:
     addMessageAux(pool.bls_to_execution_changes_api)
   else:

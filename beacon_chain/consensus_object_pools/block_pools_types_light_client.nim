@@ -8,6 +8,8 @@
 {.push raises: [].}
 
 import
+  # Status libraries
+  minilru,
   # Beacon chain internals
   ../spec/datatypes/altair,
   ../beacon_chain_db_light_client,
@@ -41,6 +43,8 @@ type
     latest_signature_slot*: Slot
     union_roots*: seq[Eth2Digest]
 
+  LatestLightClientBlockData* = LightClientDataFork.high.LightClientBlockData
+
   LightClientDataCache* = object
     data*: Table[BlockId, CachedLightClientData]
       ## Cached data for creating future `LightClientUpdate` instances.
@@ -54,8 +58,9 @@ type
     tailSlot*: Slot
       ## The earliest slot for which light client data is imported.
 
-    recentHeaders*: OrderedTable[BlockId, ForkedLightClientHeader]
-    recentSyncAggregates*: OrderedTable[BlockId, SyncAggregate]
+    recentHeaders*: LruCache[BlockId, ForkedLightClientHeader]
+    recentBlockData*: LruCache[BlockId, LatestLightClientBlockData]
+    recentSyncAggregates*: LruCache[BlockId, SyncAggregate]
 
   LightClientDataConfig* = object
     serve*: bool

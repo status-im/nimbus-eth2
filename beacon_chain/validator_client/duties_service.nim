@@ -181,7 +181,7 @@ proc pollForAttesterDuties*(
                   if checkDuty(duty) and
                      (duty.pubkey in vc.attachedValidators[]):
                     duties.add(duty)
-                break mainLoop
+              break mainLoop
         duties
       else:
         default(seq[RestAttesterDuty])

@@ -461,7 +461,7 @@ proc getSignedExecutionPayloadEnvelopePlain*(
 
 proc getSignedExecutionPayloadEnvelope*(
     client: RestClientRef, block_id: BlockIdent):
-    Future[Opt[SignedExecutionPayloadEnvelope]] {.async.} =
+    Future[Opt[gloas.SignedExecutionPayloadEnvelope]] {.async.} =
   let resp = await client.getSignedExecutionPayloadEnvelopePlain(block_id)
   return
     case resp.status
@@ -474,19 +474,19 @@ proc getSignedExecutionPayloadEnvelope*(
         if mediaType == ApplicationJsonMediaType:
           let envelope =
             decodeBytes(DataOptimisticAndFinalizedObject[
-              SignedExecutionPayloadEnvelope], resp.data,
+              gloas.SignedExecutionPayloadEnvelope], resp.data,
               resp.contentType).valueOr:
             raise newException(RestError, $error)
           Opt.some(envelope.data)
         elif mediaType == OctetStreamMediaType:
           try:
-            Opt.some(SSZ.decode(resp.data, SignedExecutionPayloadEnvelope))
+            Opt.some(SSZ.decode(resp.data, gloas.SignedExecutionPayloadEnvelope))
           except CatchableError as exc:
             raise newException(RestError, exc.msg)
         else:
           raise newException(RestError, "Unsupported Content-Type")
     of 404:
-      Opt.none(SignedExecutionPayloadEnvelope)
+      Opt.none(gloas.SignedExecutionPayloadEnvelope)
     of 400, 406, 500:
       let error = decodeBytes(RestErrorMessage, resp.data,
                               resp.contentType).valueOr:
@@ -500,7 +500,7 @@ proc getSignedExecutionPayloadEnvelope*(
       raiseRestResponseError(resp)
 
 proc publishExecutionPayloadEnvelope(
-       body: SignedExecutionPayloadEnvelope
+       body: gloas.SignedExecutionPayloadEnvelope
      ): RestPlainResponse {.
      rest, endpoint: "/eth/v1/beacon/execution_payload_envelopes",
      meth: MethodPost.}
@@ -508,7 +508,7 @@ proc publishExecutionPayloadEnvelope(
 
 proc publishExecutionPayloadEnvelope*(
     client: RestClientRef,
-    envelope: SignedExecutionPayloadEnvelope,
+    envelope: gloas.SignedExecutionPayloadEnvelope,
     consensusFork: ConsensusFork
 ): Future[RestPlainResponse] {.
    async: (raises: [CancelledError, RestEncodingError, RestDnsResolveError,
@@ -521,7 +521,7 @@ proc publishExecutionPayloadEnvelope*(
       ("eth-blob-data-included", "false")])
 
 proc publishExecutionPayloadEnvelope(
-       body: SignedExecutionPayloadEnvelopeContents
+       body: gloas.SignedExecutionPayloadEnvelopeContents
      ): RestPlainResponse {.
      rest, endpoint: "/eth/v1/beacon/execution_payload_envelopes",
      meth: MethodPost.}
@@ -529,7 +529,7 @@ proc publishExecutionPayloadEnvelope(
 
 proc publishExecutionPayloadEnvelope*(
     client: RestClientRef,
-    contents: SignedExecutionPayloadEnvelopeContents,
+    contents: gloas.SignedExecutionPayloadEnvelopeContents,
     consensusFork: ConsensusFork
 ): Future[RestPlainResponse] {.
    async: (raises: [CancelledError, RestEncodingError, RestDnsResolveError,

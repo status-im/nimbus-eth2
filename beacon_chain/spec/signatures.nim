@@ -456,7 +456,7 @@ proc verify_bls_to_execution_change_signature*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-verify_execution_payload_bid_signature
 func compute_execution_payload_bid_signing_root(
     fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
-    msg: gloas.ExecutionPayloadBid | heze.ExecutionPayloadBid): Eth2Digest =
+    msg: gloas.ExecutionPayloadBid): Eth2Digest =
   let
     domain = get_domain(
       fork, DOMAIN_BEACON_BUILDER, epoch, genesis_validators_root)
@@ -472,7 +472,7 @@ func get_execution_payload_bid_signature*(
 
 proc verify_execution_payload_bid_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
-    epoch: Epoch, msg: gloas.ExecutionPayloadBid | heze.ExecutionPayloadBid,
+    epoch: Epoch, msg: gloas.ExecutionPayloadBid,
     pubkey: ValidatorPubKey | CookedPubKey,
     signature: SomeSig): bool =
   let signing_root = compute_execution_payload_bid_signing_root(
@@ -482,15 +482,16 @@ proc verify_execution_payload_bid_signature*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-verify_execution_payload_envelope_signature
 func compute_execution_payload_envelope_signing_root(
     fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
-    msg: ExecutionPayloadEnvelope | TrustedExecutionPayloadEnvelope): Eth2Digest =
+    msg: gloas.ExecutionPayloadEnvelope | gloas.TrustedExecutionPayloadEnvelope |
+         heze.ExecutionPayloadEnvelope | heze.TrustedExecutionPayloadEnvelope): Eth2Digest =
   let
     domain = get_domain(
       fork, DOMAIN_BEACON_BUILDER, epoch, genesis_validators_root)
   compute_signing_root(msg, domain)
 
 func get_execution_payload_envelope_signature*(
-    fork: Fork, genesis_validators_root: Eth2Digest,
-    epoch: Epoch, msg: ExecutionPayloadEnvelope,
+    fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
+    msg: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope,
     privkey: ValidatorPrivKey): CookedSig =
   let signing_root = compute_execution_payload_envelope_signing_root(
     fork, genesis_validators_root, epoch, msg)
@@ -498,7 +499,8 @@ func get_execution_payload_envelope_signature*(
 
 proc verify_execution_payload_envelope_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
-    msg: ExecutionPayloadEnvelope | TrustedExecutionPayloadEnvelope,
+    msg: gloas.ExecutionPayloadEnvelope | gloas.TrustedExecutionPayloadEnvelope |
+         heze.ExecutionPayloadEnvelope | heze.TrustedExecutionPayloadEnvelope,
     pubkey: ValidatorPubKey | CookedPubKey, signature: SomeSig): bool =
   withTrust(signature):
     let signing_root = compute_execution_payload_envelope_signing_root(
@@ -555,32 +557,6 @@ proc verify_proposer_preferences_signature*(
     pubkey: ValidatorPubKey | CookedPubKey, signature: SomeSig): bool =
   let signing_root = compute_proposer_preferences_signing_root(
     fork, genesis_validators_root, data)
-  blsVerify(pubkey, signing_root.data, signature)
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/heze/beacon-chain.md#new-is_valid_inclusion_list_signature
-func compute_inclusion_list_signing_root*(
-    fork: Fork, genesis_validators_root: Eth2Digest,
-    msg: InclusionList): Eth2Digest =
-  let
-    epoch = msg.slot.epoch
-    domain = get_domain(
-      fork, DOMAIN_INCLUSION_LIST_COMMITTEE, epoch, genesis_validators_root)
-  compute_signing_root(msg, domain)
-
-func get_inclusion_list_signature*(
-    fork: Fork, genesis_validators_root: Eth2Digest,
-    msg: InclusionList,
-    privkey: ValidatorPrivKey): CookedSig =
-  let signing_root = compute_inclusion_list_signing_root(
-    fork, genesis_validators_root, msg)
-  blsSign(privkey, signing_root.data)
-
-proc verify_inclusion_list_signature*(
-    fork: Fork, genesis_validators_root: Eth2Digest,
-    msg: InclusionList,
-    pubkey: ValidatorPubKey | CookedPubKey, signature: SomeSig): bool =
-  let signing_root = compute_inclusion_list_signing_root(
-    fork, genesis_validators_root, msg)
   blsVerify(pubkey, signing_root.data, signature)
 
 # https://github.com/ethereum/builder-specs/blob/5aef563dc3532a5009fef02bae97ca563ec28e5b/specs/gloas/builder.md#signing

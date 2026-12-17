@@ -397,7 +397,7 @@ type
 
   HezeProducedBlockContents* = object
     `block`*:                    heze.BeaconBlock
-    execution_payload_envelope*: gloas.ExecutionPayloadEnvelope
+    execution_payload_envelope*: heze.ExecutionPayloadEnvelope
     kzg_proofs*:                 fulu.KzgProofs
     blobs*:                      deneb.Blobs
 

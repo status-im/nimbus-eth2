@@ -11,6 +11,7 @@
 import
   unittest2,
   taskpools,
+  stew/assign2,
   ../beacon_chain/el/merkle_minimal,
   ../beacon_chain/spec/datatypes/base,
   ../beacon_chain/spec/[
@@ -2145,7 +2146,14 @@ template runShufflingTests(cfg: RuntimeConfig, numRandomTests: int) =
     block:
       let computedShufflingRef = computedShufflingRefParam
       if computedShufflingRef.isSome:
-        check computedShufflingRef.get[] == epochRef.get.shufflingRef[]
+        let
+          computed = computedShufflingRef.get
+          expected = epochRef.get.shufflingRef
+        check:
+          computed.epoch == expected.epoch
+          computed.attester_dependent_root == expected.attester_dependent_root
+          computed.shuffled_active_validator_indices ==
+            expected.shuffled_active_validator_indices
 
   test "Accelerated shuffling computation":
     randomize()

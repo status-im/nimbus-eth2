@@ -95,7 +95,8 @@ suite "SyncDag test suite":
       [Slot(0) .. Slot(256), Slot(32) .. Slot(191)]
 
     for vector in TestVectors:
-      var sdag = SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig)
+      var sdag =
+        SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
       let
         chain = createChainSource(vector, 0, Eth2Digest())
         bid = createPeerBlockId(chain, vector.b)
@@ -131,7 +132,8 @@ suite "SyncDag test suite":
       )
     ]
     for vector in TestVectors:
-      var sdag = SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig)
+      var sdag =
+        SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
       let
         chain1 =
           createChainSource(vector[0][0], vector[0][1], Eth2Digest())
@@ -271,7 +273,8 @@ suite "SyncDag test suite":
        @[Slot(33), Slot(40), Slot(41), Slot(50), Slot(63), Slot(64)])
     ]
     for vector in TestVectors:
-      var sdag = SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig)
+      var sdag =
+        SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
       let
         chain = createChainSource(vector[0], 0, Eth2Digest())
         bid = createPeerBlockId(chain, vector[0].b)
@@ -307,7 +310,8 @@ suite "SyncDag test suite":
        @[Slot(33), Slot(40), Slot(41), Slot(50), Slot(63), Slot(64)])
     ]
     for vector in TestVectors:
-      var sdag = SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig)
+      var sdag =
+        SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
       let
         chain = createChainSource(vector[0], 0, Eth2Digest())
         bid = createPeerBlockId(chain, vector[0].b)
@@ -336,7 +340,8 @@ suite "SyncDag test suite":
         check len(missingRoots) == 0
 
   test "mgetOrPut(peer)/getPeerEntry() test":
-    var sdag = SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig)
+    var sdag =
+      SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
     let
       peer1 = SomeTPeer.init("peer1")
       peer2 = SomeTPeer.init("peer2")
@@ -352,7 +357,8 @@ suite "SyncDag test suite":
         res.isNone()
 
   test "mgetOrPut(bid)/getRootEntry(root) test":
-    var sdag = SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig)
+    var sdag =
+      SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
     let
       bid1 = BlockId(slot: Slot(100), root: genBlockRoot(100))
       bid2 = BlockId(slot: Slot(101), root: genBlockRoot(101))
@@ -368,7 +374,8 @@ suite "SyncDag test suite":
         res.isNone()
 
   test "mgetOrPut(checkpoint)/getRootEntry(root) test":
-    var sdag = SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig)
+    var sdag =
+      SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
     let
       cp1 = Checkpoint(epoch: Epoch(100), root: genBlockRoot(100))
       cp2 = Checkpoint(epoch: Epoch(101), root: genBlockRoot(101))
@@ -390,7 +397,8 @@ suite "SyncDag test suite":
     ]
 
     for vector in TestVectors:
-      var sdag = SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig)
+      var sdag =
+        SyncDag.init(SomeTPeer, PeerId, defaultRuntimeConfig, Eth2Digest())
       let
         chain = createChainSource(vector[0], 0, Eth2Digest())
         bid = createPeerBlockId(chain, vector[0].b)

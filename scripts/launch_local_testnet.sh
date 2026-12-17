@@ -1132,6 +1132,7 @@ for NUM_NODE in $(seq 1 "${NUM_NODES}"); do
     --payload-builder-url="http://${PAYLOAD_BUILDER_HOST}:${PAYLOAD_BUILDER_PORT}" \
     --light-client-data-serve=on \
     --light-client-data-import-mode=full \
+    --debug-light-client-data-import-backfill=on \
     --light-client-data-max-periods=999999 \
     "${STOP_AT_EPOCH_FLAG}" \
     ${KEYMANAGER_FLAG} \

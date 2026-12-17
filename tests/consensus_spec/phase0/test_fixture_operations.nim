@@ -49,14 +49,14 @@ proc runTest[T, U](
       "[Invalid] "
 
   test prefix & baseDescription & suiteName & " - " & identifier:
-    let preState = newClone(
-      parseTest(testDir/"pre.ssz_snappy", SSZ, phase0.BeaconState))
+    let preState =
+      parseTest(testDir/"pre.ssz_snappy", SSZ, ref phase0.BeaconState)
     let done = applyProc(
       preState[], parseTest(testDir/(applyFile & ".ssz_snappy"), SSZ, T))
 
     if fileExists(testDir/"post.ssz_snappy"):
       let postState =
-        newClone(parseTest(testDir/"post.ssz_snappy", SSZ, phase0.BeaconState))
+        parseTest(testDir/"post.ssz_snappy", SSZ, ref phase0.BeaconState)
 
       check:
         done.isOk()

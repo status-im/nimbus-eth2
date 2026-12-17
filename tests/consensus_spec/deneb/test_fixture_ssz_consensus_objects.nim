@@ -62,7 +62,7 @@ proc checkSSZ(
    # Deserialize into a ref object to not fill Nim stack
    let encoded = snappy.decode(
      readFileBytes(dir/"serialized.ssz_snappy"), MaxObjectSize)
-   let deserialized = newClone(sszDecodeEntireInput(encoded, T))
+   let deserialized = sszDecodeEntireInput(encoded, ref T)
 
    # SignedBeaconBlocks usually not hashed because they're identified by
    # htr(BeaconBlock), so do it manually
@@ -84,7 +84,7 @@ proc checkSSZ(
   # Deserialize into a ref object to not fill Nim stack
   let encoded = snappy.decode(
     readFileBytes(dir/"serialized.ssz_snappy"), MaxObjectSize)
-  let deserialized = newClone(sszDecodeEntireInput(encoded, T))
+  let deserialized = sszDecodeEntireInput(encoded, ref T)
 
   check: expectedHash.root == "0x" & toLowerAscii($hash_tree_root(deserialized[]))
 

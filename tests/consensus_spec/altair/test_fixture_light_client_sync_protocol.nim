@@ -50,7 +50,7 @@ proc compute_aggregate_sync_committee_signature(
       aggregateSig.init(signature)
     else:
       aggregateSig.aggregate(signature)
-  aggregateSig.finish.toValidatorSig
+  aggregateSig.finish.get.toValidatorSig
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.3/tests/core/pyspec/eth2spec/test/helpers/light_client.py#L11-L41
 proc get_sync_aggregate(
@@ -152,7 +152,7 @@ proc runTest(storeDataFork: static LightClientDataFork) =
         var res = defaultRuntimeConfig
         res.ALTAIR_FORK_EPOCH = GENESIS_EPOCH
         res
-      genesisState = newClone(initGenesisState(cfg = cfg))
+      genesisState = initGenesisState(cfg = cfg)
 
     # https://github.com/ethereum/consensus-specs/blob/v1.4.0-alpha.0/tests/core/pyspec/eth2spec/test/altair/unittests/light_client/test_sync_protocol.py#L32-L61
     test "test_process_light_client_update_not_timeout":

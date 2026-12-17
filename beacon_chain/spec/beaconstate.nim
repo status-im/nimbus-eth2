@@ -252,7 +252,35 @@ func initiate_validator_exit*(
   ok(ExitQueueInfo(
     exit_queue_epoch: exit_queue_epoch, exit_queue_churn: exit_queue_churn))
 
+func del[T](x: var HashSeq[T], i: int) =
+  ## Move the last item into slot `i`, then drop the last slot, in place
+  let last = x.high
+  if i != last:
+    x[i] = x.item(last)
+  clearCaches(x, last.int64)
+  x.data.setLen(last)
+  x.resizeHashes()
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#new-remove_validator_pq_registration
+func remove_validator_pq_registration*(
+    state: var heze.BeaconState, validator_index: ValidatorIndex) =
+  template registrations: untyped = state.validator_pq_registrations
+  for i, registration in registrations:
+    if registration.validator_index == validator_index.uint64:
+      registrations.del(i)
+      return
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#new-remove_builder_pq_registration
+func remove_builder_pq_registration(
+    state: var heze.BeaconState, builder_pubkey: ValidatorPubKey) =
+  template registrations: untyped = state.builder_pq_registrations
+  for i, registration in registrations:
+    if registration.builder_pubkey == builder_pubkey:
+      registrations.del(i)
+      return
+
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-initiate_builder_exit
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-initiate_builder_exit
 func initiate_builder_exit*(
     cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState),
     builder_index: BuilderIndex) =
@@ -262,6 +290,10 @@ func initiate_builder_exit*(
   let builder = addr state.builders.mitem(builder_index)
   builder.withdrawable_epoch =
     get_current_epoch(state) + cfg.MIN_BUILDER_WITHDRAWABILITY_DELAY
+
+  # [New in Heze:EIP8483]
+  when typeof(state).kind >= ConsensusFork.Heze:
+    remove_builder_pq_registration(state, builder.pubkey)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-settle_builder_payment
 func settle_builder_payment*(
@@ -340,12 +372,12 @@ func get_consolidation_churn_limit*(
   get_balance_churn_limit(cfg, state, cache) -
     get_activation_exit_churn_limit(cfg, state, cache)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#modified-get_consolidation_churn_limit
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/beacon-chain.md#modified-get_consolidation_churn_limit
 func get_consolidation_churn_limit*(
     cfg: RuntimeConfig,
     state: gloas.BeaconState | heze.BeaconState,
     cache: var StateCache): Gwei =
-  ## Per-epoch churn limit reserved for consolidations (EIP-7521).
+  ## Per-epoch churn limit reserved for consolidations (EIP-7251).
   let churn =
     get_total_active_balance(state, cache) div
     cfg.CONSOLIDATION_CHURN_LIMIT_QUOTIENT
@@ -421,6 +453,7 @@ func compute_consolidation_epoch_and_update_churn*(
   state.earliest_consolidation_epoch
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.6/specs/electra/beacon-chain.md#modified-initiate_validator_exit
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-initiate_validator_exit
 func initiate_validator_exit*(
     cfg: RuntimeConfig,
     state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
@@ -445,6 +478,10 @@ func initiate_validator_exit*(
   if validator.withdrawable_epoch < validator.exit_epoch:
     return err("Invalid large withdrawable epoch")
   state.validators.mitem(index) = validator
+
+  # [New in Heze:EIP8483]
+  when typeof(state).kind >= ConsensusFork.Heze:
+    remove_validator_pq_registration(state, index)
 
   # The Electra initiate_validator_exit() isn't accidentally quadratic; ignore
   ok(static(default(ExitQueueInfo)))
@@ -659,7 +696,7 @@ func get_initial_beacon_block*(state: heze.HashedBeaconState):
     slot: state.data.slot,
     state_root: state.root,
     body: heze.TrustedBeaconBlockBody(
-      signed_execution_payload_bid: heze.SignedExecutionPayloadBid(
+      signed_execution_payload_bid: gloas.SignedExecutionPayloadBid(
         message: state.data.latest_execution_payload_bid)))
   heze.TrustedSignedBeaconBlock(
     message: message, root: hash_tree_root(message))
@@ -740,14 +777,6 @@ proc is_valid_indexed_attestation*(
   ## Check if ``indexed_attestation`` is not empty, has sorted and unique
   ## indices and has a valid aggregate signature.
 
-  template is_sorted_and_unique(s: untyped): bool =
-    var res = true
-    for i in 1 ..< s.len:
-      if s[i - 1].uint64 >= s[i].uint64:
-        res = false
-        break
-    res
-
   if len(indexed_attestation.attesting_indices) == 0:
     return err("indexed_attestation: no attesting indices")
   if indexed_attestation.attesting_indices.lenu64 >
@@ -760,7 +789,7 @@ proc is_valid_indexed_attestation*(
   if anyIt(indexed_attestation.attesting_indices, it >= num_validators):
     return err("indexed attestation: not all indices valid validators")
 
-  if not is_sorted_and_unique(indexed_attestation.attesting_indices):
+  if not isSortedAndUnique(indexed_attestation.attesting_indices.asSeq):
     return err("indexed attestation: indices not sorted and unique")
 
   # Verify aggregate signature
@@ -2305,7 +2334,7 @@ func add_builder_to_registry*(
     state.builders.mitem(index) = builder
   bucket_sorted_builders.add index.ValidatorIndex
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork.md#new-onboard_builders_from_pending_deposits
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/fork.md#new-onboard_builders_from_pending_deposits
 func onboard_builders_from_pending_deposits*(
     cfg: RuntimeConfig,
     state: var gloas.BeaconState) =
@@ -2334,7 +2363,7 @@ func onboard_builders_from_pending_deposits*(
         pending_deposits.len)
     pending_deposits.add(pending_deposit)
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.14/specs/gloas/beacon-chain.md#new-is_pending_validator
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/beacon-chain.md#new-is_pending_validator
   template is_pending_validator(candidate: ValidatorPubKey): bool =
     ## Check if a pending deposit with a valid signature is in the queue for the
     ## given pubkey.
@@ -2358,11 +2387,9 @@ func onboard_builders_from_pending_deposits*(
     res
 
   for deposit in state.pending_deposits:
-    # Deposits for existing validators stay in the pending queue
-    if findValidatorIndex(
-        state.validators.asSeq, bucket_sorted_validators[],
-        deposit.pubkey).isSome:
-      pending_deposits.add(deposit)
+    # Only builder-credential deposits can fund builders at the fork.
+    if not is_builder_withdrawal_credential(deposit.withdrawal_credentials):
+      add_candidate_validator_deposit(deposit)
       continue
 
     # Note that applying a deposit below can mutate the state and may add a
@@ -2372,17 +2399,6 @@ func onboard_builders_from_pending_deposits*(
       state.builders.asSeq, bucket_sorted_builders[], deposit.pubkey)
 
     if opt_builder_index.isNone:
-      # Deposits for non-builders stay in the pending queue. If there is a valid
-      # pending deposit for a new validator with this pubkey, keep this deposit
-      # in the pending queue to be applied to that validator later.
-      if not is_builder_withdrawal_credential(deposit.withdrawal_credentials):
-        add_candidate_validator_deposit(deposit)
-        continue
-
-      if is_pending_validator(deposit.pubkey):
-        pending_deposits.add(deposit)
-        continue
-
       if not verify_deposit_signature_cached(
           cfg.GENESIS_FORK_VERSION,
           DepositData(
@@ -2390,6 +2406,14 @@ func onboard_builders_from_pending_deposits*(
             withdrawal_credentials: deposit.withdrawal_credentials,
             amount: deposit.amount,
             signature: deposit.signature)):
+        # Preserve validator top-ups when no builder can receive them.
+        # Builder-credential deposits retained here have invalid signatures,
+        # so they can never satisfy `is_pending_validator` and are not indexed.
+        if  findValidatorIndex(
+              state.validators.asSeq, bucket_sorted_validators[],
+              deposit.pubkey).isSome or
+            is_pending_validator(deposit.pubkey):
+          pending_deposits.add(deposit)
         continue
 
       add_builder_to_registry(
@@ -2454,35 +2478,6 @@ iterator get_ptc*(
 
   for idx in state.ptc_window[index]:
     yield ValidatorIndex(idx)
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/heze/beacon-chain.md#new-get_inclusion_list_committee
-func get_inclusion_list_committee*(
-    state: heze.BeaconState, slot: Slot, cache: var StateCache):
-    array[int INCLUSION_LIST_COMMITTEE_SIZE, uint64] =
-  let
-    epoch = epoch(slot)
-    committees_per_slot = get_committee_count_per_slot(state, epoch, cache)
-  var indices: seq[ValidatorIndex]
-  for i in 0'u64 ..< committees_per_slot:
-    indices.add get_beacon_committee(state, slot, CommitteeIndex(i), cache)
-  doAssert indices.len > 0, "get_inclusion_list_committee: no active validators"
-  var res: array[int INCLUSION_LIST_COMMITTEE_SIZE, uint64]
-  for i in 0 ..< int INCLUSION_LIST_COMMITTEE_SIZE:
-    res[i] = indices[i mod indices.len].uint64
-  res
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/heze/beacon-chain.md#new-is_valid_inclusion_list_signature
-proc is_valid_inclusion_list_signature*(
-    state: heze.BeaconState,
-    signed_inclusion_list: SignedInclusionList): bool =
-  ## Check if ``signed_inclusion_list`` has a valid signature.
-  template msg: untyped = signed_inclusion_list.message
-  let index = msg.validator_index
-  if index >= state.validators.lenu64:
-    return false
-  verify_inclusion_list_signature(
-    state.fork, state.genesis_validators_root, msg,
-    state.validators[index].pubkey, signed_inclusion_list.signature)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork.md#new-initialize_ptc_window
 func initialize_ptc_window(
@@ -3003,7 +2998,7 @@ func upgrade_to_next*(
     proposer_lookahead: initialize_proposer_lookahead(pre, cache)
   )
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.14/specs/gloas/fork.md#upgrading-the-state
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/fork.md#upgrading-the-state
 # upgrade_to_gloas
 func upgrade_to_next*(
     cfg: RuntimeConfig, pre: fulu.BeaconState, cache: var StateCache):
@@ -3101,11 +3096,17 @@ func upgrade_to_next*(
     execution_payload_availability: full_execution_payload_availability,
     latest_block_hash: pre.latest_execution_payload_header.block_hash
   )
+
+  # [New in Gloas:EIP7732]
+  # Unset the fork slot's payload availability, which `process_slot` would
+  # have done at the previous slot had it been processed with Gloas rules
+  post.execution_payload_availability[post.slot mod SLOTS_PER_HISTORICAL_ROOT] = false
+
   onboard_builders_from_pending_deposits(cfg, post)
   initialize_ptc_window(post, cache)
   # result = post
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/fork.md#upgrading-the-state
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/fork.md#upgrading-the-state
 # upgrade_to_heze
 func upgrade_to_next*(
     cfg: RuntimeConfig, pre: gloas.BeaconState, _: var StateCache):
@@ -3177,28 +3178,13 @@ func upgrade_to_next*(
     builder_pending_payments: pre.builder_pending_payments,
     builder_pending_withdrawals: pre.builder_pending_withdrawals,
     latest_block_hash: pre.latest_block_hash,
-    # [Modified in Heze:EIP7805]
-    latest_execution_payload_bid: heze.ExecutionPayloadBid(
-      parent_block_hash: pre.latest_execution_payload_bid.parent_block_hash,
-      parent_block_root: pre.latest_execution_payload_bid.parent_block_root,
-      block_hash: pre.latest_execution_payload_bid.block_hash,
-      prev_randao: pre.latest_execution_payload_bid.prev_randao,
-      fee_recipient: pre.latest_execution_payload_bid.fee_recipient,
-      gas_limit: pre.latest_execution_payload_bid.gas_limit,
-      builder_index: pre.latest_execution_payload_bid.builder_index,
-      slot: pre.latest_execution_payload_bid.slot,
-      value: pre.latest_execution_payload_bid.value,
-      execution_payment: pre.latest_execution_payload_bid.execution_payment,
-      blob_kzg_commitments:
-        pre.latest_execution_payload_bid.blob_kzg_commitments,
-      execution_requests_root:
-        pre.latest_execution_payload_bid.execution_requests_root,
-      # [New in Heze:EIP7805]
-      inclusion_list_bits:
-        static(default(BitArray[INCLUSION_LIST_COMMITTEE_SIZE])),
-    ),
+    latest_execution_payload_bid: pre.latest_execution_payload_bid,
     payload_expected_withdrawals: pre.payload_expected_withdrawals,
     ptc_window: pre.ptc_window
+
+    # [New in Heze:EIP8483]
+    # validator_pq_registrations and builder_pq_registrations are default()
+    # values; omit.
   )
 
 func latest_block_root*(state: ForkyBeaconState, state_root: Eth2Digest):
@@ -3422,6 +3408,19 @@ func get_pending_balance_to_withdraw_for_builder*(
       sum += payment.withdrawal.amount
 
   sum
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-get_builder_bid_limit
+func get_builder_bid_limit*(
+    state: gloas.BeaconState | heze.BeaconState,
+    builder_index: BuilderIndex): uint64 =
+  let
+    balance = state.builders[builder_index].balance
+    pending_withdrawals_amount = get_pending_balance_to_withdraw_for_builder(
+      state, builder_index)
+  if balance > pending_withdrawals_amount:
+    (balance - pending_withdrawals_amount) div ETH_TO_GWEI
+  else:
+    0
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-can_builder_cover_bid
 func can_builder_cover_bid*(

@@ -522,17 +522,11 @@ template asTrusted*(
        SigVerifiedSignedBeaconBlock): TrustedSignedBeaconBlock =
   isomorphicCast[TrustedSignedBeaconBlock](x)
 
-from std/sets import toHashSet
-
 iterator getValidatorIndices*(
     attester_slashing: AttesterSlashing | TrustedAttesterSlashing): uint64 =
-  template attestation_1(): auto = attester_slashing.attestation_1
-  template attestation_2(): auto = attester_slashing.attestation_2
-
-  let attestation_2_indices = toHashSet(attestation_2.attesting_indices.asSeq)
-  for validator_index in attestation_1.attesting_indices.asSeq:
-    if validator_index notin attestation_2_indices:
-      continue
+  for validator_index in commonIndices(
+      attester_slashing.attestation_1.attesting_indices.asSeq,
+      attester_slashing.attestation_2.attesting_indices.asSeq):
     yield validator_index
 
 func shortLog*(v: AggregationBits): auto =
@@ -788,9 +782,9 @@ func normalize_merkle_branch*[N](
     res[num_extra ..< depth] = branch
   else:
     const num_extra = branch.len - depth
-    for node in branch[0 ..< num_extra]:
+    for node in branch.toOpenArray(0, num_extra - 1):
       doAssert node.isZero, "Truncation of Merkle branch cannot lose info"
-    res[0 ..< depth] = branch[num_extra ..< branch.len]
+    res[0 ..< depth] = branch.toOpenArray(num_extra, branch.high)
   res
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/electra/light-client/sync-protocol.md#is_valid_normalized_merkle_branch
@@ -806,7 +800,8 @@ func is_valid_normalized_merkle_branch*[N](
   for i in 0 ..< num_extra:
     if not branch[i].isZero:
       return false
-  is_valid_merkle_branch(leaf, branch[num_extra .. ^1], depth, index, root)
+  is_valid_merkle_branch(
+    leaf, branch.toOpenArray(num_extra, branch.high), depth, index, root)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/electra/light-client/fork.md#upgrading-light-client-data
 func upgrade_lc_header_to_electra*(

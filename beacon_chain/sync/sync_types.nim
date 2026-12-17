@@ -68,6 +68,7 @@ type
     statusMessages*: array[2, string]
     sdag*: SyncDag[Peer, PeerId]
     eraBid*: Opt[BlockId]
+    wakeupEvent*: AsyncEvent
 
   SyncOverseerRef2* = ref SyncOverseer2
 
@@ -109,7 +110,8 @@ proc new*(
     blocksChunkSize: blocksChunkSize,
     sidecarsChunkSize: sidecarsChunkSize,
     localPeerId: net.peerId(),
-    sdag: SyncDag.init(Peer, PeerId, cm.dag.cfg),
+    wakeupEvent: newAsyncEvent(),
+    sdag: SyncDag.init(Peer, PeerId, cm.dag.cfg, cm.dag.genesisBlockRoot()),
   )
 
 proc now*(sm: typedesc[SyncMoment], slots: uint64): SyncMoment {.inline.} =

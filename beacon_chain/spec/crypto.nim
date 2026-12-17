@@ -139,8 +139,9 @@ func loadValid*(v: UncompressedPubKey | ValidatorPubKey): CookedPubKey {.noinit.
 proc loadWithCache*(v: ValidatorPubKey): Opt[CookedPubKey] =
   ## Parse public key blob - this may fail - this function uses a cache to
   ## avoid the expensive deserialization - for now, external public keys only
-  ## come from deposits in blocks - when more sources are added, the memory
-  ## usage of the cache should be considered
+  ## come from deposits in blocks and from sync committee aggregate public keys,
+  ## of which there is one per sync committee period - when more sources are
+  ## added, the memory usage of the cache should be considered
   var cache {.threadvar.}: Table[typeof(v.blob), CookedPubKey]
 
   # Try to get parse value from cache - if it's not in there, try to parse it -
@@ -179,6 +180,13 @@ func finish*(agg: AggregatePublicKey): CookedPubKey {.inline.} =
   pubkey.finish(agg)
   CookedPubKey(pubkey)
 
+func subtractAll*(
+    pubkey: CookedPubKey, pubkeys: openArray[CookedPubKey]): CookedPubKey =
+  ## Remove `pubkeys` from an aggregate of public keys
+  var res = blscurve.PublicKey(pubkey)
+  res.subtractAll(mapIt(pubkeys, blscurve.PublicKey(it)))
+  CookedPubKey(res)
+
 func init*(agg: var AggregateSignature, sig: CookedSig) {.inline.}=
   ## Initializes an aggregate signature context
   agg.init(blscurve.Signature(sig))
@@ -190,11 +198,14 @@ func aggregate*(agg: var AggregateSignature, sig: CookedSig) {.inline.}=
   ## Aggregate two valid Validator Signatures
   agg.aggregate(blscurve.Signature(sig))
 
-func finish*(agg: AggregateSignature): CookedSig {.inline.} =
-  ## Canonicalize an AggregateSignature into a signature
+func finish*(agg: AggregateSignature): Opt[CookedSig] {.inline.} =
+  ## Canonicalize an AggregateSignature into a signature,
+  ## unless the signers' public keys cancel out, e.g., `P` and `-P`
   var sig: blscurve.Signature
   sig.finish(agg)
-  CookedSig(sig)
+  if sig == static(default(blscurve.Signature)):
+    return Opt.none(CookedSig)
+  Opt.some(CookedSig(sig))
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/phase0/beacon-chain.md#bls-signatures
 func blsVerify*(

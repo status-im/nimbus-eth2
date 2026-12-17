@@ -72,7 +72,7 @@ import
 
 from eth/common/eth_types_json_serialization import readValue, writeValue
 
-from std/algorithm import isSorted
+from std/algorithm import isSorted, sorted
 
 export
   tables, results, endians2, json_serialization, sszTypes, beacon_time, crypto,
@@ -80,7 +80,7 @@ export
   eth_types_json_serialization.writeValue
 
 # https://github.com/ethereum/consensus-specs/releases
-const SPEC_VERSION* = "1.7.0-beta.4"
+const SPEC_VERSION* = "1.7.0-beta.6"
 ## Spec version we're aiming to be compatible with, right now
 
 const
@@ -400,6 +400,21 @@ type
     current_sync_committee*: array[SYNC_COMMITTEE_SIZE, ValidatorIndex]
     next_sync_committee*: array[SYNC_COMMITTEE_SIZE, ValidatorIndex]
 
+  ShufflingRef* = ref object
+    ## Attestation committee shuffling that determines when validators have
+    ## duties - determined with one epoch of look-ahead - the dependent root is
+    ## the block root that is the last to affect the shuffling outcome.
+    epoch*: Epoch
+    attester_dependent_root*: Eth2Digest
+      ## Root of the block that determined the shuffling - this is the last
+      ## block that was applied in (epoch - 2).
+
+    shuffled_active_validator_indices*: seq[ValidatorIndex]
+
+    committee_aggregates*: seq[Opt[CookedPubKey]]
+      ## Sum of the public keys of each beacon committee, computed on first use
+      ## and indexed by `slot_in_epoch * committees_per_slot + committee_index`
+
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/beacon-chain.md#participation-flag-indices
   TimelyFlag* {.pure.} = enum
     TIMELY_SOURCE_FLAG_INDEX = 0
@@ -416,6 +431,10 @@ type
   StateCache* = object
     total_active_balance*: Table[Epoch, Gwei]
     shuffled_active_validator_indices*: Table[Epoch, seq[ValidatorIndex]]
+    shufflings*: Table[Epoch, ShufflingRef]
+      ## Shufflings shared with other states, with their committee sums - the
+      ## cache doesn't know which fork it's for, so check the dependent root
+      ## against the state before using one
     beacon_proposer_indices*: Table[Slot, Opt[ValidatorIndex]]
     sync_committees*: Table[SyncCommitteePeriod, SyncCommitteeCache]
     participating*: Opt[tuple[slot: Slot, balances: ParticipatingBalances]]
@@ -692,6 +711,33 @@ iterator vindices*(
   for i in 0..<a.len.uint32:
     yield i.ValidatorIndex
 
+func isSortedAndUnique*(a: openArray[uint64]): bool =
+  for i in 1 ..< a.len:
+    if a[i - 1] >= a[i]:
+      return false
+  true
+
+iterator commonIndices*(a, b: openArray[uint64]): uint64 =
+  template merge(x, y: untyped) =
+    var i, j = 0
+    while i < x.len and j < y.len:
+      if x[i] < y[j]:
+        inc i
+      elif x[i] > y[j]:
+        inc j
+      else:
+        yield x[i]
+        inc i
+        inc j
+
+  if a.isSortedAndUnique and b.isSortedAndUnique:
+    merge(a, b)
+  else:
+    let
+      sortedA = sorted(a)
+      sortedB = sorted(b)
+    merge(sortedA, sortedB)
+
 template `==`*(x, y: JustificationBits): bool =
   distinctBase(x) == distinctBase(y)
 
@@ -921,11 +967,8 @@ func addSizeofSig(
       var name = $field.name
       if name == "blob":
         name = "data"
-      if field.caseBranch != nil:
-        var selector = if field.caseBranch.kind == nnkElse: "else" else: "of"
-        for i in 0 ..< field.caseBranch.len - 1:
-          selector.add " " & field.caseBranch[i].repr
-        name = selector & ": " & name
+      if field.caseBranchValues != nil:
+        name = field.caseBranchValues.repr & ": " & name
       res.addSizeofSig(field.typ, n + 1)
       res.add((name, field.typ.getSize, n))
   of nnkDistinctTy, nnkPtrTy:

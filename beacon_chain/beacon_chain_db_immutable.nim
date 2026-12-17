@@ -19,7 +19,8 @@ from ./spec/datatypes/electra import
   PendingPartialWithdrawal
 from ./spec/datatypes/gloas import
   Builder, BuilderPendingPayment, BuilderPendingWithdrawal, ExecutionPayloadBid
-from ./spec/datatypes/heze import ExecutionPayloadBid
+from ./spec/datatypes/heze import
+  BuilderPQRegistrations, ValidatorPQRegistrations
 
 type
   # https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/phase0/beacon-chain.md#beaconstate
@@ -630,7 +631,7 @@ type
   HezeBeaconStateNoImmutableValidators* {.sszActiveFields: [
       1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
       1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 1, 1, 1, 1].} = object
+      1, 1, 1, 1, 1, 1, 1, 1].} = object
     # Versioning
     genesis_time*: uint64
     genesis_validators_root*: Eth2Digest
@@ -709,9 +710,14 @@ type
     builder_pending_withdrawals*: HashSeq[BuilderPendingWithdrawal]
 
     # Execution
-    latest_execution_payload_bid*: heze.ExecutionPayloadBid
+    latest_execution_payload_bid*: gloas.ExecutionPayloadBid
 
     payload_expected_withdrawals*: HashSeq[Withdrawal]
     ptc_window*:
       HashArray[Limit ((2 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH),
         HashArray[Limit PTC_SIZE, uint64]]
+
+    # [New in Heze:EIP8483]
+    validator_pq_registrations*: ValidatorPQRegistrations
+    # [New in Heze:EIP8483]
+    builder_pq_registrations*: BuilderPQRegistrations

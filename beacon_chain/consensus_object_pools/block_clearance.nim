@@ -10,6 +10,7 @@
 import
   chronicles,
   results,
+  stew/assign2,
   ../spec/[
     beaconstate, forks, signatures, signatures_batch,
     state_transition, state_transition_epoch],
@@ -276,6 +277,11 @@ proc addHeadBlockWithParent*(
     blck = shortLog(signedBlock.message)
     signature = shortLog(signedBlock.signature)
 
+  when typeof(signedBlock).kind >= ConsensusFork.Gloas:
+    verify_block_body_operation_limits(signedBlock.message.body).isOkOr:
+      info "Block operation counts exceed limits", reason = error
+      return err(VerifierError.Invalid)
+
   block:
     # We re-check parent pre-conditions here to avoid the case where the parent
     # has become stale - it is possible that the dag has finalized the parent
@@ -494,8 +500,9 @@ proc addBackfillBlock*(
 
 proc addHeadExecutionPayload*(
     dag: ChainDAGRef,
-    signedBlock: gloas.SignedBeaconBlock,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
+                    heze.SignedExecutionPayloadEnvelope,
     optimisticStatus: OptimisticStatus,
 ): Result[BlockRef, PayloadVerifierError] =
   ## Try adding the execution payload envelope to the head block, which should
@@ -512,6 +519,7 @@ proc addHeadExecutionPayload*(
     signature = shortLog(signedEnvelope.signature)
 
   const consensusFork = typeof(signedBlock).kind
+  static: doAssert typeof(signedEnvelope).kind == consensusFork
 
   # Quick check between the received block and envelope.
   template bid(): auto =
@@ -571,13 +579,14 @@ proc addHeadExecutionPayload*(
   # (from P2P or API) that is successfully imported on the fork-choice
   # `on_execution_payload_envelope` handler
   if not isNil(dag.onEnvelopeAdded):
-    dag.onEnvelopeAdded(signedEnvelope)
+    dag.onEnvelopeAdded(EventExecutionPayloadGossipObject.init(signedEnvelope))
 
   ok(blck)
 
 proc addBackfillExecutionPayload*(
     dag: ChainDAGRef,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
+                    heze.SignedExecutionPayloadEnvelope,
 ): Result[void, PayloadVerifierError] =
   template blockRoot(): auto = signedEnvelope.message.beacon_block_root
   template envelope(): auto = signedEnvelope.message

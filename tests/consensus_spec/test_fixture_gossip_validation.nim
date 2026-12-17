@@ -38,8 +38,6 @@ from ../../beacon_chain/consensus_object_pools/envelope_quarantine import
   EnvelopeQuarantine, addUnviable, init
 from ../../beacon_chain/consensus_object_pools/execution_payload_pool import
   ExecutionPayloadBidPool, addBid, init
-from ../../beacon_chain/consensus_object_pools/inclusion_list_pool import
-  InclusionListPool, addInclusionList, init
 from ../../beacon_chain/consensus_object_pools/payload_attestation_pool import
   PayloadAttestationPool, addPayloadAttestation, init
 from ../../beacon_chain/consensus_object_pools/sync_committee_msg_pool import
@@ -55,6 +53,7 @@ type
     name: string
     failed: bool
     pending: bool
+    late: bool
     payload: string
     payloadStatus: OptimisticStatus
 
@@ -105,6 +104,7 @@ proc loadMeta(path: string): GossipTestMeta {.raises: [KeyError, ValueError].} =
         name: blck["block"].getStr(),
         failed: blck.hasKey"failed" and blck["failed"].getBool(),
         pending: blck.hasKey"pending" and blck["pending"].getBool(),
+        late: blck.hasKey("late") and blck["late"].getBool(),
         payload: if blck.hasKey"payload": blck["payload"].getStr() else: "",
         payloadStatus:
           if blck.hasKey"payload_status":
@@ -204,11 +204,14 @@ template gossipTest(
         check headRef.root == signedBlock.root
         if blck.payloadStatus == OptimisticStatus.invalidated:
           envQuarantine[].addUnviable(signedBlock.root)
-    for blck in meta.blocks:
-      if blck.payload.len > 0:
-        dag.db.putExecutionPayloadEnvelope(parseTest(
-          path/blck.payload & ".ssz_snappy", SSZ,
-          SignedExecutionPayloadEnvelope))
+        else:
+          dag.updateHead(headRef, quarantine[], @[])
+    when consensusFork >= ConsensusFork.Gloas:
+      for blck in meta.blocks:
+        if blck.payload.len > 0:
+          dag.db.putExecutionPayloadEnvelope(parseTest(
+            path/blck.payload & ".ssz_snappy", SSZ,
+            consensusFork.SignedExecutionPayloadEnvelope))
     when MsgType is SingleAttestation | electra.SignedAggregateAndProof |
         gloas.SignedAggregateAndProof:
       let attPool {.inject.} = newClone(AttestationPool.init(dag, quarantine))
@@ -230,7 +233,8 @@ template gossipTest(
           continue
         if msg.name.startsWith("execution_payload_envelope_"):
           dag.db.putExecutionPayloadEnvelope(parseTest(
-            path/msg.name & ".ssz_snappy", SSZ, SignedExecutionPayloadEnvelope))
+            path/msg.name & ".ssz_snappy", SSZ,
+            consensusFork.SignedExecutionPayloadEnvelope))
           continue
       let
         message {.inject.} =
@@ -348,11 +352,13 @@ proc runGossipPayloadAttestationMessage(
 proc runGossipExecutionPayloadEnvelope(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  gossipTest(
-      suiteName, path, consensusFork, SignedExecutionPayloadEnvelope,
-      dag.validateExecutionPayload(
-        quarantine, envQuarantine, message, wallTime)):
-    dag.db.putExecutionPayloadEnvelope(message)
+  when consensusFork >= ConsensusFork.Gloas:
+    gossipTest(
+        suiteName, path, consensusFork,
+        consensusFork.SignedExecutionPayloadEnvelope,
+        dag.validateExecutionPayload(
+          quarantine, envQuarantine, message, wallTime)):
+      dag.db.putExecutionPayloadEnvelope(message)
 
 proc runGossipBeaconAttestation(
     suiteName: static string, path: string,
@@ -445,14 +451,17 @@ template bidAttestationPool(
       check pool.forkChoice.on_execution_payload(
         dag.cfg, dag.timeParams, parseTest(
           path/blck.payload & ".ssz_snappy", SSZ,
-          SignedExecutionPayloadEnvelope)).isOk
+          consensusFork.SignedExecutionPayloadEnvelope)).isOk
+    if blck.late:
+      let signedBlock = loadBlock(
+        path/blck.name & ".ssz_snappy", consensusFork)
+      pool.forkChoice.backend.timely_attestation.excl(signedBlock.root)
   pool
 
 proc runGossipExecutionPayloadBid(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  debugHezeComment "Heze `SignedExecutionPayloadBid` adds `inclusion_list_bits`"
-  when consensusFork == ConsensusFork.Gloas:
+  when consensusFork >= ConsensusFork.Gloas:
     gossipTest(
         suiteName, path, consensusFork, gloas.SignedExecutionPayloadBid, (
           let
@@ -462,18 +471,6 @@ proc runGossipExecutionPayloadBid(
         dag.validateExecutionPayloadBid(
           attPool.forkChoice, bidPool, seenPrefs, message, wallTime)):
       bidPool[].addBid(message, res.get(), wallTime)
-
-proc runGossipInclusionList(
-    suiteName: static string, path: string,
-    consensusFork: static ConsensusFork) =
-  when consensusFork >= ConsensusFork.Heze:
-    gossipTest(
-        suiteName, path, consensusFork, SignedInclusionList, (
-          dag.updateHead(headRef, quarantine[], []);
-          let ilPool = newClone(InclusionListPool.init(dag.cfg))),
-        await dag.validateInclusionList(
-          ilPool, batchCrypto, message, wallTime)):
-      check ilPool[].addInclusionList(message, is_timely = true, wallTime)
 
 template gossipSuite(
     topic: static[string], handler: static[string], runner: untyped) =
@@ -533,5 +530,3 @@ gossipSuite(
 gossipSuite(
   "Execution Payload Bid", "gossip_execution_payload_bid",
   runGossipExecutionPayloadBid)
-gossipSuite(
-  "Inclusion List", "gossip_inclusion_list", runGossipInclusionList)

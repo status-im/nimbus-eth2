@@ -23,6 +23,7 @@ from std/sequtils import allIt
 from std/strutils import toLowerAscii, contains, endsWith
 from std/uri import parseUri, UriParseError
 from std/net import parseIpAddress
+from stew/shims/macros import hasField
 
 # TODO although eth2_merkleization already exports ssz_codec, *sometimes* code
 # fails to compile if the export is not done here also. Exporting rlp avoids a
@@ -33,7 +34,7 @@ export
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/phase0/weak-subjectivity.md#constants
 const
-  ETH_TO_GWEI = 1_000_000_000.Gwei
+  ETH_TO_GWEI* = 1_000_000_000.Gwei
   GWEI_TO_WEI* = 1_000_000_000'u64 # 1 Gwei = 10^9 Wei
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-beta.0/specs/gloas/beacon-chain.md#new-is_builder_withdrawal_credential
@@ -363,6 +364,53 @@ func is_merge_transition_complete*(
     state: gloas.BeaconState | heze.BeaconState): bool =
   not state.latest_block_hash.isZero
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/p2p-interface.md#modified-verify_block_body_operation_limits
+func verify_block_body_operation_limits*(
+    body: gloas.SomeBeaconBlockBody | heze.SomeBeaconBlockBody
+): Result[void, cstring] =
+  if body.proposer_slashings.lenu64 > MAX_PROPOSER_SLASHINGS:
+    return err("too many proposer slashings")
+  if body.attester_slashings.lenu64 > MAX_ATTESTER_SLASHINGS_ELECTRA:
+    return err("too many attester slashings")
+  if body.attestations.lenu64 > MAX_ATTESTATIONS_ELECTRA:
+    return err("too many attestations")
+  if body.voluntary_exits.lenu64 > MAX_VOLUNTARY_EXITS:
+    return err("too many voluntary exits")
+  if body.bls_to_execution_changes.lenu64 > MAX_BLS_TO_EXECUTION_CHANGES:
+    return err("too many bls to execution changes")
+  if body.payload_attestations.lenu64 > MAX_PAYLOAD_ATTESTATIONS:
+    return err("too many payload attestations")
+  ok()
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-verify_execution_requests_limits
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/p2p-interface.md#modified-verify_execution_requests_limits
+func verify_execution_requests_limits*(
+    execution_requests: gloas.ExecutionRequests | heze.ExecutionRequests
+): Result[void, cstring] =
+  ## Verify that each execution request count is within its limit.
+  if execution_requests.withdrawals.lenu64 >
+      MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD:
+    return err("too many withdrawal requests")
+  if execution_requests.consolidations.lenu64 >
+      MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD:
+    return err("too many consolidation requests")
+  if execution_requests.builder_deposits.lenu64 >
+      MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD:
+    return err("too many builder deposit requests")
+  if execution_requests.builder_exits.lenu64 >
+      MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD:
+    return err("too many builder exit requests")
+  when execution_requests isnot gloas.ExecutionRequests:
+    # [New in Heze:EIP8483]
+    if execution_requests.validator_pq_registrations.lenu64 >
+        MAX_VALIDATOR_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD:
+      return err("too many validator PQ registration requests")
+    # [New in Heze:EIP8483]
+    if execution_requests.builder_pq_registrations.lenu64 >
+        MAX_BUILDER_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD:
+      return err("too many builder PQ registration requests")
+  ok()
+
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.9/sync/optimistic.md#helpers
 func is_execution_block*(body: SomeForkyBeaconBlockBody): bool =
   when typeof(body).kind >= ConsensusFork.Gloas:
@@ -448,8 +496,9 @@ func computeRequestsHash*(
 
 # https://eips.ethereum.org/EIPS/eip-7685
 # [Modified in Gloas:EIP8282] also commits to builder deposit/exit requests
+# [Modified in Heze:EIP8483] also commits to PQ registration requests
 func computeRequestsHash*(
-    requests: gloas.ExecutionRequests): EthHash32 =
+    requests: gloas.ExecutionRequests | heze.ExecutionRequests): EthHash32 =
 
   template individualHash(requestType, requestList): Digest =
     computeDigest:
@@ -467,11 +516,22 @@ func computeRequestsHash*(
       doAssert WITHDRAWAL_REQUEST_TYPE < CONSOLIDATION_REQUEST_TYPE
       doAssert CONSOLIDATION_REQUEST_TYPE < BUILDER_DEPOSIT_REQUEST_TYPE
       doAssert BUILDER_DEPOSIT_REQUEST_TYPE < BUILDER_EXIT_REQUEST_TYPE
+      doAssert BUILDER_EXIT_REQUEST_TYPE <
+        VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE
+      doAssert VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE <
+        BUILDER_PQ_REGISTRATION_REQUEST_TYPE
     mixInRequests(DEPOSIT_REQUEST_TYPE, requests.deposits)
     mixInRequests(WITHDRAWAL_REQUEST_TYPE, requests.withdrawals)
     mixInRequests(CONSOLIDATION_REQUEST_TYPE, requests.consolidations)
     mixInRequests(BUILDER_DEPOSIT_REQUEST_TYPE, requests.builder_deposits)
     mixInRequests(BUILDER_EXIT_REQUEST_TYPE, requests.builder_exits)
+    when requests isnot gloas.ExecutionRequests:
+      mixInRequests(
+        VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE,
+        requests.validator_pq_registrations)
+      mixInRequests(
+        BUILDER_PQ_REGISTRATION_REQUEST_TYPE,
+        requests.builder_pq_registrations)
 
   requestsHash.to(EthHash32)
 
@@ -486,17 +546,17 @@ func toExecutionBlockHeader(
   let
     txRoot = payload.computeTransactionsTrieRoot()
     withdrawalsRoot =
-      when compiles(payload.withdrawals):
+      when typeof(payload).hasField("withdrawals"):
         Opt.some orderedTrieRoot(payload.withdrawals.asSeq)
       else:
         Opt.none(EthHash32)
     blobGasUsed =
-      when compiles(payload.blob_gas_used):
+      when typeof(payload).hasField("blob_gas_used"):
         Opt.some payload.blob_gas_used
       else:
         Opt.none(uint64)
     excessBlobGas =
-      when compiles(payload.excess_blob_gas):
+      when typeof(payload).hasField("excess_blob_gas"):
         Opt.some payload.excess_blob_gas
       else:
         Opt.none(uint64)
@@ -506,12 +566,12 @@ func toExecutionBlockHeader(
       else:
         Opt.none(EthHash32)
     blockAccessListHash =
-      when compiles(payload.block_access_list):
+      when typeof(payload).hasField("block_access_list"):
         Opt.some keccak256(payload.block_access_list.asSeq)
       else:
         Opt.none(EthHash32)
     slotNumber =
-      when compiles(payload.slot_number):
+      when typeof(payload).hasField("slot_number"):
         Opt.some payload.slot_number.uint64
       else:
         Opt.none(uint64)
@@ -529,7 +589,7 @@ func toExecutionBlockHeader(
     gasLimit              : payload.gas_limit,
     gasUsed               : payload.gas_used,
     timestamp             : EthTime(payload.timestamp),
-    extraData             : payload.extra_data.asSeq,
+    extraData             : toExtraData(payload.extra_data.asSeq),
     mixHash               : Bytes32 payload.prev_randao.data, # EIP-4399 `mixHash` -> `prevRandao`
     nonce                 : default(Bytes8),
     baseFeePerGas         : Opt.some payload.base_fee_per_gas,
@@ -577,7 +637,8 @@ func compute_execution_block_hash*(blck: ForkyBeaconBlock): Eth2Digest =
   blck.body.compute_execution_block_hash(blck.parent_root)
 
 func compute_execution_block_hash*(
-    envelope: gloas.ExecutionPayloadEnvelope): Eth2Digest =
+    envelope: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope):
+    Eth2Digest =
   const consensusFork = typeof(envelope).kind
   compute_execution_block_hash(
     consensusFork,
@@ -617,6 +678,18 @@ func sync_contribution_deadline*(
     sync_contribution_deadline_gloas(s, timeParams)
   else:
     sync_contribution_deadline_legacy(s, timeParams)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/altair/light-client/p2p-interface.md#light_client_finality_update
+func light_client_finality_update_time*(
+    s: Slot, timeParams: TimeParams,
+    consensusFork: ConsensusFork): BeaconTime =
+  sync_committee_message_deadline(s, timeParams, consensusFork)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/altair/light-client/p2p-interface.md#light_client_optimistic_update
+func light_client_optimistic_update_time*(
+    s: Slot, timeParams: TimeParams,
+    consensusFork: ConsensusFork): BeaconTime =
+  sync_committee_message_deadline(s, timeParams, consensusFork)
 
 func hexNoPad(v: uint16): string =
   ## Lowercase hex with no leading zeros ("0" for zero).

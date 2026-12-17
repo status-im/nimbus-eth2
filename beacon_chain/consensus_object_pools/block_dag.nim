@@ -60,11 +60,6 @@ type
       ## Slot time for this BlockSlot which may differ from blck.slot when time
       ## has advanced without blocks
 
-const
-  EXECUTION_PARENT_MAX_DEPTH* = 1 shl 4
-    ## Set to 16 as the max depth of ancestors on searching the execution
-    ## parent.
-
 template root*(blck: BlockRef): Eth2Digest = blck.bid.root
 template slot*(blck: BlockRef): Slot = blck.bid.slot
 
@@ -289,14 +284,11 @@ func executionParent*(blck: BlockRef): Opt[BlockRef] =
     return Opt.some(blck.parent)
 
   var cur = blck.parent
-  debugGloasComment("revisit the max depth of ancestors")
-  for _ in 0 ..< EXECUTION_PARENT_MAX_DEPTH:
+  while not isNil(cur):
     if cur.executionBlockHash.isNone():
       break
     if cur.executionBlockHash.get() == blck.executionParentHash.get():
       return Opt.some(cur)
-    if isNil(cur.parent):
-      break
     cur = cur.parent
   Opt.none(BlockRef)
 

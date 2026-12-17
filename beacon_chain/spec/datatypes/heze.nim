@@ -32,56 +32,93 @@ from ./capella import
   HistoricalSummary, SignedBLSToExecutionChange, Withdrawal
 from ./deneb import Blobs
 from ./gloas import
-  Builder, BuilderPendingPayment, BuilderPendingWithdrawal,
-  EpochParticipationFlags, ExecutionRequests, InactivityScores, KzgCommitments,
-  PayloadAttestation, SignedBLSToExecutionChangeList
+  Builder, BuilderDepositRequests, BuilderExitRequests, BuilderPendingPayment,
+  BuilderPendingWithdrawal, ConsolidationRequests, DepositRequests,
+  EpochParticipationFlags, InactivityScores, PayloadAttestation,
+  SignedBLSToExecutionChangeList, WithdrawalRequests
 
 export json_serialization, base
 
 type
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/heze/beacon-chain.md#inclusionlist
-  InclusionList* = object
-    slot*: Slot
-    validator_index*: uint64 # `ValidatorIndex` after validation
-    dependent_root*: Eth2Digest
-    transactions*: seq[gloas.Transaction]
+  Bytes36* = object
+    data*: array[36, byte]
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/heze/beacon-chain.md#signedinclusionlist
-  SignedInclusionList* = object
-    message*: InclusionList
-    signature*: ValidatorSig
+  Bytes72* = object
+    data*: array[72, byte]
 
-  InclusionListBits* = BitArray[INCLUSION_LIST_COMMITTEE_SIZE]
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#validatorpqregistrationrequest
+  # [New in Heze:EIP8483]
+  ValidatorPQRegistrationRequest* = object
+    source_address*: ExecutionAddress
+    validator_pubkey*: ValidatorPubKey
+    pq_data*: Bytes72
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/heze/beacon-chain.md#executionpayloadbid
-  ExecutionPayloadBid* {.sszActiveFields: [
-      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
-    parent_block_hash*: Eth2Digest
-    parent_block_root*: Eth2Digest
-    block_hash*: Eth2Digest
-    prev_randao*: Eth2Digest
-    fee_recipient*: ExecutionAddress
-    gas_limit*: uint64
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#validatorpqregistration
+  # [New in Heze:EIP8483]
+  ValidatorPQRegistration* = object
+    validator_index*: uint64
+    pq_data*: Bytes72
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#builderpqregistrationrequest
+  # [New in Heze:EIP8483]
+  BuilderPQRegistrationRequest* = object
+    source_address*: ExecutionAddress
+    builder_pubkey*: ValidatorPubKey
+    pq_data*: Bytes36
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#builderpqregistration
+  # [New in Heze:EIP8483]
+  BuilderPQRegistration* = object
+    builder_pubkey*: ValidatorPubKey
+    pq_data*: Bytes36
+
+  # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#types
+  ValidatorPQRegistrationRequests = seq[ValidatorPQRegistrationRequest]
+  ValidatorPQRegistrations* = HashSeq[ValidatorPQRegistration]
+  BuilderPQRegistrationRequests = seq[BuilderPQRegistrationRequest]
+  BuilderPQRegistrations* = HashSeq[BuilderPQRegistration]
+
+  # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#executionrequests
+  ExecutionRequests* {.sszActiveFields: [1, 1, 1, 1, 1, 1, 1].} = object
+    deposits*: DepositRequests
+    withdrawals*: WithdrawalRequests
+    consolidations*: ConsolidationRequests
+    builder_deposits*: BuilderDepositRequests
+    builder_exits*: BuilderExitRequests
+    # [New in Heze:EIP8483]
+    validator_pq_registrations*: ValidatorPQRegistrationRequests
+    # [New in Heze:EIP8483]
+    builder_pq_registrations*: BuilderPQRegistrationRequests
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/beacon-chain.md#executionpayloadenvelope
+  ExecutionPayloadEnvelope* {.sszActiveFields: [1, 1, 1, 1, 1].} = object
+    payload*: gloas.ExecutionPayload
+    execution_requests*: ExecutionRequests
     builder_index*: uint64
-    slot*: Slot
-    value*: Gwei
-    execution_payment*: Gwei
-    blob_kzg_commitments*: KzgCommitments
-    execution_requests_root*: Eth2Digest
-    # [New in Heze:EIP7805]
-    inclusion_list_bits*: InclusionListBits
+    beacon_block_root*: Eth2Digest
+    parent_beacon_block_root*: Eth2Digest
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/heze/beacon-chain.md#signedexecutionpayloadbid
-  SignedExecutionPayloadBid* = object
-    # [Modified in Heze:EIP7805]
-    message*: ExecutionPayloadBid
+  TrustedExecutionPayloadEnvelope* {.sszActiveFields: [1, 1, 1, 1, 1].} = object
+    payload*: gloas.ExecutionPayload
+    execution_requests*: ExecutionRequests
+    builder_index*: uint64
+    beacon_block_root*: Eth2Digest
+    parent_beacon_block_root*: Eth2Digest
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/beacon-chain.md#signedexecutionpayloadenvelope
+  SignedExecutionPayloadEnvelope* = object
+    message*: ExecutionPayloadEnvelope
     signature*: ValidatorSig
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/beacon-chain.md#beaconstate
+  TrustedSignedExecutionPayloadEnvelope* = object
+    message*: TrustedExecutionPayloadEnvelope
+    signature*: TrustedSig
+
+  # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#beaconstate
   BeaconState* {.sszActiveFields: [
       1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
       1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 1, 1, 1, 1].} = object
+      1, 1, 1, 1, 1, 1, 1, 1].} = object
     # Versioning
     genesis_time*: uint64
     genesis_validators_root*: Eth2Digest
@@ -159,13 +196,17 @@ type
     builder_pending_withdrawals*: HashSeq[BuilderPendingWithdrawal]
 
     # Execution
-    # [Modified in Heze:EIP7805]
-    latest_execution_payload_bid*: ExecutionPayloadBid
+    latest_execution_payload_bid*: gloas.ExecutionPayloadBid
 
     payload_expected_withdrawals*: HashSeq[Withdrawal]
     ptc_window*:
       HashArray[Limit ((2 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH),
         HashArray[Limit PTC_SIZE, uint64]]
+
+    # [New in Heze:EIP8483]
+    validator_pq_registrations*: ValidatorPQRegistrations
+    # [New in Heze:EIP8483]
+    builder_pq_registrations*: BuilderPQRegistrations
 
   # TODO Careful, not nil analysis is broken / incomplete and the semantics will
   #      likely change in future versions of the language:
@@ -253,9 +294,9 @@ type
     # Execution
     bls_to_execution_changes*: SignedBLSToExecutionChangeList
 
-    signed_execution_payload_bid*: SignedExecutionPayloadBid
+    signed_execution_payload_bid*: gloas.SignedExecutionPayloadBid
     payload_attestations*: seq[PayloadAttestation]
-    parent_execution_requests*: gloas.ExecutionRequests
+    parent_execution_requests*: ExecutionRequests
 
   SigVerifiedBeaconBlockBody* {.sszActiveFields: [
       1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1].} = object
@@ -287,9 +328,9 @@ type
     # Execution
     bls_to_execution_changes*: SignedBLSToExecutionChangeList
 
-    signed_execution_payload_bid*: SignedExecutionPayloadBid
+    signed_execution_payload_bid*: gloas.SignedExecutionPayloadBid
     payload_attestations*: seq[PayloadAttestation]
-    parent_execution_requests*: gloas.ExecutionRequests
+    parent_execution_requests*: ExecutionRequests
 
   TrustedBeaconBlockBody* {.sszActiveFields: [
       1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1].} = object
@@ -309,9 +350,9 @@ type
     # Execution
     bls_to_execution_changes*: SignedBLSToExecutionChangeList
 
-    signed_execution_payload_bid*: SignedExecutionPayloadBid
+    signed_execution_payload_bid*: gloas.SignedExecutionPayloadBid
     payload_attestations*: seq[PayloadAttestation]
-    parent_execution_requests*: gloas.ExecutionRequests
+    parent_execution_requests*: ExecutionRequests
 
   # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/phase0/beacon-chain.md#signedbeaconblock
   SignedBeaconBlock* = object
@@ -392,36 +433,14 @@ func shortLog*(v: SomeSignedBeaconBlock): auto =
     signature: shortLog(v.signature)
   )
 
-func shortLog*(v: ExecutionPayloadBid): auto =
-  (
-    parent_block_hash: shortLog(v.parent_block_hash),
-    parent_block_root: shortLog(v.parent_block_root),
-    block_hash: shortLog(v.block_hash),
-    fee_recipient: $v.fee_recipient,
-    gas_limit: v.gas_limit,
-    builder_index: v.builder_index,
-    slot: v.slot,
-    value: v.value,
-  )
-
-func shortLog*(v: InclusionList): auto =
-  (
-    slot: shortLog(v.slot),
-    validator_index: v.validator_index,
-    dependent_root: shortLog(v.dependent_root),
-    transactions_len: v.transactions.len,
-  )
-
-func shortLog*(v: SignedInclusionList): auto =
-  (
-    message: shortLog(v.message),
-    signature: shortLog(v.signature)
-  )
-
 template asSigned*(
     x: SigVerifiedSignedBeaconBlock |
        TrustedSignedBeaconBlock): SignedBeaconBlock =
   isomorphicCast[SignedBeaconBlock](x)
+
+template asSigned*(
+    x: TrustedSignedExecutionPayloadEnvelope): SignedExecutionPayloadEnvelope =
+  isomorphicCast[SignedExecutionPayloadEnvelope](x)
 
 template asSigVerified*(
     x: SignedBeaconBlock |
@@ -438,6 +457,16 @@ template asTrusted*(
   isomorphicCast[TrustedSignedBeaconBlock](x)
 
 # Helpers to frequently used values
+template slot*(v: ExecutionPayloadEnvelope): Slot = v.payload.slot_number
+
+func shortLog*(v: ExecutionPayloadEnvelope): auto =
+  (
+    beacon_block_root: shortLog(v.beacon_block_root),
+    parent_beacon_block_root: shortLog(v.parent_beacon_block_root),
+    builder_index: v.builder_index,
+    payload: gloas.shortLog(v.payload),
+  )
+
 template builder_index*(v: BeaconBlock | TrustedBeaconBlock): uint64 =
   if v.body.signed_execution_payload_bid.message.builder_index ==
       BUILDER_INDEX_SELF_BUILD:

@@ -7,7 +7,7 @@
 {.push raises: [].}
 
 import std/[sequtils, strutils, sets]
-import chronos, chronicles, results
+import chronos, chronicles, results, eth/p2p/discoveryv5/random2
 import
   ../spec/eth2_apis/rest_types,
   ../spec/[helpers, forks, network, column_map],
@@ -953,7 +953,8 @@ proc updatePeerStatus(overseer: SyncOverseerRef2, peer: Peer) =
         else:
           root
     missingFinalizedRoot =
-      if not(isNil(fentry)) and (DagEntryFlag.Pending in fentry.flags):
+      if not(isNil(fentry)) and (DagEntryFlag.Pending in fentry.flags) and
+        not(DagEntryFlag.Finalized in fentry.flags):
         # Missing parent situation
         Opt.some(fentry.blockId.root)
       else:
@@ -1320,6 +1321,13 @@ proc getForkedBlock(
 
   Opt.some(blck.asSigned())
 
+proc isKnownRoot(
+    overseer: SyncOverseerRef2,
+    root: Eth2Digest
+): bool =
+  let dag = overseer.consensusManager.dag
+  (dag.finalizedHead.blck.bid.root == root) or (dag.getBlockRef(root).isSome())
+
 proc getMissingBlocksRequest(
     overseer: SyncOverseerRef2,
     peerEntry: PeerEntryRef
@@ -1328,15 +1336,27 @@ proc getMissingBlocksRequest(
     duplicates: HashSet[Eth2Digest]
     res: seq[Eth2Digest]
 
+  let dag = overseer.consensusManager.dag
+
   while len(res) < peerEntry.maxBlocksPerRequest:
     if len(peerEntry.pendingRoots) == 0:
       break
     let blockRoot = peerEntry.pendingRoots.pop()
     if blockRoot notin duplicates:
-      if overseer.sdag.downloadAvailable(blockRoot, DagEntity.Blocks):
-        overseer.sdag.useDownload(blockRoot, DagEntity.Blocks)
-        duplicates.incl(blockRoot)
-        res.add(blockRoot)
+      if not(overseer.isKnownRoot(blockRoot)):
+        if overseer.sdag.downloadAvailable(blockRoot, DagEntity.Blocks):
+          overseer.sdag.useDownload(blockRoot, DagEntity.Blocks)
+          duplicates.incl(blockRoot)
+          res.add(blockRoot)
+        else:
+          debug "Block root filtered", block_root = shortLog(blockRoot),
+            reason = "download_limit"
+      else:
+        debug "Block root filtered", block_root = shortLog(blockRoot),
+          reason = "known"
+    else:
+      debug "Block root filtered", block_root = shortLog(blockRoot),
+        reason = "duplicate"
 
   let delim = len(res)
 
@@ -1344,16 +1364,27 @@ proc getMissingBlocksRequest(
     if len(res) >= peerEntry.maxBlocksPerRequest:
       break
     if item notin duplicates:
-      if overseer.sdag.downloadAvailable(item, DagEntity.Blocks):
-        overseer.sdag.useDownload(item, DagEntity.Blocks)
-        duplicates.incl(item)
-        res.add(item)
+      if not(overseer.isKnownRoot(item)):
+        if overseer.sdag.downloadAvailable(item, DagEntity.Blocks):
+          overseer.sdag.useDownload(item, DagEntity.Blocks)
+          duplicates.incl(item)
+          res.add(item)
+        else:
+          debug "Block root filtered", block_root = shortLog(item),
+            reason = "download_limit"
+      else:
+        debug "Block root filtered", block_root = shortLog(item),
+          reason = "known"
+    else:
+      debug "Block root filtered", block_root = shortLog(item),
+        reason = "duplicate"
 
-  debug "Missing block roots request prepared",
-    missing_peer_roots = shortLog(res.toOpenArray(0, delim - 1)),
-    missing_peer_roots_len = delim,
-    missing_global_roots = shortLog(res.toOpenArray(delim, len(res) - 1)),
-    missing_global_roots_len = len(res) - delim
+  if len(res) > 0:
+    debug "Missing block roots request prepared",
+      missing_peer_roots = shortLog(res.toOpenArray(0, delim - 1)),
+      missing_peer_roots_len = delim,
+      missing_global_roots = shortLog(res.toOpenArray(delim, len(res) - 1)),
+      missing_global_roots_len = len(res) - delim
 
   res
 
@@ -1521,8 +1552,8 @@ proc doPeerPause(
     loopTime: chronos.Moment
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   let
+    rng = overseer.network.rng
     dag = overseer.consensusManager.dag
-    timeParams = dag.cfg.timeParams
     peerHead = peer.getHeadBlockId()
 
   logScope:
@@ -1539,39 +1570,40 @@ proc doPeerPause(
 
   if not(peerEntry.isWorking()):
     let
-      currentTime = overseer.beaconClock.now()
-      currentSlot = overseer.beaconClock.currentSlot()
-      timeToSlot =
+      slotDuration = dag.cfg.timeParams.SLOT_DURATION.seconds
+      timeToSleep =
         if overseer.syncDistance(peer) == 0:
-          let
-            next = currentSlot + 1
-            nanos =
-              (next.start_beacon_time(timeParams) - currentTime).nanoseconds
-          if nanos <= 0:
-            ZeroDuration
+          let randomSeconds = rng[].rand(slotDuration)
+          if randomSeconds == 0:
+            1.seconds
           else:
-            nanoseconds(nanos)
+            randomSeconds.seconds
         else:
           1.seconds
 
-    debug "Peer is entering sleeping state", sleep_time = timeToSlot
+    debug "Peer is entering sleeping state", sleep_time = timeToSleep
     # Without this check peer.getFuture() could return absolutely new Future,
     # which will never be finished, because peer is already disconnected.
     if peer.connectionState != ConnectionState.Connected:
-      await sleepAsync(timeToSlot)
+      await sleepAsync(timeToSleep)
       return false
     else:
+      overseer.wakeupEvent.clear()
       let
         peerFut = peer.getFuture().join()
-        timeFut = sleepAsync(timeToSlot)
+        timeFut = sleepAsync(timeToSleep)
+        wakeFut = overseer.wakeupEvent.wait()
       try:
-        discard await race(timeFut, peerFut)
+        discard await race(timeFut, peerFut, wakeFut)
         if peerFut.finished():
-          await cancelAndWait(timeFut)
+          await cancelAndWait(timeFut, wakeFut)
           return false
-        await cancelAndWait(peerFut)
+        elif timeFut.finished():
+          await cancelAndWait(peerFut, wakeFut)
+        elif wakeFut.finished():
+          await cancelAndWait(peerFut, timeFut)
       except CancelledError as exc:
-        await cancelAndWait(timeFut, peerFut)
+        await cancelAndWait(timeFut, peerFut, wakeFut)
         raise exc
   true
 
@@ -1607,10 +1639,19 @@ proc doPeerUpdateStatus(
     peer.updateScore(PeerScoreNoStatus)
     return false
 
-  peerEntry.setWorking()
-
   let
     newPeerHead = peer.getHeadBlockId()
+    newPeerFinalizedCheckpoint = peer.getFinalizedCheckpoint()
+
+  if peerHead != newPeerHead or
+      peerFinalizedCheckpoint != newPeerFinalizedCheckpoint:
+    # Head roots and finalized checkpoints can change without slot advancement.
+    overseer.updatePeerStatus(peer)
+    debug "Peer status information updated",
+      peer_head = shortLog(newPeerHead),
+      peer_finalized_head = shortLog(newPeerFinalizedCheckpoint),
+      status_age = Moment.now() - peer.getStatusLastTime(),
+      status_period = overseer.getStatusPeriod(peer)
 
   if peerHead.slot >= newPeerHead.slot:
     let stalePeriod =
@@ -1623,14 +1664,7 @@ proc doPeerUpdateStatus(
         status_age = Moment.now() - peer.getStatusLastTime(),
         status_period = overseer.getStatusPeriod(peer)
   else:
-    # Updating data structures about newly received Peer's status information.
-    overseer.updatePeerStatus(peer)
     peer.updateScore(PeerScoreGoodStatus)
-    debug "Peer status information updated",
-      peer_head = shortLog(newPeerHead),
-      peer_finalized_head = shortLog(peer.getFinalizedCheckpoint()),
-      status_age = Moment.now() - peer.getStatusLastTime(),
-      status_period = overseer.getStatusPeriod(peer)
 
   true
 
@@ -1666,7 +1700,6 @@ proc doPeerUpdateMetadata(
     peer.updateScore(PeerScoreNoStatus)
     return false
 
-  peerEntry.setWorking()
   peer.resetColumnMap()
 
   let
@@ -1689,6 +1722,7 @@ proc doRootSyncStep(
   let
     dag = overseer.consensusManager.dag
     roots = overseer.getMissingBlocksRequest(peerEntry)
+    peerKnownRoots = overseer.sdag.getPeerKnownRoots(peer.getHeadBlockId().root)
 
   template restoreRoots() =
     # We should return all the roots back to the pending queue.
@@ -1721,7 +1755,8 @@ proc doRootSyncStep(
       try:
         (await beaconBlocksByRoot_v2(peer, BlockRootsList roots)).valueOr:
           debug "Blocks by root request failed", reason = error, version = 2
-          peer.updateScore(PeerScoreNoValues)
+          if roots.countIt(it in peerKnownRoots) > 0:
+            peer.updateScore(PeerScoreNoValues)
           restoreRoots()
           return false
       except CancelledError as exc:
@@ -1735,11 +1770,18 @@ proc doRootSyncStep(
 
   checkResponse(roots, blocks.asSeq()).isOkOr:
     restoreRoots()
-    debug "Incorrect blocks by root received",
+    debug "Incorrect blocks by root response received",
       blocks = slimLog(blocks.asSeq()), blocks_count = len(blocks),
       reason = $error
     peer.updateScore(PeerScoreBadResponse)
     return false
+
+  if len(blocks) == 0:
+    debug "Empty response received for blocks by root request"
+    if roots.countIt(it in peerKnownRoots) > 0:
+      # Apply a penalty to a peer only when the `block_root` is known.
+      peer.updateScore(PeerScoreNoValues)
+    return true
 
   debug "Blocks by root passed response validation",
     blocks = slimLog(blocks.asSeq()), blocks_count = len(blocks)
@@ -1787,19 +1829,34 @@ proc doRootSyncStep(
             true
           else:
             raiseAssert "Unsupported fork!"
+      entry = overseer.sdag.getRootEntry(signedBlock[].root).valueOr:
+        continue
       source =
         if res.isErr():
           overseer.sdag.restoreDownload(bid.root, DagEntity.Blocks)
           case res.error
           of SyncVerifierError.Invalid:
+            # Invalid
             peer.updateScore(PeerScoreBadResponse)
+            entry.flags.excl(DagEntryFlag.MissingSidecars)
+            entry.flags.excl(DagEntryFlag.MissingEnvelope)
+            entry.flags.incl(DagEntryFlag.Unviable)
+            entry.parent = nil
+            withBlck(signedBlock[]):
+              overseer.blockQuarantine[].remove(forkyBlck)
+              overseer.missingRoots.excl(forkyBlck.root)
+              overseer.missingSidecars.excl(forkyBlck.root)
+              when consensusFork == ConsensusFork.Fulu:
+                overseer.fuluColumnQuarantine[].remove(forkyBlck.root)
+              elif consensusFork == ConsensusFork.Gloas:
+                overseer.gloasColumnQuarantine[].remove(forkyBlck.root)
+                overseer.gloasEnvelopeQuarantine[].remove(forkyBlck.root)
             debug "Block verification NOT passed", reason = $res.error
             Opt.none(DagBlockSourceType)
           of SyncVerifierError.InvalidSidecars:
             raiseAssert "Should not be returned for block verification"
           of SyncVerifierError.MissingParent:
             peer.updateScore(PeerScoreGoodValues)
-            overseer.sdag.restoreDownload(bid.root, DagEntity.Blocks)
             debug "Block verification passed", reason = $res.error
             peerEntry.pendingRoots.add(signedBlock[].parent_root())
             Opt.some(DagBlockSourceType.Orphan)
@@ -1808,6 +1865,19 @@ proc doRootSyncStep(
             Opt.some(DagBlockSourceType.Dag)
           of SyncVerifierError.UnviableFork:
             peer.updateScore(PeerScoreUnviableFork)
+            entry.flags.excl(DagEntryFlag.MissingSidecars)
+            entry.flags.excl(DagEntryFlag.MissingEnvelope)
+            entry.flags.incl(DagEntryFlag.Unviable)
+            entry.parent = nil
+            withBlck(signedBlock[]):
+              overseer.blockQuarantine[].remove(forkyBlck)
+              overseer.missingRoots.excl(forkyBlck.root)
+              overseer.missingSidecars.excl(forkyBlck.root)
+              when consensusFork == ConsensusFork.Fulu:
+                overseer.fuluColumnQuarantine[].remove(forkyBlck.root)
+              elif consensusFork == ConsensusFork.Gloas:
+                overseer.gloasColumnQuarantine[].remove(forkyBlck.root)
+                overseer.gloasEnvelopeQuarantine[].remove(forkyBlck.root)
             debug "Block is unviable",
               missing_sidecars = overseer.getMissingIndicesLog(signedBlock),
               reason = $res.error
@@ -1846,6 +1916,7 @@ proc doFuluRootSidecarsRequest(
   let
     dag = overseer.consensusManager.dag
     peerMap = peer.getColumnMapOrDefault()
+    peerKnownRoots = overseer.sdag.getPeerKnownRoots(peer.getHeadBlockId().root)
 
   logScope:
     peer = peer
@@ -1867,7 +1938,9 @@ proc doFuluRootSidecarsRequest(
       (await dataColumnSidecarsByRoot(peer,
         DataColumnsByRootIdentifierList request)).valueOr:
           debug "Data columns by root request failed", reason = error
-          peer.updateScore(PeerScoreNoValues)
+          if request.countIt(it.block_root in peerKnownRoots) > 0:
+            # Apply a penalty to a peer only when the `block_root` is known.
+            peer.updateScore(PeerScoreNoValues)
           return err(false)
 
   debug "Received data column sidecars by root on request",
@@ -1876,7 +1949,8 @@ proc doFuluRootSidecarsRequest(
 
   var
     records =
-      groupSidecars(request, columnsCount, columnSidecars.asSeq()).valueOr:
+      groupSidecars(
+        dag.cfg, request, columnsCount, columnSidecars.asSeq()).valueOr:
         debug "Response to data columns by root is incorrect",
           columns = slimLog(columnSidecars.asSeq()),
           columns_count = len(columnSidecars), reason = error
@@ -1888,8 +1962,10 @@ proc doFuluRootSidecarsRequest(
       record.block_root, record.sidecar, false)
 
   if len(records) == 0:
-    peer.updateScore(PeerScoreNoValues)
     debug "Empty response received for root request"
+    if records.countIt(it.block_root in peerKnownRoots) > 0:
+      # Apply a penalty to a peer only when the `block_root` is known.
+      peer.updateScore(PeerScoreNoValues)
     return err(true)
 
   if len(records) < columnsCount:
@@ -1912,6 +1988,7 @@ proc doGloasRootSidecarsRequest(
   let
     dag = overseer.consensusManager.dag
     peerMap = peer.getColumnMapOrDefault()
+    peerKnownRoots = overseer.sdag.getPeerKnownRoots(peer.getHeadBlockId().root)
 
   logScope:
     peer = peer
@@ -1933,7 +2010,9 @@ proc doGloasRootSidecarsRequest(
       (await dataColumnSidecarsByRootGloas(peer,
         DataColumnsByRootIdentifierList request, columnsCount)).valueOr:
           debug "Data columns by root request failed", reason = error
-          peer.updateScore(PeerScoreNoValues)
+          if request.countIt(it.block_root in peerKnownRoots) > 0:
+            # Apply a penalty to a peer only when the `block_root` is known.
+            peer.updateScore(PeerScoreNoValues)
           return err(false)
 
   debug "Received data column sidecars by root on request",
@@ -1954,8 +2033,10 @@ proc doGloasRootSidecarsRequest(
       record.block_root, record.sidecar, false)
 
   if len(records) == 0:
-    peer.updateScore(PeerScoreNoValues)
     debug "Empty response received for root request"
+    if records.countIt(it.block_root in peerKnownRoots) > 0:
+      # Apply a penalty to a peer only when the `block_root` is known.
+      peer.updateScore(PeerScoreNoValues)
     return err(true)
 
   if len(records) < columnsCount:
@@ -2177,20 +2258,20 @@ proc doRootSidecarsSyncStep(
             missing_sidecars = overseer.getMissingIndicesLog(signedBlock)
           case res.error
           of SyncVerifierError.Invalid:
-            peer.updateScore(PeerScoreBadValues)
-            entry.flags.incl(
-              {DagEntryFlag.Pending, DagEntryFlag.MissingSidecars})
+            entry.flags.excl(DagEntryFlag.MissingSidecars)
+            entry.flags.incl(DagEntryFlag.Unviable)
             entry.parent = nil
             overseer.blockQuarantine[].remove(forkyBlck)
             overseer.fuluColumnQuarantine[].remove(forkyBlck.root)
-            # We add this block's root into global missing root table, so
-            # all other peers will try to re-download it again.
-            overseer.missingRoots.incl(forkyBlck.root)
+            overseer.missingRoots.excl(forkyBlck.root)
+            overseer.missingSidecars.excl(forkyBlck.root)
             return false
           of SyncVerifierError.UnviableFork:
-            peer.updateScore(PeerScoreUnviableFork)
             entry.flags.excl(DagEntryFlag.MissingSidecars)
             entry.flags.incl(DagEntryFlag.Unviable)
+            overseer.blockQuarantine[].remove(forkyBlck)
+            overseer.fuluColumnQuarantine[].remove(forkyBlck.root)
+            overseer.missingRoots.excl(forkyBlck.root)
             overseer.missingSidecars.excl(forkyBlck.root)
             return false
           of SyncVerifierError.MissingParent:
@@ -2779,7 +2860,8 @@ proc doFuluRangeSidecarsRequest(
 
   var
     grouped =
-      groupSidecars(request.data, pdata.intersectMap, data.asSeq()).valueOr:
+      groupSidecars(
+        dag.cfg, request.data, pdata.intersectMap, data.asSeq()).valueOr:
         peer.updateScore(PeerScoreBadResponse)
         debug "Received invalid data column sidecars range",
           reason = $error, columns_count = len(data),
@@ -3242,10 +3324,6 @@ proc startPeer(
         break
 
       if overseer.finalizedDistance().get() < RootSyncEpochsActivationCount:
-        debug "Peer current root state",
-          local_head = dag.head.slot,
-          head_distance = overseer.syncDistance(peer)
-
         if not(await overseer.doRootSyncStep(peer, peerEntry)):
           break
         if not(overseer.pool.checkPeerScore(peer)):
@@ -3736,17 +3814,26 @@ proc finalMonitoringLoop(
   debug "Finalization monitoring stopped"
 
 proc addMissingBlocksRoot(overseer: SyncOverseerRef2, root: Eth2Digest) =
+  proc update(entry: SyncDagEntryRef) =
+    entry.flags.incl(DagEntryFlag.Pending)
+    entry.restoreDownload(DagEntity.Blocks)
   let bid = BlockId(root: root, slot: GENESIS_SLOT)
-  overseer.sdag.mgetOrPut(bid).flags.incl(DagEntryFlag.Pending)
+  overseer.sdag.mgetOrPut(bid).update()
   overseer.missingRoots.incl(bid.root)
 
 proc addMissingSidecarsRoot(overseer: SyncOverseerRef2, bid: BlockId) =
-  overseer.sdag.mgetOrPut(bid).flags.incl(DagEntryFlag.MissingSidecars)
+  proc update(entry: SyncDagEntryRef) =
+    entry.flags.incl(DagEntryFlag.MissingSidecars)
+    entry.restoreDownload(DagEntity.Sidecars)
+  overseer.sdag.mgetOrPut(bid).update()
   overseer.missingSidecars.incl(bid.root)
 
 proc addMissingEnvelopeRoot(overseer: SyncOverseerRef2, root: Eth2Digest) =
+  proc update(entry: SyncDagEntryRef) =
+    entry.flags.incl(DagEntryFlag.MissingEnvelope)
+    entry.restoreDownload(DagEntity.Envelopes)
   let bid = BlockId(root: root, slot: GENESIS_SLOT)
-  overseer.sdag.mgetOrPut(bid).flags.incl(DagEntryFlag.MissingEnvelope)
+  overseer.sdag.mgetOrPut(bid).update()
   overseer.missingEnvelopes.incl(bid.root)
 
 proc missingBlocksMonitoringLoop(
@@ -3765,8 +3852,9 @@ proc missingBlocksMonitoringLoop(
         overseer.addMissingBlocksRoot(record.root)
         roots.add(record.root)
       if len(roots) > 0:
-        debug "Missing block roots inserted into queue",
+        debug "Missing block roots added to the queue",
           block_roots = shortLog(roots), block_roots_length = len(roots)
+        overseer.wakeupEvent.fire()
       overseer.blockQuarantine[].missingEvent.clear()
   except CancelledError:
     discard
@@ -3789,8 +3877,9 @@ proc missingSidecarsMonitoringLoop(
         overseer.addMissingSidecarsRoot(bid)
         roots.add(bid.root)
       if len(roots) > 0:
-        debug "Missing sidecar block roots inserted into queue",
+        debug "Missing sidecar block roots added to the queue",
           block_roots = shortLog(roots), block_roots_length = len(roots)
+        overseer.wakeupEvent.fire()
       overseer.blockQuarantine[].sidecarlessEvent.clear()
   except CancelledError:
     discard
@@ -3814,8 +3903,9 @@ proc missingEnvelopesMonitoringLoop(
         overseer.addMissingEnvelopeRoot(record.root)
         roots.add(record.root)
       if len(roots) > 0:
-        debug "Missing envelope block roots inserted into queue",
+        debug "Missing envelope block roots added to the queue",
           block_roots = shortLog(roots), block_roots_length = len(roots)
+        overseer.wakeupEvent.fire()
       overseer.gloasEnvelopeQuarantine[].missingEvent.clear()
   except CancelledError:
     discard

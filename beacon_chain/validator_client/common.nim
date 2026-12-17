@@ -10,7 +10,7 @@
 import
   std/[tables, os, sets, sequtils, strutils, uri, algorithm],
   results,
-  stew/[base10, byteutils], stew/shims/macros,
+  stew/[assign2, base10, byteutils], stew/shims/macros,
   bearssl/rand, chronos, presto, presto/client as presto_client,
   chronicles, confutils,
   metrics, metrics/chronos_httpserver,
@@ -459,6 +459,14 @@ chronicles.formatIt(TimeOffset):
 chronicles.formatIt(Opt[TimeOffset]):
   if it.isSome(): $(it.get()) else: "<unknown>"
 
+chronicles.expandIt(Opt[RestSyncInfo]):
+  last_head_slot =
+    if it.isSome(): $(it.get().head_slot) else: "unavailable"
+  last_sync_distance =
+    if it.isSome(): $(it.get().sync_distance) else: "unavailable"
+  last_optimistic =
+    if it.isSome(): $(it.get().is_optimistic.get(false)) else: "unavailable"
+
 proc `$`*(roles: set[BeaconNodeRole]): string =
   if card(roles) > 0:
     if roles != AllBeaconNodeRoles:
@@ -655,7 +663,7 @@ func parseConfigValue[T: uint16 | uint64](_: typedesc[T], str: string): Opt[T] =
 func parseConfigValue[T: DomainType](_: typedesc[T], str: string): Opt[T] =
   try:
     var res: DomainType
-    hexToByteArray(str, distinctBase(res))
+    hexToByteArrayStrict(str, distinctBase(res))
     Opt.some res
   except ValueError:
     Opt.none T
@@ -746,8 +754,7 @@ func getTimeParams*(c: VCRuntimeConfig): Opt[TimeParams] =
     # Ignore pre-https://github.com/ethereum/consensus-specs/pull/5414
     # PAYLOAD_DUE_BPS values from Lighthouse 8.2.2 and Caplin
     PAYLOAD_DUE_BPS: defaultRuntimeConfig.timeParams.PAYLOAD_DUE_BPS,
-    PAYLOAD_ATTESTATION_DUE_BPS: parseBps "PAYLOAD_ATTESTATION_DUE_BPS",
-    INCLUSION_LIST_DUE_BPS: parseBps "INCLUSION_LIST_DUE_BPS")
+    PAYLOAD_ATTESTATION_DUE_BPS: parseBps "PAYLOAD_ATTESTATION_DUE_BPS")
   if not res.get.isValid:
     return Opt.none TimeParams
   res
@@ -793,31 +800,18 @@ proc updateStatus*(node: BeaconNodeServerRef,
   of RestBeaconNodeStatus.NotSynced:
     if node.status notin {RestBeaconNodeStatus.NotSynced,
                           RestBeaconNodeStatus.OptSynced}:
-      doAssert(node.syncInfo.isSome())
-      let si = node.syncInfo.get()
-      warn "Beacon node not in sync", reason = failure.getFailureReason(),
-           last_head_slot = si.head_slot,
-           last_sync_distance = si.sync_distance,
-           last_optimistic = si.is_optimistic.get(false)
+      warn "Beacon node not in sync",
+        sync_info = node.syncInfo, reason = failure.getFailureReason()
       node.status = status
   of RestBeaconNodeStatus.OptSynced:
     if node.status != status:
-      doAssert(node.syncInfo.isSome())
-      let si = node.syncInfo.get()
       notice "Beacon node optimistically synced (Execution client not in sync)",
-             reason = failure.getFailureReason(),
-             last_head_slot = si.head_slot,
-             last_sync_distance = si.sync_distance,
-             last_optimistic = si.is_optimistic.get(false)
+        sync_info = node.syncInfo, reason = failure.getFailureReason()
       node.status = status
   of RestBeaconNodeStatus.Synced:
     if node.status != status:
-      doAssert(node.syncInfo.isSome())
-      let si = node.syncInfo.get()
       notice "Beacon node is in sync",
-             head_slot = si.head_slot,
-             sync_distance = si.sync_distance,
-             is_optimistic = si.is_optimistic.get(false)
+        sync_info = node.syncInfo
       node.status = status
   of RestBeaconNodeStatus.UnexpectedResponse:
     if node.status != status:
@@ -1362,6 +1356,7 @@ proc getValidatorRegistration(
             validator = validatorLog(validator), reason = error
       return err(RegistrationKind.NoSignature)
 
+    assign(validator.externalBuilderRegistration, Opt.some(registration))
     ok(PendingValidatorRegistration(registration: registration, future: nil))
   else:
     ok(PendingValidatorRegistration(registration: registration, future: sigfut))

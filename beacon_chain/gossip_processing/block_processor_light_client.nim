@@ -136,7 +136,7 @@ proc newExecutionPayload*(
 
 proc validateExecutionPayload(
     self: LightBlockProcessor,
-    signed_execution_payload_envelope: SignedExecutionPayloadEnvelope,
+    signed_execution_payload_envelope: gloas.SignedExecutionPayloadEnvelope,
     wallTime: BeaconTime): Result[void, ValidationError] =
   ## Minimally validate an envelope for potential relevance.
   template envelope: untyped = signed_execution_payload_envelope.message

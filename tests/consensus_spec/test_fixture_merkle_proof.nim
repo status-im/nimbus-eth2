@@ -38,7 +38,7 @@ proc runTest[T](suiteName, path: string, objType: typedesc[T]) =
         yaml.load(s, res)
         res
 
-      obj = newClone(parseTest(path/"object.ssz_snappy", SSZ, T))
+      obj = parseTest(path/"object.ssz_snappy", SSZ, ref T)
 
     var computedProof = newSeq[Eth2Digest](log2trunc(proof.leaf_index))
     build_proof(obj[], proof.leaf_index, computedProof).get

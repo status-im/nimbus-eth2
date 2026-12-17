@@ -243,6 +243,21 @@ suite "KeyStorage testing suite":
     let secret {.used.} = ValidatorPrivKey.fromRaw(secretBytes).get
     let nsecret {.used.} = init(lcrypto.PrivateKey, secretNetBytes).get
 
+  test "Key path validation":
+    check:
+      validateKeyPath("m/12381/3600/0/0").isOk
+      validateKeyPath("m/12381/3600/0/0/0").isOk
+      validateKeyPath("m/12381/60/4294967295/0").isOk
+
+      validateKeyPath("m/12381/3600/0/0abc").isErr
+      validateKeyPath("m/12381/3600/12abc/0").isErr
+      validateKeyPath("m/12381/3600/+0/0").isErr
+      validateKeyPath("m/12381/3600/1_0/0").isErr
+      validateKeyPath("m/12381/3600/-0/0").isErr
+      validateKeyPath("m/12381/3600//0").isErr
+      validateKeyPath("m/12381/60/4294967296/0").isErr
+      validateKeyPath("m/12381/60/18446744073709551616/0").isErr
+
   test "Load Prysm keystore":
     let keystore = parseKeystore(prysmKeystore)
     check keystore.uuid == "39796eb1-2e43-4353-9f13-5211c7ddc58c"
