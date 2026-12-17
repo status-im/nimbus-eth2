@@ -719,6 +719,14 @@ type
               "the `.json` file of the genesis tooling"
         name: "pq-xmss-leaves" .}: Option[string]
 
+      pqFirstUnusedLeaf* {.
+        hidden
+        desc: "First leaf that the leanXMSS keys of the PQ network have not " &
+              "signed at yet, for keys without a record of their leaves here: " &
+              "set it past every leaf they signed at when they come from " &
+              "another client. By default, the first leaf of the keys"
+        name: "pq-first-unused-leaf" .}: Option[uint64]
+
       pqVrfSlots* {.
         hidden
         desc: "Slots `first:last` (or `full`) that the VRF keys of the PQ " &
@@ -1264,6 +1272,14 @@ type
             "of the PQ network are built over; by default, `xmss_leaves` of " &
             "the `.json` file of the genesis tooling"
       name: "pq-xmss-leaves" .}: Option[string]
+
+    pqFirstUnusedLeaf* {.
+      hidden
+      desc: "First leaf that the leanXMSS keys of the PQ network have not " &
+            "signed at yet, for keys without a record of their leaves here: " &
+            "set it past every leaf they signed at when they come from " &
+            "another client. By default, the first leaf of the keys"
+      name: "pq-first-unused-leaf" .}: Option[uint64]
 
     pqVrfSlots* {.
       hidden

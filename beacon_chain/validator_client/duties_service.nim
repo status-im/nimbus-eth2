@@ -187,6 +187,7 @@ proc derivePqKeys(
 
   if pool[].xmssLeafRecord.isNil:
     # An XMSS key must never sign two messages at one leaf, across restarts
+    pool[].pqFirstUnusedLeaf = vc.config.pqFirstUnusedLeaf.get(0'u64)
     pool[].xmssLeafRecord =
       XmssLeafRecord.init(vc.config.validatorsDir()).valueOr:
         error "Cannot open XMSS leaf record, PQ validators cannot sign",

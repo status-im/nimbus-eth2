@@ -54,6 +54,11 @@ all cores for the ranges of a devnet. `--pq-xmss-leaves` and
 `--pq-vrf-slots` (`first:last`, or `full`) give the ranges without the
 files; without either, the node cannot derive PQ keys and says so.
 
+A key signs at each leaf once, and every client keeps its own record of the
+leaves its keys used. For keys that signed under another client before, set
+`--pq-first-unused-leaf` past the highest leaf any of them used: keys without
+a record here start there. A record is never moved back.
+
 The keys a node has loaded or hashed are written to `pq_tree_cache.bin` in
 the validators directory, and are read from it when the node starts again: a
 restart then takes no hashing. The file holds no secret and can be deleted;
