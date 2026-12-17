@@ -175,7 +175,7 @@ func makeExecutionPayloadForSigning*(
       if shouldExtendPayload:
         state.latest_execution_payload_bid.block_hash
       else:
-        state.latest_execution_payload_bid.parent_block_hash
+        state.latest_block_hash
     payload.state_root = ZERO_HASH
     payload.block_number = uint64(state.slot) + 1
     payload.gas_limit = state.latest_execution_payload_bid.gas_limit
@@ -862,4 +862,5 @@ iterator makeTestBlocks*(
       deposits = deposits,
       sync_aggregate = sync_aggregate,
       graffiti = graffiti,
-      cfg = cfg)
+      cfg = cfg,
+      should_extend_payload = false)
