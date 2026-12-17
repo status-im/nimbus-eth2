@@ -29,11 +29,15 @@ const
 type
   OrphanCacheKey = (Eth2Digest, uint64, ValidatorSig)
   OrphanRecord = object
-    envelope: gloas.SignedExecutionPayloadEnvelope
     trusted: bool
       ## It is set to true when there is source from gossip validated, by root
       ## and by range requests. When it is true, the queue from not-validated
       ## gossip source will be ignored.
+    case kind: ConsensusFork
+    of ConsensusFork.Heze:
+      hezeEnvelope: heze.SignedExecutionPayloadEnvelope
+    else:
+      gloasEnvelope: gloas.SignedExecutionPayloadEnvelope
 
   OrphanLru = LruCache[OrphanCacheKey, OrphanRecord]
   UnviableLru = LruCache[Eth2Digest, ()]
@@ -58,11 +62,43 @@ type
       ## to the quarantine.
 
 template toOrphanCacheKey(
-    envelope: gloas.SignedExecutionPayloadEnvelope): OrphanCacheKey =
+    envelope: ForkySignedExecutionPayloadEnvelope): OrphanCacheKey =
   (
     envelope.message.beacon_block_root,
     envelope.message.builder_index, envelope.signature,
   )
+
+template withEnvelope(record: OrphanRecord, body: untyped): untyped =
+  case record.kind
+  of ConsensusFork.Heze:
+    template forkyEnvelope: untyped {.inject, used.} = record.hezeEnvelope
+    body
+  else:
+    template forkyEnvelope: untyped {.inject, used.} = record.gloasEnvelope
+    body
+
+func init(
+    T: typedesc[OrphanRecord], envelope: ForkySignedExecutionPayloadEnvelope,
+    trusted: bool): T =
+  when typeof(envelope).kind >= ConsensusFork.Heze:
+    T(trusted: trusted, kind: ConsensusFork.Heze, hezeEnvelope: envelope)
+  else:
+    T(trusted: trusted, kind: ConsensusFork.Gloas, gloasEnvelope: envelope)
+
+func get(
+    record: OrphanRecord, consensusFork: static ConsensusFork
+): Opt[consensusFork.SignedExecutionPayloadEnvelope] =
+  ## The envelope when it is of `consensusFork`, i.e. of its block's fork.
+  when consensusFork >= ConsensusFork.Heze:
+    if record.kind == ConsensusFork.Heze:
+      return ok(record.hezeEnvelope)
+  else:
+    if record.kind == ConsensusFork.Gloas:
+      return ok(record.gloasEnvelope)
+  err()
+
+func slot(record: OrphanRecord): Slot =
+  withEnvelope(record): forkyEnvelope.message.slot
 
 proc init*(T: typedesc[EnvelopeQuarantine]): T =
   let missingEvent = newAsyncEvent()
@@ -84,7 +120,7 @@ func cleanupOrphans(self: var EnvelopeQuarantine, finalizedSlot: Slot) =
   var toDel: seq[OrphanCacheKey]
 
   for k, v in self.orphans:
-    if v.envelope.message.slot <= finalizedSlot:
+    if v.slot <= finalizedSlot:
       toDel.add k
 
   for k in toDel:
@@ -121,12 +157,12 @@ func hasOrphan*(self: EnvelopeQuarantine, root: Eth2Digest): bool =
 
 func hasOrphan*(
     self: EnvelopeQuarantine,
-    envelope: gloas.SignedExecutionPayloadEnvelope): bool =
+    envelope: ForkySignedExecutionPayloadEnvelope): bool =
   envelope.toOrphanCacheKey() in self.orphans
 
 func addOrphan(
     self: var EnvelopeQuarantine,
-    envelope: gloas.SignedExecutionPayloadEnvelope,
+    envelope: ForkySignedExecutionPayloadEnvelope,
     trusted: bool) =
   let cacheKey = envelope.toOrphanCacheKey()
 
@@ -150,54 +186,57 @@ func addOrphan(
         MaxUntrustedEnvelopes:
       return
 
-  self.orphans.put(cacheKey, OrphanRecord(envelope: envelope, trusted: trusted))
+  self.orphans.put(cacheKey, OrphanRecord.init(envelope, trusted))
 
 func addOrphan*(
     self: var EnvelopeQuarantine,
     finalizedSlot: Slot,
-    envelope: gloas.SignedExecutionPayloadEnvelope) =
+    envelope: ForkySignedExecutionPayloadEnvelope) =
   self.cleanupOrphans(finalizedSlot)
   self.addOrphan(envelope, true)
 
 func addUntrustedOrphan*(
     self: var EnvelopeQuarantine,
     finalizedSlot: Slot,
-    envelope: gloas.SignedExecutionPayloadEnvelope) =
+    envelope: ForkySignedExecutionPayloadEnvelope) =
   self.cleanupOrphans(finalizedSlot)
   self.addOrphan(envelope, false)
 
 func popOrphan*(
     self: var EnvelopeQuarantine,
     blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
-): Opt[gloas.SignedExecutionPayloadEnvelope] =
+): auto =
   ## Pop orphaned envelope from trusted source
+  const consensusFork = typeof(blck).kind
   let builderIdx =
     blck.message.body.signed_execution_payload_bid.message.builder_index
 
   for k, v in self.peekOrphans(blck.root, builderIdx):
     if v.trusted:
       self.orphans.pop(k).isErrOr:
-        return Opt.some(value().envelope)
+        return value().get(consensusFork)
     break
-  Opt.none(gloas.SignedExecutionPayloadEnvelope)
+  Opt.none(consensusFork.SignedExecutionPayloadEnvelope)
 
 func popUntrustedOrphans*(
     self: var EnvelopeQuarantine,
     blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
-): seq[gloas.SignedExecutionPayloadEnvelope] =
+): auto =
   ## Pop orphaned envelope from untrusted source
+  const consensusFork = typeof(blck).kind
   let builderIdx =
     blck.message.body.signed_execution_payload_bid.message.builder_index
 
   var
-    res: seq[gloas.SignedExecutionPayloadEnvelope]
+    res: seq[consensusFork.SignedExecutionPayloadEnvelope]
     toDel: seq[OrphanCacheKey]
 
   for k, v in self.peekOrphans(blck.root, builderIdx):
     if v.trusted:
-      return default(seq[gloas.SignedExecutionPayloadEnvelope])
+      return default(seq[consensusFork.SignedExecutionPayloadEnvelope])
     toDel.add(k)
-    res.add(v.envelope)
+    v.get(consensusFork).isErrOr:
+      res.add(value)
 
   for k in toDel:
     self.orphans.del(k)
@@ -217,7 +256,7 @@ proc addUnviable*(self: var EnvelopeQuarantine, root: Eth2Digest) =
   self.remove(root)
   self.unviable.put(root, ())
 
-func jsonLog*(envelope: gloas.SignedExecutionPayloadEnvelope): string =
+func jsonLog*(envelope: ForkySignedExecutionPayloadEnvelope): string =
   $envelope.message.payload.slot_number & "@" &
     shortLog(envelope.message.beacon_block_root) & ">" &
     shortLog(envelope.message.parent_beacon_block_root)
@@ -239,12 +278,13 @@ func debugOrphansJsonDump*(q: EnvelopeQuarantine): string =
     maxBlockSlot = GENESIS_SLOT
 
   for value in q.orphans.values():
-    let slot = value.envelope.message.payload.slot_number
+    let slot = value.slot
     if slot < minBlockSlot:
       minBlockSlot = slot
     if slot > maxBlockSlot:
       maxBlockSlot = slot
-    res.add("\"" & jsonLog(value.envelope) & "\"")
+    withEnvelope(value):
+      res.add("\"" & jsonLog(forkyEnvelope) & "\"")
 
   let
     sminBlockSlot = if len(q.orphans) == 0: "not available" else: $minBlockSlot

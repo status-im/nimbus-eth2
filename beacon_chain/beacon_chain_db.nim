@@ -1003,7 +1003,7 @@ proc delDataColumnSidecars*(
   deleted
 
 proc putExecutionPayloadEnvelope*(
-    db: BeaconChainDB, value: gloas.SignedExecutionPayloadEnvelope) =
+    db: BeaconChainDB, value: ForkySignedExecutionPayloadEnvelope) =
   template key: untyped = value.message.beacon_block_root
   db.envelopes.putSZSSZ(key.data, value)
 

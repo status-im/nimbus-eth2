@@ -40,34 +40,37 @@ from ./gloas import
 export json_serialization, base
 
 type
-  Bytes64* = object
-    data*: array[64, byte]
+  Bytes36* = object
+    data*: array[36, byte]
 
-  # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#validatorpqregistrationrequest
+  Bytes72* = object
+    data*: array[72, byte]
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#validatorpqregistrationrequest
   # [New in Heze:EIP8483]
   ValidatorPQRegistrationRequest* = object
     source_address*: ExecutionAddress
     validator_pubkey*: ValidatorPubKey
-    pq_data*: Bytes64
+    pq_data*: Bytes72
 
-  # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#validatorpqregistration
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#validatorpqregistration
   # [New in Heze:EIP8483]
   ValidatorPQRegistration* = object
     validator_index*: uint64
-    pq_data*: Bytes64
+    pq_data*: Bytes72
 
-  # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#builderpqregistrationrequest
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#builderpqregistrationrequest
   # [New in Heze:EIP8483]
   BuilderPQRegistrationRequest* = object
     source_address*: ExecutionAddress
     builder_pubkey*: ValidatorPubKey
-    pq_data*: Eth2Digest
+    pq_data*: Bytes36
 
-  # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#builderpqregistration
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#builderpqregistration
   # [New in Heze:EIP8483]
   BuilderPQRegistration* = object
     builder_pubkey*: ValidatorPubKey
-    pq_data*: Eth2Digest
+    pq_data*: Bytes36
 
   # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#types
   ValidatorPQRegistrationRequests = seq[ValidatorPQRegistrationRequest]
@@ -454,6 +457,16 @@ template asTrusted*(
   isomorphicCast[TrustedSignedBeaconBlock](x)
 
 # Helpers to frequently used values
+template slot*(v: ExecutionPayloadEnvelope): Slot = v.payload.slot_number
+
+func shortLog*(v: ExecutionPayloadEnvelope): auto =
+  (
+    beacon_block_root: shortLog(v.beacon_block_root),
+    parent_beacon_block_root: shortLog(v.parent_beacon_block_root),
+    builder_index: v.builder_index,
+    payload: gloas.shortLog(v.payload),
+  )
+
 template builder_index*(v: BeaconBlock | TrustedBeaconBlock): uint64 =
   if v.body.signed_execution_payload_bid.message.builder_index ==
       BUILDER_INDEX_SELF_BUILD:

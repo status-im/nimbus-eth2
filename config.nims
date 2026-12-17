@@ -83,6 +83,12 @@ if defined(limitStackUsage):
   put("lsquic_handshake.always", "-fno-lto -Wno-stack-usage")
   put("lsquic_hkdf.always", "-fno-lto -Wno-stack-usage")
 
+block:
+  const e = (2, 4, 4)
+  doAssert (NimMajor, NimMinor, NimPatch) >= e, "requires Nim " & $e
+
+--reportLargeStackObjects:720896
+
 if defined(windows):
   # disable timestamps in Windows PE headers - https://wiki.debian.org/ReproducibleBuilds/TimestampsInPEBinaries
   switch("passL", "-Wl,--no-insert-timestamp")
@@ -182,10 +188,6 @@ if canEnableDebuggingSymbols:
   # add debugging symbols and original files and line numbers
   --debugger:native
 
-block:
-  const e = (2, 2, 14)
-  doAssert (NimMajor, NimMinor, NimPatch) >= e, "requires Nim " & $e
-
 switch("warningAsError", "BareExcept:on")
 switch("warningAsError", "CaseTransition:on")
 switch("warningAsError", "CStringConv:on")
@@ -193,6 +195,7 @@ switch("warningAsError", "CycleCreated:on")
 switch("warningAsError", "ImplicitDefaultValue:on")
 switch("warningAsError", "ImplicitTemplateRedefinition:on")
 switch("warningAsError", "InvalidCmpOp:on")
+switch("warningAsError", "LargeStackObject:on")
 switch("warningAsError", "LongLiterals:on")
 switch("warningAsError", "StmtListLambda:on")
 switch("warningAsError", "UnreachableCode:on")

@@ -83,7 +83,7 @@ type
   OnFinalizedCallback* =
     proc(dag: ChainDAGRef, data: FinalizationInfoObject) {.gcsafe, raises: [].}
   OnExecutionPayloadCallback* =
-    proc(data: gloas.SignedExecutionPayloadEnvelope) {.gcsafe, raises: [].}
+    proc(data: EventExecutionPayloadGossipObject) {.gcsafe, raises: [].}
   OnExecutionPayloadBidCallback* =
     proc(data: gloas.SignedExecutionPayloadBid) {.gcsafe, raises: [].}
   OnPayloadAttestationMessageCallback* =
@@ -654,20 +654,21 @@ func init*(
 
 func init*(
     T: typedesc[EventExecutionPayloadObject],
-    v: gloas.SignedExecutionPayloadEnvelope,
+    v: EventExecutionPayloadGossipObject,
     optimistic: bool,
 ): EventExecutionPayloadObject =
   EventExecutionPayloadObject(
-    slot: v.message.slot,
-    builder_index: v.message.builder_index,
-    block_hash: v.message.payload.block_hash,
-    block_root: v.message.beacon_block_root,
+    slot: v.slot,
+    builder_index: v.builder_index,
+    block_hash: v.block_hash,
+    block_root: v.block_root,
     execution_optimistic: optimistic,
   )
 
 func init*(
     T: typedesc[EventExecutionPayloadGossipObject],
-    v: gloas.SignedExecutionPayloadEnvelope,
+    v: gloas.SignedExecutionPayloadEnvelope |
+       heze.SignedExecutionPayloadEnvelope,
 ): EventExecutionPayloadGossipObject =
   EventExecutionPayloadGossipObject(
     slot: v.message.slot,
@@ -678,9 +679,9 @@ func init*(
 
 func init*(
     T: typedesc[EventExecutionPayloadAvailableObject],
-    v: gloas.SignedExecutionPayloadEnvelope,
+    v: EventExecutionPayloadGossipObject,
 ): EventExecutionPayloadAvailableObject =
   EventExecutionPayloadAvailableObject(
-    slot: v.message.slot,
-    block_root: v.message.beacon_block_root,
+    slot: v.slot,
+    block_root: v.block_root,
   )

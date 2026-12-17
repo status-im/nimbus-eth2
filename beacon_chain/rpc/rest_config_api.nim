@@ -513,12 +513,6 @@ proc installConfigApiHandlers*(router: var RestRouter, node: BeaconNode) =
             Base10.toString(cfg.CONSOLIDATION_CHURN_LIMIT_QUOTIENT),
           MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS:
             Base10.toString(cfg.MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS),
-          MAX_SIGNED_AGGREGATE_AND_PROOF_SIZE:
-            Base10.toString(MAX_SIGNED_AGGREGATE_AND_PROOF_SIZE),
-          MAX_ATTESTER_SLASHING_SIZE:
-            Base10.toString(MAX_ATTESTER_SLASHING_SIZE),
-          MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE:
-            Base10.toString(MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE),
 
           # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#presets
           MAX_VALIDATOR_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD:

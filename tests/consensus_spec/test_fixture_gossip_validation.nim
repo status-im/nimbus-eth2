@@ -206,11 +206,12 @@ template gossipTest(
           envQuarantine[].addUnviable(signedBlock.root)
         else:
           dag.updateHead(headRef, quarantine[], @[])
-    for blck in meta.blocks:
-      if blck.payload.len > 0:
-        dag.db.putExecutionPayloadEnvelope(parseTest(
-          path/blck.payload & ".ssz_snappy", SSZ,
-          gloas.SignedExecutionPayloadEnvelope))
+    when consensusFork >= ConsensusFork.Gloas:
+      for blck in meta.blocks:
+        if blck.payload.len > 0:
+          dag.db.putExecutionPayloadEnvelope(parseTest(
+            path/blck.payload & ".ssz_snappy", SSZ,
+            consensusFork.SignedExecutionPayloadEnvelope))
     when MsgType is SingleAttestation | electra.SignedAggregateAndProof |
         gloas.SignedAggregateAndProof:
       let attPool {.inject.} = newClone(AttestationPool.init(dag, quarantine))
@@ -232,7 +233,8 @@ template gossipTest(
           continue
         if msg.name.startsWith("execution_payload_envelope_"):
           dag.db.putExecutionPayloadEnvelope(parseTest(
-            path/msg.name & ".ssz_snappy", SSZ, gloas.SignedExecutionPayloadEnvelope))
+            path/msg.name & ".ssz_snappy", SSZ,
+            consensusFork.SignedExecutionPayloadEnvelope))
           continue
       let
         message {.inject.} =
@@ -350,11 +352,13 @@ proc runGossipPayloadAttestationMessage(
 proc runGossipExecutionPayloadEnvelope(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  gossipTest(
-      suiteName, path, consensusFork, gloas.SignedExecutionPayloadEnvelope,
-      dag.validateExecutionPayload(
-        quarantine, envQuarantine, message, wallTime)):
-    dag.db.putExecutionPayloadEnvelope(message)
+  when consensusFork >= ConsensusFork.Gloas:
+    gossipTest(
+        suiteName, path, consensusFork,
+        consensusFork.SignedExecutionPayloadEnvelope,
+        dag.validateExecutionPayload(
+          quarantine, envQuarantine, message, wallTime)):
+      dag.db.putExecutionPayloadEnvelope(message)
 
 proc runGossipBeaconAttestation(
     suiteName: static string, path: string,
@@ -447,7 +451,7 @@ template bidAttestationPool(
       check pool.forkChoice.on_execution_payload(
         dag.cfg, dag.timeParams, parseTest(
           path/blck.payload & ".ssz_snappy", SSZ,
-          gloas.SignedExecutionPayloadEnvelope)).isOk
+          consensusFork.SignedExecutionPayloadEnvelope)).isOk
     if blck.late:
       let signedBlock = loadBlock(
         path/blck.name & ".ssz_snappy", consensusFork)
@@ -479,8 +483,6 @@ template gossipSuite(
         continue
       let fork = forkForPathComponent(path).valueOr:
         raiseAssert "Unknown test fork: " & testsPath
-      if fork.hasStaleFixtures:
-        continue
       withConsensusFork(fork):
         when consensusFork >= ConsensusFork.Fulu:
           for kind, path in walkDir(

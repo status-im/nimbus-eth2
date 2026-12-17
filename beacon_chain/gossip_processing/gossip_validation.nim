@@ -806,7 +806,7 @@ proc validateBeaconBlock*(
 proc validateExecutionPayload*(
     dag: ChainDAGRef, quarantine: ref Quarantine,
     envelopeQuarantine: ref EnvelopeQuarantine,
-    signed_execution_payload_envelope: gloas.SignedExecutionPayloadEnvelope,
+    signed_execution_payload_envelope: ForkySignedExecutionPayloadEnvelope,
     wallTime: BeaconTime): Result[void, ValidationError] =
   template envelope: untyped = signed_execution_payload_envelope.message
   template payload: auto = envelope.payload
@@ -900,8 +900,6 @@ proc validateExecutionPayload*(
 
   # [REJECT] The execution request counts are within their limits
   template reqs: untyped = envelope.execution_requests
-  if reqs.deposits.lenu64 > MAX_DEPOSIT_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("ExecutionPayload: too many deposit requests")
   verify_execution_requests_limits(reqs).isOkOr:
     return dag.checkedReject(error)
 
@@ -1100,8 +1098,8 @@ proc validateAttestation*(
     let
       fork = pool.dag.forkAtEpoch(attestation.data.slot.epoch)
       pubkey = pool.dag.validatorKey(validator_index).valueOr:
-        # can't happen, in theory, because we checked the aggregator index above
-        return errIgnore("SingleAttestation: cannot find validator pubkey")
+        # an index without a known pubkey is not a committee member
+        return pool.checkedReject("SingleAttestation: cannot find validator pubkey")
 
     sigchecked = true
     if checkSignature:

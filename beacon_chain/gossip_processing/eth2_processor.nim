@@ -326,7 +326,8 @@ proc processSignedBeaconBlock*(
 
 proc processExecutionPayloadEnvelope*(
     self: var Eth2Processor, src: MsgSource,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope): ValidationRes =
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
+                    heze.SignedExecutionPayloadEnvelope): ValidationRes =
   let
     wallTime = self.getCurrentBeaconTime()
     (afterGenesis, wallSlot) = wallTime.toSlot(self.dag.timeParams)
@@ -353,7 +354,8 @@ proc processExecutionPayloadEnvelope*(
     return err(error)
 
   if not isNil(self.dag.onEnvelopeGossipAdded):
-    self.dag.onEnvelopeGossipAdded(signedEnvelope)
+    self.dag.onEnvelopeGossipAdded(
+      EventExecutionPayloadGossipObject.init(signedEnvelope))
 
   trace "Envelope validated"
   self.envelopeQuarantine[].addOrphan(
