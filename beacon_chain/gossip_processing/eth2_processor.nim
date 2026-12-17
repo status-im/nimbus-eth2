@@ -343,7 +343,7 @@ proc processSignedBeaconBlock*(
 
 proc processExecutionPayloadEnvelope*(
     self: var Eth2Processor, src: MsgSource,
-    signedEnvelope: AnySignedExecutionPayloadEnvelope): ValidationRes =
+    signedEnvelope: ForkySignedExecutionPayloadEnvelope): ValidationRes =
   let
     wallTime = self.getCurrentBeaconTime()
     (afterGenesis, wallSlot) = wallTime.toSlot(self.dag.timeParams)
@@ -386,10 +386,9 @@ proc processExecutionPayloadEnvelope*(
       envelopeObject, signedEnvelope.message.beacon_block_root, "accepted",
       "none")
 
-  # TODO PQ: `execution_payload_gossip` events for PQ envelopes
-  when signedEnvelope is SignedExecutionPayloadEnvelope:
-    if not isNil(self.dag.onEnvelopeGossipAdded):
-      self.dag.onEnvelopeGossipAdded(signedEnvelope)
+  if not isNil(self.dag.onEnvelopeGossipAdded):
+    self.dag.onEnvelopeGossipAdded(
+      EventExecutionPayloadGossipObject.init(signedEnvelope))
 
   trace "Envelope validated"
   self.envelopeQuarantine[].addOrphan(

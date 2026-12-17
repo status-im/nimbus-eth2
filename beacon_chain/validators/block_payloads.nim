@@ -1223,8 +1223,34 @@ proc getParentExecutionRequests*(
     # execution requests.
     return ok(default(consensusFork.ExecutionRequests))
 
-  when consensusFork >= ConsensusFork.Heze:
-    debugIzarComment "Izar parent envelopes"
+  when consensusFork == ConsensusFork.Pq:
+    if parentEpoch >= node.dag.cfg.PQ_FORK_EPOCH:
+      let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
+        ConsensusFork.Pq, parentId.root)
+      ok(envelope.message.execution_requests)
+    elif parentEpoch >= node.dag.cfg.HEZE_FORK_EPOCH:
+      let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
+        ConsensusFork.Heze, parentId.root)
+      template requests: untyped = envelope.message.execution_requests
+      ok(pq.ExecutionRequests(
+        deposits: requests.deposits,
+        withdrawals: requests.withdrawals,
+        consolidations: requests.consolidations,
+        builder_deposits: requests.builder_deposits,
+        builder_exits: requests.builder_exits,
+        validator_pq_registrations: requests.validator_pq_registrations,
+        builder_pq_registrations: requests.builder_pq_registrations))
+    else:
+      let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
+        ConsensusFork.Gloas, parentId.root)
+      template requests: untyped = envelope.message.execution_requests
+      ok(pq.ExecutionRequests(
+        deposits: requests.deposits,
+        withdrawals: requests.withdrawals,
+        consolidations: requests.consolidations,
+        builder_deposits: requests.builder_deposits,
+        builder_exits: requests.builder_exits))
+  elif consensusFork == ConsensusFork.Heze:
     if parentEpoch >= node.dag.cfg.HEZE_FORK_EPOCH:
       let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
         ConsensusFork.Heze, parentId.root)

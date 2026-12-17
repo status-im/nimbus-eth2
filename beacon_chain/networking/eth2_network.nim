@@ -902,9 +902,6 @@ template gossipMaxSize(cfg: RuntimeConfig, T: untyped): uint32 =
       MAX_BLOBS_PER_BLOCK_ELECTRA: MAX_BLOB_COMMITMENTS_PER_BLOCK
     ).compute_max_data_column_sidecar_size() <= MAX_PAYLOAD_SIZE
     cfg.compute_max_data_column_sidecar_size().uint32
-  elif T is gloas.SignedExecutionPayloadBid:
-    static: doAssert MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE <= MAX_PAYLOAD_SIZE
-    MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE.uint32
   # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/p2p-interface.md
   # An attester slashing of PQ carries a signature for each attesting index,
   # of which a block holds `MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK`: the
@@ -3285,7 +3282,7 @@ proc broadcastPayloadAttestationMessage*(
   node.broadcast(topic, msg)
 
 proc broadcastExecutionPayloadEnvelope*(
-    node: Eth2Node, envelope: AnySignedExecutionPayloadEnvelope,
+    node: Eth2Node, envelope: ForkySignedExecutionPayloadEnvelope,
     info: GossipPublishInfo = nil):
     Future[SendResult] {.async: (raises: [CancelledError], raw: true).} =
   let

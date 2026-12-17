@@ -659,7 +659,7 @@ func increaseEnvelopesCount*[A](
       withConsensusFork(fork):
         when consensusFork <= ConsensusFork.Fulu:
           0
-        elif consensusFork in [ConsensusFork.Gloas, ConsensusFork.Pq]:
+        elif consensusFork <= ConsensusFork.Pq:
           int(MAX_REQUEST_PAYLOADS)
         else:
           raiseAssert "Unsupported fork!"

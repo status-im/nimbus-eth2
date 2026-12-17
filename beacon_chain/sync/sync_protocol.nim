@@ -105,7 +105,7 @@ proc readChunkPayload*(
           errorMsg: "Not a PQ execution payload envelope"))
       else:
         return err(res.error)
-    elif consensusFork >= ConsensusFork.Gloas:
+    elif consensusFork == ConsensusFork.Gloas:
       let res = await readChunkPayload(
         conn, peer, gloas.SignedExecutionPayloadEnvelope)
       if res.isOk:
@@ -132,6 +132,7 @@ proc readChunkPayload*(
 
   withConsensusFork(contextFork):
     when consensusFork == ConsensusFork.Heze:
+      # PQ envelopes are read as `ForkedSignedExecutionPayloadEnvelope`
       let res = await readChunkPayload(
         conn, peer, heze.SignedExecutionPayloadEnvelope)
       if res.isOk:

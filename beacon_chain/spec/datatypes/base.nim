@@ -415,6 +415,9 @@ type
       ## Sum of the public keys of each beacon committee, computed on first use
       ## and indexed by `slot_in_epoch * committees_per_slot + committee_index`
 
+    isPq*: bool
+      ## Whether the shuffling is of a PQ epoch
+
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/beacon-chain.md#participation-flag-indices
   TimelyFlag* {.pure.} = enum
     TIMELY_SOURCE_FLAG_INDEX = 0
