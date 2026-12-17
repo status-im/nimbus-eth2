@@ -2684,14 +2684,24 @@ proc process_block*(
     cfg, state, blck.body, base_reward_per_increment, flags, cache,
     parent_slot)
 
-proc verifyPqBlockCrypto*(
+proc verifyPqBlockAttestations*(
     state: pq.BeaconState, signed_block: pq.SignedBeaconBlock,
     cache: var StateCache): Result[void, cstring] =
+  ## The second half of `verifyPqBlockCrypto`: the checks of the attestations
+  ## of the block, with their signatures.
+  for attestation in signed_block.message.body.attestations:
+    ? check_attestation(state, attestation, {}, cache)
+  ok()
+
+proc verifyPqBlockCrypto*(
+    state: pq.BeaconState, signed_block: pq.SignedBeaconBlock,
+    cache: var StateCache, attestations = true): Result[void, cstring] =
   ## The PQ counterpart of collecting and batch-verifying a block's BLS
   ## signature sets: verify the proposer signature, the RANDAO VRF proof, the
   ## signatures of the attestations and the slashings, against ``state``
   ## advanced to the slot of the block. The block may then be applied as
-  ## `SigVerified`.
+  ## `SigVerified`. Without ``attestations``, those of the attestations are
+  ## left to `verifyPqBlockAttestations`.
   template blck: untyped = signed_block.message
   if blck.proposer_index >= state.validators.lenu64:
     return err("verifyPqBlockCrypto: invalid proposer index")
@@ -2711,6 +2721,6 @@ proc verifyPqBlockCrypto*(
     discard ? check_attester_slashing(state, slashing, {})
   if not has_valid_signature_counts(blck.body):
     return err("verifyPqBlockCrypto: too many signatures")
-  for attestation in blck.body.attestations:
-    ? check_attestation(state, attestation, {}, cache)
+  if attestations:
+    ? verifyPqBlockAttestations(state, signed_block, cache)
   ok()

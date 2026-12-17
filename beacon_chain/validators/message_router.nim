@@ -14,7 +14,7 @@ import
   ../consensus_object_pools/spec_cache,
   ../gossip_processing/eth2_processor,
   ../networking/eth2_network,
-  ../telemetry/cl_events,
+  ../telemetry/[cl_events, cl_attestation_events],
   ./activity_metrics
 
 from std/sequtils import filterIt, mapIt
@@ -311,7 +311,19 @@ proc routeAttestation*(
     consensusFork = router[].dag.cfg.consensusForkAtEpoch(slot.epoch)
     delay = sendTime - slot.attestation_deadline(
       router[].dag.timeParams, consensusFork)
-    res = await router[].network.broadcastAttestation(subnet_id, attestation)
+    info = if attTel(): GossipPublishInfo() else: nil
+    res = await router[].network.broadcastAttestation(
+      subnet_id, attestation, info)
+
+  if not info.isNil:
+    let tel = telemetry()
+    recordAttestationPublication(
+      slot, attestation.data.beacon_block_root, attestation.committee_index,
+      attestation.attester_index, info.topic, info.gossipId,
+      (if checkValidator: ClPublishRole.ApiSubmission
+       else: ClPublishRole.Originator),
+      tel.at(info.handoff), tel.at(info.invoked), tel.at(info.returned),
+      info.peers)
 
   if res.isOk():
     beacon_attestations_sent.inc()
@@ -877,7 +889,19 @@ proc routePqAttestation*(
     slot = attestation.data.slot
     delay = sendTime - slot.attestation_deadline(
       router[].dag.timeParams, ConsensusFork.Pq)
-    res = await router[].network.broadcastAttestation(subnet_id, attestation)
+    info = if attTel(): GossipPublishInfo() else: nil
+    res = await router[].network.broadcastAttestation(
+      subnet_id, attestation, info)
+
+  if not info.isNil:
+    let tel = telemetry()
+    recordAttestationPublication(
+      slot, attestation.data.beacon_block_root, attestation.committee_index,
+      attestation.attester_index, info.topic, info.gossipId,
+      (if checkValidator: ClPublishRole.ApiSubmission
+       else: ClPublishRole.Originator),
+      tel.at(info.handoff), tel.at(info.invoked), tel.at(info.returned),
+      info.peers)
 
   if res.isOk():
     beacon_attestations_sent.inc()
