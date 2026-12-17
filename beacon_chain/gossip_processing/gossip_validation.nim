@@ -565,7 +565,8 @@ template validateBeaconBlockPerFork(
     dag: ChainDAGRef,
     quarantine: ref Quarantine,
     envelopeQuarantine: ref EnvelopeQuarantine,
-    signed_beacon_block: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    signed_beacon_block: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                         izar.SignedBeaconBlock,
     parent: BlockRef): untyped =
   template blck: untyped = signed_beacon_block.message
   template bid: untyped = blck.body.signed_execution_payload_bid.message

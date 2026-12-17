@@ -247,7 +247,7 @@ when IsGnosisSupported:
       checkConfigConsistency(network.cfg)
       doAssert network.cfg.FULU_FORK_EPOCH < FAR_FUTURE_EPOCH
       doAssert network.cfg.GLOAS_FORK_EPOCH == FAR_FUTURE_EPOCH
-      doAssert ConsensusFork.high == ConsensusFork.Heze
+      doAssert ConsensusFork.high == ConsensusFork.Izar
       doAssert network.cfg.BLOB_SCHEDULE.len == 0
 
 elif IsMainnetSupported:
@@ -335,7 +335,7 @@ elif IsMainnetSupported:
         digest: Eth2Digest.fromHex "0x2683ebc120f91f740c7bed4c866672d01e1ba51b4cc360297138465ee5df40f0"))
 
   static:
-    doAssert ConsensusFork.high == ConsensusFork.Heze
+    doAssert ConsensusFork.high == ConsensusFork.Izar
     for network in [mainnetMetadata, sepoliaMetadata, hoodiMetadata]:
       checkConfigConsistency(network.cfg)
       doAssert network.cfg.BLOB_SCHEDULE.len == 2
@@ -346,10 +346,12 @@ elif IsMainnetSupported:
     for network in [sepoliaMetadata, hoodiMetadata]:
       doAssert network.cfg.GLOAS_FORK_EPOCH < FAR_FUTURE_EPOCH
       doAssert network.cfg.HEZE_FORK_EPOCH == FAR_FUTURE_EPOCH
+      doAssert network.cfg.IZAR_FORK_EPOCH == FAR_FUTURE_EPOCH
 
     checkConfigConsistency(platabergetMetadata.cfg)
     doAssert platabergetMetadata.cfg.GLOAS_FORK_EPOCH < FAR_FUTURE_EPOCH
     doAssert platabergetMetadata.cfg.HEZE_FORK_EPOCH == FAR_FUTURE_EPOCH
+    doAssert platabergetMetadata.cfg.IZAR_FORK_EPOCH == FAR_FUTURE_EPOCH
     doAssert platabergetMetadata.cfg.BLOB_SCHEDULE.len == 1
 
 proc getMetadataForNetwork*(networkName: string): Eth2NetworkMetadata =

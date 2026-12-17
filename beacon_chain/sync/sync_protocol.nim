@@ -114,6 +114,7 @@ proc readChunkPayload*(
 
   withConsensusFork(contextFork):
     when consensusFork >= ConsensusFork.Heze:
+      debugIzarComment "Izar envelopes"
       let res = await readChunkPayload(
         conn, peer, heze.SignedExecutionPayloadEnvelope)
       if res.isOk:

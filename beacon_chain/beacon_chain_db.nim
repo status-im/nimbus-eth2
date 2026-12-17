@@ -573,6 +573,10 @@ proc new*(T: type BeaconChainDB,
       if cfg.HEZE_FORK_EPOCH != FAR_FUTURE_EPOCH:
         kvStore db.openKvStore("heze_blocks").expectDb()
       else:
+        nil,
+      if cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
+        kvStore db.openKvStore("izar_blocks").expectDb()
+      else:
         nil
     ]
 
@@ -592,6 +596,10 @@ proc new*(T: type BeaconChainDB,
         nil,
       if cfg.HEZE_FORK_EPOCH != FAR_FUTURE_EPOCH:
         kvStore db.openKvStore("heze_state_no_validator_pubkeys").expectDb()
+      else:
+        nil,
+      if cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
+        kvStore db.openKvStore("izar_state_no_validator_pubkeys").expectDb()
       else:
         nil
     ]
@@ -630,7 +638,7 @@ proc new*(T: type BeaconChainDB,
 
   let blobs = kvStore db.openKvStore("deneb_blobs").expectDb()
 
-  # Heze reuses `gloas.DataColumnSidecar`, so it shares the Gloas table
+  # Heze and Izar reuse `gloas.DataColumnSidecar`, so share the Gloas table
   let gloasColumns =
     if cfg.GLOAS_FORK_EPOCH != FAR_FUTURE_EPOCH:
       kvStore db.openKvStore("gloas_columns").expectDb()
@@ -646,7 +654,8 @@ proc new*(T: type BeaconChainDB,
     nil, # Electra
     kvStore db.openKvStore("fulu_columns").expectDb(),
     gloasColumns, # Gloas
-    gloasColumns  # Heze
+    gloasColumns, # Heze
+    gloasColumns  # Izar
   ]
 
   var envelopes: KvStoreRef
@@ -979,7 +988,8 @@ proc delDataColumnSidecars*(
   let tableName =
     case consensusFork
     of ConsensusFork.Fulu: "fulu_columns"
-    of ConsensusFork.Gloas, ConsensusFork.Heze: "gloas_columns"
+    of ConsensusFork.Gloas .. ConsensusFork.Izar:
+      "gloas_columns"
     else: return 0
 
   var bounds: (array[40, byte], array[40, byte])
@@ -1040,7 +1050,9 @@ proc updateImmutableValidators*(
       inc db.firstPostCapellaValidatorIndex
 
 template BeaconStateNoImmutableValidators(kind: static ConsensusFork): auto =
-  when kind == ConsensusFork.Heze:
+  when kind == ConsensusFork.Izar:
+    typedesc[IzarBeaconStateNoImmutableValidators]
+  elif kind == ConsensusFork.Heze:
     typedesc[HezeBeaconStateNoImmutableValidators]
   elif kind == ConsensusFork.Gloas:
     typedesc[GloasBeaconStateNoImmutableValidators]
