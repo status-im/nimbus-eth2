@@ -178,6 +178,10 @@ proc leanxmss_public_param(
 proc leanxmss_key_from_cache(
   seed: ptr byte, pubkey: ptr byte, cache: ptr byte,
   cache_len: csize_t): LeanXmssKeyPtr {.importc, cdecl.}
+proc leanxmss_key_from_cache_many(
+  seeds: ptr byte, pubkeys: ptr byte, caches: ptr ptr byte,
+  cache_lens: ptr csize_t, count, threads: csize_t,
+  keys_out: ptr LeanXmssKeyPtr): csize_t {.importc, cdecl.}
 proc leanxmss_key_cache(
   key: LeanXmssKeyPtr, cache_out: ptr byte,
   capacity: csize_t): csize_t {.importc, cdecl.}
@@ -299,6 +303,38 @@ proc newXMSSSecretKey*(
   if key == nil:
     return Opt.none(XMSSSecretKeyRef)
   Opt.some XMSSSecretKeyRef(key: key, pubkey: pubkey)
+
+proc newXMSSSecretKeysFromCaches*(
+    seeds: openArray[array[32, byte]], pubkeys: openArray[XMSSPubkey],
+    caches: openArray[seq[byte]], threads = 0): seq[Opt[XMSSSecretKeyRef]] =
+  ## `newXMSSSecretKey` for many keys, in parallel on ``threads`` threads (0:
+  ## one per core): key `i` is that of `seeds[i]`, loaded from `caches[i]`,
+  ## the cache of the key with public key `pubkeys[i]`. A key whose cache is
+  ## refused is none.
+  doAssert seeds.len == pubkeys.len and seeds.len == caches.len
+  var res = newSeq[Opt[XMSSSecretKeyRef]](seeds.len)
+  if seeds.len == 0:
+    return res
+  var
+    flatSeeds = newSeq[byte](32 * seeds.len)
+    flatPubkeys = newSeq[byte](XMSS_PUBKEY_SIZE * seeds.len)
+    cachePtrs = newSeq[ptr byte](seeds.len)
+    cacheLens = newSeq[csize_t](seeds.len)
+    keys = newSeq[LeanXmssKeyPtr](seeds.len)
+  for i in 0 ..< seeds.len:
+    flatSeeds[32 * i ..< 32 * (i + 1)] = seeds[i]
+    flatPubkeys[XMSS_PUBKEY_SIZE * i ..< XMSS_PUBKEY_SIZE * (i + 1)] =
+      pubkeys[i].blob
+    if caches[i].len > 0:
+      cachePtrs[i] = unsafeAddr caches[i][0]
+      cacheLens[i] = csize_t(caches[i].len)
+  discard leanxmss_key_from_cache_many(
+    addr flatSeeds[0], addr flatPubkeys[0], addr cachePtrs[0],
+    addr cacheLens[0], csize_t(seeds.len), csize_t(threads), addr keys[0])
+  for i in 0 ..< seeds.len:
+    if keys[i] != nil:
+      res[i] = Opt.some XMSSSecretKeyRef(key: keys[i], pubkey: pubkeys[i])
+  res
 
 proc treeCache*(key: XMSSSecretKeyRef): seq[byte] =
   ## The cache of `key`, its range and the cached level of its tree, for

@@ -8,7 +8,7 @@
 {.push raises: [], gcsafe.}
 
 import
-  std/[os, unicode, sequtils],
+  std/[atomics, os, unicode, sequtils, typedthreads],
   chronicles, chronos, json_serialization,
   bearssl/rand,
   serialization, blscurve, confutils,
@@ -26,6 +26,7 @@ from std/terminal import
   setForegroundColor, setStyle
 from std/wordwrap import wrapWords
 from zxcvbn import passwordEntropy
+from std/cpuinfo import countProcessors
 
 export
   keystore, validator_pool, crypto, rand, Web3SignerUrl
@@ -864,11 +865,120 @@ iterator listLoadableKeys*(validatorsDir, secretsDir: string,
           path = validatorsDir, err = err.msg
     quit 1
 
+type
+  KdfWork = object
+    jobs: ptr UncheckedArray[KdfKeyJob]
+    count: int
+    next: Atomic[int]
+
+proc kdfWorker(work: ptr KdfWork) {.thread.} =
+  while true:
+    let i = work[].next.fetchAdd(1)
+    if i >= work[].count:
+      break
+    deriveKdfKey(work[].jobs[i])
+
+proc hasPrivatePermissions(path: string): bool =
+  ## `checkSensitiveFilePermissions` without logging or correcting anything.
+  when defined(windows):
+    checkCurrentUserOnlyACL(path).valueOr(false)
+  else:
+    getPermissions(path).valueOr(0) == 0o600
+
+proc deriveKeystoreKeys(validatorsDir, secretsDir: string,
+                        cache: KeystoreCacheRef) =
+  ## Derives the decryption keys of the local keystores of ``validatorsDir``
+  ## that have a password file, on all cores, into ``cache``: loading the
+  ## keystores one by one after this decrypts each with a cached key instead
+  ## of running its key derivation function, ~80 ms for the pbkdf2 of the
+  ## ERC-8519 keystores of a devnet. A keystore that cannot be read here is
+  ## left to the loading, which reports it.
+  if isNil(cache):
+    return
+  var
+    cryptos: seq[Crypto]
+    passwords: seq[KeystorePass]
+    pq: seq[bool]
+    scrypt = false
+  try:
+    for kind, file in walkDir(validatorsDir):
+      if kind != pcDir:
+        continue
+      let keyName = splitFile(file).name
+      if checkKeyName(keyName).isErr():
+        continue
+      let
+        keystorePath = validatorsDir / keyName / KeystoreFileName
+        passphrasePath = secretsDir / keyName
+      if not fileExists(keystorePath) or not fileExists(passphrasePath) or
+          not hasPrivatePermissions(passphrasePath):
+        continue
+      let
+        buffer = readAllChars(keystorePath).valueOr:
+          continue
+        password = loadSecretFile(passphrasePath).valueOr:
+          continue
+        isPq = keystoreVersion(buffer) == Opt.some(pqKeystoreVersion)
+        crypto =
+          try:
+            if isPq: parsePqKeystore(buffer).crypto
+            else: parseKeystore(buffer).crypto
+          except SerializationError:
+            continue
+      if cache.hasCachedKey(crypto, password):
+        continue
+      if crypto.kdf.function == kdfScrypt:
+        scrypt = true
+      cryptos.add crypto
+      passwords.add password
+      pq.add isPq
+  except OSError:
+    return
+  if cryptos.len < 2:
+    # Nothing to gain over the loading
+    return
+
+  let start = Moment.now()
+  var jobs = newSeq[KdfKeyJob](cryptos.len)
+  for i in 0 ..< jobs.len:
+    jobs[i] = KdfKeyJob(
+      crypto: addr cryptos[i], password: addr passwords[i], pq: pq[i])
+  # A scrypt derivation of an ERC-2335 keystore takes 256 MiB
+  let threadCount = min(
+    jobs.len, if scrypt: min(countProcessors(), 4) else: countProcessors())
+  var
+    work = KdfWork(
+      jobs: cast[ptr UncheckedArray[KdfKeyJob]](addr jobs[0]),
+      count: jobs.len)
+    threads = newSeq[Thread[ptr KdfWork]](max(threadCount, 1))
+    started = 0
+  for thread in threads.mitems:
+    try:
+      createThread(thread, kdfWorker, addr work)
+    except ResourceExhaustedError:
+      break
+    inc started
+  if started == 0:
+    kdfWorker(addr work)
+  for i in 0 ..< started:
+    joinThread(threads[i])
+  var derived = 0
+  for job in jobs.mitems:
+    if job.status == DecryptionStatus.Success:
+      inc derived
+    cache.setCachedKey(job)
+  for password in passwords.mitems:
+    burnMem(password.str)
+  info "Derived keystore keys", count = derived, keystores = jobs.len,
+    threads = max(started, 1), dur = Moment.now() - start
+
 iterator listLoadableKeystores*(validatorsDir, secretsDir: string,
                                 nonInteractive: bool,
                                 keysMask: set[KeystoreKind],
                                 cache: KeystoreCacheRef): KeystoreData =
   const IncorrectName = "Incorrect keystore directory name, ignoring"
+  if KeystoreKind.Local in keysMask:
+    deriveKeystoreKeys(validatorsDir, secretsDir, cache)
   try:
     logScope:
       keystore_dir = keystoreDir
