@@ -120,13 +120,25 @@ keys as on pq-devnet-0 and pq-devnet-1.
 
 ## Measurement events
 
-`--telemetry-events=cl` makes the beacon node export the measurement
+`--telemetry-events=cl,orbit` makes the beacon node export the measurement
 events of the [event contract](https://github.com/ethDreamer/pq-measurement-spec)
-`eth.telemetry/0.6` as OTLP log records: the `cl` family (blocks and payload
-envelopes published, received, validated and imported). The `pq` family, of
-aggregates and their proofs, went with the aggregation of attestations; it
-and the `bandwidth` family are refused, as is any other name. Without the
-option nothing is recorded or exported.
+`eth.telemetry/0.6` as OTLP log records. The selectors, separated by commas
+and each given once, are:
+
+- `cl`: the `cl` family (blocks and payload envelopes published, received,
+  validated and imported);
+- `orbit`: the `orbit` family (the proposal duties of attached validators,
+  the packing of attestation signatures into their blocks, and the
+  verification of the attestation signatures of the blocks imported);
+- `cl-attestation`: single attestations published and received over gossip,
+  and the attestation subnets subscribed to.
+  `--telemetry-attestation-slots=4,8,16,24` limits the attestations recorded
+  to those of the given positions in the epoch; by default all slots are
+  recorded. The option is refused without the selector.
+
+The `pq` family, of aggregates and their proofs, went with the aggregation of
+attestations; it and the `bandwidth` family are refused, as is any other
+name. Without `--telemetry-events` nothing is recorded or exported.
 
 The export follows the standard variables of the environment:
 

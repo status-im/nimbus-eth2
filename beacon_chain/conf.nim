@@ -728,11 +728,19 @@ type
 
       telemetryEvents* {.
         hidden
-        desc: "Families of measurement events to export as OTLP logs: " &
-              "`cl`. The OTEL_EXPORTER_OTLP_LOGS_* " &
-              "variables of the environment set the receiver, and " &
-              "eth.node.id in OTEL_RESOURCE_ATTRIBUTES names the node"
+        desc: "Families of measurement events to export as OTLP logs, " &
+              "separated by commas: `cl`, `cl-attestation`, `orbit`. The " &
+              "OTEL_EXPORTER_OTLP_LOGS_* variables of the environment set " &
+              "the receiver, and eth.node.id in OTEL_RESOURCE_ATTRIBUTES " &
+              "names the node"
         name: "telemetry-events" .}: Option[string]
+
+      telemetryAttestationSlots* {.
+        hidden
+        desc: "Positions in the epoch of the slots whose single " &
+              "attestations the `cl-attestation` measurement events " &
+              "record, separated by commas; all slots by default"
+        name: "telemetry-attestation-slots" .}: Option[string]
 
       pqSeedMnemonicFile* {.
         hidden

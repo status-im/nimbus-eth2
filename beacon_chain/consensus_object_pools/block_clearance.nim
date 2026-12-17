@@ -15,7 +15,8 @@ import
     beaconstate, forks, signatures, signatures_batch,
     state_transition, state_transition_epoch],
   ./[block_pools_types, block_dag, blockchain_dag,
-       blockchain_dag_light_client, block_quarantine]
+       blockchain_dag_light_client, block_quarantine],
+  ../telemetry/orbit_events
 
 export results, signatures_batch, block_dag, blockchain_dag
 
@@ -377,8 +378,26 @@ proc addHeadBlockWithParent*(
     # [Modified in PQ] XMSS signatures are not batched
     if skipBlsValidation notin dag.updateFlags:
       verifyPqBlockCrypto(
-          dag.clearanceState.pqData.data, signedBlock, cache).isOkOr:
+          dag.clearanceState.pqData.data, signedBlock, cache,
+          attestations = false).isOkOr:
         info "Block PQ signature verification failed", err = error
+        return err(VerifierError.Invalid)
+      let
+        orbit = orbitTel()
+        verificationStarted = if orbit: telemetry().now() else: TelTime()
+        attestationsRes = verifyPqBlockAttestations(
+          dag.clearanceState.pqData.data, signedBlock, cache)
+      if orbit:
+        var inputSignatures = 0
+        for attestation in signedBlock.message.body.attestations:
+          inputSignatures += attestation.signature.len
+        recordBlockVerification(
+          signedBlock.message.slot, signedBlock.root, Opt.none(string),
+          inputSignatures, verificationStarted, telemetry().now(),
+          if attestationsRes.isOk: "valid" else: "invalid",
+          if attestationsRes.isOk: "none" else: "invalid_signature")
+      attestationsRes.isOkOr:
+        info "Block PQ attestation verification failed", err = error
         return err(VerifierError.Invalid)
   else:
     if skipBlsValidation notin dag.updateFlags:

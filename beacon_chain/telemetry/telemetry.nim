@@ -11,7 +11,9 @@
 ##
 ## The events follow the `eth.telemetry/0.6` contract of
 ## https://github.com/ethDreamer/pq-measurement-spec: the `cl` family about
-## beacon blocks and execution payload envelopes. This module is what the
+## beacon blocks and execution payload envelopes, the `cl-attestation`
+## profile about single attestations and the `orbit` family about the
+## signatures of attestations that blocks carry. This module is what the
 ## families share: the identity of the process, clocks, the sequence of the
 ## records, a bounded queue, the requests of the export and the accounting of
 ## what was generated, dropped and failed.
@@ -25,7 +27,7 @@
 ## Events are recorded from the thread of the event loop only.
 
 import
-  std/[deques, monotimes, strutils, sysrand, tables, times],
+  std/[algorithm, deques, monotimes, strutils, sysrand, tables, times],
   chronos, chronicles, metrics, results,
   stew/byteutils,
   ./telemetry_values
@@ -70,6 +72,8 @@ const
 type
   TelFamily* {.pure.} = enum
     Cl = "cl"
+    ClAttestation = "cl-attestation"
+    Orbit = "orbit"
 
   TelEvent* {.pure.} = enum
     ## The events that this build records, the vocabulary of the `event`
@@ -79,6 +83,12 @@ type
     ClObjectReceived = "eth.cl.object_received"
     ClObjectProcessed = "eth.cl.object_processed"
     ClObjectStage = "eth.cl.object_stage"
+    ClAttestationSubscription = "eth.cl.attestation_subscription"
+    OrbitContext = "eth.orbit.context"
+    OrbitDutyScheduled = "eth.orbit.duty_scheduled"
+    OrbitDutyCompleted = "eth.orbit.duty_completed"
+    OrbitProposalAttempt = "eth.orbit.proposal_attempt"
+    OrbitBlockVerification = "eth.orbit.block_verification"
 
   TelDropReason* {.pure.} = enum
     QueueFull = "queue_full"
@@ -94,6 +104,9 @@ type
 
   TelemetryConfig* = object
     families*: set[TelFamily]
+    attestationSlots*: seq[uint64]
+      ## The positions in the epoch of the slots of the votes that
+      ## `cl-attestation` records, in increasing order; empty for all
     protocol*: TelProtocol
     host*: string
     port*: uint16
@@ -179,7 +192,12 @@ declareGauge pq_measurement_queue_records,
 var telemetryInstance {.threadvar.}: Telemetry
 
 func family*(event: TelEvent): TelFamily =
-  TelFamily.Cl
+  ## The family of ``event``. The events of `cl-attestation` that it shares
+  ## with `cl` are recorded with the family given to `record`.
+  case event
+  of TelEvent.ClAttestationSubscription: TelFamily.ClAttestation
+  of TelEvent.OrbitContext .. TelEvent.OrbitBlockVerification: TelFamily.Orbit
+  else: TelFamily.Cl
 
 template telemetry*(): Telemetry =
   ## The measurement events of this process; `nil` when there are none.
@@ -291,7 +309,15 @@ func parseTelemetryFamilies*(value: string): Result[set[TelFamily], string] =
     of "pq":
       return err("--telemetry-events: this build does not have the 'pq' " &
         "events, of the aggregation that PQ no longer has")
-    of "cl": res.incl TelFamily.Cl
+    of "cl", "cl-attestation", "orbit":
+      let family =
+        case item
+        of "cl": TelFamily.Cl
+        of "cl-attestation": TelFamily.ClAttestation
+        else: TelFamily.Orbit
+      if family in res:
+        return err("--telemetry-events: '" & item & "' is given twice")
+      res.incl family
     of "bandwidth":
       return err("--telemetry-events: this build does not have the " &
         "'bandwidth' events")
@@ -299,6 +325,33 @@ func parseTelemetryFamilies*(value: string): Result[set[TelFamily], string] =
       return err("--telemetry-events: empty event family in '" & value & "'")
     else:
       return err("--telemetry-events: unknown event family '" & item & "'")
+  ok res
+
+func parseTelemetrySlots*(
+    flag, value: string, slotsPerEpoch: uint64): Result[seq[uint64], string] =
+  ## The positions in the epoch that a vote slot sampling flag such as
+  ## `--telemetry-attestation-slots` lists: decimal numbers separated by
+  ## commas, each below ``slotsPerEpoch`` and given once, in increasing order.
+  var res: seq[uint64]
+  if value.len == 0:
+    return err(flag & " needs a list of slot positions")
+  for item in value.split(','):
+    if item.len == 0:
+      return err(flag & ": empty slot position in '" & value & "'")
+    var position = 0'u64
+    for c in item:
+      if c notin {'0' .. '9'}:
+        return err(flag & ": '" & item & "' is not a slot position")
+      if position >= slotsPerEpoch:
+        break
+      position = position * 10 + uint64(ord(c) - ord('0'))
+    if position >= slotsPerEpoch:
+      return err(flag & ": slot position '" & item & "' is not below " &
+        $slotsPerEpoch)
+    if position in res:
+      return err(flag & ": slot position " & $position & " is given twice")
+    res.add position
+  res.sort()
   ok res
 
 func percentDecode(value: string): Result[string, string] =
@@ -376,12 +429,14 @@ func parseEndpoint(
 
 proc loadTelemetryConfig*(
     events, defaultServiceName: string,
-    env: proc(name: string): Opt[string] {.gcsafe, raises: [].} = nil
+    env: proc(name: string): Opt[string] {.gcsafe, raises: [].} = nil,
+    attestationSlots = Opt.none(string), slotsPerEpoch = 32'u64
 ): Result[TelemetryConfig, string] =
   ## The configuration of the measurement events of `--telemetry-events`,
-  ## with the transport and the resource as the standard `OTEL_*` variables
-  ## of the environment set them. A setting that cannot be followed is an
-  ## error: nothing is ignored.
+  ## with the vote slots of `--telemetry-attestation-slots`, and with the
+  ## transport and the resource as the standard `OTEL_*` variables of the
+  ## environment set them. A setting that cannot be followed is an error:
+  ## nothing is ignored.
   proc lookup(name: string): Opt[string] =
     if not env.isNil:
       return env(name)
@@ -400,6 +455,12 @@ proc loadTelemetryConfig*(
     if value.isSome: (specific, value) else: (general, lookup(general))
 
   var config = TelemetryConfig(families: ? parseTelemetryFamilies(events))
+  if attestationSlots.isSome:
+    if TelFamily.ClAttestation notin config.families:
+      return err("--telemetry-attestation-slots needs cl-attestation in " &
+        "--telemetry-events")
+    config.attestationSlots = ? parseTelemetrySlots(
+      "--telemetry-attestation-slots", attestationSlots.get, slotsPerEpoch)
 
   let protocol = setting("PROTOCOL")
   config.protocol =
@@ -521,7 +582,7 @@ func errorType*(event: TelEvent, data: TelValue): Opt[string] =
     Opt.none(string)
 
 func payloadPrefix(event: TelEvent): string =
-  "eth.cl."
+  if event.family == TelFamily.Orbit: "eth.orbit." else: "eth.cl."
 
 proc drop(tel: Telemetry, event: TelEvent, reason: TelDropReason, count = 1) =
   pq_measurement_dropped.inc(count, [$event, $reason])
@@ -535,9 +596,11 @@ proc enqueue(tel: Telemetry, record: QueuedRecord) =
 
 proc record*(
     tel: Telemetry, event: TelEvent, time: TelTime, data: TelValue,
-    context = false): uint64 {.discardable.} =
+    context = false, family = Opt.none(TelFamily)): uint64 {.discardable.} =
   ## Record the ``event`` of ``time`` with the payload ``data``, a map, and
-  ## return its place in the sequence of the records of the process.
+  ## return its place in the sequence of the records of the process. The
+  ## record refers to the context of ``family``, by default that of the
+  ## event.
   doAssert data.kind == TelValueKind.Map
   let eventSeq = tel.eventSeq
   inc tel.eventSeq
@@ -546,7 +609,8 @@ proc record*(
   var attributes = @[
     ("eth.telemetry.schema_version", tv(TelemetrySchemaVersion)),
     ("eth.telemetry.event_seq", tv(eventSeq)),
-    ("eth.telemetry.context_id", tv(tel.contextIds[event.family])),
+    ("eth.telemetry.context_id",
+      tv(tel.contextIds[family.get(event.family)])),
     ("eth.telemetry.mode", tv("production"))]
   let prefix = event.payloadPrefix
   for field in data.fields:
