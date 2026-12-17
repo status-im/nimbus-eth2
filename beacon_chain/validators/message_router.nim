@@ -768,7 +768,8 @@ proc routeExecutionPayloadEnvelope*(
   # Add envelope and sidecars to DAG
   (await router[].blockProcessor.addPayload(
       signedBlock, signedEnvelope, finalSidecars)).isOkOr:
-    return err("Proposed envelope failed to add to the chain")
+    if error != PayloadVerifierError.Duplicate:
+      return err("Proposed envelope failed to add to the chain")
 
   ok()
 
