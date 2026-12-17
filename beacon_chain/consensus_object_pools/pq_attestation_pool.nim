@@ -27,6 +27,15 @@ logScope: topics = "pq_attpool"
 const PoolLookbackSlots = 2 * SLOTS_PER_EPOCH
 
 type
+  PqPackingStats* = object
+    ## What `getAttestationsForBlock` did, for the measurement events
+    eligibleCore*, eligibleOrbit*: int
+      ## Single attestations that could have gone in the block
+    selectedCore*, selectedOrbit*: int
+      ## Signatures that went in
+    slashingSignatures*: int
+    signatureBudget*: int
+
   PqAttestationGroup = object
     data: AttestationData
     singles: Table[uint64, PqSingleAttestation]
@@ -67,7 +76,8 @@ proc prune*(pool: var PqAttestationPool, wallSlot: Slot) =
 # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#attestations
 proc getAttestationsForBlock*(
     pool: PqAttestationPool, state: pq.BeaconState, cache: var StateCache,
-    attester_slashings: openArray[pq.AttesterSlashing]): seq[pq.Attestation] =
+    attester_slashings: openArray[pq.AttesterSlashing],
+    stats: var PqPackingStats): seq[pq.Attestation] =
   ## `compute_block_attestations`: the attestations of a block on ``state``,
   ## made from the single attestations of the pool, within the signatures that
   ## the block's ``attester_slashings`` leave.
@@ -135,6 +145,12 @@ proc getAttestationsForBlock*(
           break
       if earns:
         candidate.attesters.add single
+        if state.has_attesting_set(target_epoch) and
+            state.get_attesting_set(target_epoch).orbit.binarySearch(
+              attester_index) >= 0:
+          inc stats.eligibleOrbit
+        else:
+          inc stats.eligibleCore
     if candidate.attesters.len == 0:
       continue
 
@@ -174,6 +190,8 @@ proc getAttestationsForBlock*(
       0'u64
     else:
       MAX_ATTESTATION_SIGNATURES_PER_BLOCK - slashing_signature_count
+  stats.slashingSignatures = slashing_signature_count.int
+  stats.signatureBudget = signature_budget.int
 
   var
     res: seq[pq.Attestation]
@@ -199,6 +217,9 @@ proc getAttestationsForBlock*(
         if orbit_signature_count == MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK:
           continue
         inc orbit_signature_count
+        inc stats.selectedOrbit
+      else:
+        inc stats.selectedCore
       group.add single
       inc signature_count
     if group.len == 0:
@@ -234,3 +255,9 @@ proc getAttestationsForBlock*(
     slot = state.slot, attestations = res.len, signatures = signature_count,
     candidates = candidates.len
   res
+
+proc getAttestationsForBlock*(
+    pool: PqAttestationPool, state: pq.BeaconState, cache: var StateCache,
+    attester_slashings: openArray[pq.AttesterSlashing]): seq[pq.Attestation] =
+  var stats: PqPackingStats
+  pool.getAttestationsForBlock(state, cache, attester_slashings, stats)

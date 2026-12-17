@@ -30,7 +30,8 @@ import
     sync_protocol, light_client_protocol, sync_overseer2, validator_custody],
   ./validators/[keystore_management, beacon_validators],
   ./validators/pq_tree_cache,
-  ./telemetry/[telemetry_transport, cl_events],
+  ./telemetry/[
+    telemetry_transport, cl_events, cl_attestation_events, orbit_events],
   ./[
     beacon_node, beacon_node_light_client, buildinfo, deposits, era_db,
     nimbus_binary_common, nimbus_rest_common, process_state, statusbar,
@@ -1078,6 +1079,8 @@ proc updateAttestationSubnetHandlers(node: BeaconNode, slot: Slot) =
     subscribeSubnets = subnetLog(subscribeSubnets),
     unsubscribeSubnets = subnetLog(unsubscribeSubnets),
     gossipState = node.gossipState
+
+  attestationSubscriptionEpoch(slot.epoch)
 
 template updateNewPayloadGossipStatus(
     currentGossipState: var GossipState,
@@ -2414,6 +2417,17 @@ proc recordTelemetryContexts(node: BeaconNode) =
   recordClContext(
     node.dag.genesis_validators_root, genesisTime, slotNanos, fullVersionStr,
     hasExecutionClient = true)
+  recordClAttestationContext(
+    node.dag.genesis_validators_root, genesisTime, slotNanos, fullVersionStr,
+    SLOTS_PER_EPOCH)
+  recordOrbitContext(
+    node.dag.genesis_validators_root, genesisTime, slotNanos,
+    distinctBase(node.dag.forkDigests[].atEpoch(
+      max(node.dag.cfg.PQ_FORK_EPOCH, node.dag.head.slot.epoch),
+      node.dag.cfg)),
+    fullVersionStr, MAX_ATTESTATION_SIGNATURES_PER_BLOCK,
+    MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK,
+    MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK)
 
 type StopFuture = Future[void].Raising([CancelledError])
 
@@ -2652,19 +2666,25 @@ proc startTelemetry(config: BeaconNodeConf) =
   ## cannot be reached later does not.
   if config.telemetryEvents.isNone:
     return
-  var given = 0
-  for param in commandLineParams():
-    if param == "--telemetry-events" or
-        param.startsWith("--telemetry-events=") or
-        param.startsWith("--telemetry-events:"):
-      inc given
-  if given > 1:
-    fatal "Cannot record measurement events",
-      reason = "--telemetry-events is given more than once"
-    quit QuitFailure
+  for flag in ["--telemetry-events", "--telemetry-attestation-slots"]:
+    var given = 0
+    for param in commandLineParams():
+      if param == flag or param.startsWith(flag & "=") or
+          param.startsWith(flag & ":"):
+        inc given
+    if given > 1:
+      fatal "Cannot record measurement events",
+        reason = flag & " is given more than once"
+      quit QuitFailure
   let
     telemetryConfig = loadTelemetryConfig(
-        config.telemetryEvents.get, "nimbus-bn").valueOr:
+        config.telemetryEvents.get, "nimbus-bn",
+        attestationSlots =
+          if config.telemetryAttestationSlots.isSome:
+            Opt.some config.telemetryAttestationSlots.get
+          else:
+            Opt.none(string),
+        slotsPerEpoch = SLOTS_PER_EPOCH).valueOr:
       fatal "Cannot record measurement events", reason = error
       quit QuitFailure
     transport = startOtlpTransport(telemetryConfig).valueOr:

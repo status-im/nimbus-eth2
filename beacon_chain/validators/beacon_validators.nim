@@ -36,6 +36,7 @@ import
   ],
   ../el/el_manager,
   ../networking/eth2_network,
+  ../telemetry/orbit_events,
   ../sszdump,
   ../[conf, beacon_clock, beacon_node],
   ./[
@@ -938,11 +939,14 @@ type
     rewards*: BlockRewards
     eps*: gloas.ExecutionPayloadForSigning
     executionRequests*: pq.ExecutionRequests
+    attempt*: string
+      ## The proposal attempt of the measurement events, if recorded
 
   PqBlockBuildError* = object
     msg*: string
     countsAsProductionError*: bool
       ## Whether `beacon_block_production_errors` counts the failure
+    attempt*: string
 
 func consensusValue*(build: PqBlockBuild): UInt256 =
   blockConsensusValue(build.rewards)
@@ -950,15 +954,24 @@ func consensusValue*(build: PqBlockBuild): UInt256 =
 proc buildPqBlock*(
     node: BeaconNode, head: BlockRef, shouldExtendPayload: bool, slot: Slot,
     validator_index: ValidatorIndex, validator_pubkey: ValidatorPubKey,
-    randao_reveal: VRFProof, graffiti: GraffitiBytes
+    randao_reveal: VRFProof, graffiti: GraffitiBytes,
+    duty = OrbitDuty()
 ): Future[Result[PqBlockBuild, PqBlockBuildError]] {.
     async: (raises: [CancelledError]).} =
   ## Build the block of ``validator_index`` for ``slot`` on ``head``, up to
   ## its signature: for a validator of this node or of a validator client.
   ## ``validator_pubkey`` is the keystore key that fee recipient and gas limit
-  ## are configured by, if there is one.
+  ## are configured by, if there is one. ``duty`` is the proposal duty of the
+  ## measurement events, if there is one.
+  var
+    packing: Opt[OrbitPacking]
+    attempt = ""
   template fail(reason: string, counts: bool): untyped =
-    err(PqBlockBuildError(msg: reason, countsAsProductionError: counts))
+    attempt = recordProposalAttempt(
+      duty, slot, validator_index.uint64, head.root, packing,
+      Opt.none(Eth2Digest), "failed", "construction")
+    err(PqBlockBuildError(
+      msg: reason, countsAsProductionError: counts, attempt: attempt))
 
   let
     cache = new StateCache
@@ -1020,10 +1033,26 @@ proc buildPqBlock*(
     validatorChanges =
       node.validatorChangePool[].getPqBeaconBlockValidatorChanges(
         node.dag.cfg, pqState.data)
+    orbit = orbitTel()
     attestationsTick = Moment.now()
+    packingStarted = if orbit: telemetry().now() else: TelTime()
+  var packingStats: PqPackingStats
+  let
     attestations = node.pqAttestationPool[].getAttestationsForBlock(
-      pqState.data, cache[], validatorChanges.attester_slashings)
+      pqState.data, cache[], validatorChanges.attester_slashings,
+      packingStats)
     attestationsDur = Moment.now() - attestationsTick
+  if orbit:
+    packing = Opt.some OrbitPacking(
+      started: packingStarted, selectionCut: packingStarted,
+      finished: telemetry().now(),
+      eligibleCore: packingStats.eligibleCore,
+      eligibleOrbit: packingStats.eligibleOrbit,
+      selectedCore: packingStats.selectedCore,
+      selectedOrbit: packingStats.selectedOrbit,
+      slashingSelected: packingStats.slashingSignatures,
+      ordinaryLimit: packingStats.signatureBudget)
+  let
     verificationFlags =
       if shouldExtendPayload: {skipApplyParentExecutionPayload} else: {}
     blck = makeBeaconBlockWithRewards(
@@ -1038,9 +1067,14 @@ proc buildPqBlock*(
     slot, head = shortLog(head), attestations = attestations.len,
     attestationsDur
 
+  if orbit:
+    attempt = recordProposalAttempt(
+      duty, slot, validator_index.uint64, head.root, packing,
+      Opt.some hash_tree_root(blck.blck), "built", "none")
+
   ok(PqBlockBuild(
     blck: blck.blck, rewards: blck.rewards, eps: eps,
-    executionRequests: executionRequests))
+    executionRequests: executionRequests, attempt: attempt))
 
 proc proposePqEnvelope(
     node: BeaconNode, validator: AttachedValidator,
@@ -1085,18 +1119,26 @@ proc proposeBlockPq(
     validator_index = validator.index.expect("index set for proposer")
     fork = node.dag.forkAtEpoch(slot.epoch)
     genesis_validators_root = node.dag.genesis_validators_root
+  var duty = beginOrbitDuty(
+    slot, validator_index.uint64,
+    node.dag.headState.genesis_time * 1_000_000_000'u64 +
+      slot.start_beacon_time(node.dag.timeParams).ns_since_genesis.uint64)
   let
     # [Modified in PQ] The RANDAO reveal is the VRF proof of the slot
     randao_reveal = validator.getVrfProof(slot).valueOr:
       warn "Unable to generate VRF proof",
         validator = shortLog(validator), error_msg = error
       beacon_block_production_errors.inc()
+      duty.complete("failed", "signing", "", Opt.none(Eth2Digest), TelTime())
       return head
     build = (await node.buildPqBlock(
         head, shouldExtendPayload, slot, validator_index, validator.pubkey,
-        randao_reveal, node.getGraffitiBytes(validator))).valueOr:
+        randao_reveal, node.getGraffitiBytes(validator), duty)).valueOr:
       if error.countsAsProductionError:
         beacon_block_production_errors.inc()
+      duty.complete(
+        "failed", "construction", error.attempt, Opt.none(Eth2Digest),
+        TelTime())
       return head
   template eps: untyped = build.eps
   template executionRequests: untyped = build.executionRequests
@@ -1105,6 +1147,8 @@ proc proposeBlockPq(
     blockRoot = node.registerBlock(
         validator, validator_index, build.blck).valueOr:
       beacon_block_production_errors.inc()
+      duty.complete(
+        "failed", "signing", build.attempt, Opt.none(Eth2Digest), TelTime())
       return head
     # [Modified in PQ] XMSS signature at the proposer leaf of the slot
     signature = (await validator.getPqBlockSignature(
@@ -1112,6 +1156,8 @@ proc proposeBlockPq(
       warn "Could not get block proposal signature",
         validator = shortLog(validator), err = error
       beacon_block_production_errors.inc()
+      duty.complete(
+        "failed", "signing", build.attempt, Opt.some blockRoot, TelTime())
       return head
     signedBlock = pq.SignedBeaconBlock(
       message: build.blck, signature: signature, root: blockRoot)
@@ -1119,14 +1165,22 @@ proc proposeBlockPq(
       eps.blobsBundle.blobs.mapIt(kzg.KzgBlob(bytes: it)),
       eps.blobsBundle.proofs.mapIt(kzg.KzgProof(it)),
       supernodeMap))
+    publishedAt = if duty.active: telemetry().now() else: TelTime()
     newBlockRef = (await node.router.routeSignedBeaconBlock(
         signedBlock, checkValidator = false)).valueOr:
       beacon_block_production_errors.inc()
+      duty.complete(
+        "failed", "publication", build.attempt, Opt.some blockRoot,
+        TelTime())
       return head # Errors logged in router
 
   if newBlockRef.isNone():
     beacon_block_production_errors.inc()
+    duty.complete(
+      "failed", "publication", build.attempt, Opt.some blockRoot, TelTime())
     return head # Validation errors logged in router
+  duty.complete(
+    "published", "none", build.attempt, Opt.some blockRoot, publishedAt)
 
   notice "Block proposed",
     blockRoot = shortLog(blockRoot), blck = shortLog(signedBlock.message),
