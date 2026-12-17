@@ -5,12 +5,12 @@
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
 # at your option. This file may not be copied, modified, or distributed except according to those terms.
 
-# Nimbus PQ devnet image: the beacon node, which proves and verifies PQ
-# signature aggregates in its own process.
+# Nimbus PQ devnet image: the beacon node, which signs and verifies with
+# leanXMSS in its own process.
 #
 # Build from the repository root, after `make nimbus_beacon_node`:
 #
-#   docker build -f docker/pq-devnet/Dockerfile -t nimbus-eth2/pq-devnet-1 .
+#   docker build -f docker/pq-devnet/Dockerfile -t nimbus-eth2/orb-devnet-0 .
 #
 # The beacon node is the host build (`build/nimbus_beacon_node`), so the
 # runtime base matches an Ubuntu 24.04 host.

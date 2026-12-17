@@ -1,9 +1,11 @@
 # PQ devnet image and Kurtosis network
 
 Tooling for the PQ (post-quantum) devnet prototype, consensus-specs
-`66f143ec87da07452e3059b0954584014043125e` (pq-devnet-2: preregistrations
-that expire by epoch, committee counts that rotate; and as on pq-devnet-1,
-staggered aggregators and VRF leaves that commit to secrets).
+`eda0e51e7ff0411b57e2947a285225c4f5ad059a` of the `pq-orbit` branch
+(orb-devnet-0: attesting sets of a core and an orbit, EIP-8558, with one
+XMSS signature per attester; PQ follows Heze). The branch of pq-devnet-2
+(preregistrations that expire by epoch, committee counts that rotate) is
+`pq-devnet-2`.
 
 - `Dockerfile`: an image with the beacon node, which signs and verifies with
   leanXMSS in its own process. `beacon_chain/pq/leanxmss_ffi` pins leanVM to
@@ -12,18 +14,24 @@ staggered aggregators and VRF leaves that commit to secrets).
   keys and signatures of 0.19 to 0.23 are not those of 0.24.
   Building needs Rust 1.99 or
   later. The beacon node is the host build.
-- `build-image.sh`: builds `nimbus-eth2/pq-devnet-1`. Run `make nimbus_beacon_node`
+- `build-image.sh`: builds `nimbus-eth2/orb-devnet-0`. Run `make nimbus_beacon_node`
   first, then either the script or, from the repository root,
-  `docker build -f docker/pq-devnet/Dockerfile -t nimbus-eth2/pq-devnet-1 .`.
+  `docker build -f docker/pq-devnet/Dockerfile -t nimbus-eth2/orb-devnet-0 .`.
+  The image of the devnet itself, `ethpandaops/nimbus-eth2:orb-devnet-0`, is
+  built from this branch by ethpandaops.
   The host build targets the host CPU (`-march=native`); build the node with
   `NIMFLAGS="-d:disableMarchNative"` for an image to run elsewhere. Such a
   build still needs AVX2 on x86-64 for the leanXMSS code, which is several
   times slower without it; the node says so at startup on a CPU that lacks
   it, and `-d:leanXmssRustFlags=...` sets other Rust compiler flags.
-- `network.yaml`, `launch.sh`: a single-client devnet (geth, 2 x 32
-  validators inside the beacon nodes, mainnet preset, Gloas, Heze and PQ
-  at genesis) on the pinned ethereum-package. PQ follows Heze: a network
-  that schedules PQ schedules Heze at or before it.
+- `network.yaml`, `launch.sh`: the interop network of orb-devnet-0 on the
+  pinned `pq-orb` ethereum-package: Lodestar, Lighthouse, Prysm, Teku at
+  their `orb-devnet-0` images and Nimbus, each with geth and 32 validators,
+  mainnet preset, Gloas, Heze and PQ at genesis, validators of two tiers of
+  balance with `CORE_SIZE` 64 and `ORBIT_SIZE` 16 (the devnet keeps the
+  7168 and 1024 of the spec for its 24000 validators). PQ follows Heze: a
+  network that schedules PQ schedules Heze at or before it, and the package
+  takes PQ at genesis only.
 
 A leanXMSS key is one tree of 2**32 leaves and a leanVRF key one of 2**32
 slots, but a key covers a range of them only: the leaves it signs at and the
@@ -68,11 +76,17 @@ block. For a slot it proposes in, it asks the execution client for the payload a
 second and a half before the slot starts, and broadcasts the block in the
 first tenth of a second of the slot.
 
-Attestations are not aggregated (EIP-8558): every node is on the one
-attestation subnet and keeps the single attestations it receives. A proposer
-makes the attestations of its block from them, one per attestation data with
-a signature for each attester, those that earn a new flag first, within the
-signatures that a block holds.
+Attestations are not aggregated (EIP-8558): a node keeps the single
+attestations it receives on the attestation subnets. A proposer makes the
+attestations of its block from them, one per attestation data with a
+signature for each attester, those that earn a new flag first, within the
+signatures that a block holds, of which at most
+`MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK` are of the orbit. The attesting
+set of an epoch, its core of the `CORE_SIZE` validators of the highest
+effective balance (entered within a churn) and its orbit of `ORBIT_SIZE`
+drawn from the rest, is computed `ATTESTING_SET_EPOCHS` ahead; its members
+are the active validators of the epoch for duties, rewards and
+justification, which counts the votes of the core.
 
 Proposer and attester slashings are validated on their gossip topics and on
 the pool endpoints of the REST API, and go into the next block the node
@@ -180,6 +194,11 @@ or the REST API, and anything in the validator client, which does not take
 the option.
 
 The pinned ethereum-package does not load in the Kurtosis 2.1.0 packaged at
-apt.fury.io/kurtosis-tech: it calls `plan.get_cluster_type()` and `GpuConfig`,
-which that release lacks. `launch.sh` has not completed a run yet for that
-reason.
+apt.fury.io/kurtosis-tech: it calls `plan.get_cluster_type()`, `GpuConfig` and
+`store_service_files` with `depends_on`, which that release lacks. Run
+`launch.sh` with the CLI of github.com/kurtosis-tech/kurtosis-cli-release-artifacts
+(1.23.0 or later), after `kurtosis engine restart` with that CLI.
+
+`launch.sh` downloads only the images that are missing, so pull the
+`orb-devnet-0` images of the other clients again before a run: the package
+passes flags that older builds refuse.
