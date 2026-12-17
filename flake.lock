@@ -20,17 +20,17 @@
     "csources": {
       "flake": false,
       "locked": {
-        "lastModified": 1762688095,
-        "narHash": "sha256-pTcm2y+HDOuTol8DyoJMOMHsUA6QrgwGdfcOu1NX4PU=",
+        "lastModified": 1793372384,
+        "narHash": "sha256-sYtPdgnztvllfmjDfIq1iW6laQ7+ctgmV0HIqDTkHLU=",
         "owner": "nim-lang",
-        "repo": "csources_v3",
-        "rev": "eeab3ac46e93f10efda8e58c4db02b9438319d71",
+        "repo": "csources_v4",
+        "rev": "a7a446aa4e2d73cf120c6735b7c1a903cfddb56a",
         "type": "github"
       },
       "original": {
         "owner": "nim-lang",
-        "repo": "csources_v3",
-        "rev": "eeab3ac46e93f10efda8e58c4db02b9438319d71",
+        "repo": "csources_v4",
+        "rev": "a7a446aa4e2d73cf120c6735b7c1a903cfddb56a",
         "type": "github"
       }
     },
@@ -59,16 +59,17 @@
         "checksums": "checksums",
         "csources": "csources",
         "nimble": "nimble",
+        "nimony": "nimony",
         "nixpkgs": [
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1793211535,
-        "narHash": "sha256-7BeB7cCv9/OvODCZeeLGmc4XRpywf3DGd0K7rmJJq1c=",
+        "lastModified": 1797322719,
+        "narHash": "sha256-q3elFOjRvEbkeca5G35O9qJ+e90sLrQilgovJOKNJfM=",
         "ref": "refs/heads/master",
-        "rev": "b6309db099a92da7b513e293b13fae28cb53a204",
-        "revCount": 261,
+        "rev": "7edd59eaf6280a7559fdf9e832e0351da6dbd18c",
+        "revCount": 263,
         "submodules": true,
         "type": "git",
         "url": "https://github.com/status-im/nimbus-build-system"
@@ -76,6 +77,23 @@
       "original": {
         "type": "git",
         "url": "https://github.com/status-im/nimbus-build-system"
+      }
+    },
+    "nimony": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795248363,
+        "narHash": "sha256-pyleQneQ0JiwUbaem1SBwMpAZYParppKI3Uwit6kR7s=",
+        "owner": "nim-lang",
+        "repo": "nimony",
+        "rev": "95afaa04c950bca65dd34054e39aba68956b14ff",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nim-lang",
+        "repo": "nimony",
+        "rev": "95afaa04c950bca65dd34054e39aba68956b14ff",
+        "type": "github"
       }
     },
     "nixpkgs": {
