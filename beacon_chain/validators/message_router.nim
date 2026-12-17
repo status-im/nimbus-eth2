@@ -768,7 +768,11 @@ proc routeExecutionPayloadEnvelope*(
   # Add envelope and sidecars to DAG
   (await router[].blockProcessor.addPayload(
       signedBlock, signedEnvelope, finalSidecars)).isOkOr:
-    return err("Proposed envelope failed to add to the chain")
+    # A duplicate means the envelope is already stored, which is the outcome
+    # the caller wants, e.g. when several validator clients submit the same
+    # envelope to one beacon node. Treat it as success, like blocks.
+    if error != PayloadVerifierError.Duplicate:
+      return err("Proposed envelope failed to add to the chain")
 
   ok()
 
