@@ -1540,7 +1540,8 @@ suite "Data column pruning" & preset():
       rng = HmacDrbgContext.new()
       cfg = block:
         var res = genesisTestRuntimeConfig(ConsensusFork.Fulu)
-        res.MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS = 1  # Prune after two epochs
+        # Prune after two epochs
+        res.MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS = 1
         res
       db = cfg.makeTestDB(SLOTS_PER_EPOCH)
       validatorMonitor = newClone(ValidatorMonitor.init(cfg))
