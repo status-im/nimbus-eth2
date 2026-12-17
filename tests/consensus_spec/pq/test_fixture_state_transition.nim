@@ -20,7 +20,7 @@ import
   ./fixtures_pq, ./test_fixture_operations
 
 from ../../../beacon_chain/spec/beaconstate import
-  get_base_reward_per_increment
+  get_base_reward_per_increment, process_attesting_set_update
 
 const
   # The handlers of the `epoch_processing` runner that are run below. One
