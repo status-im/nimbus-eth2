@@ -1004,6 +1004,12 @@ AllTests-mainnet
 + selectBlobs orders blobs by first occurrence in the block                                  OK
 + selectBlobs returns one blob per requested versioned hash                                  OK
 ```
+## REST API utilities - sync committee rewards
+```diff
++ sumByValidator adds rewards and penalties of the same validator                            OK
++ sumByValidator orders validators by their first position                                   OK
++ sumByValidator sums the rewards of a validator with several positions                      OK
+```
 ## REST encoding and decoding
 ```diff
 + Blob                                                                                       OK

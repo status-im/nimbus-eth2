@@ -260,6 +260,23 @@ func selectBlobs*(
       discard res.add blobs[i]
   res
 
+func sumByValidator*(
+    rewards: openArray[RestSyncCommitteeReward]): seq[RestSyncCommitteeReward] =
+  ## Return one entry per validator with the sum of its rewards, ordered by its
+  ## first entry. A validator can hold several positions in the sync committee
+  ## and gets a reward or a penalty for each of them.
+  ## https://ethereum.github.io/beacon-APIs/#/Rewards/getSyncCommitteeRewards
+  var
+    res: seq[RestSyncCommitteeReward]
+    indices: Table[uint64, int]
+  for reward in rewards:
+    let i = indices.mgetOrPut(uint64(reward.validator_index), res.len)
+    if i < res.len:
+      res[i].reward = RestReward(int64(res[i].reward) + int64(reward.reward))
+    else:
+      res.add reward
+  res
+
 proc getBidOptimistic*(node: BeaconNode, bid: BlockId): Opt[bool] =
   if node.currentSlot().epoch() >= node.dag.cfg.BELLATRIX_FORK_EPOCH:
     Opt.some(node.dag.is_optimistic(bid))

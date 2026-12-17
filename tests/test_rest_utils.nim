@@ -9,6 +9,7 @@
 {.used.}
 
 import
+  std/sequtils,
   unittest2,
   ../beacon_chain/spec/datatypes/deneb,
   ../beacon_chain/rpc/rest_utils
@@ -47,3 +48,27 @@ suite "REST API utilities":
     let res = selectBlobs(
       blobs, blobHashes, [makeHash(2), makeHash(3), makeHash(1)]).asSeq
     check res == blobs[0 .. 1]
+
+func makeRewards(rewards: openArray[(int, int)]): seq[RestSyncCommitteeReward] =
+  rewards.mapIt(RestSyncCommitteeReward(
+    validator_index: RestValidatorIndex(uint64(it[0])),
+    reward: RestReward(int64(it[1]))))
+
+func toPairs(rewards: openArray[RestSyncCommitteeReward]): seq[(int, int)] =
+  rewards.mapIt((int(uint64(it.validator_index)), int(int64(it.reward))))
+
+suite "REST API utilities - sync committee rewards":
+  test "sumByValidator sums the rewards of a validator with several positions":
+    # Validator 2 missed each of its 8 positions
+    check sumByValidator(makeRewards(newSeqWith(8, (2, -177)))).toPairs ==
+      @[(2, -1416)]
+
+  test "sumByValidator adds rewards and penalties of the same validator":
+    check sumByValidator(makeRewards(
+      [(5, 100), (5, -100), (5, 100), (6, 100), (6, -100)])).toPairs ==
+        @[(5, 100), (6, 0)]
+
+  test "sumByValidator orders validators by their first position":
+    check sumByValidator(makeRewards(
+      [(7, 100), (3, -100), (7, 100), (9, 100), (3, -100)])).toPairs ==
+        @[(7, 200), (3, -200), (9, 100)]
