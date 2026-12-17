@@ -28,7 +28,7 @@ import
   ../[version, conf, beacon_clock, conf_light_client],
   ../spec/[eth2_ssz_serialization, network, helpers, forks, peerdas_helpers, column_map],
   ../validators/keystore_management,
-  ../telemetry/cl_events,
+  ../telemetry/[cl_events, cl_attestation_events],
   ./[eth2_discovery, eth2_protocol_dsl, eth2_agents,
      libp2p_json_serialization, peer_pool, peer_scores]
 
@@ -2495,7 +2495,7 @@ type
 
   GossipMsgKind {.pure.} = enum
     ## What the measurement events record about gossip
-    Other, BeaconBlock, Envelope
+    Other, BeaconBlock, Envelope, SingleAttestation
 
   GossipPublishInfo* = ref object
     ## What a `broadcast` tells of itself, for the measurement events: the
@@ -2511,6 +2511,10 @@ type
 var
   gossipIdCache {.threadvar.}: array[64, GossipIdEntry]
   gossipIdNext {.threadvar.}: int
+  pendingAttestation {.threadvar.}:
+    tuple[topic: string, gossipId: seq[byte], received: TelTime]
+    ## The single attestation that gossip last handed over, for the record of
+    ## its receipt once it is decoded
 
 func gossipFingerprint(topic: string, data: openArray[byte]): uint64 =
   ## FNV-1a over the topic and three samples of ``data``.
@@ -2545,6 +2549,8 @@ proc recallGossipId(topic: string, data: openArray[byte]): seq[byte] =
 func gossipMsgKind(T: type): GossipMsgKind {.compileTime.} =
   when T is ForkySignedBeaconBlock: GossipMsgKind.BeaconBlock
   elif T is AnySignedExecutionPayloadEnvelope: GossipMsgKind.Envelope
+  elif T is SingleAttestation | PqSingleAttestation:
+    GossipMsgKind.SingleAttestation
   else: GossipMsgKind.Other
 
 proc gossipDelivered(
@@ -2558,14 +2564,26 @@ proc gossipDelivered(
         (when kind == GossipMsgKind.BeaconBlock: ClObjectKind.BeaconBlock
          else: ClObjectKind.Envelope),
         topic, recallGossipId(topic, data), received)
+  elif kind == GossipMsgKind.SingleAttestation:
+    if attTel():
+      pendingAttestation = (topic, recallGossipId(topic, data), telemetry().now())
 
-proc gossipDecoded(kind: static GossipMsgKind, sszBytes: int) =
+proc gossipDecoded(
+    kind: static GossipMsgKind, sszBytes: int, decoded: auto) =
   when kind == GossipMsgKind.BeaconBlock:
     if clTel():
       setClDecoded(ClObjectKind.BeaconBlock)
   elif kind == GossipMsgKind.Envelope:
     if clTel():
       setClDecoded(ClObjectKind.Envelope)
+  elif kind == GossipMsgKind.SingleAttestation:
+    if attTel() and pendingAttestation.received.isSet:
+      recordAttestationReceived(
+        pendingAttestation.topic, pendingAttestation.gossipId,
+        pendingAttestation.received, decoded.data.slot,
+        decoded.data.beacon_block_root, decoded.committee_index,
+        decoded.attester_index)
+      pendingAttestation.received = TelTime()
 
 proc gossipDecodeFailed(kind: static GossipMsgKind) =
   when kind == GossipMsgKind.BeaconBlock:
@@ -2871,6 +2889,7 @@ proc subscribe*(
 
   # Passing in `nil` because we do all message processing in the validator
   node.pubsub.subscribe(topic, nil)
+  attestationTopicSubscribed(topic, subscribed = true)
 
 proc newValidationResultFuture(v: ValidationResult): Future[ValidationResult]
     {.async: (raises: [CancelledError], raw: true).} =
@@ -2901,7 +2920,7 @@ func addValidator*[MsgType](
     let res = if decompressed.len > 0:
       try:
         let decoded = SSZ.decode(decompressed, MsgType)
-        gossipDecoded(msgKind, decompressed.len)
+        gossipDecoded(msgKind, decompressed.len, decoded)
         decompressed = newSeq[byte](0) # release memory before validating
         msgValidator(decoded, message.fromPeer) # doesn't raise!
       except SerializationError as e:
@@ -2943,7 +2962,7 @@ proc addAsyncValidator*[MsgType](
     if decompressed.len > 0:
       try:
         let decoded = SSZ.decode(decompressed, MsgType)
-        gossipDecoded(msgKind, decompressed.len)
+        gossipDecoded(msgKind, decompressed.len, decoded)
         decompressed = newSeq[byte](0) # release memory before validating
         msgValidator(decoded, message.fromPeer) # doesn't raise!
       except SerializationError as e:
@@ -2965,6 +2984,7 @@ proc addAsyncValidator*[MsgType](
 
 proc unsubscribe*(node: Eth2Node, topic: string) =
   node.pubsub.unsubscribeAll(topic)
+  attestationTopicSubscribed(topic, subscribed = false)
 
 func gossipEncode(msg: auto): seq[byte] =
   let uncompressed = SSZ.encode(msg)
@@ -3139,7 +3159,8 @@ func forkDigestAtEpoch*(node: Eth2Node, epoch: Epoch): ForkDigest =
 
 proc broadcastAttestation*(
     node: Eth2Node, subnet_id: SubnetId,
-    attestation: SingleAttestation | PqSingleAttestation):
+    attestation: SingleAttestation | PqSingleAttestation,
+    info: GossipPublishInfo = nil):
     Future[SendResult] {.async: (raises: [CancelledError], raw: true).} =
   # Regardless of the contents of the attestation,
   # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.9/specs/altair/p2p-interface.md#transitioning-the-gossip
@@ -3150,7 +3171,7 @@ proc broadcastAttestation*(
   let
     forkPrefix = node.forkDigestAtEpoch(node.getWallEpoch)
     topic = getAttestationTopic(forkPrefix, subnet_id)
-  node.broadcast(topic, attestation)
+  node.broadcast(topic, attestation, info)
 
 proc broadcastVoluntaryExit*(
     node: Eth2Node, exit: SignedVoluntaryExit):

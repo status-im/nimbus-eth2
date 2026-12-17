@@ -34,8 +34,6 @@ proc configurationTests() =
     test "Event families":
       check:
         parseTelemetryFamilies("cl").get() == {TelFamily.Cl}
-        # Naming a family twice is the same as naming it once
-        parseTelemetryFamilies("cl,cl").get() == {TelFamily.Cl}
         parseTelemetryFamilies("").isErr()
         parseTelemetryFamilies("cl,").isErr()
         parseTelemetryFamilies("CL").isErr()
@@ -46,6 +44,38 @@ proc configurationTests() =
         parseTelemetryFamilies("pq").isErr()
         parseTelemetryFamilies("cl,pq").isErr()
         parseTelemetryFamilies("cl,bandwidth").isErr()
+        parseTelemetryFamilies("cl,cl").isErr()
+        parseTelemetryFamilies("orbit").get() == {TelFamily.Orbit}
+        parseTelemetryFamilies("cl,orbit").get() ==
+          {TelFamily.Cl, TelFamily.Orbit}
+        parseTelemetryFamilies("cl-attestation").get() ==
+          {TelFamily.ClAttestation}
+        parseTelemetryFamilies("orbit,cl-attestation,cl").get() ==
+          {TelFamily.Cl, TelFamily.ClAttestation, TelFamily.Orbit}
+
+    test "Attestation slots":
+      check:
+        parseTelemetrySlots("--x", "4,8,16,24", 32).get() ==
+          @[4'u64, 8, 16, 24]
+        parseTelemetrySlots("--x", "24,04,8", 32).get() == @[4'u64, 8, 24]
+        parseTelemetrySlots("--x", "0", 32).get() == @[0'u64]
+        parseTelemetrySlots("--x", "", 32).isErr()
+        parseTelemetrySlots("--x", "4,,8", 32).isErr()
+        parseTelemetrySlots("--x", "4,4", 32).isErr()
+        parseTelemetrySlots("--x", "32", 32).isErr()
+        parseTelemetrySlots("--x", "-1", 32).isErr()
+        parseTelemetrySlots("--x", "4, 8", 32).isErr()
+        parseTelemetrySlots("--x", "99999999999999999999999", 32).isErr()
+        loadTelemetryConfig(
+          "cl-attestation", "nimbus-bn", envOf([nodeAttributes]),
+          attestationSlots = Opt.some("8,4")).get().attestationSlots ==
+            @[4'u64, 8]
+        loadTelemetryConfig(
+          "cl-attestation", "nimbus-bn", envOf([nodeAttributes])).get().
+            attestationSlots.len == 0
+        loadTelemetryConfig(
+          "cl", "nimbus-bn", envOf([nodeAttributes]),
+          attestationSlots = Opt.some("4")).isErr()
 
     test "Defaults":
       let config = loadTelemetryConfig(
