@@ -24,6 +24,12 @@ of the other forks (a symbolic link is not followed), and build and run
   `networking` and `fork_choice`.
 
 Without that directory these suites are left out and nothing else changes.
+Of `ssz_static`, the cases of the lists that the spec names as types of
+their own (`Attestations`, `Withdrawals`, ...) are left out: here they are the
+types of fields, with their limits. The `ssz_limit` cases over a limit
+(`valid: false`, no `roots.yaml`) are not run: the SSZ decoding does not check
+the limits of lists, which the state transition checks.
+
 Not run: `fork` (the state before the fork is one of EIP-8483, which is not
 implemented), `fast_confirmation` (run for no fork yet) and the partial data
 column sidecar cases of `networking` (no runner for any fork).
