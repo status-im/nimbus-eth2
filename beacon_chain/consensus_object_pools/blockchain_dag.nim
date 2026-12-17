@@ -1984,8 +1984,17 @@ proc computeShufflingRef*(
     if epoch >= dag.cfg.PQ_FORK_EPOCH:
       return Opt.none(ShufflingRef)
 
+  let dependentBid =
+    (? dag.atSlot(blck.bid, epoch.attester_dependent_slot)).bid
+
+  when typeof(state).kind == ConsensusFork.Pq:
+    # The orbit of the attesting set is drawn with the RANDAO of the
+    # dependent block, so a state that lacks that block (another branch, or
+    # an empty slot processed before the block arrived) holds another set
+    if state.dependent_root(epoch.get_previous_epoch) != dependentBid.root:
+      return Opt.none(ShufflingRef)
+
   let
-    dependentBid = (? dag.atSlot(blck.bid, epoch.attester_dependent_slot)).bid
     lowSlot = epoch.lowSlotForAttesterShuffling
     mix = ? dag.computeRandaoMix(state, dependentBid, lowSlot)
 
