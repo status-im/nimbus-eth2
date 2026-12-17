@@ -8,7 +8,7 @@
 {.push raises: [], gcsafe.}
 
 import
-  std/[algorithm, tables, json, streams, sequtils, uri, sets],
+  std/[tables, json, streams, sequtils, uri, sets],
   chronos, chronicles, metrics,
   json_serialization/std/net,
   presto/client,
