@@ -395,6 +395,23 @@ suite "PQ XMSS leaf counter":
       var ca: XMSSLeafCounter
       check record.reserve(a, leaves, ca).get() == 1002
       record.close()
+    block:
+      # A counter that starts later, for a key that signed under another
+      # client, skips the leaves before it and never moves a record back
+      let
+        record = XmssLeafRecord.init(dir).expect("record")
+        c = block:
+          var res: XMSSPubkey
+          res.blob[0] = 2
+          res
+      var
+        ca = XMSSLeafCounter(next_leaf_index: 1001)
+        cc = XMSSLeafCounter(next_leaf_index: 1500)
+      check:
+        record.reserve(a, leaves, ca).get() == 1003
+        record.reserve(c, leaves, cc).get() == 1500
+        record.reserve(c, leaves, cc).get() == 1501
+      record.close()
     try:
       os.removeDir(dir)
     except OSError:

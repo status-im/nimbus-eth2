@@ -943,6 +943,7 @@ proc init*(
           reason = error
         quit 1
       validatorPool[].pqSeedSource = Opt.some seedSource
+    validatorPool[].pqFirstUnusedLeaf = config.pqFirstUnusedLeaf.get(0'u64)
     validatorPool[].xmssLeafRecord =
       XmssLeafRecord.init(config.validatorsDir()).valueOr:
         fatal "Cannot open XMSS leaf record", err = error
