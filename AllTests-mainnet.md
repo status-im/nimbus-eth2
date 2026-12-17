@@ -153,6 +153,7 @@ AllTests-mainnet
 + Gloas column arriving after payload import is persisted [Preset: mainnet]                  OK
 + Gloas columns arriving during payload import are persisted [Preset: mainnet]               OK
 + Gloas consecutive blocks accumulate missing envelopes [Preset: mainnet]                    OK
++ Gloas envelope added twice is a duplicate [Preset: mainnet]                                OK
 + Gloas reverse order blocks with missing parent [Preset: mainnet]                           OK
 + Invalidate block root [Preset: mainnet]                                                    OK
 + Invalidate existing block root [Preset: mainnet]                                           OK
