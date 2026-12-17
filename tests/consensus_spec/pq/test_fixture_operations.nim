@@ -77,6 +77,10 @@ const
   unreachableCases = [
     "invalid_validator_index_pending_partial", "invalid_builder_index_sweep",
     "invalid_validator_index_sweep", "invalid_builder_index_pending"]
+  # The parent payload's preregistrations come before its deposits here, as
+  # in https://github.com/ethereum/consensus-specs/pull/5942; the vectors of
+  # eda0e51e expect the order before that change
+  supersededCases = ["parent_payload_deposit_before_preregistration"]
 
 template runCases(
     handler, opName: string, body: untyped) {.dirty.} =
@@ -86,6 +90,9 @@ template runCases(
   suite baseDescription & opName & " " & preset():
     for testCase in handlerCases(OpDir/handler):
       if handler == "withdrawals" and caseName(testCase) in unreachableCases:
+        continue
+      if handler == "parent_execution_payload" and
+          caseName(testCase) in supersededCases:
         continue
       let
         testDir = OpDir/handler/testCase

@@ -24,6 +24,11 @@ of the other forks (a symbolic link is not followed), and build and run
   `networking` and `fork_choice`.
 
 Without that directory these suites are left out and nothing else changes.
+Of `operations`, the `parent_execution_payload` case
+`parent_payload_deposit_before_preregistration` is left out: the client
+processes preregistrations before deposits, as in consensus-specs#5942, which
+these vectors predate.
+
 Not run: `fork` (the state before the fork is one of EIP-8483, which is not
 implemented), `fast_confirmation` (run for no fork yet) and the partial data
 column sidecar cases of `networking` (no runner for any fork).
