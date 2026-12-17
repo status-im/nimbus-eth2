@@ -55,6 +55,12 @@ pipeline {
   }
 
   stages {
+    stage('Submodules') {
+      steps {
+        sh 'git submodule update --init --recursive'
+      }
+    }
+
     stage('Lockfile check') {
       steps { script {
         sh 'nix flake lock --no-update-lock-file'
