@@ -1166,9 +1166,9 @@ func vrfRecordRoot(record: openArray[byte]): Opt[VRFRoot] =
 
 proc initPqKeys*(pool: var ValidatorPool, caches: XmssTreeCaches) =
   ## Derive the PQ keys of local validators that do not have them yet. A key
-  ## with a cache in ``caches`` loads in milliseconds; hashing the trees of
-  ## the others takes about a second per key for the ranges of a devnet. Both
-  ## run on all cores.
+  ## with a cache in ``caches`` loads in about a millisecond; hashing the
+  ## trees of the others takes about a second per key for the ranges of a
+  ## devnet. Both run on all cores.
   let ranges = pool.pqKeyRanges.valueOr:
     var pending = 0
     for validator in pool.validators.values:
@@ -1181,57 +1181,79 @@ proc initPqKeys*(pool: var ValidatorPool, caches: XmssTreeCaches) =
     return
   var
     pending: seq[AttachedValidator]
-    xmssKeys: seq[Opt[XMSSSecretKeyRef]]
-    vrfKeys: seq[Opt[VrfKeyRef]]
-    xmssToDerive, vrfToDerive: seq[int]
     xmssSeeds, vrfSeeds: seq[array[32, byte]]
-    xmssLoaded, vrfLoaded = 0
+    # The caches to load from, `cachedXmss[j]` that of `pending[xmssAt[j]]`
+    xmssAt, vrfAt: seq[int]
+    cachedXmssSeeds, cachedVrfSeeds: seq[array[32, byte]]
+    cachedXmssPubkeys: seq[XMSSPubkey]
+    cachedVrfRoots: seq[VRFRoot]
+    cachedXmss, cachedVrf: seq[seq[byte]]
   for validator in pool.validators.values:
     if not validator.needsPqKeys:
       continue
     let
       xmssSeed = xmssSeed(validator)
       vrfSeed = vrfSeed(validator)
-    var
-      xmssKey = Opt.none(XMSSSecretKeyRef)
-      vrfKey = Opt.none(VrfKeyRef)
     caches.withValue(validator.pubkey, cache):
       if cache.trees.len > 0:
-        xmssKey = newXMSSSecretKey(xmssSeed, cache.pubkey, cache.trees)
-        if xmssKey.isSome and xmssKey.get.leaves == ranges.xmss:
-          inc xmssLoaded
-        else:
-          # The cache is that of another key, or damaged
-          xmssKey.reset()
-          warn "XMSS tree cache does not match the validator key, hashing " &
-            "its trees instead", validator = shortLog(validator),
-            xmss_pubkey = shortLog(cache.pubkey)
+        xmssAt.add pending.len
+        cachedXmssSeeds.add xmssSeed
+        cachedXmssPubkeys.add cache.pubkey
+        cachedXmss.add cache.trees
       let root = vrfRecordRoot(cache.vrfRecord)
       if root.isSome:
-        vrfKey = newVrfKey(
-          vrfSeed, root.get, cache.vrfRecord.toOpenArray(
-            VRF_VALUE_SIZE, cache.vrfRecord.high))
-        if vrfKey.isSome:
-          inc vrfLoaded
-        else:
-          warn "VRF tree cache does not match the validator key, hashing " &
-            "its tree instead", validator = shortLog(validator),
-            vrf_root = shortLog(root.get)
-    if xmssKey.isNone:
-      xmssToDerive.add pending.len
-      xmssSeeds.add xmssSeed
-    if vrfKey.isNone:
-      vrfToDerive.add pending.len
-      vrfSeeds.add vrfSeed
+        vrfAt.add pending.len
+        cachedVrfSeeds.add vrfSeed
+        cachedVrfRoots.add root.get
+        cachedVrf.add cache.vrfRecord[VRF_VALUE_SIZE .. ^1]
     pending.add validator
-    xmssKeys.add xmssKey
-    vrfKeys.add vrfKey
+    xmssSeeds.add xmssSeed
+    vrfSeeds.add vrfSeed
   if pending.len == 0:
     return
 
+  # Loading from a cache is about a millisecond per key: run on all cores,
+  # a thousand keys take well under a second
+  var
+    xmssKeys = newSeq[Opt[XMSSSecretKeyRef]](pending.len)
+    vrfKeys = newSeq[Opt[VrfKeyRef]](pending.len)
+    xmssLoaded, vrfLoaded = 0
+  let loadStart = Moment.now()
+  if xmssAt.len > 0:
+    let loaded = newXMSSSecretKeysFromCaches(
+      cachedXmssSeeds, cachedXmssPubkeys, cachedXmss)
+    for j, at in xmssAt:
+      if loaded[j].isSome and loaded[j].get.leaves == ranges.xmss:
+        xmssKeys[at] = loaded[j]
+        inc xmssLoaded
+      else:
+        # The cache is that of another key, or damaged
+        warn "XMSS tree cache does not match the validator key, hashing " &
+          "its trees instead", validator = shortLog(pending[at]),
+          xmss_pubkey = shortLog(cachedXmssPubkeys[j])
+  if vrfAt.len > 0:
+    let loaded = newVrfKeysFromCaches(cachedVrfSeeds, cachedVrfRoots, cachedVrf)
+    for j, at in vrfAt:
+      if loaded[j].isSome:
+        vrfKeys[at] = loaded[j]
+        inc vrfLoaded
+      else:
+        warn "VRF tree cache does not match the validator key, hashing " &
+          "its tree instead", validator = shortLog(pending[at]),
+          vrf_root = shortLog(cachedVrfRoots[j])
+  var xmssToDerive, vrfToDerive: seq[int]
+  for i in 0 ..< pending.len:
+    if xmssKeys[i].isNone:
+      xmssToDerive.add i
+    if vrfKeys[i].isNone:
+      vrfToDerive.add i
+  xmssSeeds = xmssToDerive.mapIt(xmssSeeds[it])
+  vrfSeeds = vrfToDerive.mapIt(vrfSeeds[it])
+
   if xmssLoaded > 0 or vrfLoaded > 0:
     info "Loaded PQ validator keys from their caches",
-      xmss_keys = xmssLoaded, vrf_keys = vrfLoaded
+      xmss_keys = xmssLoaded, vrf_keys = vrfLoaded,
+      dur = Moment.now() - loadStart
   if xmssToDerive.len > 0:
     info "Deriving XMSS keys of PQ validators",
       count = xmssToDerive.len, leaves = $ranges.xmss
