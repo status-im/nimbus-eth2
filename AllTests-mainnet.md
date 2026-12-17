@@ -147,6 +147,7 @@ AllTests-mainnet
 + Execution deadline bounds a distant future block [Preset: mainnet]                         OK
 + Execution deadline follows an early block's slot [Preset: mainnet]                         OK
 + Execution deadline preserves current and late block budgets [Preset: mainnet]              OK
++ Gloas block on a full parent waits for the parent payload [Preset: mainnet]                OK
 + Gloas block pops pre-arrived envelope from quarantine [Preset: mainnet]                    OK
 + Gloas block without envelope marks missing [Preset: mainnet]                               OK
 + Gloas chain with no envelopes delivered [Preset: mainnet]                                  OK

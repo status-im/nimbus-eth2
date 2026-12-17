@@ -251,12 +251,21 @@ proc checkHeadBlock*(
   when typeof(signedBlock).kind >= ConsensusFork.Gloas:
     template bid(): auto =
       blck.body.signed_execution_payload_bid
-    dag.executionParent(parent, bid.message.parent_block_hash).isOkOr:
-      if dag.hasExecutionCheckpoint(parent, bid.message.parent_block_hash):
-        debugGloasComment("may need to backfill the missing envelope")
-      else:
-        debug "Execution parent unknown due to initialized from checkpoint"
-        return err(VerifierError.MissingParent)
+    let executionParent =
+      dag.executionParent(parent, bid.message.parent_block_hash).valueOr:
+        if dag.hasExecutionCheckpoint(parent, bid.message.parent_block_hash):
+          debugGloasComment("may need to backfill the missing envelope")
+          return ok(parent)
+        else:
+          debug "Execution parent unknown due to initialized from checkpoint"
+          return err(VerifierError.MissingParent)
+
+    if executionParent == parent and
+        parent.slot.epoch() >= dag.cfg.GLOAS_FORK_EPOCH and
+        parent.slot != GENESIS_SLOT and
+        not dag.db.containsExecutionPayloadEnvelope(parent.root):
+      debug "Parent payload not verified", parent = shortLog(parent)
+      return err(VerifierError.MissingParent)
 
   ok(parent)
 
