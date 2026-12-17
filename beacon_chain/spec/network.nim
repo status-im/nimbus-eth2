@@ -272,6 +272,18 @@ func nearSyncCommitteePeriod*(epoch: Epoch): Opt[uint64] =
 
   Opt.none(uint64)
 
+func includesNextSyncCommittee*(epoch: Epoch, stateSlot: Slot): bool =
+  ## Whether the sync committee subnets of `epoch` include those of the
+  ## `next_sync_committee` of a state at `stateSlot`.
+  let epochsToSyncPeriod = nearSyncCommitteePeriod(epoch)
+  if epochsToSyncPeriod.isNone:
+    return false
+
+  # At the first epoch of a period, a state that already reached that period
+  # holds the committee of the period after as its next one.
+  epochsToSyncPeriod.get != 0 or
+    stateSlot.sync_committee_period < epoch.sync_committee_period
+
 func getSyncSubnets*(
     nodeHasPubkey: proc(pubkey: ValidatorPubKey):
       bool {.noSideEffect, raises: [].},
