@@ -69,6 +69,11 @@ func forkForPathComponent*(forkPath: string): Opt[ConsensusFork] =
       return ok fork
   err()
 
+template hasStaleFixtures*(consensusFork: ConsensusFork): bool =
+  ## Heze follows consensus-specs eda0e51e (`pq-orbit`), on which PQ is
+  ## built, not the release that the reference tests are of
+  consensusFork == ConsensusFork.Heze
+
 # #######################
 # Mock RuntimeConfig
 

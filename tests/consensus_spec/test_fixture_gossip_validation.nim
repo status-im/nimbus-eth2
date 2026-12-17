@@ -206,16 +206,12 @@ template gossipTest(
           envQuarantine[].addUnviable(signedBlock.root)
         else:
           dag.updateHead(headRef, quarantine[], @[])
-    for blck in meta.blocks:
-      if blck.payload.len > 0:
-        when consensusFork == ConsensusFork.Pq:
+    when consensusFork >= ConsensusFork.Gloas:
+      for blck in meta.blocks:
+        if blck.payload.len > 0:
           dag.db.putExecutionPayloadEnvelope(parseTest(
             path/blck.payload & ".ssz_snappy", SSZ,
-            PqSignedExecutionPayloadEnvelope))
-        else:
-          dag.db.putExecutionPayloadEnvelope(parseTest(
-            path/blck.payload & ".ssz_snappy", SSZ,
-            gloas.SignedExecutionPayloadEnvelope))
+            consensusFork.SignedExecutionPayloadEnvelope))
     when MsgType is SingleAttestation | electra.SignedAggregateAndProof |
         gloas.SignedAggregateAndProof | PqSingleAttestation:
       let attPool {.inject.} = newClone(AttestationPool.init(dag, quarantine))
@@ -398,15 +394,10 @@ proc runGossipPayloadAttestationMessage(
 proc runGossipExecutionPayloadEnvelope(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  when consensusFork == ConsensusFork.Pq:
+  when consensusFork >= ConsensusFork.Gloas:
     gossipTest(
-        suiteName, path, consensusFork, PqSignedExecutionPayloadEnvelope,
-        dag.validateExecutionPayload(
-          quarantine, envQuarantine, message, wallTime)):
-      dag.db.putExecutionPayloadEnvelope(message)
-  else:
-    gossipTest(
-        suiteName, path, consensusFork, gloas.SignedExecutionPayloadEnvelope,
+        suiteName, path, consensusFork,
+        consensusFork.SignedExecutionPayloadEnvelope,
         dag.validateExecutionPayload(
           quarantine, envQuarantine, message, wallTime)):
       dag.db.putExecutionPayloadEnvelope(message)
@@ -521,16 +512,10 @@ template bidAttestationPool(
     AttestationPool.init(dag, quarantine, meta.messages[0].time))
   for blck in meta.blocks:
     if blck.payload.len > 0:
-      when consensusFork == ConsensusFork.Pq:
-        check pool.forkChoice.on_execution_payload(
-          dag.cfg, dag.timeParams, parseTest(
-            path/blck.payload & ".ssz_snappy", SSZ,
-            PqSignedExecutionPayloadEnvelope)).isOk
-      else:
-        check pool.forkChoice.on_execution_payload(
-          dag.cfg, dag.timeParams, parseTest(
-            path/blck.payload & ".ssz_snappy", SSZ,
-            gloas.SignedExecutionPayloadEnvelope)).isOk
+      check pool.forkChoice.on_execution_payload(
+        dag.cfg, dag.timeParams, parseTest(
+          path/blck.payload & ".ssz_snappy", SSZ,
+          consensusFork.SignedExecutionPayloadEnvelope)).isOk
     if blck.late:
       let signedBlock = loadBlock(
         path/blck.name & ".ssz_snappy", consensusFork)

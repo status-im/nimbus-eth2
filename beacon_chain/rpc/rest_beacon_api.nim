@@ -2130,38 +2130,27 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
           return RestApiResponse.jsonError(Http406, ContentNotAcceptableError)
         res.get()
 
-    if consensusFork == ConsensusFork.Pq:
-      # PQ envelopes carry an XMSS signature and are stored apart
-      let envelope =
-          node.dag.db.getPqExecutionPayloadEnvelope(bid.root).valueOr:
-        return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
-      return
+    withConsensusFork(node.dag.cfg.consensusForkAtEpoch(bid.slot.epoch)):
+      when consensusFork >= ConsensusFork.Gloas:
         if contentType == sszMediaType:
+          let envelope = node.dag.db.getExecutionPayloadEnvelope(
+              consensusFork, bid.root).valueOr:
+            return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
           RestApiResponse.sszResponse(
             envelope.asSigned(), consensusFork, node.hasRestAllowedOrigin)
         elif contentType == jsonMediaType:
-          RestApiResponse.jsonResponseFinalized(
+          let envelope = node.dag.db.getExecutionPayloadEnvelope(
+              consensusFork, bid.root).valueOr:
+            return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
+          RestApiResponse.jsonResponseFinalizedWVersion(
             envelope.asSigned(),
             Opt.some(node.dag.is_optimistic(bid)),
-            node.dag.isFinalized(bid))
+            node.dag.isFinalized(bid),
+            consensusFork, node.hasRestAllowedOrigin)
         else:
           RestApiResponse.jsonError(Http500, InvalidAcceptError)
-
-    if contentType == sszMediaType:
-      let envelope = node.dag.db.getExecutionPayloadEnvelope(bid.root).valueOr:
-        return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
-      RestApiResponse.sszResponse(
-        envelope.asSigned(), consensusFork, node.hasRestAllowedOrigin)
-    elif contentType == jsonMediaType:
-      let envelope = node.dag.db.getExecutionPayloadEnvelope(bid.root).valueOr:
-        return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
-      RestApiResponse.jsonResponseFinalizedWVersion(
-        envelope.asSigned(),
-        Opt.some(node.dag.is_optimistic(bid)),
-        node.dag.isFinalized(bid),
-        consensusFork, node.hasRestAllowedOrigin)
-    else:
-      RestApiResponse.jsonError(Http500, InvalidAcceptError)
+      else:
+        RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
 
   # https://github.com/ethereum/beacon-APIs/blob/e20dfabd6/apis/beacon/pool/payload_attestations.yaml
   router.api2(MethodGet, "/eth/v1/beacon/pool/payload_attestations") do (

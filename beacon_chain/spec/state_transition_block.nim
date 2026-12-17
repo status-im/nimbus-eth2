@@ -719,7 +719,7 @@ func process_consolidation_request*(
 
   # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/beacon-chain.md#modified-initiate_validator_consolidation
   # [New in Heze:EIP8483]
-  when typeof(state).kind >= ConsensusFork.Heze:
+  when typeof(state).kind == ConsensusFork.Heze:
     remove_validator_pq_registration(state, source_index)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.2/specs/gloas/beacon-chain.md#payload-attestations

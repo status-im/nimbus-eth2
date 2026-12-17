@@ -484,6 +484,7 @@ func compute_execution_payload_envelope_signing_root*(
     fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
     msg: gloas.ExecutionPayloadEnvelope |
          gloas.TrustedExecutionPayloadEnvelope |
+         heze.ExecutionPayloadEnvelope | heze.TrustedExecutionPayloadEnvelope |
          PqExecutionPayloadEnvelope | PqTrustedExecutionPayloadEnvelope):
     Eth2Digest =
   let

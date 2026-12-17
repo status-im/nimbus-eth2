@@ -396,6 +396,15 @@ func initiate_validator_exit*(
   ok(ExitQueueInfo(
     exit_queue_epoch: exit_queue_epoch, exit_queue_churn: exit_queue_churn))
 
+func del[T](x: var HashSeq[T], i: int) =
+  ## Move the last item into slot `i`, then drop the last slot, in place
+  let last = x.high
+  if i != last:
+    x[i] = x.item(last)
+  clearCaches(x, last.int64)
+  x.data.setLen(last)
+  x.resizeHashes()
+
 # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/beacon-chain.md#new-remove_validator_pq_registration
 func remove_validator_pq_registration*(
     state: var heze.BeaconState, validator_index: ValidatorIndex) =
@@ -427,7 +436,7 @@ func initiate_builder_exit*(
     get_current_epoch(state) + cfg.MIN_BUILDER_WITHDRAWABILITY_DELAY
 
   # [New in Heze:EIP8483]
-  when typeof(state).kind >= ConsensusFork.Heze:
+  when typeof(state).kind == ConsensusFork.Heze:
     remove_builder_pq_registration(state, builder.pubkey)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-settle_builder_payment
@@ -615,7 +624,7 @@ func initiate_validator_exit*(
   state.validators.mitem(index) = validator
 
   # [New in Heze:EIP8483]
-  when typeof(state).kind >= ConsensusFork.Heze:
+  when typeof(state).kind == ConsensusFork.Heze:
     remove_validator_pq_registration(state, index)
 
   # The Electra initiate_validator_exit() isn't accidentally quadratic; ignore

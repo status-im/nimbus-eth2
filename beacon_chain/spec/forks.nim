@@ -448,11 +448,13 @@ type
 
   ForkyExecutionPayloadEnvelope* =
     gloas.ExecutionPayloadEnvelope |
-    heze.ExecutionPayloadEnvelope
+    heze.ExecutionPayloadEnvelope |
+    PqExecutionPayloadEnvelope
 
   ForkySignedExecutionPayloadEnvelope* =
     gloas.SignedExecutionPayloadEnvelope |
-    heze.SignedExecutionPayloadEnvelope
+    heze.SignedExecutionPayloadEnvelope |
+    PqSignedExecutionPayloadEnvelope
 
 const noEnvelope* = default(NoEnvelope)
 
@@ -783,13 +785,17 @@ template ExecutionPayloadForSigning*(kind: static ConsensusFork): typedesc =
 template ExecutionRequests*(kind: static ConsensusFork): typedesc =
   when kind == ConsensusFork.Pq:
     pq.ExecutionRequests
+  elif kind >= ConsensusFork.Heze:
+    heze.ExecutionRequests
   elif kind >= ConsensusFork.Gloas:
     gloas.ExecutionRequests
   else:
     electra.ExecutionRequests
 
 template ExecutionPayloadEnvelope*(kind: static ConsensusFork): typedesc =
-  when kind >= ConsensusFork.Heze:
+  when kind == ConsensusFork.Pq:
+    PqExecutionPayloadEnvelope
+  elif kind >= ConsensusFork.Heze:
     heze.ExecutionPayloadEnvelope
   elif kind >= ConsensusFork.Gloas:
     gloas.ExecutionPayloadEnvelope
@@ -798,7 +804,9 @@ template ExecutionPayloadEnvelope*(kind: static ConsensusFork): typedesc =
 
 template SignedExecutionPayloadEnvelope*(
     kind: static ConsensusFork): typedesc =
-  when kind >= ConsensusFork.Heze:
+  when kind == ConsensusFork.Pq:
+    PqSignedExecutionPayloadEnvelope
+  elif kind >= ConsensusFork.Heze:
     heze.SignedExecutionPayloadEnvelope
   elif kind >= ConsensusFork.Gloas:
     gloas.SignedExecutionPayloadEnvelope
@@ -807,7 +815,9 @@ template SignedExecutionPayloadEnvelope*(
 
 template TrustedSignedExecutionPayloadEnvelope*(
     kind: static ConsensusFork): typedesc =
-  when kind >= ConsensusFork.Heze:
+  when kind == ConsensusFork.Pq:
+    PqTrustedSignedExecutionPayloadEnvelope
+  elif kind >= ConsensusFork.Heze:
     heze.TrustedSignedExecutionPayloadEnvelope
   elif kind >= ConsensusFork.Gloas:
     gloas.TrustedSignedExecutionPayloadEnvelope

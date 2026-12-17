@@ -375,14 +375,14 @@ proc addTestEngineBlock*(
 
       envelope =
         when consensusFork >= ConsensusFork.Gloas:
-          let msg = gloas.ExecutionPayloadEnvelope(
+          let msg = consensusFork.ExecutionPayloadEnvelope(
             payload: eps.executionPayload,
             execution_requests: execution_requests,
             builder_index: BUILDER_INDEX_SELF_BUILD,
             beacon_block_root: blck.root,
             parent_beacon_block_root: message.parent_root,
           )
-          gloas.SignedExecutionPayloadEnvelope(
+          consensusFork.SignedExecutionPayloadEnvelope(
             message: msg,
             signature: get_execution_payload_envelope_signature(
               state.data.fork,

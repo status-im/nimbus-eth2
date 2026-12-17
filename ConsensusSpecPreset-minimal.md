@@ -4182,6 +4182,18 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_attester_slashing__reject_unsorted_indices_1                                OK
 + gloas - gossip_attester_slashing__reject_unsorted_indices_2                                OK
 + gloas - gossip_attester_slashing__valid                                                    OK
++ heze - gossip_attester_slashing__ignore_already_seen                                       OK
++ heze - gossip_attester_slashing__ignore_empty_attesting_indices_1                          OK
++ heze - gossip_attester_slashing__ignore_empty_attesting_indices_2                          OK
++ heze - gossip_attester_slashing__reject_attesting_index_out_of_range_1                     OK
++ heze - gossip_attester_slashing__reject_attesting_index_out_of_range_2                     OK
++ heze - gossip_attester_slashing__reject_invalid_attestation_1                              OK
++ heze - gossip_attester_slashing__reject_invalid_attestation_2                              OK
++ heze - gossip_attester_slashing__reject_no_slashable_validators                            OK
++ heze - gossip_attester_slashing__reject_not_slashable_data                                 OK
++ heze - gossip_attester_slashing__reject_unsorted_indices_1                                 OK
++ heze - gossip_attester_slashing__reject_unsorted_indices_2                                 OK
++ heze - gossip_attester_slashing__valid                                                     OK
 ```
 ## EF - Networking - Gossip - BLS To Execution Change [Preset: minimal]
 ```diff
@@ -4282,6 +4294,47 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_aggregate_and_proof__valid_payload_validated                         OK
 + gloas - gossip_beacon_aggregate_and_proof__valid_two_aggregators_same_data                 OK
 + gloas - gossip_beacon_aggregate_and_proof__valid_within_clock_disparity                    OK
++ heze - gossip_beacon_aggregate_and_proof__accept_same_data_for_disjoint_committees         OK
++ heze - gossip_beacon_aggregate_and_proof__accepts_at_slot_start                            OK
++ heze - gossip_beacon_aggregate_and_proof__accepts_first_slot_when_epoch_window_closes      OK
++ heze - gossip_beacon_aggregate_and_proof__accepts_first_slot_when_epoch_window_opens       OK
++ heze - gossip_beacon_aggregate_and_proof__accepts_last_slot_at_slot_start                  OK
++ heze - gossip_beacon_aggregate_and_proof__accepts_last_slot_one_millisecond_before_slot_st OK
++ heze - gossip_beacon_aggregate_and_proof__accepts_last_slot_when_epoch_window_closes       OK
++ heze - gossip_beacon_aggregate_and_proof__accepts_one_millisecond_before_slot_start        OK
++ heze - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregate                    OK
++ heze - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregator                   OK
++ heze - gossip_beacon_aggregate_and_proof__ignore_block_not_seen                            OK
++ heze - gossip_beacon_aggregate_and_proof__ignore_far_future_slot                           OK
+  heze - gossip_beacon_aggregate_and_proof__ignore_finalized_not_ancestor                    Skip
++ heze - gossip_beacon_aggregate_and_proof__ignore_payload_envelope_unseen                   OK
++ heze - gossip_beacon_aggregate_and_proof__ignore_payload_pending_el_validation             OK
++ heze - gossip_beacon_aggregate_and_proof__ignore_payload_status_without_envelope           OK
++ heze - gossip_beacon_aggregate_and_proof__ignore_same_data_root_without_superset           OK
++ heze - gossip_beacon_aggregate_and_proof__ignores_first_slot_after_epoch_window_closes     OK
++ heze - gossip_beacon_aggregate_and_proof__ignores_first_slot_before_epoch_window_opens     OK
++ heze - gossip_beacon_aggregate_and_proof__ignores_last_slot_after_epoch_window_closes      OK
++ heze - gossip_beacon_aggregate_and_proof__reject_aggregation_bits_size_mismatch            OK
++ heze - gossip_beacon_aggregate_and_proof__reject_aggregation_bits_size_mismatch_after_seen OK
++ heze - gossip_beacon_aggregate_and_proof__reject_aggregator_index_out_of_range             OK
++ heze - gossip_beacon_aggregate_and_proof__reject_aggregator_not_in_committee               OK
++ heze - gossip_beacon_aggregate_and_proof__reject_block_failed_validation                   OK
++ heze - gossip_beacon_aggregate_and_proof__reject_committee_index_out_of_range              OK
++ heze - gossip_beacon_aggregate_and_proof__reject_data_index_too_high                       OK
++ heze - gossip_beacon_aggregate_and_proof__reject_epoch_mismatch                            OK
++ heze - gossip_beacon_aggregate_and_proof__reject_invalid_aggregate_signature               OK
++ heze - gossip_beacon_aggregate_and_proof__reject_invalid_aggregator_signature              OK
++ heze - gossip_beacon_aggregate_and_proof__reject_invalid_selection_proof                   OK
++ heze - gossip_beacon_aggregate_and_proof__reject_multiple_committees                       OK
++ heze - gossip_beacon_aggregate_and_proof__reject_no_participants                           OK
++ heze - gossip_beacon_aggregate_and_proof__reject_payload_failed_el_validation              OK
++ heze - gossip_beacon_aggregate_and_proof__reject_same_slot_with_payload                    OK
++ heze - gossip_beacon_aggregate_and_proof__reject_target_not_ancestor                       OK
++ heze - gossip_beacon_aggregate_and_proof__reject_zero_committees                           OK
++ heze - gossip_beacon_aggregate_and_proof__valid                                            OK
++ heze - gossip_beacon_aggregate_and_proof__valid_payload_validated                          OK
++ heze - gossip_beacon_aggregate_and_proof__valid_two_aggregators_same_data                  OK
++ heze - gossip_beacon_aggregate_and_proof__valid_within_clock_disparity                     OK
 ```
 ## EF - Networking - Gossip - Beacon Attestation [Preset: minimal]
 ```diff
@@ -4338,6 +4391,36 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_attestation__valid_payload_validated                                 OK
 + gloas - gossip_beacon_attestation__valid_same_slot_index_zero                              OK
 + gloas - gossip_beacon_attestation__valid_within_clock_disparity                            OK
++ heze - gossip_beacon_attestation__accepts_at_slot_start                                    OK
++ heze - gossip_beacon_attestation__accepts_first_slot_when_epoch_window_closes              OK
++ heze - gossip_beacon_attestation__accepts_first_slot_when_epoch_window_opens               OK
++ heze - gossip_beacon_attestation__accepts_last_slot_at_slot_start                          OK
++ heze - gossip_beacon_attestation__accepts_last_slot_one_millisecond_before_slot_start      OK
++ heze - gossip_beacon_attestation__accepts_last_slot_when_epoch_window_closes               OK
++ heze - gossip_beacon_attestation__accepts_one_millisecond_before_slot_start                OK
++ heze - gossip_beacon_attestation__ignore_already_seen                                      OK
++ heze - gossip_beacon_attestation__ignore_block_not_seen                                    OK
+  heze - gossip_beacon_attestation__ignore_finalized_not_ancestor                            Skip
++ heze - gossip_beacon_attestation__ignore_payload_envelope_unseen                           OK
++ heze - gossip_beacon_attestation__ignore_payload_pending_el_validation                     OK
++ heze - gossip_beacon_attestation__ignore_payload_status_without_envelope                   OK
++ heze - gossip_beacon_attestation__ignores_first_slot_after_epoch_window_closes             OK
++ heze - gossip_beacon_attestation__ignores_first_slot_before_epoch_window_opens             OK
++ heze - gossip_beacon_attestation__ignores_last_slot_after_epoch_window_closes              OK
++ heze - gossip_beacon_attestation__reject_attester_not_in_committee                         OK
++ heze - gossip_beacon_attestation__reject_block_failed_validation                           OK
++ heze - gossip_beacon_attestation__reject_committee_index_out_of_range                      OK
++ heze - gossip_beacon_attestation__reject_data_index_too_high                               OK
++ heze - gossip_beacon_attestation__reject_epoch_mismatch                                    OK
++ heze - gossip_beacon_attestation__reject_invalid_signature                                 OK
++ heze - gossip_beacon_attestation__reject_payload_failed_el_validation                      OK
++ heze - gossip_beacon_attestation__reject_same_slot_with_payload                            OK
++ heze - gossip_beacon_attestation__reject_target_not_ancestor                               OK
++ heze - gossip_beacon_attestation__reject_wrong_subnet                                      OK
++ heze - gossip_beacon_attestation__valid                                                    OK
++ heze - gossip_beacon_attestation__valid_payload_validated                                  OK
++ heze - gossip_beacon_attestation__valid_same_slot_index_zero                               OK
++ heze - gossip_beacon_attestation__valid_within_clock_disparity                             OK
 ```
 ## EF - Networking - Gossip - Beacon Block [Preset: minimal]
 ```diff
@@ -4401,6 +4484,41 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_block__valid_previous_epoch_blob_limit_plus_one_at_epoch_start       OK
 + gloas - gossip_beacon_block__valid_with_blob_kzg_commitments                               OK
 + gloas - gossip_beacon_block__valid_within_clock_disparity                                  OK
++ heze - gossip_beacon_block__ignore_already_seen_proposer_slot                              OK
++ heze - gossip_beacon_block__ignore_far_future_slot                                         OK
++ heze - gossip_beacon_block__ignore_future_slot                                             OK
++ heze - gossip_beacon_block__ignore_parent_not_seen                                         OK
++ heze - gossip_beacon_block__ignore_parent_payload_not_verified                             OK
++ heze - gossip_beacon_block__ignore_slot_not_greater_than_finalized                         OK
++ heze - gossip_beacon_block__reject_bid_not_on_parent_execution_head                        OK
++ heze - gossip_beacon_block__reject_bid_parent_root_mismatch                                OK
+  heze - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                       Skip
++ heze - gossip_beacon_block__reject_invalid_proposer_index                                  OK
++ heze - gossip_beacon_block__reject_invalid_proposer_signature                              OK
++ heze - gossip_beacon_block__reject_next_epoch_blob_limit_at_epoch_end                      OK
++ heze - gossip_beacon_block__reject_parent_failed_validation                                OK
++ heze - gossip_beacon_block__reject_slot_not_higher_than_parent                             OK
++ heze - gossip_beacon_block__reject_too_many_blob_commitments                               OK
++ heze - gossip_beacon_block__reject_too_many_kzg_commitments                                OK
++ heze - gossip_beacon_block__reject_wrong_proposer_index                                    OK
++ heze - gossip_beacon_block__valid_at_blob_parameters_limit                                 OK
++ heze - gossip_beacon_block__valid_block                                                    OK
++ heze - gossip_beacon_block__valid_execution_enabled                                        OK
++ heze - gossip_beacon_block__valid_max_attestations                                         OK
++ heze - gossip_beacon_block__valid_max_attester_slashings                                   OK
++ heze - gossip_beacon_block__valid_max_bls_to_execution_changes                             OK
++ heze - gossip_beacon_block__valid_max_parent_builder_deposit_requests                      OK
++ heze - gossip_beacon_block__valid_max_parent_builder_exit_requests                         OK
++ heze - gossip_beacon_block__valid_max_parent_consolidation_requests                        OK
++ heze - gossip_beacon_block__valid_max_parent_withdrawal_requests                           OK
++ heze - gossip_beacon_block__valid_max_payload_attestations                                 OK
++ heze - gossip_beacon_block__valid_max_proposer_slashings                                   OK
++ heze - gossip_beacon_block__valid_max_voluntary_exits                                      OK
++ heze - gossip_beacon_block__valid_parent_empty                                             OK
++ heze - gossip_beacon_block__valid_parent_full                                              OK
++ heze - gossip_beacon_block__valid_previous_epoch_blob_limit_plus_one_at_epoch_start        OK
++ heze - gossip_beacon_block__valid_with_blob_kzg_commitments                                OK
++ heze - gossip_beacon_block__valid_within_clock_disparity                                   OK
 ```
 ## EF - Networking - Gossip - Data Column Sidecar [Preset: minimal]
 ```diff
@@ -4435,6 +4553,18 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_data_column_sidecar__reject_wrong_subnet                                    OK
 + gloas - gossip_data_column_sidecar__valid                                                  OK
 + gloas - gossip_data_column_sidecar__valid_slot_within_clock_disparity                      OK
++ heze - gossip_data_column_sidecar__ignore_already_seen                                     OK
++ heze - gossip_data_column_sidecar__ignore_block_unseen                                     OK
++ heze - gossip_data_column_sidecar__ignore_future_slot                                      OK
++ heze - gossip_data_column_sidecar__reject_block_failed_validation                          OK
++ heze - gossip_data_column_sidecar__reject_invalid_kzg_proofs                               OK
++ heze - gossip_data_column_sidecar__reject_invalid_sidecar                                  OK
++ heze - gossip_data_column_sidecar__reject_malformed_cell                                   OK
++ heze - gossip_data_column_sidecar__reject_malformed_kzg_proof                              OK
++ heze - gossip_data_column_sidecar__reject_slot_mismatch                                    OK
++ heze - gossip_data_column_sidecar__reject_wrong_subnet                                     OK
++ heze - gossip_data_column_sidecar__valid                                                   OK
++ heze - gossip_data_column_sidecar__valid_slot_within_clock_disparity                       OK
 ```
 ## EF - Networking - Gossip - Execution Payload Bid [Preset: minimal]
 ```diff
@@ -4487,6 +4617,55 @@ ConsensusSpecPreset-minimal
   gloas - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch           Skip
 + gloas - gossip_execution_payload_bid__valid_slot_at_upper_disparity                        OK
 + gloas - gossip_execution_payload_bid__valid_zero_value_first_bid                           OK
++ heze - gossip_execution_payload_bid__ignore_before_payload_attestation_due                 OK
++ heze - gossip_execution_payload_bid__ignore_builder_bid_limit_excludes_pending_balance     OK
++ heze - gossip_execution_payload_bid__ignore_builder_bid_limit_reached                      OK
++ heze - gossip_execution_payload_bid__ignore_builder_cannot_cover                           OK
++ heze - gossip_execution_payload_bid__ignore_builder_exit_in_parent_payload                 OK
++ heze - gossip_execution_payload_bid__ignore_builder_exit_with_pending_balance              OK
++ heze - gossip_execution_payload_bid__ignore_equal_value                                    OK
++ heze - gossip_execution_payload_bid__ignore_fee_recipient_mismatch                         OK
++ heze - gossip_execution_payload_bid__ignore_gas_limit_decrease_exceeding_limit_off_by_one  OK
++ heze - gossip_execution_payload_bid__ignore_gas_limit_incompatible                         OK
++ heze - gossip_execution_payload_bid__ignore_gas_limit_increase_exceeding_limit_off_by_one  OK
++ heze - gossip_execution_payload_bid__ignore_not_highest_value                              OK
++ heze - gossip_execution_payload_bid__ignore_on_head_parent_for_head_slot                   OK
++ heze - gossip_execution_payload_bid__ignore_on_head_parent_timely_head                     OK
+  heze - gossip_execution_payload_bid__ignore_parent_block_hash_unknown                      Skip
++ heze - gossip_execution_payload_bid__ignore_parent_block_unknown                           OK
++ heze - gossip_execution_payload_bid__ignore_parent_state_unavailable                       OK
++ heze - gossip_execution_payload_bid__ignore_preferences_not_seen                           OK
++ heze - gossip_execution_payload_bid__ignore_slot_outside_lower_disparity                   OK
++ heze - gossip_execution_payload_bid__ignore_slot_outside_upper_disparity                   OK
++ heze - gossip_execution_payload_bid__ignore_slot_past_parent_lookahead                     OK
++ heze - gossip_execution_payload_bid__ignore_slot_too_far_future                            OK
++ heze - gossip_execution_payload_bid__reject_block_hash_equals_parent_block_hash            OK
++ heze - gossip_execution_payload_bid__reject_builder_index_out_of_range                     OK
++ heze - gossip_execution_payload_bid__reject_builder_not_active                             OK
++ heze - gossip_execution_payload_bid__reject_builder_not_payload_version                    OK
++ heze - gossip_execution_payload_bid__reject_execution_payment_nonzero                      OK
++ heze - gossip_execution_payload_bid__reject_incorrect_prev_randao                          OK
++ heze - gossip_execution_payload_bid__reject_invalid_signature                              OK
++ heze - gossip_execution_payload_bid__reject_slot_not_higher_than_parent                    OK
++ heze - gossip_execution_payload_bid__reject_too_many_blobs                                 OK
++ heze - gossip_execution_payload_bid__valid                                                 OK
++ heze - gossip_execution_payload_bid__valid_at_payload_attestation_due                      OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_after_empty_parent                    OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_decrease_exceeding_limit              OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_decrease_within_limit                 OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_increase_exceeding_limit              OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_increase_within_limit                 OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_parent_under_step                     OK
++ heze - gossip_execution_payload_bid__valid_gas_limit_target_equals_parent                  OK
++ heze - gossip_execution_payload_bid__valid_higher_value                                    OK
++ heze - gossip_execution_payload_bid__valid_max_blobs                                       OK
++ heze - gossip_execution_payload_bid__valid_on_head_parent_proposer_equivocation            OK
++ heze - gossip_execution_payload_bid__valid_on_head_parent_uses_parent_randao               OK
++ heze - gossip_execution_payload_bid__valid_parent_exit_unknown_pubkey                      OK
++ heze - gossip_execution_payload_bid__valid_parent_exit_wrong_source_address                OK
+  heze - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch            Skip
++ heze - gossip_execution_payload_bid__valid_slot_at_upper_disparity                         OK
++ heze - gossip_execution_payload_bid__valid_zero_value_first_bid                            OK
 ```
 ## EF - Networking - Gossip - Execution Payload Envelope [Preset: minimal]
 ```diff
@@ -4519,6 +4698,35 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_execution_payload_envelope__valid_max_transactions_withheld_parent          OK
 + gloas - gossip_execution_payload_envelope__valid_max_withdrawal_requests                   OK
 + gloas - gossip_execution_payload_envelope__valid_max_withdrawals                           OK
++ heze - gossip_execution_payload_envelope__ignore_block_unseen                              OK
++ heze - gossip_execution_payload_envelope__ignore_duplicate                                 OK
++ heze - gossip_execution_payload_envelope__ignore_pre_finalized                             OK
++ heze - gossip_execution_payload_envelope__reject_block_failed_validation                   OK
++ heze - gossip_execution_payload_envelope__reject_block_hash_mismatch                       OK
++ heze - gossip_execution_payload_envelope__reject_builder_index_mismatch                    OK
++ heze - gossip_execution_payload_envelope__reject_empty_transaction                         OK
++ heze - gossip_execution_payload_envelope__reject_execution_requests_root_mismatch          OK
++ heze - gossip_execution_payload_envelope__reject_gas_limit_mismatch                        OK
++ heze - gossip_execution_payload_envelope__reject_incorrect_timestamp                       OK
++ heze - gossip_execution_payload_envelope__reject_invalid_block_hash                        OK
++ heze - gossip_execution_payload_envelope__reject_invalid_signature                         OK
++ heze - gossip_execution_payload_envelope__reject_parent_beacon_block_root_mismatch         OK
++ heze - gossip_execution_payload_envelope__reject_parent_hash_mismatch                      OK
++ heze - gossip_execution_payload_envelope__reject_prev_randao_mismatch                      OK
++ heze - gossip_execution_payload_envelope__reject_slot_mismatch                             OK
++ heze - gossip_execution_payload_envelope__reject_too_many_transactions                     OK
++ heze - gossip_execution_payload_envelope__reject_too_many_transactions_parent_gas_limit    OK
++ heze - gossip_execution_payload_envelope__reject_too_many_transactions_withheld_parent     OK
++ heze - gossip_execution_payload_envelope__reject_withdrawals_mismatch                      OK
++ heze - gossip_execution_payload_envelope__valid                                            OK
++ heze - gossip_execution_payload_envelope__valid_max_builder_deposit_requests               OK
++ heze - gossip_execution_payload_envelope__valid_max_builder_exit_requests                  OK
++ heze - gossip_execution_payload_envelope__valid_max_consolidation_requests                 OK
++ heze - gossip_execution_payload_envelope__valid_max_transactions                           OK
++ heze - gossip_execution_payload_envelope__valid_max_transactions_parent_gas_limit          OK
++ heze - gossip_execution_payload_envelope__valid_max_transactions_withheld_parent           OK
++ heze - gossip_execution_payload_envelope__valid_max_withdrawal_requests                    OK
++ heze - gossip_execution_payload_envelope__valid_max_withdrawals                            OK
 ```
 ## EF - Networking - Gossip - Payload Attestation Message [Preset: minimal]
 ```diff
@@ -4535,6 +4743,19 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_payload_attestation_message__valid                                          OK
 + gloas - gossip_payload_attestation_message__valid_slot_at_lower_disparity                  OK
 + gloas - gossip_payload_attestation_message__valid_slot_at_upper_disparity                  OK
++ heze - gossip_payload_attestation_message__ignore_block_not_at_assigned_slot               OK
++ heze - gossip_payload_attestation_message__ignore_block_unseen                             OK
++ heze - gossip_payload_attestation_message__ignore_duplicate                                OK
++ heze - gossip_payload_attestation_message__ignore_not_current_slot                         OK
++ heze - gossip_payload_attestation_message__ignore_slot_outside_lower_disparity             OK
++ heze - gossip_payload_attestation_message__ignore_slot_outside_upper_disparity             OK
++ heze - gossip_payload_attestation_message__reject_block_failed_validation                  OK
++ heze - gossip_payload_attestation_message__reject_invalid_signature                        OK
++ heze - gossip_payload_attestation_message__reject_validator_index_out_of_range             OK
++ heze - gossip_payload_attestation_message__reject_validator_not_in_ptc                     OK
++ heze - gossip_payload_attestation_message__valid                                           OK
++ heze - gossip_payload_attestation_message__valid_slot_at_lower_disparity                   OK
++ heze - gossip_payload_attestation_message__valid_slot_at_upper_disparity                   OK
 ```
 ## EF - Networking - Gossip - Proposer Preferences [Preset: minimal]
 ```diff
@@ -4565,6 +4786,31 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_proposer_preferences__valid_dependent_block_on_fork                         OK
 + gloas - gossip_proposer_preferences__valid_genesis_dependent_root_at_lookahead_epoch       OK
 + gloas - gossip_proposer_preferences__valid_genesis_dependent_root_in_genesis_epoch         OK
++ heze - gossip_proposer_preferences__ignore_dependent_block_not_possible                    OK
++ heze - gossip_proposer_preferences__ignore_dependent_block_state_unavailable               OK
++ heze - gossip_proposer_preferences__ignore_dependent_block_unseen                          OK
++ heze - gossip_proposer_preferences__ignore_duplicate                                       OK
++ heze - gossip_proposer_preferences__ignore_far_future_slot                                 OK
++ heze - gossip_proposer_preferences__ignore_outside_lookahead_disparity                     OK
++ heze - gossip_proposer_preferences__ignore_outside_slot_start_disparity                    OK
++ heze - gossip_proposer_preferences__ignore_slot_after_lookahead                            OK
++ heze - gossip_proposer_preferences__ignore_slot_before_lookahead                           OK
++ heze - gossip_proposer_preferences__ignore_slot_from_past_epoch                            OK
++ heze - gossip_proposer_preferences__reject_dependent_block_at_lookahead_epoch_start        OK
++ heze - gossip_proposer_preferences__reject_invalid_signature                               OK
++ heze - gossip_proposer_preferences__reject_non_genesis_dependent_root_at_lookahead_epoch   OK
++ heze - gossip_proposer_preferences__reject_non_genesis_dependent_root_in_genesis_epoch     OK
++ heze - gossip_proposer_preferences__reject_wrong_proposer                                  OK
++ heze - gossip_proposer_preferences__valid                                                  OK
++ heze - gossip_proposer_preferences__valid_at_first_lookahead_slot                          OK
++ heze - gossip_proposer_preferences__valid_at_last_lookahead_slot                           OK
++ heze - gossip_proposer_preferences__valid_at_lookahead_disparity_edge                      OK
++ heze - gossip_proposer_preferences__valid_at_slot_start_disparity_edge                     OK
++ heze - gossip_proposer_preferences__valid_dependent_block_across_empty_epochs              OK
++ heze - gossip_proposer_preferences__valid_dependent_block_is_head                          OK
++ heze - gossip_proposer_preferences__valid_dependent_block_on_fork                          OK
++ heze - gossip_proposer_preferences__valid_genesis_dependent_root_at_lookahead_epoch        OK
++ heze - gossip_proposer_preferences__valid_genesis_dependent_root_in_genesis_epoch          OK
 ```
 ## EF - Networking - Gossip - Proposer Slashing [Preset: minimal]
 ```diff
@@ -4586,6 +4832,15 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_proposer_slashing__reject_proposer_not_slashable                            OK
 + gloas - gossip_proposer_slashing__reject_slots_not_matching                                OK
 + gloas - gossip_proposer_slashing__valid                                                    OK
++ heze - gossip_proposer_slashing__ignore_already_seen                                       OK
++ heze - gossip_proposer_slashing__reject_headers_identical                                  OK
++ heze - gossip_proposer_slashing__reject_invalid_signature_1                                OK
++ heze - gossip_proposer_slashing__reject_invalid_signature_2                                OK
++ heze - gossip_proposer_slashing__reject_proposer_index_out_of_range                        OK
++ heze - gossip_proposer_slashing__reject_proposer_indices_not_matching                      OK
++ heze - gossip_proposer_slashing__reject_proposer_not_slashable                             OK
++ heze - gossip_proposer_slashing__reject_slots_not_matching                                 OK
++ heze - gossip_proposer_slashing__valid                                                     OK
 ```
 ## EF - Networking - Gossip - Sync Committee Contribution And Proof [Preset: minimal]
 ```diff
@@ -8943,6 +9198,202 @@ ConsensusSpecPreset-minimal
   Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/observed_justif Skip
   Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/observed_justif Skip
   Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/slot_head_varia Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/basic/pyspec_tests/fast_confirm_an_epoc Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/basic/pyspec_tests/fast_confirm_with_as Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/basic/pyspec_tests/fast_confirm_with_lo Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slot Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slot Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_mu Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_si Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_head_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/ffg/pyspec_tests/will_current_target_be Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/ffg/pyspec_tests/will_current_target_be Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_ch Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_ch Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/empty_slo Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/empty_slo Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_confir Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_to Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_to Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_no_res Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_no_res Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_resets Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_revert Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_revert Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_revert Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_revert Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/reset_to_f Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/current_slot_hea Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/fcr_invariants_m Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/gu_snapshot_init Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/observed_justifi Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/observed_justifi Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/observed_justifi Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/observed_justifi Skip
+  Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/slot_head_variab Skip
 ```
 ## ForkChoice
 ```diff
@@ -9373,6 +9824,98 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/gloas/fork_choice/should_apply_proposer_boost/pyspec_tests/should_app OK
 + ForkChoice - minimal/gloas/fork_choice/withholding/pyspec_tests/withholding_attack         OK
 + ForkChoice - minimal/gloas/fork_choice/withholding/pyspec_tests/withholding_attack_unviabl OK
++ ForkChoice - minimal/heze/fork_choice/deposit_with_reorg/pyspec_tests/new_validator_deposi OK
++ ForkChoice - minimal/heze/fork_choice/ex_ante/pyspec_tests/ex_ante_sandwich_with_honest_at OK
++ ForkChoice - minimal/heze/fork_choice/ex_ante/pyspec_tests/ex_ante_sandwich_without_attest OK
++ ForkChoice - minimal/heze/fork_choice/ex_ante/pyspec_tests/ex_ante_vanilla                 OK
++ ForkChoice - minimal/heze/fork_choice/filter_node_tree_variants/pyspec_tests/get_filtered_ OK
++ ForkChoice - minimal/heze/fork_choice/filter_node_tree_variants/pyspec_tests/get_head_prun OK
++ ForkChoice - minimal/heze/fork_choice/filter_node_tree_variants/pyspec_tests/get_head_prun OK
++ ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/chain_no_attestations          OK
++ ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/discard_equivocations_on_attes OK
++ ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/discard_equivocations_slashed_ OK
++ ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/filtered_block_tree            OK
++ ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/genesis                        OK
++ ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/get_head_empty_payload_tiebrea OK
++ ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/get_head_full_payload_tiebreak OK
++ ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_slashe OK
++ ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier_weig OK
++ ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/split_tie_breaker_no_attestati OK
++ ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/voting_source_beyond_two_epoch OK
++ ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/voting_source_within_two_epoch OK
++ ForkChoice - minimal/heze/fork_choice/get_parent_payload_status/pyspec_tests/get_parent_pa OK
++ ForkChoice - minimal/heze/fork_choice/on_attestation/pyspec_tests/validate_on_attestation_ OK
++ ForkChoice - minimal/heze/fork_choice/on_attestation/pyspec_tests/validate_on_attestation_ OK
++ ForkChoice - minimal/heze/fork_choice/on_attestation/pyspec_tests/validate_on_attestation_ OK
++ ForkChoice - minimal/heze/fork_choice/on_attestation/pyspec_tests/validate_on_attestation_ OK
++ ForkChoice - minimal/heze/fork_choice/on_attestation/pyspec_tests/validate_on_attestation_ OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/basic                          OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/incompatible_justification_upd OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/incompatible_justification_upd OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/justification_update_beginning OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/justification_update_end_of_ep OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/justification_withholding      OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/justification_withholding_reve OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/justified_update_always_if_bet OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/justified_update_monotonic     OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/justified_update_not_realized_ OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/new_finalized_slot_is_justifie OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/not_pull_up_current_epoch_bloc OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root       OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_before_finalized      OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_checkpoints           OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_finalized_skip_slots  OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_finalized_skip_slots_ OK
+  ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_future_block          Skip
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_parent_full_accepts_v OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_parent_full_rejects_u OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/proposer_boost                 OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_block  OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_slot_ OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/pull_up_on_tick                OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/pull_up_past_epoch_block       OK
++ ForkChoice - minimal/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - minimal/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - minimal/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - minimal/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - minimal/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - minimal/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - minimal/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - minimal/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - minimal/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - minimal/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - minimal/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - minimal/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - minimal/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - minimal/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - minimal/heze/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - minimal/heze/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo OK
++ ForkChoice - minimal/heze/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo OK
++ ForkChoice - minimal/heze/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo OK
++ ForkChoice - minimal/heze/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo OK
++ ForkChoice - minimal/heze/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo OK
++ ForkChoice - minimal/heze/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo OK
++ ForkChoice - minimal/heze/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo OK
++ ForkChoice - minimal/heze/fork_choice/payload_data_availability/pyspec_tests/payload_data_ OK
++ ForkChoice - minimal/heze/fork_choice/payload_data_availability/pyspec_tests/payload_data_ OK
++ ForkChoice - minimal/heze/fork_choice/payload_data_availability/pyspec_tests/payload_data_ OK
++ ForkChoice - minimal/heze/fork_choice/payload_timeliness/pyspec_tests/payload_timeliness_a OK
++ ForkChoice - minimal/heze/fork_choice/payload_timeliness/pyspec_tests/payload_timeliness_a OK
++ ForkChoice - minimal/heze/fork_choice/payload_timeliness/pyspec_tests/payload_timeliness_s OK
++ ForkChoice - minimal/heze/fork_choice/reorg/pyspec_tests/delayed_justification_current_epo OK
++ ForkChoice - minimal/heze/fork_choice/reorg/pyspec_tests/delayed_justification_previous_ep OK
++ ForkChoice - minimal/heze/fork_choice/reorg/pyspec_tests/include_votes_another_empty_chain OK
++ ForkChoice - minimal/heze/fork_choice/reorg/pyspec_tests/include_votes_another_empty_chain OK
++ ForkChoice - minimal/heze/fork_choice/reorg/pyspec_tests/include_votes_another_empty_chain OK
++ ForkChoice - minimal/heze/fork_choice/reorg/pyspec_tests/simple_attempted_reorg_delayed_ju OK
++ ForkChoice - minimal/heze/fork_choice/reorg/pyspec_tests/simple_attempted_reorg_delayed_ju OK
++ ForkChoice - minimal/heze/fork_choice/reorg/pyspec_tests/simple_attempted_reorg_without_en OK
++ ForkChoice - minimal/heze/fork_choice/should_apply_proposer_boost/pyspec_tests/should_appl OK
++ ForkChoice - minimal/heze/fork_choice/should_apply_proposer_boost/pyspec_tests/should_appl OK
++ ForkChoice - minimal/heze/fork_choice/should_apply_proposer_boost/pyspec_tests/should_appl OK
++ ForkChoice - minimal/heze/fork_choice/should_apply_proposer_boost/pyspec_tests/should_appl OK
++ ForkChoice - minimal/heze/fork_choice/withholding/pyspec_tests/withholding_attack          OK
++ ForkChoice - minimal/heze/fork_choice/withholding/pyspec_tests/withholding_attack_unviable OK
 ```
 ## Sync
 ```diff

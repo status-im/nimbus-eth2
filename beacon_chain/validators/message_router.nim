@@ -745,7 +745,7 @@ proc routePayloadAttestationMessage*(
 
 proc validateAndPublishEnvelope*(
     router: ref MessageRouter,
-    signedEnvelope: AnySignedExecutionPayloadEnvelope,
+    signedEnvelope: ForkySignedExecutionPayloadEnvelope,
     local = false
 ): Future[Result[void, cstring]] {.async: (raises: [CancelledError]).} =
   ## ``local`` is for the envelope of a block that a validator of this node
@@ -799,11 +799,13 @@ proc validateAndPublishEnvelope*(
 
 proc routeExecutionPayloadEnvelope*(
     router: ref MessageRouter,
-    signedBlock: gloas.SignedBeaconBlock | pq.SignedBeaconBlock | heze.SignedBeaconBlock,
-    signedEnvelope: AnySignedExecutionPayloadEnvelope,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                 pq.SignedBeaconBlock,
+    signedEnvelope: ForkySignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
     local = false
 ): Future[Result[void, cstring]] {.async: (raises: [CancelledError]).} =
+  static: doAssert typeof(signedEnvelope).kind == typeof(signedBlock).kind
   (await router.validateAndPublishEnvelope(signedEnvelope, local)).isOkOr:
     return err(error())
 

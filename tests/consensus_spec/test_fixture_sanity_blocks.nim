@@ -18,7 +18,7 @@ from std/sequtils import countIt
 from ../../beacon_chain/spec/presets import
   const_preset, defaultRuntimeConfig, readRuntimeConfig
 from ./fixtures_utils import
-  SSZ, SszTestsDir, hash_tree_root, loadBlock,
+  SSZ, SszTestsDir, hasStaleFixtures, hash_tree_root, loadBlock,
   loadForkedState, parseTest, readSszBytes, toSszType
 
 proc runTest(

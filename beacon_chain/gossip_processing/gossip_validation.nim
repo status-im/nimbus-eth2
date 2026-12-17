@@ -559,34 +559,6 @@ template validateBeaconBlockPerFork(
       blob_params.MAX_BLOBS_PER_BLOCK):
     return dag.checkedReject("BeaconBlock: too many blob kzg commitments")
 
-template validateGloasBlockBodyLimits(
-    dag: ChainDAGRef, signed_beacon_block: untyped): untyped =
-  template body: untyped = signed_beacon_block.message.body
-  # [REJECT] The counts of `block.body.parent_execution_requests` are within
-  # their respective limits.
-  template parent_execution_requests: untyped =
-    body.parent_execution_requests
-  if parent_execution_requests.withdrawals.lenu64 >
-      MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("BeaconBlock: too many withdrawal requests")
-  if parent_execution_requests.consolidations.lenu64 >
-      MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("BeaconBlock: too many consolidation requests")
-  if parent_execution_requests.builder_deposits.lenu64 >
-      MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("BeaconBlock: too many builder deposit requests")
-  if parent_execution_requests.builder_exits.lenu64 >
-      MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("BeaconBlock: too many builder exit requests")
-
-  # [REJECT] The counts of the block body operations are within their
-  # respective limits.
-  when typeof(signed_beacon_block).kind < ConsensusFork.Heze:
-    if body.deposits.lenu64 != 0:
-      return dag.checkedReject("BeaconBlock: block must not contain deposits")
-  verify_block_body_operation_limits(body).isOkOr:
-    return dag.checkedReject(error)
-
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/gloas/p2p-interface.md#modified-beacon_block
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/p2p-interface.md#modified-verify_block_body_operation_limits
 template validateBeaconBlockPerFork(
@@ -649,7 +621,19 @@ template validateBeaconBlockPerFork(
     if not has_valid_signature_counts(blck.body):
       return dag.checkedReject("BeaconBlock: too many signatures")
   else:
-    dag.validateGloasBlockBodyLimits(signed_beacon_block)
+    # [REJECT] The counts of `block.body.parent_execution_requests` are within
+    # their respective limits.
+    verify_execution_requests_limits(
+        blck.body.parent_execution_requests).isOkOr:
+      return dag.checkedReject(error)
+
+    # [REJECT] The counts of the block body operations are within their
+    # respective limits.
+    when typeof(signed_beacon_block).kind < ConsensusFork.Heze:
+      if blck.body.deposits.lenu64 != 0:
+        return dag.checkedReject("BeaconBlock: block must not contain deposits")
+    verify_block_body_operation_limits(blck.body).isOkOr:
+      return dag.checkedReject(error)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#beacon_block
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/bellatrix/p2p-interface.md#modified-beacon_block
@@ -851,7 +835,7 @@ proc get_max_payload_gas_limit(
 proc validateExecutionPayload*(
     dag: ChainDAGRef, quarantine: ref Quarantine,
     envelopeQuarantine: ref EnvelopeQuarantine,
-    signed_execution_payload_envelope: AnySignedExecutionPayloadEnvelope,
+    signed_execution_payload_envelope: ForkySignedExecutionPayloadEnvelope,
     wallTime: BeaconTime): Result[void, ValidationError] =
   template envelope: untyped = signed_execution_payload_envelope.message
   template payload: auto = envelope.payload
@@ -954,21 +938,12 @@ proc validateExecutionPayload*(
 
   # [REJECT] The execution request counts are within their limits
   template reqs: untyped = envelope.execution_requests
-  if reqs.deposits.lenu64 > MAX_DEPOSIT_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("ExecutionPayload: too many deposit requests")
   when isPq:
-    verify_execution_requests_limits(reqs).isOkOr:
-      return dag.checkedReject(error)
-  if reqs.withdrawals.lenu64 > MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("ExecutionPayload: too many withdrawal requests")
-  if reqs.consolidations.lenu64 > MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject(
-      "ExecutionPayload: too many consolidation requests")
-  if reqs.builder_deposits.lenu64 > MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject(
-      "ExecutionPayload: too many builder deposit requests")
-  if reqs.builder_exits.lenu64 > MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("ExecutionPayload: too many builder exit requests")
+    # The limits of a PQ payload's requests leave its deposits out
+    if reqs.deposits.lenu64 > MAX_DEPOSIT_REQUESTS_PER_PAYLOAD:
+      return dag.checkedReject("ExecutionPayload: too many deposit requests")
+  verify_execution_requests_limits(reqs).isOkOr:
+    return dag.checkedReject(error)
 
   # [REJECT] The number of withdrawals is within the limit
   if payload.withdrawals.lenu64 > MAX_WITHDRAWALS_PER_PAYLOAD:
@@ -2154,14 +2129,7 @@ proc validateExecutionPayloadBid*(
         executionParent =
           dag.executionParent(parentBlck, bid.parent_block_hash).valueOr:
             return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
-        parentPayload =
-          when isPqBid:
-            dag.db.getPqExecutionPayloadEnvelope(executionParent.root)
-          else:
-            dag.db.getExecutionPayloadEnvelope(executionParent.root)
-      if parentPayload.isNone and
-          executionParent.slot.epoch() >= dag.cfg.GLOAS_FORK_EPOCH:
-        return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
+        builder = addr forkyState.data.builders.item(bid.builder_index)
 
       withConsensusFork(
           dag.cfg.consensusForkAtEpoch(executionParent.slot.epoch())):
@@ -2170,17 +2138,19 @@ proc validateExecutionPayloadBid*(
               consensusFork, executionParent.root).valueOr:
             return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
 
-      # [IGNORE] The parent's payload does not try to exit the builder
-      if parentPayload.isSome and
-          executionParent.root == bid.parent_block_root and
-          parentPayload.get().message.execution_requests.builder_exits.anyIt(
-            (when isPqBid:
-              # [Modified in PQ]
-              xmssPubkeyFromRequest(it.pubkey) == builder[].pubkey
-            else:
-              it.pubkey == builder[].pubkey) and
-            it.source_address == builder[].execution_address):
-        return errIgnore("ExecutionPayloadBid: builder may exit")
+          # [IGNORE] The parent's payload does not try to exit the builder.
+          # A payload before the PQ fork cannot name the leanXMSS key of a
+          # builder of a PQ bid, nor the other way around.
+          when (consensusFork == ConsensusFork.Pq) == isPqBid:
+            if executionParent.root == bid.parent_block_root and
+                parentPayload.message.execution_requests.builder_exits.anyIt(
+                  (when isPqBid:
+                    # [Modified in PQ]
+                    xmssPubkeyFromRequest(it.pubkey) == builder[].pubkey
+                  else:
+                    it.pubkey == builder[].pubkey) and
+                  it.source_address == builder[].execution_address):
+              return errIgnore("ExecutionPayloadBid: builder may exit")
 
           # [IGNORE] The bid's gas limit is compatible with the proposer's
           # target gas limit
