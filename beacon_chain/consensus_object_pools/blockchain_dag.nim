@@ -2609,7 +2609,7 @@ proc pruneDataColumns*(dag: ChainDAGRef, slot: Slot) =
   ## the retention window at the wall clock `slot`
   let
     horizon =
-      (dag.cfg.MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS + 1) * SLOTS_PER_EPOCH
+      (dag.cfg.MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS + 1) * SLOTS_PER_EPOCH
     # Measure the window from the head when it is behind, so that a wall clock
     # that is too far ahead can't prune columns that are still needed. This
     # also keeps pruning below the head: `getBlockRange` finds no block at or
