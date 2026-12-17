@@ -762,8 +762,7 @@ func compute_execution_block_hash*(blck: ForkyBeaconBlock): Eth2Digest =
   blck.body.compute_execution_block_hash(blck.parent_root)
 
 func compute_execution_block_hash*(
-    envelope: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope |
-              izar.ExecutionPayloadEnvelope |
+    envelope: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope | izar.ExecutionPayloadEnvelope |
               pq.PqExecutionPayloadEnvelope): Eth2Digest =
   const consensusFork = typeof(envelope).kind
   compute_execution_block_hash(

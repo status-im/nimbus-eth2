@@ -1027,12 +1027,11 @@ proc delDataColumnSidecars*(
 proc putExecutionPayloadEnvelope*(
     db: BeaconChainDB, value: ForkySignedExecutionPayloadEnvelope) =
   template key: untyped = value.message.beacon_block_root
-  db.envelopes.putSZSSZ(key.data, value)
-
-proc putExecutionPayloadEnvelope*(
-    db: BeaconChainDB, value: PqSignedExecutionPayloadEnvelope) =
-  template key: untyped = value.message.beacon_block_root
-  db.pqEnvelopes.putSZSSZ(key.data, value)
+  when value is PqSignedExecutionPayloadEnvelope:
+    # PQ envelopes, signed with leanXMSS, have a table of their own
+    db.pqEnvelopes.putSZSSZ(key.data, value)
+  else:
+    db.envelopes.putSZSSZ(key.data, value)
 
 proc delExecutionPayloadEnvelope*(db: BeaconChainDB, root: Eth2Digest): bool =
   var deleted = false
@@ -1307,15 +1306,6 @@ proc getSidecar*(
     sidecar: var (fulu.DataColumnSidecar | gloas.DataColumnSidecar)): bool =
   db.getDataColumnSidecar(root, index, sidecar)
 
-proc getExecutionPayloadEnvelope*(
-    db: BeaconChainDB, consensusFork: static ConsensusFork, root: Eth2Digest
-): Opt[consensusFork.TrustedSignedExecutionPayloadEnvelope] =
-  if db.envelopes == nil:
-    return Opt.none(consensusFork.TrustedSignedExecutionPayloadEnvelope)
-  result.ok(default(consensusFork.TrustedSignedExecutionPayloadEnvelope))
-  if db.envelopes.getSZSSZ(root.data, result.get) != GetResult.found:
-    result.err()
-
 proc getPqExecutionPayloadEnvelope*(db: BeaconChainDB, root: Eth2Digest):
     Opt[PqTrustedSignedExecutionPayloadEnvelope] =
   if db.pqEnvelopes == nil:
@@ -1323,6 +1313,19 @@ proc getPqExecutionPayloadEnvelope*(db: BeaconChainDB, root: Eth2Digest):
   result.ok(PqTrustedSignedExecutionPayloadEnvelope())
   if db.pqEnvelopes.getSZSSZ(root.data, result.get) != GetResult.found:
     result.err()
+
+proc getExecutionPayloadEnvelope*(
+    db: BeaconChainDB, consensusFork: static ConsensusFork, root: Eth2Digest
+): Opt[consensusFork.TrustedSignedExecutionPayloadEnvelope] =
+  when consensusFork == ConsensusFork.Pq:
+    # PQ envelopes, signed with leanXMSS, have a table of their own
+    db.getPqExecutionPayloadEnvelope(root)
+  else:
+    if db.envelopes == nil:
+      return Opt.none(consensusFork.TrustedSignedExecutionPayloadEnvelope)
+    result.ok(default(consensusFork.TrustedSignedExecutionPayloadEnvelope))
+    if db.envelopes.getSZSSZ(root.data, result.get) != GetResult.found:
+      result.err()
 
 proc getExecutionPayloadEnvelopeSZ*(db: BeaconChainDB, root: Eth2Digest,
                                     data: var seq[byte]): bool =

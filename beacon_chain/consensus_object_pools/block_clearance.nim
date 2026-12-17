@@ -585,8 +585,9 @@ proc addBackfillBlock*(
 
 proc addHeadExecutionPayload*(
     dag: ChainDAGRef,
-    signedBlock: gloas.SignedBeaconBlock | pq.SignedBeaconBlock,
-    signedEnvelope: AnySignedExecutionPayloadEnvelope,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                 pq.SignedBeaconBlock,
+    signedEnvelope: ForkySignedExecutionPayloadEnvelope,
     optimisticStatus: OptimisticStatus,
 ): Result[BlockRef, PayloadVerifierError] =
   ## Try adding the execution payload envelope to the head block, which should
@@ -662,10 +663,8 @@ proc addHeadExecutionPayload*(
   # execution_payload: The node has received a `SignedExecutionPayloadEnvelope`
   # (from P2P or API) that is successfully imported on the fork-choice
   # `on_execution_payload_envelope` handler
-  # TODO PQ: `execution_payload` events for PQ envelopes
-  when signedEnvelope is gloas.SignedExecutionPayloadEnvelope:
-    if not isNil(dag.onEnvelopeAdded):
-      dag.onEnvelopeAdded(signedEnvelope)
+  if not isNil(dag.onEnvelopeAdded):
+    dag.onEnvelopeAdded(EventExecutionPayloadGossipObject.init(signedEnvelope))
 
   ok(blck)
 

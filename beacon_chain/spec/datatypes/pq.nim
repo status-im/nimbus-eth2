@@ -69,8 +69,9 @@ const
   DOMAIN_ORBIT* = DomainType([byte 0x12, 0x00, 0x00, 0x00])
 
   # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/heze/beacon-chain.md#execution-layer-triggered-requests
-  VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE*: byte = 0x05
-  BUILDER_PQ_REGISTRATION_REQUEST_TYPE*: byte = 0x06
+  # `VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE` (0x05) and
+  # `BUILDER_PQ_REGISTRATION_REQUEST_TYPE` (0x06) are those of Heze, in
+  # `constants`
 
   # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#execution-layer-triggered-requests
   VALIDATOR_PREREGISTRATION_REQUEST_TYPE*: byte = 0x07
@@ -513,7 +514,9 @@ type
 
   AnyValidator* = Validator | PqValidator
   AnySignedExecutionPayloadEnvelope* =
-    gloas.SignedExecutionPayloadEnvelope | PqSignedExecutionPayloadEnvelope
+    gloas.SignedExecutionPayloadEnvelope |
+    heze.SignedExecutionPayloadEnvelope |
+    PqSignedExecutionPayloadEnvelope
   AnyBuilder* = gloas.Builder | PqBuilder
 
 func shortLog*(v: SomeBeaconBlock): auto =

@@ -482,9 +482,9 @@ proc verify_execution_payload_bid_signature*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-verify_execution_payload_envelope_signature
 func compute_execution_payload_envelope_signing_root*(
     fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
-    msg: gloas.ExecutionPayloadEnvelope | gloas.TrustedExecutionPayloadEnvelope |
-         heze.ExecutionPayloadEnvelope | heze.TrustedExecutionPayloadEnvelope |
-         izar.ExecutionPayloadEnvelope | izar.TrustedExecutionPayloadEnvelope |
+    msg: gloas.ExecutionPayloadEnvelope |
+         gloas.TrustedExecutionPayloadEnvelope |
+         heze.ExecutionPayloadEnvelope | izar.ExecutionPayloadEnvelope | heze.TrustedExecutionPayloadEnvelope | izar.TrustedExecutionPayloadEnvelope |
          PqExecutionPayloadEnvelope | PqTrustedExecutionPayloadEnvelope):
     Eth2Digest =
   let

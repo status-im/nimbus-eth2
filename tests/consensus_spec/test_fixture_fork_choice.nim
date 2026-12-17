@@ -242,9 +242,14 @@ proc loadOps(
           pqExecutionPayload: parseTest(
             path/filename & ".ssz_snappy", SSZ,
             PqSignedExecutionPayloadEnvelope))
+      elif fork >= ConsensusFork.Heze:
+        result.add Operation(kind: opOnHezeExecutionPayload,
+          hezeExecutionPayload: parseTest(
+            path/filename & ".ssz_snappy", SSZ,
+            heze.SignedExecutionPayloadEnvelope))
       else:
-        result.add Operation(kind: opOnExecutionPayload,
-          executionPayload: parseTest(
+        result.add Operation(kind: opOnGloasExecutionPayload,
+          gloasExecutionPayload: parseTest(
             path/filename & ".ssz_snappy", SSZ,
             gloas.SignedExecutionPayloadEnvelope))
     elif step.hasKey"payload_attestation" or
@@ -619,20 +624,7 @@ proc doRunTest(
     of opInvalidateHash:
       invalidatedHashes[step.invalidatedHash] = step.latestValidHash
     of opOnPqExecutionPayload:
-      let envBlockRoot = step.pqExecutionPayload.message.beacon_block_root
-      var valid = false
-      if envBlockRoot in gloasBlocks:
-        withBlck(gloasBlocks[envBlockRoot]):
-          when consensusFork == ConsensusFork.Pq:
-            let addRes = stores.dag.addHeadExecutionPayload(
-              forkyBlck, step.pqExecutionPayload,
-              OptimisticStatus.notValidated)
-            if addRes.isOk:
-              doAssert stores.fkChoice[].on_execution_payload(
-                stores.dag.cfg, stores.dag.timeParams,
-                step.pqExecutionPayload).isOk
-            valid = addRes.isOk
-      doAssert valid == step.valid
+      stepOnExecutionPayload(step.pqExecutionPayload, step.valid)
     of opOnPqPayloadAttestation:
       # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/fork-choice.md#modified-on_payload_attestation_message
       # This suite has no gossip layer, which is what checks the signature
@@ -647,20 +639,10 @@ proc doRunTest(
           stores.fkChoice[].on_payload_attestation_message(
             dag, pa.validator_index, pa.data, time).isOk
       doAssert valid == step.valid
-    of opOnExecutionPayload:
-      let envBlockRoot = step.executionPayload.message.beacon_block_root
-      var valid = false
-      if envBlockRoot in gloasBlocks:
-        withBlck(gloasBlocks[envBlockRoot]):
-          when consensusFork == ConsensusFork.Gloas:
-            let addRes = stores.dag.addHeadExecutionPayload(
-              forkyBlck, step.executionPayload, OptimisticStatus.notValidated)
-            if addRes.isOk:
-              doAssert stores.fkChoice[].on_execution_payload(
-                stores.dag.cfg, stores.dag.timeParams,
-                step.executionPayload).isOk
-            valid = addRes.isOk
-      doAssert valid == step.valid
+    of opOnGloasExecutionPayload:
+      stepOnExecutionPayload(step.gloasExecutionPayload, step.valid)
+    of opOnHezeExecutionPayload:
+      stepOnExecutionPayload(step.hezeExecutionPayload, step.valid)
     of opOnPayloadAttestation:
       let pa = step.payloadAttestation
       # This suite has no gossip layer, so mirror the

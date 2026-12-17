@@ -328,20 +328,6 @@ type
     epoch*: Epoch
     bid*: BlockId
 
-  ShufflingRef* = ref object
-    ## Attestation committee shuffling that determines when validators have
-    ## duties - determined with one epoch of look-ahead - the dependent root is
-    ## the block root that is the last to affect the shuffling outcome.
-    epoch*: Epoch
-    attester_dependent_root*: Eth2Digest
-      ## Root of the block that determined the shuffling - this is the last
-      ## block that was applied in (epoch - 2).
-
-    shuffled_active_validator_indices*: seq[ValidatorIndex]
-
-    isPq*: bool
-      ## Whether the shuffling is of a PQ epoch
-
   ForkChoiceBalance* = distinct Gwei
 
   EpochRef* = ref object
@@ -686,9 +672,7 @@ func init*(
 
 func init*(
     T: typedesc[EventExecutionPayloadGossipObject],
-    v: gloas.SignedExecutionPayloadEnvelope |
-       heze.SignedExecutionPayloadEnvelope |
-       izar.SignedExecutionPayloadEnvelope,
+    v: ForkySignedExecutionPayloadEnvelope,
 ): EventExecutionPayloadGossipObject =
   EventExecutionPayloadGossipObject(
     slot: v.message.slot,
