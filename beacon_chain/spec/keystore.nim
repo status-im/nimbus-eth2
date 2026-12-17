@@ -1414,6 +1414,51 @@ proc decryptPqKeystore*(keystore: PqKeystore,
                         password: KeystorePass): KsResult[PqKeystoreSeed] =
   decryptPqKeystore(keystore, password, nil)
 
+# Key derivation of many keystores on several threads: the decryption key of
+# each is derived apart from the cache, which is not shared between threads,
+# then stored in it, where `decryptKeystore` and `decryptPqKeystore` find it.
+
+type
+  KdfKeyJob* = object
+    ## The key derivation of one keystore, for `deriveKdfKey`. Holds no
+    ## garbage-collected memory of its own, so that another thread may run
+    ## it: ``crypto`` and ``password`` must outlive the job.
+    crypto*: ptr Crypto
+    password*: ptr KeystorePass
+    pq*: bool
+      ## An ERC-8519 keystore, whose decryption key is `pqKeyLen` bytes
+    status*: DecryptionStatus
+    keyLen*: int
+    key*: array[pqKeyLen, byte]
+
+proc deriveKdfKey*(job: var KdfKeyJob) {.gcsafe, raises: [].} =
+  ## Runs the key derivation function of ``job``, the costly part of
+  ## decrypting a keystore. Safe on any thread.
+  var decKey: seq[byte]
+  job.status =
+    if job.pq:
+      getPqDecryptionKey(job.crypto[], job.password[], decKey)
+    else:
+      getDecryptionKey(job.crypto[], job.password[], decKey)
+  if job.status == DecryptionStatus.Success:
+    if decKey.len > job.key.len:
+      job.status = DecryptionStatus.InvalidKeystore
+    else:
+      job.keyLen = decKey.len
+      job.key[0 ..< decKey.len] = decKey
+  burnMem(decKey)
+
+func hasCachedKey*(cache: KeystoreCacheRef, crypto: Crypto,
+                   password: KeystorePass): bool =
+  cache.getCachedKey(crypto, password).isSome()
+
+proc setCachedKey*(cache: KeystoreCacheRef, job: var KdfKeyJob) =
+  ## Stores the key that ``job`` derived, then erases it from ``job``.
+  if job.status == DecryptionStatus.Success:
+    cache.setCachedKey(
+      job.crypto[], job.password[], job.key.toOpenArray(0, job.keyLen - 1))
+  burnMem(job.key)
+
 func pqLocalKey*(seed: PqKeystoreSeed): ValidatorPrivKey =
   ## Validators are known to the validator pool, the slashing protection
   ## database and the keymanager API by a BLS public key. The validator of an

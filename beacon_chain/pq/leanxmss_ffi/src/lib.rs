@@ -251,6 +251,85 @@ pub unsafe extern "C" fn leanxmss_key_from_cache(
     }
 }
 
+/// The `count` caches at `caches`, of `cache_lens` bytes each; `None` for a
+/// null address.
+///
+/// # Safety
+/// `caches` and `cache_lens` must hold `count` entries, each address readable
+/// for its size.
+unsafe fn caches_at<'a>(caches: *const *const u8, cache_lens: *const usize, count: usize) -> Vec<Option<&'a [u8]>> {
+    (0..count)
+        .map(|i| {
+            let (cache, len) = unsafe { (*caches.add(i), *cache_lens.add(i)) };
+            (!cache.is_null()).then(|| unsafe { std::slice::from_raw_parts(cache, len) })
+        })
+        .collect()
+}
+
+/// Writes the `count` results of `run_many` to `keys_out`, null for a
+/// failure. Returns the number of keys.
+///
+/// # Safety
+/// `keys_out` must have room for as many pointers as `keys` has entries.
+unsafe fn store_keys<T>(keys: Vec<Option<T>>, keys_out: *mut *mut T) -> usize {
+    let mut stored = 0;
+    for (i, key) in keys.into_iter().enumerate() {
+        let ptr = match key {
+            Some(key) => {
+                stored += 1;
+                Box::into_raw(Box::new(key))
+            }
+            None => std::ptr::null_mut(),
+        };
+        unsafe { *keys_out.add(i) = ptr };
+    }
+    stored
+}
+
+/// `leanxmss_key_from_cache` for `count` keys in parallel on up to `threads`
+/// threads (0: one per core). `seeds` holds `count` 32-byte seeds and
+/// `pubkeys` `count` 40-byte public keys back to back; `caches` and
+/// `cache_lens` the address and size of the cache of each key. `keys_out`
+/// receives `count` key pointers, null for a cache that is refused. Returns
+/// the number of keys loaded.
+///
+/// # Safety
+/// Buffers must be valid for the sizes given above.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn leanxmss_key_from_cache_many(
+    seeds: *const u8,
+    pubkeys: *const u8,
+    caches: *const *const u8,
+    cache_lens: *const usize,
+    count: usize,
+    threads: usize,
+    keys_out: *mut *mut LeanXmssKey,
+) -> usize {
+    if count == 0
+        || seeds.is_null()
+        || pubkeys.is_null()
+        || caches.is_null()
+        || cache_lens.is_null()
+        || keys_out.is_null()
+    {
+        return 0;
+    }
+    let seeds: Vec<[u8; 32]> = (0..count).map(|i| unsafe { seed_at(seeds, i) }).collect();
+    let pubkeys: Vec<[u8; PUB_KEY_SIZE]> = (0..count)
+        .map(|i| unsafe { *(pubkeys.add(PUB_KEY_SIZE * i) as *const [u8; PUB_KEY_SIZE]) })
+        .collect();
+    let caches = unsafe { caches_at(caches, cache_lens, count) };
+    let keys = run_many(count, threads, |i| {
+        LeanXmssExpandedSecretKey::from_cache_bytes(
+            &seeds[i],
+            &LeanXmssPublicKey::from_bytes(&pubkeys[i]),
+            caches[i]?,
+        )
+        .map(LeanXmssKey::new)
+    });
+    unsafe { store_keys(keys, keys_out) }
+}
+
 /// Copies the cache of `key`, its range and one level of its tree, to the
 /// `capacity` bytes at `cache_out` if it fits. Returns the size of the
 /// cache, 0 on failure.
@@ -473,6 +552,45 @@ pub unsafe extern "C" fn leanvrf_key_from_cache(
         Ok(Some(key)) => Box::into_raw(Box::new(LeanVrfKey::new(key))),
         _ => std::ptr::null_mut(),
     }
+}
+
+/// `leanvrf_key_from_cache` for `count` keys in parallel on up to `threads`
+/// threads (0: one per core). `seeds` holds `count` 32-byte seeds and `roots`
+/// `count` 40-byte roots back to back; `caches` and `cache_lens` the address
+/// and size of the cache of each key. `keys_out` receives `count` key
+/// pointers, null for a cache that is refused. Returns the number of keys
+/// loaded.
+///
+/// # Safety
+/// Buffers must be valid for the sizes given above.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn leanvrf_key_from_cache_many(
+    seeds: *const u8,
+    roots: *const u8,
+    caches: *const *const u8,
+    cache_lens: *const usize,
+    count: usize,
+    threads: usize,
+    keys_out: *mut *mut LeanVrfKey,
+) -> usize {
+    if count == 0
+        || seeds.is_null()
+        || roots.is_null()
+        || caches.is_null()
+        || cache_lens.is_null()
+        || keys_out.is_null()
+    {
+        return 0;
+    }
+    let seeds: Vec<[u8; 32]> = (0..count).map(|i| unsafe { seed_at(seeds, i) }).collect();
+    let roots: Vec<[u8; VRF_VALUE_LEN]> = (0..count)
+        .map(|i| unsafe { *(roots.add(VRF_VALUE_LEN * i) as *const [u8; VRF_VALUE_LEN]) })
+        .collect();
+    let caches = unsafe { caches_at(caches, cache_lens, count) };
+    let keys = run_many(count, threads, |i| {
+        VrfKey::from_cache_bytes(seeds[i], &roots[i], caches[i]?).map(LeanVrfKey::new)
+    });
+    unsafe { store_keys(keys, keys_out) }
 }
 
 /// Copies the cache of `key`, its range and its cached layer, to the

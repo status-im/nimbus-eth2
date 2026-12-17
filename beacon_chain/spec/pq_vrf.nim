@@ -70,6 +70,10 @@ proc leanvrf_key_gen_many(
 proc leanvrf_key_from_cache(
   seed: ptr byte, root: ptr byte, cache: ptr byte,
   cache_len: csize_t): LeanVrfKeyPtr {.importc, cdecl.}
+proc leanvrf_key_from_cache_many(
+  seeds: ptr byte, roots: ptr byte, caches: ptr ptr byte,
+  cache_lens: ptr csize_t, count, threads: csize_t,
+  keys_out: ptr LeanVrfKeyPtr): csize_t {.importc, cdecl.}
 proc leanvrf_key_cache(
   key: LeanVrfKeyPtr, cache_out: ptr byte,
   capacity: csize_t): csize_t {.importc, cdecl.}
@@ -167,6 +171,36 @@ proc newVrfKey*(
   if key == nil:
     return Opt.none(VrfKeyRef)
   Opt.some VrfKeyRef(key: key, root: root)
+
+proc newVrfKeysFromCaches*(
+    seeds: openArray[array[32, byte]], roots: openArray[VRFRoot],
+    caches: openArray[seq[byte]], threads = 0): seq[Opt[VrfKeyRef]] =
+  ## `newVrfKey` for many keys, in parallel on ``threads`` threads (0: one per
+  ## core): key `i` is that of `seeds[i]`, loaded from `caches[i]`, the cache
+  ## of the key with root `roots[i]`. A key whose cache is refused is none.
+  doAssert seeds.len == roots.len and seeds.len == caches.len
+  var res = newSeq[Opt[VrfKeyRef]](seeds.len)
+  if seeds.len == 0:
+    return res
+  var
+    flatSeeds = newSeq[byte](32 * seeds.len)
+    flatRoots = newSeq[byte](VRF_VALUE_SIZE * seeds.len)
+    cachePtrs = newSeq[ptr byte](seeds.len)
+    cacheLens = newSeq[csize_t](seeds.len)
+    keys = newSeq[LeanVrfKeyPtr](seeds.len)
+  for i in 0 ..< seeds.len:
+    flatSeeds[32 * i ..< 32 * (i + 1)] = seeds[i]
+    flatRoots[VRF_VALUE_SIZE * i ..< VRF_VALUE_SIZE * (i + 1)] = roots[i].blob
+    if caches[i].len > 0:
+      cachePtrs[i] = unsafeAddr caches[i][0]
+      cacheLens[i] = csize_t(caches[i].len)
+  discard leanvrf_key_from_cache_many(
+    addr flatSeeds[0], addr flatRoots[0], addr cachePtrs[0],
+    addr cacheLens[0], csize_t(seeds.len), csize_t(threads), addr keys[0])
+  for i in 0 ..< seeds.len:
+    if keys[i] != nil:
+      res[i] = Opt.some VrfKeyRef(key: keys[i], root: roots[i])
+  res
 
 proc cache*(key: VrfKeyRef): seq[byte] =
   ## The cache of ``key``, its range and its cached layer, for `newVrfKey`;
