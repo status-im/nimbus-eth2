@@ -5,32 +5,52 @@
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
 # at your option. This file may not be copied, modified, or distributed except according to those terms.
 
-# Single-client Nimbus PQ devnet: the network.yaml of the PQ devnet with
-# Nimbus as its consensus client. Validators run inside the beacon node (PQ
-# signing is local only).
+# orb-devnet-0 interop network: the clients of the devnet at their
+# orb-devnet-0 images, with Nimbus. Validators run inside the beacon nodes
+# where they can (PQ signing is local), in the validator client of Prysm.
 participants:
   - el_type: geth
-    el_image: ethpandaops/geth:master@sha256:718bbb359e74c42004e23470082dd1db295e484397d00cce9b8e29d4fad0d1e6
-    cl_type: nimbus
-    cl_image: nimbus-eth2/pq-devnet-1
-    use_separate_vc: false
-    count: 2
-    validator_count: 32
+    el_image: ethpandaops/geth:hegota-devnet-0
+    cl_type: lodestar
+    cl_image: ethpandaops/lodestar:orb-devnet-0
     supernode: true
+    validator_count: 32
+  - el_type: geth
+    el_image: ethpandaops/geth:hegota-devnet-0
+    cl_type: lighthouse
+    cl_image: ethpandaops/lighthouse:orb-devnet-0
+    supernode: true
+    validator_count: 32
+  - el_type: geth
+    el_image: ethpandaops/geth:hegota-devnet-0
+    cl_type: prysm
+    cl_image: ethpandaops/prysm-beacon-chain:orb-devnet-0
+    vc_image: ethpandaops/prysm-validator:orb-devnet-0
+    supernode: true
+    validator_count: 32
+  - el_type: geth
+    el_image: ethpandaops/geth:hegota-devnet-0
+    cl_type: teku
+    cl_image: ethpandaops/teku:orb-devnet-0
+    supernode: true
+    validator_count: 32
+  - el_type: geth
+    el_image: ethpandaops/geth:hegota-devnet-0
+    cl_type: nimbus
+    cl_image: nimbus-eth2/orb-devnet-0
+    use_separate_vc: false
+    supernode: true
+    validator_count: 32
     cl_extra_params:
       - --subscribe-all-subnets
-      - --vrf-state-url=https://pub-50ade5e92a1f4b649d79a462cb5836ac.r2.dev/b9dec4e1daa17dfe.vrf
-      - --xmss-cache-url=https://pub-50ade5e92a1f4b649d79a462cb5836ac.r2.dev/b9dec4e1daa17dfe.xmss
 
 network_params:
   preset: mainnet
   network_id: "3151908"
-  num_validator_keys_per_node: 32
   seconds_per_slot: 12
   slot_duration_ms: 12000
-  # Allow time for key/VRF setup, the prover, and both validator clients.
-  genesis_delay: 300
-  genesis_time: 0
+  # Allow time for the keys and VRF trees of five clients
+  genesis_delay: 240
   altair_fork_epoch: 0
   bellatrix_fork_epoch: 0
   capella_fork_epoch: 0
@@ -42,12 +62,14 @@ network_params:
   pq_fork_epoch: 0
   builder_count: 0
   shuffle_genesis_validators: false
-ethereum_genesis_generator_params:
-  image: ethpandaops/ethereum-genesis-generator:pq@sha256:296c352575e5d6cb2bf22e179165f21c39a8114f27804540c2b84bf806820e33
+  # Compounding validators of two tiers of balance, as on orb-devnet-0: one
+  # of 1000 to 2000 ETH for two of 32 to 100 ETH. The core takes the 64
+  # richest: attesting sets of the size the package tests the mainnet preset
+  # with, for 160 validators
+  withdrawal_type: "0x02"
+  validator_balance_tiers: "1000-2000:1,32-100:2"
+  core_size: 64
+  orbit_size: 16
 # Self-built payloads; no external builder or remote signer.
 checkpoint_sync_enabled: false
-additional_services:
-  - spamoor
-  - dora
-dora_params:
-  image: ethdreamer/dora:pq@sha256:b0e56f85301dd53c386233cfb8f1e893f9ffef3ee953148af30ddebb0c987aa7
+additional_services: []
