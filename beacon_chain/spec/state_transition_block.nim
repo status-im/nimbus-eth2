@@ -33,6 +33,8 @@ import
 
 from std/algorithm import fill, sorted
 from std/sequtils import count, foldl, filterIt, mapIt
+from stew/assign2 import assign
+from stew/objects import toArray
 
 export extras, phase0, altair
 
@@ -1173,7 +1175,7 @@ func process_builder_exit_request*(
 
   initiate_builder_exit(cfg, state, builder_index)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#new-process_validator_pq_registration_request
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0/specs/heze/beacon-chain.md#new-process_validator_pq_registration_request
 func process_validator_pq_registration_request*(
     state: var (heze.BeaconState | izar.BeaconState),
     bucketSortedValidators: BucketSortedValidators,
@@ -1198,25 +1200,73 @@ func process_validator_pq_registration_request*(
       request.source_address.data:
     return
 
-  # Verify the first 36 bytes of the PQ data are not already registered
-  for registration in state.validator_pq_registrations:
-    if registration.validator_index == validator_index.uint64:
-      continue
-    if registration.pq_data.data.toOpenArray(0, 35) ==
-        request.pq_data.data.toOpenArray(0, 35):
-      return
+  # A request is a consolidation if the first 32 bytes of its PQ data are zero
+  const zeroPrefix = default(array[32, byte])
+  let (target_index, pq_data) =
+    if request.pq_data.data.toOpenArray(0, 31) != zeroPrefix:
+      # Verify the first 40 bytes of the PQ data are not already registered
+      for registration in state.validator_pq_registrations:
+        if registration.validator_index == validator_index.uint64:
+          continue
+        if registration.pq_data.data.toOpenArray(0, 39) ==
+            request.pq_data.data.toOpenArray(0, 39):
+          return
 
-  # Overwrite an existing registration for this validator
+      (validator_index, request.pq_data)
+    else:
+      # The last 48 bytes of the PQ data are the public key of the target
+      let
+        target_pubkey = ValidatorPubKey(blob: toArray(
+          RawPubKeySize, request.pq_data.data.toOpenArray(32, 79)))
+        target_index = findValidatorIndex(
+            state.validators.asSeq, bucketSortedValidators,
+            target_pubkey).valueOr:
+          return
+
+      # Verify the target is another validator
+      if target_index == validator_index:
+        return
+
+      # Verify the sweep threshold is zero
+      if request.sweep_threshold != 0:
+        return
+
+      # Verify the target is active
+      if not is_active_validator(
+          state.validators.item(target_index), get_current_epoch(state)):
+        return
+
+      # Verify the target has registered for itself
+      var target_registered = false
+      for registration in state.validator_pq_registrations:
+        if registration.validator_index == target_index.uint64 and
+            registration.target_index == registration.validator_index:
+          target_registered = true
+          break
+      if not target_registered:
+        return
+
+      (target_index, default(heze.Bytes80))
+
+  # Overwrite an existing registration for the validator
   for i in 0 ..< state.validator_pq_registrations.len:
     if state.validator_pq_registrations.item(i).validator_index ==
         validator_index.uint64:
-      state.validator_pq_registrations.mitem(i).pq_data = request.pq_data
+      let registration = addr state.validator_pq_registrations.mitem(i)
+      assign(registration.pq_data, pq_data)
+      registration.target_index = target_index.uint64
+      registration.sweep_threshold = request.sweep_threshold
+      registration.slot = state.slot
       return
 
   discard state.validator_pq_registrations.add(heze.ValidatorPQRegistration(
-    validator_index: validator_index.uint64, pq_data: request.pq_data))
+    validator_index: validator_index.uint64,
+    pq_data: pq_data,
+    target_index: target_index.uint64,
+    sweep_threshold: request.sweep_threshold,
+    slot: state.slot))
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/heze/beacon-chain.md#new-process_builder_pq_registration_request
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0/specs/heze/beacon-chain.md#new-process_builder_pq_registration_request
 func process_builder_pq_registration_request*(
     state: var (heze.BeaconState | izar.BeaconState),
     bucket_sorted_builders: BucketSortedValidators,
@@ -1245,11 +1295,15 @@ func process_builder_pq_registration_request*(
   for i in 0 ..< state.builder_pq_registrations.len:
     if state.builder_pq_registrations.item(i).builder_pubkey ==
         request.builder_pubkey:
-      state.builder_pq_registrations.mitem(i).pq_data = request.pq_data
+      let registration = addr state.builder_pq_registrations.mitem(i)
+      assign(registration.pq_data, request.pq_data)
+      registration.slot = state.slot
       return
 
   discard state.builder_pq_registrations.add(heze.BuilderPQRegistration(
-    builder_pubkey: request.builder_pubkey, pq_data: request.pq_data))
+    builder_pubkey: request.builder_pubkey,
+    pq_data: request.pq_data,
+    slot: state.slot))
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.3/specs/gloas/beacon-chain.md#new-apply_parent_execution_payload
 # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-apply_parent_execution_payload
