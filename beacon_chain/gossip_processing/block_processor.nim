@@ -1238,38 +1238,15 @@ proc enqueuePayload*(
     envelope = block:
       let dag = self.consensusManager.dag
       self.envelopeQuarantine[].popOrphan(blck).valueOr:
-        debugGloasComment("passing the StateCache down")
-        let bsi = blck.toBlockId().atSlot()
-
-        template isAtBlock(state: ForkedHashedBeaconState): bool =
-          state.matches_block_slot(bsi.bid.root, bsi.slot)
-
+        debugGloasComment("may need updateState, and passing the StateCache down")
         let
-          state =
-            if dag.clearanceState.isAtBlock:
-              addr dag.clearanceState
-            elif dag.headState.isAtBlock:
-              addr dag.headState
-            elif dag.epochRefState.isAtBlock:
-              addr dag.epochRefState
-            else:
-              var cache: StateCache
-              dag.loadStateCache(cache, bsi.bid, bsi.slot.epoch())
-              if not dag.updateState(dag.clearanceState, bsi, false, cache, {}):
-                return
-              addr dag.clearanceState
           orphans = self.envelopeQuarantine[].popUntrustedOrphans(blck)
-          index =
-            withState(state[]):
-              when consensusFork >= ConsensusFork.Gloas:
-                orphans.findIt:
-                  debugGloasComment(
-                    "There is only one valid envelope, " &
-                    "so batch verifying is not optimized for this scenario; " &
-                    "TODO: non-blocking; penalize and disconnect from dishonest peers")
-                  verifyEnvelope(dag, forkyState.data, blck, it)
-              else:
-                return
+          index = orphans.findIt:
+            debugGloasComment(
+              "There is only one valid envelope, " &
+              "so batch verifying is not optimized for this scenario; " &
+              "TODO: non-blocking; penalize and disconnect from dishonest peers")
+            verifyEnvelope(dag, blck, it)
 
         if index > -1:
           orphans[index]
