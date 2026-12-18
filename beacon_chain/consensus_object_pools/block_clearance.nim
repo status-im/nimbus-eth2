@@ -502,7 +502,6 @@ proc addBackfillBlock*(
 
 proc verifyEnvelope*(
     dag: ChainDAGRef,
-    state: gloas.BeaconState | heze.BeaconState,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
     signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
                     heze.SignedExecutionPayloadEnvelope,
@@ -541,22 +540,22 @@ proc verifyEnvelope*(
       dag, blckRef.parent, bid.parent_block_hash, bid.gas_limit
     ) div dag.cfg.MIN_TRANSACTION_GAS and
     payload.transactions.asSeq().allIt(it.len() > 0) and
-    payload.block_hash == envelope.compute_execution_block_hash() and
-    payload.timestamp == dag.timeParams.compute_timestamp_at_slot(
-      state, signedBlock.message.slot) and
-    hash_tree_root(payload.withdrawals) ==
-      hash_tree_root(state.payload_expected_withdrawals)
+    payload.block_hash == envelope.compute_execution_block_hash()
   ):
     return false
 
   let builderKey =
-    if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
-      state.validators.item(
-        signedBlock.message.proposer_index).pubkey
-    else:
-      if bid.builder_index >= state.builders.lenu64:
+    withState(dag.headState):
+      when consensusFork >= ConsensusFork.Gloas:
+        if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
+          forkyState.data.validators.item(
+            signedBlock.message.proposer_index).pubkey
+        else:
+          if bid.builder_index >= forkyState.data.builders.lenu64:
+            return false
+          forkyState.data.builders.item(bid.builder_index).pubkey
+      else:
         return false
-      state.builders.item(bid.builder_index).pubkey
   verify_execution_payload_envelope_signature(
     dag.forkAtEpoch(envelope.slot.epoch),
     dag.genesis_validators_root,
