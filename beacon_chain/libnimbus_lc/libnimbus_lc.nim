@@ -1060,7 +1060,7 @@ type
     slotNumber: uint64
 
 template append*(
-    w: var RlpWriter, v: ETHWithdrawal) =
+    w: var (RlpWriter | RlpBufWriter), v: ETHWithdrawal) =
   w.appendRawBytes(v.bytes)
 
 proc ETHExecutionBlockHeaderCreateFromJson(
@@ -1577,7 +1577,7 @@ type
     signature: seq[byte]
     bytes: TypedTransaction
 
-template append*(w: var RlpWriter, v: ETHTransaction) =
+template append*(w: var (RlpWriter | RlpBufWriter), v: ETHTransaction) =
   w.appendRawBytes(distinctBase v.bytes)
 
 proc ETHTransactionsCreateFromJson(
@@ -2385,7 +2385,7 @@ type
     logs: seq[ETHLog]
     bytes: seq[byte]
 
-template append*(w: var RlpWriter, v: ETHReceipt) =
+template append*(w: var (RlpWriter | RlpBufWriter), v: ETHReceipt) =
   w.appendRawBytes(v.bytes)
 
 proc ETHReceiptsCreateFromJson(
