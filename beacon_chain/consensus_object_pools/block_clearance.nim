@@ -534,12 +534,12 @@ proc verifyEnvelope*(
 
     hash_tree_root(reqs) == bid.execution_requests_root and
     verify_execution_requests_limits(reqs).isOk and
-
     payload.withdrawals.lenu64 <= MAX_WITHDRAWALS_PER_PAYLOAD and
+    payload.transactions.asSeq().allIt(it.len() > 0) and
     payload.transactions.lenu64() <= get_max_payload_gas_limit(
       dag, blckRef.parent, bid.parent_block_hash, bid.gas_limit
     ) div dag.cfg.MIN_TRANSACTION_GAS and
-    payload.transactions.asSeq().allIt(it.len() > 0) and
+
     payload.block_hash == envelope.compute_execution_block_hash()
   ):
     return false
