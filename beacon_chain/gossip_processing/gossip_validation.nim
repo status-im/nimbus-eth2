@@ -312,9 +312,12 @@ proc validateDataColumnSidecar*(
 
   # [IGNORE] The sidecar is the first sidecar for the tuple
   # (block_header.slot, block_header.proposer_index, sidecar.index)
+  # with valid header signature, sidecar inclusion proof, and kzg proof.
+  # A copy whose KZG proofs are not yet checked (from req/resp) does not count.
+  # A sidecar of another block with the same slot and proposer counts.
   let block_root = hash_tree_root(block_header)
-  if fuluColumnQuarantine[].hasSidecar(
-      block_root, block_header.slot, block_header.proposer_index,
+  if fuluColumnQuarantine[].hasVerifiedSidecar(
+      block_header.slot, block_header.proposer_index,
       data_column_sidecar[].index):
     return errIgnore(
       "DataColumnSidecar: already seen sidecar from this proposer for this slot and index")
@@ -388,10 +391,11 @@ proc validateDataColumnSidecar*(
   of BatchResult.Valid:
     discard # keep going only in this case
 
-  # The KZG proof check yielded - re-check that no other copy of this sidecar
-  # was verified and stored in the meantime
+  # The KZG proof check yielded - re-check that no other sidecar for this
+  # slot, proposer and index was verified and stored in the meantime
   if fuluColumnQuarantine[].hasVerifiedSidecar(
-      block_root, data_column_sidecar[].index):
+      block_header.slot, block_header.proposer_index,
+      data_column_sidecar[].index):
     return errIgnore("DataColumnSidecar: already have valid data column")
 
   # Send notification about new data column sidecar via callback
