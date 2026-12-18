@@ -14,7 +14,7 @@ import
   ../sszdump
 
 from std/deques import Deque, addLast, contains, initDeque, items, len, shrink
-from std/sequtils import anyIt, filterIt, findIt, toSeq
+from std/sequtils import allIt, anyIt, filterIt, findIt, toSeq
 from ../consensus_object_pools/consensus_manager import
   ConsensusManager, to, updateHead, updateExecutionHead, checkExpectedEnvelope
 from ../consensus_object_pools/blockchain_dag import
@@ -241,7 +241,7 @@ proc dumpBlock(
 
 from ../consensus_object_pools/block_clearance import
   addBackfillBlock, addBackfillExecutionPayload, addHeadBlockWithParent,
-  addHeadExecutionPayload, checkHeadBlock, verifyBlockProposer, verifyEnvelope
+  addHeadExecutionPayload, checkHeadBlock, verifyBlockProposer
 
 proc verifySidecars(
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
@@ -667,6 +667,68 @@ proc verifyPayload(
       executionPayload = shortLog(signedEnvelope.message.payload)
     return err(PayloadVerifierError.Invalid)
   ok(OptimisticStatus.notValidated)
+
+proc verifyEnvelope(
+    dag: ChainDAGRef,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                 izar.SignedBeaconBlock,
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
+                    heze.SignedExecutionPayloadEnvelope |
+                    izar.SignedExecutionPayloadEnvelope,
+): bool =
+  ## Simplified version of the execution_payload gossip topic.
+  ## ref: https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/gloas/p2p-interface.md#new-execution_payload
+  ##
+  ## This probably needs refactoring once
+  ## https://github.com/ethereum/consensus-specs/pull/5819 is merged
+
+  template bid: auto =
+    signedBlock.message.body.signed_execution_payload_bid.message
+  template envelope: auto = signedEnvelope.message
+  template reqs: auto = envelope.execution_requests
+
+  let blckRef = dag.getBlockRef(envelope.beacon_block_root).valueOr:
+    return false
+
+  if not (
+    envelope.beacon_block_root == signedBlock.root and
+    envelope.parent_beacon_block_root == signedBlock.message.parent_root and
+    envelope.builder_index == bid.builder_index and
+    envelope.payload.slot_number == signedBlock.message.slot and
+    envelope.payload.block_hash == bid.block_hash and
+    envelope.payload.parent_hash == bid.parent_block_hash and
+
+    hash_tree_root(reqs) == bid.execution_requests_root and
+    verify_execution_requests_limits(reqs).isOk and
+    envelope.payload.withdrawals.lenu64 <= MAX_WITHDRAWALS_PER_PAYLOAD and
+    envelope.payload.transactions.allIt(it.len() > 0) and
+    envelope.payload.transactions.lenu64() <= get_max_payload_gas_limit(
+      dag, blckRef.parent, bid.parent_block_hash, bid.gas_limit
+    ) div dag.cfg.MIN_TRANSACTION_GAS and
+
+    envelope.payload.block_hash == envelope.compute_execution_block_hash()
+  ):
+    return false
+
+  let builderKey =
+    withState(dag.headState):
+      when consensusFork >= ConsensusFork.Gloas:
+        if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
+          forkyState.data.validators.item(
+            signedBlock.message.proposer_index).pubkey
+        else:
+          if bid.builder_index >= forkyState.data.builders.lenu64:
+            return false
+          forkyState.data.builders.item(bid.builder_index).pubkey
+      else:
+        return false
+  verify_execution_payload_envelope_signature(
+    dag.forkAtEpoch(envelope.slot.epoch),
+    dag.genesis_validators_root,
+    envelope.slot.epoch,
+    envelope,
+    builderKey,
+    signedEnvelope.signature)
 
 func slotMaybeFinalized(currentSlot, lastPayload, wallSlot: Slot): bool =
   (lastPayload + SLOTS_PER_PAYLOAD) > currentSlot and
