@@ -361,12 +361,13 @@ func is_merge_transition_complete*(
   state.latest_execution_payload_header != defaultExecutionPayloadHeader
 
 func is_merge_transition_complete*(
-    state: gloas.BeaconState | heze.BeaconState): bool =
+    state: gloas.BeaconState | heze.BeaconState | izar.BeaconState): bool =
   not state.latest_block_hash.isZero
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/p2p-interface.md#modified-verify_block_body_operation_limits
 func verify_block_body_operation_limits*(
-    body: gloas.SomeBeaconBlockBody | heze.SomeBeaconBlockBody
+    body: gloas.SomeBeaconBlockBody | heze.SomeBeaconBlockBody |
+          izar.SomeBeaconBlockBody
 ): Result[void, cstring] =
   if body.proposer_slashings.lenu64 > MAX_PROPOSER_SLASHINGS:
     return err("too many proposer slashings")
@@ -637,7 +638,8 @@ func compute_execution_block_hash*(blck: ForkyBeaconBlock): Eth2Digest =
   blck.body.compute_execution_block_hash(blck.parent_root)
 
 func compute_execution_block_hash*(
-    envelope: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope):
+    envelope: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope |
+              izar.ExecutionPayloadEnvelope):
     Eth2Digest =
   const consensusFork = typeof(envelope).kind
   compute_execution_block_hash(

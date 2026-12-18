@@ -133,6 +133,7 @@ RestJson.useDefaultSerializationFor(
   ImportDistributedKeystoresBody,
   ImportRemoteKeystoresBody,
   IndexedPayloadAttestation,
+  IzarProducedBlockContents,
   KeymanagerGenericError,
   KeystoreInfo,
   ListFeeRecipientResponse,
@@ -359,6 +360,12 @@ RestJson.useDefaultSerializationFor(
   heze.SignedExecutionPayloadEnvelope,
   heze.ValidatorPQRegistration,
   heze.ValidatorPQRegistrationRequest,
+  izar.BeaconBlock,
+  izar.BeaconBlockBody,
+  izar.BeaconState,
+  izar.BlockContents,
+  izar.ExecutionPayloadEnvelope,
+  izar.SignedExecutionPayloadEnvelope,
   phase0.AggregateAndProof,
   phase0.Attestation,
   phase0.AttesterSlashing,
@@ -610,7 +617,7 @@ proc writeValue*(w: var RestJsonWriter, value: HashedValidatorPubKey) {.writer.}
 
 proc readValue*(
     r: var RestJsonReader,
-    value: var (Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes36 | heze.Bytes72)
+    value: var (Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes40 | heze.Bytes80)
 ) {.reader.} =
   try:
     hexToByteArray(r.readValue(string), value.data)
@@ -619,7 +626,7 @@ proc readValue*(
 
 proc writeValue*(
     w: var RestJsonWriter,
-    value: Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes36 | heze.Bytes72
+    value: Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes40 | heze.Bytes80
 ) {.writer.} =
   w.write0xHex(value.data)
 
@@ -793,6 +800,8 @@ proc readValue*(r: var RestJsonReader, value: var ForkedHashedBeaconState) {.rea
       toValue(gloasData)
     of ConsensusFork.Heze:
       toValue(hezeData)
+    of ConsensusFork.Izar:
+      toValue(izarData)
   except SerializationError:
     r.raiseUnexpectedValue(&"Incorrect {v.version} beacon state format")
 

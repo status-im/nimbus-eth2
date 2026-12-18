@@ -563,6 +563,7 @@ proc getExecutionPayloadBidFromBuilder(
     return err("getExecutionPayloadBid: HTTP error " & $response.status)
 
   debugHezeComment("")
+  debugIzarComment("")
   let res = decodeBytesJsonOrSsz(
     GetExecutionPayloadBidResponseGloas,
     response.data,
@@ -1033,6 +1034,7 @@ proc getParentExecutionRequests*(
     return ok(default(consensusFork.ExecutionRequests))
 
   when consensusFork >= ConsensusFork.Heze:
+    debugIzarComment "Izar parent envelopes"
     if parentEpoch >= node.dag.cfg.HEZE_FORK_EPOCH:
       let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
         ConsensusFork.Heze, parentId.root)

@@ -566,9 +566,11 @@ proc verifyEnvelope*(
 
 proc addHeadExecutionPayload*(
     dag: ChainDAGRef,
-    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                 izar.SignedBeaconBlock,
     signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope,
+                    heze.SignedExecutionPayloadEnvelope |
+                    izar.SignedExecutionPayloadEnvelope,
     optimisticStatus: OptimisticStatus,
 ): Result[BlockRef, PayloadVerifierError] =
   ## Try adding the execution payload envelope to the head block, which should
@@ -652,7 +654,8 @@ proc addHeadExecutionPayload*(
 proc addBackfillExecutionPayload*(
     dag: ChainDAGRef,
     signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope,
+                    heze.SignedExecutionPayloadEnvelope |
+                    izar.SignedExecutionPayloadEnvelope,
 ): Result[void, PayloadVerifierError] =
   template blockRoot(): auto = signedEnvelope.message.beacon_block_root
   template envelope(): auto = signedEnvelope.message

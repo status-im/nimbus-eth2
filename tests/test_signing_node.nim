@@ -107,6 +107,8 @@ proc getBlock(
     of ConsensusFork.Heze:
       ForkedBeaconBlock.init(RestJson.decode(
         HezeBlock % [feeRecipient, SomeSignature], heze.BeaconBlock))
+    of ConsensusFork.Izar:
+      raiseAssert "Unsupported fork"
   except ValueError:
     # https://github.com/nim-lang/Nim/pull/23356
     raiseAssert "Arguments match the format string"
@@ -130,6 +132,10 @@ func init(t: typedesc[Web3SignerForkedBeaconBlock],
     Web3SignerForkedBeaconBlock(
       kind: ConsensusFork.Heze,
       data: forked.hezeData.toBeaconBlockHeader)
+  of ConsensusFork.Izar:
+    Web3SignerForkedBeaconBlock(
+      kind: ConsensusFork.Izar,
+      data: forked.izarData.toBeaconBlockHeader)
 
 proc createKeystore(dataDir, pubkey,
                     store, password: string): Result[void, string] =

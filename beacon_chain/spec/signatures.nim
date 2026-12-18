@@ -483,7 +483,8 @@ proc verify_execution_payload_bid_signature*(
 func compute_execution_payload_envelope_signing_root(
     fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
     msg: gloas.ExecutionPayloadEnvelope | gloas.TrustedExecutionPayloadEnvelope |
-         heze.ExecutionPayloadEnvelope | heze.TrustedExecutionPayloadEnvelope): Eth2Digest =
+         heze.ExecutionPayloadEnvelope | heze.TrustedExecutionPayloadEnvelope |
+         izar.ExecutionPayloadEnvelope | izar.TrustedExecutionPayloadEnvelope): Eth2Digest =
   let
     domain = get_domain(
       fork, DOMAIN_BEACON_BUILDER, epoch, genesis_validators_root)
@@ -491,7 +492,8 @@ func compute_execution_payload_envelope_signing_root(
 
 func get_execution_payload_envelope_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
-    msg: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope,
+    msg: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope |
+         izar.ExecutionPayloadEnvelope,
     privkey: ValidatorPrivKey): CookedSig =
   let signing_root = compute_execution_payload_envelope_signing_root(
     fork, genesis_validators_root, epoch, msg)
@@ -500,7 +502,8 @@ func get_execution_payload_envelope_signature*(
 proc verify_execution_payload_envelope_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
     msg: gloas.ExecutionPayloadEnvelope | gloas.TrustedExecutionPayloadEnvelope |
-         heze.ExecutionPayloadEnvelope | heze.TrustedExecutionPayloadEnvelope,
+         heze.ExecutionPayloadEnvelope | heze.TrustedExecutionPayloadEnvelope |
+         izar.ExecutionPayloadEnvelope | izar.TrustedExecutionPayloadEnvelope,
     pubkey: ValidatorPubKey | CookedPubKey, signature: SomeSig): bool =
   withTrust(signature):
     let signing_root = compute_execution_payload_envelope_signing_root(

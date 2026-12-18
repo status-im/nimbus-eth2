@@ -547,6 +547,9 @@ proc forkIndex(
   elif fork == ConsensusFork.Heze:
     debugHezeComment "add hezeIndex to ProvenProperty"
     prop.gloasIndex
+  elif fork == ConsensusFork.Izar:
+    debugIzarComment "add izarIndex to ProvenProperty"
+    prop.gloasIndex
   else:
     static: raiseAssert "Unknown fork " & $fork
 
@@ -824,7 +827,8 @@ proc getExecutionPayloadEnvelopeSignature*(v: AttachedValidator, fork: Fork,
                               genesis_validators_root: Eth2Digest,
                               slot: Slot,
                               envelope: gloas.ExecutionPayloadEnvelope |
-                                        heze.ExecutionPayloadEnvelope,
+                                        heze.ExecutionPayloadEnvelope |
+                                        izar.ExecutionPayloadEnvelope,
                              ): Future[SignatureResult]
                              {.async: (raises: [CancelledError]).} =
   case v.kind
@@ -836,6 +840,7 @@ proc getExecutionPayloadEnvelopeSignature*(v: AttachedValidator, fork: Fork,
   of ValidatorKind.Remote:
     when typeof(envelope).kind >= ConsensusFork.Heze:
       debugHezeComment "remote signing of Heze execution payload envelopes"
+      debugIzarComment "remote signing of Izar execution payload envelopes"
       SignatureResult.err(
         "Remote signing of Heze execution payload envelopes not supported")
     else:

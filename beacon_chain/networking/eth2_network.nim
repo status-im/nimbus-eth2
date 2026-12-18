@@ -905,13 +905,15 @@ template gossipMaxSize(cfg: RuntimeConfig, T: untyped): uint32 =
        T is deneb.SignedBeaconBlock or T is electra.SignedBeaconBlock or
        T is fulu.SignedBeaconBlock or T is fulu.DataColumnSidecar or
        T is gloas.SignedExecutionPayloadEnvelope or
-       T is heze.SignedExecutionPayloadEnvelope:
+       T is heze.SignedExecutionPayloadEnvelope or
+       T is izar.SignedExecutionPayloadEnvelope:
     MAX_PAYLOAD_SIZE.uint32
   # TODO https://github.com/status-im/nim-ssz-serialization/issues/20 for
   # Attestation, AttesterSlashing, and SignedAggregateAndProof, which all
   # have lists bounded at MAX_VALIDATORS_PER_COMMITTEE (2048) items, thus
   # having max sizes significantly smaller than MAX_PAYLOAD_SIZE.
   elif T is gloas.SignedBeaconBlock or T is heze.SignedBeaconBlock or
+       T is izar.SignedBeaconBlock or
        T is phase0.Attestation or T is phase0.AttesterSlashing or
        T is phase0.SignedAggregateAndProof or T is phase0.SignedBeaconBlock or
        T is electra.SignedAggregateAndProof or T is electra.Attestation or
