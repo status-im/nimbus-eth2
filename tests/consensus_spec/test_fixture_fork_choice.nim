@@ -302,7 +302,7 @@ proc stepOnBlock(
   # would also have `true` validity because it'd not be known they weren't, so
   # adding this mock of the block processor is realistic and sufficient.
   when consensusFork >= ConsensusFork.Bellatrix and
-       consensusFork notin [ConsensusFork.Gloas, ConsensusFork.Heze]:
+       consensusFork < ConsensusFork.Gloas:
     let executionBlockHash =
       signedBlock.message.body.execution_payload.block_hash
     if executionBlockHash in invalidatedHashes:

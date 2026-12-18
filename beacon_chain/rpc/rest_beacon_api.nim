@@ -1112,8 +1112,13 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
             doAssert strictVerification notin node.dag.updateFlags
             return RestApiResponse.jsonError(Http400, InvalidBlockObjectError)
 
-          static: doAssert high(ConsensusFork) == ConsensusFork.Heze
-          when consensusFork == ConsensusFork.Heze:
+          static: doAssert high(ConsensusFork) == ConsensusFork.Izar
+          when consensusFork == ConsensusFork.Izar:
+            debugIzarComment "stub: izar block routing"
+            debugIzarComment("data columns")
+            await node.router.routeSignedBeaconBlock(
+              forkyBlck, checkValidator = true)
+          elif consensusFork == ConsensusFork.Heze:
             debugHezeComment "stub: heze block routing"
             debugHezeComment("data columns")
             await node.router.routeSignedBeaconBlock(
@@ -1438,7 +1443,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
         return RestApiResponse.jsonError(Http400,
                                          UnsupportedForkError,
                                          $UnsupportedForkError)
-      of ConsensusFork.Electra .. ConsensusFork.Heze:
+      of ConsensusFork.Electra .. ConsensusFork.Izar:
         decodeAttestations(electra.SingleAttestation)
 
     let failures =
@@ -1528,7 +1533,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
                                   $error)
       of ConsensusFork.Electra .. ConsensusFork.Fulu:
         decodeAttesterSlashing(electra.AttesterSlashing)
-      of ConsensusFork.Gloas .. ConsensusFork.Heze:
+      of ConsensusFork.Gloas .. ConsensusFork.Izar:
         decodeAttesterSlashing(gloas.AttesterSlashing)
 
   # https://ethereum.github.io/beacon-APIs/#/Beacon/getPoolProposerSlashings
@@ -1795,7 +1800,10 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
       return RestApiResponse.jsonError(Http400, SlotFromTheIncorrectForkError)
 
     let res = withConsensusFork(consensusVersion.get()):
-      when consensusFork == ConsensusFork.Heze:
+      when consensusFork == ConsensusFork.Izar:
+        debugIzarComment("")
+        return RestApiResponse.jsonError(Http400, SlotFromTheIncorrectForkError)
+      elif consensusFork == ConsensusFork.Heze:
         debugHezeComment("")
         return RestApiResponse.jsonError(Http400, SlotFromTheIncorrectForkError)
       elif consensusFork == ConsensusFork.Gloas:

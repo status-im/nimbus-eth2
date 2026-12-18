@@ -395,7 +395,7 @@ template compute_proposer_index(
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/electra/beacon-chain.md#modified-compute_proposer_index
 template compute_proposer_index(
     state: electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
-           heze.BeaconState,
+           heze.BeaconState | izar.BeaconState,
     indices: openArray[ValidatorIndex], seed: Eth2Digest,
     unshuffleTransform: untyped): Opt[ValidatorIndex] =
   ## Return from ``indices`` a random index sampled by effective balance.
@@ -464,7 +464,7 @@ func compute_proposer_indices*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-compute_balance_weighted_selection
 iterator compute_balance_weighted_selection*(
-    state: gloas.BeaconState | heze.BeaconState,
+    state: gloas.BeaconState | heze.BeaconState | izar.BeaconState,
     indices: seq[ValidatorIndex], seed: Eth2Digest, size: uint64,
     shuffle_indices: bool): ValidatorIndex =
   ## Return ``size`` indices sampled by effective balance, using ``indices``
@@ -506,7 +506,7 @@ iterator compute_balance_weighted_selection*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.6/specs/gloas/beacon-chain.md#modified-compute_proposer_indices
 func compute_proposer_indices*(
-    state: gloas.BeaconState | heze.BeaconState,
+    state: gloas.BeaconState | heze.BeaconState | izar.BeaconState,
     epoch: Epoch, seed: Eth2Digest,
     indices: seq[ValidatorIndex]
 ): seq[ValidatorIndex] =
@@ -564,7 +564,8 @@ func get_beacon_proposer_index*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#modified-get_beacon_proposer_indices
 func get_beacon_proposer_indices*(
     state: electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
-           heze.BeaconState, epoch: Epoch): seq[Opt[ValidatorIndex]] =
+           heze.BeaconState |
+           izar.BeaconState, epoch: Epoch): seq[Opt[ValidatorIndex]] =
   ## Return the proposer indices for the given `epoch`.
   let seed = get_seed(state, epoch, DOMAIN_BEACON_PROPOSER)
 

@@ -16,7 +16,7 @@ import
     block_id, eth2_merkleization, eth2_ssz_serialization,
     forks_light_client, presets],
   ./datatypes/[phase0, altair, bellatrix, capella, deneb, electra, fulu, gloas,
-               heze],
+               heze, izar],
   ./mev/[bellatrix_mev, capella_mev, deneb_mev, electra_mev, fulu_mev, gloas_mev]
 
 from std/algorithm import sort
@@ -26,7 +26,7 @@ from stew/staticfor import staticFor
 export
   extras, block_id, eth2_merkleization, eth2_ssz_serialization, forks_light_client,
   presets,
-  phase0, altair, bellatrix, capella, deneb, electra, fulu, gloas, heze,
+  phase0, altair, bellatrix, capella, deneb, electra, fulu, gloas, heze, izar,
   bellatrix_mev, capella_mev, deneb_mev, electra_mev, fulu_mev, gloas_mev
 
 # This file contains helpers for dealing with forks - we have two ways we can
@@ -57,6 +57,7 @@ type
     Fulu = "fulu"
     Gloas = "gloas"
     Heze = "heze"
+    Izar = "izar"
 
   ForkyBeaconState* =
     phase0.BeaconState |
@@ -67,7 +68,8 @@ type
     electra.BeaconState |
     fulu.BeaconState |
     gloas.BeaconState |
-    heze.BeaconState
+    heze.BeaconState |
+    izar.BeaconState
 
   ForkyHashedBeaconState* =
     phase0.HashedBeaconState |
@@ -78,7 +80,8 @@ type
     electra.HashedBeaconState |
     fulu.HashedBeaconState |
     gloas.HashedBeaconState |
-    heze.HashedBeaconState
+    heze.HashedBeaconState |
+    izar.HashedBeaconState
 
   ForkedHashedBeaconState* = object
     case kind*: ConsensusFork
@@ -91,6 +94,7 @@ type
     of ConsensusFork.Fulu:      fuluData*:      fulu.HashedBeaconState
     of ConsensusFork.Gloas:     gloasData*:     gloas.HashedBeaconState
     of ConsensusFork.Heze:      hezeData*:      heze.HashedBeaconState
+    of ConsensusFork.Izar:      izarData*:      izar.HashedBeaconState
 
   ForkyExecutionPayload* =
     bellatrix.ExecutionPayload |
@@ -115,7 +119,8 @@ type
     electra.BeaconBlockBody |
     fulu.BeaconBlockBody |
     gloas.BeaconBlockBody |
-    heze.BeaconBlockBody
+    heze.BeaconBlockBody |
+    izar.BeaconBlockBody
 
   ForkySigVerifiedBeaconBlockBody* =
     phase0.SigVerifiedBeaconBlockBody |
@@ -126,7 +131,8 @@ type
     electra.SigVerifiedBeaconBlockBody |
     fulu.SigVerifiedBeaconBlockBody |
     gloas.SigVerifiedBeaconBlockBody |
-    heze.SigVerifiedBeaconBlockBody
+    heze.SigVerifiedBeaconBlockBody |
+    izar.SigVerifiedBeaconBlockBody
 
   ForkyTrustedBeaconBlockBody* =
     phase0.TrustedBeaconBlockBody |
@@ -137,7 +143,8 @@ type
     electra.TrustedBeaconBlockBody |
     fulu.TrustedBeaconBlockBody |
     gloas.TrustedBeaconBlockBody |
-    heze.TrustedBeaconBlockBody
+    heze.TrustedBeaconBlockBody |
+    izar.TrustedBeaconBlockBody
 
   SomeForkyBeaconBlockBody* =
     ForkyBeaconBlockBody |
@@ -153,7 +160,8 @@ type
     electra.BeaconBlock |
     fulu.BeaconBlock |
     gloas.BeaconBlock |
-    heze.BeaconBlock
+    heze.BeaconBlock |
+    izar.BeaconBlock
 
   ForkySigVerifiedBeaconBlock* =
     phase0.SigVerifiedBeaconBlock |
@@ -164,7 +172,8 @@ type
     electra.SigVerifiedBeaconBlock |
     fulu.SigVerifiedBeaconBlock |
     gloas.SigVerifiedBeaconBlock |
-    heze.SigVerifiedBeaconBlock
+    heze.SigVerifiedBeaconBlock |
+    izar.SigVerifiedBeaconBlock
 
   ForkyTrustedBeaconBlock* =
     phase0.TrustedBeaconBlock |
@@ -175,7 +184,8 @@ type
     electra.TrustedBeaconBlock |
     fulu.TrustedBeaconBlock |
     gloas.TrustedBeaconBlock |
-    heze.TrustedBeaconBlock
+    heze.TrustedBeaconBlock |
+    izar.TrustedBeaconBlock
 
   SomeForkyBeaconBlock* =
     ForkyBeaconBlock |
@@ -215,7 +225,8 @@ type
     electra.BlockContents |
     fulu.BlockContents |
     gloas.BlockContents |
-    heze.BlockContents
+    heze.BlockContents |
+    izar.BlockContents
 
   ForkyAggregateAndProof* =
     phase0.AggregateAndProof |
@@ -242,6 +253,7 @@ type
     of ConsensusFork.Fulu:      fuluData*:      electra.Attestation
     of ConsensusFork.Gloas:     gloasData*:     gloas.Attestation
     of ConsensusFork.Heze:      hezeData*:      gloas.Attestation
+    of ConsensusFork.Izar:      izarData*:      gloas.Attestation
 
   ForkedBeaconBlock* = object
     case kind*: ConsensusFork
@@ -254,6 +266,7 @@ type
     of ConsensusFork.Fulu:      fuluData*:      fulu.BeaconBlock
     of ConsensusFork.Gloas:     gloasData*:     gloas.BeaconBlock
     of ConsensusFork.Heze:      hezeData*:      heze.BeaconBlock
+    of ConsensusFork.Izar:      izarData*:      izar.BeaconBlock
 
   ForkedMaybeBlindedBeaconBlock* = object
     case kind*: ConsensusFork
@@ -275,6 +288,8 @@ type
       gloasData*: gloas.BlockContents
     of ConsensusFork.Heze:
       hezeData*: heze.BlockContents
+    of ConsensusFork.Izar:
+      izarData*: izar.BlockContents
     consensusValue*: Opt[UInt256]
     executionValue*: Opt[UInt256]
 
@@ -301,7 +316,8 @@ type
     electra.SignedBeaconBlock |
     fulu.SignedBeaconBlock |
     gloas.SignedBeaconBlock |
-    heze.SignedBeaconBlock
+    heze.SignedBeaconBlock |
+    izar.SignedBeaconBlock
 
   ForkedSignedBeaconBlock* = object
     case kind*: ConsensusFork
@@ -314,6 +330,7 @@ type
     of ConsensusFork.Fulu:      fuluData*:      fulu.SignedBeaconBlock
     of ConsensusFork.Gloas:     gloasData*:     gloas.SignedBeaconBlock
     of ConsensusFork.Heze:      hezeData*:      heze.SignedBeaconBlock
+    of ConsensusFork.Izar:      izarData*:      izar.SignedBeaconBlock
 
   ForkySignedBlindedBeaconBlock* =
     phase0.SignedBeaconBlock |
@@ -335,6 +352,7 @@ type
     of ConsensusFork.Fulu:      fuluData*:      fulu_mev.SignedBlindedBeaconBlock
     of ConsensusFork.Gloas:     gloasData*:     fulu_mev.SignedBlindedBeaconBlock
     of ConsensusFork.Heze:      hezeData*:      fulu_mev.SignedBlindedBeaconBlock
+    of ConsensusFork.Izar:      izarData*:      fulu_mev.SignedBlindedBeaconBlock
 
   ForkySigVerifiedSignedBeaconBlock* =
     phase0.SigVerifiedSignedBeaconBlock |
@@ -345,7 +363,8 @@ type
     electra.SigVerifiedSignedBeaconBlock |
     fulu.SigVerifiedSignedBeaconBlock |
     gloas.SigVerifiedSignedBeaconBlock |
-    heze.SigVerifiedSignedBeaconBlock
+    heze.SigVerifiedSignedBeaconBlock |
+    izar.SigVerifiedSignedBeaconBlock
 
   ForkyTrustedSignedBeaconBlock* =
     phase0.TrustedSignedBeaconBlock |
@@ -356,7 +375,8 @@ type
     electra.TrustedSignedBeaconBlock |
     fulu.TrustedSignedBeaconBlock |
     gloas.TrustedSignedBeaconBlock |
-    heze.TrustedSignedBeaconBlock
+    heze.TrustedSignedBeaconBlock |
+    izar.TrustedSignedBeaconBlock
 
   ForkedTrustedSignedBeaconBlock* = object
     case kind*: ConsensusFork
@@ -369,6 +389,7 @@ type
     of ConsensusFork.Fulu:      fuluData*:      fulu.TrustedSignedBeaconBlock
     of ConsensusFork.Gloas:     gloasData*:     gloas.TrustedSignedBeaconBlock
     of ConsensusFork.Heze:      hezeData*:      heze.TrustedSignedBeaconBlock
+    of ConsensusFork.Izar:      izarData*:      izar.TrustedSignedBeaconBlock
 
   SomeForkySignedBeaconBlock* =
     ForkySignedBeaconBlock |
@@ -404,11 +425,13 @@ type
 
   ForkyExecutionPayloadEnvelope* =
     gloas.ExecutionPayloadEnvelope |
-    heze.ExecutionPayloadEnvelope
+    heze.ExecutionPayloadEnvelope |
+    izar.ExecutionPayloadEnvelope
 
   ForkySignedExecutionPayloadEnvelope* =
     gloas.SignedExecutionPayloadEnvelope |
-    heze.SignedExecutionPayloadEnvelope
+    heze.SignedExecutionPayloadEnvelope |
+    izar.SignedExecutionPayloadEnvelope
 
 const noEnvelope* = default(NoEnvelope)
 
@@ -566,8 +589,29 @@ template kind*(
       heze.TrustedExecutionPayloadEnvelope]): ConsensusFork =
   ConsensusFork.Heze
 
+template kind*(
+    x: typedesc[
+      izar.BeaconState |
+      izar.HashedBeaconState |
+      izar.BeaconBlock |
+      izar.SignedBeaconBlock |
+      izar.SigVerifiedBeaconBlock |
+      izar.TrustedBeaconBlock |
+      izar.BeaconBlockBody |
+      izar.SigVerifiedBeaconBlockBody |
+      izar.TrustedBeaconBlockBody |
+      izar.SigVerifiedSignedBeaconBlock |
+      izar.TrustedSignedBeaconBlock |
+      izar.SignedExecutionPayloadEnvelope |
+      izar.TrustedSignedExecutionPayloadEnvelope |
+      izar.ExecutionPayloadEnvelope |
+      izar.TrustedExecutionPayloadEnvelope]): ConsensusFork =
+  ConsensusFork.Izar
+
 template BeaconState*(kind: static ConsensusFork): typedesc =
-  when kind == ConsensusFork.Heze:
+  when kind == ConsensusFork.Izar:
+    izar.BeaconState
+  elif kind == ConsensusFork.Heze:
     heze.BeaconState
   elif kind == ConsensusFork.Gloas:
     gloas.BeaconState
@@ -589,7 +633,9 @@ template BeaconState*(kind: static ConsensusFork): typedesc =
     {.error: "BeaconState unsupported in " & $kind.}
 
 template BeaconBlock*(kind: static ConsensusFork): typedesc =
-  when kind == ConsensusFork.Heze:
+  when kind == ConsensusFork.Izar:
+    izar.BeaconBlock
+  elif kind == ConsensusFork.Heze:
     heze.BeaconBlock
   elif kind == ConsensusFork.Gloas:
     gloas.BeaconBlock
@@ -611,7 +657,9 @@ template BeaconBlock*(kind: static ConsensusFork): typedesc =
     {.error: "BeaconBlock unsupported in " & $kind.}
 
 template BeaconBlockBody*(kind: static ConsensusFork): typedesc =
-  when kind == ConsensusFork.Heze:
+  when kind == ConsensusFork.Izar:
+    izar.BeaconBlockBody
+  elif kind == ConsensusFork.Heze:
     heze.BeaconBlockBody
   elif kind == ConsensusFork.Gloas:
     gloas.BeaconBlockBody
@@ -633,7 +681,9 @@ template BeaconBlockBody*(kind: static ConsensusFork): typedesc =
     {.error: "BeaconBlockBody unsupported in " & $kind.}
 
 template SignedBeaconBlock*(kind: static ConsensusFork): typedesc =
-  when kind == ConsensusFork.Heze:
+  when kind == ConsensusFork.Izar:
+    izar.SignedBeaconBlock
+  elif kind == ConsensusFork.Heze:
     heze.SignedBeaconBlock
   elif kind == ConsensusFork.Gloas:
     gloas.SignedBeaconBlock
@@ -655,7 +705,9 @@ template SignedBeaconBlock*(kind: static ConsensusFork): typedesc =
     {.error: "SignedBeaconBlock unsupported in " & $kind.}
 
 template TrustedSignedBeaconBlock*(kind: static ConsensusFork): typedesc =
-  when kind == ConsensusFork.Heze:
+  when kind == ConsensusFork.Izar:
+    izar.TrustedSignedBeaconBlock
+  elif kind == ConsensusFork.Heze:
     heze.TrustedSignedBeaconBlock
   elif kind == ConsensusFork.Gloas:
     gloas.TrustedSignedBeaconBlock
@@ -687,7 +739,9 @@ template ExecutionPayloadHeader*(kind: static ConsensusFork): typedesc =
     {.error: "ExecutionPayloadHeader unsupported in " & $kind.}
 
 template ExecutionPayloadForSigning*(kind: static ConsensusFork): typedesc =
-  when kind == ConsensusFork.Heze:
+  when kind == ConsensusFork.Izar:
+    gloas.ExecutionPayloadForSigning
+  elif kind == ConsensusFork.Heze:
     gloas.ExecutionPayloadForSigning
   elif kind == ConsensusFork.Gloas:
     gloas.ExecutionPayloadForSigning
@@ -713,7 +767,9 @@ template ExecutionRequests*(kind: static ConsensusFork): typedesc =
     electra.ExecutionRequests
 
 template ExecutionPayloadEnvelope*(kind: static ConsensusFork): typedesc =
-  when kind >= ConsensusFork.Heze:
+  when kind >= ConsensusFork.Izar:
+    izar.ExecutionPayloadEnvelope
+  elif kind >= ConsensusFork.Heze:
     heze.ExecutionPayloadEnvelope
   elif kind >= ConsensusFork.Gloas:
     gloas.ExecutionPayloadEnvelope
@@ -722,7 +778,9 @@ template ExecutionPayloadEnvelope*(kind: static ConsensusFork): typedesc =
 
 template SignedExecutionPayloadEnvelope*(
     kind: static ConsensusFork): typedesc =
-  when kind >= ConsensusFork.Heze:
+  when kind >= ConsensusFork.Izar:
+    izar.SignedExecutionPayloadEnvelope
+  elif kind >= ConsensusFork.Heze:
     heze.SignedExecutionPayloadEnvelope
   elif kind >= ConsensusFork.Gloas:
     gloas.SignedExecutionPayloadEnvelope
@@ -731,7 +789,9 @@ template SignedExecutionPayloadEnvelope*(
 
 template TrustedSignedExecutionPayloadEnvelope*(
     kind: static ConsensusFork): typedesc =
-  when kind >= ConsensusFork.Heze:
+  when kind >= ConsensusFork.Izar:
+    izar.TrustedSignedExecutionPayloadEnvelope
+  elif kind >= ConsensusFork.Heze:
     heze.TrustedSignedExecutionPayloadEnvelope
   elif kind >= ConsensusFork.Gloas:
     gloas.TrustedSignedExecutionPayloadEnvelope
@@ -775,7 +835,7 @@ template SignedBuilderBid*(kind: static ConsensusFork): typedesc =
     {.error: "SignedBuilderBid unsupported in " & $kind.}
 
 template BlobsBundle*(kind: static ConsensusFork): typedesc =
-  when kind in ConsensusFork.Fulu .. ConsensusFork.Heze:
+  when kind in ConsensusFork.Fulu .. ConsensusFork.Izar:
     fulu.BlobsBundle
   elif kind in ConsensusFork.Deneb .. ConsensusFork.Electra:
     deneb.BlobsBundle
@@ -789,7 +849,8 @@ template Forky*(
 
 template withAll*(
     x: typedesc[ConsensusFork], body: untyped): untyped =
-  static: doAssert ConsensusFork.high == ConsensusFork.Heze
+  static: doAssert ConsensusFork.high == ConsensusFork.Izar
+  debugIzarComment "add Izar to withAll (currently only used by tests)"
   block:
     const consensusFork {.inject, used.} = ConsensusFork.Heze
     body
@@ -824,7 +885,9 @@ template withConsensusFork*(
   body
 
 template BlockContents*(kind: static ConsensusFork): typedesc =
-  when kind == ConsensusFork.Heze:
+  when kind == ConsensusFork.Izar:
+    izar.BlockContents
+  elif kind == ConsensusFork.Heze:
     heze.BlockContents
   elif kind == ConsensusFork.Gloas:
     gloas.BlockContents
@@ -875,7 +938,8 @@ template PayloadAttributes*(
 
 # `eth2_merkleization` cannot import `forks` (circular), so the check is here
 debugHezeComment "actually verify this"
-static: doAssert ConsensusFork.high == ConsensusFork.Heze,
+debugIzarComment "actually verify this"
+static: doAssert ConsensusFork.high == ConsensusFork.Izar,
   "eth2_merkleization has been checked and `hash_tree_root` is up to date"
 
 # TODO when https://github.com/nim-lang/Nim/issues/21086 fixed, use return type
@@ -916,6 +980,10 @@ func new*(T: type ForkedHashedBeaconState, data: heze.BeaconState):
     ref ForkedHashedBeaconState =
   (ref T)(kind: ConsensusFork.Heze, hezeData: heze.HashedBeaconState(
     data: data, root: hash_tree_root(data)))
+func new*(T: type ForkedHashedBeaconState, data: izar.BeaconState):
+    ref ForkedHashedBeaconState =
+  (ref T)(kind: ConsensusFork.Izar, izarData: izar.HashedBeaconState(
+    data: data, root: hash_tree_root(data)))
 
 template init*(T: type ForkedBeaconBlock, blck: electra.BeaconBlock): T =
   T(kind: ConsensusFork.Electra, electraData: blck)
@@ -925,6 +993,8 @@ template init*(T: type ForkedBeaconBlock, blck: gloas.BeaconBlock): T =
   T(kind: ConsensusFork.Gloas, gloasData: blck)
 template init*(T: type ForkedBeaconBlock, blck: heze.BeaconBlock): T =
   T(kind: ConsensusFork.Heze, hezeData: blck)
+template init*(T: type ForkedBeaconBlock, blck: izar.BeaconBlock): T =
+  T(kind: ConsensusFork.Izar, izarData: blck)
 
 template init*(T: type ForkedSignedBeaconBlock, blck: phase0.SignedBeaconBlock): T =
   T(kind: ConsensusFork.Phase0, phase0Data: blck)
@@ -944,6 +1014,8 @@ template init*(T: type ForkedSignedBeaconBlock, blck: gloas.SignedBeaconBlock): 
   T(kind: ConsensusFork.Gloas, gloasData: blck)
 template init*(T: type ForkedSignedBeaconBlock, blck: heze.SignedBeaconBlock): T =
   T(kind: ConsensusFork.Heze, hezeData: blck)
+template init*(T: type ForkedSignedBeaconBlock, blck: izar.SignedBeaconBlock): T =
+  T(kind: ConsensusFork.Izar, izarData: blck)
 
 template init*(T: type ForkedSignedBlindedBeaconBlock,
                blck: fulu_mev.BlindedBeaconBlock, blockRoot: Eth2Digest,
@@ -970,12 +1042,16 @@ template init*(T: type ForkedTrustedSignedBeaconBlock, blck: gloas.TrustedSigned
   T(kind: ConsensusFork.Gloas, gloasData: blck)
 template init*(T: type ForkedTrustedSignedBeaconBlock, blck: heze.TrustedSignedBeaconBlock): T =
   T(kind: ConsensusFork.Heze, hezeData: blck)
+template init*(T: type ForkedTrustedSignedBeaconBlock, blck: izar.TrustedSignedBeaconBlock): T =
+  T(kind: ConsensusFork.Izar, izarData: blck)
 
 template toString*(kind: ConsensusFork): string =
   $kind
 
 template init*(T: typedesc[ConsensusFork], value: string): Opt[ConsensusFork] =
   case value
+  of "izar":
+    Opt.some ConsensusFork.Izar
   of "heze":
     Opt.some ConsensusFork.Heze
   of "gloas":
@@ -1012,7 +1088,9 @@ template forky*(
       ForkedSignedBeaconBlock |
       ForkedHashedBeaconState,
     kind: static ConsensusFork): untyped =
-  when kind == ConsensusFork.Heze:
+  when kind == ConsensusFork.Izar:
+    x.izarData
+  elif kind == ConsensusFork.Heze:
     x.hezeData
   elif kind == ConsensusFork.Gloas:
     x.gloasData
@@ -1049,7 +1127,7 @@ template withEpochInfo*(
 template withEpochInfo*(
     state: altair.BeaconState | bellatrix.BeaconState | capella.BeaconState |
            deneb.BeaconState | electra.BeaconState | fulu.BeaconState |
-           gloas.BeaconState | heze.BeaconState,
+           gloas.BeaconState | heze.BeaconState | izar.BeaconState,
     x: var ForkedEpochInfo, body: untyped): untyped =
   if x.kind != EpochInfoFork.Altair:
     # Rare, so efficiency not critical
@@ -1112,6 +1190,8 @@ func get_blob_parameters*(cfg: RuntimeConfig, epoch: Epoch): BlobParameters =
 func consensusForkEpoch*(
     cfg: RuntimeConfig, consensusFork: ConsensusFork): Epoch =
   case consensusFork
+  of ConsensusFork.Izar:
+    cfg.IZAR_FORK_EPOCH
   of ConsensusFork.Heze:
     cfg.HEZE_FORK_EPOCH
   of ConsensusFork.Gloas:
@@ -1134,7 +1214,8 @@ func consensusForkEpoch*(
 func consensusForkAtEpoch*(cfg: RuntimeConfig, epoch: Epoch): ConsensusFork =
   ## Return the current fork for the given epoch.
   static:
-    doAssert high(ConsensusFork) == ConsensusFork.Heze
+    doAssert high(ConsensusFork) == ConsensusFork.Izar
+    doAssert ConsensusFork.Izar      > ConsensusFork.Heze
     doAssert ConsensusFork.Heze      > ConsensusFork.Gloas
     doAssert ConsensusFork.Gloas     > ConsensusFork.Fulu
     doAssert ConsensusFork.Fulu      > ConsensusFork.Electra
@@ -1145,7 +1226,8 @@ func consensusForkAtEpoch*(cfg: RuntimeConfig, epoch: Epoch): ConsensusFork =
     doAssert ConsensusFork.Altair    > ConsensusFork.Phase0
     doAssert GENESIS_EPOCH == 0
 
-  if   epoch >= cfg.HEZE_FORK_EPOCH:      ConsensusFork.Heze
+  if   epoch >= cfg.IZAR_FORK_EPOCH:      ConsensusFork.Izar
+  elif epoch >= cfg.HEZE_FORK_EPOCH:      ConsensusFork.Heze
   elif epoch >= cfg.GLOAS_FORK_EPOCH:     ConsensusFork.Gloas
   elif epoch >= cfg.FULU_FORK_EPOCH:      ConsensusFork.Fulu
   elif epoch >= cfg.ELECTRA_FORK_EPOCH:   ConsensusFork.Electra
@@ -1284,6 +1366,12 @@ template withForkyMaybeBlindedBlck*(
     b: ForkedMaybeBlindedBeaconBlock,
     body: untyped): untyped =
   case b.kind
+  of ConsensusFork.Izar:
+    const
+      consensusFork {.inject, used.} = ConsensusFork.Izar
+      isBlinded {.inject, used.} = false
+    template forkyMaybeBlindedBlck: untyped {.inject, used.} = b.izarData
+    body
   of ConsensusFork.Heze:
     const
       consensusFork {.inject, used.} = ConsensusFork.Heze
@@ -1451,8 +1539,15 @@ func hezeFork*(cfg: RuntimeConfig): Fork =
     current_version: cfg.HEZE_FORK_VERSION,
     epoch: cfg.HEZE_FORK_EPOCH)
 
+func izarFork*(cfg: RuntimeConfig): Fork =
+  Fork(
+    previous_version: cfg.HEZE_FORK_VERSION,
+    current_version: cfg.IZAR_FORK_VERSION,
+    epoch: cfg.IZAR_FORK_EPOCH)
+
 func forkAtEpoch*(cfg: RuntimeConfig, epoch: Epoch): Fork =
   case cfg.consensusForkAtEpoch(epoch)
+  of ConsensusFork.Izar:      cfg.izarFork
   of ConsensusFork.Heze:      cfg.hezeFork
   of ConsensusFork.Gloas:     cfg.gloasFork
   of ConsensusFork.Fulu:      cfg.fuluFork
@@ -1465,6 +1560,7 @@ func forkAtEpoch*(cfg: RuntimeConfig, epoch: Epoch): Fork =
 
 func forkVersionAtEpoch*(cfg: RuntimeConfig, epoch: Epoch): Version =
   case cfg.consensusForkAtEpoch(epoch)
+  of ConsensusFork.Izar:      cfg.IZAR_FORK_VERSION
   of ConsensusFork.Heze:      cfg.HEZE_FORK_VERSION
   of ConsensusFork.Gloas:     cfg.GLOAS_FORK_VERSION
   of ConsensusFork.Fulu:      cfg.FULU_FORK_VERSION
@@ -1565,7 +1661,8 @@ func getForkSchedule*(cfg: RuntimeConfig): array[8, Fork] =
   ##
   ## NOTE: Update this procedure when new fork will be scheduled.
   debugHezeComment "add hezeFork to getForkSchedule"
-  static: doAssert high(ConsensusFork) == ConsensusFork.Heze
+  debugIzarComment "add izarFork to getForkSchedule"
+  static: doAssert high(ConsensusFork) == ConsensusFork.Izar
   [cfg.genesisFork(), cfg.altairFork(), cfg.bellatrixFork(), cfg.capellaFork(),
    cfg.denebFork(), cfg.electraFork(), cfg.fuluFork(), cfg.gloasFork()]
 
@@ -1699,7 +1796,9 @@ func init*(T: type ForkDigests,
            (cfg.GLOAS_FORK_EPOCH, ConsensusFork.Gloas, compute_fork_digest_fulu(
             cfg, genesis_validators_root, cfg.GLOAS_FORK_EPOCH)),
            (cfg.HEZE_FORK_EPOCH, ConsensusFork.Heze, compute_fork_digest_fulu(
-            cfg, genesis_validators_root, cfg.HEZE_FORK_EPOCH))]
+            cfg, genesis_validators_root, cfg.HEZE_FORK_EPOCH)),
+           (cfg.IZAR_FORK_EPOCH, ConsensusFork.Izar, compute_fork_digest_fulu(
+            cfg, genesis_validators_root, cfg.IZAR_FORK_EPOCH))]
             .filterIt(it[0] != FAR_FUTURE_EPOCH and
                       consensusForkAtEpoch(cfg, it[0]) == it[1]) &
           mapIt(cfg.BLOB_SCHEDULE, (
@@ -1805,6 +1904,12 @@ template init*(T: type ForkedMaybeBlindedBeaconBlock,
     hezeData: blck)
 
 template init*(T: type ForkedMaybeBlindedBeaconBlock,
+               blck: izar.BlockContents): T =
+  ForkedMaybeBlindedBeaconBlock(
+    kind: ConsensusFork.Izar,
+    izarData: blck)
+
+template init*(T: type ForkedMaybeBlindedBeaconBlock,
                blck: fulu_mev.BlindedBeaconBlock,
                evalue: Opt[UInt256], cvalue: Opt[UInt256]): T =
   ForkedMaybeBlindedBeaconBlock(
@@ -1840,6 +1945,8 @@ template init*(
     ForkedAttestation(kind: ConsensusFork.Gloas, gloasData: attestation)
   of ConsensusFork.Heze:
     ForkedAttestation(kind: ConsensusFork.Heze, hezeData: attestation)
+  of ConsensusFork.Izar:
+    ForkedAttestation(kind: ConsensusFork.Izar, izarData: attestation)
 
 func kzg_commitments*(eps: ForkyExecutionPayloadForSigning): auto =
   when typeof(eps).kind >= ConsensusFork.Gloas:

@@ -346,7 +346,10 @@ func getVanityLogs(stdoutKind: StdoutLogKind): VanityLogs =
 
 func getVanityMascot(consensusFork: ConsensusFork): string =
   debugHezeComment "don't know vanity mascot yet"
+  debugIzarComment "don't know vanity mascot yet"
   case consensusFork
+  of ConsensusFork.Izar:
+    "?"
   of ConsensusFork.Heze:
     "?"
   of ConsensusFork.Gloas:
@@ -1384,7 +1387,7 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     TOPIC_SUBSCRIBE_THRESHOLD_SLOTS = 64
     HYSTERESIS_BUFFER = 16
 
-  static: doAssert high(ConsensusFork) == ConsensusFork.Heze
+  static: doAssert high(ConsensusFork) == ConsensusFork.Izar
 
   let
     head = node.dag.head
@@ -1458,7 +1461,8 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     removeCapellaMessageHandlers,  # electra (capella handlers, different forkDigest)
     removeFuluMessageHandlers,
     removeGloasMessageHandlers,
-    removeGloasMessageHandlers     # heze (gloas handlers, different forkDigest)
+    removeGloasMessageHandlers,    # heze (gloas handlers, different forkDigest)
+    removeGloasMessageHandlers     # izar (gloas handlers, different forkDigest)
   ]
 
   for gossipEpoch in oldGossipEpochs:
@@ -1475,7 +1479,8 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     addCapellaMessageHandlers,  # electra (capella handlers, different forkDigest)
     addFuluMessageHandlers,
     addGloasMessageHandlers,
-    addGloasMessageHandlers     # heze (gloas handlers, different forkDigest)
+    addGloasMessageHandlers,    # heze (gloas handlers, different forkDigest)
+    addGloasMessageHandlers     # izar (gloas handlers, different forkDigest)
   ]
 
   for gossipEpoch in newGossipEpochs:
@@ -1993,6 +1998,7 @@ proc installMessageValidators(node: BeaconNode) =
                 if node.shouldSyncViaLightClient(node.currentSlot):
                   when consensusFork >= ConsensusFork.Heze:
                     debugHezeComment "stub: heze envelopes while syncing via light client"
+                    debugIzarComment "stub: izar envelopes while syncing via light client"
                     ValidationResult.Ignore
                   else:
                     toValidationResult(
