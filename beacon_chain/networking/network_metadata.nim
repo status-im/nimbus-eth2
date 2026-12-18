@@ -335,18 +335,11 @@ elif IsMainnetSupported:
         digest: Eth2Digest.fromHex "0x2683ebc120f91f740c7bed4c866672d01e1ba51b4cc360297138465ee5df40f0"))
 
   static:
-    doAssert ConsensusFork.high == ConsensusFork.Izar
     for network in [mainnetMetadata, sepoliaMetadata, hoodiMetadata]:
       checkConfigConsistency(network.cfg)
       doAssert network.cfg.BLOB_SCHEDULE.len == 2
-
-    doAssert mainnetMetadata.cfg.FULU_FORK_EPOCH < FAR_FUTURE_EPOCH
-    doAssert mainnetMetadata.cfg.GLOAS_FORK_EPOCH == FAR_FUTURE_EPOCH
-
-    for network in [sepoliaMetadata, hoodiMetadata]:
       doAssert network.cfg.GLOAS_FORK_EPOCH < FAR_FUTURE_EPOCH
       doAssert network.cfg.HEZE_FORK_EPOCH == FAR_FUTURE_EPOCH
-      doAssert network.cfg.IZAR_FORK_EPOCH == FAR_FUTURE_EPOCH
 
     checkConfigConsistency(platabergetMetadata.cfg)
     doAssert platabergetMetadata.cfg.GLOAS_FORK_EPOCH < FAR_FUTURE_EPOCH
