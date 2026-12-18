@@ -2063,9 +2063,18 @@ proc validateExecutionPayloadBid*(
 
           # [IGNORE] The bid's gas limit is compatible with the proposer's
           # target gas limit
+          let parentGasLimit = block:
+            let forkedBlock = dag.getForkedBlock(executionParent.bid).valueOr:
+              return errIgnore("ExecutionPayloadBid: execution parent block not found")
+            withBlck(forkedBlock):
+              when consensusFork >= ConsensusFork.Gloas:
+                forkyBlck.message.body.signed_execution_payload_bid.message.gas_limit
+              elif consensusFork in ConsensusFork.Bellatrix .. ConsensusFork.Fulu:
+                forkyBlck.message.body.execution_payload.gas_limit
+              else:
+                return errIgnore("ExecutionPayloadBid: execution parent block is in incorrect fork")
           if not is_gas_limit_target_compatible(
-              parentPayload.message.payload.gas_limit, bid.gas_limit,
-              seenPref.target_gas_limit):
+              parentGasLimit, bid.gas_limit, seenPref.target_gas_limit):
             return errIgnore("ExecutionPayloadBid: bid's gas limit is not compatible with the proposer's target")
 
       # [REJECT] The bid signature is valid
