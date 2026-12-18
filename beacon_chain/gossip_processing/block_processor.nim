@@ -18,9 +18,9 @@ from std/sequtils import allIt, anyIt, filterIt, findIt, toSeq
 from ../consensus_object_pools/consensus_manager import
   ConsensusManager, to, updateHead, updateExecutionHead, checkExpectedEnvelope
 from ../consensus_object_pools/blockchain_dag import
-  genesis_validators_root, getBlockRef, getForkedBlock, getProposer,
-  get_max_payload_gas_limit, forkAtEpoch, is_optimistic, loadExecutionBlockHash,
-  loadStateCache, markExecutionValid, updateState, validatorKey
+  forkAtEpoch, genesis_validators_root, get_max_payload_gas_limit, getBlockRef,
+  getForkedBlock, getProposer, is_optimistic, loadExecutionBlockHash,
+  markExecutionValid, validatorKey
 from ../beacon_clock import GetBeaconTimeFn, toFloatSeconds
 from ../consensus_object_pools/block_dag import
   BlockRef, OptimisticStatus, executionValid, root, shortLog, slot
