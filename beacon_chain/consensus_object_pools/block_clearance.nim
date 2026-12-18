@@ -502,9 +502,11 @@ proc addBackfillBlock*(
 
 proc verifyEnvelope*(
     dag: ChainDAGRef,
-    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                 izar.SignedBeaconBlock,
     signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope,
+                    heze.SignedExecutionPayloadEnvelope |
+                    izar.SignedExecutionPayloadEnvelope,
 ): bool =
   ## Simplified version of the execution_payload gossip topic.
   ## ref: https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/gloas/p2p-interface.md#new-execution_payload
