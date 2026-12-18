@@ -3325,6 +3325,9 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
 + [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
 + [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
 ```
 ## EF - Heze - Operations - Consolidation Request  [Preset: mainnet]
 ```diff
@@ -3389,6 +3392,8 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - max_builder_exit_requests    OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - max_consolidation_requests   OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - max_withdrawal_requests      OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
@@ -3515,6 +3520,40 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
 + [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
 + [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
 ```
 ## EF - Heze - Operations - Voluntary Exit  [Preset: mainnet]
 ```diff
@@ -3566,6 +3605,8 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Heze - Operations - Withdrawal Request - partial_withdrawal_incorrect_withd OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - partial_withdrawal_on_exit_initiat OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - pending_withdrawals_consume_all_ex OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
@@ -3690,13 +3731,9 @@ ConsensusSpecPreset-mainnet
 +   Testing    DataColumn                                                                    OK
 +   Testing    DataColumnSidecar                                                             OK
 +   Testing    DataColumnsByRootIdentifier                                                   OK
-+   Testing    Deposit                                                                       OK
 +   Testing    DepositData                                                                   OK
 +   Testing    DepositMessage                                                                OK
 +   Testing    DepositRequest                                                                OK
-+   Testing    Deposits                                                                      OK
-+   Testing    Eth1Block                                                                     OK
-+   Testing    Eth1Data                                                                      OK
 +   Testing    ExecutionPayload                                                              OK
 +   Testing    ExecutionPayloadBid                                                           OK
 +   Testing    ExecutionPayloadEnvelope                                                      OK
@@ -5917,6 +5954,7 @@ ConsensusSpecPreset-mainnet
 + Pending deposits - process_pending_deposits_eth1_bridge_transition_complete [Preset: mainn OK
 + Pending deposits - process_pending_deposits_eth1_bridge_transition_not_applied [Preset: ma OK
 + Pending deposits - process_pending_deposits_eth1_bridge_transition_pending [Preset: mainne OK
++ Pending deposits - process_pending_deposits_invalid_signature_consumes_churn [Preset: main OK
 + Pending deposits - process_pending_deposits_limit_is_reached [Preset: mainnet]             OK
 + Pending deposits - process_pending_deposits_mixture_of_skipped_and_above_churn [Preset: ma OK
 + Pending deposits - process_pending_deposits_multiple_for_new_validator [Preset: mainnet]   OK
@@ -6254,6 +6292,7 @@ ConsensusSpecPreset-mainnet
 + Pending deposits - process_pending_deposits_balance_above_churn [Preset: mainnet]          OK
 + Pending deposits - process_pending_deposits_balance_equal_churn [Preset: mainnet]          OK
 + Pending deposits - process_pending_deposits_eth1_bridge_transition_complete [Preset: mainn OK
++ Pending deposits - process_pending_deposits_invalid_signature_consumes_churn [Preset: main OK
 + Pending deposits - process_pending_deposits_limit_is_reached [Preset: mainnet]             OK
 + Pending deposits - process_pending_deposits_mixture_of_skipped_and_above_churn [Preset: ma OK
 + Pending deposits - process_pending_deposits_multiple_for_new_validator [Preset: mainnet]   OK
@@ -6599,6 +6638,7 @@ ConsensusSpecPreset-mainnet
 + Pending deposits - process_pending_deposits_balance_above_churn [Preset: mainnet]          OK
 + Pending deposits - process_pending_deposits_balance_equal_churn [Preset: mainnet]          OK
 + Pending deposits - process_pending_deposits_eth1_bridge_transition_complete [Preset: mainn OK
++ Pending deposits - process_pending_deposits_invalid_signature_consumes_churn [Preset: main OK
 + Pending deposits - process_pending_deposits_limit_is_reached [Preset: mainnet]             OK
 + Pending deposits - process_pending_deposits_mixture_of_skipped_and_above_churn [Preset: ma OK
 + Pending deposits - process_pending_deposits_multiple_for_new_validator [Preset: mainnet]   OK
@@ -6947,6 +6987,7 @@ ConsensusSpecPreset-mainnet
 + Pending deposits - process_pending_deposits__pending_validator_invalid_non_builder_topup [ OK
 + Pending deposits - process_pending_deposits_balance_above_churn [Preset: mainnet]          OK
 + Pending deposits - process_pending_deposits_balance_equal_churn [Preset: mainnet]          OK
++ Pending deposits - process_pending_deposits_invalid_signature_consumes_churn [Preset: main OK
 + Pending deposits - process_pending_deposits_limit_is_reached [Preset: mainnet]             OK
 + Pending deposits - process_pending_deposits_mixture_of_skipped_and_above_churn [Preset: ma OK
 + Pending deposits - process_pending_deposits_multiple_for_new_validator [Preset: mainnet]   OK
