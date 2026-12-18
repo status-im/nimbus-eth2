@@ -55,13 +55,16 @@ suite "PQ fork":
     #   1 registered after it: it takes the legacy keys and is exited
     #   2 registered the legacy key of validator 3: ignored, so exited
     #   3 did not register: legacy keys, exited
+    # The others register before the finalized slot like 0, so that every
+    # slot of the upgrade epoch has an attester to draw a PTC from
     const
       epoch = Epoch(4)
       finalizedEpoch = Epoch(2)
+      validatorCount = 4 + SLOTS_PER_EPOCH.int
     let pre = (ref heze.BeaconState)(
       slot: epoch.start_slot,
       finalized_checkpoint: Checkpoint(epoch: finalizedEpoch))
-    for i in 0 ..< 4:
+    for i in 0 ..< validatorCount:
       check:
         pre[].validators.add Validator(
           pubkeyData:
@@ -92,6 +95,9 @@ suite "PQ fork":
         1, filledPubkey(0x11), 0x21, finalizedSlot + 1)
       pre[].validator_pq_registrations.add registration(
         2, legacyOf3, 0x22, finalizedSlot)
+    for i in 4 ..< validatorCount:
+      check pre[].validator_pq_registrations.add registration(
+        i.uint64, filledPubkey(byte(0x30 + i)), 0x23, finalizedSlot)
 
     var cache: StateCache
     let post = newClone(upgrade_to_pq(defaultRuntimeConfig, pre[], cache))
@@ -109,3 +115,8 @@ suite "PQ fork":
         validator.pubkey ==
           compute_legacy_xmss_pubkey(legacyPubkey(byte(0xa0 + i)))
         validator.exit_epoch == epoch
+    for i in 4 ..< validatorCount:
+      let validator = post[].validators.item(i)
+      check:
+        validator.pubkey == filledPubkey(byte(0x30 + i))
+        validator.exit_epoch == FAR_FUTURE_EPOCH
