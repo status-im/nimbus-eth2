@@ -174,6 +174,11 @@ iterator assigned_slots*(
 type SlotInfo* = object
   blck*: BlockRef
   support*: Gwei
+  # Part of ``support`` from votes for the FULL and EMPTY nodes of the block
+  full_support*: Gwei
+  empty_support*: Gwei
+  # Whether the block builds on the FULL node of its parent
+  parent_full*: bool
   adversarial*: Gwei
   total_support*: Gwei
   total_adversarial*: Gwei
@@ -276,6 +281,11 @@ func get_ancestor_support_by_slot*(
           let i = result.index(slot, current_slot)
           if vote.next_root == result[i].blck.root:
             result[i].support += balance.unslashed_balance
+            if not vote.next_pending:
+              if vote.next_payload_present:
+                result[i].full_support += balance.unslashed_balance
+              else:
+                result[i].empty_support += balance.unslashed_balance
             found = true
             break
 
@@ -303,20 +313,35 @@ func get_ancestor_support_by_slot*(
               result[i].total_adversarial += eb
           old_i = i
 
+  for i in 0 ..< result.high:
+    if result[i].blck != result[i + 1].blck:
+      let node = self.proto_array.node(result[i].blck.root)
+      if node.isSome and node.unsafeGet.parent.isSome:
+        result[i].parent_full = self.proto_array.isFullNode(
+          result[i + 1].blck.root, node.unsafeGet.parent.unsafeGet)
+
   result[0].total_support += result[0].support
   for i in 1 ..< result.len:
     result[i].total_support += result[i].support + result[i - 1].total_support
     result[i].total_adversarial += result[i - 1].total_adversarial
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#get_block_support_between_slots
-func get_block_support_between_slots(
-    chain: seq[SlotInfo], slots: Slice[Slot], current_slot: Slot): Gwei =
-  ## Return support of the block within ``slots``.
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/fast-confirmation.md#modified-compute_empty_slot_support_discount
+func get_parent_support_between_slots*(
+    chain: seq[SlotInfo], i: int,
+    slots: Slice[Slot], current_slot: Slot): Gwei =
+  ## Return support within ``slots`` of the parent of ``chain[i].blck``,
+  ## counting votes for its pending node and for the FULL or EMPTY node
+  ## that ``chain[i].blck`` builds on.
   let
     a = chain.index(slots.a, current_slot)
     b = chain.index(slots.b, current_slot)
-  for i in b .. a:
-    result += chain[i].support
+  for j in b .. a:
+    let other_support =
+      if chain[i].parent_full:
+        chain[j].empty_support
+      else:
+        chain[j].full_support
+    result += chain[j].support - other_support
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#is_full_validator_set_covered
 func is_full_validator_set_covered(slots: Slice[Slot]): bool =
@@ -461,8 +486,8 @@ func compute_empty_slot_support_discount(
     empty_slots = parent_blck.slot + 1 ..< chain[i].blck.slot
     # Discount votes supporting the parent block if they are from
     # the committees of empty slots.
-    parent_support_in_empty_slots = chain.get_block_support_between_slots(
-      empty_slots, current_slot)
+    parent_support_in_empty_slots = chain.get_parent_support_between_slots(
+      i, empty_slots, current_slot)
     # Adversarial weight is not discounted.
     adversarial_weight = chain.compute_adversarial_weight(
       empty_slots, current_slot, total_active_balance, byzantine_threshold)
