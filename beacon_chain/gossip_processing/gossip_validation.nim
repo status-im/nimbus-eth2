@@ -565,7 +565,8 @@ template validateBeaconBlockPerFork(
     dag: ChainDAGRef,
     quarantine: ref Quarantine,
     envelopeQuarantine: ref EnvelopeQuarantine,
-    signed_beacon_block: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    signed_beacon_block: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                         izar.SignedBeaconBlock,
     parent: BlockRef): untyped =
   template blck: untyped = signed_beacon_block.message
   template bid: untyped = blck.body.signed_execution_payload_bid.message
@@ -926,8 +927,6 @@ proc validateExecutionPayload*(
 
   # [REJECT] The execution request counts are within their limits
   template reqs: untyped = envelope.execution_requests
-  if reqs.deposits.lenu64 > MAX_DEPOSIT_REQUESTS_PER_PAYLOAD:
-    return dag.checkedReject("ExecutionPayload: too many deposit requests")
   verify_execution_requests_limits(reqs).isOkOr:
     return dag.checkedReject(error)
 

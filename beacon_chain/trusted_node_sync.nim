@@ -22,7 +22,6 @@ from presto import RestDecodingError
 from ./beacon_clock import BeaconClock, fromFloatSeconds, currentSlot, init
 
 const
-  largeRequestsTimeout = 6.minutes  # Downloading large items such as states.
   smallRequestsTimeout = 30.seconds # Downloading smaller items such as blocks and deposit snapshots.
 
 type

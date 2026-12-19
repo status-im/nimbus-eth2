@@ -24,7 +24,8 @@ type
     ElectraSignedBlockContents |
     FuluSignedBlockContents |
     gloas.SignedBeaconBlock |
-    heze.SignedBeaconBlock
+    heze.SignedBeaconBlock |
+    izar.SignedBeaconBlock
 
 proc getGenesis*(): RestResponse[GetGenesisResponse] {.
      rest, endpoint: "/eth/v1/beacon/genesis",
@@ -198,6 +199,13 @@ proc publishBlockV2(
 proc publishBlockV2(
     broadcast_validation: Option[BroadcastValidationType],
     body: heze.SignedBeaconBlock
+): RestPlainResponse {.rest, endpoint: "/eth/v2/beacon/blocks",
+   meth: MethodPost.}
+  ## https://ethereum.github.io/beacon-APIs/#/Beacon/publishBlockV2
+
+proc publishBlockV2(
+    broadcast_validation: Option[BroadcastValidationType],
+    body: izar.SignedBeaconBlock
 ): RestPlainResponse {.rest, endpoint: "/eth/v2/beacon/blocks",
    meth: MethodPost.}
   ## https://ethereum.github.io/beacon-APIs/#/Beacon/publishBlockV2

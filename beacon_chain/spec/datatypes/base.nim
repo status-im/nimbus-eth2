@@ -80,7 +80,7 @@ export
   eth_types_json_serialization.writeValue
 
 # https://github.com/ethereum/consensus-specs/releases
-const SPEC_VERSION* = "1.7.0-beta.6"
+const SPEC_VERSION* = "1.7.0"
 ## Spec version we're aiming to be compatible with, right now
 
 const
@@ -1076,7 +1076,8 @@ func checkForkConsistency(cfg: RuntimeConfig) =
     [cfg.GENESIS_FORK_VERSION, cfg.ALTAIR_FORK_VERSION,
      cfg.BELLATRIX_FORK_VERSION, cfg.CAPELLA_FORK_VERSION,
      cfg.DENEB_FORK_VERSION, cfg.ELECTRA_FORK_VERSION,
-     cfg.FULU_FORK_VERSION, cfg.GLOAS_FORK_VERSION, cfg.HEZE_FORK_VERSION]
+     cfg.FULU_FORK_VERSION, cfg.GLOAS_FORK_VERSION, cfg.HEZE_FORK_VERSION,
+     cfg.IZAR_FORK_VERSION]
 
   for i in 0 ..< forkVersions.len:
     for j in i+1 ..< forkVersions.len:
@@ -1098,6 +1099,7 @@ func checkForkConsistency(cfg: RuntimeConfig) =
   assertForkEpochOrder(cfg.ELECTRA_FORK_EPOCH, cfg.FULU_FORK_EPOCH)
   assertForkEpochOrder(cfg.FULU_FORK_EPOCH, cfg.GLOAS_FORK_EPOCH)
   assertForkEpochOrder(cfg.GLOAS_FORK_EPOCH, cfg.HEZE_FORK_EPOCH)
+  assertForkEpochOrder(cfg.HEZE_FORK_EPOCH, cfg.IZAR_FORK_EPOCH)
 
   doAssert isSorted(cfg.BLOB_SCHEDULE, cmp = cmpBlobParameters)
 
@@ -1107,3 +1109,4 @@ func checkConfigConsistency*(cfg: RuntimeConfig) =
 
 template debugGloasComment*(_: string) = discard
 template debugHezeComment*(_: string) = discard
+template debugIzarComment*(_: string) = discard

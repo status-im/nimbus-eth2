@@ -44,6 +44,7 @@ AllTests-mainnet
 ```diff
 + batch delete data columns [Preset: mainnet]                                                OK
 + batch put data columns [Preset: mainnet]                                                   OK
++ data column prune slot [Preset: mainnet]                                                   OK
 + empty database [Preset: mainnet]                                                           OK
 + find ancestors [Preset: mainnet]                                                           OK
 + head blocks roundtrip [Preset: mainnet]                                                    OK
@@ -153,6 +154,7 @@ AllTests-mainnet
 + Gloas column arriving after payload import is persisted [Preset: mainnet]                  OK
 + Gloas columns arriving during payload import are persisted [Preset: mainnet]               OK
 + Gloas consecutive blocks accumulate missing envelopes [Preset: mainnet]                    OK
++ Gloas envelope added twice is a duplicate [Preset: mainnet]                                OK
 + Gloas reverse order blocks with missing parent [Preset: mainnet]                           OK
 + Invalidate block root [Preset: mainnet]                                                    OK
 + Invalidate existing block root [Preset: mainnet]                                           OK
@@ -229,6 +231,7 @@ AllTests-mainnet
 + a reorg whose run is entirely post-finalized resets it                                     OK
 + an advancing retention floor lifts runBottom                                               OK
 + fresh backfill descends from head to the retention floor                                   OK
++ unstored blocks below the backfill point stall the advertised slot                         OK
 ```
 ## ColumnMap test suite
 ```diff
@@ -294,6 +297,11 @@ AllTests-mainnet
 + Each fork gets its own sums                                                                OK
 + Gossip aggregates verify against the sums                                                  OK
 + Sums only apply to the shuffling they belong to                                            OK
+```
+## Data column pruning [Preset: mainnet]
+```diff
++ catches up on missed slots in bounded steps [Preset: mainnet]                              OK
++ columns of orphaned blocks are pruned on finalization [Preset: mainnet]                    OK
 ```
 ## DeleteKeys requests [Beacon Node] [Preset: mainnet]
 ```diff
@@ -1002,6 +1010,12 @@ AllTests-mainnet
 + selectBlobs orders blobs by first occurrence in the block                                  OK
 + selectBlobs returns one blob per requested versioned hash                                  OK
 ```
+## REST API utilities - sync committee rewards
+```diff
++ sumByValidator adds rewards and penalties of the same validator                            OK
++ sumByValidator orders validators by their first position                                   OK
++ sumByValidator sums the rewards of a validator with several positions                      OK
+```
 ## REST encoding and decoding
 ```diff
 + Blob                                                                                       OK
@@ -1138,6 +1152,7 @@ AllTests-mainnet
 + Don't prune the very last attestation(s) even by mistake                                   OK
 + Don't prune the very last block even by mistake                                            OK
 + Empty database [Preset: mainnet]                                                           OK
++ Import after attestations with source epoch 0                                              OK
 + Pruning attestations works                                                                 OK
 + Pruning blocks works                                                                       OK
 + SP for block proposal - backtracking append                                                OK

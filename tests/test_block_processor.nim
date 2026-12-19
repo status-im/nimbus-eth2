@@ -568,6 +568,43 @@ suite "Block processor" & preset():
           # Envelope was popped, not marked as orphan
           not envelopeQuarantine[].hasOrphan(envelope)
 
+  asyncTest "Gloas envelope added twice is a duplicate" & preset():
+    process_slots(
+      cfg, state[], start_slot(cfg.GLOAS_FORK_EPOCH),
+      cache, info, {}
+    ).expect("OK")
+
+    let processor = BlockProcessor.new(
+      false, "", "", batchVerifier, consensusManager, validatorMonitor,
+      dataColumnQuarantine, gloasColumnQuarantine, envelopeQuarantine,
+      getTimeFn
+    )
+
+    withState(state[]):
+      when consensusFork == ConsensusFork.Gloas:
+        let
+          engineBlock = addTestEngineBlock(
+            cfg, ConsensusFork.Gloas, forkyState, cache)
+          root = engineBlock.blck.root
+
+        check (await processor.addBlock(
+          MsgSource.gossip, engineBlock.blck, noSidecars)).isOk
+        check (await processor.addPayload(
+          engineBlock.blck, engineBlock.envelope,
+          Opt.none(gloas.DataColumnSidecars))).isOk
+
+        # The REST router treats this error as success, so a repeat must
+        # report `Duplicate` and must not queue the envelope for a retry
+        let res = await processor.addPayload(
+          engineBlock.blck, engineBlock.envelope,
+          Opt.none(gloas.DataColumnSidecars))
+        check:
+          res.isErr
+          res.error == PayloadVerifierError.Duplicate
+          db.containsExecutionPayloadEnvelope(root)
+          not envelopeQuarantine[].hasOrphan(engineBlock.envelope)
+          FetchRecord(root: root) notin envelopeQuarantine[].checkMissing(32)
+
   asyncTest "Gloas column arriving after payload import is persisted" & preset():
     process_slots(
       cfg, state[], start_slot(cfg.GLOAS_FORK_EPOCH),

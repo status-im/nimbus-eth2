@@ -211,6 +211,8 @@ type
       ## compressed EIP-4881 `DepositTreeSnapshot`.
     kHeadBlocks
       ## List of pointers to all head blocks in the fork choice. v26.7.0+
+    kDataColumnPruneSlot
+      ## Data columns before this slot have been pruned
 
   BeaconBlockSummary* = object
     ## Cache of beacon block summaries - during startup when we construct the
@@ -575,6 +577,10 @@ proc new*(T: type BeaconChainDB,
       if cfg.HEZE_FORK_EPOCH != FAR_FUTURE_EPOCH:
         kvStore db.openKvStore("heze_blocks").expectDb()
       else:
+        nil,
+      if cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
+        kvStore db.openKvStore("izar_blocks").expectDb()
+      else:
         nil
     ]
 
@@ -594,6 +600,10 @@ proc new*(T: type BeaconChainDB,
         nil,
       if cfg.HEZE_FORK_EPOCH != FAR_FUTURE_EPOCH:
         kvStore db.openKvStore("heze_state_no_validator_pubkeys").expectDb()
+      else:
+        nil,
+      if cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
+        kvStore db.openKvStore("izar_state_no_validator_pubkeys").expectDb()
       else:
         nil
     ]
@@ -632,7 +642,7 @@ proc new*(T: type BeaconChainDB,
 
   let blobs = kvStore db.openKvStore("deneb_blobs").expectDb()
 
-  # Heze reuses `gloas.DataColumnSidecar`, so it shares the Gloas table
+  # Heze and Izar reuse `gloas.DataColumnSidecar`, so share the Gloas table
   let gloasColumns =
     if cfg.GLOAS_FORK_EPOCH != FAR_FUTURE_EPOCH:
       kvStore db.openKvStore("gloas_columns").expectDb()
@@ -648,7 +658,8 @@ proc new*(T: type BeaconChainDB,
     nil, # Electra
     kvStore db.openKvStore("fulu_columns").expectDb(),
     gloasColumns, # Gloas
-    gloasColumns  # Heze
+    gloasColumns, # Heze
+    gloasColumns  # Izar
   ]
 
   var envelopes, blindedEnvelopes: KvStoreRef
@@ -988,7 +999,8 @@ proc delDataColumnSidecars*(
   let tableName =
     case consensusFork
     of ConsensusFork.Fulu: "fulu_columns"
-    of ConsensusFork.Gloas, ConsensusFork.Heze: "gloas_columns"
+    of ConsensusFork.Gloas .. ConsensusFork.Izar:
+      "gloas_columns"
     else: return 0
 
   var bounds: (array[40, byte], array[40, byte])
@@ -1082,7 +1094,9 @@ proc updateImmutableValidators*(
       inc db.firstPostCapellaValidatorIndex
 
 template BeaconStateNoImmutableValidators(kind: static ConsensusFork): auto =
-  when kind == ConsensusFork.Heze:
+  when kind == ConsensusFork.Izar:
+    typedesc[IzarBeaconStateNoImmutableValidators]
+  elif kind == ConsensusFork.Heze:
     typedesc[HezeBeaconStateNoImmutableValidators]
   elif kind == ConsensusFork.Gloas:
     typedesc[GloasBeaconStateNoImmutableValidators]
@@ -1179,6 +1193,9 @@ proc putHeadBlocks*(db: BeaconChainDB, keys: seq[Eth2Digest]) =
 
 proc putTailBlock*(db: BeaconChainDB, key: Eth2Digest) =
   db.keyValues.putRaw(subkey(kTailBlock), key)
+
+proc putDataColumnPruneSlot*(db: BeaconChainDB, slot: Slot) =
+  db.keyValues.putSSZ(subkey(kDataColumnPruneSlot), slot)
 
 proc putGenesisBlock*(db: BeaconChainDB, key: Eth2Digest) =
   db.keyValues.putRaw(subkey(kGenesisBlock), key)
@@ -1496,6 +1513,13 @@ proc getHeadBlock*(db: BeaconChainDB): Opt[Eth2Digest] =
 proc getHeadBlocks*(db: BeaconChainDB): seq[Eth2Digest] =
   if db.keyValues.getSSZ(subkey(kHeadBlocks), result) != GetResult.found:
     result.reset()
+
+proc getDataColumnPruneSlot*(db: BeaconChainDB): Opt[Slot] =
+  var slot: Slot
+  if db.keyValues.getSSZ(subkey(kDataColumnPruneSlot), slot) == GetResult.found:
+    Opt.some slot
+  else:
+    Opt.none(Slot)
 
 proc getTailBlock(db: BeaconChainDBV0): Opt[Eth2Digest] =
   db.backend.getRaw(subkey(kTailBlock), Eth2Digest)

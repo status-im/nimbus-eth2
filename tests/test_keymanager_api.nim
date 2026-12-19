@@ -62,6 +62,7 @@ const
   correctTokenValue = "some secret token"
   defaultFeeRecipient = Eth1Address.fromHex("0x000000000000000000000000000000000000DEAD")
   defaultGasLimit = 30_000_000
+  defaultMaxExecutionPayment = 250_000_000'u64
 
   newPrivateKeys = [
     "0x598c9b81749ba7bb8eb37781027359e3ffe87d0e1579e21c453ce22af0c05e35",
@@ -365,6 +366,7 @@ proc initBeaconNode(basePort: int): Future[BeaconNode] {.async: (raises: []).} =
               "--keymanager-token-file=" & tokenFilePath,
               "--suggested-fee-recipient=" & $defaultFeeRecipient,
               "--doppelganger-detection=off",
+              "--builder-max-execution-payment=" & $defaultMaxExecutionPayment,
             ]
         )
       except CatchableError as exc:
@@ -2205,6 +2207,35 @@ proc runTests(keymanager: KeymanagerToTest) {.async.} =
         check:
           res.status == 400
 
+      block:
+        let res = await client.setBuilderConfigPlain(
+          pubkey,
+          rest_keymanager_types.BuilderConfig(
+            builders: Opt.some(BuilderEntryList.init(
+              @[
+                rest_keymanager_types.BuilderEntry(url: "builder.com")
+              ])),
+          ),
+          extraHeaders = @[("Authorization", "Bearer " & correctTokenValue)])
+        check:
+          res.status == 400
+
+      block:
+        let res = await client.setBuilderConfigPlain(
+          pubkey,
+          rest_keymanager_types.BuilderConfig(
+            builders: Opt.some(BuilderEntryList.init(
+              @[
+                rest_keymanager_types.BuilderEntry(url: "http://builder.com"),
+                rest_keymanager_types.BuilderEntry(
+                  url: "http://builder.com",
+                  auth_data: Opt.some(BuilderRequestAuthData.init(toBytes("builder.com"))))
+              ])),
+          ),
+          extraHeaders = @[("Authorization", "Bearer " & correctTokenValue)])
+        check:
+          res.status == 400
+
     asyncTest "Configuring builder config" & testFlavour:
       block:
         let res = await client.setBuilderConfigPlain(
@@ -2233,7 +2264,7 @@ proc runTests(keymanager: KeymanagerToTest) {.async.} =
               auth_data: BuilderRequestAuthData.init(toBytes("01.builder.com")),
               min_bid: globalBuilderConfig.min_bid,
               builder_boost_factor: globalBuilderConfig.builder_boost_factor,
-              max_execution_payment: high(Gwei),
+              max_execution_payment: defaultMaxExecutionPayment.Gwei,
             )])
           )
 
