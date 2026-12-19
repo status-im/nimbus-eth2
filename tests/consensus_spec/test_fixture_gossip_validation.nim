@@ -190,6 +190,13 @@ template gossipTest(
     var
       verifier = BatchVerifier.init(rng, taskpool)
       headRef {.inject.} = dag.head
+    template putPayload(blck: untyped) =
+      when consensusFork >= ConsensusFork.Gloas:
+        if blck.payload.len > 0:
+          dag.db.putExecutionPayloadEnvelope(parseTest(
+            path/blck.payload & ".ssz_snappy", SSZ,
+            consensusFork.SignedExecutionPayloadEnvelope))
+    putPayload(meta.blocks[0])
     for blck in meta.blocks.toOpenArray(1, meta.blocks.high):
       let signedBlock = loadBlock(path/blck.name & ".ssz_snappy", consensusFork)
       if blck.failed:
@@ -206,12 +213,7 @@ template gossipTest(
           envQuarantine[].addUnviable(signedBlock.root)
         else:
           dag.updateHead(headRef, quarantine[], @[])
-    when consensusFork >= ConsensusFork.Gloas:
-      for blck in meta.blocks:
-        if blck.payload.len > 0:
-          dag.db.putExecutionPayloadEnvelope(parseTest(
-            path/blck.payload & ".ssz_snappy", SSZ,
-            consensusFork.SignedExecutionPayloadEnvelope))
+      putPayload(blck)
     when MsgType is SingleAttestation | electra.SignedAggregateAndProof |
         gloas.SignedAggregateAndProof:
       let attPool {.inject.} = newClone(AttestationPool.init(dag, quarantine))
