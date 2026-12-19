@@ -262,10 +262,8 @@ func selectBlobs*(
 
 func sumByValidator*(
     rewards: openArray[RestSyncCommitteeReward]): seq[RestSyncCommitteeReward] =
-  ## Return one entry per validator with the sum of its rewards, ordered by its
-  ## first entry. A validator can hold several positions in the sync committee
-  ## and gets a reward or a penalty for each of them.
-  ## https://ethereum.github.io/beacon-APIs/#/Rewards/getSyncCommitteeRewards
+  ## https://github.com/ethereum/beacon-APIs/blob/v5.0.0/types/rewards.yaml#L12
+  ## "one entry for every validator participating in the sync committee"
   var
     res: seq[RestSyncCommitteeReward]
     indices: Table[uint64, int]
