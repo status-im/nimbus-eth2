@@ -1336,6 +1336,7 @@ AllTests-mainnet
 ## eth2.0-deposits-cli compatibility
 ```diff
 + restoring mnemonic with password                                                           OK
++ restoring mnemonic with password containing a control character                            OK
 + restoring mnemonic without password                                                        OK
 ```
 ## get_ancestor_info

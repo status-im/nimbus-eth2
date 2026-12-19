@@ -2208,10 +2208,7 @@ proc createWalletInteractively*(
     fatal "Failed to read password from stdin: "
     quit 1
 
-  var keystorePass = KeystorePass.init recoveryPassword.get
-  defer: burnMem(keystorePass)
-
-  var seed = getSeed(mnemonic, keystorePass)
+  var seed = getSeed(mnemonic, recoveryPassword.get)
   defer: burnMem(seed)
 
   let walletPath = ? pickPasswordAndSaveWallet(rng, config, seed)
@@ -2252,10 +2249,7 @@ proc restoreWalletInteractively*(rng: var HmacDrbgContext,
     fatal "Failed to read password from stdin"
     quit 1
 
-  var keystorePass = KeystorePass.init recoveryPassword.get
-  defer: burnMem(keystorePass)
-
-  var seed = getSeed(validatedMnemonic, keystorePass)
+  var seed = getSeed(validatedMnemonic, recoveryPassword.get)
   defer: burnMem(seed)
 
   discard pickPasswordAndSaveWallet(rng, config, seed)
