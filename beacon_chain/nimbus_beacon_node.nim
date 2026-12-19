@@ -936,6 +936,7 @@ proc init*(
         config.suggestedGasLimit,
         config.defaultGraffitiBytes,
         config.getDefaultBuilderConfig,
+        config.builderMaxExecutionPayment.Gwei,
         getValidatorAndIdx,
         getBeaconTime,
         getCapellaForkVersion,

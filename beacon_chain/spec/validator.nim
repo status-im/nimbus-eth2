@@ -569,7 +569,6 @@ func get_beacon_proposer_indices*(
   ## Return the proposer indices for the given `epoch`.
   let seed = get_seed(state, epoch, DOMAIN_BEACON_PROPOSER)
 
-  debugGloasComment "temporary workaround for Gloas"
   when typeof(state).kind >= ConsensusFork.Gloas:
     # [Modified in Gloas:EIP8045] Build the active-and-unslashed candidate
     # set in a single pass, avoiding a second copy of the active indices.

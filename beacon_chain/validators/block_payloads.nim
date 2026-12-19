@@ -800,12 +800,10 @@ proc collectBids*(
       else:
         nil
 
-    enginePayloadFut = block:
-      debugGloasComment("should_extend_payload")
-      node.getExecutionPayload(
-        consensusFork, head, proposalState, validator_index, validator_pubkey,
-        false,
-      )
+    enginePayloadFut = node.getExecutionPayload(
+      consensusFork, head, proposalState, validator_index, validator_pubkey,
+      false,
+    )
 
   # getBuilderBid times out after BUILDER_PROPOSAL_DELAY_TOLERANCE, with 1 more
   # second for remote validators. getExecutionPayload times out after
