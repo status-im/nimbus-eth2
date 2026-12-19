@@ -96,6 +96,7 @@ type
     defaultGasLimit*: uint64
     defaultGraffiti*: GraffitiBytes
     defaultBuilderConfig*: ResolvedBuilderConfig
+    defaultMaxExecutionPayment*: Gwei
     getValidatorAndIdxFn*: ValidatorPubKeyToDataFn
     getBeaconTimeFn*: GetBeaconTimeFn
     getCapellaForkVersionFn*: GetCapellaForkVersionFn
@@ -136,6 +137,7 @@ func init*(T: type KeymanagerHost,
            defaultGasLimit: uint64,
            defaultGraffiti: GraffitiBytes,
            defaultBuilderConfig: ResolvedBuilderConfig,
+           defaultMaxExecutionPayment: Gwei,
            getValidatorAndIdxFn: ValidatorPubKeyToDataFn,
            getBeaconTimeFn: GetBeaconTimeFn,
            getCapellaForkVersionFn: GetCapellaForkVersionFn,
@@ -153,6 +155,7 @@ func init*(T: type KeymanagerHost,
     defaultGasLimit: defaultGasLimit,
     defaultGraffiti: defaultGraffiti,
     defaultBuilderConfig: defaultBuilderConfig,
+    defaultMaxExecutionPayment: defaultMaxExecutionPayment,
     getValidatorAndIdxFn: getValidatorAndIdxFn,
     getBeaconTimeFn: getBeaconTimeFn,
     getCapellaForkVersionFn: getCapellaForkVersionFn,
@@ -974,7 +977,8 @@ proc getBuilderConfig*(
 
 proc getGloasBuilderConfig(
     validatorsDir: string, pubkey: ValidatorPubKey,
-    defaultBuilderConfig: ResolvedBuilderConfig):
+    defaultBuilderConfig: ResolvedBuilderConfig,
+    defaultMaxExecutionPayment: Gwei):
     Result[ResolvedBuilderConfig, ValidatorConfigFileStatus] =
   # In this particular case, an error might be by design. If the file exists,
   # but doesn't load or parse that is more urgent. People might prefer not to
@@ -1022,13 +1026,11 @@ proc getGloasBuilderConfig(
               it.builder_boost_factor.valueOr:
                 resolvedBuilderBoostFactor
 
-            debugGloasComment("pubkeys may allow to be empty; revisit")
             it.builder_pubkeys.isErrOr:
               res.builder_pubkeys = value
-            debugGloasComment("resolve max_execution_payment from global config")
             res.max_execution_payment =
               it.max_execution_payment.valueOr:
-                high(Gwei)
+                defaultMaxExecutionPayment
             res
         else:
           defaultBuilderConfig.builders.mapIt:
@@ -1727,7 +1729,8 @@ proc getGloasBuilderConfig*(
     host: KeymanagerHost, pubkey: ValidatorPubKey):
     Result[ResolvedBuilderConfig, ValidatorConfigFileStatus] =
   let res = getGloasBuilderConfig(
-      host.validatorsDir, pubkey, host.defaultBuilderConfig).valueOr:
+      host.validatorsDir, pubkey, host.defaultBuilderConfig,
+      host.defaultMaxExecutionPayment).valueOr:
     if error == ValidatorConfigFileStatus.noSuchValidator:
       if host.validatorPool[].isDynamic(pubkey):
         return ok(host.defaultBuilderConfig)

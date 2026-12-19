@@ -478,6 +478,7 @@ proc asyncInit(vc: ValidatorClientRef): Future[ValidatorClientRef] {.
         vc.config.suggestedGasLimit,
         vc.config.defaultGraffitiBytes,
         ResolvedBuilderConfig(builder_boost_factor: vc.config.builderBoostFactor),
+        vc.config.builderMaxExecutionPayment.Gwei,
         nil,
         vc.beaconClock.getBeaconTimeFn,
         getCapellaForkVersion,

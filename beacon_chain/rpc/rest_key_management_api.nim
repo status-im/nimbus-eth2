@@ -559,18 +559,15 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
 
       let builderSet = block:
         let keyFields = builders.mapIt:
-          debugGloasComment("validate the url, to avoid errors from getting the default auth_data")
           if len(it.url) == 0 or len(it.url) > MAX_BUILDER_URL_SIZE:
             return keymanagerApiError(Http400, InvalidBuilderEntry)
           if it.auth_data.isSome() and len(it.auth_data.get()) == 0:
             return keymanagerApiError(Http400, InvalidBuilderEntry)
 
-          let auth =
-            if it.auth_data.isSome():
-              string.fromBytes(it.auth_data.get().asSeq())
-            else:
-              ""
-          (it.url, auth)
+          let auth_data = it.auth_data.valueOr:
+            get_default_auth_data(it.url).valueOr:
+              return keymanagerApiError(Http400, InvalidBuilderEntry)
+          (it.url, string.fromBytes(auth_data.asSeq()))
         keyFields.toHashSet()
       if len(builders) != len(builderSet):
         return keymanagerApiError(Http400, InvalidBuilderEntry)
