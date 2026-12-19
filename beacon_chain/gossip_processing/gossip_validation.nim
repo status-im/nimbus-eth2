@@ -2043,31 +2043,37 @@ proc validateExecutionPayloadBid*(
       # [IGNORE] The bid's parent block hash is the hash of a known execution
       # payload
       let
-        executionParent =
-          dag.executionParent(parentBlck, bid.parent_block_hash).valueOr:
-            return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
+        executionParentOpt =
+          dag.executionParent(parentBlck, bid.parent_block_hash)
         builder = addr forkyState.data.builders.item(bid.builder_index)
 
-      withConsensusFork(
-          dag.cfg.consensusForkAtEpoch(executionParent.slot.epoch())):
-        when consensusFork >= ConsensusFork.Gloas:
-          let parentPayload = dag.db.getExecutionPayloadEnvelope(
-              consensusFork, executionParent.root).valueOr:
-            return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
+      if executionParentOpt.isNone:
+        # The parent builds on this payload, but the payload's block is at
+        # or before the finalized head or the checkpoint
+        if payloadAvailability != PayloadAvailability.Withheld:
+          return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
+      else:
+        let executionParent = executionParentOpt.get
+        withConsensusFork(
+            dag.cfg.consensusForkAtEpoch(executionParent.slot.epoch())):
+          when consensusFork >= ConsensusFork.Gloas:
+            let parentPayload = dag.db.getExecutionPayloadEnvelope(
+                consensusFork, executionParent.root).valueOr:
+              return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
 
-          # [IGNORE] The parent's payload does not try to exit the builder
-          if executionParent.root == bid.parent_block_root and
-              parentPayload.message.execution_requests.builder_exits.anyIt(
-                it.pubkey == builder[].pubkey and
-                it.source_address == builder[].execution_address):
-            return errIgnore("ExecutionPayloadBid: builder may exit")
+            # [IGNORE] The parent's payload does not try to exit the builder
+            if executionParent.root == bid.parent_block_root and
+                parentPayload.message.execution_requests.builder_exits.anyIt(
+                  it.pubkey == builder[].pubkey and
+                  it.source_address == builder[].execution_address):
+              return errIgnore("ExecutionPayloadBid: builder may exit")
 
-          # [IGNORE] The bid's gas limit is compatible with the proposer's
-          # target gas limit
-          if not is_gas_limit_target_compatible(
-              parentPayload.message.payload.gas_limit, bid.gas_limit,
-              seenPref.target_gas_limit):
-            return errIgnore("ExecutionPayloadBid: bid's gas limit is not compatible with the proposer's target")
+            # [IGNORE] The bid's gas limit is compatible with the proposer's
+            # target gas limit
+            if not is_gas_limit_target_compatible(
+                parentPayload.message.payload.gas_limit, bid.gas_limit,
+                seenPref.target_gas_limit):
+              return errIgnore("ExecutionPayloadBid: bid's gas limit is not compatible with the proposer's target")
 
       # [REJECT] The bid signature is valid
       if not verify_execution_payload_bid_signature(
