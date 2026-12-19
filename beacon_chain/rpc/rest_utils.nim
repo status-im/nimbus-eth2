@@ -260,6 +260,21 @@ func selectBlobs*(
       discard res.add blobs[i]
   res
 
+func sumByValidator*(
+    rewards: openArray[RestSyncCommitteeReward]): seq[RestSyncCommitteeReward] =
+  ## https://github.com/ethereum/beacon-APIs/blob/v5.0.0/types/rewards.yaml#L12
+  ## "one entry for every validator participating in the sync committee"
+  var
+    res: seq[RestSyncCommitteeReward]
+    indices: Table[uint64, int]
+  for reward in rewards:
+    let i = indices.mgetOrPut(uint64(reward.validator_index), res.len)
+    if i < res.len:
+      res[i].reward = RestReward(int64(res[i].reward) + int64(reward.reward))
+    else:
+      res.add reward
+  res
+
 proc getBidOptimistic*(node: BeaconNode, bid: BlockId): Opt[bool] =
   if node.currentSlot().epoch() >= node.dag.cfg.BELLATRIX_FORK_EPOCH:
     Opt.some(node.dag.is_optimistic(bid))
