@@ -737,6 +737,9 @@ proc initFullNode(
             not node.isSynced(node.dag.head):
           node.dag.pruneDataColumns(node.currentSlot)
 
+  blockProcessor.getSyncInProgress =
+    proc(): bool {.gcsafe, raises: [].} = syncManager.inProgress
+
   node.router = router
 
   await node.addValidators()
