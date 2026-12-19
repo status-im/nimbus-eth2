@@ -321,6 +321,16 @@ template retryUntilCancelled(body: untyped) =
       if lastError != nil:
         raise lastError
       raise exc
+    except RpcParseError as exc:
+      raise exc
+    except RpcInvalidRequestError as exc:
+      raise exc
+    except RpcMethodNotFoundError as exc:
+      raise exc
+    except RpcInvalidParamsError as exc:
+      raise exc
+    except RpcApplicationError as exc:
+      raise exc
     except CatchableError as exc:
       if not retry:
         raise exc
