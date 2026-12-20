@@ -1014,6 +1014,12 @@ AllTests-mainnet
 + selectBlobs orders blobs by first occurrence in the block                                  OK
 + selectBlobs returns one blob per requested versioned hash                                  OK
 ```
+## REST API utilities - finalized slots
+```diff
++ isAlreadyFinalized accepts slots after the finalized slot                                  OK
++ isAlreadyFinalized accepts the genesis slot before finality                                OK
++ isAlreadyFinalized rejects the finalized slot and earlier slots                            OK
+```
 ## REST API utilities - sync committee rewards
 ```diff
 + sumByValidator adds rewards and penalties of the same validator                            OK

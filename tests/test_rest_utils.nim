@@ -72,3 +72,19 @@ suite "REST API utilities - sync committee rewards":
     check sumByValidator(makeRewards(
       [(7, 100), (3, -100), (7, 100), (9, 100), (3, -100)])).toPairs ==
         @[(7, 200), (3, -200), (9, 100)]
+
+suite "REST API utilities - finalized slots":
+  test "isAlreadyFinalized accepts the genesis slot before finality":
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/validator.md#attesting
+    check not isAlreadyFinalized(GENESIS_SLOT, GENESIS_SLOT)
+
+  test "isAlreadyFinalized accepts slots after the finalized slot":
+    check:
+      not isAlreadyFinalized(GENESIS_SLOT + 1, GENESIS_SLOT)
+      not isAlreadyFinalized(Slot(65), Slot(64))
+
+  test "isAlreadyFinalized rejects the finalized slot and earlier slots":
+    check:
+      isAlreadyFinalized(Slot(64), Slot(64))
+      isAlreadyFinalized(Slot(63), Slot(64))
+      isAlreadyFinalized(GENESIS_SLOT, Slot(64))

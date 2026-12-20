@@ -275,6 +275,16 @@ func sumByValidator*(
       res.add reward
   res
 
+func isAlreadyFinalized*(slot, finalizedSlot: Slot): bool =
+  ## Whether a duty for `slot` comes too late because `slot` is finalized. The
+  ## genesis slot counts as finalized from the start, but validators should
+  ## still attest during the genesis epoch:
+  ## https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/validator.md#attesting
+  ## "Although attestations during `GENESIS_EPOCH` do not count toward FFG
+  ## finality, these initial attestations do give weight to the fork choice,
+  ## are rewarded, and should be made."
+  slot <= finalizedSlot and finalizedSlot != GENESIS_SLOT
+
 proc getBidOptimistic*(node: BeaconNode, bid: BlockId): Opt[bool] =
   if node.currentSlot().epoch() >= node.dag.cfg.BELLATRIX_FORK_EPOCH:
     Opt.some(node.dag.is_optimistic(bid))
