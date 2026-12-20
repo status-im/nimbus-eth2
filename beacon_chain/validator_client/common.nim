@@ -10,7 +10,7 @@
 import
   std/[tables, os, sets, sequtils, strutils, uri, algorithm],
   results,
-  stew/[base10, byteutils], stew/shims/macros,
+  stew/[assign2, base10, byteutils], stew/shims/macros,
   bearssl/rand, chronos, presto, presto/client as presto_client,
   chronicles, confutils,
   metrics, metrics/chronos_httpserver,
@@ -49,10 +49,11 @@ const
 
   ZeroTimeDiff* = TimeDiff(nanoseconds: 0'i64)
 
-static: doAssert(high(ConsensusFork) == ConsensusFork.Heze,
+static: doAssert(high(ConsensusFork) == ConsensusFork.Izar,
           "Update OptionalForks constant!")
 const
-  OptionalForks* = {ConsensusFork.Gloas, ConsensusFork.Heze}
+  OptionalForks* =
+    {ConsensusFork.Gloas, ConsensusFork.Heze, ConsensusFork.Izar}
     ## When a new ConsensusFork is added and before this fork is activated on
     ## `mainnet`, it should be part of `OptionalForks`.
     ## In this case, the client will ignore missing <FORKNAME>_VERSION
@@ -663,7 +664,7 @@ func parseConfigValue[T: uint16 | uint64](_: typedesc[T], str: string): Opt[T] =
 func parseConfigValue[T: DomainType](_: typedesc[T], str: string): Opt[T] =
   try:
     var res: DomainType
-    hexToByteArray(str, distinctBase(res))
+    hexToByteArrayStrict(str, distinctBase(res))
     Opt.some res
   except ValueError:
     Opt.none T
@@ -754,8 +755,7 @@ func getTimeParams*(c: VCRuntimeConfig): Opt[TimeParams] =
     # Ignore pre-https://github.com/ethereum/consensus-specs/pull/5414
     # PAYLOAD_DUE_BPS values from Lighthouse 8.2.2 and Caplin
     PAYLOAD_DUE_BPS: defaultRuntimeConfig.timeParams.PAYLOAD_DUE_BPS,
-    PAYLOAD_ATTESTATION_DUE_BPS: parseBps "PAYLOAD_ATTESTATION_DUE_BPS",
-    INCLUSION_LIST_DUE_BPS: parseBps "INCLUSION_LIST_DUE_BPS")
+    PAYLOAD_ATTESTATION_DUE_BPS: parseBps "PAYLOAD_ATTESTATION_DUE_BPS")
   if not res.get.isValid:
     return Opt.none TimeParams
   res
@@ -1357,6 +1357,7 @@ proc getValidatorRegistration(
             validator = validatorLog(validator), reason = error
       return err(RegistrationKind.NoSignature)
 
+    assign(validator.externalBuilderRegistration, Opt.some(registration))
     ok(PendingValidatorRegistration(registration: registration, future: nil))
   else:
     ok(PendingValidatorRegistration(registration: registration, future: sigfut))

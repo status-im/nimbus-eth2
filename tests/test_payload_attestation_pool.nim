@@ -31,7 +31,8 @@ from std/sequtils import count, countIt, deduplicate, filterIt
 from ./testbcutil import addHeadBlock
 
 proc makePayloadAttestationMessage(
-    state: gloas.HashedBeaconState | heze.HashedBeaconState,
+    state: gloas.HashedBeaconState | heze.HashedBeaconState |
+           izar.HashedBeaconState,
     beacon_block_root: Eth2Digest,
     validator_index: ValidatorIndex,
     payload_present: bool = true,
@@ -390,8 +391,10 @@ suite "Payload attestation pool" & preset():
       process_slots(dag.cfg, stateA[], ptcSlot - 1, cacheA, info, {}).isOk()
       process_slots(dag.cfg, stateB[], ptcSlot - 1, cacheB, info, {}).isOk()
     let
-      a2 = addTestBlock(stateA[], cacheA, cfg = dag.cfg).gloasData
-      b2 = addTestBlock(stateB[], cacheB, cfg = dag.cfg).gloasData
+      a2 = addTestBlock(
+        stateA[], cacheA, cfg = dag.cfg, should_extend_payload = false).gloasData
+      b2 = addTestBlock(
+        stateB[], cacheB, cfg = dag.cfg, should_extend_payload = false).gloasData
       a2Add = dag.addHeadBlock(verifier, a2, nilCallback)
       b2Add = dag.addHeadBlock(verifier, b2, nilCallback)
       attestedPtc = stateB[].getPtcMembers(dag.cfg, ptcSlot)

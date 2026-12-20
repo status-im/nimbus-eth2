@@ -125,7 +125,7 @@ func process_slot*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.6/specs/gloas/beacon-chain.md#modified-process_slot
 func process_slot*(
-    state: var (gloas.BeaconState | heze.BeaconState),
+    state: var (gloas.BeaconState | heze.BeaconState | izar.BeaconState),
     pre_state_root: Eth2Digest) =
   # `process_slot` is the first stage of per-slot processing - it is run for
   # every slot, including epoch slots - it does not however update the slot
@@ -358,7 +358,7 @@ proc makeBeaconBlockWithRewards*(
     verificationFlags: UpdateFlags,
     kzg_commitments: consensusFork.KzgCommitments,
     execution_requests: consensusFork.ExecutionRequests,
-    signed_execution_payload_bid: consensusFork.SignedExecutionPayloadBid,
+    signed_execution_payload_bid: gloas.SignedExecutionPayloadBid,
     payload_attestations: seq[PayloadAttestation],
     parent_execution_requests: consensusFork.ExecutionRequests =
       default(consensusFork.ExecutionRequests)
@@ -481,7 +481,7 @@ proc makeBeaconBlock*[EP: ForkyExecutionPayload | ForkyExecutionPayloadHeader](
     verificationFlags: UpdateFlags,
     kzg_commitments: consensusFork.KzgCommitments,
     execution_requests: consensusFork.ExecutionRequests,
-    signed_execution_payload_bid: consensusFork.SignedExecutionPayloadBid,
+    signed_execution_payload_bid: gloas.SignedExecutionPayloadBid,
     payload_attestations: seq[PayloadAttestation],
     parent_execution_requests: consensusFork.ExecutionRequests =
       default(consensusFork.ExecutionRequests)
@@ -515,7 +515,7 @@ proc makeBeaconBlock*(
     verificationFlags: UpdateFlags,
     execution_requests: consensusFork.ExecutionRequests =
       default(consensusFork.ExecutionRequests),
-    signed_execution_payload_bid: consensusFork.SignedExecutionPayloadBid,
+    signed_execution_payload_bid: gloas.SignedExecutionPayloadBid,
     payload_attestations: seq[PayloadAttestation],
     parent_execution_requests: consensusFork.ExecutionRequests =
       default(consensusFork.ExecutionRequests)

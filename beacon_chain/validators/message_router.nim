@@ -147,7 +147,8 @@ proc publishRouteBlock(
 
 proc publishSidecars(
     router: ref MessageRouter,
-    _: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    _: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+       izar.SignedBeaconBlock,
     sidecarsOpt: Opt[gloas.DataColumnSidecars]
 ): Future[Opt[gloas.DataColumnSidecars]] {.async: (raises: [CancelledError]).} =
   let cols = sidecarsOpt.get()
@@ -260,7 +261,8 @@ proc routeSignedBeaconBlock*(
 
 proc routeSignedBeaconBlock*(
     router: ref MessageRouter,
-    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+          izar.SignedBeaconBlock,
     checkValidator: bool
 ): Future[RouteBlockResult] {.async: (raises: [CancelledError]).} =
   ## Same as pre-Gloas block but no sidecars publishing.
@@ -716,38 +718,9 @@ proc routePayloadAttestationMessage*(
 
   ok()
 
-proc routeSignedInclusionList*(
-    router: ref MessageRouter, signed_inclusion_list: SignedInclusionList
-): Future[SendResult] {.async: (raises: [CancelledError]).} =
-  template message: untyped = signed_inclusion_list.message
-
-  block:
-    let res = await router.processor.processSignedInclusionList(
-      MsgSource.api, signed_inclusion_list)
-
-    if not res.isGoodForSending:
-      warn "Inclusion list failed validation",
-        inclusion_list = shortLog(signed_inclusion_list), error = res.error()
-      return err(res.error()[1])
-
-  let
-    sendTime = router[].processor.getCurrentBeaconTime()
-    delay = sendTime - message.slot.inclusion_list_deadline(
-      router[].dag.timeParams)
-    res = await router[].network.broadcastInclusionList(signed_inclusion_list)
-
-  if res.isOk():
-    info "Inclusion list sent",
-      inclusion_list = shortLog(signed_inclusion_list), delay
-  else: # "no broadcast" is not a fatal error
-    notice "Inclusion list not sent",
-      inclusion_list = shortLog(signed_inclusion_list), error = res.error()
-
-  ok()
-
 proc validateAndPublishEnvelope*(
     router: ref MessageRouter,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope
+    signedEnvelope: ForkySignedExecutionPayloadEnvelope
 ): Future[Result[void, cstring]] {.async: (raises: [CancelledError]).} =
   if router[].dag.cfg.is_future_slot(
       signedEnvelope.message.slot, router[].getCurrentBeaconTime()):
@@ -782,10 +755,14 @@ proc validateAndPublishEnvelope*(
 
 proc routeExecutionPayloadEnvelope*(
     router: ref MessageRouter,
-    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                 izar.SignedBeaconBlock,
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
+                    heze.SignedExecutionPayloadEnvelope |
+                    izar.SignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
 ): Future[Result[void, cstring]] {.async: (raises: [CancelledError]).} =
+  static: doAssert typeof(signedEnvelope).kind == typeof(signedBlock).kind
   (await router.validateAndPublishEnvelope(signedEnvelope)).isOkOr:
     return err(error())
 
@@ -795,7 +772,8 @@ proc routeExecutionPayloadEnvelope*(
   # Add envelope and sidecars to DAG
   (await router[].blockProcessor.addPayload(
       signedBlock, signedEnvelope, finalSidecars)).isOkOr:
-    return err("Proposed envelope failed to add to the chain")
+    if error != PayloadVerifierError.Duplicate:
+      return err("Proposed envelope failed to add to the chain")
 
   ok()
 

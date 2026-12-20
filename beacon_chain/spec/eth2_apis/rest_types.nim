@@ -385,6 +385,7 @@ type
     of ConsensusFork.Fulu:      fuluData*:      FuluSignedBlockContents
     of ConsensusFork.Gloas:     gloasData*:     gloas.SignedBeaconBlock
     of ConsensusFork.Heze:      hezeData*:      heze.SignedBeaconBlock
+    of ConsensusFork.Izar:      izarData*:      izar.SignedBeaconBlock
 
   ProduceBlockResponseV3* = ForkedMaybeBlindedBeaconBlock
 
@@ -397,7 +398,13 @@ type
 
   HezeProducedBlockContents* = object
     `block`*:                    heze.BeaconBlock
-    execution_payload_envelope*: gloas.ExecutionPayloadEnvelope
+    execution_payload_envelope*: heze.ExecutionPayloadEnvelope
+    kzg_proofs*:                 fulu.KzgProofs
+    blobs*:                      deneb.Blobs
+
+  IzarProducedBlockContents* = object
+    `block`*:                    izar.BeaconBlock
+    execution_payload_envelope*: izar.ExecutionPayloadEnvelope
     kzg_proofs*:                 fulu.KzgProofs
     blobs*:                      deneb.Blobs
 
@@ -407,6 +414,8 @@ type
       gloasData*: GloasProducedBlockContents
     of ConsensusFork.Heze:
       hezeData*: HezeProducedBlockContents
+    of ConsensusFork.Izar:
+      izarData*: IzarProducedBlockContents
     else:
       discard
 
@@ -796,6 +805,11 @@ func `==`*(a, b: RestValidatorIndex): bool {.borrow.}
 template withForkyBlck*(
     x: RestPublishedSignedBlockContents, body: untyped): untyped =
   case x.kind
+  of ConsensusFork.Izar:
+    const consensusFork {.inject, used.} = ConsensusFork.Izar
+    template forkyData: untyped {.inject, used.} = x.izarData
+    template forkyBlck: untyped {.inject, used.} = x.izarData
+    body
   of ConsensusFork.Heze:
     const consensusFork {.inject, used.} = ConsensusFork.Heze
     template forkyData: untyped {.inject, used.} = x.hezeData
@@ -857,6 +871,10 @@ template withForkyProducedBlockContents*(
     const consensusFork {.inject, used.} = ConsensusFork.Heze
     template forkyContents: untyped {.inject, used.} = x.hezeData
     body
+  of ConsensusFork.Izar:
+    const consensusFork {.inject, used.} = ConsensusFork.Izar
+    template forkyContents: untyped {.inject, used.} = x.izarData
+    body
   else:
     raiseAssert "produceBlockV4: unsupported fork " & $x.kind
 
@@ -865,6 +883,8 @@ template ProducedBlockContents*(kind: static ConsensusFork): typedesc =
     GloasProducedBlockContents
   elif kind == ConsensusFork.Heze:
     HezeProducedBlockContents
+  elif kind == ConsensusFork.Izar:
+    IzarProducedBlockContents
   else:
     {.error: "ProducedBlockContents unsupported in " & $kind.}
 
@@ -874,6 +894,9 @@ template init*(T: type ForkedProducedBlockContents,
 template init*(T: type ForkedProducedBlockContents,
                contents: HezeProducedBlockContents): T =
   T(kind: ConsensusFork.Heze, hezeData: contents)
+template init*(T: type ForkedProducedBlockContents,
+               contents: IzarProducedBlockContents): T =
+  T(kind: ConsensusFork.Izar, izarData: contents)
 
 func init*(T: type ForkedSignedBeaconBlock,
            contents: RestPublishedSignedBlockContents): T =
@@ -897,6 +920,8 @@ func init*(T: type ForkedSignedBeaconBlock,
       ForkedSignedBeaconBlock.init(contents.gloasData)
     of ConsensusFork.Heze:
       ForkedSignedBeaconBlock.init(contents.hezeData)
+    of ConsensusFork.Izar:
+      ForkedSignedBeaconBlock.init(contents.izarData)
 
 func init*(t: typedesc[RestPublishedSignedBlockContents],
            blck: phase0.BeaconBlock, root: Eth2Digest,
@@ -1004,6 +1029,18 @@ func init*(t: typedesc[RestPublishedSignedBlockContents],
   RestPublishedSignedBlockContents(
     kind: ConsensusFork.Heze,
     hezeData: heze.SignedBeaconBlock(
+      message: contents.`block`,
+      root: root,
+      signature: signature
+    )
+  )
+
+func init*(t: typedesc[RestPublishedSignedBlockContents],
+           contents: izar.BlockContents, root: Eth2Digest,
+           signature: ValidatorSig): RestPublishedSignedBlockContents =
+  RestPublishedSignedBlockContents(
+    kind: ConsensusFork.Izar,
+    izarData: izar.SignedBeaconBlock(
       message: contents.`block`,
       root: root,
       signature: signature

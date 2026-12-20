@@ -57,9 +57,6 @@ const
   # https://github.com/ethereum/execution-apis/blob/74feb592ce7b3a33fd8f6866d9464f8028c8a5e3/src/engine/osaka.md#request-2
   GETBLOBS_TIMEOUT = 1.seconds
 
-  # https://github.com/ethereum/execution-apis/blob/2ab543851a206ec2836cb387b3aa9cb33c646938/src/engine/bogota.md#engine_getinclusionlistv1
-  GETINCLUSIONLIST_TIMEOUT = 1.seconds
-
   # Rebuilding payloads to serve envelopes by range/root; not latency-critical
   # but a peer is waiting on the response.
   GETPAYLOADS_TIMEOUT = 4.seconds
@@ -324,6 +321,16 @@ template retryUntilCancelled(body: untyped) =
       if lastError != nil:
         raise lastError
       raise exc
+    except RpcParseError as exc:
+      raise exc
+    except RpcInvalidRequestError as exc:
+      raise exc
+    except RpcMethodNotFoundError as exc:
+      raise exc
+    except RpcInvalidParamsError as exc:
+      raise exc
+    except RpcApplicationError as exc:
+      raise exc
     except CatchableError as exc:
       if not retry:
         raise exc
@@ -569,7 +576,6 @@ proc getPayload*(
         url = m.elConnections[idx].engineUrl.url
 
   if bestPayloadIdx.isSome():
-    debugHezeComment("")
     ok(requests[bestPayloadIdx.get()].value().asConsensusType)
   else:
     Opt.none(PayloadType)
@@ -643,12 +649,6 @@ proc getBlobsV4(
 ): Future[GetBlobsV4Response] {.async: (raises: [CatchableError]).} =
   let rpcClient = await connection.connectedRpcClient()
   await rpcClient.engine_getBlobsV4(versioned_hashes, indices_bitarray)
-
-proc getInclusionList(
-    connection: ELConnection
-): Future[engine_api.InclusionList] {.async: (raises: [CatchableError]).} =
-  let rpcClient = await connection.connectedRpcClient()
-  await rpcClient.engine_getInclusionListV1()
 
 proc getBlockHeaderByHash(
     connection: ELConnection, blockHash: Hash32
@@ -874,20 +874,6 @@ proc getBlobsV4*(
     )
     .firstOrCancel(deadline)
 
-proc getInclusionList*(
-    m: ELManager
-): Future[Opt[seq[gloas.Transaction]]] {.async: (raises: [CancelledError]).} =
-  ## Inclusion list transactions built by the EL from its view of the public
-  ## mempool, for use as an inclusion list committee member
-  let
-    deadline = sleepAsync(GETINCLUSIONLIST_TIMEOUT)
-    transactions = (await m.elConnections
-        .mapIt(it.getInclusionList())
-        .firstOrCancel(deadline)).valueOr:
-      return Opt.none(seq[gloas.Transaction])
-
-  ok transactions.mapIt(gloas.Transaction(it.distinctBase))
-
 proc getBlockHeaderByHash(
     m: ELManager, blockHash: Eth2Digest, deadline: DeadlineFuture
 ): Future[Opt[BlockObject]] {.async: (raises: [CancelledError], raw: true).} =
@@ -1064,7 +1050,7 @@ proc newPayload(
 proc newPayload*(
     m: ELManager,
     blck: SomeForkyBeaconBlock,
-    envelope: NoEnvelope | gloas.ExecutionPayloadEnvelope,
+    envelope: NoEnvelope | ForkyExecutionPayloadEnvelope,
     deadline: DeadlineFuture,
     retry: bool,
 ): Future[Opt[PayloadExecutionStatus]] {.async: (raises: [CancelledError]).} =
@@ -1106,7 +1092,7 @@ proc newPayload*(
 
 proc newPayload*(
     m: ELManager,
-    envelope: gloas.ExecutionPayloadEnvelope,
+    envelope: ForkyExecutionPayloadEnvelope,
     deadline: DeadlineFuture,
     retry: bool,
 ): Future[Opt[PayloadExecutionStatus]] {.async: (raises: [CancelledError]).} =

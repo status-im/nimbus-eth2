@@ -1047,7 +1047,7 @@ type
     gasLimit: uint64
     gasUsed: uint64
     timestamp: uint64
-    extraData: seq[byte]
+    extraData: ExtraData
     baseFeePerGas: UInt256
     transactionsRoot: Eth2Digest
     withdrawalsRoot: Eth2Digest
@@ -1060,7 +1060,7 @@ type
     slotNumber: uint64
 
 template append*(
-    w: var RlpWriter, v: ETHWithdrawal) =
+    w: var (RlpWriter | RlpBufWriter), v: ETHWithdrawal) =
   w.appendRawBytes(v.bytes)
 
 proc ETHExecutionBlockHeaderCreateFromJson(
@@ -1136,6 +1136,9 @@ proc ETHExecutionBlockHeaderCreateFromJson(
     doAssert sizeof(uint64) == sizeof(data.gasUsed)
   if data.nonce.isNone:
     return nil
+  if data.extraData.len > 32:
+    return nil
+
   let blockHeader = eth_types.Header(
     parentHash: data.parentHash.asEth2Digest.to(Hash32),
     ommersHash: data.sha3Uncles.asEth2Digest.to(Hash32),
@@ -1149,7 +1152,7 @@ proc ETHExecutionBlockHeaderCreateFromJson(
     gasLimit: distinctBase(data.gasLimit),
     gasUsed: distinctBase(data.gasUsed),
     timestamp: EthTime(distinctBase(data.timestamp)),
-    extraData: distinctBase(data.extraData),
+    extraData: toExtraData(data.extraData.data),
     mixHash: Bytes32 data.mixHash,
     nonce: distinctBase(data.nonce.get).to(Bytes8),
     baseFeePerGas: data.baseFeePerGas,
@@ -1574,7 +1577,7 @@ type
     signature: seq[byte]
     bytes: TypedTransaction
 
-template append*(w: var RlpWriter, v: ETHTransaction) =
+template append*(w: var (RlpWriter | RlpBufWriter), v: ETHTransaction) =
   w.appendRawBytes(distinctBase v.bytes)
 
 proc ETHTransactionsCreateFromJson(
@@ -2382,7 +2385,7 @@ type
     logs: seq[ETHLog]
     bytes: seq[byte]
 
-template append*(w: var RlpWriter, v: ETHReceipt) =
+template append*(w: var (RlpWriter | RlpBufWriter), v: ETHReceipt) =
   w.appendRawBytes(v.bytes)
 
 proc ETHReceiptsCreateFromJson(

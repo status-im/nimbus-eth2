@@ -40,6 +40,7 @@ type
     insertStmt: SqliteStmt[(int64, array[32, byte]), void]
     selectStmt: SqliteStmt[int64, array[32, byte]]
     selectAllStmt: SqliteStmt[NoParams, (int64, array[32, byte])]
+    selectAtOrBeforeStmt: SqliteStmt[int64, (int64, array[32, byte])]
 
     low*: Opt[Slot]
     high*: Opt[Slot]
@@ -208,6 +209,8 @@ type
       ## compressed EIP-4881 `DepositTreeSnapshot`.
     kHeadBlocks
       ## List of pointers to all head blocks in the fork choice. v26.7.0+
+    kDataColumnPruneSlot
+      ## Data columns before this slot have been pruned
 
   BeaconBlockSummary* = object
     ## Cache of beacon block summaries - during startup when we construct the
@@ -386,6 +389,9 @@ proc init*(T: type FinalizedBlocks, db: SqStoreRef, name: string,
       selectAllStmt = db.prepareStmt(
         "SELECT id, value FROM '" & name & "' ORDER BY id;",
         NoParams, (int64, array[32, byte]), managed = false).expect("this is a valid statement")
+      selectAtOrBeforeStmt = db.prepareStmt(
+        "SELECT id, value FROM '" & name & "' WHERE id <= ? ORDER BY id DESC LIMIT 1;",
+        int64, (int64, array[32, byte]), managed = false).expect("this is a valid statement")
 
       maxIdStmt = db.prepareStmt(
         "SELECT MAX(id) FROM '" & name & "';",
@@ -415,6 +421,7 @@ proc init*(T: type FinalizedBlocks, db: SqStoreRef, name: string,
     ok(T(insertStmt: insertStmt,
           selectStmt: selectStmt,
           selectAllStmt: selectAllStmt,
+          selectAtOrBeforeStmt: selectAtOrBeforeStmt,
           low: low,
           high: high))
   else:
@@ -424,6 +431,7 @@ proc close*(s: var FinalizedBlocks) =
   s.insertStmt.dispose()
   s.selectStmt.dispose()
   s.selectAllStmt.dispose()
+  s.selectAtOrBeforeStmt.dispose()
   reset(s)
 
 proc insert*(s: var FinalizedBlocks, slot: Slot, val: Eth2Digest) =
@@ -442,6 +450,15 @@ proc get*(s: FinalizedBlocks, idx: Slot): Opt[Eth2Digest] =
     return ok(Eth2Digest(data: row))
 
   return Opt.none(Eth2Digest)
+
+func getAtOrBefore*(s: FinalizedBlocks, idx: Slot): Opt[BlockId] =
+  if distinctBase(s.selectAtOrBeforeStmt) == nil: return Opt.none(BlockId)
+  var row: s.selectAtOrBeforeStmt.Result
+  for rowRes in s.selectAtOrBeforeStmt.exec(int64(idx), row):
+    expectDb rowRes
+    return ok(BlockId(slot: Slot(row[0]), root: Eth2Digest(data: row[1])))
+
+  return Opt.none(BlockId)
 
 iterator pairs*(s: FinalizedBlocks): (Slot, Eth2Digest) =
   if distinctBase(s.selectAllStmt) != nil:
@@ -558,6 +575,10 @@ proc new*(T: type BeaconChainDB,
       if cfg.HEZE_FORK_EPOCH != FAR_FUTURE_EPOCH:
         kvStore db.openKvStore("heze_blocks").expectDb()
       else:
+        nil,
+      if cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
+        kvStore db.openKvStore("izar_blocks").expectDb()
+      else:
         nil
     ]
 
@@ -577,6 +598,10 @@ proc new*(T: type BeaconChainDB,
         nil,
       if cfg.HEZE_FORK_EPOCH != FAR_FUTURE_EPOCH:
         kvStore db.openKvStore("heze_state_no_validator_pubkeys").expectDb()
+      else:
+        nil,
+      if cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
+        kvStore db.openKvStore("izar_state_no_validator_pubkeys").expectDb()
       else:
         nil
     ]
@@ -615,7 +640,7 @@ proc new*(T: type BeaconChainDB,
 
   let blobs = kvStore db.openKvStore("deneb_blobs").expectDb()
 
-  # Heze reuses `gloas.DataColumnSidecar`, so it shares the Gloas table
+  # Heze and Izar reuse `gloas.DataColumnSidecar`, so share the Gloas table
   let gloasColumns =
     if cfg.GLOAS_FORK_EPOCH != FAR_FUTURE_EPOCH:
       kvStore db.openKvStore("gloas_columns").expectDb()
@@ -631,7 +656,8 @@ proc new*(T: type BeaconChainDB,
     nil, # Electra
     kvStore db.openKvStore("fulu_columns").expectDb(),
     gloasColumns, # Gloas
-    gloasColumns  # Heze
+    gloasColumns, # Heze
+    gloasColumns  # Izar
   ]
 
   var envelopes: KvStoreRef
@@ -964,7 +990,8 @@ proc delDataColumnSidecars*(
   let tableName =
     case consensusFork
     of ConsensusFork.Fulu: "fulu_columns"
-    of ConsensusFork.Gloas, ConsensusFork.Heze: "gloas_columns"
+    of ConsensusFork.Gloas .. ConsensusFork.Izar:
+      "gloas_columns"
     else: return 0
 
   var bounds: (array[40, byte], array[40, byte])
@@ -988,7 +1015,7 @@ proc delDataColumnSidecars*(
   deleted
 
 proc putExecutionPayloadEnvelope*(
-    db: BeaconChainDB, value: SignedExecutionPayloadEnvelope) =
+    db: BeaconChainDB, value: ForkySignedExecutionPayloadEnvelope) =
   template key: untyped = value.message.beacon_block_root
   db.envelopes.putSZSSZ(key.data, value)
 
@@ -1025,7 +1052,9 @@ proc updateImmutableValidators*(
       inc db.firstPostCapellaValidatorIndex
 
 template BeaconStateNoImmutableValidators(kind: static ConsensusFork): auto =
-  when kind == ConsensusFork.Heze:
+  when kind == ConsensusFork.Izar:
+    typedesc[IzarBeaconStateNoImmutableValidators]
+  elif kind == ConsensusFork.Heze:
     typedesc[HezeBeaconStateNoImmutableValidators]
   elif kind == ConsensusFork.Gloas:
     typedesc[GloasBeaconStateNoImmutableValidators]
@@ -1122,6 +1151,9 @@ proc putHeadBlocks*(db: BeaconChainDB, keys: seq[Eth2Digest]) =
 
 proc putTailBlock*(db: BeaconChainDB, key: Eth2Digest) =
   db.keyValues.putRaw(subkey(kTailBlock), key)
+
+proc putDataColumnPruneSlot*(db: BeaconChainDB, slot: Slot) =
+  db.keyValues.putSSZ(subkey(kDataColumnPruneSlot), slot)
 
 proc putGenesisBlock*(db: BeaconChainDB, key: Eth2Digest) =
   db.keyValues.putRaw(subkey(kGenesisBlock), key)
@@ -1250,11 +1282,12 @@ proc getSidecar*(
     sidecar: var (fulu.DataColumnSidecar | gloas.DataColumnSidecar)): bool =
   db.getDataColumnSidecar(root, index, sidecar)
 
-proc getExecutionPayloadEnvelope*(db: BeaconChainDB, root: Eth2Digest):
-    Opt[TrustedSignedExecutionPayloadEnvelope] =
+proc getExecutionPayloadEnvelope*(
+    db: BeaconChainDB, consensusFork: static ConsensusFork, root: Eth2Digest
+): Opt[consensusFork.TrustedSignedExecutionPayloadEnvelope] =
   if db.envelopes == nil:
-    return Opt.none(TrustedSignedExecutionPayloadEnvelope)
-  result.ok(TrustedSignedExecutionPayloadEnvelope())
+    return Opt.none(consensusFork.TrustedSignedExecutionPayloadEnvelope)
+  result.ok(default(consensusFork.TrustedSignedExecutionPayloadEnvelope))
   if db.envelopes.getSZSSZ(root.data, result.get) != GetResult.found:
     result.err()
 
@@ -1392,8 +1425,7 @@ proc getState*(
     db: BeaconChainDB, fork: ConsensusFork, state_root: Eth2Digest,
     state: var ForkedHashedBeaconState, rollback: RollbackProc): bool =
   if state.kind != fork:
-    # Avoid temporary (!)
-    state = (ref ForkedHashedBeaconState)(kind: fork)[]
+    state = ForkedHashedBeaconState(kind: fork)
 
   withState(state):
     if not db.getState(state_root, forkyState.data, rollback):
@@ -1430,6 +1462,13 @@ proc getHeadBlock*(db: BeaconChainDB): Opt[Eth2Digest] =
 proc getHeadBlocks*(db: BeaconChainDB): seq[Eth2Digest] =
   if db.keyValues.getSSZ(subkey(kHeadBlocks), result) != GetResult.found:
     result.reset()
+
+proc getDataColumnPruneSlot*(db: BeaconChainDB): Opt[Slot] =
+  var slot: Slot
+  if db.keyValues.getSSZ(subkey(kDataColumnPruneSlot), slot) == GetResult.found:
+    Opt.some slot
+  else:
+    Opt.none(Slot)
 
 proc getTailBlock(db: BeaconChainDBV0): Opt[Eth2Digest] =
   db.backend.getRaw(subkey(kTailBlock), Eth2Digest)

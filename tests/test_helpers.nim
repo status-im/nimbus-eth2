@@ -34,7 +34,7 @@ suite "Spec helpers":
       integer_squareroot(18446744073709551615'u64) == 4294967295'u64
 
   test "build_proof - BeaconState":
-    let forked = newClone(initGenesisState(defaultRuntimeConfig))
+    let forked = initGenesisState(defaultRuntimeConfig)
     var
       cache: StateCache
       info: ForkedEpochInfo

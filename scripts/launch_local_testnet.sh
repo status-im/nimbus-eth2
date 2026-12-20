@@ -701,7 +701,7 @@ fi
 # "pkill" command.
 cleanup() {
   echo "Current port usage:"
-  lsof -i -P | grep LISTEN
+  lsof -i -P | grep LISTEN || true
 
   echo "Cleaning up"
 
@@ -843,8 +843,6 @@ if [[ "${RUN_NIMBUS_ETH1}" == "1" ]]; then
   fi
 
   source "./scripts/start_nimbus_el_nodes.sh"
-
-  CLEANUP_DIRS+=("${NIMBUS_ETH1_DATA_DIRS[@]}")
 
   MAIN_WEB3_URL="http://127.0.0.1:${NIMBUS_ETH1_RPC_PORTS[0]}"
   get_execution_genesis_block "$MAIN_WEB3_URL" > "$EXECUTION_GENESIS_BLOCK_JSON.nimbus"
@@ -1132,6 +1130,7 @@ for NUM_NODE in $(seq 1 "${NUM_NODES}"); do
     --payload-builder-url="http://${PAYLOAD_BUILDER_HOST}:${PAYLOAD_BUILDER_PORT}" \
     --light-client-data-serve=on \
     --light-client-data-import-mode=full \
+    --debug-light-client-data-import-backfill=on \
     --light-client-data-max-periods=999999 \
     "${STOP_AT_EPOCH_FLAG}" \
     ${KEYMANAGER_FLAG} \

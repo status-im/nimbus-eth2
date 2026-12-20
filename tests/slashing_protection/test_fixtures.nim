@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2025 Status Research & Development GmbH
+# Copyright (c) 2018-2026 Status Research & Development GmbH
 # Licensed under either of
 #  * Apache License, version 2.0, ([LICENSE-APACHE](LICENSE-APACHE) or https://www.apache.org/licenses/LICENSE-2.0)
 #  * MIT license ([LICENSE-MIT](LICENSE-MIT) or https://opensource.org/licenses/MIT)
@@ -19,6 +19,7 @@ import
   ../consensus_spec/fixtures_utils
 
 from std/os import changeFileExt, removeFile, walkDir, `/`
+from std/strutils import repeat
 from stew/byteutils import toHex
 
 type
@@ -269,3 +270,15 @@ suite "Slashing Interchange tests " & preset():
         skip()
       else:
         runTest(path)
+
+  test "Hex must be 0x-prefixed, with exact length":
+    template checkStrict(T: type, size: int) =
+      let digits = "ab".repeat(size)
+      discard Json.decode("\"0x" & digits & "\"", T)
+      for hex in [digits, "0X" & digits, "0x" & digits & "ab",
+                  "0x" & digits[2 .. ^1], "0x" & digits[2 .. ^1] & "zz"]:
+        expect SerializationError:
+          discard Json.decode("\"" & hex & "\"", T)
+
+    checkStrict(Eth2Digest0x, 32)
+    checkStrict(PubKey0x, 48)

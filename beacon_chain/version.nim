@@ -15,8 +15,8 @@ from stew/byteutils import hexToByteArray, toHex
 
 const
   versionMajor* = 26
-  versionMinor* = 11
-  versionBuild* = 2
+  versionMinor* = 12
+  versionBuild* = 0
 
   versionBlob* = "stateofus" # Single word - ends up in the default graffiti
 

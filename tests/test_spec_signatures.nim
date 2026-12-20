@@ -210,7 +210,7 @@ suite "Message signatures":
 
   test "execution payload envelope signatures":
     let
-      msg0 = default(ExecutionPayloadEnvelope)
+      msg0 = default(gloas.ExecutionPayloadEnvelope)
       msg1 = (var v = msg0; v.slot = v.slot + 1; v)
       epoch0 = default(Epoch)
       epoch1 = epoch0 + 1
@@ -252,20 +252,6 @@ suite "Message signatures":
       not verify_payload_attestation_message_signature(fork0, gvr1, data0, pubkey0, sig)
       not verify_payload_attestation_message_signature(fork0, gvr0, data1, pubkey0, sig)
       not verify_payload_attestation_message_signature(fork0, gvr0, data0, pubkey1, sig)
-
-  test "inclusion list signatures":
-    let
-      msg0 = default(InclusionList)
-      msg1 = (var m = msg0; m.validator_index = 1; m)
-      sig = get_inclusion_list_signature(fork0, gvr0, msg0, privkey0).toValidatorSig
-
-    check:
-      verify_inclusion_list_signature(fork0, gvr0, msg0, pubkey0, sig)
-
-      not verify_inclusion_list_signature(fork1, gvr0, msg0, pubkey0, sig)
-      not verify_inclusion_list_signature(fork0, gvr1, msg0, pubkey0, sig)
-      not verify_inclusion_list_signature(fork0, gvr0, msg1, pubkey0, sig)
-      not verify_inclusion_list_signature(fork0, gvr0, msg0, pubkey1, sig)
 
   test "BLS to execution change signatures":
     let

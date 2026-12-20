@@ -1112,8 +1112,13 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
             doAssert strictVerification notin node.dag.updateFlags
             return RestApiResponse.jsonError(Http400, InvalidBlockObjectError)
 
-          static: doAssert high(ConsensusFork) == ConsensusFork.Heze
-          when consensusFork == ConsensusFork.Heze:
+          static: doAssert high(ConsensusFork) == ConsensusFork.Izar
+          when consensusFork == ConsensusFork.Izar:
+            debugIzarComment "stub: izar block routing"
+            debugIzarComment("data columns")
+            await node.router.routeSignedBeaconBlock(
+              forkyBlck, checkValidator = true)
+          elif consensusFork == ConsensusFork.Heze:
             debugHezeComment "stub: heze block routing"
             debugHezeComment("data columns")
             await node.router.routeSignedBeaconBlock(
@@ -1438,7 +1443,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
         return RestApiResponse.jsonError(Http400,
                                          UnsupportedForkError,
                                          $UnsupportedForkError)
-      of ConsensusFork.Electra .. ConsensusFork.Heze:
+      of ConsensusFork.Electra .. ConsensusFork.Izar:
         decodeAttestations(electra.SingleAttestation)
 
     let failures =
@@ -1528,7 +1533,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
                                   $error)
       of ConsensusFork.Electra .. ConsensusFork.Fulu:
         decodeAttesterSlashing(electra.AttesterSlashing)
-      of ConsensusFork.Gloas .. ConsensusFork.Heze:
+      of ConsensusFork.Gloas .. ConsensusFork.Izar:
         decodeAttesterSlashing(gloas.AttesterSlashing)
 
   # https://ethereum.github.io/beacon-APIs/#/Beacon/getPoolProposerSlashings
@@ -1662,7 +1667,8 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
   # https://ethereum.github.io/beacon-APIs/#/Beacon/getBlobs
   router.api2(MethodGet, "/eth/v1/beacon/blobs/{block_id}") do (
-      block_id: BlockIdent, versioned_hashes: seq[string]) -> RestApiResponse:
+      block_id: BlockIdent,
+      versioned_hashes: seq[VersionedHash]) -> RestApiResponse:
     # https://github.com/ethereum/beacon-APIs/blob/v4.0.0/apis/beacon/blobs/blobs.yaml
     let
       blockIdent = block_id.valueOr:
@@ -1700,25 +1706,16 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
         recover_blobs_from_data_columns(
           collectDataColumns(fulu.DataColumnSidecar))
 
-    let final_data = block:
-      var res: Blobs
+    let final_data =
       if vhFilter.len == 0:
-        res = data
+        data
       else:
+        var blobHashes: seq[VersionedHash]
         for blb in data:
-          let
-            blb_comm = blobToKzgCommitment(KzgBlob(bytes: blb)).valueOr:
-              return RestApiResponse.jsonError(Http500, InvalidAcceptError)
-            blb_vh = kzg_commitment_to_versioned_hash(blb_comm)
-
-          for vh in vhFilter:
-            try:
-              let vh_decoded = Hash32.fromHex(vh)
-              if blb_vh == vh_decoded:
-                discard res.add blb
-            except ValueError:
-              return RestApiResponse.jsonError(Http400, InvalidVersionedHashError)
-      res
+          let blb_comm = blobToKzgCommitment(KzgBlob(bytes: blb)).valueOr:
+            return RestApiResponse.jsonError(Http500, InvalidAcceptError)
+          blobHashes.add kzg_commitment_to_versioned_hash(blb_comm)
+        selectBlobs(data.asSeq, blobHashes, vhFilter)
 
     if contentType == sszMediaType:
       RestApiResponse.sszResponse(
@@ -1744,8 +1741,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
     if contentBody.isNone():
       return RestApiResponse.jsonError(Http400, EmptyRequestBodyError)
 
-    debugHezeComment "Heze has different ExecutionPayloadBid"
-    if consensusVersion.get() != ConsensusFork.Gloas:
+    if consensusVersion.get() < ConsensusFork.Gloas:
       return RestApiResponse.jsonError(Http400,
                                        SlotFromTheIncorrectForkError)
 
@@ -1785,7 +1781,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
     let (signedEnvelope, blobs, kzgProofs) =
       if blobDataIncluded:
         let dres = decodeBodyJsonOrSsz(
-          SignedExecutionPayloadEnvelopeContents, contentBody.get())
+          gloas.SignedExecutionPayloadEnvelopeContents, contentBody.get())
         if dres.isErr():
           return RestApiResponse.jsonError(dres.error())
         (
@@ -1794,7 +1790,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
         )
       else:
         let dres = decodeBodyJsonOrSsz(
-          SignedExecutionPayloadEnvelope, contentBody.get())
+          gloas.SignedExecutionPayloadEnvelope, contentBody.get())
         if dres.isErr():
           return RestApiResponse.jsonError(dres.error())
         (dres.unsafeGet(), default(deneb.Blobs), default(fulu.KzgProofs))
@@ -1804,7 +1800,10 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
       return RestApiResponse.jsonError(Http400, SlotFromTheIncorrectForkError)
 
     let res = withConsensusFork(consensusVersion.get()):
-      when consensusFork == ConsensusFork.Heze:
+      when consensusFork == ConsensusFork.Izar:
+        debugIzarComment("")
+        return RestApiResponse.jsonError(Http400, SlotFromTheIncorrectForkError)
+      elif consensusFork == ConsensusFork.Heze:
         debugHezeComment("")
         return RestApiResponse.jsonError(Http400, SlotFromTheIncorrectForkError)
       elif consensusFork == ConsensusFork.Gloas:
@@ -1886,22 +1885,28 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
         if res.isErr():
           return RestApiResponse.jsonError(Http406, ContentNotAcceptableError)
         res.get()
-      consensusFork = node.dag.cfg.consensusForkAtEpoch(bid.slot.epoch)
 
-    if contentType == sszMediaType:
-      let envelope = node.dag.db.getExecutionPayloadEnvelope(bid.root).valueOr:
-        return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
-      RestApiResponse.sszResponse(
-        envelope.asSigned(), consensusFork, node.hasRestAllowedOrigin)
-    elif contentType == jsonMediaType:
-      let envelope = node.dag.db.getExecutionPayloadEnvelope(bid.root).valueOr:
-        return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
-      RestApiResponse.jsonResponseFinalized(
-        envelope.asSigned(),
-        Opt.some(node.dag.is_optimistic(bid)),
-        node.dag.isFinalized(bid))
-    else:
-      RestApiResponse.jsonError(Http500, InvalidAcceptError)
+    withConsensusFork(node.dag.cfg.consensusForkAtEpoch(bid.slot.epoch)):
+      when consensusFork >= ConsensusFork.Gloas:
+        if contentType == sszMediaType:
+          let envelope = node.dag.db.getExecutionPayloadEnvelope(
+              consensusFork, bid.root).valueOr:
+            return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
+          RestApiResponse.sszResponse(
+            envelope.asSigned(), consensusFork, node.hasRestAllowedOrigin)
+        elif contentType == jsonMediaType:
+          let envelope = node.dag.db.getExecutionPayloadEnvelope(
+              consensusFork, bid.root).valueOr:
+            return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
+          RestApiResponse.jsonResponseFinalizedWVersion(
+            envelope.asSigned(),
+            Opt.some(node.dag.is_optimistic(bid)),
+            node.dag.isFinalized(bid),
+            consensusFork, node.hasRestAllowedOrigin)
+        else:
+          RestApiResponse.jsonError(Http500, InvalidAcceptError)
+      else:
+        RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
 
   # https://github.com/ethereum/beacon-APIs/blob/e20dfabd6/apis/beacon/pool/payload_attestations.yaml
   router.api2(MethodGet, "/eth/v1/beacon/pool/payload_attestations") do (

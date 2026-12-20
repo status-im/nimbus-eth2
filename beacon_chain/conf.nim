@@ -903,7 +903,7 @@ type
       of SlashProtCmd.`export`:
         exportedValidators* {.
           desc: "Limit the export to specific validators " &
-                "(specified as numeric indices or public keys)"
+                "(specified as public keys)"
           abbr: "v"
           name: "validator" .}: seq[PubKey0x]
         exportedInterchangeFile* {.
@@ -1330,7 +1330,7 @@ proc createDumpDirs*(config: BeaconNodeConf) =
 
 func parseCmdArg*(T: type Eth2Digest, input: string): T
                  {.raises: [ValueError].} =
-  Eth2Digest.fromHex(input)
+  Eth2Digest.strictParse(input)
 
 func completeCmdArg*(T: type Eth2Digest, input: string): seq[string] =
   return @[]
@@ -1351,7 +1351,7 @@ func completeCmdArg*(T: type Uri, input: string): seq[string] =
 
 func parseCmdArg*(T: type PubKey0x, input: string): T
                  {.raises: [ValueError].} =
-  PubKey0x(hexToPaddedByteArray[RawPubKeySize](input))
+  PubKey0x(hexToByteArrayStrict(input, RawPubKeySize))
 
 func parseCmdArg*(T: type ValidatorPubKey, input: string): T
                  {.raises: [ValueError].} =
@@ -1514,7 +1514,7 @@ proc readValue*(r: var TomlReader, val: var NatConfig)
 proc readValue*(r: var TomlReader, a: var Eth2Digest)
                {.raises: [IOError, SerializationError].} =
   try:
-    a = fromHex(type(a), r.readValue(string))
+    a = strictParse(type(a), r.readValue(string))
   except ValueError:
     r.raiseUnexpectedValue("Hex string expected")
 

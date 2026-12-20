@@ -244,11 +244,13 @@ proc handleLightClientUpdates*(node: BeaconNode, slot: Slot)
     {.async: (raises: [CancelledError]).} =
   template pool: untyped = node.lightClientPool[]
 
-  doAssert(
-    node.dag.timeParams.lightClientFinalityUpdateSlotOffset ==
-    node.dag.timeParams.lightClientOptimisticUpdateSlotOffset)
-  let sendTime = node.beaconClock.fromNow(
-    slot.light_client_finality_update_time(node.dag.timeParams))
+  let
+    consensusFork = node.dag.cfg.consensusForkAtEpoch(slot.epoch)
+    finalityUpdateTime = slot.light_client_finality_update_time(
+      node.dag.timeParams, consensusFork)
+  doAssert finalityUpdateTime == slot.light_client_optimistic_update_time(
+    node.dag.timeParams, consensusFork)
+  let sendTime = node.beaconClock.fromNow(finalityUpdateTime)
   if sendTime.inFuture:
     debug "Waiting to send LC updates", slot, delay = shortLog(sendTime.offset)
     await sleepAsync(sendTime.offset)
@@ -433,20 +435,13 @@ proc proposeBlockAux(
         if shouldExtendPayload:
           let
             parentId = state[].latest_block_id
-            parentExecutionRequests =
-              if parentId.slot.epoch() >= node.dag.cfg.GLOAS_FORK_EPOCH:
-                # When proposal should extend the head payload, the envelope must
-                # exist or otherwise we shouldn't proceed.
-                let envelope = node.dag.db.getExecutionPayloadEnvelope(
-                    parentId.root).valueOr:
-                  warn "Proposal parent payload is missing",
-                    slot, head = shortLog(head), parentId = shortLog(parentId)
-                  return head
-                envelope.message.execution_requests
-              # For parent in pre-Gloas, we should extend the payload with empty
-              # execution requests.
-              else:
-                default(gloas.ExecutionRequests)
+            # When proposal should extend the head payload, the envelope must
+            # exist or otherwise we shouldn't proceed.
+            parentExecutionRequests = node.getParentExecutionRequests(
+                fork, parentId).valueOr:
+              warn "Proposal parent payload is missing",
+                slot, head = shortLog(head), parentId = shortLog(parentId)
+              return head
 
           apply_parent_execution_payload(
             node.dag.cfg,
@@ -485,8 +480,7 @@ proc proposeBlockAux(
 
   let
     engineBid =
-      when fork == ConsensusFork.Heze:
-        debugHezeComment "stub: heze block proposals"
+      when fork in [ConsensusFork.Heze, ConsensusFork.Izar]:
         await node.getExecutionPayload(
           fork, head, state, validator_index, validator.pubkey,
           shouldExtendPayload,
@@ -689,10 +683,7 @@ proc proposeBlockAux(
       message: engineBlock.blck, signature: signature, root: blockRoot
     )
 
-  when fork == ConsensusFork.Heze:
-    debugHezeComment "stub: heze sidecar assembly"
-    let sidecarsOpt = Opt.none(gloas.DataColumnSidecars)
-  elif fork == ConsensusFork.Gloas:
+  when fork >= ConsensusFork.Gloas:
     let sidecarsOpt = Opt.some(signedBlock.assemble_data_column_sidecars(
       engineBid[].eps.blobsBundle.blobs.mapIt(kzg.KzgBlob(bytes: it)),
       engineBid[].eps.blobsBundle.proofs.mapIt(kzg.KzgProof(it)),
@@ -747,6 +738,7 @@ proc proposeBlockAux(
     # spec the block_root-not-seen case is `[IGNORE]` and client MAY queue, but
     # is not required to.
     let envelope = makeExecutionPayloadEnvelope(
+      fork,
       engineBid[].eps,
       engineBid[].execution_requests,
       blockRoot,
@@ -763,7 +755,7 @@ proc proposeBlockAux(
       error "Failed to sign sign execution payload envelope",
         slot, validator = shortLog(validator), err = signatureRes.error
     else:
-      let signedEnvelope = gloas.SignedExecutionPayloadEnvelope(
+      let signedEnvelope = fork.SignedExecutionPayloadEnvelope(
         message: envelope,
         signature: signatureRes.get()
       )
@@ -1110,87 +1102,6 @@ proc sendPayloadAttestations(
   for (vidx, validator) in duties:
     asyncSpawn createAndSendPayloadAttestation(
       node, fork, genesis_validators_root, validator, vidx, data)
-
-proc createAndSendInclusionList(node: BeaconNode,
-                                fork: Fork,
-                                genesis_validators_root: Eth2Digest,
-                                validator: AttachedValidator,
-                                inclusion_list: heze.InclusionList)
-                                {.async: (raises: [CancelledError]).} =
-  let
-    signature = (await validator.getInclusionListSignature(
-        fork, genesis_validators_root, inclusion_list)).valueOr:
-      warn "Unable to sign inclusion list",
-        validator = shortLog(validator),
-        inclusion_list = shortLog(inclusion_list), error_msg = error
-      return
-
-    signed_inclusion_list = SignedInclusionList(
-      message: inclusion_list, signature: signature)
-
-  discard await node.router.routeSignedInclusionList(signed_inclusion_list)
-
-proc sendInclusionLists(
-    node: BeaconNode, head: BlockRef, slot: Slot
-) {.async: (raises: [CancelledError]).} =
-  ## Perform inclusion list duties for inclusion list committee members
-
-  if slot.epoch < node.dag.cfg.HEZE_FORK_EPOCH:
-    return
-
-  let shufflingRef = node.dag.getShufflingRef(head, slot.epoch, false).valueOr:
-    warn "Cannot construct EpochRef for inclusion list duties - report bug",
-      head = shortLog(head), slot
-    return
-
-  # The committee repeats members when the slot has fewer attesters than
-  # `INCLUSION_LIST_COMMITTEE_SIZE`; each member publishes a single list
-  var
-    duties: seq[(ValidatorIndex, AttachedValidator)]
-    seen: HashSet[uint64]
-  for _, validator_index in get_inclusion_list_committee(shufflingRef, slot):
-    if seen.containsOrIncl(validator_index):
-      continue
-    let
-      vidx = ValidatorIndex.init(validator_index).valueOr:
-        continue
-      validator = node.getValidatorForDuties(vidx, slot).valueOr:
-        continue
-    duties.add((vidx, validator))
-  if duties.len == 0:
-    return
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/validator.md#constructing-the-signedinclusionlist
-  let
-    dependent_root = node.dag.get_shuffling_dependent_root(
-        head.bid, slot.epoch).valueOr:
-      warn "Cannot resolve dependent root for inclusion list",
-        head = shortLog(head), slot
-      return
-    transactions = (await node.elManager.getInclusionList()).valueOr:
-      warn "Unable to get inclusion list from execution client",
-        head = shortLog(head), slot
-      return
-
-  # An empty list is only IGNOREd by validation, which routing still treats
-  # as sendable, so skip it here rather than sign and broadcast it
-  if transactions.len == 0:
-    debug "Execution client returned no inclusion list transactions",
-      head = shortLog(head), slot
-    return
-
-  let
-    fork = node.dag.forkAtEpoch(slot.epoch)
-    genesis_validators_root = node.dag.genesis_validators_root
-
-  for (vidx, validator) in duties:
-    let inclusion_list = heze.InclusionList(
-      slot: slot,
-      validator_index: vidx.uint64,
-      dependent_root: dependent_root,
-      transactions: transactions)
-    asyncSpawn createAndSendInclusionList(
-      node, fork, genesis_validators_root, validator, inclusion_list)
 
 proc signAndSendProposerPreference(
     node: BeaconNode, validator: AttachedValidator,
@@ -1709,12 +1620,6 @@ proc handleValidatorDuties*(node: BeaconNode, lastSlot, slot: Slot) {.async: (ra
   sendAttestations(node, head, slot)
   sendSyncCommitteeMessages(node, head, slot)
   asyncSpawn node.sendPayloadAttestations(head, slot)
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/validator.md#inclusion-list-proposal
-  # Built against the current slot's block when it has become head by the
-  # attestation deadline, otherwise against the local head; either way well
-  # before `get_inclusion_list_due_ms()`
-  asyncSpawn node.sendInclusionLists(head, slot)
 
   updateValidatorMetrics(node) # the important stuff is done, update the vanity numbers
 

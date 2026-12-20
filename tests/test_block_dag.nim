@@ -89,6 +89,28 @@ suite "BlockRef and helpers":
       g4.executionParent == Opt.some(g2)
       g5.executionParent == Opt.some(g4)
 
+  test "executionParent across a long run of payload-absent blocks":
+    let
+      h0 = Eth2Digest.fromHex("0xE000000000000000000000000000000000000000000000000000000000000000")
+      genesis = BlockRef(bid: BlockId(slot: Slot(0)))
+      base = BlockRef(bid: BlockId(slot: Slot(1)), parent: genesis,
+        executionParentHash: Opt.some(ZERO_HASH),
+        executionBlockHash: Opt.some(h0),
+        optimisticStatus: OptimisticStatus.valid)
+
+    var cur = base
+    for i in 0 ..< 20:
+      var h: Eth2Digest
+      h.data[0] = byte(i + 1)
+      cur = BlockRef(bid: BlockId(slot: Slot(2 + i)), parent: cur,
+        executionParentHash: Opt.some(h0),
+        executionBlockHash: Opt.some(h),
+        optimisticStatus: OptimisticStatus.missing)
+
+    check:
+      cur.executionParent == Opt.some(base)
+      cur.executionValid
+
 suite "BlockSlot and helpers":
   test "atSlot sanity":
     let

@@ -521,8 +521,9 @@ iterator getBlockIds*(
     # `case` ensures we're on a fork for which the `PartialBeaconState`
     # definition is consistent
     debugHezeComment "actually do this"
+    debugIzarComment "actually do this"
     case db.cfg.consensusForkAtEpoch(slot.epoch)
-    of ConsensusFork.Phase0 .. ConsensusFork.Heze:
+    of ConsensusFork.Phase0 .. ConsensusFork.Izar:
       let stateSlot = (slot.era() + 1).start_slot()
       if not getPartialState(
           db, historical_roots, historical_summaries, stateSlot, state[]):

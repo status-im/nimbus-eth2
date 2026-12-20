@@ -24,6 +24,7 @@ import ../rpc/rest_constants
 from std/sets import toHashSet
 from std/sequtils import mapIt
 from stew/byteutils import fromBytes
+from stew/objects import isZeroMemory
 
 export rest_constants, results
 
@@ -281,10 +282,15 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
     for validator in nodeSPDIR.data:
       keysAndDeleteStatus.withValue(validator.pubkey.PubKeyBytes,
                                     foundKeystore) do:
-        responseSPDIR.data.add(validator)
+        # https://github.com/ethereum/keymanager-APIs/blob/v1.2.0-alpha.0/apis/local_keystores.yaml#L131-L132
+        # > Slashing protection data must only be returned for keys from
+        # > `request.pubkeys` for which a `deleted` or `not_active` status is
+        # > returned.
+        if foundKeystore.status != $KeystoreStatus.error:
+          responseSPDIR.data.add(validator)
 
-        if foundKeystore.status == $KeystoreStatus.notFound:
-          foundKeystore.status = $KeystoreStatus.notActive
+          if foundKeystore.status == $KeystoreStatus.notFound:
+            foundKeystore.status = $KeystoreStatus.notActive
 
     for index, key in keys:
       response.data.add(
@@ -399,6 +405,8 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
           let dres = decodeBody(SetFeeRecipientRequest, contentBody.get())
           if dres.isErr():
             return keymanagerApiError(Http400, InvalidFeeRecipientRequestError)
+          if dres.get().ethaddress.isZeroMemory:
+            return keymanagerApiError(Http400, ZeroFeeRecipientError)
           dres.get()
 
       status = host.setFeeRecipient(pubkey, feeRecipientReq.ethaddress)
@@ -421,8 +429,6 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
 
     if not(host.checkValidatorKeystoreDir(pubkey)):
       return keymanagerApiError(Http404, ValidatorNotFoundError)
-    if not(host.checkConfigFile(ConfigFileKind.FeeRecipientFile, pubkey)):
-      return keymanagerApiError(Http404, PathNotFoundError)
 
     let res = host.removeFeeRecipientFile(pubkey)
     if res.isOk:
@@ -495,8 +501,6 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
 
     if not(host.checkValidatorKeystoreDir(pubkey)):
       return keymanagerApiError(Http404, ValidatorNotFoundError)
-    if not(host.checkConfigFile(ConfigFileKind.GasLimitFile, pubkey)):
-      return keymanagerApiError(Http404, PathNotFoundError)
 
     let res = host.removeGasLimitFile(pubkey)
     if res.isOk:
@@ -555,18 +559,15 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
 
       let builderSet = block:
         let keyFields = builders.mapIt:
-          debugGloasComment("validate the url, to avoid errors from getting the default auth_data")
           if len(it.url) == 0 or len(it.url) > MAX_BUILDER_URL_SIZE:
             return keymanagerApiError(Http400, InvalidBuilderEntry)
           if it.auth_data.isSome() and len(it.auth_data.get()) == 0:
             return keymanagerApiError(Http400, InvalidBuilderEntry)
 
-          let auth =
-            if it.auth_data.isSome():
-              string.fromBytes(it.auth_data.get().asSeq())
-            else:
-              ""
-          (it.url, auth)
+          let auth_data = it.auth_data.valueOr:
+            get_default_auth_data(it.url).valueOr:
+              return keymanagerApiError(Http400, InvalidBuilderEntry)
+          (it.url, string.fromBytes(auth_data.asSeq()))
         keyFields.toHashSet()
       if len(builders) != len(builderSet):
         return keymanagerApiError(Http400, InvalidBuilderEntry)
@@ -772,8 +773,6 @@ proc installKeymanagerHandlers*(router: var RestRouter, host: KeymanagerHost) =
 
     if not(host.checkValidatorKeystoreDir(pubkey)):
       return keymanagerApiError(Http404, ValidatorNotFoundError)
-    if not(host.checkConfigFile(ConfigFileKind.GraffitiFile, pubkey)):
-      return keymanagerApiError(Http404, PathNotFoundError)
 
     let res = host.removeGraffitiFile(pubkey)
     if res.isOk:

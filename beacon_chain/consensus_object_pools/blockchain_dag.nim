@@ -295,17 +295,9 @@ func getBlockIdAtSlot*(dag: ChainDAGRef, slot: Slot): Opt[BlockSlotId] =
   # Fallback to database, this only works for backfilled blocks
   let finlow = dag.db.finalizedBlocks.low.expect("at least tailRef written")
   if slot >= finlow:
-    var pos = slot
-    while true:
-      let root = dag.db.finalizedBlocks.get(pos)
-
-      if root.isSome():
-        return ok BlockSlotId.init(
-          BlockId(root: root.get(), slot: pos), slot)
-
-      doAssert pos > finlow, "We should have returned the finlow"
-
-      pos = pos - 1
+    let bid = dag.db.finalizedBlocks.getAtOrBefore(slot)
+      .expect("We should have returned the finlow")
+    return ok BlockSlotId.init(bid, slot)
 
   if slot == GENESIS_SLOT and dag.genesis.isSome():
     return ok dag.genesis.get().atSlot()
@@ -323,9 +315,14 @@ proc getForkedBlock*(db: BeaconChainDB, root: Eth2Digest):
     Opt[ForkedTrustedSignedBeaconBlock] =
   # When we only have a digest, we don't know which fork it's from so we try
   # them one by one - this should be used sparingly
-  static: doAssert high(ConsensusFork) == ConsensusFork.Heze
-  debugHezeComment "use Heze getBlock"
-  if   (let blck = db.getBlock(root, gloas.TrustedSignedBeaconBlock);
+  static: doAssert high(ConsensusFork) == ConsensusFork.Izar
+  if   (let blck = db.getBlock(root, izar.TrustedSignedBeaconBlock);
+      blck.isSome()):
+    ok(ForkedTrustedSignedBeaconBlock.init(blck.get()))
+  elif (let blck = db.getBlock(root, heze.TrustedSignedBeaconBlock);
+      blck.isSome()):
+    ok(ForkedTrustedSignedBeaconBlock.init(blck.get()))
+  elif (let blck = db.getBlock(root, gloas.TrustedSignedBeaconBlock);
       blck.isSome()):
     ok(ForkedTrustedSignedBeaconBlock.init(blck.get()))
   elif (let blck = db.getBlock(root, fulu.TrustedSignedBeaconBlock);
@@ -523,11 +520,6 @@ func get_dependent_root*(
   let dependent = dag.atSlot(bid, epoch.attester_dependent_slot).valueOr:
     return ZERO_HASH
   dependent.bid.root
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/fork-choice.md#get_shuffling_dependent_root
-func get_shuffling_dependent_root*(
-    dag: ChainDAGRef, bid: BlockId, epoch: Epoch): Opt[Eth2Digest] =
-  ok (? dag.atSlot(bid, epoch.attester_dependent_slot)).bid.root
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-is_valid_dependent_root
 func is_valid_dependent_root*(
@@ -778,12 +770,23 @@ func loadStateCache*(
 
   template load(e: Epoch) =
     block:
-      let epoch = e
-      if epoch notin cache.shuffled_active_validator_indices:
+      let
+        epoch = e
+        missingShuffled = epoch notin cache.shuffled_active_validator_indices
+        # `process_slots` may already have added the shuffled indices to the
+        # cache without the shared `ShufflingRef`
+        missingShuffling = epoch notin cache.shufflings
+
+      if missingShuffled or missingShuffling:
         let shufflingRef = dag.findShufflingRef(bid, epoch)
         if shufflingRef.isSome():
-          cache.shuffled_active_validator_indices[epoch] =
-            shufflingRef[][].shuffled_active_validator_indices
+          if missingShuffled:
+            cache.shuffled_active_validator_indices[epoch] =
+              shufflingRef[][].shuffled_active_validator_indices
+          if missingShuffling:
+            cache.shufflings[epoch] = shufflingRef[]
+
+      if missingShuffled:
         let epochRef = dag.findEpochRef(bid, epoch)
         if epochRef.isSome():
           let start_slot = epoch.start_slot()
@@ -1387,6 +1390,9 @@ proc pruneBlockSlot(dag: ChainDAGRef, bs: BlockSlot) =
     dag.forkBlocks.excl(KeyedBlockRef.init(bs.blck))
     let fork = dag.cfg.consensusForkAtEpoch(bs.blck.slot.epoch)
     discard dag.db.delBlock(fork, bs.blck.root)
+    if fork >= ConsensusFork.Fulu:
+      # Slot-based column pruning only ever finds the canonical block of a slot
+      discard dag.db.delDataColumnSidecars(fork, bs.blck.root)
     if fork >= ConsensusFork.Gloas:
       discard dag.db.delExecutionPayloadEnvelope(bs.blck.root)
 
@@ -1482,6 +1488,7 @@ proc init*(
       of ConsensusFork.Fulu:      fuluFork(cfg)
       of ConsensusFork.Gloas:     gloasFork(cfg)
       of ConsensusFork.Heze:      hezeFork(cfg)
+      of ConsensusFork.Izar:      izarFork(cfg)
     stateFork = dag.headState.fork
 
   # Here, we check only the `current_version` field because the spec
@@ -2586,6 +2593,56 @@ proc pruneHistory*(dag: ChainDAGRef, startup = false) =
           if dag.db.clearBlocks(fork):
             break
 
+proc pruneDataColumnsAtSlot(dag: ChainDAGRef, targetSlot: Slot): bool =
+  if targetSlot.epoch < dag.cfg.FULU_FORK_EPOCH:
+    return
+  let consensusFork = dag.cfg.consensusForkAtEpoch(targetSlot.epoch)
+  var blocks: array[1, BlockId]
+  if dag.getBlockRange(targetSlot, blocks) == 0:
+    # Iterate the full column space rather than just the local custody
+    # set so late-arriving or reconstructed columns outside of this
+    # node's custody groups are also cleaned up.
+    let count = dag.db.delDataColumnSidecars(consensusFork, blocks[0].root)
+    debug "pruned data columns", count, dataColumnPruneSlot = targetSlot
+    count > 0
+  else:
+    false
+
+proc pruneDataColumns*(dag: ChainDAGRef, slot: Slot) =
+  ## Perform an incremental pruning step of the data columns that are out of
+  ## the retention window at the wall clock `slot`
+  let
+    horizon =
+      (dag.cfg.MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS + 1) * SLOTS_PER_EPOCH
+    # Measure the window from the head when it is behind, so that a wall clock
+    # that is too far ahead can't prune columns that are still needed. This
+    # also keeps pruning below the head: `getBlockRange` finds no block at or
+    # after it yet, so the columns of those slots would be skipped for good
+    windowSlot = min(slot, dag.head.slot)
+  if windowSlot.uint64 < horizon:
+    return
+  let targetSlot = Slot(windowSlot.uint64 - horizon)
+  if targetSlot.epoch < dag.cfg.FULU_FORK_EPOCH:
+    return
+
+  # Continue from where pruning stopped, also in a previous run, to catch up on
+  # slots that were missed while offline, behind or skipped (e.g., the last
+  # slot of each epoch, see caller) - a bounded amount per call to avoid lag
+  # spikes. Without a record yet, start at the horizon.
+  var
+    pruneSlot = dag.db.getDataColumnPruneSlot().valueOr:
+      targetSlot
+    prunedBlocks = 0
+  let endSlot = min(targetSlot + 1, pruneSlot + SLOTS_PER_EPOCH)
+  if pruneSlot >= endSlot:
+    return
+  dag.db.withManyWrites:
+    while pruneSlot < endSlot and prunedBlocks < 2:
+      if dag.pruneDataColumnsAtSlot(pruneSlot):
+        inc prunedBlocks
+      pruneSlot += 1
+    dag.db.putDataColumnPruneSlot(pruneSlot)
+
 proc loadExecutionBlockHash*(dag: ChainDAGRef, bid: BlockId): Opt[Eth2Digest] =
   dag.loadExecutionAndParentBlockHash(bid)[0]
 
@@ -2624,15 +2681,17 @@ proc executionParent*(
     # When parent block hash is zero, it could be either genesis or pre-Gloas
     # block. We limit the search to exactly 1 ancestor for these cases to
     # strictly check over hashes.
-    maxDepth = if parentHash.isZero(): 1 else: EXECUTION_PARENT_MAX_DEPTH
+    singleAncestor = parentHash.isZero()
 
   var cur = parentRef
-  debugGloasComment("revisit the max depth of ancestors")
-  for _ in 0 ..< maxDepth:
-    let pBhash = ?dag.loadExecutionBlockHash(cur)
-    if pBhash == parentBlockHash:
+  while not isNil(cur):
+    let (curBlockHash, curParentHash) =
+      dag.loadExecutionAndParentBlockHash(cur)
+    if ?curBlockHash == parentBlockHash:
       return Opt.some(cur)
-    if isNil(cur.parent):
+    # Blocks before the execution parent had no payload, so they build on the
+    # same payload. If this one does not, the payload is not in this chain.
+    if singleAncestor or ?curParentHash != parentBlockHash:
       break
     cur = cur.parent
   Opt.none(BlockRef)

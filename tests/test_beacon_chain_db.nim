@@ -797,6 +797,13 @@ suite "Beacon chain DB" & preset():
 
     db.close()
 
+  test "data column prune slot" & preset():
+    let db = BeaconChainDB.new("", cfg, inMemory = true)
+    check db.getDataColumnPruneSlot().isNone
+    db.putDataColumnPruneSlot(Slot(1234))
+    check db.getDataColumnPruneSlot() == Opt.some(Slot(1234))
+    db.close()
+
   test "batch put data columns" & preset():
     const
       blockHeader0 = SignedBeaconBlockHeader(
@@ -886,6 +893,7 @@ suite "Beacon chain DB" & preset():
 
   test "sanity check execution payload envelopes" & preset():
     const
+      consensusFork = ConsensusFork.Gloas
       blockHeader0 = SignedBeaconBlockHeader(
         message: BeaconBlockHeader(slot: Slot(0)))
       blockHeader1 = SignedBeaconBlockHeader(
@@ -895,10 +903,10 @@ suite "Beacon chain DB" & preset():
       blockRoot0 = hash_tree_root(blockHeader0.message)
       blockRoot1 = hash_tree_root(blockHeader1.message)
 
-      envelope0 = SignedExecutionPayloadEnvelope(
-        message: ExecutionPayloadEnvelope(beacon_block_root: blockRoot0))
-      envelope1 = SignedExecutionPayloadEnvelope(
-        message: ExecutionPayloadEnvelope(beacon_block_root: blockRoot1))
+      envelope0 = gloas.SignedExecutionPayloadEnvelope(
+        message: gloas.ExecutionPayloadEnvelope(beacon_block_root: blockRoot0))
+      envelope1 = gloas.SignedExecutionPayloadEnvelope(
+        message: gloas.ExecutionPayloadEnvelope(beacon_block_root: blockRoot1))
 
       db = cfg.makeTestDB(SLOTS_PER_EPOCH)
 
@@ -907,8 +915,8 @@ suite "Beacon chain DB" & preset():
     check:
       not db.containsExecutionPayloadEnvelope(blockRoot0)
       not db.containsExecutionPayloadEnvelope(blockRoot1)
-      not db.getExecutionPayloadEnvelope(blockRoot0).isSome()
-      not db.getExecutionPayloadEnvelope(blockRoot1).isSome()
+      not db.getExecutionPayloadEnvelope(consensusFork, blockRoot0).isSome()
+      not db.getExecutionPayloadEnvelope(consensusFork, blockRoot1).isSome()
       not db.getExecutionPayloadEnvelopeSZ(blockRoot0, data)
       not db.getExecutionPayloadEnvelopeSZ(blockRoot1, data)
 
@@ -917,9 +925,9 @@ suite "Beacon chain DB" & preset():
     check:
       db.containsExecutionPayloadEnvelope(blockRoot0)
       not db.containsExecutionPayloadEnvelope(blockRoot1)
-      db.getExecutionPayloadEnvelope(blockRoot0).get()
+      db.getExecutionPayloadEnvelope(consensusFork, blockRoot0).get()
         .message.beacon_block_root == blockRoot0
-      not db.getExecutionPayloadEnvelope(blockRoot1).isSome()
+      not db.getExecutionPayloadEnvelope(consensusFork, blockRoot1).isSome()
       db.getExecutionPayloadEnvelopeSZ(blockRoot0, data)
       not db.getExecutionPayloadEnvelopeSZ(blockRoot1, data)
 
@@ -928,8 +936,8 @@ suite "Beacon chain DB" & preset():
     check:
       db.containsExecutionPayloadEnvelope(blockRoot0)
       db.containsExecutionPayloadEnvelope(blockRoot1)
-      db.getExecutionPayloadEnvelope(blockRoot0).isSome()
-      db.getExecutionPayloadEnvelope(blockRoot1).isSome()
+      db.getExecutionPayloadEnvelope(consensusFork, blockRoot0).isSome()
+      db.getExecutionPayloadEnvelope(consensusFork, blockRoot1).isSome()
       db.getExecutionPayloadEnvelopeSZ(blockRoot0, data)
       db.getExecutionPayloadEnvelopeSZ(blockRoot1, data)
 
@@ -938,8 +946,8 @@ suite "Beacon chain DB" & preset():
     check:
       not db.containsExecutionPayloadEnvelope(blockRoot0)
       db.containsExecutionPayloadEnvelope(blockRoot1)
-      not db.getExecutionPayloadEnvelope(blockRoot0).isSome()
-      db.getExecutionPayloadEnvelope(blockRoot1).isSome()
+      not db.getExecutionPayloadEnvelope(consensusFork, blockRoot0).isSome()
+      db.getExecutionPayloadEnvelope(consensusFork, blockRoot1).isSome()
       not db.getExecutionPayloadEnvelopeSZ(blockRoot0, data)
       db.getExecutionPayloadEnvelopeSZ(blockRoot1, data)
 
@@ -948,8 +956,8 @@ suite "Beacon chain DB" & preset():
     check:
       not db.containsExecutionPayloadEnvelope(blockRoot0)
       not db.containsExecutionPayloadEnvelope(blockRoot1)
-      not db.getExecutionPayloadEnvelope(blockRoot0).isSome()
-      not db.getExecutionPayloadEnvelope(blockRoot1).isSome()
+      not db.getExecutionPayloadEnvelope(consensusFork, blockRoot0).isSome()
+      not db.getExecutionPayloadEnvelope(consensusFork, blockRoot1).isSome()
       not db.getExecutionPayloadEnvelopeSZ(blockRoot0, data)
       not db.getExecutionPayloadEnvelopeSZ(blockRoot1, data)
 
@@ -1147,6 +1155,7 @@ suite "FinalizedBlocks" & preset():
     check:
       s.low.isNone
       s.high.isNone
+      s.getAtOrBefore(Slot 0).isNone
 
     s.insert(Slot 0, ZERO_HASH)
     check:
@@ -1157,6 +1166,9 @@ suite "FinalizedBlocks" & preset():
     check:
       s.low.get() == Slot 0
       s.high.get() == Slot 5
+      s.getAtOrBefore(Slot 4).get() == BlockId(slot: Slot 0, root: ZERO_HASH)
+      s.getAtOrBefore(Slot 5).get() == BlockId(slot: Slot 5, root: ZERO_HASH)
+      s.getAtOrBefore(Slot 6).get() == BlockId(slot: Slot 5, root: ZERO_HASH)
 
     var items = 0
     for k, v in s:

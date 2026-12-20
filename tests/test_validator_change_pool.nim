@@ -176,6 +176,20 @@ suite "Validator change pool testing suite":
             # Ensure priority of API to gossip messages is observed
             allIt(priorityMessages, pool[].isSeen(it))
 
+  test "addValidatorChangeMessage/getBlsToExecutionChange - dropped message stays seen":
+    # The gossip pool keeps at most `BLS_TO_EXECUTION_CHANGES_BOUND` messages.
+    # Adding one more drops the oldest, whose validator must stay seen.
+    const count = 16384'u64 + 1
+    for i in 0'u64 ..< count:
+      pool[].addMessage(
+        SignedBLSToExecutionChange(
+          message: BLSToExecutionChange(validator_index: i)),
+        localPriorityMessage = false)
+    check:
+      pool[].bls_to_execution_changes_gossip.lenu64 == count - 1
+      pool[].isSeen(SignedBLSToExecutionChange(
+        message: BLSToExecutionChange(validator_index: 0)))
+
   test "pre-pre-fork voluntary exit":
     var
       cache: StateCache

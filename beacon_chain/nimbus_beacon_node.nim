@@ -18,8 +18,8 @@ import
   eth/p2p/discoveryv5/random2,
   ./consensus_object_pools/[
     column_quarantine, column_reconstruction_backfiller,
-    envelope_quarantine, execution_payload_pool, inclusion_list_pool,
-    partial_column_quarantine, payload_attestation_pool],
+    envelope_quarantine, execution_payload_pool, partial_column_quarantine,
+    payload_attestation_pool],
   ./consensus_object_pools/vanity_logs/vanity_logs,
   ./networking/[topic_params, network_metadata_downloads],
   ./rpc/[rest_api, state_ttl_cache],
@@ -346,7 +346,10 @@ func getVanityLogs(stdoutKind: StdoutLogKind): VanityLogs =
 
 func getVanityMascot(consensusFork: ConsensusFork): string =
   debugHezeComment "don't know vanity mascot yet"
+  debugIzarComment "don't know vanity mascot yet"
   case consensusFork
+  of ConsensusFork.Izar:
+    "?"
   of ConsensusFork.Heze:
     "?"
   of ConsensusFork.Gloas:
@@ -520,16 +523,14 @@ proc initFullNode(
     node.eventBus.fastConfirmationQueue.emit(data)
   proc onPayloadAttributes(data: EventPayloadAttributesObject) =
     node.eventBus.payloadAttributesQueue.emit(data)
-  proc onEnvelopeAdded(data: SignedExecutionPayloadEnvelope) =
+  proc onEnvelopeAdded(data: EventExecutionPayloadGossipObject) =
     let optimistic = node.dag.is_optimistic(BlockId(
-      root: data.message.beacon_block_root,
-      slot: data.message.slot))
+      root: data.block_root, slot: data.slot))
     node.eventBus.execPayloadAddedQueue.emit(
       EventExecutionPayloadObject.init(data, optimistic))
-  proc onEnvelopeGossipAdded(data: SignedExecutionPayloadEnvelope) =
-    node.eventBus.execPayloadGossipAddedQueue.emit(
-      EventExecutionPayloadGossipObject.init(data))
-  proc onEnvelopeAvailable(data: SignedExecutionPayloadEnvelope) =
+  proc onEnvelopeGossipAdded(data: EventExecutionPayloadGossipObject) =
+    node.eventBus.execPayloadGossipAddedQueue.emit(data)
+  proc onEnvelopeAvailable(data: EventExecutionPayloadGossipObject) =
     node.eventBus.execPayloadAvlQueue.emit(
       EventExecutionPayloadAvailableObject.init(data))
   proc onExecutionPayloadBidAdded(data: gloas.SignedExecutionPayloadBid) =
@@ -591,7 +592,6 @@ proc initFullNode(
       onProposerSlashingAdded, onAttesterSlashingAdded))
     executionPayloadBidPool = newClone(ExecutionPayloadBidPool.init(dag))
     payloadAttestationPool = newClone(PayloadAttestationPool.init(dag))
-    inclusionListPool = newClone(InclusionListPool.init(dag.cfg))
     validatorCustody = ValidatorCustodyRef.init(
       node.config, node.network, dag, node.attachedValidatorBalanceTotal)
 
@@ -627,7 +627,7 @@ proc initFullNode(
       blockProcessor, node.validatorMonitor, dag, attestationPool,
       validatorChangePool, node.attachedValidators, syncCommitteeMsgPool,
       lightClientPool, executionPayloadBidPool, payloadAttestationPool,
-      inclusionListPool, quarantine, fuluColumnQuarantine,
+      quarantine, fuluColumnQuarantine,
       gloasColumnQuarantine, envelopeQuarantine, rng, getBeaconTime, taskpool)
     eaSlot = dag.head.slot
     router = (ref MessageRouter)(
@@ -730,6 +730,12 @@ proc initFullNode(
     blockProcessor.onDataColumnsStored =
       proc(slot: Slot) {.gcsafe, raises: [].} =
         backfiller.onColumnsStored(slot)
+        # Catching up after an outage, sync writes columns far faster than
+        # pruning once per slot removes expired ones - keep pace so that the
+        # database doesn't grow. Once synced, pruning stays at slot end.
+        if config.historyMode != HistoryMode.ColumnArchive and
+            not node.isSynced(node.dag.head):
+          node.dag.pruneDataColumns(node.currentSlot)
 
   node.router = router
 
@@ -767,11 +773,7 @@ proc initFullNode(
   ))
 
   node.network.registerProtocol(
-    BeaconSync, BeaconSync.NetworkState.init(
-      node.dag,
-      inclusionListPool,
-      node.beaconClock.getBeaconTimeFn(),
-  ))
+    BeaconSync, BeaconSync.NetworkState.init(node.dag))
 
   if node.dag.lcDataStore.serve:
     node.network.registerProtocol(
@@ -934,6 +936,7 @@ proc init*(
         config.suggestedGasLimit,
         config.defaultGraffitiBytes,
         config.getDefaultBuilderConfig,
+        config.builderMaxExecutionPayment.Gwei,
         getValidatorAndIdx,
         getBeaconTime,
         getCapellaForkVersion,
@@ -1255,13 +1258,6 @@ proc addGloasMessageHandlers(
     getProposerPreferencesTopic(forkDigest),
     getProposerPreferencesTopicParams(node.dag.timeParams))
 
-proc addHezeMessageHandlers(
-    node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
-  node.addGloasMessageHandlers(forkDigest, slot)
-  node.network.subscribe(
-    getInclusionListTopic(forkDigest),
-    getInclusionListTopicParams(node.dag.timeParams))
-
 proc removeAltairMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
   node.removePhase0MessageHandlers(forkDigest)
 
@@ -1294,10 +1290,6 @@ proc removeGloasMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
   node.network.unsubscribe(getExecutionPayloadBidTopic(forkDigest))
   node.network.unsubscribe(getPayloadAttestationMessageTopic(forkDigest))
   node.network.unsubscribe(getProposerPreferencesTopic(forkDigest))
-
-proc removeHezeMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
-  node.removeGloasMessageHandlers(forkDigest)
-  node.network.unsubscribe(getInclusionListTopic(forkDigest))
 
 proc updateSyncCommitteeTopics(node: BeaconNode, slot: Slot) =
   template lastSyncUpdate: untyped =
@@ -1396,7 +1388,7 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     TOPIC_SUBSCRIBE_THRESHOLD_SLOTS = 64
     HYSTERESIS_BUFFER = 16
 
-  static: doAssert high(ConsensusFork) == ConsensusFork.Heze
+  static: doAssert high(ConsensusFork) == ConsensusFork.Izar
 
   let
     head = node.dag.head
@@ -1470,7 +1462,8 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     removeCapellaMessageHandlers,  # electra (capella handlers, different forkDigest)
     removeFuluMessageHandlers,
     removeGloasMessageHandlers,
-    removeHezeMessageHandlers
+    removeGloasMessageHandlers,    # heze (gloas handlers, different forkDigest)
+    removeGloasMessageHandlers     # izar (gloas handlers, different forkDigest)
   ]
 
   for gossipEpoch in oldGossipEpochs:
@@ -1487,7 +1480,8 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     addCapellaMessageHandlers,  # electra (capella handlers, different forkDigest)
     addFuluMessageHandlers,
     addGloasMessageHandlers,
-    addHezeMessageHandlers
+    addGloasMessageHandlers,    # heze (gloas handlers, different forkDigest)
+    addGloasMessageHandlers     # izar (gloas handlers, different forkDigest)
   ]
 
   for gossipEpoch in newGossipEpochs:
@@ -1509,30 +1503,6 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
   if slot.epoch >= node.dag.cfg.GLOAS_FORK_EPOCH:
     node.updateEnvelopeGossipStatus(slot, isBehind)
   node.updateLightClientGossipStatus(slot, isBehind)
-
-proc pruneDataColumnsAtSlot(node: BeaconNode, targetSlot: Slot) =
-  if targetSlot.epoch < node.dag.cfg.FULU_FORK_EPOCH:
-    return
-  let consensusFork = node.dag.cfg.consensusForkAtEpoch(targetSlot.epoch)
-  var blocks: array[1, BlockId]
-  if node.dag.getBlockRange(targetSlot, blocks) == 0:
-    # Iterate the full column space rather than just the local custody
-    # set so late-arriving or reconstructed columns outside of this
-    # node's custody groups are also cleaned up.
-    let count = node.db.delDataColumnSidecars(consensusFork, blocks[0].root)
-    debug "pruned data columns", count, dataColumnPruneSlot = targetSlot
-
-proc pruneDataColumns(node: BeaconNode, slot: Slot) =
-  let horizon =
-    (node.dag.cfg.MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS + 1) * SLOTS_PER_EPOCH
-  if slot.uint64 < horizon:
-    return
-  let targetSlot = Slot(slot.uint64 - horizon)
-  if slot.is_epoch() and targetSlot > GENESIS_SLOT:
-    # The caller skips pruning on the last slot of each epoch (epoch
-    # processing makes it heavy already) - catch up on its horizon slot here.
-    node.pruneDataColumnsAtSlot(targetSlot - 1)
-  node.pruneDataColumnsAtSlot(targetSlot)
 
 proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
   # Things we do when slot processing has ended and we're about to wait for the
@@ -1585,7 +1555,7 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
 
   if node.config.historyMode != HistoryMode.ColumnArchive:
     if not (slot + 1).is_epoch():
-      node.pruneDataColumns(slot)
+      node.dag.pruneDataColumns(slot)
 
   # The slots in the beacon node work as frames in a game: we want to make
   # sure that we're ready for the next one and don't get stuck in lengthy
@@ -2023,13 +1993,18 @@ proc installMessageValidators(node: BeaconNode) =
           when consensusFork >= ConsensusFork.Gloas:
             node.network.addValidator(
               getExecutionPayloadTopic(digest), proc (
-                signedEnvelope: SignedExecutionPayloadEnvelope,
+                signedEnvelope: consensusFork.SignedExecutionPayloadEnvelope,
                 src: PeerId,
               ): ValidationResult =
                 if node.shouldSyncViaLightClient(node.currentSlot):
-                  toValidationResult(
-                    node.lightBlockProcessor.processExecutionPayloadEnvelope(
-                      signedEnvelope))
+                  when consensusFork >= ConsensusFork.Heze:
+                    debugHezeComment "stub: heze envelopes while syncing via light client"
+                    debugIzarComment "stub: izar envelopes while syncing via light client"
+                    ValidationResult.Ignore
+                  else:
+                    toValidationResult(
+                      node.lightBlockProcessor.processExecutionPayloadEnvelope(
+                        signedEnvelope))
                 else:
                   toValidationResult(
                     node.processor[].processExecutionPayloadEnvelope(
@@ -2060,19 +2035,6 @@ proc installMessageValidators(node: BeaconNode) =
                 toValidationResult(
                   node.processor.processProposerPreferences(
                     MsgSource.gossip, signed_preferences)))
-
-          # inclusion_list
-          # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.13/specs/heze/p2p-interface.md#new-inclusion_list
-          when consensusFork >= ConsensusFork.Heze:
-            node.network.addAsyncValidator(
-              getInclusionListTopic(digest), proc (
-                signedInclusionList: SignedInclusionList,
-                src: PeerId
-              ): Future[ValidationResult] {.
-                   async: (raises: [CancelledError]).} =
-                return toValidationResult(
-                  await node.processor.processSignedInclusionList(
-                    MsgSource.gossip, signedInclusionList)))
 
           # beacon_attestation_{subnet_id}
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/electra/p2p-interface.md#modified-beacon_attestation_subnet_id
@@ -2531,9 +2493,13 @@ proc doRecord(config: BeaconNodeConf, rng: ref HmacDrbgContext) {.
 
     var fieldPairs: seq[FieldPair]
     for field in config.fields:
-      let fieldPair = field.split(":")
+      let fieldPair = field.split(":", maxsplit = 1)
       if fieldPair.len > 1:
-        fieldPairs.add(toFieldPair(fieldPair[0], hexToSeqByte(fieldPair[1])))
+        try:
+          fieldPairs.add(toFieldPair(fieldPair[0], hexToSeqByte(fieldPair[1])))
+        except ValueError as exc:
+          fatal "Invalid field value", field, err = exc.msg
+          quit QuitFailure
       else:
         fatal "Invalid field pair"
         quit QuitFailure

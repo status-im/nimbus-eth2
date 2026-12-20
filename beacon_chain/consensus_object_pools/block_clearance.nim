@@ -251,12 +251,21 @@ proc checkHeadBlock*(
   when typeof(signedBlock).kind >= ConsensusFork.Gloas:
     template bid(): auto =
       blck.body.signed_execution_payload_bid
-    dag.executionParent(parent, bid.message.parent_block_hash).isOkOr:
-      if dag.hasExecutionCheckpoint(parent, bid.message.parent_block_hash):
-        debugGloasComment("may need to backfill the missing envelope")
-      else:
-        debug "Execution parent unknown due to initialized from checkpoint"
-        return err(VerifierError.MissingParent)
+    let executionParent =
+      dag.executionParent(parent, bid.message.parent_block_hash).valueOr:
+        if dag.hasExecutionCheckpoint(parent, bid.message.parent_block_hash):
+          debugGloasComment("may need to backfill the missing envelope")
+          return ok(parent)
+        else:
+          debug "Execution parent unknown due to initialized from checkpoint"
+          return err(VerifierError.MissingParent)
+
+    if executionParent == parent and
+        parent.slot.epoch() >= dag.cfg.GLOAS_FORK_EPOCH and
+        parent.slot != GENESIS_SLOT and
+        not dag.db.containsExecutionPayloadEnvelope(parent.root):
+      debug "Parent payload not verified", parent = shortLog(parent)
+      return err(VerifierError.MissingParent)
 
   ok(parent)
 
@@ -500,8 +509,11 @@ proc addBackfillBlock*(
 
 proc addHeadExecutionPayload*(
     dag: ChainDAGRef,
-    signedBlock: gloas.SignedBeaconBlock,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                 izar.SignedBeaconBlock,
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
+                    heze.SignedExecutionPayloadEnvelope |
+                    izar.SignedExecutionPayloadEnvelope,
     optimisticStatus: OptimisticStatus,
 ): Result[BlockRef, PayloadVerifierError] =
   ## Try adding the execution payload envelope to the head block, which should
@@ -518,6 +530,7 @@ proc addHeadExecutionPayload*(
     signature = shortLog(signedEnvelope.signature)
 
   const consensusFork = typeof(signedBlock).kind
+  static: doAssert typeof(signedEnvelope).kind == consensusFork
 
   # Quick check between the received block and envelope.
   template bid(): auto =
@@ -577,13 +590,15 @@ proc addHeadExecutionPayload*(
   # (from P2P or API) that is successfully imported on the fork-choice
   # `on_execution_payload_envelope` handler
   if not isNil(dag.onEnvelopeAdded):
-    dag.onEnvelopeAdded(signedEnvelope)
+    dag.onEnvelopeAdded(EventExecutionPayloadGossipObject.init(signedEnvelope))
 
   ok(blck)
 
 proc addBackfillExecutionPayload*(
     dag: ChainDAGRef,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
+    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
+                    heze.SignedExecutionPayloadEnvelope |
+                    izar.SignedExecutionPayloadEnvelope,
 ): Result[void, PayloadVerifierError] =
   template blockRoot(): auto = signedEnvelope.message.beacon_block_root
   template envelope(): auto = signedEnvelope.message

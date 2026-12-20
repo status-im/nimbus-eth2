@@ -8,16 +8,11 @@
 {.push raises: [], gcsafe.}
 
 # Mainnet preset - Heze
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/presets/mainnet/heze.yaml
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/presets/mainnet/heze.yaml
 const
-  # Inclusion list committee
+  # Execution
   # ---------------------------------------------------------------
-  # 2**4 (= 16) validators
-  INCLUSION_LIST_COMMITTEE_SIZE* = 16
-
-  # Type-specific SSZ bounds
-  # ---------------------------------------------------------------
-  # 196,934 bytes, ~192 KiB
-  MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE_HEZE*: uint64 = 196934
-  # 41,112 bytes, ~40 KiB
-  MAX_SIGNED_INCLUSION_LIST_SIZE*: uint64 = 41112
+  # 2**10 (= 1,024)
+  MAX_VALIDATOR_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD* = 1024
+  # 2**10 (= 1,024)
+  MAX_BUILDER_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD* = 1024

@@ -42,6 +42,14 @@ const
 template graffiti*(input: string): GraffitiBytes =
   GraffitiBytes.init(input)
 
+template SignedEnvelopeFor(BB: typedesc): typedesc =
+  when BB.kind >= ConsensusFork.Izar:
+    izar.SignedExecutionPayloadEnvelope
+  elif BB.kind >= ConsensusFork.Heze:
+    heze.SignedExecutionPayloadEnvelope
+  else:
+    gloas.SignedExecutionPayloadEnvelope
+
 type
   BlobsBundle* = object
     # TODO the fulu BlobsBundle uses an ugly hack to get deneb compatibility
@@ -52,7 +60,7 @@ type
 
   EngineBlock*[BB: ForkySignedBeaconBlock] = object
     blck*: BB
-    envelope*: SignedExecutionPayloadEnvelope
+    envelope*: SignedEnvelopeFor(BB)
     blobsBundle*: BlobsBundle
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.5/tests/core/pyspec/eth2spec/test/helpers/keys.py
@@ -169,7 +177,7 @@ func makeExecutionPayloadForSigning*(
       if shouldExtendPayload:
         state.latest_execution_payload_bid.block_hash
       else:
-        state.latest_execution_payload_bid.parent_block_hash
+        state.latest_block_hash
     payload.state_root = ZERO_HASH
     payload.block_number = uint64(state.slot) + 1
     payload.gas_limit = state.latest_execution_payload_bid.gas_limit
@@ -322,22 +330,7 @@ proc addTestEngineBlock*(
       when consensusFork >= ConsensusFork.Electra: electraAttestations else: attestations
 
     signed_execution_payload_bid =
-      when consensusFork >= ConsensusFork.Heze:
-        debugHezeComment "Heze inclusion_list_bits"
-        heze.SignedExecutionPayloadBid(
-          message: heze.ExecutionPayloadBid(
-            builder_index: BUILDER_INDEX_SELF_BUILD,
-            slot: state.data.slot,
-            block_hash: eps.executionPayload.block_hash,
-            parent_block_hash: eps.executionPayload.parent_hash,
-            parent_block_root: state.latest_block_root,
-            prev_randao: get_randao_mix(state.data, get_current_epoch(state.data)),
-            gas_limit: eps.executionPayload.gas_limit,
-            execution_requests_root: hash_tree_root(execution_requests),
-            value: 0.Gwei,
-            inclusion_list_bits: default(InclusionListBits)),
-          signature: ValidatorSig.infinity())
-      elif consensusFork >= ConsensusFork.Gloas:
+      when consensusFork >= ConsensusFork.Gloas:
         gloas.SignedExecutionPayloadBid(
           message: gloas.ExecutionPayloadBid(
             builder_index: BUILDER_INDEX_SELF_BUILD,
@@ -381,14 +374,14 @@ proc addTestEngineBlock*(
 
     envelope =
       when consensusFork >= ConsensusFork.Gloas:
-        let msg = gloas.ExecutionPayloadEnvelope(
+        let msg = consensusFork.ExecutionPayloadEnvelope(
           payload: eps.executionPayload,
           execution_requests: execution_requests,
           builder_index: BUILDER_INDEX_SELF_BUILD,
           beacon_block_root: blck.root,
           parent_beacon_block_root: message.parent_root,
         )
-        SignedExecutionPayloadEnvelope(
+        consensusFork.SignedExecutionPayloadEnvelope(
           message: msg,
           signature: get_execution_payload_envelope_signature(
             state.data.fork,
@@ -399,7 +392,7 @@ proc addTestEngineBlock*(
           ).toValidatorSig(),
         )
       else:
-        default(SignedExecutionPayloadEnvelope)
+        default(gloas.SignedExecutionPayloadEnvelope)
 
   EngineBlock[consensusFork.SignedBeaconBlock](
     blck: blck,
@@ -871,4 +864,5 @@ iterator makeTestBlocks*(
       deposits = deposits,
       sync_aggregate = sync_aggregate,
       graffiti = graffiti,
-      cfg = cfg)
+      cfg = cfg,
+      should_extend_payload = false)

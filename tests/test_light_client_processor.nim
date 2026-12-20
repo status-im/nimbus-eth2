@@ -27,7 +27,6 @@ suite "Light client processor" & preset():
     lastPeriodWithSupermajority = 4.SyncCommitteePeriod
     highPeriod = 6.SyncCommitteePeriod
   let cfg = block:  # Fork schedule that covers each `LightClientDataFork`
-    static: doAssert ConsensusFork.high == ConsensusFork.Heze
     var res = defaultRuntimeConfig
     res.ALTAIR_FORK_EPOCH = 0.SyncCommitteePeriod.start_epoch + 1
     res.BELLATRIX_FORK_EPOCH = 0.SyncCommitteePeriod.start_epoch + 2
@@ -37,6 +36,7 @@ suite "Light client processor" & preset():
     res.FULU_FORK_EPOCH = 2.SyncCommitteePeriod.start_epoch + 1
     res.GLOAS_FORK_EPOCH = 3.SyncCommitteePeriod.start_epoch + 0
     res.HEZE_FORK_EPOCH = 3.SyncCommitteePeriod.start_epoch + 1
+    debugIzarComment "..."
     res
 
   const numValidators = SLOTS_PER_EPOCH
@@ -105,6 +105,8 @@ suite "Light client processor" & preset():
       var res: Result[bool, LightClientVerifierError]
 
     test "Sync" & testNameSuffix:
+      check dag.lcBackfillDataMatchesFinalized()
+
       var bootstrap = dag.getLightClientBootstrap(trustedBlockRoot)
       check bootstrap.kind > LightClientDataFork.None
       withForkyBootstrap(bootstrap):

@@ -30,7 +30,8 @@ from stew/shims/macros import hasField
 # generics sandwich where rlp/writer.append() is not seen, by a caller outside
 # this module via compute_execution_block_hash() called from block_processor.
 export
-  eth2_merkleization, forks, ssz_codec, rlp, eth_types_rlp.append
+  eth2_merkleization, forks, ssz_codec, rlp, ordered_trie, eth_types_rlp.append,
+  isRlpObject
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/phase0/weak-subjectivity.md#constants
 const
@@ -361,12 +362,13 @@ func is_merge_transition_complete*(
   state.latest_execution_payload_header != defaultExecutionPayloadHeader
 
 func is_merge_transition_complete*(
-    state: gloas.BeaconState | heze.BeaconState): bool =
+    state: gloas.BeaconState | heze.BeaconState | izar.BeaconState): bool =
   not state.latest_block_hash.isZero
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/p2p-interface.md#modified-verify_block_body_operation_limits
 func verify_block_body_operation_limits*(
-    body: gloas.SomeBeaconBlockBody | heze.SomeBeaconBlockBody
+    body: gloas.SomeBeaconBlockBody | heze.SomeBeaconBlockBody |
+          izar.SomeBeaconBlockBody
 ): Result[void, cstring] =
   if body.proposer_slashings.lenu64 > MAX_PROPOSER_SLASHINGS:
     return err("too many proposer slashings")
@@ -380,6 +382,35 @@ func verify_block_body_operation_limits*(
     return err("too many bls to execution changes")
   if body.payload_attestations.lenu64 > MAX_PAYLOAD_ATTESTATIONS:
     return err("too many payload attestations")
+  ok()
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-verify_execution_requests_limits
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/p2p-interface.md#modified-verify_execution_requests_limits
+func verify_execution_requests_limits*(
+    execution_requests: gloas.ExecutionRequests | heze.ExecutionRequests
+): Result[void, cstring] =
+  ## Verify that each execution request count is within its limit.
+  if execution_requests.withdrawals.lenu64 >
+      MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD:
+    return err("too many withdrawal requests")
+  if execution_requests.consolidations.lenu64 >
+      MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD:
+    return err("too many consolidation requests")
+  if execution_requests.builder_deposits.lenu64 >
+      MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD:
+    return err("too many builder deposit requests")
+  if execution_requests.builder_exits.lenu64 >
+      MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD:
+    return err("too many builder exit requests")
+  when execution_requests isnot gloas.ExecutionRequests:
+    # [New in Heze:EIP8483]
+    if execution_requests.validator_pq_registrations.lenu64 >
+        MAX_VALIDATOR_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD:
+      return err("too many validator PQ registration requests")
+    # [New in Heze:EIP8483]
+    if execution_requests.builder_pq_registrations.lenu64 >
+        MAX_BUILDER_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD:
+      return err("too many builder PQ registration requests")
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.9/sync/optimistic.md#helpers
@@ -428,15 +459,26 @@ func compute_timestamp_at_slot*(
     slots_since_genesis * timeParams.SLOT_DURATION.seconds.uint64
 
 template append*(
-    w: var RlpWriter, v: bellatrix.Transaction | gloas.Transaction) =
+    w: var (RlpWriter | RlpBufWriter), v: bellatrix.Transaction | gloas.Transaction
+) =
   w.appendRawBytes(distinctBase v)
 
 template append*(w: var RlpWriter, withdrawal: capella.Withdrawal) =
   w.appendRecordType(EthWithdrawal(
     index: withdrawal.index,
     validatorIndex: withdrawal.validator_index,
-    address: EthAddress withdrawal.address.data,
+    address: withdrawal.address,
     amount: distinctBase(withdrawal.amount)))
+
+template append*(w: var RlpBufWriter, withdrawal: capella.Withdrawal) =
+  w.append(
+    EthWithdrawal(
+      index: withdrawal.index,
+      validatorIndex: withdrawal.validator_index,
+      address: withdrawal.address,
+      amount: distinctBase(withdrawal.amount),
+    )
+  )
 
 func computeTransactionsTrieRoot(payload: ForkyExecutionPayload): EthHash32 =
   orderedTrieRoot(payload.transactions.asSeq)
@@ -467,8 +509,9 @@ func computeRequestsHash*(
 
 # https://eips.ethereum.org/EIPS/eip-7685
 # [Modified in Gloas:EIP8282] also commits to builder deposit/exit requests
+# [Modified in Heze:EIP8483] also commits to PQ registration requests
 func computeRequestsHash*(
-    requests: gloas.ExecutionRequests): EthHash32 =
+    requests: gloas.ExecutionRequests | heze.ExecutionRequests): EthHash32 =
 
   template individualHash(requestType, requestList): Digest =
     computeDigest:
@@ -486,11 +529,22 @@ func computeRequestsHash*(
       doAssert WITHDRAWAL_REQUEST_TYPE < CONSOLIDATION_REQUEST_TYPE
       doAssert CONSOLIDATION_REQUEST_TYPE < BUILDER_DEPOSIT_REQUEST_TYPE
       doAssert BUILDER_DEPOSIT_REQUEST_TYPE < BUILDER_EXIT_REQUEST_TYPE
+      doAssert BUILDER_EXIT_REQUEST_TYPE <
+        VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE
+      doAssert VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE <
+        BUILDER_PQ_REGISTRATION_REQUEST_TYPE
     mixInRequests(DEPOSIT_REQUEST_TYPE, requests.deposits)
     mixInRequests(WITHDRAWAL_REQUEST_TYPE, requests.withdrawals)
     mixInRequests(CONSOLIDATION_REQUEST_TYPE, requests.consolidations)
     mixInRequests(BUILDER_DEPOSIT_REQUEST_TYPE, requests.builder_deposits)
     mixInRequests(BUILDER_EXIT_REQUEST_TYPE, requests.builder_exits)
+    when requests isnot gloas.ExecutionRequests:
+      mixInRequests(
+        VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE,
+        requests.validator_pq_registrations)
+      mixInRequests(
+        BUILDER_PQ_REGISTRATION_REQUEST_TYPE,
+        requests.builder_pq_registrations)
 
   requestsHash.to(EthHash32)
 
@@ -548,7 +602,7 @@ func toExecutionBlockHeader(
     gasLimit              : payload.gas_limit,
     gasUsed               : payload.gas_used,
     timestamp             : EthTime(payload.timestamp),
-    extraData             : payload.extra_data.asSeq,
+    extraData             : toExtraData(payload.extra_data.asSeq),
     mixHash               : Bytes32 payload.prev_randao.data, # EIP-4399 `mixHash` -> `prevRandao`
     nonce                 : default(Bytes8),
     baseFeePerGas         : Opt.some payload.base_fee_per_gas,
@@ -596,7 +650,9 @@ func compute_execution_block_hash*(blck: ForkyBeaconBlock): Eth2Digest =
   blck.body.compute_execution_block_hash(blck.parent_root)
 
 func compute_execution_block_hash*(
-    envelope: gloas.ExecutionPayloadEnvelope): Eth2Digest =
+    envelope: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope |
+              izar.ExecutionPayloadEnvelope):
+    Eth2Digest =
   const consensusFork = typeof(envelope).kind
   compute_execution_block_hash(
     consensusFork,
@@ -636,6 +692,18 @@ func sync_contribution_deadline*(
     sync_contribution_deadline_gloas(s, timeParams)
   else:
     sync_contribution_deadline_legacy(s, timeParams)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/altair/light-client/p2p-interface.md#light_client_finality_update
+func light_client_finality_update_time*(
+    s: Slot, timeParams: TimeParams,
+    consensusFork: ConsensusFork): BeaconTime =
+  sync_committee_message_deadline(s, timeParams, consensusFork)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/altair/light-client/p2p-interface.md#light_client_optimistic_update
+func light_client_optimistic_update_time*(
+    s: Slot, timeParams: TimeParams,
+    consensusFork: ConsensusFork): BeaconTime =
+  sync_committee_message_deadline(s, timeParams, consensusFork)
 
 func hexNoPad(v: uint16): string =
   ## Lowercase hex with no leading zeros ("0" for zero).

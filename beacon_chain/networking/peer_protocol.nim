@@ -8,7 +8,7 @@
 {.push raises: [], gcsafe.}
 
 import
-  chronicles, stew/base10, metrics,
+  chronicles, metrics,
   ../spec/network,
   ../beacon_clock,
   ../networking/eth2_network,
@@ -96,7 +96,11 @@ proc checkStatusMsg(state: PeerSyncNetworkState, status: StatusMsgV2):
     Result[void, cstring] =
   let
     dag = state.dag
-    wallSlot = state.cfg.maxSlotWithClockDisparity(state.getBeaconTime())
+    wallTime = state.getBeaconTime()
+    wallSlot = state.cfg.maxSlotWithClockDisparity(wallTime)
+    minWallEpoch =
+      (wallTime - state.cfg.gossipClockDisparityDuration)
+        .slotOrZero(state.cfg.timeParams).epoch
 
   if status.finalizedEpoch > wallSlot.epoch:
     return err("finalized epoch more recent than wall clock")
@@ -109,7 +113,8 @@ proc checkStatusMsg(state: PeerSyncNetworkState, status: StatusMsgV2):
   if status.headSlot > wallSlot:
     return err("head more recent than wall clock")
 
-  if state.forkDigestAtEpoch(wallSlot.epoch) != status.forkDigest:
+  if state.forkDigestAtEpoch(wallSlot.epoch) != status.forkDigest and
+      state.forkDigestAtEpoch(minWallEpoch) != status.forkDigest:
     return err("fork digests differ")
 
   # https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/phase0/p2p-interface.md#status
@@ -187,7 +192,7 @@ p2pProtocol PeerSync(version = 1,
   proc goodbye(peer: Peer, reason: uint64) {.
        async, libp2pProtocol("goodbye", 1).} =
     let remoteAgent = peer.getRemoteAgent()
-    nbc_disconnects_count.inc(1, [$remoteAgent, Base10.toString(reason)])
+    nbc_disconnects_count.inc(1, [$remoteAgent, disconnectReasonLabel(reason)])
     debug "Received Goodbye message",
           reason = disconnectReasonName(remoteAgent, reason),
           remote_agent = $remoteAgent, peer

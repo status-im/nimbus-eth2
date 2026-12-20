@@ -155,14 +155,6 @@ func syncCommitteeMessageSlotOffset*(timeParams: TimeParams): TimeDiff =
 func syncContributionSlotOffset*(timeParams: TimeParams): TimeDiff =
   timeParams.slotOffset(timeParams.CONTRIBUTION_DUE_BPS)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.9/specs/altair/light-client/p2p-interface.md#sync-committee
-func lightClientFinalityUpdateSlotOffset*(timeParams: TimeParams): TimeDiff =
-  timeParams.syncCommitteeMessageSlotOffset
-
-# https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.3/specs/altair/light-client/p2p-interface.md#sync-committee
-func lightClientOptimisticUpdateSlotOffset*(timeParams: TimeParams): TimeDiff =
-  timeParams.syncCommitteeMessageSlotOffset
-
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0/specs/gloas/validator.md#attestation
 func attestationSlotOffsetGloas*(timeParams: TimeParams): TimeDiff =
   timeParams.slotOffset(timeParams.ATTESTATION_DUE_BPS_GLOAS)
@@ -186,10 +178,6 @@ func payloadSlotOffset*(timeParams: TimeParams): TimeDiff =
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0/specs/gloas/validator.md#payload-timeliness-attestation
 func payloadAttestationSlotOffset*(timeParams: TimeParams): TimeDiff =
   timeParams.slotOffset(timeParams.PAYLOAD_ATTESTATION_DUE_BPS)
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.13/specs/heze/fork-choice.md#new-get_inclusion_list_due_ms
-func inclusionListSlotOffset*(timeParams: TimeParams): TimeDiff =
-  timeParams.slotOffset(timeParams.INCLUSION_LIST_DUE_BPS)
 
 func toFloatSeconds*(t: TimeDiff): float =
   float(t.nanoseconds) / 1_000_000_000.0
@@ -257,20 +245,6 @@ func payload_attestation_deadline*(
     s: Slot, timeParams: TimeParams): BeaconTime =
   s.start_beacon_time(timeParams) +
     timeParams.payloadAttestationSlotOffset
-
-func inclusion_list_deadline*(
-    s: Slot, timeParams: TimeParams): BeaconTime =
-  s.start_beacon_time(timeParams) + timeParams.inclusionListSlotOffset
-
-func light_client_finality_update_time*(
-    s: Slot, timeParams: TimeParams): BeaconTime =
-  s.start_beacon_time(timeParams) +
-    timeParams.lightClientFinalityUpdateSlotOffset
-
-func light_client_optimistic_update_time*(
-    s: Slot, timeParams: TimeParams): BeaconTime =
-  s.start_beacon_time(timeParams) +
-    timeParams.lightClientOptimisticUpdateSlotOffset
 
 func slotOrZero*(time: BeaconTime, timeParams: TimeParams): Slot =
   let exSlot = time.toSlot(timeParams)
