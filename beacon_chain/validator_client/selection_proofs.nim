@@ -275,18 +275,17 @@ proc setSyncSelectionProof*(
     duty: SyncCommitteeDuty,
     signature: Opt[ValidatorSig]
 ) =
-  let
-    proof =
-      block:
-        let length = len(duty.validator_sync_committee_indices)
-        var res = newSeq[EpochSelectionProof](length)
-        for i in 0 ..< length:
-          res[i].sync_committee_index = duty.validator_sync_committee_indices[i]
-        res
-
-  vc.syncCommitteeProofs.
+  let proof = addr vc.syncCommitteeProofs.
     mgetOrPut(slot.epoch(), default(SyncCommitteeProofs)).proofs.
-    mgetOrPut(pubkey, proof).setSignature(inindex, slot, signature)
+    mgetOrPut(pubkey, default(SyncCommitteeSelectionProof))
+
+  # The last epoch of a sync committee period holds proofs for the duties of
+  # both periods, and a validator's positions can differ between them.
+  for index in duty.validator_sync_committee_indices:
+    if proof[].getIndex(index).isNone():
+      proof[].add(EpochSelectionProof(sync_committee_index: index))
+
+  proof[].setSignature(inindex, slot, signature)
 
 proc getSyncCommitteeSelectionProof*(
     vc: ValidatorClientRef,
@@ -327,37 +326,47 @@ proc getSyncCommitteeDutiesRequests*(
     let
       fork = vc.forkAtEpoch(epoch)
       period = epoch.sync_committee_period()
+      nextPeriod = (epoch + 1).sync_committee_period()
+      # Sync committee messages and contributions for slot `S` are made by the
+      # committee of slot `S + 1`, so the last slot of a period needs proofs
+      # for the duties of the next period.
+      periods =
+        if nextPeriod == period: @[period] else: @[period, nextPeriod]
 
-    for duty in vc.syncDutiesForPeriod(period):
-      let validator = vc.attachedValidators[].getValidator(duty.pubkey).valueOr:
-        # Ignore all the validators which are not here anymore
-        continue
-      if validator.index.isNone():
-        # Ignore all the valididators which do not have index yet.
-        continue
+    for dutyPeriod in periods:
+      for duty in vc.syncDutiesForPeriod(dutyPeriod):
+        let validator =
+          vc.attachedValidators[].getValidator(duty.pubkey).valueOr:
+            # Ignore all the validators which are not here anymore
+            continue
+        if validator.index.isNone():
+          # Ignore all the valididators which do not have index yet.
+          continue
 
-      let proof = vc.getSyncCommitteeSelectionProof(duty.pubkey, epoch).
-                    get(default(SyncCommitteeSelectionProof))
+        let proof = vc.getSyncCommitteeSelectionProof(duty.pubkey, epoch).
+                      get(default(SyncCommitteeSelectionProof))
 
-      for inindex in duty.validator_sync_committee_indices:
-        for slot in epoch.slots():
-          if slot < start: continue
-          if slot > finish: break
-          if proof.hasSignature(inindex, slot): continue
-          let
-            future =
-              getSyncCommitteeSelectionProof(validator, fork, genesisRoot, slot,
-                                             getSubcommitteeIndex(inindex))
-            req =
-              SyncCommitteeSlotRequest(
-                validator: validator,
-                fork: fork,
-                slot: slot,
-                duty: duty,
-                sync_committee_index: inindex,
-                sub_committee_index: getSubcommitteeIndex(inindex),
-                future: FutureBase(future))
-          res.add(req)
+        for inindex in duty.validator_sync_committee_indices:
+          for slot in epoch.slots():
+            if slot < start: continue
+            if slot > finish: break
+            if (slot + 1).sync_committee_period() != dutyPeriod: continue
+            if proof.hasSignature(inindex, slot): continue
+            let
+              future =
+                getSyncCommitteeSelectionProof(validator, fork, genesisRoot,
+                                               slot,
+                                               getSubcommitteeIndex(inindex))
+              req =
+                SyncCommitteeSlotRequest(
+                  validator: validator,
+                  fork: fork,
+                  slot: slot,
+                  duty: duty,
+                  sync_committee_index: inindex,
+                  sub_committee_index: getSubcommitteeIndex(inindex),
+                  future: FutureBase(future))
+            res.add(req)
   # We make requests sorted by slot number.
   sorted(res, cmp, order = SortOrder.Ascending)
 
