@@ -44,6 +44,7 @@ AllTests-mainnet
 ```diff
 + batch delete data columns [Preset: mainnet]                                                OK
 + batch put data columns [Preset: mainnet]                                                   OK
++ data column prune slot [Preset: mainnet]                                                   OK
 + empty database [Preset: mainnet]                                                           OK
 + find ancestors [Preset: mainnet]                                                           OK
 + head blocks roundtrip [Preset: mainnet]                                                    OK
@@ -297,6 +298,11 @@ AllTests-mainnet
 + Each fork gets its own sums                                                                OK
 + Gossip aggregates verify against the sums                                                  OK
 + Sums only apply to the shuffling they belong to                                            OK
+```
+## Data column pruning [Preset: mainnet]
+```diff
++ catches up on missed slots in bounded steps [Preset: mainnet]                              OK
++ columns of orphaned blocks are pruned on finalization [Preset: mainnet]                    OK
 ```
 ## DeleteKeys requests [Beacon Node] [Preset: mainnet]
 ```diff
@@ -1004,6 +1010,12 @@ AllTests-mainnet
 + selectBlobs ignores repeated versioned hashes in the request                               OK
 + selectBlobs orders blobs by first occurrence in the block                                  OK
 + selectBlobs returns one blob per requested versioned hash                                  OK
+```
+## REST API utilities - sync committee rewards
+```diff
++ sumByValidator adds rewards and penalties of the same validator                            OK
++ sumByValidator orders validators by their first position                                   OK
++ sumByValidator sums the rewards of a validator with several positions                      OK
 ```
 ## REST encoding and decoding
 ```diff

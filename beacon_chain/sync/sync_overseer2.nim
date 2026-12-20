@@ -1336,8 +1336,6 @@ proc getMissingBlocksRequest(
     duplicates: HashSet[Eth2Digest]
     res: seq[Eth2Digest]
 
-  let dag = overseer.consensusManager.dag
-
   while len(res) < peerEntry.maxBlocksPerRequest:
     if len(peerEntry.pendingRoots) == 0:
       break
@@ -4119,7 +4117,7 @@ proc doLateBlockProcessing(
 
 proc doLateBlockProcessing(
     overseer: SyncOverseerRef2,
-    gloasBlock: heze.SignedBeaconBlock,
+    gloasBlock: heze.SignedBeaconBlock | izar.SignedBeaconBlock,
     src: BlocksSource
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   raiseAssert("TODO: Unsupported fork")

@@ -123,6 +123,8 @@ type
     GLOAS_FORK_EPOCH*: Epoch
     HEZE_FORK_VERSION*: Version
     HEZE_FORK_EPOCH*: Epoch
+    IZAR_FORK_VERSION*: Version
+    IZAR_FORK_EPOCH*: Epoch
 
     # Time parameters
     timeParams*: TimeParams
@@ -297,6 +299,9 @@ when const_preset == "mainnet":
     # Heze
     HEZE_FORK_VERSION: Version [byte 0x08, 0x00, 0x00, 0x00],
     HEZE_FORK_EPOCH: FAR_FUTURE_EPOCH,
+    # Izar
+    IZAR_FORK_VERSION: Version [byte 0x09, 0x00, 0x00, 0x00],
+    IZAR_FORK_EPOCH: FAR_FUTURE_EPOCH,
 
     # Time parameters
     # ---------------------------------------------------------------
@@ -510,6 +515,9 @@ elif const_preset == "gnosis":
     # Heze
     HEZE_FORK_VERSION: Version [byte 0x08, 0x00, 0x00, 0x64],
     HEZE_FORK_EPOCH: FAR_FUTURE_EPOCH,
+    # Izar
+    IZAR_FORK_VERSION: Version [byte 0x09, 0x00, 0x00, 0x64],
+    IZAR_FORK_EPOCH: FAR_FUTURE_EPOCH,
 
     # Time parameters
     # ---------------------------------------------------------------
@@ -717,6 +725,9 @@ elif const_preset == "minimal":
     # Heze
     HEZE_FORK_VERSION: Version [byte 0x08, 0x00, 0x00, 0x01],
     HEZE_FORK_EPOCH: Epoch(uint64.high),
+    # Izar
+    IZAR_FORK_VERSION: Version [byte 0x09, 0x00, 0x00, 0x01],
+    IZAR_FORK_EPOCH: Epoch(uint64.high),
 
     # Time parameters
     # ---------------------------------------------------------------

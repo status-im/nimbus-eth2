@@ -102,7 +102,7 @@ func getMaxAggregationBitsLength(fork: ConsensusFork): uint64 =
   withConsensusFork(fork):
     when consensusFork < ConsensusFork.Electra:
       MAX_VALIDATORS_PER_COMMITTEE
-    elif consensusFork <= ConsensusFork.Heze:
+    elif consensusFork <= ConsensusFork.Izar:
       MAX_VALIDATORS_PER_COMMITTEE * MAX_COMMITTEES_PER_SLOT
     else:
       {.error: "getMaxAggregationBitsLength: unsupported fork!"}
@@ -3285,6 +3285,9 @@ proc publishBlockV2*(
         of ConsensusFork.Heze:
           publishBlockV2(it, some(broadcast_validation), data.hezeData,
                          builderUrl)
+        of ConsensusFork.Izar:
+          publishBlockV2(it, some(broadcast_validation), data.izarData,
+                         builderUrl)
       do:
         if apiResponse.isErr():
           handleCommunicationError()
@@ -3342,6 +3345,8 @@ proc publishBlockV2*(
         publishBlockV2(it, some(broadcast_validation), data.gloasData)
       of ConsensusFork.Heze:
         publishBlockV2(it, some(broadcast_validation), data.hezeData)
+      of ConsensusFork.Izar:
+        publishBlockV2(it, some(broadcast_validation), data.izarData)
 
     do:
       if apiResponse.isErr():
