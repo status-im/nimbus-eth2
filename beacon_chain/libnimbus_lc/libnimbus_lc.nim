@@ -10,8 +10,7 @@
 import
   std/[json, sequtils, times],
   stew/objects,
-  eth/common/eth_types_rlp,
-  eth/common/keys,
+  eth/common/[keys, eth_types_rlp, transaction_utils],
   eth/p2p/discoveryv5/random2,
   eth/rlp,
   eth/trie/ordered_trie,
@@ -1191,7 +1190,7 @@ proc ETHExecutionBlockHeaderCreateFromJson(
         Opt.some distinctBase(data.slotNumber.get)
       else:
         Opt.none(uint64))
-  if blockHeader.computeRlpHash().asEth2Digest() != executionHash[]:
+  if blockHeader.computeBlockHash().asEth2Digest() != executionHash[]:
     return nil
 
   # Construct withdrawals
@@ -1206,12 +1205,7 @@ proc ETHExecutionBlockHeaderCreateFromJson(
         "Only update this number once code is adjusted to check new fields!"
 
       # Construct withdrawal
-      let
-        rlpBytes =
-          try:
-            rlp.encode(wd)
-          except RlpError:
-            raiseAssert "Unreachable"
+      let rlpBytes = RlpBuf.encode(wd, seq[byte])
 
       wds.add ETHWithdrawal(
         index: wd.index,
@@ -1723,11 +1717,7 @@ proc ETHTransactionsCreateFromJson(
         V: distinctBase(data.v),
         R: data.r,
         S: data.s)
-      rlpBytes =
-        try:
-          rlp.encode(tx)
-        except RlpError:
-          raiseAssert "Unreachable"
+      rlpBytes = RlpBuf.encode(tx, seq[byte])
       hash = keccak256(rlpBytes)
     if data.hash != hash:
       return nil
@@ -1774,8 +1764,7 @@ proc ETHTransactionsCreateFromJson(
         of DestinationType.Regular:
           tx.to.get
         of DestinationType.Create:
-          let hash = keccak256(rlp.encodeList(fromAddress, tx.nonce))
-          hash.to(EthAddress)
+          tx.creationAddress(fromAddress)
 
     # Compute authorizations
     var authorizationList = newSeqOfCap[ETHAuthorization](
@@ -2512,11 +2501,7 @@ proc ETHReceiptsCreateFromJson(
           address: distinctBase(it.address).to(EthAddress),
           topics: it.topics.mapIt(distinctBase(it).to(Bytes32)),
           data: it.data)))
-      rlpBytes =
-        try:
-          rlp.encode(rec)
-        except RlpError:
-          raiseAssert "Unreachable"
+      rlpBytes = RlpBuf.encode(rec, seq[byte])
 
     recs.add ETHReceipt(
       statusType:

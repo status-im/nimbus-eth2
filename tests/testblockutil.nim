@@ -218,10 +218,10 @@ func makeExecutionPayloadForSigning*(
 
       # Encode and add to payload
       when consensusFork >= ConsensusFork.Gloas:
-        payload.transactions.add(gloas.Transaction.init(rlp.encode(tx)))
+        payload.transactions.add(gloas.Transaction.init(RlpBuf.encode(tx)))
       else:
         doAssert payload.transactions.add(
-          bellatrix.Transaction.init(rlp.encode(tx)))
+          bellatrix.Transaction.init(RlpBuf.encode(tx)))
       # Update gas used (simple estimate: 21000 per transaction)
       payload.gas_used = 21000
 
