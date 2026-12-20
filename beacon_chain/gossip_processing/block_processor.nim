@@ -1048,6 +1048,15 @@ proc addBlock*(
       # becomes canonical, it is vital to import it as quickly as possible.
       self.enqueueFromDb(blck.message.parent_root)
 
+      when typeof(blck).kind >= ConsensusFork.Gloas:
+        # The parent block is known, so its payload is what is missing
+        let parent = dag.getBlockRef(blck.message.parent_root)
+        if parent.isSome and parent.get.slot != GENESIS_SLOT and
+            parent.get.slot.epoch >= dag.cfg.GLOAS_FORK_EPOCH and
+            parent.get.root notin self.envelopeQuarantine[].missing and
+            not dag.db.containsExecutionPayloadEnvelope(parent.get.root):
+          self.envelopeQuarantine[].addMissing(parent.get.root)
+
       when sidecarsOpt is Opt[fulu.DataColumnSidecarsForImport]:
         if sidecarsOpt.isSome:
           # Put them back as they came out, so trusted ones stay trusted.
