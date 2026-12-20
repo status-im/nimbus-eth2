@@ -155,17 +155,13 @@ suite "Beacon validators test suite":
     let
       feeRecipient = ExecutionAddress.fromHex(
         "0x00000000000000000000000000000000000000aa")
-      preferences = Opt.some(ProposerPreferences(
-        fee_recipient: feeRecipient, target_gas_limit: parentGasLimit))
+      preferences = ProposerPreferences(
+        fee_recipient: feeRecipient, target_gas_limit: parentGasLimit)
       bid = gloas.ExecutionPayloadBid(
         fee_recipient: feeRecipient, gas_limit: parentGasLimit)
 
     check bid.checkProposerPreferences(
       preferences, Opt.some(parentGasLimit)).isOk
-
-    # no preferences
-    check bid.checkProposerPreferences(
-      Opt.none(ProposerPreferences), Opt.some(parentGasLimit)).isErr
 
     # fee recipient mismatch
     var otherRecipient = bid

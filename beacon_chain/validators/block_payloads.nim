@@ -564,11 +564,8 @@ proc getExecutionPayloadBidFromBuilder(
 
 func checkProposerPreferences*(
     bid: gloas.ExecutionPayloadBid,
-    preferences: Opt[ProposerPreferences],
+    preferences: ProposerPreferences,
     parent_gas_limit: Opt[uint64]): Result[void, cstring] =
-  let preferences = preferences.valueOr:
-    return err("matching proposer preferences have not been seen")
-
   if not (bid.fee_recipient == preferences.fee_recipient):
     return err("bid's fee recipient does not match the proposer's preference")
 
@@ -579,7 +576,9 @@ func checkProposerPreferences*(
   ok()
 
 proc checkProposerPreferences(
-    node: BeaconNode, bid: gloas.ExecutionPayloadBid): Result[void, cstring] =
+    node: BeaconNode, bid: gloas.ExecutionPayloadBid,
+    proposerPubkey: ValidatorPubKey,
+    proposerIndex: Opt[ValidatorIndex]): Result[void, cstring] =
   let
     parentBlck = node.dag.getBlockRef(bid.parent_block_root).valueOr:
       return err("bid's parent block root is not a known beacon block")
@@ -595,10 +594,13 @@ proc checkProposerPreferences(
       executionParent.slot.epoch() >= node.dag.cfg.GLOAS_FORK_EPOCH:
     return err("bid's parent block hash is not a known execution payload")
 
-  var preferences = Opt.none(ProposerPreferences)
+  var preferences = ProposerPreferences(
+    fee_recipient: node.consensusManager[].getFeeRecipient(
+      proposerPubkey, proposerIndex, bid.slot.epoch()),
+    target_gas_limit: node.consensusManager[].getGasLimit(proposerPubkey))
   node.processor.seenProposerPreferences[seenBucket][seenKey].withValue(
       dependentRoot, pref):
-    preferences = Opt.some(pref[].message)
+    preferences = pref[].message
 
   checkProposerPreferences(
     bid, preferences,
@@ -617,6 +619,7 @@ proc getBuilderExecutionPayloadBid(
     parent_block_hash: Eth2Digest,
     parent_block_root: Eth2Digest,
     proposerPubkey: ValidatorPubKey,
+    proposerIndex: Opt[ValidatorIndex],
 ): Future[Opt[gloas.SignedExecutionPayloadBid]] {.async: (raises: [CancelledError]).} =
   template scopedDebug(msg: untyped, args: varargs[untyped]) =
     debug msg, url = url, slot = slot, args
@@ -644,7 +647,8 @@ proc getBuilderExecutionPayloadBid(
     scopedDebug "Builder getBid API: invalid bid", err = error()
     return Opt.none(gloas.SignedExecutionPayloadBid)
 
-  node.checkProposerPreferences(signedBid.message).isOkOr:
+  node.checkProposerPreferences(
+      signedBid.message, proposerPubkey, proposerIndex).isOkOr:
     scopedDebug "Builder getBid API: bid does not match proposer preferences",
       err = error()
     return Opt.none(gloas.SignedExecutionPayloadBid)
@@ -669,7 +673,7 @@ proc getBuilderExecutionPayloadBid*(
     return Opt.none(gloas.SignedExecutionPayloadBid)
   await node.getBuilderExecutionPayloadBid(
     consensusFork, proposalState, url, requestAuth, slot,
-    parent_block_hash, parent_block_root, proposer.pubkey())
+    parent_block_hash, parent_block_root, proposer.pubkey(), proposer.index)
 
 proc getBuilderBid(
     node: BeaconNode,
@@ -1134,7 +1138,7 @@ proc makeBlockAndMaybeEnvelopeForHeadAndSlot*(
   let builderFuts = builderConfig.builders.mapIt:
     node.getBuilderExecutionPayloadBid(
       consensusFork, state, string.fromBytes(it.url.asSeq()), it.auth, slot,
-      parentBlockHash, parentBlockRoot, proposerKey)
+      parentBlockHash, parentBlockRoot, proposerKey, Opt.some(validator_index))
 
   let engineBidOpt = await node.getExecutionPayload(
     consensusFork, head, state, validator_index, proposerKey,
