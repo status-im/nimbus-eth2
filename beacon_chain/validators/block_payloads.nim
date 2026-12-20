@@ -603,11 +603,15 @@ proc checkProposerPreferences(
     executionParent =
       node.dag.executionParent(parentBlck, bid.parent_block_hash).valueOr:
         return err("bid's parent block hash is not a known execution payload")
-    parentPayload =
-      node.dag.db.getExecutionPayloadEnvelope(executionParent.root)
-  if parentPayload.isNone and
-      executionParent.slot.epoch() >= node.dag.cfg.GLOAS_FORK_EPOCH:
-    return err("bid's parent block hash is not a known execution payload")
+
+  var parent_gas_limit = Opt.none(uint64)
+  withConsensusFork(
+      node.dag.cfg.consensusForkAtEpoch(executionParent.slot.epoch())):
+    when consensusFork >= ConsensusFork.Gloas:
+      let parentPayload = node.dag.db.getExecutionPayloadEnvelope(
+          consensusFork, executionParent.root).valueOr:
+        return err("bid's parent block hash is not a known execution payload")
+      parent_gas_limit = Opt.some(parentPayload.message.payload.gas_limit)
 
   var preferences = ProposerPreferences(
     fee_recipient: node.consensusManager[].getFeeRecipient(
@@ -617,12 +621,7 @@ proc checkProposerPreferences(
       dependentRoot, pref):
     preferences = pref[].message
 
-  checkProposerPreferences(
-    bid, preferences,
-    if parentPayload.isSome:
-      Opt.some(parentPayload.get().message.payload.gas_limit)
-    else:
-      Opt.none(uint64))
+  checkProposerPreferences(bid, preferences, parent_gas_limit)
 
 proc getBuilderExecutionPayloadBid(
     node: BeaconNode,
