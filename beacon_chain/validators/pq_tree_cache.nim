@@ -37,9 +37,9 @@ const
     ## The cache of a key over every leaf index
   VRF_MAX_RECORD_SIZE* = vrfRecordSize((0'u32, high(uint32)))
 
-  magic = "NPQTREE3"
-    ## The files of `NPQTREE2` and before hold the trees of leanVM 0.19 keys,
-    ## which no key of leanVM 0.24 has: they are not read
+  magic = "NPQTREE4"
+    ## The files of `NPQTREE3` and before hold the trees of leanVM 0.24 keys
+    ## and earlier, which no key of leanVM 0.25 has: they are not read
   pubkeySize = sizeof(ValidatorPubKey().blob)
   headerSize = pubkeySize + XMSS_PUBKEY_SIZE + 2 * sizeof(uint32)
   digestSize = sizeof(Eth2Digest().data)

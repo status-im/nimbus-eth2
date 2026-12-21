@@ -152,15 +152,15 @@ suite "PQ validator client":
       parsePqRange("0-5").isErr
       parsePqRange("a:5").isErr
     let ranges = parsePqKeyParams((
-      """{"leanvm":"0.24","xmss_leaves":"0:65535",""" &
+      """{"leanvm":"0.25","xmss_leaves":"0:65535",""" &
       """"vrf_slots":"0:1048575"}""").toBytes).expect("ranges")
     check:
       ranges.xmss == (0'u32, 65535'u32)
       ranges.vrf == (0'u32, 1048575'u32)
       # Those of builders, who have no VRF key
       parsePqKeyParams(
-        """{"leanvm":"0.24","xmss_leaves":"0:65535"}""".toBytes).isErr
-      parsePqKeyParams("""{"leanvm":"0.24"}""".toBytes).isErr
+        """{"leanvm":"0.25","xmss_leaves":"0:65535"}""".toBytes).isErr
+      parsePqKeyParams("""{"leanvm":"0.25"}""".toBytes).isErr
 
   test "Duties of local validators by XMSS public key":
     var pool = ValidatorPool.init(nil, false)

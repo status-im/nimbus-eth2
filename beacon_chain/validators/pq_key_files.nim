@@ -12,7 +12,7 @@
 ## validators, side by side under one name:
 ##
 ## - `<name>.json`: the ranges the keys are built over, as in
-##   `{"leanvm":"0.24","xmss_leaves":"0:65535","vrf_slots":"0:1048575"}`
+##   `{"leanvm":"0.25","xmss_leaves":"0:65535","vrf_slots":"0:1048575"}`
 ## - `<name>.xmss`: per account, the cache of its leanXMSS key
 ##   (`--xmss-cache-url`)
 ## - `<name>.vrf`: per account, the root of its VRF key followed by the cache

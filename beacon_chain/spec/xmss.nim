@@ -13,7 +13,7 @@
 ## shared by the whole devnet (see `beacon_chain/pq/leanxmss_ffi`), through a
 ## small C ABI static library.
 ##
-## https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-xmss_sign
+## https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/beacon-chain.md#new-xmss_sign
 ##
 ## A key is built over a range of leaf indices, both ends included, as the
 ## keys of a devnet are (`xmss_leaves` of the genesis tooling): a key pruned
@@ -46,7 +46,7 @@ type
     blob*: array[XMSS_PUBKEY_SIZE, byte]
 
   XMSSSignature* = object
-    ## A leanXMSS signature, prefixed by its leaf index (u32 little-endian).
+    ## A leanXMSS signature, prefixed by its leaf index (u32 big-endian).
     blob*: array[XMSS_SIGNATURE_SIZE, byte]
 
   XMSSLeafIndex* = uint64
@@ -262,10 +262,11 @@ proc newXMSSSecretKeys*(
   res
 
 func publicParam*(pubkey: XMSSPubkey): array[XMSS_PUBLIC_PARAM_SIZE, byte] =
-  ## The public parameter of `pubkey`, its second half.
+  ## The public parameter of `pubkey`, its first half (leanVM 0.25 keys are
+  ## P ‖ root).
   var res: array[XMSS_PUBLIC_PARAM_SIZE, byte]
-  res[0 ..< XMSS_PUBLIC_PARAM_SIZE] = pubkey.blob.toOpenArray(
-    XMSS_PUBKEY_SIZE - XMSS_PUBLIC_PARAM_SIZE, XMSS_PUBKEY_SIZE - 1)
+  res[0 ..< XMSS_PUBLIC_PARAM_SIZE] =
+    pubkey.blob.toOpenArray(0, XMSS_PUBLIC_PARAM_SIZE - 1)
   res
 
 proc xmssPublicParam*(
@@ -467,7 +468,7 @@ proc signAsync*(
 
 func getLeafIndex*(signature: XMSSSignature): XMSSLeafIndex =
   ## `xmss.GetLeafIndex(signature)`
-  uint32.fromBytesLE(signature.blob.toOpenArray(0, 3)).uint64
+  uint32.fromBytesBE(signature.blob.toOpenArray(0, 3)).uint64
 
 proc verifyAnyLeaf*(
     pubkey: XMSSPubkey, message: openArray[byte],

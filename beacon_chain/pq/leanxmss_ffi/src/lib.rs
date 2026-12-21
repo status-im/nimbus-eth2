@@ -188,7 +188,7 @@ pub unsafe extern "C" fn leanxmss_key_gen_many(
 }
 
 /// Writes the 20-byte public parameter of the key of `seed` over the leaf
-/// indices `first..=last`, the second half of its public key, to
+/// indices `first..=last`, the first half of its public key, to
 /// `param_out`. Unlike key generation this is a single hash. Returns 1 on
 /// success.
 ///
@@ -922,8 +922,8 @@ mod tests {
         let (key, pubkey) = key_gen(&[1; 32]);
         let message = [2u8; MESSAGE_LEN];
         let signature = sign(key, &message, FIRST + 5);
-        // The leaf index leads the signature, little-endian
-        assert_eq!(signature[..4], (FIRST + 5).to_le_bytes());
+        // The leaf index leads the signature, big-endian
+        assert_eq!(signature[..4], (FIRST + 5).to_be_bytes());
         assert_eq!(
             unsafe { leanxmss_verify(pubkey.as_ptr(), message.as_ptr(), signature.as_ptr()) },
             1
@@ -948,7 +948,7 @@ mod tests {
     }
 
     #[test]
-    fn public_param_is_the_end_of_the_public_key() {
+    fn public_param_is_the_start_of_the_public_key() {
         let seed = [4u8; 32];
         let (key, pubkey) = key_gen(&seed);
         let mut param = [0u8; PUBLIC_PARAM_LEN];
@@ -956,7 +956,7 @@ mod tests {
             unsafe { leanxmss_public_param(seed.as_ptr(), FIRST, LAST, param.as_mut_ptr()) },
             1
         );
-        assert_eq!(param, pubkey[PUB_KEY_SIZE - PUBLIC_PARAM_LEN..]);
+        assert_eq!(param, pubkey[..PUBLIC_PARAM_LEN]);
         // Another range is another key
         let mut other = [0u8; PUBLIC_PARAM_LEN];
         assert_eq!(

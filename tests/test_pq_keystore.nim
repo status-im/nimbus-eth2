@@ -16,6 +16,10 @@ import
   ../beacon_chain/spec/[crypto, keystore, pq_seeds, pq_vrf, xmss],
   ../beacon_chain/validators/[keystore_management, validator_pool]
 
+# The test cases of ERC-8519 before its leanVM 0.25 revision, with the
+# leanVM 0.25 public key (P ‖ root) of their seed over the leaves 0 to 2047.
+# The revision that names keys over all 2^32 leaves and puts `pubkey` under
+# the checksum is not followed yet:
 # https://github.com/ethereum/ERCs/blob/master/ERCS/erc-8519.md#test-cases
 const
   scryptVector = """
@@ -47,7 +51,7 @@ const
     },
     "description": "This is a test keystore that uses scrypt to secure the secret.",
     "scheme": "leanxmss",
-    "pubkey": "89ba39e34921c5d2aba4389787570fcbcbba456e72e87f14d1a7adcfbf123361eccc246a163ffcb2",
+    "pubkey": "72e87f14d1a7adcfbf123361eccc246a163ffcb289ba39e34921c5d2aba4389787570fcbcbba456e",
     "path": "m/5326/3600/1/0/0",
     "uuid": "8c5b9f4a-2f0e-4b6d-9a3c-1e7d5f2b8a60",
     "version": 5
@@ -81,7 +85,7 @@ const
     },
     "description": "This is a test keystore that uses PBKDF2 to secure the secret.",
     "scheme": "leanxmss",
-    "pubkey": "89ba39e34921c5d2aba4389787570fcbcbba456e72e87f14d1a7adcfbf123361eccc246a163ffcb2",
+    "pubkey": "72e87f14d1a7adcfbf123361eccc246a163ffcb289ba39e34921c5d2aba4389787570fcbcbba456e",
     "path": "m/5326/3600/1/0/0",
     "uuid": "3e1f7a92-6c4d-4b8e-b5a1-9d2c0f6e7b34",
     "version": 5
@@ -104,7 +108,7 @@ const
   # The leaves of the key that the public key of the test vectors names
   leaves: XMSSLeafRange = (0'u32, 2047'u32)
   xmssPubkey =
-    "89ba39e34921c5d2aba4389787570fcbcbba456e72e87f14d1a7adcfbf123361eccc246a163ffcb2"
+    "72e87f14d1a7adcfbf123361eccc246a163ffcb289ba39e34921c5d2aba4389787570fcbcbba456e"
   keyName = "0x" & xmssPubkey
 
   testDataDir = "./test_pq_keystore_data"
@@ -452,11 +456,14 @@ proc directoryTests() =
         keystore.handle.closeLockedFile().isOk
 
     test "Keystore that names another public key is not signed with":
-      # Another Merkle root, another public parameter, or the key over other
-      # leaves: the key of the seed is compared with it once it is derived
+      # Another public parameter (the first half of the key), another Merkle
+      # root (the second), or the key over other leaves: the key of the seed
+      # is compared with it once it is derived
+      func flip(c: char): string =
+        if c == '0': "1" else: "0"
       for (name, replacement, ranges) in [
-          ("root", "7" & xmssPubkey[1 .. ^1], leaves),
-          ("param", xmssPubkey[0 ..< 79] & "3", leaves),
+          ("param", flip(xmssPubkey[0]) & xmssPubkey[1 .. ^1], leaves),
+          ("root", xmssPubkey[0 ..< 79] & flip(xmssPubkey[79]), leaves),
           ("leaves", xmssPubkey, (0'u32, 4095'u32))]:
         let
           (validatorsDir, secretsDir) = writeKeystoreDir(
