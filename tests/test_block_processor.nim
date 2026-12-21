@@ -701,7 +701,8 @@ suite "Block processor" & preset():
 
     let
       b1 = addTestBlock(state[], cache, cfg = cfg).gloasData
-      b2 = addTestBlock(state[], cache, cfg = cfg).gloasData
+      b2 = addTestBlock(
+        state[], cache, cfg = cfg, should_extend_payload = false).gloasData
 
     # Process blocks in order, both without envelopes
     let res1 = await processor.addBlock(
@@ -737,7 +738,8 @@ suite "Block processor" & preset():
 
     let
       b1 = addTestBlock(state[], cache, cfg = cfg).gloasData
-      b2 = addTestBlock(state[], cache, cfg = cfg).gloasData
+      b2 = addTestBlock(
+        state[], cache, cfg = cfg, should_extend_payload = false).gloasData
 
     # Block N+1 arrives first, missing parent
     let res2 = await processor.addBlock(
@@ -777,9 +779,12 @@ suite "Block processor" & preset():
 
     let
       b1 = addTestBlock(state[], cache, cfg = cfg).gloasData
-      b2 = addTestBlock(state[], cache, cfg = cfg).gloasData
-      b3 = addTestBlock(state[], cache, cfg = cfg).gloasData
-      b4 = addTestBlock(state[], cache, cfg = cfg).gloasData
+      b2 = addTestBlock(
+        state[], cache, cfg = cfg, should_extend_payload = false).gloasData
+      b3 = addTestBlock(
+        state[], cache, cfg = cfg, should_extend_payload = false).gloasData
+      b4 = addTestBlock(
+        state[], cache, cfg = cfg, should_extend_payload = false).gloasData
 
     # Process b1-b3, none with envelopes.
     # Only update head to b1 so the DAG persists state at b1.
@@ -832,6 +837,45 @@ suite "Block processor" & preset():
     let res4 = await processor2.addBlock(
       MsgSource.gossip, b4, noSidecars)
     check res4.isOk
+
+  asyncTest "Gloas block on a full parent waits for the parent payload" & preset():
+    process_slots(
+      cfg, state[], start_slot(cfg.GLOAS_FORK_EPOCH),
+      cache, info, {}
+    ).expect("OK")
+
+    let processor = BlockProcessor.new(
+      false, "", "", batchVerifier, consensusManager, validatorMonitor,
+      dataColumnQuarantine, gloasColumnQuarantine, envelopeQuarantine,
+      getTimeFn
+    )
+
+    withState(state[]):
+      when consensusFork == ConsensusFork.Gloas:
+        let b1 = addTestEngineBlock(
+          cfg, ConsensusFork.Gloas, forkyState, cache)
+        check (await processor.addBlock(
+          MsgSource.gossip, b1.blck, noSidecars)).isOk
+
+        process_slots(
+          cfg, state[], state[].slot + 1, cache, info, {}).expect("OK")
+        let b2 = addTestEngineBlock(
+          cfg, ConsensusFork.Gloas, forkyState, cache)
+
+        # The parent payload is not verified yet, so the block is quarantined
+        check:
+          (await processor.addBlock(MsgSource.sync, b2.blck, noSidecars)) ==
+            Result[void, VerifierError].err(VerifierError.MissingParent)
+          not dag.containsForkBlock(b2.blck.root)
+
+        check (await processor.addPayload(
+          b1.blck, b1.envelope, Opt.none(gloas.DataColumnSidecars))).isOk
+
+        # Let async quarantine processing run
+        while processor[].hasBlocks():
+          await sleepAsync(0.milliseconds)
+
+        check dag.containsForkBlock(b2.blck.root)
 
 # Clean up KZG trusted setup at the end of all tests
 doAssert kzg.freeTrustedSetup().isOk

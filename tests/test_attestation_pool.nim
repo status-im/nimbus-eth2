@@ -1247,13 +1247,13 @@ suite "Attestation pool gloas processing" & preset():
     let
       b1 = addTestBlock(state[], cache, cfg = cfg).gloasData
       b1Add = addHeadBlockToForkChoice(b1)
+      b1Envelope = gloas.SignedExecutionPayloadEnvelope(
+        message: gloas.ExecutionPayloadEnvelope(beacon_block_root: b1.root))
+    dag.db.putExecutionPayloadEnvelope(b1Envelope)
 
     # Reveal b1's payload and fork choice materializes the `FULL` variant of b1
     check pool[].forkChoice.on_execution_payload(
-      dag.cfg, dag.cfg.timeParams,
-      gloas.SignedExecutionPayloadEnvelope(
-        message: gloas.ExecutionPayloadEnvelope(
-          beacon_block_root: b1.root))).isOk
+      dag.cfg, dag.cfg.timeParams, b1Envelope).isOk
     check b1.root in pool[].forkChoice.backend.proto_array.fullBlockIndices
 
     let forkState = assignClone(state[])
