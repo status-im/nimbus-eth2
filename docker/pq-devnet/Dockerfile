@@ -10,7 +10,7 @@
 #
 # Build from the repository root, after `make nimbus_beacon_node`:
 #
-#   docker build -f docker/pq-devnet/Dockerfile -t nimbus-eth2/orb-devnet-0 .
+#   docker build -f docker/pq-devnet/Dockerfile -t nimbus-eth2/orb-devnet-1 .
 #
 # The beacon node is the host build (`build/nimbus_beacon_node`), so the
 # runtime base matches an Ubuntu 24.04 host.

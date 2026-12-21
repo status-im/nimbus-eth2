@@ -1,30 +1,45 @@
 # PQ devnet image and Kurtosis network
 
 Tooling for the PQ (post-quantum) devnet prototype, consensus-specs
-`eda0e51e7ff0411b57e2947a285225c4f5ad059a` of the `pq-orbit` branch
-(orb-devnet-0: attesting sets of a core and an orbit, EIP-8558, with one
-XMSS signature per attester; PQ follows Heze). The branch of pq-devnet-2
-(preregistrations that expire by epoch, committee counts that rotate) is
-`pq-devnet-2`.
+`9954c20cef5b2e7978788f819f6b6e1db1d53a33` of the `pq-orbit` branch
+(orb-devnet-1). The migration to XMSS keys is the Izar fork of
+consensus-specs master (`specs/izar`: execution addresses and sweep
+thresholds in place of withdrawal credentials, a maximum effective balance
+of 8192 ETH, no sync committee); PQ is the orbit feature on top of it
+(`specs/_features/pq`: attesting sets of a core and an orbit, EIP-8558, with
+one XMSS signature per attester). The devnet schedules Gloas at 0, Heze at
+1, and Izar and PQ at 10. Nimbus supports Izar only at the epoch of PQ
+(`IZAR_FORK_EPOCH` must equal `PQ_FORK_EPOCH`): the PQ upgrade from Heze
+applies the Izar upgrade first. The branch of orb-devnet-0 (PQ, with the
+migration, at genesis on leanVM 0.24) is `orb-devnet-0`, and that of
+pq-devnet-2 is `pq-devnet-2`.
 
 - `Dockerfile`: an image with the beacon node, which signs and verifies with
   leanXMSS in its own process. `beacon_chain/pq/leanxmss_ffi` pins leanVM to
-  the `bindings-v0.24.0` tag (`PROTOCOL_VERSION` 9: 160-bit leanXMSS, 40-byte
-  public keys and messages, 2264-byte signatures, leanVRF over SHAKE256): the
-  keys and signatures of 0.19 to 0.23 are not those of 0.24.
+  the `bindings-v0.25.0` tag (`PROTOCOL_VERSION` 12: 160-bit leanXMSS with the
+  `leanXMSS:160-v1` context, 40-byte public keys of the public parameter
+  followed by the root, big-endian leaf indices in 2264-byte signatures,
+  leanVRF over SHAKE256), the format of the EIP-8483 system contracts and of
+  the standalone verifier: the keys and signatures of 0.24 and earlier are
+  not those of 0.25.
   Building needs Rust 1.99 or
   later. The beacon node is the host build.
-- `build-image.sh`: builds `nimbus-eth2/orb-devnet-0`. Run `make nimbus_beacon_node`
+- `build-image.sh`: builds `nimbus-eth2/orb-devnet-1`. Run `make nimbus_beacon_node`
   first, then either the script or, from the repository root,
-  `docker build -f docker/pq-devnet/Dockerfile -t nimbus-eth2/orb-devnet-0 .`.
-  The image of the devnet itself, `ethpandaops/nimbus-eth2:orb-devnet-0`, is
+  `docker build -f docker/pq-devnet/Dockerfile -t nimbus-eth2/orb-devnet-1 .`.
+  The image of the devnet itself, `ethpandaops/nimbus-eth2:orb-devnet-1`, is
   built from this branch by ethpandaops.
   The host build targets the host CPU (`-march=native`); build the node with
   `NIMFLAGS="-d:disableMarchNative"` for an image to run elsewhere. Such a
   build still needs AVX2 on x86-64 for the leanXMSS code, which is several
   times slower without it; the node says so at startup on a CPU that lacks
   it, and `-d:leanXmssRustFlags=...` sets other Rust compiler flags.
-- `network.yaml`, `launch.sh`: the interop network of orb-devnet-0 on the
+- `network.yaml`, `launch.sh`: still the interop network of orb-devnet-0:
+  the `pq-orb` ethereum-package takes PQ at genesis only and has no Izar
+  fork, so it cannot run the schedule of orb-devnet-1 yet, and a config
+  without `IZAR_FORK_EPOCH` is refused by this branch. Run them with
+  `nimbus-eth2/orb-devnet-0` built from the `orb-devnet-0` branch. They
+  describe the interop network of orb-devnet-0 on the
   pinned `pq-orb` ethereum-package: Lodestar, Lighthouse, Prysm, Teku at
   their `orb-devnet-0` images and Nimbus, each with geth and 32 validators,
   mainnet preset, Gloas, Heze and PQ at genesis, validators of two tiers of
