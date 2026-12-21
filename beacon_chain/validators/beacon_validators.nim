@@ -540,7 +540,7 @@ proc proposeBlockAux(
                 asyncSpawn handleSubmitBlockToBuilder()
               else:
                 debug "Failed to create client for the winning bid builder",
-                  url = value().url.get()
+                  builderUrl = value().url.get()
 
             notice "Block proposed",
               blockRoot = shortLog(blockRoot),
