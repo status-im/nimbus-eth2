@@ -608,10 +608,19 @@ proc checkProposerPreferences(
   withConsensusFork(
       node.dag.cfg.consensusForkAtEpoch(executionParent.slot.epoch())):
     when consensusFork >= ConsensusFork.Gloas:
-      let parentPayload = node.dag.db.getExecutionPayloadEnvelope(
-          consensusFork, executionParent.root).valueOr:
+      if not node.dag.db.containsExecutionPayloadEnvelope(executionParent.root):
         return err("bid's parent block hash is not a known execution payload")
-      parent_gas_limit = Opt.some(parentPayload.message.payload.gas_limit)
+
+      let executionParentBlock = node.dag.getForkedBlock(
+          executionParent.bid).valueOr:
+        return err("bid's execution parent block not found")
+      withBlck(executionParentBlock):
+        when consensusFork >= ConsensusFork.Gloas:
+          parent_gas_limit = Opt.some(
+            forkyBlck.message.body.signed_execution_payload_bid
+              .message.gas_limit)
+        else:
+          return err("bid's execution parent block is in a wrong forks")
 
   var preferences = ProposerPreferences(
     fee_recipient: node.consensusManager[].getFeeRecipient(
