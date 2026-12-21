@@ -89,7 +89,13 @@ func init*(
   # `VALID` fcU from an EL plus markExecutionValid. Pre-merge blocks still get
   # marked as `VALID`.
   let slotEpoch = slot.epoch
-  if slotEpoch >= cfg.GLOAS_FORK_EPOCH:
+  if slot == GENESIS_SLOT:
+    # The genesis block has an empty body, so even when the network starts
+    # post-merge its own execution block hash is zero, the same as pre-merge
+    BlockRef.init(
+      root, Opt.some ZERO_HASH, Opt.some ZERO_HASH,
+      OptimisticStatus.valid, slot)
+  elif slotEpoch >= cfg.GLOAS_FORK_EPOCH:
     BlockRef.init(
       root, Opt.none Eth2Digest, Opt.none Eth2Digest,
       OptimisticStatus.missing, slot)

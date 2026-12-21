@@ -561,6 +561,7 @@ AllTests-mainnet
 ```diff
 + Execution valid                                                                            OK
 + Execution valid after checkpoint sync                                                      OK
++ Genesis block is execution valid                                                           OK
 + Proposers and PTCs from memory                                                             OK
 ```
 ## Gloas builder deposit requests within a block
