@@ -41,6 +41,8 @@ type
     headRoot: Eth2Digest
     extension: bool          ## head extends the previous head (not a reorg)
     tooFew: HashSet[Slot]    ## slots that cannot (yet) be reconstructed
+    backfillSlot: Slot       ## earliest stored block (`dag.backfill.slot`);
+                             ## nothing below it is stored yet
     probed: seq[Slot]        ## slots the cursors asked us to reconstruct
 
 func root(n: byte): Eth2Digest =
@@ -124,18 +126,22 @@ func servableBottom(c: BackfillCursors, head: Slot): Slot =
     c.frontier + 1
 
 func outcome(chain: DummyBeaconChain, slot: Slot): SlotRecon =
-  if slot in chain.tooFew: SlotRecon.TooFew else: SlotRecon.Servable
+  if slot < chain.backfillSlot: SlotRecon.Unknown  # block not stored yet
+  elif slot in chain.tooFew: SlotRecon.TooFew
+  else: SlotRecon.Servable
 
 proc tick(c: var BackfillCursors, chain: var DummyBeaconChain): bool =
   ## One pass, mirroring the service's `step`: reconcile the head, pick the next
   ## frontier, "reconstruct" it synthetically, fold the outcome back. Returns
-  ## false when the cursors are idle (nothing to do).
+  ## false when the service would idle: nothing to do, or the slot was not
+  ## servable (as `step` does).
   c.reconcileHead(chain.head, chain.finalized, chain.headRoot, chain.extension)
   let target = c.nextFrontier(chain.head, chain.finalized, chain.retentionStart).valueOr:
     return false
   chain.probed.add target
-  c.recordResult(chain.head, chain.retentionStart, chain.outcome(target))
-  true
+  let state = chain.outcome(target)
+  c.recordResult(chain.head, chain.retentionStart, state)
+  state == SlotRecon.Servable
 
 proc runToIdle(c: var BackfillCursors, chain: var DummyBeaconChain) =
   var ticks = 0
@@ -267,3 +273,40 @@ suite "Column reconstruction backfiller cursors":
     chain.retentionStart = Slot(130)
     discard c.tick(chain)              # one pass applies the new floor
     check c.runBottom == Slot(130)
+
+  test "unstored blocks below the backfill point stall the advertised slot":
+    # Checkpoint-synced: blocks below slot 140 have not been backfilled yet,
+    # so neither their columns nor the blocks themselves can be served.
+    var c = BackfillCursors.init()
+    var chain = DummyBeaconChain(
+      head: Slot(200), finalized: Slot(150), retentionStart: Slot(100),
+      headRoot: root(1), backfillSlot: Slot(140))
+    runToIdle(c, chain)
+    check:
+      c.runTop == Slot(200)
+      c.runBottom == Slot(140)         # stops at the earliest stored block
+      c.frontier == Slot(139)          # parked on the first unstored slot
+      not c.frontierBlocked            # retried on later passes, not blocked
+      c.servableBottom(chain.head) == Slot(140)  # no over-claim below 140
+
+    # Later passes retry the unstored slot without extending the run.
+    chain.probed.setLen(0)
+    runToIdle(c, chain)
+    check:
+      chain.probed == @[Slot(139)]
+      c.servableBottom(chain.head) == Slot(140)
+
+    # Block backfill progresses: the trail resumes descending on its own.
+    chain.backfillSlot = Slot(120)
+    runToIdle(c, chain)
+    check:
+      c.runBottom == Slot(120)
+      c.frontier == Slot(119)
+
+    # Block backfill completes: the trail reaches the retention floor.
+    chain.backfillSlot = GENESIS_SLOT
+    runToIdle(c, chain)
+    check:
+      c.runBottom == Slot(100)
+      c.frontier == FAR_FUTURE_SLOT
+      c.servableBottom(chain.head) == Slot(100)

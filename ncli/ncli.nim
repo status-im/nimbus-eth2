@@ -102,6 +102,7 @@ template saveSSZFile(filename: string, value: ForkedHashedBeaconState) =
     of ConsensusFork.Fulu:      SSZ.saveFile(filename, value.fuluData.data)
     of ConsensusFork.Gloas:     SSZ.saveFile(filename, value.gloasData.data)
     of ConsensusFork.Heze:      SSZ.saveFile(filename, value.hezeData.data)
+    of ConsensusFork.Izar:      SSZ.saveFile(filename, value.izarData.data)
   except IOError:
     raiseAssert "error saving SSZ file"
 

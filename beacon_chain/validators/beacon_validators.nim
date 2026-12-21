@@ -458,7 +458,7 @@ proc proposeBlockAux(
       if shouldExtendPayload: {skipApplyParentExecutionPayload} else: {}
 
     engineBid =
-      when fork == ConsensusFork.Heze:
+      when fork in [ConsensusFork.Heze, ConsensusFork.Izar]:
         await node.getExecutionPayload(
           fork, head, state, validator_index, validator.pubkey,
           shouldExtendPayload,

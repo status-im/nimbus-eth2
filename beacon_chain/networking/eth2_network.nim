@@ -881,8 +881,7 @@ func chunkMaxSize[T](cfg: RuntimeConfig): uint32 =
         uint64(T.maxLen) * uint64(fixedPortionSize(ElemType(T))),
         MAX_PAYLOAD_SIZE)
     else:
-      static: doAssert MAX_PAYLOAD_SIZE < high(uint32).uint64
-      MAX_PAYLOAD_SIZE.uint32
+      uint32 min(uint64(maxSize(T)), MAX_PAYLOAD_SIZE)
   elif T is gloas.DataColumnSidecar:
     # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.3/specs/gloas/p2p-interface.md#type-specific-ssz-bounds
     static: doAssert RuntimeConfig(
@@ -906,13 +905,15 @@ template gossipMaxSize(cfg: RuntimeConfig, T: untyped): uint32 =
        T is deneb.SignedBeaconBlock or T is electra.SignedBeaconBlock or
        T is fulu.SignedBeaconBlock or T is fulu.DataColumnSidecar or
        T is gloas.SignedExecutionPayloadEnvelope or
-       T is heze.SignedExecutionPayloadEnvelope:
+       T is heze.SignedExecutionPayloadEnvelope or
+       T is izar.SignedExecutionPayloadEnvelope:
     MAX_PAYLOAD_SIZE.uint32
   # TODO https://github.com/status-im/nim-ssz-serialization/issues/20 for
   # Attestation, AttesterSlashing, and SignedAggregateAndProof, which all
   # have lists bounded at MAX_VALIDATORS_PER_COMMITTEE (2048) items, thus
   # having max sizes significantly smaller than MAX_PAYLOAD_SIZE.
   elif T is gloas.SignedBeaconBlock or T is heze.SignedBeaconBlock or
+       T is izar.SignedBeaconBlock or
        T is phase0.Attestation or T is phase0.AttesterSlashing or
        T is phase0.SignedAggregateAndProof or T is phase0.SignedBeaconBlock or
        T is electra.SignedAggregateAndProof or T is electra.Attestation or

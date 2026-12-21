@@ -732,6 +732,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
         if contents.payloadAvailable and not payloadIncluded:
           when consensusFork >= ConsensusFork.Heze:
             debugHezeComment "stub: cache produced Heze payload envelope"
+            debugIzarComment "stub: cache produced Izar payload envelope"
           else:
             node.producedPayloadContents = Opt.some(
               gloas.SignedExecutionPayloadEnvelopeContents(
@@ -944,7 +945,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
                                          $UnsupportedForkError)
       of ConsensusFork.Electra .. ConsensusFork.Fulu:
         addDecodedProofs(electra.SignedAggregateAndProof)
-      of ConsensusFork.Gloas .. ConsensusFork.Heze:
+      of ConsensusFork.Gloas .. ConsensusFork.Izar:
         addDecodedProofs(gloas.SignedAggregateAndProof)
 
     await allFutures(proofs)

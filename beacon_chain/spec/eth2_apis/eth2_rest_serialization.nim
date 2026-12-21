@@ -80,6 +80,7 @@ type
     SignedBuilderRequestAuth |
     gloas.SignedBeaconBlock |
     heze.SignedBeaconBlock |
+    izar.SignedBeaconBlock |
     gloas.SignedExecutionPayloadEnvelope |
     gloas.SignedExecutionPayloadEnvelopeContents
 
@@ -159,8 +160,9 @@ type
                     deneb.BlockContents | electra.BlockContents |
                     fulu.BlockContents | electra_mev.BlindedBeaconBlock |
                     fulu_mev.BlindedBeaconBlock |
-                    gloas.BeaconBlock | heze.BeaconBlock |
-                    GloasProducedBlockContents | HezeProducedBlockContents
+                    gloas.BeaconBlock | heze.BeaconBlock | izar.BeaconBlock |
+                    GloasProducedBlockContents | HezeProducedBlockContents |
+                    IzarProducedBlockContents
 
 func ethHeaders(
     consensusFork: ConsensusFork,

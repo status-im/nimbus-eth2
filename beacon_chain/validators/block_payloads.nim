@@ -564,6 +564,7 @@ proc getExecutionPayloadBidFromBuilder(
     return err("getExecutionPayloadBid: HTTP error " & $response.status)
 
   debugHezeComment("")
+  debugIzarComment("")
   let res = decodeBytesJsonOrSsz(
     GetExecutionPayloadBidResponseGloas,
     response.data,
@@ -861,11 +862,10 @@ proc collectBids*(
       else:
         nil
 
-    enginePayloadFut = block:
-      node.getExecutionPayload(
-        consensusFork, head, proposalState, validator_index, validator_pubkey,
-        false,
-      )
+    enginePayloadFut = node.getExecutionPayload(
+      consensusFork, head, proposalState, validator_index, validator_pubkey,
+      false,
+    )
 
   # getBuilderBid times out after BUILDER_PROPOSAL_DELAY_TOLERANCE, with 1 more
   # second for remote validators. getExecutionPayload times out after
@@ -1198,6 +1198,7 @@ proc getParentExecutionRequests*(
     return ok(default(consensusFork.ExecutionRequests))
 
   when consensusFork >= ConsensusFork.Heze:
+    debugIzarComment "Izar parent envelopes"
     if parentEpoch >= node.dag.cfg.HEZE_FORK_EPOCH:
       let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
         ConsensusFork.Heze, parentId.root)

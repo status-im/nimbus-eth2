@@ -236,7 +236,7 @@ proc installRewardsApiHandlers*(router: var RestRouter, node: BeaconNode) =
                 validator_index: RestValidatorIndex(vindex),
                 reward: RestReward(vreward)))
 
-        resp
+        sumByValidator(resp)
 
     RestApiResponse.jsonResponseFinalized(
       response,

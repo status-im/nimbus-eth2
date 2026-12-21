@@ -52,8 +52,8 @@ const
 type
   SlotRecon {.pure.} = enum
     ## Outcome of inspecting/reconstructing a single slot (see `processSlot`).
-    Unknown   ## Recoverable failure (e.g. recovery errored); retry on a later
-              ## pass.
+    Unknown   ## Recoverable failure (e.g. recovery errored, or the slot's
+              ## block is not stored yet); retry on a later pass.
     TooFew    ## Block has blobs but <64 columns present — cannot recover yet.
     Servable  ## Slot can be served with the full matrix: all 128 columns are
               ## present (original or reconstructed), or it legitimately carries
@@ -276,7 +276,7 @@ proc processSlot(
   ## *current* canonical chain. The canonical block is read fresh each call, so
   ## a reorg that re-mapped this slot is handled implicitly.
   let blockFork = self.dag.cfg.consensusForkAtEpoch(slot.epoch)
-  static: doAssert high(ConsensusFork) == ConsensusFork.Heze,
+  static: doAssert high(ConsensusFork) == ConsensusFork.Izar,
     "review whether the new fork's data columns are reconstructable here"
   if blockFork < ConsensusFork.Fulu:
     return SlotRecon.Servable
@@ -285,8 +285,19 @@ proc processSlot(
     if blockFork >= ConsensusFork.Gloas: ConsensusFork.Gloas
     else: ConsensusFork.Fulu
 
+  # A slot is only servable once the block history covering it is available: a
+  # checkpoint-synced node holds no blocks below `dag.backfill.slot` (the
+  # earliest backfilled block, or the checkpoint before backfill starts) other
+  # than those it can read from era files, so neither can it hold their
+  # columns. Treat such slots as not-yet-known rather than servable, so the
+  # trail (and with it `dag.eaSlot`) stops at the earliest available block and
+  # resumes descending once block backfill catches up.
   let bsi = self.dag.getBlockIdAtSlot(slot).valueOr:
-    return SlotRecon.Servable
+    return SlotRecon.Unknown
+
+  if bsi.bid.slot < self.dag.backfill.slot and
+      bsi.bid.slot.uint64 >= self.dag.frontfillBlocks.lenu64:
+    return SlotRecon.Unknown
 
   if not bsi.isProposed():
     return SlotRecon.Servable
@@ -303,7 +314,9 @@ proc processSlot(
     # Distinguish "a block having zero blobs" from "no/below
     # threshold columns were found" — only the latter is a reconstruction miss.
     let forked = self.dag.getForkedBlock(bsi.bid).valueOr:
-      return SlotRecon.Servable
+      # Block not stored: we cannot tell whether it had blobs, and we could not
+      # serve it either way.
+      return SlotRecon.Unknown
     var blockHadBlobs = false
     withBlck(forked):
       when consensusFork >= ConsensusFork.Gloas:

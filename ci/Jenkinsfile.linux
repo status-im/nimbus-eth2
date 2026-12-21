@@ -195,5 +195,5 @@ def isMainBranch() {
 }
 
 def nimCommitForJob() {
-  return JOB_NAME.contains('nimv2_2') ? 'upstream/version-2-2' : ''
+  return JOB_NAME.contains('nimv2_4') ? 'upstream/version-2-4' : ''
 }
