@@ -435,7 +435,8 @@ type
 
   ForkySignedBlindedExecutionPayloadEnvelope* =
     gloas.SignedBlindedExecutionPayloadEnvelope |
-    heze.SignedBlindedExecutionPayloadEnvelope
+    heze.SignedBlindedExecutionPayloadEnvelope |
+    izar.SignedBlindedExecutionPayloadEnvelope
 
 const noEnvelope* = default(NoEnvelope)
 
@@ -804,7 +805,9 @@ template TrustedSignedExecutionPayloadEnvelope*(
 
 template TrustedSignedBlindedExecutionPayloadEnvelope*(
     kind: static ConsensusFork): typedesc =
-  when kind >= ConsensusFork.Heze:
+  when kind >= ConsensusFork.Izar:
+    izar.TrustedSignedBlindedExecutionPayloadEnvelope
+  elif kind >= ConsensusFork.Heze:
     heze.TrustedSignedBlindedExecutionPayloadEnvelope
   elif kind >= ConsensusFork.Gloas:
     gloas.TrustedSignedBlindedExecutionPayloadEnvelope

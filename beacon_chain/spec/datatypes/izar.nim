@@ -53,6 +53,18 @@ type
     beacon_block_root*: Eth2Digest
     parent_beacon_block_root*: Eth2Digest
 
+  BlindedExecutionPayloadEnvelope* = object
+    execution_requests*: heze.ExecutionRequests
+    builder_index*: uint64
+    beacon_block_root*: Eth2Digest
+    parent_beacon_block_root*: Eth2Digest
+
+  TrustedBlindedExecutionPayloadEnvelope* = object
+    execution_requests*: heze.ExecutionRequests
+    builder_index*: uint64
+    beacon_block_root*: Eth2Digest
+    parent_beacon_block_root*: Eth2Digest
+
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/gloas/beacon-chain.md#signedexecutionpayloadenvelope
   SignedExecutionPayloadEnvelope* = object
     message*: ExecutionPayloadEnvelope
@@ -60,6 +72,14 @@ type
 
   TrustedSignedExecutionPayloadEnvelope* = object
     message*: TrustedExecutionPayloadEnvelope
+    signature*: TrustedSig
+
+  SignedBlindedExecutionPayloadEnvelope* = object
+    message*: BlindedExecutionPayloadEnvelope
+    signature*: ValidatorSig
+
+  TrustedSignedBlindedExecutionPayloadEnvelope* = object
+    message*: TrustedBlindedExecutionPayloadEnvelope
     signature*: TrustedSig
 
   # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#beaconstate
@@ -401,6 +421,40 @@ template asTrusted*(
     x: SignedBeaconBlock |
        SigVerifiedSignedBeaconBlock): TrustedSignedBeaconBlock =
   isomorphicCast[TrustedSignedBeaconBlock](x)
+
+func toSignedBlindedExecutionPayloadEnvelope*(
+    v: SignedExecutionPayloadEnvelope): SignedBlindedExecutionPayloadEnvelope =
+  SignedBlindedExecutionPayloadEnvelope(
+    message: BlindedExecutionPayloadEnvelope(
+      execution_requests: v.message.execution_requests,
+      builder_index: v.message.builder_index,
+      beacon_block_root: v.message.beacon_block_root,
+      parent_beacon_block_root: v.message.parent_beacon_block_root),
+    signature: v.signature)
+
+func toTrustedSignedBlindedExecutionPayloadEnvelope*(
+    v: TrustedSignedExecutionPayloadEnvelope):
+    TrustedSignedBlindedExecutionPayloadEnvelope =
+  TrustedSignedBlindedExecutionPayloadEnvelope(
+    message: TrustedBlindedExecutionPayloadEnvelope(
+      execution_requests: v.message.execution_requests,
+      builder_index: v.message.builder_index,
+      beacon_block_root: v.message.beacon_block_root,
+      parent_beacon_block_root: v.message.parent_beacon_block_root),
+    signature: v.signature)
+
+func toTrustedSignedExecutionPayloadEnvelope*(
+    v: TrustedSignedBlindedExecutionPayloadEnvelope,
+    payload: gloas.ExecutionPayload): TrustedSignedExecutionPayloadEnvelope =
+  TrustedSignedExecutionPayloadEnvelope(
+    message: TrustedExecutionPayloadEnvelope(
+      payload: payload,
+      execution_requests: v.message.execution_requests,
+      builder_index: v.message.builder_index,
+      beacon_block_root: v.message.beacon_block_root,
+      parent_beacon_block_root: v.message.parent_beacon_block_root),
+    signature: v.signature)
+
 # Helpers to frequently used values
 template slot*(v: ExecutionPayloadEnvelope): Slot = v.payload.slot_number
 
