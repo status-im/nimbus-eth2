@@ -170,8 +170,9 @@ type
                     deneb.BlockContents | electra.BlockContents |
                     fulu.BlockContents | electra_mev.BlindedBeaconBlock |
                     fulu_mev.BlindedBeaconBlock |
-                    gloas.BeaconBlock | heze.BeaconBlock |
+                    gloas.BeaconBlock | heze.BeaconBlock | izar.BeaconBlock |
                     GloasProducedBlockContents | HezeProducedBlockContents |
+                    IzarProducedBlockContents |
                     pq.BeaconBlock | PqProducedBlockContents
 
 func ethHeaders(

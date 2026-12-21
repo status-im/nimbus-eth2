@@ -213,12 +213,7 @@ template gossipTest(
           envQuarantine[].addUnviable(signedBlock.root)
         else:
           dag.updateHead(headRef, quarantine[], @[])
-    when consensusFork >= ConsensusFork.Gloas:
-      for blck in meta.blocks:
-        if blck.payload.len > 0:
-          dag.db.putExecutionPayloadEnvelope(parseTest(
-            path/blck.payload & ".ssz_snappy", SSZ,
-            consensusFork.SignedExecutionPayloadEnvelope))
+      putPayload(blck)
     when MsgType is SingleAttestation | electra.SignedAggregateAndProof |
         gloas.SignedAggregateAndProof | PqSingleAttestation:
       let attPool {.inject.} = newClone(AttestationPool.init(dag, quarantine))

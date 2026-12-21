@@ -249,7 +249,7 @@ from ../consensus_object_pools/block_clearance import
 
 proc verifySidecars(
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
-                 pq.SignedBeaconBlock,
+                 izar.SignedBeaconBlock | pq.SignedBeaconBlock,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
 ): Result[void, PayloadVerifierError] =
   sidecarsOpt.isErrOr:
@@ -305,8 +305,8 @@ proc storeSidecars(
 
 proc enqueuePayload*(
     self: ref BlockProcessor,
-    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock | izar.SignedBeaconBlock |
-          pq.SignedBeaconBlock)
+    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+          izar.SignedBeaconBlock | pq.SignedBeaconBlock)
 
 proc storeBackfillBlock(
     self: ref BlockProcessor,
@@ -401,7 +401,8 @@ proc getExecutionValidity(
     blck: bellatrix.SignedBeaconBlock | capella.SignedBeaconBlock |
           deneb.SignedBeaconBlock | electra.SignedBeaconBlock |
           fulu.SignedBeaconBlock | gloas.SignedBeaconBlock |
-          heze.SignedBeaconBlock | pq.SignedBeaconBlock,
+          heze.SignedBeaconBlock | izar.SignedBeaconBlock |
+          pq.SignedBeaconBlock,
     envelope: NoEnvelope | ForkySignedExecutionPayloadEnvelope,
     deadline: DeadlineFuture,
     retry: bool,
@@ -609,7 +610,8 @@ proc verifyPayloadOnCL(
     signedBlock: bellatrix.SignedBeaconBlock | capella.SignedBeaconBlock |
                  deneb.SignedBeaconBlock | electra.SignedBeaconBlock |
                  fulu.SignedBeaconBlock | gloas.SignedBeaconBlock |
-                 heze.SignedBeaconBlock | pq.SignedBeaconBlock,
+                 heze.SignedBeaconBlock | izar.SignedBeaconBlock |
+                 pq.SignedBeaconBlock,
     signedEnvelope: NoEnvelope | ForkySignedExecutionPayloadEnvelope):
     Result[void, string] =
   const consensusFork = typeof(signedBlock).kind
@@ -676,7 +678,7 @@ proc verifyPayload(
 proc verifyPayload(
     self: ref BlockProcessor,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
-                 pq.SignedBeaconBlock,
+                 izar.SignedBeaconBlock | pq.SignedBeaconBlock,
     signedEnvelope: ForkySignedExecutionPayloadEnvelope,
 ): Result[OptimisticStatus, PayloadVerifierError] =
   verifyPayloadOnCL(signedBlock, signedEnvelope).isOkOr:
@@ -688,9 +690,11 @@ proc verifyPayload(
 
 proc verifyEnvelope(
     dag: ChainDAGRef,
-    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                 izar.SignedBeaconBlock,
     signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope,
+                    heze.SignedExecutionPayloadEnvelope |
+                    izar.SignedExecutionPayloadEnvelope,
 ): bool =
   template bid: auto =
     signedBlock.message.body.signed_execution_payload_bid.message
@@ -1177,7 +1181,7 @@ proc addBlock*(
 proc storeBackfillPayload(
     self: var BlockProcessor,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
-                 pq.SignedBeaconBlock,
+                 izar.SignedBeaconBlock | pq.SignedBeaconBlock,
     signedEnvelope: ForkySignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
 ): Result[void, PayloadVerifierError] =
@@ -1214,7 +1218,7 @@ proc storeBackfillPayload(
 proc storePayload(
     self: ref BlockProcessor,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
-                 pq.SignedBeaconBlock,
+                 izar.SignedBeaconBlock | pq.SignedBeaconBlock,
     signedEnvelope: ForkySignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
     maybeFinalized: bool,
@@ -1332,7 +1336,7 @@ proc storePayload(
 proc addPayload*(
     self: ref BlockProcessor,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
-                 pq.SignedBeaconBlock,
+                 izar.SignedBeaconBlock | pq.SignedBeaconBlock,
     signedEnvelope: ForkySignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
     maybeFinalized = false,
@@ -1401,8 +1405,8 @@ proc addPayload*(
 
 proc enqueuePayload*(
     self: ref BlockProcessor,
-    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock | izar.SignedBeaconBlock |
-          pq.SignedBeaconBlock) =
+    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+          izar.SignedBeaconBlock | pq.SignedBeaconBlock) =
   ## Enqueue payload processing by block that is a valid block.
 
   template bid(): auto = blck.message.body.signed_execution_payload_bid

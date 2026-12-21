@@ -43,7 +43,7 @@ template graffiti*(input: string): GraffitiBytes =
   GraffitiBytes.init(input)
 
 template SignedEnvelopeFor(BB: typedesc): typedesc =
-  when BB.kind >= ConsensusFork.Izar:
+  when BB.kind == ConsensusFork.Izar:
     izar.SignedExecutionPayloadEnvelope
   elif BB.kind >= ConsensusFork.Heze:
     heze.SignedExecutionPayloadEnvelope

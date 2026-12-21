@@ -1123,7 +1123,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
                                          $UnsupportedForkError)
       of ConsensusFork.Electra .. ConsensusFork.Fulu:
         addDecodedProofs(electra.SignedAggregateAndProof)
-      of ConsensusFork.Gloas, ConsensusFork.Heze:
+      of ConsensusFork.Gloas .. ConsensusFork.Izar:
         addDecodedProofs(gloas.SignedAggregateAndProof)
       of ConsensusFork.Pq:
         return RestApiResponse.jsonError(

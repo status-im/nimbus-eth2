@@ -569,7 +569,6 @@ func get_beacon_proposer_indices*(
   ## Return the proposer indices for the given `epoch`.
   let seed = get_seed(state, epoch, DOMAIN_BEACON_PROPOSER)
 
-  debugGloasComment "temporary workaround for Gloas"
   when state is pq.BeaconState:
     # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-get_beacon_proposer_indices
     # [Modified in PQ:EIP8558] Proposers are drawn from all the attesting

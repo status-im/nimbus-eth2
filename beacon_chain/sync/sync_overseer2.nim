@@ -1210,7 +1210,7 @@ proc verifyBlock(
 ): Future[Result[void, SyncVerifierError]] {.
   async: (raw: true, raises: [CancelledError]).} =
   withBlck(signedBlock[]):
-    when consensusFork == ConsensusFork.Heze:
+    when consensusFork in [ConsensusFork.Heze, ConsensusFork.Izar]:
       raiseAssert "Unsupported fork!"
     else:
       verifyBlock(overseer, forkyBlck, maybeFinalized)
@@ -1350,6 +1350,8 @@ proc getMissingBlocksRequest(
   var
     duplicates: HashSet[Eth2Digest]
     res: seq[Eth2Digest]
+
+  let dag = overseer.consensusManager.dag
 
   while len(res) < peerEntry.maxBlocksPerRequest:
     if len(peerEntry.pendingRoots) == 0:
