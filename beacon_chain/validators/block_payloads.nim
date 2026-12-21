@@ -36,7 +36,7 @@ import
   chronicles,
   results,
   ../consensus_object_pools/
-    [attestation_pool, consensus_manager, execution_payload_pool,
+    [attestation_pool, common_tools, consensus_manager, execution_payload_pool,
      payload_attestation_pool],
   ../spec/[forks, state_transition, state_transition_block],
   ../spec/mev/rest_mev_calls,
@@ -577,6 +577,52 @@ proc getExecutionPayloadBidFromBuilder(
     )
   ok(res.data)
 
+func checkProposerPreferences*(
+    bid: gloas.ExecutionPayloadBid,
+    preferences: ProposerPreferences,
+    parent_gas_limit: Opt[uint64]): Result[void, cstring] =
+  if not (bid.fee_recipient == preferences.fee_recipient):
+    return err("bid's fee recipient does not match the proposer's preference")
+
+  if parent_gas_limit.isSome and not is_gas_limit_target_compatible(
+      parent_gas_limit.get(), bid.gas_limit, preferences.target_gas_limit):
+    return err("bid's gas limit is not compatible with the proposer's target")
+
+  ok()
+
+proc checkProposerPreferences(
+    node: BeaconNode, bid: gloas.ExecutionPayloadBid,
+    proposerPubkey: ValidatorPubKey,
+    proposerIndex: Opt[ValidatorIndex]): Result[void, cstring] =
+  let
+    parentBlck = node.dag.getBlockRef(bid.parent_block_root).valueOr:
+      return err("bid's parent block root is not a known beacon block")
+    dependentRoot = node.dag.get_dependent_root(parentBlck.bid, bid.slot)
+    seenBucket = uint64(bid.slot.epoch()) mod (MIN_SEED_LOOKAHEAD + 2)
+    seenKey = uint64(bid.slot) mod SLOTS_PER_EPOCH
+    executionParent =
+      node.dag.executionParent(parentBlck, bid.parent_block_hash).valueOr:
+        return err("bid's parent block hash is not a known execution payload")
+
+  var parent_gas_limit = Opt.none(uint64)
+  withConsensusFork(
+      node.dag.cfg.consensusForkAtEpoch(executionParent.slot.epoch())):
+    when consensusFork >= ConsensusFork.Gloas:
+      let parentPayload = node.dag.db.getExecutionPayloadEnvelope(
+          consensusFork, executionParent.root).valueOr:
+        return err("bid's parent block hash is not a known execution payload")
+      parent_gas_limit = Opt.some(parentPayload.message.payload.gas_limit)
+
+  var preferences = ProposerPreferences(
+    fee_recipient: node.consensusManager[].getFeeRecipient(
+      proposerPubkey, proposerIndex, bid.slot.epoch()),
+    target_gas_limit: node.consensusManager[].getGasLimit(proposerPubkey))
+  node.processor.seenProposerPreferences[seenBucket][seenKey].withValue(
+      dependentRoot, pref):
+    preferences = pref[].message
+
+  checkProposerPreferences(bid, preferences, parent_gas_limit)
+
 proc getBuilderExecutionPayloadBid(
     node: BeaconNode,
     consensusFork: static ConsensusFork,
@@ -587,6 +633,7 @@ proc getBuilderExecutionPayloadBid(
     parent_block_hash: Eth2Digest,
     parent_block_root: Eth2Digest,
     proposerPubkey: ValidatorPubKey,
+    proposerIndex: Opt[ValidatorIndex],
 ): Future[Opt[gloas.SignedExecutionPayloadBid]] {.async: (raises: [CancelledError]).} =
   template scopedDebug(msg: untyped, args: varargs[untyped]) =
     debug msg, url = url, slot = slot, args
@@ -614,6 +661,12 @@ proc getBuilderExecutionPayloadBid(
     scopedDebug "Builder getBid API: invalid bid", err = error()
     return Opt.none(gloas.SignedExecutionPayloadBid)
 
+  node.checkProposerPreferences(
+      signedBid.message, proposerPubkey, proposerIndex).isOkOr:
+    scopedDebug "Builder getBid API: bid does not match proposer preferences",
+      err = error()
+    return Opt.none(gloas.SignedExecutionPayloadBid)
+
   scopedDebug "Builder getBid API: success", bid = shortLog(signedBid.message)
   Opt.some(signedBid)
 
@@ -634,7 +687,7 @@ proc getBuilderExecutionPayloadBid*(
     return Opt.none(gloas.SignedExecutionPayloadBid)
   await node.getBuilderExecutionPayloadBid(
     consensusFork, proposalState, url, requestAuth, slot,
-    parent_block_hash, parent_block_root, proposer.pubkey())
+    parent_block_hash, parent_block_root, proposer.pubkey(), proposer.index)
 
 proc getBuilderBid(
     node: BeaconNode,
@@ -1125,7 +1178,7 @@ proc makeBlockAndMaybeEnvelopeForHeadAndSlot*(
   let builderFuts = builderConfig.builders.mapIt:
     node.getBuilderExecutionPayloadBid(
       consensusFork, state, string.fromBytes(it.url.asSeq()), it.auth, slot,
-      parentBlockHash, parentBlockRoot, proposerKey)
+      parentBlockHash, parentBlockRoot, proposerKey, Opt.some(validator_index))
 
   let engineBidOpt = await node.getExecutionPayload(
     consensusFork, head, state, validator_index, proposerKey,
