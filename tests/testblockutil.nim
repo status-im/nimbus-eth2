@@ -115,6 +115,16 @@ proc makeDepositData*(
       version == defaultRuntimeConfig.GENESIS_FORK_VERSION:
     cache[i] = result
 
+func attachMerkleProofs*(deposits: var openArray[Deposit]): Eth2Digest =
+  let depositData =
+    HashList[DepositData, Limit(1'i64 shl DEPOSIT_CONTRACT_TREE_DEPTH)].init(
+      deposits.mapIt(it.data))
+  for i, deposit in deposits.mpairs:
+    depositData.build_proof(
+      GeneralizedIndex((2'u64 shl DEPOSIT_CONTRACT_TREE_DEPTH) + i.uint64),
+      deposit.proof).expect("Valid index")
+  hash_tree_root(depositData)
+
 func makeFakeHash*(i: int): Eth2Digest =
   var bytes = uint64(i).toBytesLE()
   static: doAssert sizeof(bytes) <= sizeof(result.data)
