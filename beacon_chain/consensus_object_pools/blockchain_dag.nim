@@ -1012,14 +1012,13 @@ proc updateBeaconMetrics(
     beacon_active_validators.set(active_validators)
     beacon_current_active_validators.set(active_validators)
 
-    beacon_head_execution_number.set(
-      when consensusFork >= ConsensusFork.Bellatrix and
-          consensusFork < ConsensusFork.Gloas:
-        debugGloasComment "handle correctly for gloas"
-        forkyState.data.latest_execution_payload_header.block_number.toGaugeValue
-      else:
-        0'u64.toGaugeValue
-    )
+    when consensusFork < ConsensusFork.Gloas:
+      beacon_head_execution_number.set(
+        when consensusFork >= ConsensusFork.Bellatrix:
+          forkyState.data.latest_execution_payload_header.block_number.toGaugeValue
+        else:
+          0'u64.toGaugeValue
+      )
 
 proc updateHeadBlockMetrics*(headBlockId: BlockId) =
   beacon_head_root.set(headBlockId.root.toGaugeValue)
@@ -3043,6 +3042,14 @@ proc updateHeadExecutionPayload*(
     return
 
   dag.headPayloadFull = full
+
+  if full:
+    withConsensusFork(dag.cfg.consensusForkAtEpoch(dag.head.slot.epoch)):
+      when consensusFork >= ConsensusFork.Gloas:
+        dag.db.getExecutionPayloadEnvelope(
+            consensusFork, dag.head.root).isErrOr:
+          beacon_head_execution_number.set(
+            value.message.payload.block_number.toGaugeValue)
 
   if not isNil(dag.onHeadV2Changed):
     # https://github.com/ethereum/beacon-APIs/blob/v5.0.0-alpha.2/apis/eventstream/index.yaml#L62-L66
