@@ -1326,7 +1326,12 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
             return RestApiResponse.jsonError(Http400, InvalidBlockObjectError)
 
           static: doAssert high(ConsensusFork) == ConsensusFork.Pq
-          when consensusFork == ConsensusFork.Heze:
+          when consensusFork == ConsensusFork.Izar:
+            debugIzarComment "stub: izar block routing"
+            debugIzarComment("data columns")
+            await node.router.routeSignedBeaconBlock(
+              forkyBlck, checkValidator = true)
+          elif consensusFork == ConsensusFork.Heze:
             debugHezeComment "stub: heze block routing"
             debugHezeComment("data columns")
             await node.router.routeSignedBeaconBlock(
@@ -1660,7 +1665,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
         return RestApiResponse.jsonError(Http400,
                                          UnsupportedForkError,
                                          $UnsupportedForkError)
-      of ConsensusFork.Electra .. ConsensusFork.Gloas, ConsensusFork.Heze:
+      of ConsensusFork.Electra .. ConsensusFork.Izar:
         decodeAttestations(electra.SingleAttestation)
       of ConsensusFork.Pq:
         # Each carries the XMSS signature of its attester
@@ -1765,7 +1770,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
         decodeAttesterSlashing(electra.AttesterSlashing)
       of ConsensusFork.Pq:
         decodeAttesterSlashing(pq.AttesterSlashing)
-      of ConsensusFork.Gloas, ConsensusFork.Heze:
+      of ConsensusFork.Gloas .. ConsensusFork.Izar:
         decodeAttesterSlashing(gloas.AttesterSlashing)
 
   # https://ethereum.github.io/beacon-APIs/#/Beacon/getPoolProposerSlashings

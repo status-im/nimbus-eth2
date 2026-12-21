@@ -425,11 +425,22 @@ func maybeUpgradeState*(
     while state.kind < curFork:
       withState(state):
         when consensusFork == ConsensusFork.Heze:
-          let newState =
-            (ref ForkedHashedBeaconState)(kind: ConsensusFork.Pq)
-          newState[].pqData.data =
-            upgrade_to_pq(cfg, state.hezeData.data, cache)
-          state = move(newState[])
+          # PQ follows Heze, and a network that schedules PQ does not
+          # schedule Izar
+          if curFork == ConsensusFork.Izar:
+            let newState =
+              (ref ForkedHashedBeaconState)(kind: ConsensusFork.Izar)
+            newState[].izarData.data =
+              upgrade_to_next(cfg, state.hezeData.data, cache)
+            state = move(newState[])
+          else:
+            let newState =
+              (ref ForkedHashedBeaconState)(kind: ConsensusFork.Pq)
+            newState[].pqData.data =
+              upgrade_to_pq(cfg, state.hezeData.data, cache)
+            state = move(newState[])
+        elif consensusFork == ConsensusFork.Izar:
+          raiseAssert "PQ does not follow Izar"
         elif consensusFork == ConsensusFork.Pq:
           raiseAssert "No fork is scheduled after PQ"
         elif consensusFork < high(ConsensusFork):

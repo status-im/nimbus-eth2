@@ -1538,6 +1538,7 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     removeFuluMessageHandlers,
     removeGloasMessageHandlers,
     removeGloasMessageHandlers,    # heze (gloas handlers, different forkDigest)
+    removeGloasMessageHandlers,    # izar (gloas handlers, different forkDigest)
     removePqMessageHandlers
   ]
 
@@ -1556,6 +1557,7 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     addFuluMessageHandlers,
     addGloasMessageHandlers,
     addGloasMessageHandlers,    # heze (gloas handlers, different forkDigest)
+    addGloasMessageHandlers,    # izar (gloas handlers, different forkDigest)
     addPqMessageHandlers
   ]
 
@@ -1826,7 +1828,13 @@ func formatNextConsensusFork(
   if consensusFork == ConsensusFork.high:
     return Opt.none(string)
   let
-    nextConsensusFork = consensusFork.succ()
+    nextConsensusFork =
+      # PQ follows Heze on a network that does not schedule Izar
+      if consensusFork == ConsensusFork.Heze and
+          node.dag.cfg.IZAR_FORK_EPOCH == FAR_FUTURE_EPOCH:
+        ConsensusFork.Pq
+      else:
+        consensusFork.succ()
     nextForkEpoch = node.dag.cfg.consensusForkEpoch(nextConsensusFork)
   if nextForkEpoch == FAR_FUTURE_EPOCH:
     return Opt.none(string)

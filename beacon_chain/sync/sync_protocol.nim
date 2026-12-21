@@ -158,7 +158,7 @@ proc readChunkPayload*(
       return neterr InvalidContextBytes
 
   withConsensusFork(contextFork):
-    when consensusFork >= ConsensusFork.Izar:
+    when consensusFork == ConsensusFork.Izar:
       let res = await readChunkPayload(
         conn, peer, izar.SignedExecutionPayloadEnvelope)
       if res.isOk:

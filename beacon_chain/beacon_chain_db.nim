@@ -608,6 +608,10 @@ proc new*(T: type BeaconChainDB,
         kvStore db.openKvStore("heze_state_no_validator_pubkeys").expectDb()
       else:
         nil,
+      if cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
+        kvStore db.openKvStore("izar_state_no_validator_pubkeys").expectDb()
+      else:
+        nil,
       # PQ states are stored whole: XMSS keys are not split off
       if cfg.PQ_FORK_EPOCH != FAR_FUTURE_EPOCH:
         kvStore db.openKvStore("pq_state").expectDb()
@@ -649,7 +653,8 @@ proc new*(T: type BeaconChainDB,
 
   let blobs = kvStore db.openKvStore("deneb_blobs").expectDb()
 
-  # PQ and Heze reuse `gloas.DataColumnSidecar`, so they share the Gloas table
+  # Heze, Izar and PQ reuse `gloas.DataColumnSidecar`, so they share the Gloas
+  # table
   let gloasColumns =
     if cfg.GLOAS_FORK_EPOCH != FAR_FUTURE_EPOCH:
       kvStore db.openKvStore("gloas_columns").expectDb()
@@ -666,6 +671,7 @@ proc new*(T: type BeaconChainDB,
     kvStore db.openKvStore("fulu_columns").expectDb(),
     gloasColumns, # Gloas
     gloasColumns, # Heze
+    gloasColumns, # Izar
     gloasColumns  # PQ
   ]
 
@@ -1002,7 +1008,7 @@ proc delDataColumnSidecars*(
   let tableName =
     case consensusFork
     of ConsensusFork.Fulu: "fulu_columns"
-    of ConsensusFork.Gloas, ConsensusFork.Pq, ConsensusFork.Heze:
+    of ConsensusFork.Gloas .. ConsensusFork.Pq:
       "gloas_columns"
     else: return 0
 

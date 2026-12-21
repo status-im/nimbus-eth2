@@ -1115,7 +1115,11 @@ func checkForkConsistency(cfg: RuntimeConfig) =
   assertForkEpochOrder(cfg.ELECTRA_FORK_EPOCH, cfg.FULU_FORK_EPOCH)
   assertForkEpochOrder(cfg.FULU_FORK_EPOCH, cfg.GLOAS_FORK_EPOCH)
   assertForkEpochOrder(cfg.GLOAS_FORK_EPOCH, cfg.HEZE_FORK_EPOCH)
+  assertForkEpochOrder(cfg.HEZE_FORK_EPOCH, cfg.IZAR_FORK_EPOCH)
   assertForkEpochOrder(cfg.HEZE_FORK_EPOCH, cfg.PQ_FORK_EPOCH)
+  # PQ follows Heze: a network that schedules PQ does not schedule Izar
+  doAssert cfg.IZAR_FORK_EPOCH == FAR_FUTURE_EPOCH or
+           cfg.PQ_FORK_EPOCH == FAR_FUTURE_EPOCH
 
   doAssert isSorted(cfg.BLOB_SCHEDULE, cmp = cmpBlobParameters)
 

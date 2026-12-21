@@ -1222,43 +1222,7 @@ func process_validator_pq_registration_request*(
         request.pq_data.data.toOpenArray(0, 39):
       return
 
-      (validator_index, request.pq_data)
-    else:
-      # The last 48 bytes of the PQ data are the public key of the target
-      let
-        target_pubkey = ValidatorPubKey(blob: toArray(
-          RawPubKeySize, request.pq_data.data.toOpenArray(32, 79)))
-        target_index = findValidatorIndex(
-            state.validators.asSeq, bucketSortedValidators,
-            target_pubkey).valueOr:
-          return
-
-      # Verify the target is another validator
-      if target_index == validator_index:
-        return
-
-      # Verify the sweep threshold is zero
-      if request.sweep_threshold != 0:
-        return
-
-      # Verify the target is active
-      if not is_active_validator(
-          state.validators.item(target_index), get_current_epoch(state)):
-        return
-
-      # Verify the target has registered for itself
-      var target_registered = false
-      for registration in state.validator_pq_registrations:
-        if registration.validator_index == target_index.uint64 and
-            registration.target_index == registration.validator_index:
-          target_registered = true
-          break
-      if not target_registered:
-        return
-
-      (target_index, default(heze.Bytes80))
-
-  # Overwrite an existing registration for the validator
+  # Overwrite an existing registration for this validator
   for i in 0 ..< state.validator_pq_registrations.len:
     if state.validator_pq_registrations.item(i).validator_index ==
         validator_index.uint64:
@@ -1468,7 +1432,8 @@ proc can_process_execution_payload_bid_impl[S, B](
 
 # `proposal_slot` only for spec tests of unreachable combos
 template can_process_execution_payload_bid*(
-    cfg: RuntimeConfig, state: gloas.BeaconState | heze.BeaconState,
+    cfg: RuntimeConfig, state: gloas.BeaconState | heze.BeaconState |
+                               izar.BeaconState,
     signed_bid: gloas.SignedExecutionPayloadBid,
     proposal_slot: Slot, flags = default(UpdateFlags)): Result[void, cstring] =
   cfg.can_process_execution_payload_bid_impl(
@@ -1518,7 +1483,8 @@ proc process_execution_payload_bid_impl[S, B](
   ok(parent_slot)
 
 proc process_execution_payload_bid*(
-    cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState),
+    cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState |
+                                    izar.BeaconState),
     signed_bid: gloas.SignedExecutionPayloadBid,
     cache: var StateCache): Result[Slot, cstring] =
   cfg.process_execution_payload_bid_impl(state, signed_bid, cache)
@@ -2083,6 +2049,33 @@ proc process_block*(
 proc process_block*(
     cfg: RuntimeConfig,
     state: var heze.BeaconState, blck: heze.SomeBeaconBlock,
+    flags: UpdateFlags, cache: var StateCache): Result[BlockRewards, cstring] =
+  ## When there's a new block, we need to verify that the block is sane and
+  ## update the state accordingly - the state is left in an unknown state when
+  ## block application fails (!)
+
+  ? process_parent_execution_payload(cfg, state, blck, flags, cache)
+  ? process_block_header(state, blck, flags, cache)
+  ? process_withdrawals(state)
+  let parent_slot = ? process_execution_payload_bid(
+    cfg, state, blck.body.signed_execution_payload_bid, cache)
+  ? process_randao(state, blck.body, flags, cache)
+
+  let
+    total_active_balance = get_total_active_balance(state, cache)
+    base_reward_per_increment =
+      get_base_reward_per_increment(total_active_balance)
+  var operations_rewards = ? process_operations(
+    cfg, state, blck.body, base_reward_per_increment, flags, cache,
+    parent_slot)
+  operations_rewards.sync_aggregate = ? process_sync_aggregate(
+    state, blck.body.sync_aggregate, total_active_balance, flags, cache)
+
+  ok(operations_rewards)
+
+proc process_block*(
+    cfg: RuntimeConfig,
+    state: var izar.BeaconState, blck: izar.SomeBeaconBlock,
     flags: UpdateFlags, cache: var StateCache): Result[BlockRewards, cstring] =
   ## When there's a new block, we need to verify that the block is sane and
   ## update the state accordingly - the state is left in an unknown state when

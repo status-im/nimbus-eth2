@@ -595,7 +595,7 @@ proc addBackfillBlock*(
 proc addHeadExecutionPayload*(
     dag: ChainDAGRef,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
-                 pq.SignedBeaconBlock,
+                 izar.SignedBeaconBlock | pq.SignedBeaconBlock,
     signedEnvelope: ForkySignedExecutionPayloadEnvelope,
     optimisticStatus: OptimisticStatus,
 ): Result[BlockRef, PayloadVerifierError] =

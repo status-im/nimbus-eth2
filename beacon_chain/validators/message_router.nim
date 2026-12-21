@@ -800,7 +800,7 @@ proc validateAndPublishEnvelope*(
 proc routeExecutionPayloadEnvelope*(
     router: ref MessageRouter,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
-                 pq.SignedBeaconBlock,
+                 izar.SignedBeaconBlock | pq.SignedBeaconBlock,
     signedEnvelope: ForkySignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
     local = false

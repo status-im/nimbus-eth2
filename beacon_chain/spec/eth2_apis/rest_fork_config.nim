@@ -123,6 +123,10 @@ func getConsensusForkConfig*(
           # The PQ fork is not on the schedule of networks that do not
           # configure it, where the forks after it follow those before it
           continue
+        if fork == ConsensusFork.Izar and
+            config[fork].epoch == FAR_FUTURE_EPOCH:
+          # Nor is Izar on the schedule of PQ networks, where PQ follows Heze
+          continue
         if config[fork].epoch < config[prior].epoch:
           return err(
             "Fork epochs are inconsistent, " & $fork &

@@ -41,9 +41,11 @@ func all_blob_versioned_hashes*(
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.4/specs/deneb/beacon-chain.md#is_valid_versioned_hashes
 func is_valid_versioned_hashes*(
     blck: deneb.BeaconBlock | electra.BeaconBlock | fulu.BeaconBlock |
-          gloas.BeaconBlock | heze.BeaconBlock | pq.BeaconBlock,
+          gloas.BeaconBlock | heze.BeaconBlock | izar.BeaconBlock |
+          pq.BeaconBlock,
     envelope: NoEnvelope | gloas.ExecutionPayloadEnvelope |
-              heze.ExecutionPayloadEnvelope | PqExecutionPayloadEnvelope,
+              heze.ExecutionPayloadEnvelope | izar.ExecutionPayloadEnvelope |
+              PqExecutionPayloadEnvelope,
 ): Result[void, string] =
   const consensusFork = typeof(blck).kind
 

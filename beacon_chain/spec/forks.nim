@@ -60,7 +60,8 @@ type
     Heze = "heze"
     Izar = "izar"
     Pq = "pq"
-      ## PQ follows Heze, whose PQ registrations it takes the keys of
+      ## PQ follows Heze, whose PQ registrations it takes the keys of. A
+      ## network that schedules PQ leaves Izar unscheduled
 
   ForkyBeaconState* =
     phase0.BeaconState |
@@ -836,6 +837,8 @@ template ExecutionRequests*(kind: static ConsensusFork): typedesc =
 template ExecutionPayloadEnvelope*(kind: static ConsensusFork): typedesc =
   when kind == ConsensusFork.Pq:
     PqExecutionPayloadEnvelope
+  elif kind >= ConsensusFork.Izar:
+    izar.ExecutionPayloadEnvelope
   elif kind >= ConsensusFork.Heze:
     heze.ExecutionPayloadEnvelope
   elif kind >= ConsensusFork.Gloas:
@@ -847,6 +850,8 @@ template SignedExecutionPayloadEnvelope*(
     kind: static ConsensusFork): typedesc =
   when kind == ConsensusFork.Pq:
     PqSignedExecutionPayloadEnvelope
+  elif kind >= ConsensusFork.Izar:
+    izar.SignedExecutionPayloadEnvelope
   elif kind >= ConsensusFork.Heze:
     heze.SignedExecutionPayloadEnvelope
   elif kind >= ConsensusFork.Gloas:
@@ -858,6 +863,8 @@ template TrustedSignedExecutionPayloadEnvelope*(
     kind: static ConsensusFork): typedesc =
   when kind == ConsensusFork.Pq:
     PqTrustedSignedExecutionPayloadEnvelope
+  elif kind >= ConsensusFork.Izar:
+    izar.TrustedSignedExecutionPayloadEnvelope
   elif kind >= ConsensusFork.Heze:
     heze.TrustedSignedExecutionPayloadEnvelope
   elif kind >= ConsensusFork.Gloas:
@@ -923,6 +930,7 @@ template Forky*(
 template withAll*(
     x: typedesc[ConsensusFork], body: untyped): untyped =
   static: doAssert ConsensusFork.high == ConsensusFork.Pq
+  debugIzarComment "add Izar to withAll (currently only used by tests)"
   block:
     const consensusFork {.inject, used.} = ConsensusFork.Pq
     body
@@ -1020,6 +1028,7 @@ template PayloadAttributes*(
 
 # `eth2_merkleization` cannot import `forks` (circular), so the check is here
 debugHezeComment "actually verify this"
+debugIzarComment "actually verify this"
 static: doAssert ConsensusFork.high == ConsensusFork.Pq,
   "eth2_merkleization has been checked and `hash_tree_root` is up to date"
 
@@ -1321,7 +1330,8 @@ func consensusForkAtEpoch*(cfg: RuntimeConfig, epoch: Epoch): ConsensusFork =
   ## Return the current fork for the given epoch.
   static:
     doAssert high(ConsensusFork) == ConsensusFork.Pq
-    doAssert ConsensusFork.Pq        > ConsensusFork.Heze
+    doAssert ConsensusFork.Pq        > ConsensusFork.Izar
+    doAssert ConsensusFork.Izar      > ConsensusFork.Heze
     doAssert ConsensusFork.Heze      > ConsensusFork.Gloas
     doAssert ConsensusFork.Gloas     > ConsensusFork.Fulu
     doAssert ConsensusFork.Fulu      > ConsensusFork.Electra
@@ -1333,6 +1343,7 @@ func consensusForkAtEpoch*(cfg: RuntimeConfig, epoch: Epoch): ConsensusFork =
     doAssert GENESIS_EPOCH == 0
 
   if   epoch >= cfg.PQ_FORK_EPOCH:        ConsensusFork.Pq
+  elif epoch >= cfg.IZAR_FORK_EPOCH:      ConsensusFork.Izar
   elif epoch >= cfg.HEZE_FORK_EPOCH:      ConsensusFork.Heze
   elif epoch >= cfg.GLOAS_FORK_EPOCH:     ConsensusFork.Gloas
   elif epoch >= cfg.FULU_FORK_EPOCH:      ConsensusFork.Fulu
@@ -1755,10 +1766,10 @@ func nextForkEpochAtEpoch*(cfg: RuntimeConfig, epoch: Epoch): Epoch =
     # New post-Fulu forks are picked up automatically via the enum.
     var res = FAR_FUTURE_EPOCH
     for fork in ConsensusFork.Fulu .. high(ConsensusFork):
+      # Not the first later fork: PQ follows Heze where Izar is unscheduled
       let forkEpoch = cfg.consensusForkEpoch(fork)
-      if forkEpoch > epoch:
+      if forkEpoch > epoch and forkEpoch < res:
         res = forkEpoch
-        break
     for entry in cfg.BLOB_SCHEDULE:
       if entry.EPOCH > epoch and entry.EPOCH < res:
         res = entry.EPOCH
@@ -1834,6 +1845,7 @@ func getForkSchedule*(cfg: RuntimeConfig): array[10, Fork] =
   ## This procedure is used by HTTP REST framework and validator client.
   ##
   ## NOTE: Update this procedure when new fork will be scheduled.
+  debugIzarComment "add izarFork to getForkSchedule"
   static: doAssert high(ConsensusFork) == ConsensusFork.Pq
   [cfg.genesisFork(), cfg.altairFork(), cfg.bellatrixFork(), cfg.capellaFork(),
    cfg.denebFork(), cfg.electraFork(), cfg.fuluFork(), cfg.gloasFork(),
@@ -1968,6 +1980,8 @@ func init*(T: type ForkDigests,
             cfg, genesis_validators_root, cfg.GLOAS_FORK_EPOCH)),
            (cfg.HEZE_FORK_EPOCH, ConsensusFork.Heze, compute_fork_digest_fulu(
             cfg, genesis_validators_root, cfg.HEZE_FORK_EPOCH)),
+           (cfg.IZAR_FORK_EPOCH, ConsensusFork.Izar, compute_fork_digest_fulu(
+            cfg, genesis_validators_root, cfg.IZAR_FORK_EPOCH)),
            (cfg.PQ_FORK_EPOCH, ConsensusFork.Pq, compute_fork_digest_fulu(
             cfg, genesis_validators_root, cfg.PQ_FORK_EPOCH))]
             .filterIt(it[0] != FAR_FUTURE_EPOCH and
