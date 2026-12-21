@@ -531,8 +531,12 @@ proc proposeBlockAux(
               if builderClient.isOk():
                 proc handleSubmitBlockToBuilder():
                     Future[void] {.async: (raises: [CancelledError]).} =
-                  discard await submitBlockToBuilder(
-                    builderClient.get(), signedBlock)
+                  (await submitBlockToBuilder(
+                      builderClient.get(), signedBlock)).isOkOr:
+                    debug "Failed to submit block to builder",
+                      slot, blockRoot = shortLog(blockRoot),
+                      builderUrl = value().url.get(), err = error
+
                 asyncSpawn handleSubmitBlockToBuilder()
               else:
                 debug "Failed to create client for the winning bid builder",

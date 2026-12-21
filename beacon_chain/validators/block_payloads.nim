@@ -758,7 +758,8 @@ proc makeBuilderBlock*(
 
 proc makeGloasBuilderBlock*(
     node: BeaconNode,
-    state: var (gloas.HashedBeaconState | heze.HashedBeaconState),
+    state: var (gloas.HashedBeaconState | heze.HashedBeaconState |
+                izar.HashedBeaconState),
     cache: var StateCache,
     validator_index: ValidatorIndex,
     randao_reveal: ValidatorSig,
