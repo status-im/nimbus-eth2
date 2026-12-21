@@ -13,7 +13,6 @@ import
   taskpools,
   libp2p/[peerinfo, switch],
   ../beacon_chain/[beacon_chain_db, conf],
-  ../beacon_chain/el/merkle_minimal,
   ../beacon_chain/spec/[
     beaconstate, column_map, forks, helpers, peerdas_helpers,
     state_transition],
