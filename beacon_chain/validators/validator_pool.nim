@@ -159,6 +159,8 @@ type
     xmssLeafRecord*: XmssLeafRecord
       ## The leaf counters of the XMSS keys of PQ validators, kept across
       ## restarts
+    pqFirstUnusedLeaf*: uint64
+      ## Where the leaf counters of XMSS keys without a record start
     pqTaskpool*: Taskpool
       ## Threads that make the XMSS signatures of PQ validators
     pqKeyRanges*: Opt[PqKeyRanges]
@@ -1290,6 +1292,7 @@ proc initPqKeys*(pool: var ValidatorPool, caches: XmssTreeCaches) =
     validator.pqKeys = PqValidatorKeys(
       xmss: key,
       vrf: vrf,
+      leafCounter: XMSSLeafCounter(next_leaf_index: pool.pqFirstUnusedLeaf),
       leafRecord: pool.xmssLeafRecord,
       taskpool: pool.pqTaskpool)
     debug "Derived PQ validator keys",
