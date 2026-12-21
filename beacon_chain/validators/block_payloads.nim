@@ -671,7 +671,7 @@ proc getBuilderExecutionPayloadBid(
   scopedDebug "Builder getBid API: success", bid = shortLog(signedBid.message)
   Opt.some(signedBid)
 
-proc getBuilderExecutionPayloadBid*(
+proc getBuilderExecutionPayloadBid(
     node: BeaconNode,
     consensusFork: static ConsensusFork,
     proposalState: ref ForkedHashedBeaconState,
@@ -1172,6 +1172,7 @@ proc collectGloasBids(
           node.getBuilderExecutionPayloadBid(
             consensusFork, proposalState, string.fromBytes(it.url.asSeq()),
             it.auth, slot, parentBlockHash, parentBlockRoot, validator_pubkey,
+            Opt.some(validator_index)
           )
 
     # Request payload from EL
