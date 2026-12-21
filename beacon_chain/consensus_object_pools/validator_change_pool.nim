@@ -313,7 +313,7 @@ proc getBeaconBlockValidatorChanges*(
 
   res
 
-# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#attester-slashings
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/validator.md#attester-slashings
 proc getPqBeaconBlockValidatorChanges*(
     pool: var ValidatorChangePool, cfg: RuntimeConfig,
     state: pq.BeaconState): PqBeaconBlockValidatorChanges =

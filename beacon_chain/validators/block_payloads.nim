@@ -486,7 +486,7 @@ proc getExecutionPayload*(
   ok EngineBid[consensusFork](eps: eps, execution_requests: requests)
 
 # PQ
-# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#execution-requests
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/validator.md#execution-requests
 
 func decodePqPayloadRequests(
     eps: gloas.ExecutionPayloadForSigning): Result[pq.ExecutionRequests, string] =
@@ -520,6 +520,8 @@ func decodePqPayloadRequests(
         decodeInto(builder_preregistrations)
       # [New in PQ]
       of VOLUNTARY_EXIT_REQUEST_TYPE: decodeInto(voluntary_exits)
+      # [New in Izar:EIP8148]
+      of SWEEP_THRESHOLD_REQUEST_TYPE: decodeInto(sweep_thresholds)
       else:
         return err("Execution layer invalid request type")
 
@@ -539,7 +541,7 @@ func makePqExecutionPayloadEnvelope*(
     beacon_block_root: beacon_block_root,
     parent_beacon_block_root: parent_block_root)
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#signed-execution-payload-bid
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/validator.md#signed-execution-payload-bid
 func makePqSelfBuildBid*(
     eps: gloas.ExecutionPayloadForSigning,
     execution_requests: pq.ExecutionRequests,

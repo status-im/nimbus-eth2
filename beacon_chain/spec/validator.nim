@@ -379,7 +379,9 @@ template compute_proposer_index(
         random_byte = (eth2digest(buffer).data)[i mod 32]
         effective_balance = state.validators[candidate_index].effective_balance
       const max_effective_balance =
-        when typeof(state).kind >= ConsensusFork.Electra:
+        when typeof(state).kind == ConsensusFork.Pq:
+          MAX_EFFECTIVE_BALANCE_IZAR.Gwei  # [Modified in Izar:EIP8561]
+        elif typeof(state).kind >= ConsensusFork.Electra:
           MAX_EFFECTIVE_BALANCE_ELECTRA.Gwei  # [Modified in Electra:EIP7251]
         else:
           MAX_EFFECTIVE_BALANCE.Gwei
@@ -424,7 +426,9 @@ template compute_proposer_index(
       rv_buf[0 .. 1] = random_bytes.toOpenArray(offset, offset + 1)
       let  random_value = bytes_to_uint64(rv_buf)
       const max_effective_balance =
-        when typeof(state).kind >= ConsensusFork.Electra:
+        when typeof(state).kind == ConsensusFork.Pq:
+          MAX_EFFECTIVE_BALANCE_IZAR.Gwei  # [Modified in Izar:EIP8561]
+        elif typeof(state).kind >= ConsensusFork.Electra:
           MAX_EFFECTIVE_BALANCE_ELECTRA.Gwei  # [Modified in Electra:EIP7251]
         else:
           MAX_EFFECTIVE_BALANCE.Gwei
@@ -497,7 +501,11 @@ iterator compute_balance_weighted_selection*(
     let
       weight = effective_balances(next_index) * MAX_RANDOM_VALUE
       random_value = bytes_to_uint64(rv_buf)
-      threshold = MAX_EFFECTIVE_BALANCE_ELECTRA * random_value
+      threshold =
+        when state is pq.BeaconState:
+          MAX_EFFECTIVE_BALANCE_IZAR * random_value  # [Modified in Izar:EIP8561]
+        else:
+          MAX_EFFECTIVE_BALANCE_ELECTRA * random_value
 
     if weight >= threshold:
       yield indices[next_index]
@@ -570,7 +578,7 @@ func get_beacon_proposer_indices*(
   let seed = get_seed(state, epoch, DOMAIN_BEACON_PROPOSER)
 
   when state is pq.BeaconState:
-    # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-get_beacon_proposer_indices
+    # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/beacon-chain.md#modified-get_beacon_proposer_indices
     # [Modified in PQ:EIP8558] Proposers are drawn from all the attesting
     # candidates, not only the attesting set
     var indices = newSeqOfCap[ValidatorIndex](state.validators.len)
@@ -787,7 +795,7 @@ func payloadFailSafeInEffect*(
   false
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/phase0/p2p-interface.md#attestation-subnet-subscription
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-compute_subscribed_subnet
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md#modified-compute_subscribed_subnet
 func compute_subscribed_subnet(
     node_id: UInt256, epoch: Epoch, index: uint64,
     nodeOffset: uint64,

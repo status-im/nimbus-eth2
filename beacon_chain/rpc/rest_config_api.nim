@@ -221,6 +221,10 @@ proc installConfigApiHandlers*(router: var RestRouter, node: BeaconNode) =
             "0x" & $cfg.PQ_FORK_VERSION,
           PQ_FORK_EPOCH:
             Base10.toString(uint64(cfg.PQ_FORK_EPOCH)),
+          IZAR_FORK_VERSION:
+            "0x" & $cfg.IZAR_FORK_VERSION,
+          IZAR_FORK_EPOCH:
+            Base10.toString(uint64(cfg.IZAR_FORK_EPOCH)),
           UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY:
             Base10.toString(cfg.UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY),
           CORE_SIZE:

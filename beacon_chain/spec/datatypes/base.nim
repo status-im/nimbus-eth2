@@ -1117,9 +1117,10 @@ func checkForkConsistency(cfg: RuntimeConfig) =
   assertForkEpochOrder(cfg.GLOAS_FORK_EPOCH, cfg.HEZE_FORK_EPOCH)
   assertForkEpochOrder(cfg.HEZE_FORK_EPOCH, cfg.IZAR_FORK_EPOCH)
   assertForkEpochOrder(cfg.HEZE_FORK_EPOCH, cfg.PQ_FORK_EPOCH)
-  # PQ follows Heze: a network that schedules PQ does not schedule Izar
-  doAssert cfg.IZAR_FORK_EPOCH == FAR_FUTURE_EPOCH or
-           cfg.PQ_FORK_EPOCH == FAR_FUTURE_EPOCH
+  # The PQ upgrade applies the Izar upgrade first, in the same slot, so that
+  # Izar is supported only together with PQ
+  doAssert cfg.IZAR_FORK_EPOCH == cfg.PQ_FORK_EPOCH,
+    "IZAR_FORK_EPOCH must be PQ_FORK_EPOCH"
 
   doAssert isSorted(cfg.BLOB_SCHEDULE, cmp = cmpBlobParameters)
 

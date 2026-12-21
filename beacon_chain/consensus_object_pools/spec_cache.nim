@@ -250,7 +250,7 @@ iterator get_ptc*(
 
   const size =
     when state is pq.BeaconState:
-      PTC_SIZE_PQ
+      PTC_SIZE_IZAR
     else:
       PTC_SIZE
   for candidate_index in compute_balance_weighted_selection(

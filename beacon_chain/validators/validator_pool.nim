@@ -991,7 +991,7 @@ proc getBuilderRequestAuthSignature*(
     await v.signData(Web3SignerRequest.init(request_auth))
 
 # PQ: leanXMSS signing
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/validator.md
 #
 # The seeds of the PQ keys of a validator are expanded from its ERC-8517
 # account seed: the secret of its keystore when that is an ERC-8519 one, else
@@ -1390,7 +1390,7 @@ proc xmssSign(
   ## Sign ``signing_root`` at the next unused leaf of the key, in a thread when
   ## the pool has any. The leaf is recorded as used before, on the event loop.
   ##
-  ## https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#protection-best-practices
+  ## https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/validator.md#protection-best-practices
   if v.kind != ValidatorKind.Local:
     return err("PQ signing supports local validators only")
   if v.pqKeys.isNil:

@@ -902,7 +902,7 @@ template gossipMaxSize(cfg: RuntimeConfig, T: untyped): uint32 =
       MAX_BLOBS_PER_BLOCK_ELECTRA: MAX_BLOB_COMMITMENTS_PER_BLOCK
     ).compute_max_data_column_sidecar_size() <= MAX_PAYLOAD_SIZE
     cfg.compute_max_data_column_sidecar_size().uint32
-  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/p2p-interface.md
+  # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md
   # An attester slashing of PQ carries a signature for each attesting index,
   # of which a block holds `MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK`: the
   # gossip limit is that of any message

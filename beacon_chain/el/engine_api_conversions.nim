@@ -340,7 +340,7 @@ proc asEngineExecutionRequests*(
       requests.add @[request_type.byte] & request_data
   requests
 
-# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#modified-get_execution_requests_list
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/beacon-chain.md#modified-get_execution_requests_list
 proc asEngineExecutionRequests*(
     execution_requests: pq.ExecutionRequests): seq[seq[byte]] =
   var requests: seq[seq[byte]]
@@ -361,7 +361,9 @@ proc asEngineExecutionRequests*(
       (BUILDER_PREREGISTRATION_REQUEST_TYPE,
        SSZ.encode(execution_requests.builder_preregistrations)),
       (VOLUNTARY_EXIT_REQUEST_TYPE,
-       SSZ.encode(execution_requests.voluntary_exits))]:
+       SSZ.encode(execution_requests.voluntary_exits)),
+      (SWEEP_THRESHOLD_REQUEST_TYPE,
+       SSZ.encode(execution_requests.sweep_thresholds))]:
     if request_data.len > 0:
       requests.add @[request_type.byte] & request_data
   requests

@@ -479,7 +479,7 @@ proc createAndSendPqAttestation(
     sendAt: Moment) {.async: (raises: [CancelledError]).} =
   ## Sign the attestation and broadcast it, not before ``sendAt``.
   ##
-  ## https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#construct-attestation
+  ## https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/validator.md#construct-attestation
   let signature = (await registered.validator.getPqAttestationSignature(
       fork, genesis_validators_root, registered.data)).valueOr:
     warn "Unable to sign attestation",
@@ -917,7 +917,7 @@ proc proposeBlockAux(
 
   newBlockRef.get()
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#block-and-sidecar-proposal
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/validator.md#block-and-sidecar-proposal
 const PqEnvelopeBroadcastDelay* = chronos.milliseconds(1000)
   ## How long after its block a proposer broadcasts its payload envelope
 
@@ -1464,7 +1464,7 @@ proc createAndSendPqPayloadAttestation(
     node: BeaconNode, fork: Fork, genesis_validators_root: Eth2Digest,
     validator: AttachedValidator, validator_index: ValidatorIndex,
     data: PayloadAttestationData) {.async: (raises: [CancelledError]).} =
-  ## https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#constructing-the-payloadattestationmessage
+  ## https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/validator.md#constructing-the-payloadattestationmessage
   let signature = (await validator.getPqPayloadAttestationSignature(
       fork, genesis_validators_root, data)).valueOr:
     warn "Unable to sign payload attestation",
@@ -1561,7 +1561,7 @@ proc signAndSendPqProposerPreference(
     node: BeaconNode, validator: AttachedValidator,
     fork: Fork, genesis_validators_root: Eth2Digest,
     data: ProposerPreferences) {.async: (raises: [CancelledError]).} =
-  ## https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/validator.md#broadcasting-signedproposerpreferences
+  ## https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/validator.md#broadcasting-signedproposerpreferences
   let signature = (await validator.getPqProposerPreferencesSignature(
       fork, genesis_validators_root, data)).valueOr:
     warn "Unable to sign proposer preferences",
@@ -1765,7 +1765,7 @@ proc sendAggregatedAttestations(
     committees_per_slot = get_committee_count_per_slot(shufflingRef)
 
   if shufflingRef.isPq:
-    # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#attestation-aggregation
+    # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/validator.md#attestation-aggregation
     # A validator is never an aggregator in PQ
     return
 

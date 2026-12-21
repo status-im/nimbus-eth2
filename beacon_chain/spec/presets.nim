@@ -127,6 +127,8 @@ type
     HEZE_FORK_EPOCH*: Epoch
     IZAR_FORK_VERSION*: Version
     IZAR_FORK_EPOCH*: Epoch
+      ## Izar is supported only together with PQ, at `PQ_FORK_EPOCH`: the PQ
+      ## upgrade then applies the Izar upgrade first
 
     # Time parameters
     timeParams*: TimeParams
@@ -136,7 +138,7 @@ type
     UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY*: uint64
       ## Temporary and only for testing: a devnet lowers it to put its
       ## validators into fewer, larger committees
-    # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#attesting-set
+    # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/beacon-chain.md#attesting-set
     CORE_SIZE*: uint64
     ORBIT_SIZE*: uint64
     SHARD_COMMITTEE_PERIOD*: uint64

@@ -137,7 +137,7 @@ import ../beacon_chain/spec/pq_vrf
 suite "PQ VRF tree":
   test "VRF root matches the shared test vector":
     # The test vector of Lighthouse's orb-devnet-0 VRF tree (leanVM
-    # bindings-v0.24.0-beta.1, whose keys 0.24.0 keeps): seed `[9; 32]` over
+    # bindings-v0.24.0-beta.1, whose VRF keys 0.25.0 keeps): seed `[9; 32]` over
     # the slots `0..=1023`
     var seed: array[32, byte]
     for b in seed.mitems: b = 9
@@ -196,27 +196,40 @@ suite "PQ VRF tree":
 import ../beacon_chain/spec/beaconstate
 
 suite "PQ legacy keys":
-  test "Keys of validators that did not register are derived with shake256":
-    # A BLS public key of 48 bytes of 9, and the first 40 bytes of what
-    # SHAKE256 makes of it with the domain byte of each key appended
-    var pubkey: ValidatorPubKey
+  test "Keys of validators that did not register are derived with keccak256":
+    # A BLS public key of 48 bytes of 9: each key is the keccak256 of it with
+    # the domain byte of the key appended, followed by 8 zero bytes. A legacy
+    # deposit key also hashes the withdrawal credentials, here 0x01 ones with
+    # an address of 20 bytes of 0xaa
+    var
+      pubkey: ValidatorPubKey
+      withdrawal_credentials: Eth2Digest
     for i in 0 ..< pubkey.blob.len:
       pubkey.blob[i] = 9
+    withdrawal_credentials.data[0] = ETH1_ADDRESS_WITHDRAWAL_PREFIX
+    for i in 12 ..< 32:
+      withdrawal_credentials.data[i] = 0xaa
     check:
       compute_legacy_xmss_pubkey(pubkey).toHex() ==
-        "0x43844de7232bfa4d10b40a1c6e0503ac87ad4144903bc9dd93de072369aa7dba" &
-        "b5d9911892ff9a31"
+        "0xa1fc67d0715e7a9d5ef9500cb48db0a97e6ea75ae0f415534ac6278103275930" &
+        "0000000000000000"
       compute_legacy_vrf_root(pubkey).toHex() ==
-        "0xf8695a12224a51d6d6e7dc06d8d8f072f7e037dbfd3c2b1c1c28a230cf40f35e" &
-        "8122c6e79fb4aa3e"
+        "0x90ed2a255339d9034607dd7db88e076707bd8e4f1362f17d2f8a931a012b9e1e" &
+        "0000000000000000"
       is_legacy_pubkey(pubkey)
-      compute_deposit_pubkey(pubkey) == compute_legacy_xmss_pubkey(pubkey)
+      compute_deposit_pubkey(pubkey, withdrawal_credentials).toHex() ==
+        "0xe297bf8ad5ede158d84c48195119a18c92436d39d9cea7c478c5edfbeb2e27b6" &
+        "0000000000000000"
+      # A deposit to the same BLS key with other credentials is for another
+      # key, so it cannot top up the validator
+      compute_deposit_pubkey(pubkey, ZERO_HASH) !=
+        compute_deposit_pubkey(pubkey, withdrawal_credentials)
 
   test "An XMSS key in a deposit follows an 8-byte prefix":
     var pubkey: ValidatorPubKey
     for i in 8 ..< pubkey.blob.len:
       pubkey.blob[i] = byte(i)
-    let key = compute_deposit_pubkey(pubkey)
+    let key = compute_deposit_pubkey(pubkey, ZERO_HASH)
     check:
       not is_legacy_pubkey(pubkey)
       key.blob[0] == 8

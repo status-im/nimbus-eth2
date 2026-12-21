@@ -76,7 +76,7 @@ func payload_data_availability*(
   count > tally.threshold(DATA_AVAILABILITY_TIMELY_THRESHOLD)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-should_extend_payload
-# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/fork-choice.md#new-has_payload_vote_margin
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/fork-choice.md#new-has_payload_vote_margin
 func has_payload_vote_margin(
     tally: PtcVoteTally, votes: BitArray[int PTC_SIZE]): bool =
   ## Whether the votes in favor exceed those against by more than
@@ -87,7 +87,7 @@ func has_payload_vote_margin(
       if votes[i]: inc score else: dec score
   score > tally.ptc_size * PROPOSER_SCORE_BOOST.int div 100
 
-# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/fork-choice.md#modified-should_extend_payload
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/fork-choice.md#modified-should_extend_payload
 func should_extend_payload*(
     self: var ForkChoiceBackend, root: Eth2Digest): bool =
   if root notin self.proto_array.fullBlockIndices:

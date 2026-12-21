@@ -160,7 +160,7 @@ type
     present*: BitArray[int PTC_SIZE]
     available*: BitArray[int PTC_SIZE]
     ptc_size*: int
-      ## The members of the PTC, `PTC_SIZE` or `PTC_SIZE_PQ`; 0 for none yet
+      ## The members of the PTC, `PTC_SIZE` or `PTC_SIZE_IZAR`; 0 for none yet
     isPq*: bool
       ## Whether the votes are of a PQ PTC, which needs a margin
 

@@ -54,6 +54,7 @@ suite "PQ state transition":
       cfg.ELECTRA_FORK_EPOCH = GENESIS_EPOCH
       cfg.FULU_FORK_EPOCH = GENESIS_EPOCH
       cfg.GLOAS_FORK_EPOCH = GENESIS_EPOCH
+      cfg.IZAR_FORK_EPOCH = GENESIS_EPOCH
       cfg.PQ_FORK_EPOCH = GENESIS_EPOCH
       check:
         forked[].kind == ConsensusFork.Pq

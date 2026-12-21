@@ -14,7 +14,7 @@
 ## makes the attestations of its block from them, one per data, with a
 ## signature for each attester.
 ##
-## https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#attestations
+## https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/validator.md#attestations
 
 import
   std/[algorithm, sets, tables],
@@ -73,7 +73,7 @@ proc prune*(pool: var PqAttestationPool, wallSlot: Slot) =
   for data_root in toDel:
     pool.groups.del data_root
 
-# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#attestations
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/validator.md#attestations
 proc getAttestationsForBlock*(
     pool: PqAttestationPool, state: pq.BeaconState, cache: var StateCache,
     attester_slashings: openArray[pq.AttesterSlashing],

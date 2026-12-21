@@ -622,7 +622,7 @@ template validateBeaconBlockPerFork(
     # spec; the execution requests of a PQ block have none
     verify_block_body_operation_limits(blck.body).isOkOr:
       return dag.checkedReject(error)
-    # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/p2p-interface.md#modified-beacon_block
+    # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md#modified-beacon_block
     # [REJECT] The block's signature counts are within the limits
     if not has_valid_signature_counts(blck.body):
       return dag.checkedReject("BeaconBlock: too many signatures")
@@ -1543,7 +1543,7 @@ proc validateAttesterSlashing*(
     return errIgnore("AttesterSlashing: attester slashings are disabled")
 
   when typeof(attester_slashing) is pq.AttesterSlashing:
-    # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/p2p-interface.md#modified-attester_slashing
+    # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md#modified-attester_slashing
     # [REJECT] The slashing fits the signatures a block has for slashings
     if attester_slashing.attestation_1.attesting_indices.lenu64 +
         attester_slashing.attestation_2.attesting_indices.lenu64 >
@@ -1588,7 +1588,7 @@ proc validateAttesterSlashing*(
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#proposer_slashing
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-proposer_slashing
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/p2p-interface.md#modified-proposer_slashing
 proc validateProposerSlashing*(
     pool: ValidatorChangePool,
     proposer_slashing: ProposerSlashing | PqProposerSlashing):
@@ -2006,7 +2006,7 @@ proc validateLightClientOptimisticUpdate*(
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-execution_payload_bid
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-execution_payload_bid
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/p2p-interface.md#modified-execution_payload_bid
 proc validateExecutionPayloadBid*(
     dag: ChainDAGRef,
     forkChoice: var ForkChoice,
@@ -2162,8 +2162,9 @@ proc validateExecutionPayloadBid*(
             if executionParent.root == bid.parent_block_root and
                 parentPayload.message.execution_requests.builder_exits.anyIt(
                   (when isPqBid:
-                    # [Modified in PQ]
-                    xmssPubkeyFromRequest(it.pubkey) == builder[].pubkey
+                    # [Modified in Izar:EIP8530] `Bytes48(XMSS_DEPOSIT_PREFIX +
+                    # builder.pubkey)`
+                    it.pubkey == toDepositPubkey(builder[].pubkey)
                   else:
                     it.pubkey == builder[].pubkey) and
                   it.source_address == builder[].execution_address):
@@ -2354,7 +2355,7 @@ proc validateProposerPreferences*(
   ok()
 
 # PQ
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md
 #
 # PQ messages carry XMSS signatures, which are verified directly: they cannot
 # join BLS batches.
@@ -2381,7 +2382,7 @@ proc checkPqAttestationPayloadStatus(
       return errIgnore("Attestation: attested payload is optimistic")
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/p2p-interface.md#modified-beacon_attestation_subnet_id
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md#modified-beacon_attestation_subnet_id
 proc validatePqAttestation*(
     pool: ref AttestationPool, envelopeQuarantine: ref EnvelopeQuarantine,
     attestation: PqSingleAttestation, wallTime: BeaconTime,
@@ -2449,7 +2450,7 @@ proc validatePqAttestation*(
 
   ok((validator_index, committee))
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-payload_attestation_message
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/p2p-interface.md#modified-payload_attestation_message
 proc validatePqPayloadAttestationMessage*(
     dag: ChainDAGRef, quarantine: ref Quarantine,
     payloadAttestationPool: ref PayloadAttestationPool,
@@ -2457,7 +2458,7 @@ proc validatePqPayloadAttestationMessage*(
     wallTime: BeaconTime): Result[void, ValidationError] =
   template data: untyped = message.data
 
-  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/p2p-interface.md#modified-payload_attestation_message
+  # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/p2p-interface.md#modified-payload_attestation_message
   if data.slot.epoch < dag.cfg.PQ_FORK_EPOCH:
     return dag.checkedReject("PayloadAttestationMessage: slot is pre-pq")
   dag.cfg.check_slot_exact(data.slot, wallTime).isOkOr:
@@ -2497,7 +2498,7 @@ proc validatePqPayloadAttestationMessage*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/p2p-interface.md#modified-proposer_preferences
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md#modified-proposer_preferences
 proc validatePqProposerPreferences*(
     dag: ChainDAGRef, seen: var SeenProposerPreferences,
     signed_preferences: PqSignedProposerPreferences,
@@ -2507,7 +2508,7 @@ proc validatePqProposerPreferences*(
   let proposalEpoch = preferences.proposal_slot.epoch
   if proposalEpoch < dag.cfg.GLOAS_FORK_EPOCH:
     return errIgnore("ProposerPreferences: proposal epoch is pre-gloas")
-  # https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/p2p-interface.md#modified-proposer_preferences
+  # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md#modified-proposer_preferences
   # [IGNORE] The proposers of the upgrade epoch are drawn by the upgrade
   if proposalEpoch == dag.cfg.PQ_FORK_EPOCH and
       dag.cfg.PQ_FORK_EPOCH != GENESIS_EPOCH:

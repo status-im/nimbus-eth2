@@ -54,21 +54,36 @@ suite "PQ fork":
     #   0 registered before the finalized slot: it takes the registered keys
     #   1 registered after it: it takes the legacy keys and is exited
     #   2 registered the legacy key of validator 3: ignored, so exited
-    #   3 did not register: legacy keys, exited
+    #   3 did not register: legacy keys, exited; it has BLS credentials, so it
+    #     gets no execution address
     # The others register before the finalized slot like 0, so that every
-    # slot of the upgrade epoch has an attester to draw a PTC from
+    # slot of the upgrade epoch has an attester to draw a PTC from. Of them,
+    # 4 asks for a sweep threshold of 64 ETH, and the last validator
+    # consolidates into it.
     const
       epoch = Epoch(4)
       finalizedEpoch = Epoch(2)
       validatorCount = 4 + SLOTS_PER_EPOCH.int
+      source = validatorCount
+      target = 4
     let pre = (ref heze.BeaconState)(
       slot: epoch.start_slot,
       finalized_checkpoint: Checkpoint(epoch: finalizedEpoch))
-    for i in 0 ..< validatorCount:
+    func address(i: int): ExecutionAddress =
+      var res: ExecutionAddress
+      for j in 0 ..< res.data.len:
+        res.data[j] = byte(0x50 + i)
+      res
+    for i in 0 .. validatorCount:
+      var withdrawal_credentials: Eth2Digest
+      if i != 3:
+        withdrawal_credentials.data[0] = ETH1_ADDRESS_WITHDRAWAL_PREFIX
+        withdrawal_credentials.data[12 .. 31] = address(i).data
       check:
         pre[].validators.add Validator(
           pubkeyData:
             HashedValidatorPubKey.init(legacyPubkey(byte(0xa0 + i))),
+          withdrawal_credentials: withdrawal_credentials,
           effective_balance: MIN_ACTIVATION_BALANCE.Gwei,
           activation_epoch: GENESIS_EPOCH,
           exit_epoch: FAR_FUTURE_EPOCH,
@@ -76,9 +91,12 @@ suite "PQ fork":
         pre[].balances.add MIN_ACTIVATION_BALANCE.Gwei
 
     func registration(
-        index: uint64, pubkey: XMSSPubkey, vrfFill: byte, slot: Slot):
+        index: uint64, pubkey: XMSSPubkey, vrfFill: byte, slot: Slot,
+        target_index = index, sweep_threshold = 0'u16):
         heze.ValidatorPQRegistration =
-      var res = heze.ValidatorPQRegistration(validator_index: index, slot: slot)
+      var res = heze.ValidatorPQRegistration(
+        validator_index: index, target_index: target_index,
+        sweep_threshold: sweep_threshold, slot: slot)
       for i in 0 ..< XMSS_PUBKEY_SIZE:
         res.pq_data.data[i] = pubkey.blob[i]
       for i in XMSS_PUBKEY_SIZE ..< res.pq_data.data.len:
@@ -97,7 +115,12 @@ suite "PQ fork":
         2, legacyOf3, 0x22, finalizedSlot)
     for i in 4 ..< validatorCount:
       check pre[].validator_pq_registrations.add registration(
-        i.uint64, filledPubkey(byte(0x30 + i)), 0x23, finalizedSlot)
+        i.uint64, filledPubkey(byte(0x30 + i)), 0x23, finalizedSlot,
+        sweep_threshold = if i == target: 64 else: 0)
+    # A consolidation names no keys of its own
+    check pre[].validator_pq_registrations.add registration(
+      source.uint64, default(XMSSPubkey), 0, finalizedSlot,
+      target_index = target.uint64)
 
     var cache: StateCache
     let post = newClone(upgrade_to_pq(defaultRuntimeConfig, pre[], cache))
@@ -109,6 +132,12 @@ suite "PQ fork":
       post[].validators.item(0).pubkey == filledPubkey(0x10)
       post[].validators.item(0).vrf_root == vrfRoot
       post[].validators.item(0).exit_epoch == FAR_FUTURE_EPOCH
+      post[].validators.item(0).execution_address == address(0)
+      # A sweep threshold out of range is the maximum effective balance that
+      # the credentials gave
+      post[].validators.item(0).max_effective_balance ==
+        MIN_ACTIVATION_BALANCE.Gwei
+      post[].validators.item(3).execution_address == default(ExecutionAddress)
     for i in 1 ..< 4:
       let validator = post[].validators.item(i)
       check:
@@ -120,3 +149,69 @@ suite "PQ fork":
       check:
         validator.pubkey == filledPubkey(byte(0x30 + i))
         validator.exit_epoch == FAR_FUTURE_EPOCH
+        validator.execution_address == address(i)
+
+    # The source moved its balance into the target without churn, up to the
+    # target's threshold, and is exited
+    const doubled = Gwei(2 * MIN_ACTIVATION_BALANCE)
+    check:
+      post[].validators.item(target).max_effective_balance == doubled
+      post[].validators.item(target).effective_balance == doubled
+      post[].balances.item(target) == doubled
+      post[].balances.item(source) == 0.Gwei
+      post[].validators.item(source).effective_balance == 0.Gwei
+      post[].validators.item(source).exit_epoch == epoch
+
+import
+  ../beacon_chain/spec/forks,
+  ./teststateutil
+
+suite "PQ fork transition":
+  test "Heze upgrades to Izar and PQ at their epoch, then processes epochs":
+    # Izar and PQ at epoch 2, after a Heze genesis. Every validator registered
+    # at genesis, which is finalized, so all keep attesting after the upgrade
+    const forkEpoch = Epoch(2)
+    var cfg = defaultRuntimeConfig
+    cfg.ALTAIR_FORK_EPOCH = GENESIS_EPOCH
+    cfg.BELLATRIX_FORK_EPOCH = GENESIS_EPOCH
+    cfg.CAPELLA_FORK_EPOCH = GENESIS_EPOCH
+    cfg.DENEB_FORK_EPOCH = GENESIS_EPOCH
+    cfg.ELECTRA_FORK_EPOCH = GENESIS_EPOCH
+    cfg.FULU_FORK_EPOCH = GENESIS_EPOCH
+    cfg.GLOAS_FORK_EPOCH = GENESIS_EPOCH
+    cfg.HEZE_FORK_EPOCH = GENESIS_EPOCH
+    cfg.IZAR_FORK_EPOCH = forkEpoch
+    cfg.PQ_FORK_EPOCH = forkEpoch
+    cfg.checkConfigConsistency()
+
+    let state = initGenesisState(cfg)
+    var
+      cache: StateCache
+      info: ForkedEpochInfo
+    cfg.maybeUpgradeState(state[], cache)
+    check state[].kind == ConsensusFork.Heze
+    for i in 0 ..< state[].hezeData.data.validators.len:
+      var registration = heze.ValidatorPQRegistration(
+        validator_index: i.uint64, target_index: i.uint64, slot: GENESIS_SLOT)
+      for j in 0 ..< registration.pq_data.data.len:
+        registration.pq_data.data[j] = byte(i + 1)
+      check state[].hezeData.data.validator_pq_registrations.add registration
+    state[].hezeData.root = hash_tree_root(state[].hezeData.data)
+
+    check:
+      process_slots(
+        cfg, state[], forkEpoch.start_slot, cache, info, {}).isOk()
+      state[].kind == ConsensusFork.Pq
+      state[].pqData.data.fork == Fork(
+        previous_version: cfg.IZAR_FORK_VERSION,
+        current_version: cfg.PQ_FORK_VERSION,
+        epoch: forkEpoch)
+    for validator in state[].pqData.data.validators:
+      check:
+        validator.exit_epoch == FAR_FUTURE_EPOCH
+        validator.max_effective_balance == MIN_ACTIVATION_BALANCE.Gwei
+    check:
+      process_slots(
+        cfg, state[], (forkEpoch + 2).start_slot + 1, cache, info,
+        {}).isOk()
+      state[].pqData.root == hash_tree_root(state[].pqData.data)

@@ -583,7 +583,7 @@ proc doRunTest(
         CommitteeIndex(step.electraAtt.data.index), time)
       doAssert status.isOk == step.valid
     of opOnPqAttestation:
-      # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/fork-choice.md#modified-on_attestation
+      # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/fork-choice.md#modified-validate_on_attestation
       let
         indices = toSeq(stores.dag.get_attesting_indices(step.pqAtt))
         status = stores.fkChoice[].on_attestation(
@@ -626,7 +626,7 @@ proc doRunTest(
     of opOnPqExecutionPayload:
       stepOnExecutionPayload(step.pqExecutionPayload, step.valid)
     of opOnPqPayloadAttestation:
-      # https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/fork-choice.md#modified-on_payload_attestation_message
+      # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/fork-choice.md#modified-on_payload_attestation_message
       # This suite has no gossip layer, which is what checks the signature
       template pa: untyped = step.pqPayloadAttestation
       let

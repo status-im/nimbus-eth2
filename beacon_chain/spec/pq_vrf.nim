@@ -15,7 +15,7 @@
 ## it. A proof reveals the secret of its slot, followed by the branch of the
 ## leaf, which holds commitments only.
 ##
-## https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#vrf-tree
+## https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/validator.md#vrf-tree
 ##
 ## The trees are leanVM's `lean_vrf`, through the library of `xmss`. A devnet
 ## key is built over a range of slots (`vrf_slots` of the genesis tooling),
@@ -84,7 +84,7 @@ proc leanvrf_verify(
   root: ptr byte, slot: uint64, proof: ptr byte): cint {.importc, cdecl.}
 proc leanvrf_key_free(key: LeanVrfKeyPtr) {.importc, cdecl.}
 
-# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-shake256
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/beacon-chain.md#new-shake256
 func shake256*(data: openArray[byte]): VRFValue =
   ## Return the first 40 bytes of the SHAKE256 output of ``data``.
   var ctx: keccak.shake256
@@ -213,7 +213,7 @@ proc cache*(key: VrfKeyRef): seq[byte] =
     return @[]
   res
 
-# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/validator.md#new-compute_vrf_proof
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/validator.md#new-compute_vrf_proof
 proc proof*(key: VrfKeyRef, slot: uint64): Opt[VRFProofArray] =
   ## `compute_vrf_proof(vrf_seed, slot)`: the secret for ``slot`` followed
   ## by the Merkle branch of its leaf. None outside the key's range.
@@ -224,7 +224,7 @@ proc proof*(key: VrfKeyRef, slot: uint64): Opt[VRFProofArray] =
     return Opt.none(VRFProofArray)
   Opt.some res
 
-# https://github.com/ethereum/consensus-specs/blob/eda0e51e7ff0411b57e2947a285225c4f5ad059a/specs/_features/pq/beacon-chain.md#new-is_valid_vrf_proof
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/beacon-chain.md#new-is_valid_vrf_proof
 func verifyVrfProof*(
     root: VRFRoot, slot: uint64, proof: VRFProofArray): bool =
   ## Whether ``proof`` reveals the secret that the leaf at index ``slot`` of

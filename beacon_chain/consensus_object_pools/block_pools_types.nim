@@ -337,7 +337,7 @@ type
 
     beacon_proposers*: array[SLOTS_PER_EPOCH, Opt[ValidatorIndex]]
     ptc*: array[SLOTS_PER_EPOCH, seq[ValidatorIndex]]
-      ## `PTC_SIZE` members a slot, `PTC_SIZE_PQ` in PQ
+      ## `PTC_SIZE` members a slot, `PTC_SIZE_IZAR` in PQ
     proposer_dependent_root*: Eth2Digest
 
     shufflingRef*: ShufflingRef

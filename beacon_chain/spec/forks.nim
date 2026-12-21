@@ -1707,9 +1707,11 @@ func gloasFork*(cfg: RuntimeConfig): Fork =
     current_version: cfg.GLOAS_FORK_VERSION,
     epoch: cfg.GLOAS_FORK_EPOCH)
 
+# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/fork.md#upgrading-the-state
 func pqFork*(cfg: RuntimeConfig): Fork =
+  ## The PQ upgrade follows the Izar upgrade, at the same epoch
   Fork(
-    previous_version: cfg.HEZE_FORK_VERSION,
+    previous_version: cfg.IZAR_FORK_VERSION,
     current_version: cfg.PQ_FORK_VERSION,
     epoch: cfg.PQ_FORK_EPOCH)
 
