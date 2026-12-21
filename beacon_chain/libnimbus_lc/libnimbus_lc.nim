@@ -1623,7 +1623,7 @@ proc ETHTransactionsCreateFromJson(
     # Check fork consistency
     static: doAssert totalSerializedFields(TransactionObject) == 27,
       "Only update this number once code is adjusted to check new fields!"
-    if data.frames.isSome or data.signatures.isSome or data.nonceKeys.isSome:
+    if data.frames.isSome or data.nonceKeys.isSome or data.maxFee.isSome:
       return nil  # EIP-8141 not yet supported
     let txType =
       case data.`type`.get(0.Quantity):
