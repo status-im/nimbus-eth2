@@ -628,7 +628,7 @@ func compute_execution_block_hash*(
     else:
       payload.toExecutionBlockHeader(Opt.none(Eth2Digest))
 
-  header.computeRlpHash().to(Eth2Digest)
+  header.computeBlockHash().to(Eth2Digest)
 
 func compute_execution_block_hash*(
     body: ForkyBeaconBlockBody, parentRoot: Eth2Digest
