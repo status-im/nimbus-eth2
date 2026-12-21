@@ -80,9 +80,7 @@ const SKIP = [
   # Invalid parent's execution payload status is not tracked
   "gossip_beacon_block__reject_parent_consensus_failed_execution_not_verified",
   # Block payload envelope is referenced by meta.yaml but not provided
-  "gossip_execution_payload_bid__ignore_parent_block_hash_unknown",
-  # Parent state is not advanced to the bid's slot
-  "gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch"]
+  "gossip_execution_payload_bid__ignore_parent_block_hash_unknown"]
 
 func toValidationResult(expected: string): ValidationResult =
   case expected
@@ -248,6 +246,18 @@ template gossipTest(
             check msg.expected == ValidationResult.Reject
             continue
         wallTime {.inject, used.} = msg.time
+      when MsgType is gloas.SignedExecutionPayloadBid:
+        meta.finalizedEpoch.isErrOr:
+          let parent = dag.getBlockRef(message.message.parent_block_root)
+          if parent.isSome and message.message.slot > parent.get.slot:
+            var cache: StateCache
+            if dag.updateState(
+                dag.clearanceState,
+                BlockSlotId.init(parent.get.bid, message.message.slot), false,
+                cache, {}):
+              withState(dag.clearanceState):
+                when consensusFork >= ConsensusFork.Gloas:
+                  forkyState.data.finalized_checkpoint.epoch = value
       when MsgType is SyncCommitteeMessage:
         let subcommitteeIdx {.inject.} =
           SyncSubcommitteeIndex.init(msg.subnetId).expect("valid subnet id")
