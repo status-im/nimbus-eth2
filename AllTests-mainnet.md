@@ -1305,6 +1305,8 @@ AllTests-mainnet
 + Custody follows the head state of its validators                                           OK
 + Custody is restored after a restart                                                        OK
 + Custody of a node that is not in sync                                                      OK
++ Custody without validators                                                                 OK
++ Restored custody without validators follows the sync state                                 OK
 + Supernode custody ignores validators                                                       OK
 ```
 ## Validator pool

@@ -156,7 +156,8 @@ proc getGroupsCount(
     validatorIndices: openArray[ValidatorIndex]
 ): CgcCount =
   if not (vcus.config.peerdasSupernode or vcus.config.lightSupernode) and
-      vcus.state == ValidatorCustodyState.FullCustody:
+      vcus.state == ValidatorCustodyState.FullCustody and
+      validatorIndices.len > 0:
     vcus.updateValidatorsRequirement(validatorIndices)
   getGroupsCount(
     vcus.state, vcus.config, vcus.dag, vcus.validatorsRequirement)
@@ -278,11 +279,9 @@ proc updateValidatorCustody*(
     currentSlot: Slot,
     validatorIndices: openArray[ValidatorIndex]
 ) =
-  if validatorIndices.len == 0:
-    if vcus.state == ValidatorCustodyState.Init:
-      vcus.updateState(currentSlot)
-    return
-
+  # Even without any validators, the state machine has to keep running, as a
+  # persisted validators custody requirement still has to be dropped to
+  # `CUSTODY_REQUIREMENT` while the node is out of sync.
   let uniqueIndices = toSeq(toHashSet(validatorIndices))
 
   logScope:
@@ -375,13 +374,20 @@ proc debugCustodyJsonDump*(vcus: ValidatorCustodyRef, slot: Slot): string =
           "not available"
         else:
           $res.get()
+    requirement =
+      block:
+        let res = vcus.validatorsRequirement
+        if res.isNone():
+          "not available"
+        else:
+          $res.get()
 
   "{" &
   "\"state\":\"" & shortLog(vcus.getCurrentState()) & "\"," &
   "\"custody_groups_count\":" & $vcus.curGroupsCount & "," &
   "\"custody_columns\":" & $vcus.getMap() & "," &
   "\"validators\":" & $vcus.validatorsCount & "," &
-  "\"validators_requirement\":\"" & $vcus.validatorsRequirement & "\"," &
+  "\"validators_requirement\":\"" & requirement & "\"," &
   "\"supernode_config\":" & $vcus.config.peerdasSupernode & "," &
   "\"light_supernode_config\":" & $vcus.config.lightSupernode & "," &
   "\"is_supernode_check\":" & $vcus.isSupernode() & "," &

@@ -245,7 +245,7 @@ suite "EIP-7594 Unit Tests":
     proc runTest(BeaconState: typedesc) =
       let
         cfg = defaultRuntimeConfig
-        state = (ref BeaconState)()
+        state = new BeaconState
         balance_per_group = cfg.BALANCE_PER_ADDITIONAL_CUSTODY_GROUP
         min_groups = cfg.VALIDATOR_CUSTODY_REQUIREMENT
         max_groups = cfg.NUMBER_OF_CUSTODY_GROUPS.uint64
