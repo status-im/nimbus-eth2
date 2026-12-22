@@ -9,7 +9,6 @@
 
 import
   chronicles,
-  ../beacon_chain/el/merkle_minimal,
   ../beacon_chain/spec/[beaconstate, forks, state_transition],
   ./testblockutil
 
