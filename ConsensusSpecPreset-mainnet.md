@@ -3145,6 +3145,13 @@ ConsensusSpecPreset-mainnet
 + EF - Heze - Fork - fork_random_low_balances [Preset: mainnet]                              OK
 + EF - Heze - Fork - fork_random_misc_balances [Preset: mainnet]                             OK
 + EF - Heze - Fork - fork_unset_deposit_requests_start_index [Preset: mainnet]               OK
++ EF - Heze - Fork - fork_with_builder_payment_state [Preset: mainnet]                       OK
++ EF - Heze - Fork - heze_fork_random_0 [Preset: mainnet]                                    OK
++ EF - Heze - Fork - heze_fork_random_1 [Preset: mainnet]                                    OK
++ EF - Heze - Fork - heze_fork_random_2 [Preset: mainnet]                                    OK
++ EF - Heze - Fork - heze_fork_random_3 [Preset: mainnet]                                    OK
++ EF - Heze - Fork - heze_fork_random_low_balances [Preset: mainnet]                         OK
++ EF - Heze - Fork - heze_fork_random_misc_balances [Preset: mainnet]                        OK
 ```
 ## EF - Heze - Operations - Attestation  [Preset: mainnet]
 ```diff
@@ -3241,6 +3248,7 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Heze - Operations - Attester Slashing - basic_surround                      OK
 + [Valid]   EF - Heze - Operations - Attester Slashing - low_balances                        OK
 + [Valid]   EF - Heze - Operations - Attester Slashing - misc_balances                       OK
++ [Valid]   EF - Heze - Operations - Attester Slashing - process_attester_slashing__removes_ OK
 + [Valid]   EF - Heze - Operations - Attester Slashing - proposer_index_slashed              OK
 + [Valid]   EF - Heze - Operations - Attester Slashing - with_effective_balance_disparity    OK
 ```
@@ -3309,6 +3317,8 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__pe OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__pe OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__re OK
++ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__re OK
++ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__re OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__su OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__sw OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__un OK
@@ -3316,6 +3326,9 @@ ConsensusSpecPreset-mainnet
 ```
 ## EF - Heze - Operations - Builder PQ Registration Request  [Preset: mainnet]
 ```diff
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
 + [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
 + [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
 + [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
@@ -3387,11 +3400,23 @@ ConsensusSpecPreset-mainnet
 ## EF - Heze - Operations - Parent Execution Payload  [Preset: mainnet]
 ```diff
 + [Invalid] EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Invalid] EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Invalid] EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Invalid] EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Invalid] EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - deposit_requests_greater_tha OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - max_builder_deposit_requests OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - max_builder_exit_requests    OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - max_builder_pq_registration_ OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - max_consolidation_requests   OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - max_validator_pq_registratio OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - max_withdrawal_requests      OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
@@ -3554,6 +3579,11 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
 + [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
 + [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
 ```
 ## EF - Heze - Operations - Voluntary Exit  [Preset: mainnet]
 ```diff
@@ -3610,6 +3640,7 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__partia OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - unknown_pubkey                     OK
 ```
 ## EF - Heze - Operations - Withdrawals  [Preset: mainnet]
@@ -3819,11 +3850,14 @@ ConsensusSpecPreset-mainnet
 + EF - Heze - Transition - normal_transition [Preset: mainnet]                               OK
 + EF - Heze - Transition - simple_transition [Preset: mainnet]                               OK
 + EF - Heze - Transition - transition_attestation_from_previous_fork_with_new_range [Preset: OK
++ EF - Heze - Transition - transition_bls_deposit_queued_before_fork_is_skipped [Preset: mai OK
 + EF - Heze - Transition - transition_full_last_pre_fork_payload [Preset: mainnet]           OK
 + EF - Heze - Transition - transition_full_last_pre_fork_payload_with_pq_registration [Prese OK
 + EF - Heze - Transition - transition_missing_first_post_block [Preset: mainnet]             OK
 + EF - Heze - Transition - transition_missing_last_pre_fork_block [Preset: mainnet]          OK
 + EF - Heze - Transition - transition_only_blocks_post_fork [Preset: mainnet]                OK
++ EF - Heze - Transition - transition_payload_attestation_for_last_gloas_slot [Preset: mainn OK
++ EF - Heze - Transition - transition_payload_attestation_for_last_gloas_slot_signed_with_he OK
 + EF - Heze - Transition - transition_randomized_state [Preset: mainnet]                     OK
 + EF - Heze - Transition - transition_with_activation_at_fork_epoch [Preset: mainnet]        OK
 + EF - Heze - Transition - transition_with_attester_slashing_right_after_fork [Preset: mainn OK
@@ -3902,30 +3936,10 @@ ConsensusSpecPreset-mainnet
 + fulu - gossip_attester_slashing__reject_unsorted_indices_1                                 OK
 + fulu - gossip_attester_slashing__reject_unsorted_indices_2                                 OK
 + fulu - gossip_attester_slashing__valid                                                     OK
-+ gloas - gossip_attester_slashing__ignore_already_seen                                      OK
-+ gloas - gossip_attester_slashing__ignore_empty_attesting_indices_1                         OK
-+ gloas - gossip_attester_slashing__ignore_empty_attesting_indices_2                         OK
-+ gloas - gossip_attester_slashing__reject_attesting_index_out_of_range_1                    OK
-+ gloas - gossip_attester_slashing__reject_attesting_index_out_of_range_2                    OK
-+ gloas - gossip_attester_slashing__reject_invalid_attestation_1                             OK
-+ gloas - gossip_attester_slashing__reject_invalid_attestation_2                             OK
-+ gloas - gossip_attester_slashing__reject_no_slashable_validators                           OK
-+ gloas - gossip_attester_slashing__reject_not_slashable_data                                OK
-+ gloas - gossip_attester_slashing__reject_unsorted_indices_1                                OK
-+ gloas - gossip_attester_slashing__reject_unsorted_indices_2                                OK
-+ gloas - gossip_attester_slashing__valid                                                    OK
-+ heze - gossip_attester_slashing__ignore_already_seen                                       OK
-+ heze - gossip_attester_slashing__ignore_empty_attesting_indices_1                          OK
-+ heze - gossip_attester_slashing__ignore_empty_attesting_indices_2                          OK
-+ heze - gossip_attester_slashing__reject_attesting_index_out_of_range_1                     OK
-+ heze - gossip_attester_slashing__reject_attesting_index_out_of_range_2                     OK
-+ heze - gossip_attester_slashing__reject_invalid_attestation_1                              OK
-+ heze - gossip_attester_slashing__reject_invalid_attestation_2                              OK
-+ heze - gossip_attester_slashing__reject_no_slashable_validators                            OK
-+ heze - gossip_attester_slashing__reject_not_slashable_data                                 OK
-+ heze - gossip_attester_slashing__reject_unsorted_indices_1                                 OK
-+ heze - gossip_attester_slashing__reject_unsorted_indices_2                                 OK
-+ heze - gossip_attester_slashing__valid                                                     OK
++ gloas - gossip_attester_slashing__ignore_not_slashable_data                                OK
++ gloas - gossip_attester_slashing__ignore_valid                                             OK
++ heze - gossip_attester_slashing__ignore_not_slashable_data                                 OK
++ heze - gossip_attester_slashing__ignore_valid                                              OK
 ```
 ## EF - Networking - Gossip - BLS To Execution Change [Preset: mainnet]
 ```diff
@@ -4186,6 +4200,7 @@ ConsensusSpecPreset-mainnet
 + gloas - gossip_beacon_block__ignore_parent_not_seen                                        OK
 + gloas - gossip_beacon_block__ignore_parent_payload_not_verified                            OK
 + gloas - gossip_beacon_block__ignore_slot_not_greater_than_finalized                        OK
++ gloas - gossip_beacon_block__reject_attester_slashing                                      OK
 + gloas - gossip_beacon_block__reject_bid_not_on_parent_execution_head                       OK
 + gloas - gossip_beacon_block__reject_bid_parent_root_mismatch                               OK
   gloas - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                      Skip
@@ -4201,7 +4216,6 @@ ConsensusSpecPreset-mainnet
 + gloas - gossip_beacon_block__valid_block                                                   OK
 + gloas - gossip_beacon_block__valid_execution_enabled                                       OK
 + gloas - gossip_beacon_block__valid_max_attestations                                        OK
-+ gloas - gossip_beacon_block__valid_max_attester_slashings                                  OK
 + gloas - gossip_beacon_block__valid_max_bls_to_execution_changes                            OK
 + gloas - gossip_beacon_block__valid_max_parent_builder_deposit_requests                     OK
 + gloas - gossip_beacon_block__valid_max_parent_builder_exit_requests                        OK
@@ -4222,6 +4236,7 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_beacon_block__ignore_parent_not_seen                                         OK
 + heze - gossip_beacon_block__ignore_parent_payload_not_verified                             OK
 + heze - gossip_beacon_block__ignore_slot_not_greater_than_finalized                         OK
++ heze - gossip_beacon_block__reject_attester_slashing                                       OK
 + heze - gossip_beacon_block__reject_bid_not_on_parent_execution_head                        OK
 + heze - gossip_beacon_block__reject_bid_parent_root_mismatch                                OK
   heze - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                       Skip
@@ -4237,11 +4252,12 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_beacon_block__valid_block                                                    OK
 + heze - gossip_beacon_block__valid_execution_enabled                                        OK
 + heze - gossip_beacon_block__valid_max_attestations                                         OK
-+ heze - gossip_beacon_block__valid_max_attester_slashings                                   OK
 + heze - gossip_beacon_block__valid_max_bls_to_execution_changes                             OK
 + heze - gossip_beacon_block__valid_max_parent_builder_deposit_requests                      OK
 + heze - gossip_beacon_block__valid_max_parent_builder_exit_requests                         OK
++ heze - gossip_beacon_block__valid_max_parent_builder_pq_registration_requests              OK
 + heze - gossip_beacon_block__valid_max_parent_consolidation_requests                        OK
++ heze - gossip_beacon_block__valid_max_parent_validator_pq_registration_requests            OK
 + heze - gossip_beacon_block__valid_max_parent_withdrawal_requests                           OK
 + heze - gossip_beacon_block__valid_max_payload_attestations                                 OK
 + heze - gossip_beacon_block__valid_max_proposer_slashings                                   OK
@@ -4453,12 +4469,15 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_execution_payload_envelope__valid                                            OK
 + heze - gossip_execution_payload_envelope__valid_max_builder_deposit_requests               OK
 + heze - gossip_execution_payload_envelope__valid_max_builder_exit_requests                  OK
++ heze - gossip_execution_payload_envelope__valid_max_builder_pq_registration_requests       OK
 + heze - gossip_execution_payload_envelope__valid_max_consolidation_requests                 OK
 + heze - gossip_execution_payload_envelope__valid_max_transactions                           OK
 + heze - gossip_execution_payload_envelope__valid_max_transactions_parent_gas_limit          OK
 + heze - gossip_execution_payload_envelope__valid_max_transactions_withheld_parent           OK
++ heze - gossip_execution_payload_envelope__valid_max_validator_pq_registration_requests     OK
 + heze - gossip_execution_payload_envelope__valid_max_withdrawal_requests                    OK
 + heze - gossip_execution_payload_envelope__valid_max_withdrawals                            OK
++ heze - gossip_execution_payload_envelope__valid_pq_registration_requests                   OK
 ```
 ## EF - Networking - Gossip - Payload Attestation Message [Preset: mainnet]
 ```diff
@@ -6975,10 +6994,12 @@ ConsensusSpecPreset-mainnet
 + Pending deposits - apply_pending_deposit_under_min_activation [Preset: mainnet]            OK
 + Pending deposits - apply_pending_deposit_with_previous_fork_version [Preset: mainnet]      OK
 + Pending deposits - bls_withdrawal_credentials_followed_by_eth1_deposit [Preset: mainnet]   OK
-+ Pending deposits - bls_withdrawal_credentials_queued_before_heze [Preset: mainnet]         OK
++ Pending deposits - bls_withdrawal_credentials_top_up_after_new_validator_same_epoch [Prese OK
 + Pending deposits - bls_withdrawal_credentials_top_up_invalid_signature [Preset: mainnet]   OK
 + Pending deposits - bls_withdrawal_credentials_top_up_valid_signature [Preset: mainnet]     OK
 + Pending deposits - ineffective_deposit_with_current_fork_version [Preset: mainnet]         OK
++ Pending deposits - new_bls_withdrawal_credentials_consumes_churn [Preset: mainnet]         OK
++ Pending deposits - new_bls_withdrawal_credentials_count_toward_deposit_limit [Preset: main OK
 + Pending deposits - new_bls_withdrawal_credentials_invalid_signature [Preset: mainnet]      OK
 + Pending deposits - new_bls_withdrawal_credentials_valid_signature [Preset: mainnet]        OK
 + Pending deposits - process_pending_deposits__builder_deposit_domain [Preset: mainnet]      OK
@@ -7034,6 +7055,7 @@ ConsensusSpecPreset-mainnet
 + Registry updates - ejection [Preset: mainnet]                                              OK
 + Registry updates - ejection_past_churn_limit_min [Preset: mainnet]                         OK
 + Registry updates - invalid_large_withdrawable_epoch [Preset: mainnet]                      OK
++ Registry updates - process_registry_updates__ejections_remove_pq_registrations [Preset: ma OK
 ```
 ## EF - heze - Epoch Processing - Rewards and penalties [Preset: mainnet]
 ```diff
@@ -7432,6 +7454,7 @@ ConsensusSpecPreset-mainnet
 + ForkChoice - mainnet/altair/fork_choice/on_block/pyspec_tests/basic                        OK
 + ForkChoice - mainnet/altair/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root     OK
   ForkChoice - mainnet/altair/fork_choice/on_block/pyspec_tests/on_block_future_block        Skip
++ ForkChoice - mainnet/altair/fork_choice/on_block/pyspec_tests/on_block_with_attester_slash OK
 + ForkChoice - mainnet/altair/fork_choice/on_block/pyspec_tests/proposer_boost               OK
 + ForkChoice - mainnet/altair/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_bloc OK
 + ForkChoice - mainnet/altair/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_slo OK
@@ -7453,6 +7476,7 @@ ConsensusSpecPreset-mainnet
 + ForkChoice - mainnet/bellatrix/fork_choice/on_block/pyspec_tests/basic                     OK
 + ForkChoice - mainnet/bellatrix/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root  OK
   ForkChoice - mainnet/bellatrix/fork_choice/on_block/pyspec_tests/on_block_future_block     Skip
++ ForkChoice - mainnet/bellatrix/fork_choice/on_block/pyspec_tests/on_block_with_attester_sl OK
 + ForkChoice - mainnet/bellatrix/fork_choice/on_block/pyspec_tests/proposer_boost            OK
 + ForkChoice - mainnet/bellatrix/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_b OK
 + ForkChoice - mainnet/bellatrix/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_ OK
@@ -7478,6 +7502,7 @@ ConsensusSpecPreset-mainnet
 + ForkChoice - mainnet/capella/fork_choice/on_block/pyspec_tests/basic                       OK
 + ForkChoice - mainnet/capella/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root    OK
   ForkChoice - mainnet/capella/fork_choice/on_block/pyspec_tests/on_block_future_block       Skip
++ ForkChoice - mainnet/capella/fork_choice/on_block/pyspec_tests/on_block_with_attester_slas OK
 + ForkChoice - mainnet/capella/fork_choice/on_block/pyspec_tests/proposer_boost              OK
 + ForkChoice - mainnet/capella/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_blo OK
 + ForkChoice - mainnet/capella/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_sl OK
@@ -7503,6 +7528,7 @@ ConsensusSpecPreset-mainnet
 + ForkChoice - mainnet/deneb/fork_choice/on_block/pyspec_tests/invalid_wrong_proofs_length   OK
 + ForkChoice - mainnet/deneb/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root      OK
   ForkChoice - mainnet/deneb/fork_choice/on_block/pyspec_tests/on_block_future_block         Skip
++ ForkChoice - mainnet/deneb/fork_choice/on_block/pyspec_tests/on_block_with_attester_slashi OK
 + ForkChoice - mainnet/deneb/fork_choice/on_block/pyspec_tests/proposer_boost                OK
 + ForkChoice - mainnet/deneb/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_block OK
 + ForkChoice - mainnet/deneb/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_slot OK
@@ -7529,6 +7555,7 @@ ConsensusSpecPreset-mainnet
 + ForkChoice - mainnet/electra/fork_choice/on_block/pyspec_tests/invalid_wrong_proofs_length OK
 + ForkChoice - mainnet/electra/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root    OK
   ForkChoice - mainnet/electra/fork_choice/on_block/pyspec_tests/on_block_future_block       Skip
++ ForkChoice - mainnet/electra/fork_choice/on_block/pyspec_tests/on_block_with_attester_slas OK
 + ForkChoice - mainnet/electra/fork_choice/on_block/pyspec_tests/proposer_boost              OK
 + ForkChoice - mainnet/electra/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_blo OK
 + ForkChoice - mainnet/electra/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_sl OK
@@ -7570,6 +7597,7 @@ ConsensusSpecPreset-mainnet
 + ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_zero OK
 + ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__not_availabl OK
 + ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__ok           OK
++ ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_with_attester_slashin OK
 + ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/proposer_boost                 OK
 + ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_block  OK
 + ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_slot_ OK
@@ -7593,10 +7621,13 @@ ConsensusSpecPreset-mainnet
 + ForkChoice - mainnet/gloas/fork_choice/on_attestation/pyspec_tests/validate_on_attestation OK
 + ForkChoice - mainnet/gloas/fork_choice/on_attestation/pyspec_tests/validate_on_attestation OK
 + ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/basic                         OK
++ ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/on_block_accepts_proposer_sla OK
 + ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root      OK
   ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/on_block_future_block         Skip
 + ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/on_block_parent_full_accepts_ OK
 + ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/on_block_parent_full_rejects_ OK
++ ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/on_block_rejects_attester_sla OK
++ ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/on_block_with_attester_slashi OK
 + ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/proposer_boost                OK
 + ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_block OK
 + ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_slot OK
@@ -7648,10 +7679,13 @@ ConsensusSpecPreset-mainnet
 + ForkChoice - mainnet/heze/fork_choice/on_attestation/pyspec_tests/validate_on_attestation_ OK
 + ForkChoice - mainnet/heze/fork_choice/on_attestation/pyspec_tests/validate_on_attestation_ OK
 + ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/basic                          OK
++ ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_accepts_proposer_slas OK
 + ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root       OK
   ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_future_block          Skip
 + ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_parent_full_accepts_v OK
 + ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_parent_full_rejects_u OK
++ ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_rejects_attester_slas OK
++ ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_with_attester_slashin OK
 + ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/proposer_boost                 OK
 + ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_block  OK
 + ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_slot_ OK
