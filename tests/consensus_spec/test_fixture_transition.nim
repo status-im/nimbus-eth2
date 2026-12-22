@@ -181,7 +181,7 @@ suite "EF - Heze - Transition " & preset():
 
   for kind, path in walkDir(TransitionDir, relative = true, checkDir = true):
     let transitionInfo = getTransitionInfo(TransitionDir / path)
-    var cfg = defaultRuntimeConfig
+    var cfg = genesisTestRuntimeConfig(ConsensusFork.Gloas)
     cfg.HEZE_FORK_EPOCH = transitionInfo.fork_epoch.Epoch
     runTest(
       gloas.BeaconState, heze.BeaconState, gloas.SignedBeaconBlock,

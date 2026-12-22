@@ -605,6 +605,12 @@ template validateBeaconBlockPerFork(
       discard quarantine[].addOrphan(dag.finalizedHead.slot, signed_beacon_block)
       return errIgnore("BeaconBlock: parent payload is not verified")
 
+  # [New in Gloas:EIP8560]
+  # [REJECT] The block contains no attester slashings
+  when typeof(signed_beacon_block).kind < ConsensusFork.Izar:
+    if blck.body.attester_slashings.len > 0:
+      return dag.checkedReject("BeaconBlock: block contains attester slashings")
+
   # [REJECT] The length of KZG commitments is less than or equal to the
   # limitation defined in the consensus layer -- i.e. validate that
   # `len(bid.blob_kzg_commitments) <= max_blobs_per_block`.
@@ -1479,10 +1485,21 @@ proc validateBlsToExecutionChange*(
   return ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#attester_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.1/specs/gloas/p2p-interface.md#modified-attester_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.1/specs/izar/p2p-interface.md#modified-attester_slashing
 proc validateAttesterSlashing*(
     pool: ValidatorChangePool,
-    attester_slashing: electra.AttesterSlashing | gloas.AttesterSlashing
-): Result[void, ValidationError] =
+    attester_slashing: electra.AttesterSlashing | gloas.AttesterSlashing,
+    wallTime: BeaconTime): Result[void, ValidationError] =
+  # [New in Gloas:EIP8560]
+  # [IGNORE] The current epoch is before the Gloas fork epoch
+  # [Modified in Izar:EIP8560]
+  # [IGNORE] The current epoch is at or after the Izar fork epoch
+  template cfg: untyped = pool.dag.cfg
+  if not cfg.is_future_epoch(cfg.GLOAS_FORK_EPOCH, wallTime) and
+      cfg.is_future_epoch(cfg.IZAR_FORK_EPOCH, wallTime):
+    return errIgnore("AttesterSlashing: attester slashings are disabled")
+
   # [IGNORE] At least one index in the intersection has not yet been seen
   if pool.isSeen(attester_slashing):
     return errIgnore(

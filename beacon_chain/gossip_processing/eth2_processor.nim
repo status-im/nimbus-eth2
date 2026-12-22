@@ -698,7 +698,8 @@ proc processAttesterSlashing*(
 
   debug "Attester slashing received"
 
-  let v = self.validatorChangePool[].validateAttesterSlashing(attesterSlashing)
+  let v = self.validatorChangePool[].validateAttesterSlashing(
+    attesterSlashing, self.getCurrentBeaconTime())
 
   if v.isOk():
     trace "Attester slashing validated"

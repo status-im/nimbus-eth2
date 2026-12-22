@@ -314,7 +314,7 @@ proc runGossipAttesterSlashing(
     type AttesterSlashing = electra.AttesterSlashing
   gossipTest(
       suiteName, path, consensusFork, AttesterSlashing,
-      pool[].validateAttesterSlashing(message)):
+      pool[].validateAttesterSlashing(message, wallTime)):
     pool[].addMessage(message)
 
 proc runGossipSyncCommitteeMessage(
