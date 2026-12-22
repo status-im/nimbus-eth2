@@ -2223,9 +2223,10 @@ proc validateProposerPreferences*(
       "ProposerPreferences: dependent block is not a possible dependent block")
 
   # [REJECT] The validator is the proposer for the given slot in the proposer lookahead
-  let proposer = dag.getProposer(
-      dependentRef, preferences.proposal_slot).valueOr:
-    return errIgnore("ProposerPreferences: unable to compute proposer")
+  let proposer = dag.computeProposerFromMemory(
+      preferences.dependent_root, preferences.proposal_slot).valueOr:
+    dag.getProposer(dependentRef, preferences.proposal_slot).valueOr:
+      return errIgnore("ProposerPreferences: unable to compute proposer")
   if proposer.uint64 != preferences.validator_index:
     return dag.checkedReject(
       "ProposerPreferences: validator is not the proposer for the given slot")
