@@ -331,7 +331,7 @@ consensus_spec_tests_mainnet: | build deps
 		-d:const_preset=mainnet $(TEST_MODULES_FLAGS))
 
 consensus_spec_tests_minimal: | build deps
-	+$(call compile_nim_program,$@,
+	+$(call compile_nim_program,$@,\
 		"tests/consensus_spec/consensus_spec_tests_preset.nim",\
 		-d:const_preset=minimal $(TEST_MODULES_FLAGS))
 
@@ -367,15 +367,17 @@ endif
 force_build_alone_all_tests: | $(FORCE_BUILD_ALONE_ALL_TESTS_DEPS)
 
 all_tests: | build deps nimbus_signing_node force_build_alone_all_tests
-	+$(call compile_nim_program,$@,
+	+$(call compile_nim_program,$@,\
 		"tests/$@.nim",$(TEST_MODULES_FLAGS))
 
 # Block sim; getting to 4th epoch triggers consensus checks
 block_sim: | build deps
-	+$(call compile_nim_program,$@,"research/$@.nim")
+	+$(call compile_nim_program,$@,\
+		"research/$@.nim")
 
 process_state: | build deps
-	+$(call compile_nim_program,$@,"beacon_chain/$@.nim")
+	+$(call compile_nim_program,$@,\
+		"beacon_chain/$@.nim")
 
 DISABLE_TEST_FIXTURES_SCRIPT := 0
 # This parameter passing scheme is ugly, but short.
