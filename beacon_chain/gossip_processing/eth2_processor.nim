@@ -715,7 +715,7 @@ proc checkKnownValidatorSlashing(
     msg:
       ProposerSlashing | phase0.AttesterSlashing |
       electra.AttesterSlashing | gloas.AttesterSlashing |
-      PqProposerSlashing | pq.AttesterSlashing) =
+      PqProposerSlashing | izar.AttesterSlashing) =
   for idx in getValidatorIndices(msg):
     let i = ValidatorIndex.init(idx).valueOr:
       continue
@@ -726,7 +726,7 @@ proc processAttesterSlashing*(
     self: var Eth2Processor, src: MsgSource,
     attesterSlashing:
       electra.AttesterSlashing | gloas.AttesterSlashing |
-      pq.AttesterSlashing): ValidationRes =
+      izar.AttesterSlashing): ValidationRes =
   logScope:
     attesterSlashing = shortLog(attesterSlashing)
 
@@ -941,7 +941,7 @@ proc processLightClientOptimisticUpdate*(
 
 proc processExecutionPayloadBid*(
     self: var Eth2Processor,
-    signedBid: gloas.SignedExecutionPayloadBid | pq.SignedExecutionPayloadBid
+    signedBid: gloas.SignedExecutionPayloadBid | izar.SignedExecutionPayloadBid
 ): ValidationRes =
   let wallTime = self.getCurrentBeaconTime()
 
@@ -963,7 +963,7 @@ proc processExecutionPayloadBid*(
       signedBid, payloadAvailability, wallTime)
 
     when signedBid is gloas.SignedExecutionPayloadBid:
-      # The event stream has no bids of the PQ fork
+      # The event stream has no bids of Izar
       if not isNil(self.dag.onExecutionPayloadBidAdded):
         self.dag.onExecutionPayloadBidAdded(signedBid)
 
@@ -1030,7 +1030,7 @@ proc processProposerPreferences*(
   ok()
 
 # PQ
-# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md
 
 proc processPqAttestation*(
     self: ref Eth2Processor, src: MsgSource,
@@ -1083,7 +1083,7 @@ proc processPqPayloadAttestationMessage*(
       validator_index: message.validator_index, data: message.data),
     wallTime)
 
-  # [Modified in PQ] Votes reach fork choice only from the wire
+  # [Modified in Izar] Votes reach fork choice only from the wire
   self.attestationPool[].forkChoice.on_payload_attestation_message(
       self.dag, message.validator_index, message.data, wallTime).isOkOr:
     debug "on_payload_attestation_message failed", error

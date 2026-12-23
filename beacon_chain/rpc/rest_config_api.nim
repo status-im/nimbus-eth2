@@ -217,10 +217,6 @@ proc installConfigApiHandlers*(router: var RestRouter, node: BeaconNode) =
             "0x" & $cfg.GLOAS_FORK_VERSION,
           GLOAS_FORK_EPOCH:
             Base10.toString(uint64(cfg.GLOAS_FORK_EPOCH)),
-          PQ_FORK_VERSION:
-            "0x" & $cfg.PQ_FORK_VERSION,
-          PQ_FORK_EPOCH:
-            Base10.toString(uint64(cfg.PQ_FORK_EPOCH)),
           IZAR_FORK_VERSION:
             "0x" & $cfg.IZAR_FORK_VERSION,
           IZAR_FORK_EPOCH:
@@ -318,10 +314,10 @@ proc installConfigApiHandlers*(router: var RestRouter, node: BeaconNode) =
             Base10.toString(cfg.SUBNETS_PER_NODE),
           ATTESTATION_SUBNET_COUNT:
             Base10.toString(ATTESTATION_SUBNET_COUNT),
-          ATTESTATION_SUBNET_COUNT_PQ:
-            Base10.toString(ATTESTATION_SUBNET_COUNT_PQ),
-          SUBNETS_PER_NODE_PQ:
-            Base10.toString(SUBNETS_PER_NODE_PQ),
+          ATTESTATION_SUBNET_COUNT_IZAR:
+            Base10.toString(ATTESTATION_SUBNET_COUNT_IZAR),
+          SUBNETS_PER_NODE_IZAR:
+            Base10.toString(SUBNETS_PER_NODE_IZAR),
           ATTESTATION_SUBNET_EXTRA_BITS:
             Base10.toString(ATTESTATION_SUBNET_EXTRA_BITS),
           ATTESTATION_SUBNET_PREFIX_BITS:

@@ -13,30 +13,29 @@ import
   chronicles,
   unittest2,
   ../../../beacon_chain/spec/[state_transition_block, validator],
-  ../../../beacon_chain/spec/datatypes/[gloas, pq],
+  ../../../beacon_chain/spec/datatypes/[gloas, izar],
   ../../testutil,
   ../fixtures_utils, ../os_ops,
   ../../helpers/debug_state,
-  ./fixtures_pq
+  ./fixtures_izar
 
 from ../../../beacon_chain/spec/beaconstate import
   get_base_reward_per_increment, get_state_exit_queue_info,
   get_total_active_balance, process_attestation
 from ../../../beacon_chain/spec/presets import
-  RuntimeConfig, defaultRuntimeConfig, readRuntimeConfig
+  RuntimeConfig, readRuntimeConfig
 
 const
-  OpDir = PqTestsDir/"operations"
-  baseDescription = "EF - PQ - Operations - "
+  OpDir = IzarTestsDir/"operations"
+  baseDescription = "EF - Izar - Operations - "
 
   # The handlers of the `operations` runner that are run below. One that is
   # not listed fails the suite: a new operation must not go untested.
   knownHandlers = [
     "attestation", "attester_slashing", "block_header",
     "builder_deposit_request", "builder_exit_request",
-    "builder_preregistration_request", "consolidation_request",
-    "deposit_request", "execution_payload_bid", "parent_execution_payload",
-    "proposer_slashing", "randao", "validator_preregistration_request",
+    "consolidation_request", "deposit_request", "execution_payload_bid",
+    "parent_execution_payload", "proposer_slashing", "randao",
     "voluntary_exit_request", "withdrawal_request", "withdrawals"]
 
 proc testConfig*(testDir: string): RuntimeConfig =
@@ -49,7 +48,7 @@ proc testConfig*(testDir: string): RuntimeConfig =
       except CatchableError as exc:
         raiseAssert "config of " & testDir & ": " & exc.msg
     else:
-      defaultRuntimeConfig
+      genesisTestRuntimeConfig(ConsensusFork.Izar)
   cfg
 
 proc parentSlot(testDir: string): Slot =
@@ -94,7 +93,7 @@ template runCases(
         let
           cfg {.used.} = testConfig(testDir)
           preState = parseTest(
-            testDir/"pre.ssz_snappy", SSZ, ref pq.BeaconState)
+            testDir/"pre.ssz_snappy", SSZ, ref izar.BeaconState)
         template state: untyped {.used.} = preState[]
         var cache {.used.}: StateCache
         let done: Result[void, cstring] = body
@@ -102,7 +101,7 @@ template runCases(
         if hasPost:
           let
             postState = parseTest(
-              testDir/"post.ssz_snappy", SSZ, ref pq.BeaconState)
+              testDir/"post.ssz_snappy", SSZ, ref izar.BeaconState)
             pass = hash_tree_root(preState[]) == hash_tree_root(postState[])
           if not pass:
             reportDiff(preState, postState)
@@ -119,7 +118,7 @@ proc runOperationsTests() {.raises: [OSError].} =
   runCases("attestation", "Attestation"):
     let
       attestation = parseTest(
-        testDir/"attestation.ssz_snappy", SSZ, pq.Attestation)
+        testDir/"attestation.ssz_snappy", SSZ, izar.Attestation)
       total_active_balance = get_total_active_balance(state, cache)
       res = process_attestation(
         state, attestation, {strictVerification},
@@ -133,7 +132,7 @@ proc runOperationsTests() {.raises: [OSError].} =
   runCases("attester_slashing", "Attester Slashing"):
     let
       slashing = parseTest(
-        testDir/"attester_slashing.ssz_snappy", SSZ, pq.AttesterSlashing)
+        testDir/"attester_slashing.ssz_snappy", SSZ, izar.AttesterSlashing)
       res = process_attester_slashing(
         cfg, state, slashing, {}, get_state_exit_queue_info(state), cache)
     if res.isOk:
@@ -143,7 +142,7 @@ proc runOperationsTests() {.raises: [OSError].} =
 
   runCases("block_header", "Block Header"):
     process_block_header(
-      state, parseTest(testDir/"block.ssz_snappy", SSZ, pq.BeaconBlock), {},
+      state, parseTest(testDir/"block.ssz_snappy", SSZ, izar.BeaconBlock), {},
       cache)
 
   runCases("builder_deposit_request", "Builder Deposit Request"):
@@ -158,14 +157,6 @@ proc runOperationsTests() {.raises: [OSError].} =
       cfg, state, parseTest(
         testDir/"builder_exit_request.ssz_snappy", SSZ,
         gloas.BuilderExitRequest))
-    Result[void, cstring].ok()
-
-  runCases("builder_preregistration_request",
-      "Builder Preregistration Request"):
-    process_builder_preregistration_request(
-      state, parseTest(
-        testDir/"builder_preregistration_request.ssz_snappy", SSZ,
-        BuilderPreregistrationRequest))
     Result[void, cstring].ok()
 
   runCases("consolidation_request", "Consolidation Request"):
@@ -184,7 +175,7 @@ proc runOperationsTests() {.raises: [OSError].} =
     let res = process_execution_payload_bid(
       cfg, state, parseTest(
         testDir/"execution_payload_bid.ssz_snappy", SSZ,
-        pq.SignedExecutionPayloadBid), cache)
+        izar.SignedExecutionPayloadBid), cache)
     if res.isOk:
       Result[void, cstring].ok()
     else:
@@ -192,7 +183,7 @@ proc runOperationsTests() {.raises: [OSError].} =
 
   runCases("parent_execution_payload", "Parent Execution Payload"):
     process_parent_execution_payload(
-      cfg, state, parseTest(testDir/"block.ssz_snappy", SSZ, pq.BeaconBlock),
+      cfg, state, parseTest(testDir/"block.ssz_snappy", SSZ, izar.BeaconBlock),
       {}, cache)
 
   runCases("proposer_slashing", "Proposer Slashing"):
@@ -208,16 +199,8 @@ proc runOperationsTests() {.raises: [OSError].} =
 
   runCases("randao", "RANDAO"):
     process_randao(
-      state, parseTest(testDir/"body.ssz_snappy", SSZ, pq.BeaconBlockBody),
+      state, parseTest(testDir/"body.ssz_snappy", SSZ, izar.BeaconBlockBody),
       {}, cache)
-
-  runCases("validator_preregistration_request",
-      "Validator Preregistration Request"):
-    process_validator_preregistration_request(
-      state, parseTest(
-        testDir/"validator_preregistration_request.ssz_snappy", SSZ,
-        ValidatorPreregistrationRequest))
-    Result[void, cstring].ok()
 
   runCases("voluntary_exit_request", "Voluntary Exit Request"):
     process_voluntary_exit_request(
@@ -236,5 +219,5 @@ proc runOperationsTests() {.raises: [OSError].} =
   runCases("withdrawals", "Withdrawals"):
     process_withdrawals(state)
 
-if hasPqTests():
+if hasIzarTests():
   runOperationsTests()

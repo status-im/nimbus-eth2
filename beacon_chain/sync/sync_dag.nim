@@ -615,7 +615,7 @@ func increaseBlocksCount*[A](
   let
     maxCount =
       withConsensusFork(fork):
-        when consensusFork <= ConsensusFork.Pq:
+        when consensusFork <= ConsensusFork.Izar:
           int(MAX_REQUEST_BLOCKS_DENEB)
         else:
           raiseAssert "Unsupported fork!"
@@ -638,7 +638,7 @@ func increaseSidecarsCount*[A](
       withConsensusFork(fork):
         when consensusFork <= ConsensusFork.Electra:
           0
-        elif consensusFork <= ConsensusFork.Pq:
+        elif consensusFork <= ConsensusFork.Izar:
           int(cfg.MAX_REQUEST_DATA_COLUMN_SIDECARS)
         else:
           raiseAssert "Unsupported fork!"
@@ -659,7 +659,7 @@ func increaseEnvelopesCount*[A](
       withConsensusFork(fork):
         when consensusFork <= ConsensusFork.Fulu:
           0
-        elif consensusFork <= ConsensusFork.Pq:
+        elif consensusFork <= ConsensusFork.Izar:
           int(MAX_REQUEST_PAYLOADS)
         else:
           raiseAssert "Unsupported fork!"

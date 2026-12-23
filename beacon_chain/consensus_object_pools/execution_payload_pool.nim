@@ -100,11 +100,11 @@ proc addBid*(
 
 proc addBid*(
     pool: var ExecutionPayloadBidPool,
-    signedBid: pq.SignedExecutionPayloadBid,
+    signedBid: izar.SignedExecutionPayloadBid,
     payloadAvailability: PayloadAvailability,
     wallTime: BeaconTime) =
   ## The pool tells which bids have been seen, for which the message is
-  ## enough. Proposals of the PQ fork take no bids from it: the leanXMSS
+  ## enough. Proposals of Izar take no bids from it: the leanXMSS
   ## signature of the bid is not kept.
   pool.addBid(
     gloas.SignedExecutionPayloadBid(message: signedBid.message),

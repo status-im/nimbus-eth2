@@ -205,17 +205,17 @@ func cacheLightClientData(
   dag.lcDataStore.cache.recentSyncAggregates.put(bid, blck.sync_aggregate())
 
 func shouldImportLcData(dag: ChainDAGRef): bool =
-  # [Modified in PQ] PQ removes sync committees and the light client protocol
+  # [Modified in Izar] PQ removes sync committees and the light client protocol
   dag.lcDataStore.importMode != LightClientDataImportMode.None and
   dag.cfg.ALTAIR_FORK_EPOCH != FAR_FUTURE_EPOCH and
-  dag.cfg.PQ_FORK_EPOCH == FAR_FUTURE_EPOCH
+  dag.cfg.IZAR_FORK_EPOCH == FAR_FUTURE_EPOCH
 
-# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md#introduction
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#introduction
 func shouldServeLightClientSync*(cfg: RuntimeConfig, serve: bool): bool =
   ## Whether to register the light client Req/Resp protocol.
   ## PQ removes sync committees and the light client protocol, and no light
   ## client data is imported once PQ is scheduled.
-  serve and cfg.PQ_FORK_EPOCH == FAR_FUTURE_EPOCH
+  serve and cfg.IZAR_FORK_EPOCH == FAR_FUTURE_EPOCH
 
 func deleteLightClientData*(dag: ChainDAGRef, bid: BlockId) =
   ## Delete cached light client data for a given block. This needs to be called
@@ -226,7 +226,7 @@ func deleteLightClientData*(dag: ChainDAGRef, bid: BlockId) =
   dag.lcDataStore.cache.data.del bid
 
 func lightClientHeader(
-    blck: pq.TrustedSignedBeaconBlock): ForkedLightClientHeader =
+    blck: izar.TrustedSignedBeaconBlock): ForkedLightClientHeader =
   default(ForkedLightClientHeader)
 
 func lightClientHeader(
@@ -249,7 +249,7 @@ proc getExistingLightClientHeader(
 
   default(ForkedLightClientHeader)
 
-func sync_aggregate(blck: pq.TrustedSignedBeaconBlock): SyncAggregate =
+func sync_aggregate(blck: izar.TrustedSignedBeaconBlock): SyncAggregate =
   default(SyncAggregate)
 
 func sync_aggregate(
@@ -848,7 +848,7 @@ proc initLightClientUpdateForPeriod(
       withForkyUpdate(update):
         when lcDataFork > LightClientDataFork.None:
           # A pre-Altair finalized block has a header too; PQ blocks do not
-          when consensusFork != ConsensusFork.Pq and
+          when consensusFork != ConsensusFork.Izar and
               lcDataFork >= lcDataForkAtConsensusFork(consensusFork):
             forkyUpdate.finalized_header =
               forkyBlck.toLightClientHeader(lcDataFork)

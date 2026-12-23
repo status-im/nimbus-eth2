@@ -1158,7 +1158,7 @@ suite "get_current_target_info":
       state = ForkedHashedBeaconState.new(
         (ref phase0.BeaconState)(slot: current_slot)[])
     withState(state[]):
-      when consensusFork == ConsensusFork.Pq:
+      when consensusFork == ConsensusFork.Izar:
         raiseAssert "PQ validators have XMSS keys"
       else:
         for validator in validators:

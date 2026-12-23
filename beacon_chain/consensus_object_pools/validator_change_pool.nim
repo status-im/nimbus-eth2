@@ -50,13 +50,13 @@ type
     proposer_slashings*: Deque[ProposerSlashing]  ## \
     ## Not a function of chain DAG branch; just used as a FIFO queue for blocks
 
-    pq_attester_slashings*: Deque[pq.AttesterSlashing]  ## \
-    ## The attester slashings of the PQ fork, whose attestations carry a proof
+    pq_attester_slashings*: Deque[izar.AttesterSlashing]  ## \
+    ## The attester slashings of Izar, whose attestations carry a proof
     ## in place of a signature: they are of no use to a block of another fork,
     ## as those of other forks are of none to a PQ block.
 
     pq_proposer_slashings*: Deque[PqProposerSlashing]  ## \
-    ## The proposer slashings of the PQ fork, whose headers are signed with
+    ## The proposer slashings of Izar, whose headers are signed with
     ## leanXMSS.
 
     voluntary_exits*: Deque[SignedVoluntaryExit]  ## \
@@ -102,7 +102,7 @@ func init*(T: type ValidatorChangePool, dag: ChainDAGRef,
       initialSize = ATTESTER_SLASHINGS_BOUND.int),
     proposer_slashings:
       initDeque[ProposerSlashing](initialSize = PROPOSER_SLASHINGS_BOUND.int),
-    pq_attester_slashings: initDeque[pq.AttesterSlashing](
+    pq_attester_slashings: initDeque[izar.AttesterSlashing](
       initialSize = ATTESTER_SLASHINGS_BOUND.int),
     pq_proposer_slashings: initDeque[PqProposerSlashing](
       initialSize = PROPOSER_SLASHINGS_BOUND.int),
@@ -149,7 +149,7 @@ iterator getValidatorIndices(
 func isSeen*(
     pool: ValidatorChangePool,
     msg: electra.AttesterSlashing | gloas.AttesterSlashing |
-         pq.AttesterSlashing): bool =
+         izar.AttesterSlashing): bool =
   for idx in getValidatorIndices(msg):
     # One index is enough!
     if idx notin pool.prior_seen_attester_slashed_indices:
@@ -172,7 +172,7 @@ func isSeen*(pool: ValidatorChangePool, msg: SignedBLSToExecutionChange): bool =
 func addMessage*(
     pool: var ValidatorChangePool,
     msg: electra.AttesterSlashing | gloas.AttesterSlashing |
-         pq.AttesterSlashing) =
+         izar.AttesterSlashing) =
   for idx in getValidatorIndices(msg):
     pool.prior_seen_attester_slashed_indices.incl idx
     if not pool.attestationPool.isNil:
@@ -180,7 +180,7 @@ func addMessage*(
         continue
       pool.attestationPool.forkChoice.process_equivocation(i)
 
-  when msg is pq.AttesterSlashing:
+  when msg is izar.AttesterSlashing:
     pool.pq_attester_slashings.addValidatorChangeMessage(
       msg, ATTESTER_SLASHINGS_BOUND)
   elif msg is gloas.AttesterSlashing:
@@ -226,7 +226,7 @@ proc validateValidatorChangeMessage(
 proc validateValidatorChangeMessage(
     _: RuntimeConfig, state: ForkyBeaconState,
     msg: electra.AttesterSlashing | gloas.AttesterSlashing |
-         pq.AttesterSlashing): bool =
+         izar.AttesterSlashing): bool =
   check_attester_slashing(state, msg, {}).isOk
 proc validateValidatorChangeMessage(
     cfg: RuntimeConfig, state: ForkyBeaconState,
@@ -279,16 +279,16 @@ proc getValidatorChangeMessagesForBlock(
 proc getBeaconBlockValidatorChanges*(
     pool: var ValidatorChangePool, cfg: RuntimeConfig,
     state: electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
-           heze.BeaconState | izar.BeaconState):
+           heze.BeaconState):
     BeaconBlockValidatorChanges =
   var res: BeaconBlockValidatorChanges
 
   # Exits (with priority on slashings)
   block:
     var indices: HashSet[uint64]
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.1/specs/gloas/validator.md#attester-slashings
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.1/specs/izar/validator.md#attester-slashings
-    when typeof(state).kind notin ConsensusFork.Gloas .. ConsensusFork.Heze:
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/gloas/validator.md#attester-slashings
+    # [Modified in Gloas:EIP8560] Attester slashings are disabled
+    when typeof(state).kind < ConsensusFork.Gloas:
       getValidatorChangeMessagesForBlock(
         pool.attester_slashings, cfg, state, indices,
         res.attester_slashings, MAX_ATTESTER_SLASHINGS_ELECTRA)
@@ -313,10 +313,10 @@ proc getBeaconBlockValidatorChanges*(
 
   res
 
-# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/validator.md#attester-slashings
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#attester-slashings
 proc getPqBeaconBlockValidatorChanges*(
     pool: var ValidatorChangePool, cfg: RuntimeConfig,
-    state: pq.BeaconState): PqBeaconBlockValidatorChanges =
+    state: izar.BeaconState): PqBeaconBlockValidatorChanges =
   ## The slashings for a block on `state`. Voluntary exits and credential
   ## changes are requests of the execution layer in PQ and are not in a block.
   ## The attester slashings come first, with at most
@@ -327,9 +327,9 @@ proc getPqBeaconBlockValidatorChanges*(
     indices: HashSet[uint64]
   getValidatorChangeMessagesForBlock(
     pool.pq_attester_slashings, cfg, state, indices,
-    res.attester_slashings, MAX_ATTESTER_SLASHINGS_PQ)
+    res.attester_slashings, MAX_ATTESTER_SLASHINGS_IZAR)
   var
-    attester_slashings: seq[pq.AttesterSlashing]
+    attester_slashings: seq[izar.AttesterSlashing]
     signature_count = 0'u64
   for attester_slashing in res.attester_slashings:
     let count = attester_slashing.attestation_1.attesting_indices.lenu64 +

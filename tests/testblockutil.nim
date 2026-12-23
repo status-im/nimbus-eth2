@@ -43,9 +43,7 @@ template graffiti*(input: string): GraffitiBytes =
   GraffitiBytes.init(input)
 
 template SignedEnvelopeFor(BB: typedesc): typedesc =
-  when BB.kind == ConsensusFork.Izar:
-    izar.SignedExecutionPayloadEnvelope
-  elif BB.kind >= ConsensusFork.Heze:
+  when BB.kind >= ConsensusFork.Heze:
     heze.SignedExecutionPayloadEnvelope
   else:
     gloas.SignedExecutionPayloadEnvelope
@@ -288,7 +286,7 @@ proc addTestEngineBlock*(
     should_extend_payload: bool = true,
 ): EngineBlock[consensusFork.SignedBeaconBlock] =
   # Create and add a block to state - state will advance by one slot!
-  when consensusFork == ConsensusFork.Pq:
+  when consensusFork == ConsensusFork.Izar:
     raiseAssert "PQ test blocks are not supported"
   else:
     let
@@ -436,7 +434,7 @@ proc addTestBlock*(
         "can advance 1")
 
   withState(state):
-    when consensusFork == ConsensusFork.Pq:
+    when consensusFork == ConsensusFork.Izar:
       raiseAssert "PQ test blocks are not supported"
     else:
       ForkedSignedBeaconBlock.init(

@@ -147,7 +147,7 @@ suite "Validator pool":
       pool[].getValidatorForDuties(
         index, now, nonSlashableDutiesSafe(ConsensusFork.Gloas)).isSome()
       pool[].getValidatorForDuties(
-        index, now, nonSlashableDutiesSafe(ConsensusFork.Pq)).isNone()
+        index, now, nonSlashableDutiesSafe(ConsensusFork.Izar)).isNone()
       pool[].getValidatorForDuties(
         index, now, nonSlashableDutiesSafe(ConsensusFork.Heze)).isSome()
 
@@ -156,7 +156,7 @@ suite "Validator pool":
     check:
       v.doppelgangerReady(now)
       pool[].getValidatorForDuties(
-        index, now, nonSlashableDutiesSafe(ConsensusFork.Pq)).isSome()
+        index, now, nonSlashableDutiesSafe(ConsensusFork.Izar)).isSome()
 
   asyncTest "Dynamic validator set: queryValidatorsSource() test":
     proc makeJson(keys: openArray[ValidatorPubKey]): string =

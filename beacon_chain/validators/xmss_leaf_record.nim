@@ -15,19 +15,19 @@
 ## (`get_next_xmss_leaf_index`), and the counter is written past it before the
 ## signature is made, so that no leaf is used twice across restarts.
 ##
-## https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/validator.md#protection-best-practices
+## https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#protection-best-practices
 
 import
   results,
   eth/db/kvstore_sqlite3,
   stew/endians2,
-  ../spec/datatypes/pq
+  ../spec/datatypes/izar
 
 export results
 
 const XmssLeafRecordName* = "pq_xmss_leaf_counters"
   ## Not the `pq_xmss_leaves` of earlier versions, which recorded the leaves
-  ## of the fixed leaf layout that the PQ fork no longer has
+  ## of the fixed leaf layout that Izar no longer has
 
 type
   XmssLeafRecord* = ref object

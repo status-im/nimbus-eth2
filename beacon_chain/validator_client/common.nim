@@ -49,12 +49,11 @@ const
 
   ZeroTimeDiff* = TimeDiff(nanoseconds: 0'i64)
 
-static: doAssert(high(ConsensusFork) == ConsensusFork.Pq,
+static: doAssert(high(ConsensusFork) == ConsensusFork.Izar,
           "Update OptionalForks constant!")
 const
   OptionalForks* =
-    {ConsensusFork.Gloas, ConsensusFork.Heze, ConsensusFork.Izar,
-     ConsensusFork.Pq}
+    {ConsensusFork.Gloas, ConsensusFork.Heze, ConsensusFork.Izar}
     ## When a new ConsensusFork is added and before this fork is activated on
     ## `mainnet`, it should be part of `OptionalForks`.
     ## In this case, the client will ignore missing <FORKNAME>_VERSION
@@ -291,7 +290,7 @@ type
     rootsSeen*: Table[Eth2Digest, Slot]
     payloadsSeen*: Table[Slot, PayloadDataItem]
     pqUnsupportedLogged*: HashSet[ValidatorPubKey]
-      ## Validators that were reported not to be able to sign for the PQ fork
+      ## Validators that were reported not to be able to sign for Izar
     pqSeedSourceLogged*: bool
       ## Whether an unusable `--pq-seed-mnemonic-file` was reported
     pqUnregisteredLogged*: bool
@@ -1241,21 +1240,21 @@ proc isPastConsensusFork(
   res
 
 proc isPastGloasFork*(vc: ValidatorClientRef, epoch: Epoch): bool =
-  # The PQ fork builds on Gloas, whichever forks the schedule of a network
+  # Izar builds on Gloas, whichever forks the schedule of a network
   # that starts with it lists
   vc.isPastConsensusFork(ConsensusFork.Gloas, epoch) or
-    vc.isPastConsensusFork(ConsensusFork.Pq, epoch)
+    vc.isPastConsensusFork(ConsensusFork.Izar, epoch)
 
-proc isPastPqFork*(vc: ValidatorClientRef, epoch: Epoch): bool =
-  ## `false` as well when the beacon nodes do not configure the PQ fork.
-  vc.isPastConsensusFork(ConsensusFork.Pq, epoch)
+proc isPastIzarFork*(vc: ValidatorClientRef, epoch: Epoch): bool =
+  ## `false` as well when the beacon nodes do not configure Izar.
+  vc.isPastConsensusFork(ConsensusFork.Izar, epoch)
 
-func isPqScheduled*(vc: ValidatorClientRef): bool =
-  ## Whether the beacon nodes configure the PQ fork at some epoch.
+func isIzarScheduled*(vc: ValidatorClientRef): bool =
+  ## Whether the beacon nodes configure Izar at some epoch.
   if vc.forkConfig.isNone():
     return false
   vc.forkConfig.get().getOrDefault(
-    ConsensusFork.Pq,
+    ConsensusFork.Izar,
     ForkConfigItem(epoch: FAR_FUTURE_EPOCH)).epoch != FAR_FUTURE_EPOCH
 
 proc isPastElectraFork*(vc: ValidatorClientRef, epoch: Epoch): bool =

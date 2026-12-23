@@ -13,11 +13,11 @@ import
   chronicles,
   unittest2,
   ../../../beacon_chain/spec/[forks, state_transition, state_transition_epoch],
-  ../../../beacon_chain/spec/datatypes/[altair, pq],
+  ../../../beacon_chain/spec/datatypes/[altair, izar],
   ../../testutil,
   ../fixtures_utils, ../os_ops,
   ../../helpers/debug_state,
-  ./fixtures_pq, ./test_fixture_operations
+  ./fixtures_izar, ./test_fixture_operations
 
 from ../../../beacon_chain/spec/beaconstate import
   get_base_reward_per_increment, process_attesting_set_update
@@ -31,7 +31,7 @@ const
     "historical_summaries_update", "inactivity_updates",
     "justification_and_finalization", "participation_flag_updates",
     "pending_consolidations", "pending_deposits", "pending_deposits_churn",
-    "preregistration_expiry", "proposer_lookahead", "ptc_window",
+    "proposer_lookahead", "ptc_window",
     "randao_mixes_reset", "registry_updates", "rewards_and_penalties",
     "slashings", "slashings_reset"]
 
@@ -61,14 +61,14 @@ proc runBlocksCase(suiteTitle, testDir: string) =
           {}
       numBlocks = walkPattern(testDir/"blocks_*.ssz_snappy").countIt(true)
     var
-      state = loadForkedState(testDir/"pre.ssz_snappy", ConsensusFork.Pq)
+      state = loadForkedState(testDir/"pre.ssz_snappy", ConsensusFork.Izar)
       cache: StateCache
       info: ForkedEpochInfo
 
     for i in 0 ..< numBlocks:
       let
         blck = loadBlock(
-          testDir/"blocks_" & $i & ".ssz_snappy", ConsensusFork.Pq)
+          testDir/"blocks_" & $i & ".ssz_snappy", ConsensusFork.Izar)
         res = state_transition(
           cfg, state[], blck, cache, info, flags, noRollback)
       if hasPost:
@@ -83,13 +83,13 @@ proc runBlocksCase(suiteTitle, testDir: string) =
 
     if hasPost:
       let postState = parseTest(
-        testDir/"post.ssz_snappy", SSZ, ref pq.BeaconState)
-      check state[].pqData.root == hash_tree_root(postState[])
-      if state[].pqData.root != hash_tree_root(postState[]):
-        reportDiff(state[].pqData.data, postState[])
+        testDir/"post.ssz_snappy", SSZ, ref izar.BeaconState)
+      check state[].izarData.root == hash_tree_root(postState[])
+      if state[].izarData.root != hash_tree_root(postState[]):
+        reportDiff(state[].izarData.data, postState[])
 
 proc runSlotsCase(testDir: string) =
-  test "EF - PQ - Slots - " & caseName(testDir) & preset():
+  test "EF - Izar - Slots - " & caseName(testDir) & preset():
     let
       cfg = testConfig(testDir)
       numSlots =
@@ -98,17 +98,17 @@ proc runSlotsCase(testDir: string) =
             parseBiggestUInt()
         except ValueError as exc:
           raiseAssert "slots of " & testDir & ": " & exc.msg
-      postState = parseTest(testDir/"post.ssz_snappy", SSZ, ref pq.BeaconState)
+      postState = parseTest(testDir/"post.ssz_snappy", SSZ, ref izar.BeaconState)
     var
-      state = loadForkedState(testDir/"pre.ssz_snappy", ConsensusFork.Pq)
+      state = loadForkedState(testDir/"pre.ssz_snappy", ConsensusFork.Izar)
       cache: StateCache
       info: ForkedEpochInfo
-    let targetSlot = state[].pqData.data.slot + numSlots
+    let targetSlot = state[].izarData.data.slot + numSlots
     check:
       process_slots(cfg, state[], targetSlot, cache, info, {}).isOk()
-      state[].pqData.root == hash_tree_root(postState[])
-    if state[].pqData.root != hash_tree_root(postState[]):
-      reportDiff(state[].pqData.data, postState[])
+      state[].izarData.root == hash_tree_root(postState[])
+    if state[].izarData.root != hash_tree_root(postState[]):
+      reportDiff(state[].izarData.data, postState[])
 
 template runEpochCases(
     handler, title: string, body: untyped) {.dirty.} =
@@ -116,14 +116,14 @@ template runEpochCases(
   ## `Result[void, cstring]`, on the state `state` of every case of `handler`.
   ## A step that the tests have no cases of is left out.
   if dirExists(EpochDir/handler):
-    suite "EF - PQ - Epoch Processing - " & title & preset():
+    suite "EF - Izar - Epoch Processing - " & title & preset():
       for testCase in handlerCases(EpochDir/handler):
         let testDir = EpochDir/handler/testCase
         test title & " - " & caseName(testCase) & preset():
           let
             cfg {.used.} = testConfig(testDir)
             preState = parseTest(
-              testDir/"pre.ssz_snappy", SSZ, ref pq.BeaconState)
+              testDir/"pre.ssz_snappy", SSZ, ref izar.BeaconState)
           template state: untyped {.used.} = preState[]
           var
             cache {.used.}: StateCache
@@ -133,7 +133,7 @@ template runEpochCases(
           if fileExists(testDir/"post.ssz_snappy"):
             let
               postState = parseTest(
-                testDir/"post.ssz_snappy", SSZ, ref pq.BeaconState)
+                testDir/"post.ssz_snappy", SSZ, ref izar.BeaconState)
               pass = hash_tree_root(preState[]) == hash_tree_root(postState[])
             if not pass:
               reportDiff(preState, postState)
@@ -144,7 +144,7 @@ template runEpochCases(
             check done.isErr()
 
 proc runEpochProcessingTests() {.raises: [OSError].} =
-  const EpochDir = PqTestsDir/"epoch_processing"
+  const EpochDir = IzarTestsDir/"epoch_processing"
 
   doAssert handlers(EpochDir).toHashSet() <= knownEpochHandlers.toHashSet(),
     "epoch processing handlers: " & $handlers(EpochDir)
@@ -174,8 +174,6 @@ proc runEpochProcessingTests() {.raises: [OSError].} =
     process_pending_deposits(cfg, state, cache)
   runEpochCases("pending_deposits_churn", "Pending deposits churn"):
     process_pending_deposits(cfg, state, cache)
-  runEpochCases("preregistration_expiry", "Preregistration expiry"):
-    unconditional process_preregistration_expiry(state)
   runEpochCases("proposer_lookahead", "Proposer lookahead"):
     process_proposer_lookahead(state, cache)
   runEpochCases("ptc_window", "PTC window"):
@@ -198,10 +196,10 @@ func init(T: type Deltas, len: int): T =
   res
 
 proc runRewardsCase(testDir: string) =
-  test "EF - PQ - Rewards - " & caseName(testDir) & preset():
+  test "EF - Izar - Rewards - " & caseName(testDir) & preset():
     let
       cfg = testConfig(testDir)
-      state = parseTest(testDir/"pre.ssz_snappy", SSZ, ref pq.BeaconState)
+      state = parseTest(testDir/"pre.ssz_snappy", SSZ, ref izar.BeaconState)
       flagDeltas = [
         parseTest(testDir/"source_deltas.ssz_snappy", SSZ, Deltas),
         parseTest(testDir/"target_deltas.ssz_snappy", SSZ, Deltas),
@@ -239,23 +237,23 @@ proc runRewardsCase(testDir: string) =
 
 proc runStateTransitionTests() {.raises: [OSError].} =
   for (runner, title) in [
-      ("sanity"/"blocks", "EF - PQ - Sanity - Blocks"),
-      ("finality"/"finality", "EF - PQ - Finality"),
-      ("random"/"random", "EF - PQ - Random")]:
-    if dirExists(PqTestsDir/runner):
+      ("sanity"/"blocks", "EF - Izar - Sanity - Blocks"),
+      ("finality"/"finality", "EF - Izar - Finality"),
+      ("random"/"random", "EF - Izar - Random")]:
+    if dirExists(IzarTestsDir/runner):
       suite title & " " & preset():
-        for testCase in handlerCases(PqTestsDir/runner):
-          runBlocksCase(title, PqTestsDir/runner/testCase)
+        for testCase in handlerCases(IzarTestsDir/runner):
+          runBlocksCase(title, IzarTestsDir/runner/testCase)
 
-  suite "EF - PQ - Sanity - Slots " & preset():
-    for testCase in handlerCases(PqTestsDir/"sanity"/"slots"):
-      runSlotsCase(PqTestsDir/"sanity"/"slots"/testCase)
+  suite "EF - Izar - Sanity - Slots " & preset():
+    for testCase in handlerCases(IzarTestsDir/"sanity"/"slots"):
+      runSlotsCase(IzarTestsDir/"sanity"/"slots"/testCase)
 
   runEpochProcessingTests()
 
-  suite "EF - PQ - Rewards " & preset():
-    for testCase in testCases(PqTestsDir/"rewards"):
+  suite "EF - Izar - Rewards " & preset():
+    for testCase in testCases(IzarTestsDir/"rewards"):
       runRewardsCase(testCase)
 
-if hasPqTests():
+if hasIzarTests():
   runStateTransitionTests()

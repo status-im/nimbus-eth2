@@ -78,7 +78,7 @@ suite "Validator change pool testing suite":
         check: pool[].isSeen(msg)
       withState(dag.headState):
         when consensusFork >= ConsensusFork.Electra and
-            consensusFork != ConsensusFork.Pq:
+            consensusFork != ConsensusFork.Izar:
           check:
             pool[].getBeaconBlockValidatorChanges(
                 cfg, forkyState.data).proposer_slashings.lenu64 ==
@@ -105,7 +105,7 @@ suite "Validator change pool testing suite":
         check: pool[].isSeen(msg)
       withState(dag.headState):
         when consensusFork >= ConsensusFork.Electra and
-            consensusFork != ConsensusFork.Pq:
+            consensusFork != ConsensusFork.Izar:
           check:
             pool[].getBeaconBlockValidatorChanges(
                 cfg, forkyState.data).attester_slashings.lenu64 ==
@@ -134,7 +134,7 @@ suite "Validator change pool testing suite":
 
       withState(dag.headState):
         when consensusFork >= ConsensusFork.Electra and
-            consensusFork != ConsensusFork.Pq:
+            consensusFork != ConsensusFork.Izar:
           check:
             pool[].getBeaconBlockValidatorChanges(
                 cfg, forkyState.data).voluntary_exits.lenu64 ==
@@ -171,7 +171,7 @@ suite "Validator change pool testing suite":
 
       withState(dag.headState):
         when consensusFork >= ConsensusFork.Electra and
-            consensusFork != ConsensusFork.Pq:
+            consensusFork != ConsensusFork.Izar:
           let blsToExecutionChanges = pool[].getBeaconBlockValidatorChanges(
             cfg, forkyState.data).bls_to_execution_changes
           check:
@@ -216,7 +216,7 @@ suite "Validator change pool testing suite":
 
     withState(dag.headState):
       when consensusFork >= ConsensusFork.Electra and
-          consensusFork != ConsensusFork.Pq:
+          consensusFork != ConsensusFork.Izar:
         check:
           # Message signed with a (fork-2) domain can no longer be added as that
           # fork is not present in the BeaconState and thus fails transition

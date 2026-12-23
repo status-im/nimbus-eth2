@@ -220,7 +220,7 @@ proc submitProposerPreferences*(
   client.submitPqProposerPreferencesPlain(
     body,
     restContentType = $OctetStreamMediaType,
-    extraHeaders = @[("eth-consensus-version", ConsensusFork.Pq.toString())])
+    extraHeaders = @[("eth-consensus-version", ConsensusFork.Izar.toString())])
 
 proc getProposerDutiesV2Plain*(
        epoch: Epoch

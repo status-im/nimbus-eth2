@@ -8,10 +8,11 @@
 {.push raises: [], gcsafe.}
 {.used.}
 
-# The reference tests of the PQ feature fork, see `fixtures_pq`. Its gossip
+# The reference tests of Izar, see `fixtures_izar`. Its gossip
 # and fork choice tests are run by the runners of all forks.
 
 import
+  ./test_fixture_fork_transition,
   ./test_fixture_operations,
   ./test_fixture_ssz_consensus_objects,
   ./test_fixture_state_transition

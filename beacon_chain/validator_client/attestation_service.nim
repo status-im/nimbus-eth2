@@ -416,7 +416,7 @@ proc produceAndPublishAggregatesV2(
       var res: seq[Future[bool].Raising([CancelledError])]
       for item in aggregateItems:
         withAttestation(attestation):
-          when consensusFork == ConsensusFork.Pq:
+          when consensusFork == ConsensusFork.Izar:
             # PQ attestations are not aggregated
             discard
           elif consensusFork >= ConsensusFork.Gloas:
@@ -475,7 +475,7 @@ proc produceAndPublishAggregatesV2(
         not_accepted = statistics[2], delay = delay, slot = slot,
         committee_index = committee_index
 
-func isOnly(bits: pq.CommitteeBits, committee_index: CommitteeIndex): bool =
+func isOnly(bits: izar.CommitteeBits, committee_index: CommitteeIndex): bool =
   ## Whether ``bits`` name ``committee_index`` and no other committee.
   var count = 0
   for index in bits.get_committee_indices():
@@ -490,7 +490,7 @@ proc produceAndPublishPqAttestations(
     duties: seq[DutyAndProof]
 ): Future[AttestationData] {.
    async: (raises: [CancelledError, ValidatorApiError]).} =
-  ## `produceAndPublishAttestationsV2` for the PQ fork: attestations are
+  ## `produceAndPublishAttestationsV2` for Izar: attestations are
   ## signed with the XMSS keys of the validators and published as
   ## `PqSingleAttestation`.
   let
@@ -582,7 +582,7 @@ proc produceAndPublishPqAttestations(
     it.validator.doppelgangerActivity(slot.epoch)
 
   let delay = vc.getDelay(slot.attestation_deadline(
-    vc.timeParams, ConsensusFork.Pq))
+    vc.timeParams, ConsensusFork.Izar))
 
   if len(signed) == 0:
     debug "No attestations to publish", slot = slot, delay = delay,
@@ -592,7 +592,7 @@ proc produceAndPublishPqAttestations(
   debug "Sending attestations", count = len(signed), delay = delay
 
   let accepted = await vc.submitPoolAttestationsV2(
-    signed, ConsensusFork.Pq, vc.getMode()[FnKind.submitPoolAttestations])
+    signed, ConsensusFork.Izar, vc.getMode()[FnKind.submitPoolAttestations])
   if accepted:
     beacon_attestations_sent.inc(len(signed).int64)
     beacon_attestation_sent_delay.observe(delay.toFloatSeconds())
@@ -608,13 +608,13 @@ proc publishPqAttestations(
     slot: Slot,
     duties: seq[DutyAndProof]
 ) {.async: (raises: [CancelledError]).} =
-  ## `publishAttestationsAndAggregatesV2` for the PQ fork, where no validator
+  ## `publishAttestationsAndAggregatesV2` for Izar, where no validator
   ## aggregates.
   let vc = service.client
 
   debug "Producing attestations", slot = slot, duties_count = len(duties),
         delay = vc.getDelay(slot.attestation_deadline(
-          vc.timeParams, ConsensusFork.Pq))
+          vc.timeParams, ConsensusFork.Izar))
 
   try:
     discard await service.produceAndPublishPqAttestations(slot, duties)
@@ -635,7 +635,7 @@ proc publishAttestationsAndAggregatesV2(
     warn "Unsupported fork for attestations", consensusFork
     return
 
-  if consensusFork == ConsensusFork.Pq:
+  if consensusFork == ConsensusFork.Izar:
     await service.publishPqAttestations(slot, duties)
     return
 

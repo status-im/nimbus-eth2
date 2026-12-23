@@ -8,28 +8,37 @@
 {.push raises: [], gcsafe.}
 
 # Mainnet preset - Izar (Gnosis version not available yet; EF mainnet for now)
-# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/presets/mainnet/izar.yaml
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/presets/mainnet/izar.yaml
 const
   # Misc
   # ---------------------------------------------------------------
   # 2**5 (= 32) validators
   PTC_SIZE_IZAR*: uint64 = 32
+  # 3 epochs
+  ATTESTING_SET_EPOCHS*: uint64 = 3
+  # 2**14 (= 16,384) validators
+  ATTESTING_SET_LIMIT*: uint64 = 16384
 
   # Gwei values
   # ---------------------------------------------------------------
   # 2**13 * 10**9 (= 8,192,000,000,000) Gwei
   MAX_EFFECTIVE_BALANCE_IZAR*: uint64 = 8192000000000'u64
 
+  # Max operations per block
+  # ---------------------------------------------------------------
+  # 2**4 (= 16)
+  MAX_ATTESTATIONS_IZAR*: uint64 = 16
+  # 2**10 (= 1,024) signatures
+  MAX_ATTESTATION_SIGNATURES_PER_BLOCK*: uint64 = 1024
+  # 2**7 (= 128) signatures
+  MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK*: uint64 = 128
+  # 2**7 (= 128) signatures
+  MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK*: uint64 = 128
+  # 2**6 (= 64) attester slashings
+  MAX_ATTESTER_SLASHINGS_IZAR*: uint64 = 64
+
   # Execution
   # ---------------------------------------------------------------
-  # 2**6 (= 64)
-  MAX_VALIDATOR_PREREGISTRATION_REQUESTS_PER_PAYLOAD*: uint64 = 64
-  # 2**2 (= 4)
-  MAX_BUILDER_PREREGISTRATION_REQUESTS_PER_PAYLOAD*: uint64 = 4
-  # 2**19 (= 524,288)
-  PREREGISTRATIONS_LIMIT*: uint64 = 524288
-  # 2**13 (= 8,192) epochs
-  PREREGISTRATION_EXPIRY_EPOCHS*: uint64 = 8192
   # 2**4 (= 16)
   MAX_VOLUNTARY_EXIT_REQUESTS_PER_PAYLOAD*: uint64 = 16
   # 2**4 (= 16)

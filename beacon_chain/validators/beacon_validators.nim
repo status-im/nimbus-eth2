@@ -118,7 +118,7 @@ proc addValidatorsFromWeb3Signer(
     let
       data =
         withState(node.dag.headState):
-          when consensusFork == ConsensusFork.Pq:
+          when consensusFork == ConsensusFork.Izar:
             # Remote signers do not support PQ
             Opt.none(ValidatorAndIndex)
           else:
@@ -143,7 +143,7 @@ proc fetchXmssTreeCaches(node: BeaconNode): Future[XmssTreeCaches] {.
   ## out: its trees are hashed instead. Learns the ranges of the PQ keys of the
   ## network first, without which no key can be derived.
   var res: XmssTreeCaches
-  if node.dag.cfg.PQ_FORK_EPOCH == FAR_FUTURE_EPOCH:
+  if node.dag.cfg.IZAR_FORK_EPOCH == FAR_FUTURE_EPOCH:
     return res
   let files = pqKeyFiles(node.config.xmssCacheUrl, node.config.pqVrfCacheUrl())
   if node.attachedValidators[].pqKeyRanges.isNone:
@@ -168,7 +168,7 @@ proc fetchXmssTreeCaches(node: BeaconNode): Future[XmssTreeCaches] {.
     return res
   var found: Table[uint64, XmssCacheOwner]
   withState(node.dag.headState):
-    when consensusFork == ConsensusFork.Pq:
+    when consensusFork == ConsensusFork.Izar:
       for vidx in forkyState.data.validators.vindices:
         let xmss = forkyState.data.validators.item(vidx).pubkey
         byParam.withValue(xmss.publicParam, pubkey):
@@ -182,13 +182,13 @@ proc attachPqValidators*(node: BeaconNode, xmssCaches: XmssTreeCaches) =
   ## Derive the PQ keys of local validators and find their indices in a PQ
   ## head state by XMSS public key. ``xmssCaches`` spares hashing their
   ## trees, see `fetchXmssTreeCaches`.
-  if node.dag.cfg.PQ_FORK_EPOCH == FAR_FUTURE_EPOCH:
+  if node.dag.cfg.IZAR_FORK_EPOCH == FAR_FUTURE_EPOCH:
     return
   node.attachedValidators[].initPqKeys(xmssCaches)
   node.attachedValidators[].savePqTreeCache()
 
   withState(node.dag.headState):
-    when consensusFork == ConsensusFork.Pq:
+    when consensusFork == ConsensusFork.Izar:
       var byXmssKey: Table[XMSSPubkey, AttachedValidator]
       for validator in node.attachedValidators[].validators.values:
         validator.xmssPubkey.isErrOr:
@@ -239,7 +239,7 @@ proc addValidators*(node: BeaconNode) {.async: (raises: [CancelledError]).} =
   for keystore in listLoadableKeystores(node.config, node.keystoreCache):
     let
       data = withState(node.dag.headState):
-        when consensusFork == ConsensusFork.Pq:
+        when consensusFork == ConsensusFork.Izar:
           # PQ validators are found by XMSS key, see `attachPqValidators`
           Opt.none(ValidatorAndIndex)
         else:
@@ -256,7 +256,7 @@ proc addValidators*(node: BeaconNode) {.async: (raises: [CancelledError]).} =
                                                  gasLimit)
     node.attachedValidators[].updateValidator(v, data)
 
-  if node.dag.cfg.PQ_FORK_EPOCH != FAR_FUTURE_EPOCH:
+  if node.dag.cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
     node.attachedValidators[].assignPqAccountSeeds()
   node.attachPqValidators(await node.fetchXmssTreeCaches())
 
@@ -479,7 +479,7 @@ proc createAndSendPqAttestation(
     sendAt: Moment) {.async: (raises: [CancelledError]).} =
   ## Sign the attestation and broadcast it, not before ``sendAt``.
   ##
-  ## https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/validator.md#construct-attestation
+  ## https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#construct-attestation
   let signature = (await registered.validator.getPqAttestationSignature(
       fork, genesis_validators_root, registered.data)).valueOr:
     warn "Unable to sign attestation",
@@ -623,7 +623,7 @@ proc proposeBlockAux(
 
   let
     engineBid =
-      when fork in [ConsensusFork.Heze, ConsensusFork.Izar]:
+      when fork == ConsensusFork.Heze:
         await node.getExecutionPayload(
           fork, head, state, validator_index, validator.pubkey,
           shouldExtendPayload,
@@ -917,7 +917,7 @@ proc proposeBlockAux(
 
   newBlockRef.get()
 
-# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/validator.md#block-and-sidecar-proposal
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#block-and-sidecar-proposal
 const PqEnvelopeBroadcastDelay* = chronos.milliseconds(1000)
   ## How long after its block a proposer broadcasts its payload envelope
 
@@ -925,10 +925,10 @@ type
   PqBlockBuild* = object
     ## An unsigned PQ block and what its payload envelope and data column
     ## sidecars are made of
-    blck*: pq.BeaconBlock
+    blck*: izar.BeaconBlock
     rewards*: BlockRewards
     eps*: gloas.ExecutionPayloadForSigning
-    executionRequests*: pq.ExecutionRequests
+    executionRequests*: izar.ExecutionRequests
     attempt*: string
       ## The proposal attempt of the measurement events, if recorded
 
@@ -967,7 +967,7 @@ proc buildPqBlock*(
     cache = new StateCache
     state = node.dag.getProposalState(head, slot, cache[]).valueOr:
       return fail("Proposal state is not available", true)
-  template pqState: untyped = state[].pqData
+  template pqState: untyped = state[].izarData
 
   # A parent whose bid commits to no execution block, such as the genesis
   # block, has no payload to extend: build on it as empty
@@ -981,9 +981,9 @@ proc buildPqBlock*(
         parentId = state[].latest_block_id
         requests =
           if parentId.slot == GENESIS_SLOT:
-            default(pq.ExecutionRequests)
+            default(izar.ExecutionRequests)
           else:
-            node.getParentExecutionRequests(ConsensusFork.Pq, parentId).valueOr:
+            node.getParentExecutionRequests(ConsensusFork.Izar, parentId).valueOr:
               warn "Proposal parent payload is missing",
                 slot, head = shortLog(head), parentId = shortLog(parentId)
               return fail("Proposal parent payload is missing", false)
@@ -994,7 +994,7 @@ proc buildPqBlock*(
         return fail("Proposal failed to apply parent payload", false)
       requests
     else:
-      default(pq.ExecutionRequests)
+      default(izar.ExecutionRequests)
 
   let
     (eps, executionRequests) = (await node.getPqExecutionPayload(
@@ -1051,7 +1051,7 @@ proc buildPqBlock*(
 
 proc proposePqEnvelope(
     node: BeaconNode, validator: AttachedValidator,
-    signedBlock: pq.SignedBeaconBlock, envelope: PqExecutionPayloadEnvelope,
+    signedBlock: izar.SignedBeaconBlock, envelope: PqExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars]
 ) {.async: (raises: [CancelledError]).} =
   ## Sign and broadcast the payload envelope of the block just proposed.
@@ -1097,7 +1097,7 @@ proc proposeBlockPq(
     node.dag.headState.genesis_time * 1_000_000_000'u64 +
       slot.start_beacon_time(node.dag.timeParams).ns_since_genesis.uint64)
   let
-    # [Modified in PQ] The RANDAO reveal is the VRF proof of the slot
+    # [Modified in Izar] The RANDAO reveal is the VRF proof of the slot
     randao_reveal = validator.getVrfProof(slot).valueOr:
       warn "Unable to generate VRF proof",
         validator = shortLog(validator), error_msg = error
@@ -1123,7 +1123,7 @@ proc proposeBlockPq(
       duty.complete(
         "failed", "signing", build.attempt, Opt.none(Eth2Digest), TelTime())
       return head
-    # [Modified in PQ] XMSS signature at the proposer leaf of the slot
+    # [Modified in Izar] XMSS signature at the proposer leaf of the slot
     signature = (await validator.getPqBlockSignature(
         fork, genesis_validators_root, slot, blockRoot)).valueOr:
       warn "Could not get block proposal signature",
@@ -1132,7 +1132,7 @@ proc proposeBlockPq(
       duty.complete(
         "failed", "signing", build.attempt, Opt.some blockRoot, TelTime())
       return head
-    signedBlock = pq.SignedBeaconBlock(
+    signedBlock = izar.SignedBeaconBlock(
       message: build.blck, signature: signature, root: blockRoot)
     sidecarsOpt = Opt.some(signedBlock.assemble_data_column_sidecars(
       eps.blobsBundle.blobs.mapIt(kzg.KzgBlob(bytes: it)),
@@ -1175,7 +1175,7 @@ proc proposeBlock(
     node: BeaconNode, validator: AttachedValidator,
     head: BlockRef, shouldExtendPayload: bool, slot: Slot
 ): Future[BlockRef] {.async: (raises: [CancelledError]).} =
-  if node.dag.cfg.consensusForkAtEpoch(slot.epoch) == ConsensusFork.Pq:
+  if node.dag.cfg.consensusForkAtEpoch(slot.epoch) == ConsensusFork.Izar:
     return await node.proposeBlockPq(validator, head, shouldExtendPayload, slot)
 
   let
@@ -1189,7 +1189,7 @@ proc proposeBlock(
       return head
 
   withConsensusFork(node.dag.cfg.consensusForkAtEpoch(slot.epoch)):
-    when consensusFork == ConsensusFork.Pq:
+    when consensusFork == ConsensusFork.Izar:
       raiseAssert "PQ proposals use `proposeBlockPq`"
     elif consensusFork >= ConsensusFork.Fulu:
       await node.proposeBlockAux(
@@ -1252,7 +1252,7 @@ proc sendAttestations(
         return
     committees_per_slot = get_committee_count_per_slot(epochRef.shufflingRef)
     fork = node.dag.forkAtEpoch(slot.epoch)
-    isPq = node.dag.cfg.consensusForkAtEpoch(slot.epoch) == ConsensusFork.Pq
+    isPq = node.dag.cfg.consensusForkAtEpoch(slot.epoch) == ConsensusFork.Izar
     genesis_validators_root = node.dag.genesis_validators_root
     data = makeAttestationData(
       epochRef, attestationHead,
@@ -1464,7 +1464,7 @@ proc createAndSendPqPayloadAttestation(
     node: BeaconNode, fork: Fork, genesis_validators_root: Eth2Digest,
     validator: AttachedValidator, validator_index: ValidatorIndex,
     data: PayloadAttestationData) {.async: (raises: [CancelledError]).} =
-  ## https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/validator.md#constructing-the-payloadattestationmessage
+  ## https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#constructing-the-payloadattestationmessage
   let signature = (await validator.getPqPayloadAttestationSignature(
       fork, genesis_validators_root, data)).valueOr:
     warn "Unable to sign payload attestation",
@@ -1532,7 +1532,7 @@ proc sendPayloadAttestations(
       payload_present: payload_present,
       blob_data_available: blob_data_available)
 
-  let isPq = node.dag.cfg.consensusForkAtEpoch(slot.epoch) == ConsensusFork.Pq
+  let isPq = node.dag.cfg.consensusForkAtEpoch(slot.epoch) == ConsensusFork.Izar
   for (vidx, validator) in duties:
     if isPq:
       asyncSpawn createAndSendPqPayloadAttestation(
@@ -1561,7 +1561,7 @@ proc signAndSendPqProposerPreference(
     node: BeaconNode, validator: AttachedValidator,
     fork: Fork, genesis_validators_root: Eth2Digest,
     data: ProposerPreferences) {.async: (raises: [CancelledError]).} =
-  ## https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/validator.md#broadcasting-signedproposerpreferences
+  ## https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#broadcasting-signedproposerpreferences
   let signature = (await validator.getPqProposerPreferencesSignature(
       fork, genesis_validators_root, data)).valueOr:
     warn "Unable to sign proposer preferences",
@@ -1647,7 +1647,7 @@ proc sendProposerPreferences(
 
           node.sentProposerPreferences[proposal_slot.epoch.uint64 mod 2].incl(
             (validator_index.uint64, proposal_slot))
-          if consensusFork == ConsensusFork.Pq:
+          if consensusFork == ConsensusFork.Izar:
             pqPreferences.add (
               validator, node.dag.forkAtEpoch(proposal_slot.epoch), data)
           else:
@@ -1765,7 +1765,7 @@ proc sendAggregatedAttestations(
     committees_per_slot = get_committee_count_per_slot(shufflingRef)
 
   if shufflingRef.isPq:
-    # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/validator.md#attestation-aggregation
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#attestation-aggregation
     # A validator is never an aggregator in PQ
     return
 
@@ -1901,7 +1901,7 @@ proc registerValidatorsPerBuilder(
   if  node.externalBuilderRegistrations.len > 0 and
       node.config.getPayloadBuilderAddress == Opt.some(payloadBuilderAddress):
     withState(node.dag.headState):
-      when consensusFork != ConsensusFork.Pq:  # No external builders in PQ
+      when consensusFork != ConsensusFork.Izar:  # No external builders in PQ
         let currentEpoch = node.currentSlot().epoch
         for i in 0 ..< forkyState.data.validators.len:
           # https://github.com/ethereum/beacon-APIs/blob/v2.4.0/apis/validator/register_validator.yaml
@@ -2033,7 +2033,7 @@ proc updateValidators(
           ))
         )
 
-proc updatePqValidators(node: BeaconNode, state: pq.BeaconState) =
+proc updatePqValidators(node: BeaconNode, state: izar.BeaconState) =
   ## `updateValidators` for PQ validators, which are found by XMSS key.
   if state.validators.len > node.dutyValidatorCount:
     var byXmssKey: Table[XMSSPubkey, AttachedValidator]
@@ -2099,7 +2099,7 @@ proc handleValidatorDuties*(node: BeaconNode, lastSlot, slot: Slot) {.async: (ra
   node.lastValidAttestedBlock = Opt.some head.atSlot()
 
   withState(node.dag.headState):
-    when consensusFork == ConsensusFork.Pq:
+    when consensusFork == ConsensusFork.Izar:
       node.updatePqValidators(forkyState.data)
     else:
       node.updateValidators(forkyState.data.validators.asSeq())
@@ -2124,7 +2124,7 @@ proc handleValidatorDuties*(node: BeaconNode, lastSlot, slot: Slot) {.async: (ra
     # Wait either for the block or the attestation cutoff time to arrive
     if await node.consensusManager[].expectBlock(slot)
         .withTimeout(attestationCutoff.offset):
-      if consensusFork == ConsensusFork.Pq:
+      if consensusFork == ConsensusFork.Izar:
         # An XMSS signature takes a tenth of a second of a thread, and those
         # of the attesters of a slot are queued for the few threads there
         # are: they are made while the block reaches the peers, of the head

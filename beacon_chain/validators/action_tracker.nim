@@ -171,7 +171,7 @@ const allSubnetBits = block:
 
 const allPqSubnetBits = block:
   var res: AttnetBits
-  for i in 0 ..< ATTESTATION_SUBNET_COUNT_PQ.int: res[i] = true
+  for i in 0 ..< ATTESTATION_SUBNET_COUNT_IZAR.int: res[i] = true
   res
 
 func stabilitySubnets*(

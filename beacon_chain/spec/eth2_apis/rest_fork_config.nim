@@ -115,26 +115,15 @@ func getConsensusForkConfig*(
       missingForks.mapIt($it).join(", ") & "]")
 
   try:
-    var prior = forks[0]
     for index, fork in forks.pairs():
       if index > 0:
-        if fork == ConsensusFork.Pq and
-            config[fork].epoch == FAR_FUTURE_EPOCH:
-          # The PQ fork is not on the schedule of networks that do not
-          # configure it, where the forks after it follow those before it
-          continue
-        if fork == ConsensusFork.Izar and
-            config[fork].epoch == FAR_FUTURE_EPOCH:
-          # Nor is Izar on the schedule of PQ networks, where PQ follows Heze
-          continue
-        if config[fork].epoch < config[prior].epoch:
+        if config[forks[index]].epoch < config[forks[index - 1]].epoch:
           return err(
-            "Fork epochs are inconsistent, " & $fork &
+            "Fork epochs are inconsistent, " & $forks[index] &
             " is scheduled at epoch " &
-            config[fork].epoch.toString() &
+            config[forks[index]].epoch.toString() &
             " which is before prior fork epoch " &
-            config[prior].epoch.toString())
-        prior = fork
+            config[forks[index - 1]].epoch.toString())
   except KeyError:
     raiseAssert "Forks configuration is missing values"
   ok(config)

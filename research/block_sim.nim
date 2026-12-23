@@ -387,7 +387,7 @@ cli do(
         doAssert dag.updateState(tmpState[], bsi, false, cache, dag.updateFlags)
         withState(tmpState[]):
           when consensusFork >= ConsensusFork.Electra and
-              consensusFork != ConsensusFork.Pq:
+              consensusFork != ConsensusFork.Izar:
             proposeBlock(consensusFork, forkyState, cache)
           else:
             raiseAssert "Unsupported fork " & $consensusFork

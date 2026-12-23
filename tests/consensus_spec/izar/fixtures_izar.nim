@@ -7,15 +7,8 @@
 
 {.push raises: [], gcsafe.}
 
-## Where the reference tests of the PQ feature fork are looked for.
-##
-## The tests of a feature fork are not part of a release of the consensus spec
-## tests. They are made from the consensus specs, at the commit that the PQ
-## code follows, with `make test reftests=true fork=pq preset=<preset>`, and
-## its `reftests/<preset>/pq` directory is put (or linked) next to the tests
-## of the other forks, as `<tests of the spec version>/<preset>/pq`. The
-## suites of this directory run when that directory is there and are left out
-## otherwise.
+## Where the reference tests of Izar are looked for. The suites of this
+## directory are left out for a preset that has none.
 
 import
   std/strutils,
@@ -23,10 +16,10 @@ import
 
 from ../../../beacon_chain/spec/presets import const_preset
 
-const PqTestsDir* = SszTestsDir/const_preset/"pq"
+const IzarTestsDir* = SszTestsDir/const_preset/"izar"
 
-proc hasPqTests*(): bool =
-  dirExists(PqTestsDir)
+proc hasIzarTests*(): bool =
+  dirExists(IzarTestsDir)
 
 proc testCases*(runnerDir: string): seq[string] {.raises: [OSError].} =
   ## The directories of the test cases of a runner, whatever their handler

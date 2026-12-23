@@ -31,8 +31,7 @@ from std/sequtils import count, countIt, deduplicate, filterIt
 from ./testbcutil import addHeadBlock
 
 proc makePayloadAttestationMessage(
-    state: gloas.HashedBeaconState | heze.HashedBeaconState |
-           izar.HashedBeaconState,
+    state: gloas.HashedBeaconState | heze.HashedBeaconState,
     beacon_block_root: Eth2Digest,
     validator_index: ValidatorIndex,
     payload_present: bool = true,
@@ -72,7 +71,7 @@ proc makePayloadAttestationMessage(
   ): PayloadAttestationMessage =
   withState(state):
     when consensusFork >= ConsensusFork.Gloas and
-        consensusFork != ConsensusFork.Pq:
+        consensusFork != ConsensusFork.Izar:
       makePayloadAttestationMessage(
         forkyState, beacon_block_root, validator_index,
         payload_present, blob_data_available)

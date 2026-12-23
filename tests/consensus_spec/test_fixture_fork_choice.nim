@@ -103,9 +103,9 @@ type
     of opOnPayloadAttestation:
       payloadAttestation: gloas.PayloadAttestationMessage
     of opOnPqAttestation:
-      pqAtt: pq.Attestation
+      pqAtt: izar.Attestation
     of opOnPqAttesterSlashing:
-      pqAttesterSlashing: pq.AttesterSlashing
+      pqAttesterSlashing: izar.AttesterSlashing
     of opOnPqExecutionPayload:
       pqExecutionPayload: PqSignedExecutionPayloadEnvelope
     of opOnPqPayloadAttestation:
@@ -114,9 +114,9 @@ type
       checks: JsonNode
 
 proc testRuntimeConfig(path: string, fork: ConsensusFork): RuntimeConfig =
-  ## The tests of the PQ fork come with their config, which also holds the
+  ## The tests of Izar come with their config, which also holds the
   ## committee counts of the process.
-  if fork == ConsensusFork.Pq and os_ops.fileExists(path/"config.yaml"):
+  if fork == ConsensusFork.Izar and os_ops.fileExists(path/"config.yaml"):
     let cfg =
       try:
         readRuntimeConfig(path/"config.yaml")[0]
@@ -163,10 +163,10 @@ proc loadOps(
         tick: step["tick"].getInt())
     elif step.hasKey"attestation":
       let filename = step["attestation"].getStr()
-      if fork == ConsensusFork.Pq:
+      if fork == ConsensusFork.Izar:
         result.add Operation(
           kind: opOnPqAttestation, pqAtt: parseTest(
-            path/filename & ".ssz_snappy", SSZ, pq.Attestation))
+            path/filename & ".ssz_snappy", SSZ, izar.Attestation))
       elif fork >= ConsensusFork.Electra:
         result.add Operation(
           kind: opOnElectraAttestation, electraAtt: parseTest(
@@ -216,10 +216,10 @@ proc loadOps(
           columns: columns)
     elif step.hasKey"attester_slashing":
       let filename = step["attester_slashing"].getStr()
-      if fork == ConsensusFork.Pq:
+      if fork == ConsensusFork.Izar:
         result.add Operation(kind: opOnPqAttesterSlashing,
           pqAttesterSlashing: parseTest(
-            path/filename & ".ssz_snappy", SSZ, pq.AttesterSlashing))
+            path/filename & ".ssz_snappy", SSZ, izar.AttesterSlashing))
       elif fork >= ConsensusFork.Electra:
         result.add Operation(kind: opOnElectraAttesterSlashing,
           electraAttesterSlashing: parseTest(
@@ -237,7 +237,7 @@ proc loadOps(
             step["payload_status"]["latest_valid_hash"].getStr()))
     elif step.hasKey"execution_payload":
       let filename = step["execution_payload"].getStr()
-      if fork == ConsensusFork.Pq:
+      if fork == ConsensusFork.Izar:
         result.add Operation(kind: opOnPqExecutionPayload,
           pqExecutionPayload: parseTest(
             path/filename & ".ssz_snappy", SSZ,
@@ -259,7 +259,7 @@ proc loadOps(
           step["payload_attestation"].getStr()
         else:
           step["payload_attestation_message"].getStr()
-      if fork == ConsensusFork.Pq:
+      if fork == ConsensusFork.Izar:
         result.add Operation(kind: opOnPqPayloadAttestation,
           pqPayloadAttestation: parseTest(
             path/filename & ".ssz_snappy", SSZ,
@@ -349,7 +349,7 @@ proc stepOnBlock(
   # adding this mock of the block processor is realistic and sufficient.
   when consensusFork >= ConsensusFork.Bellatrix and
        consensusFork notin
-         [ConsensusFork.Gloas, ConsensusFork.Pq, ConsensusFork.Heze]:
+         [ConsensusFork.Gloas, ConsensusFork.Izar, ConsensusFork.Heze]:
     let executionBlockHash =
       signedBlock.message.body.execution_payload.block_hash
     if executionBlockHash in invalidatedHashes:
@@ -583,7 +583,7 @@ proc doRunTest(
         CommitteeIndex(step.electraAtt.data.index), time)
       doAssert status.isOk == step.valid
     of opOnPqAttestation:
-      # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/fork-choice.md#modified-validate_on_attestation
+      # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork-choice.md#modified-validate_on_attestation
       let
         indices = toSeq(stores.dag.get_attesting_indices(step.pqAtt))
         status = stores.fkChoice[].on_attestation(
@@ -626,7 +626,7 @@ proc doRunTest(
     of opOnPqExecutionPayload:
       stepOnExecutionPayload(step.pqExecutionPayload, step.valid)
     of opOnPqPayloadAttestation:
-      # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/fork-choice.md#modified-on_payload_attestation_message
+      # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork-choice.md#modified-on_payload_attestation_message
       # This suite has no gossip layer, which is what checks the signature
       template pa: untyped = step.pqPayloadAttestation
       let
@@ -650,7 +650,7 @@ proc doRunTest(
       var valid = false
       withState(stores.dag.headState):
         when consensusFork >= ConsensusFork.Gloas and
-            consensusFork != ConsensusFork.Pq:
+            consensusFork != ConsensusFork.Izar:
           var attesting_indices: List[uint64, Limit PTC_SIZE]
           discard attesting_indices.add(pa.validator_index)
           if is_valid_indexed_payload_attestation(forkyState.data,

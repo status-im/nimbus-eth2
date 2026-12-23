@@ -105,7 +105,7 @@ cli do(validatorsDir: string, secretsDir: string,
   withBlck(blck[]):
     when consensusFork >= ConsensusFork.Bellatrix and
          consensusFork notin
-           [ConsensusFork.Gloas, ConsensusFork.Pq, ConsensusFork.Heze]:
+           [ConsensusFork.Gloas, ConsensusFork.Izar, ConsensusFork.Heze]:
       if forkyBlck.message.is_execution_block:
         template payload(): auto = forkyBlck.message.body.execution_payload
         if not payload.block_hash.isZero:

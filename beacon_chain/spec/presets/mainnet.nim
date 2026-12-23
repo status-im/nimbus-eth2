@@ -11,10 +11,10 @@ import
   ./mainnet/[
     phase0_preset, altair_preset, bellatrix_preset, capella_preset,
     deneb_preset, electra_preset, fulu_preset, gloas_preset, heze_preset,
-    izar_preset, pq_preset
+    izar_preset
   ]
 
 export
   phase0_preset, altair_preset, bellatrix_preset, capella_preset,
   deneb_preset, electra_preset, fulu_preset, gloas_preset, heze_preset,
-  izar_preset, pq_preset
+  izar_preset

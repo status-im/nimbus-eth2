@@ -134,7 +134,7 @@ func compute_subnet_for_attestation*(
     (committees_since_epoch_start + committee_index.asUInt64) mod
     ATTESTATION_SUBNET_COUNT)
 
-# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/validator.md#modified-compute_subnet_for_attestation
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#modified-compute_subnet_for_attestation
 func compute_subnet_for_attestation_pq*(
     committees_per_slot: uint64, slot: Slot,
     committee_index: CommitteeIndex): SubnetId =
@@ -144,7 +144,7 @@ func compute_subnet_for_attestation_pq*(
       committees_per_slot * slots_since_epoch_start
   SubnetId(
     (committees_since_epoch_start + committee_index.asUInt64) mod
-      ATTESTATION_SUBNET_COUNT_PQ)
+      ATTESTATION_SUBNET_COUNT_IZAR)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.2/specs/phase0/validator.md#broadcast-attestation
 func getAttestationTopic*(forkDigest: ForkDigest,
@@ -236,7 +236,7 @@ func getTargetGossipState*(epoch: Epoch, cfg: RuntimeConfig, isBehind: bool):
   if isBehind:
     return static(HashSet[Epoch]())
 
-  static: doAssert high(ConsensusFork) == ConsensusFork.Pq
+  static: doAssert high(ConsensusFork) == ConsensusFork.Izar
   var epochs = newSeqOfCap[Epoch](
     int(high(ConsensusFork)) + 1 + len(cfg.BLOB_SCHEDULE))
   for bpo in cfg.BLOB_SCHEDULE:
@@ -251,7 +251,6 @@ func getTargetGossipState*(epoch: Epoch, cfg: RuntimeConfig, isBehind: bool):
   epochs.add cfg.GLOAS_FORK_EPOCH
   epochs.add cfg.HEZE_FORK_EPOCH
   epochs.add cfg.IZAR_FORK_EPOCH
-  epochs.add cfg.PQ_FORK_EPOCH
 
   # Fusaka, Glamsterdam, and further forks' BPOs epochs interleave with fork
   # epochs; ensure they're treated uniformly.

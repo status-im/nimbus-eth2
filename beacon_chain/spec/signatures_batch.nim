@@ -394,7 +394,7 @@ proc collectProposerSignatureSet*(
 
   for forkedBlock in blocks:
     withBlck(forkedBlock):
-      when consensusFork == ConsensusFork.Pq:
+      when consensusFork == ConsensusFork.Izar:
         # XMSS signatures cannot join a BLS batch; PQ blocks are verified by
         # `verifyPqBlockCrypto` or the state transition instead
         discard
@@ -420,7 +420,7 @@ proc collectProposerSignatureSet*(
 
 proc collectSignatureSets*(
        sigs: var seq[SignatureSet],
-       signed_block: pq.SignedBeaconBlock,
+       signed_block: izar.SignedBeaconBlock,
        validatorKeys: openArray[ImmutableValidatorData2],
        state: ForkedHashedBeaconState,
        genesis_fork_version: Version,

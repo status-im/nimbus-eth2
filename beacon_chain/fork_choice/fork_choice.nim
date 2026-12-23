@@ -527,9 +527,9 @@ proc process_block*(
 
   let slot = self.checkpoints.time.slotOrZero(dag.timeParams)
 
-  # [Modified in PQ] Blocks no longer carry payload attestations
+  # [Modified in Izar] Blocks no longer carry payload attestations
   when typeof(blck).kind >= ConsensusFork.Gloas and
-      typeof(blck).kind != ConsensusFork.Pq:
+      typeof(blck).kind != ConsensusFork.Izar:
     for pa in blck.body.payload_attestations:
       if pa.data.slot + 1 < slot:
         continue

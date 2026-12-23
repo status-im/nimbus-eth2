@@ -133,7 +133,6 @@ RestJson.useDefaultSerializationFor(
   ImportDistributedKeystoresBody,
   ImportRemoteKeystoresBody,
   IndexedPayloadAttestation,
-  IzarProducedBlockContents,
   KeymanagerGenericError,
   KeystoreInfo,
   ListFeeRecipientResponse,
@@ -349,17 +348,15 @@ RestJson.useDefaultSerializationFor(
   gloas_mev.SignedBuilderRequestAuth,
   gloas_mev.BuilderPreferences,
   gloas_mev.BuilderPreferencesRequest,
-  pq.Attestation,
-  pq.AttesterSlashing,
-  pq.BeaconBlock,
-  pq.BeaconBlockBody,
-  pq.BeaconState,
-  pq.BlockContents,
-  pq.ExecutionRequests,
-  pq.IndexedAttestation,
-  pq.SignedExecutionPayloadBid,
-  BuilderPreregistration,
-  BuilderPreregistrationRequest,
+  izar.Attestation,
+  izar.AttesterSlashing,
+  izar.BeaconBlock,
+  izar.BeaconBlockBody,
+  izar.BeaconState,
+  izar.BlockContents,
+  izar.ExecutionRequests,
+  izar.IndexedAttestation,
+  izar.SignedExecutionPayloadBid,
   PqBuilder,
   PqExecutionPayloadEnvelope,
   PqPayloadAttestationMessage,
@@ -378,8 +375,6 @@ RestJson.useDefaultSerializationFor(
   RestPqValidator,
   RestPqValidatorIdentity,
   SetSweepThresholdRequest,
-  ValidatorPreregistration,
-  ValidatorPreregistrationRequest,
   VoluntaryExitRequest,
   heze.BeaconBlock,
   heze.BeaconBlockBody,
@@ -392,12 +387,6 @@ RestJson.useDefaultSerializationFor(
   heze.SignedExecutionPayloadEnvelope,
   heze.ValidatorPQRegistration,
   heze.ValidatorPQRegistrationRequest,
-  izar.BeaconBlock,
-  izar.BeaconBlockBody,
-  izar.BeaconState,
-  izar.BlockContents,
-  izar.ExecutionPayloadEnvelope,
-  izar.SignedExecutionPayloadEnvelope,
   phase0.AggregateAndProof,
   phase0.Attestation,
   phase0.AttesterSlashing,
@@ -830,12 +819,10 @@ proc readValue*(r: var RestJsonReader, value: var ForkedHashedBeaconState) {.rea
       toValue(fuluData)
     of ConsensusFork.Gloas:
       toValue(gloasData)
-    of ConsensusFork.Pq:
-      toValue(pqData)
-    of ConsensusFork.Heze:
-      toValue(hezeData)
     of ConsensusFork.Izar:
       toValue(izarData)
+    of ConsensusFork.Heze:
+      toValue(hezeData)
   except SerializationError:
     r.raiseUnexpectedValue(&"Incorrect {v.version} beacon state format")
 

@@ -12,9 +12,9 @@ import
   std/[streams, strutils],
   yaml,
   snappy,
-  ../../../beacon_chain/spec/datatypes/[altair, electra, fulu, gloas, pq],
+  ../../../beacon_chain/spec/datatypes/[altair, electra, fulu, gloas, izar],
   ../../testutil, ../fixtures_utils, ../os_ops,
-  ./fixtures_pq
+  ./fixtures_izar
 
 from ../../../beacon_chain/spec/datatypes/bellatrix import PowBlock
 from ../../../beacon_chain/spec/datatypes/capella import
@@ -25,12 +25,12 @@ type
     root: string
     signing_root {.defaultVal: "".}: string
 
-  # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/gloas/beacon-chain.md#newpayloadrequest
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/gloas/beacon-chain.md#newpayloadrequest
   PqNewPayloadRequest {.sszActiveFields: [1, 1, 1, 1].} = object
     execution_payload: gloas.ExecutionPayload
     versioned_hashes: VersionedHashes
     parent_beacon_block_root: Eth2Digest
-    execution_requests: pq.ExecutionRequests
+    execution_requests: izar.ExecutionRequests
 
 proc loadExpectedHashTreeRoot(
     dir: string): SSZHashTreeRoot {.raises: [
@@ -42,7 +42,7 @@ proc loadExpectedHashTreeRoot(
   expected
 
 proc checkSSZ(
-    T: type pq.SignedBeaconBlock, dir: string, expectedHash: SSZHashTreeRoot
+    T: type izar.SignedBeaconBlock, dir: string, expectedHash: SSZHashTreeRoot
 ) {.raises: [IOError, SerializationError, UnconsumedInput].} =
   let
     encoded = snappy.decode(
@@ -79,25 +79,23 @@ const
     "AggregationBits", "Attestations", "AttesterSlashings",
     "AttestingIndices", "AttestingSetIndices", "BlobKZGCommitments",
     "BuilderDepositRequests", "BuilderExitRequests",
-    "BuilderPQRegistrationRequests", "BuilderPreregistrationRequests",
-    "CellsBitList", "ConsolidationRequests", "DataColumn", "KZGProofs",
-    "ProposerSlashings", "SweepThresholdRequests", "Transactions",
-    "ValidatorPQRegistrationRequests",
-    "ValidatorPreregistrationRequests", "VoluntaryExitRequests",
-    "WithdrawalRequests", "Withdrawals"]
+    "BuilderPQRegistrationRequests", "CellsBitList", "ConsolidationRequests",
+    "DataColumn", "KZGProofs", "ProposerSlashings", "SweepThresholdRequests",
+    "Transactions", "ValidatorPQRegistrationRequests",
+    "VoluntaryExitRequests", "WithdrawalRequests", "Withdrawals"]
 
 proc checkType(
     sszType, path: string, hash: SSZHashTreeRoot
 ) {.raises: [IOError, SerializationError, UnconsumedInput, ValueError].} =
   case sszType
-  of "Attestation": checkSSZ(pq.Attestation, path, hash)
+  of "Attestation": checkSSZ(izar.Attestation, path, hash)
   of "AttestingSet": checkSSZ(AttestingSet, path, hash)
   of "AttestationData": checkSSZ(AttestationData, path, hash)
-  of "AttesterSlashing": checkSSZ(pq.AttesterSlashing, path, hash)
-  of "BeaconBlock": checkSSZ(pq.BeaconBlock, path, hash)
-  of "BeaconBlockBody": checkSSZ(pq.BeaconBlockBody, path, hash)
+  of "AttesterSlashing": checkSSZ(izar.AttesterSlashing, path, hash)
+  of "BeaconBlock": checkSSZ(izar.BeaconBlock, path, hash)
+  of "BeaconBlockBody": checkSSZ(izar.BeaconBlockBody, path, hash)
   of "BeaconBlockHeader": checkSSZ(BeaconBlockHeader, path, hash)
-  of "BeaconState": checkSSZ(pq.BeaconState, path, hash)
+  of "BeaconState": checkSSZ(izar.BeaconState, path, hash)
   of "Builder": checkSSZ(PqBuilder, path, hash)
   of "BuilderDepositRequest":
     checkSSZ(gloas.BuilderDepositRequest, path, hash)
@@ -107,9 +105,6 @@ proc checkType(
     checkSSZ(heze.BuilderPQRegistrationRequest, path, hash)
   of "BuilderPendingWithdrawal":
     checkSSZ(BuilderPendingWithdrawal, path, hash)
-  of "BuilderPreregistration": checkSSZ(BuilderPreregistration, path, hash)
-  of "BuilderPreregistrationRequest":
-    checkSSZ(BuilderPreregistrationRequest, path, hash)
   of "Checkpoint": checkSSZ(Checkpoint, path, hash)
   of "ConsolidationRequest": checkSSZ(ConsolidationRequest, path, hash)
   of "DataColumnSidecar": checkSSZ(gloas.DataColumnSidecar, path, hash)
@@ -125,12 +120,12 @@ proc checkType(
   of "ExecutionPayloadBid": checkSSZ(gloas.ExecutionPayloadBid, path, hash)
   of "ExecutionPayloadEnvelope":
     checkSSZ(PqExecutionPayloadEnvelope, path, hash)
-  of "ExecutionRequests": checkSSZ(pq.ExecutionRequests, path, hash)
+  of "ExecutionRequests": checkSSZ(izar.ExecutionRequests, path, hash)
   of "Fork": checkSSZ(Fork, path, hash)
   of "ForkData": checkSSZ(ForkData, path, hash)
   of "HistoricalBatch": checkSSZ(HistoricalBatch, path, hash)
   of "HistoricalSummary": checkSSZ(HistoricalSummary, path, hash)
-  of "IndexedAttestation": checkSSZ(pq.IndexedAttestation, path, hash)
+  of "IndexedAttestation": checkSSZ(izar.IndexedAttestation, path, hash)
   of "MatrixEntry": checkSSZ(MatrixEntry, path, hash)
   of "NewPayloadRequest": checkSSZ(PqNewPayloadRequest, path, hash)
   of "PartialDataColumnGroupID":
@@ -149,11 +144,11 @@ proc checkType(
   of "PowBlock": checkSSZ(PowBlock, path, hash)
   of "ProposerPreferences": checkSSZ(ProposerPreferences, path, hash)
   of "ProposerSlashing": checkSSZ(PqProposerSlashing, path, hash)
-  of "SignedBeaconBlock": checkSSZ(pq.SignedBeaconBlock, path, hash)
+  of "SignedBeaconBlock": checkSSZ(izar.SignedBeaconBlock, path, hash)
   of "SignedBeaconBlockHeader":
     checkSSZ(PqSignedBeaconBlockHeader, path, hash)
   of "SignedExecutionPayloadBid":
-    checkSSZ(pq.SignedExecutionPayloadBid, path, hash)
+    checkSSZ(izar.SignedExecutionPayloadBid, path, hash)
   of "SignedExecutionPayloadEnvelope":
     checkSSZ(PqSignedExecutionPayloadEnvelope, path, hash)
   of "SignedProposerPreferences":
@@ -165,10 +160,6 @@ proc checkType(
   of "Validator": checkSSZ(PqValidator, path, hash)
   of "ValidatorPQRegistrationRequest":
     checkSSZ(heze.ValidatorPQRegistrationRequest, path, hash)
-  of "ValidatorPreregistration":
-    checkSSZ(ValidatorPreregistration, path, hash)
-  of "ValidatorPreregistrationRequest":
-    checkSSZ(ValidatorPreregistrationRequest, path, hash)
   of "VoluntaryExitRequest": checkSSZ(VoluntaryExitRequest, path, hash)
   of "Withdrawal": checkSSZ(Withdrawal, path, hash)
   of "WithdrawalRequest": checkSSZ(WithdrawalRequest, path, hash)
@@ -176,9 +167,9 @@ proc checkType(
     raise newException(ValueError, "Unsupported test: " & sszType)
 
 proc runSszTests() {.raises: [OSError].} =
-  const SSZDir = PqTestsDir/"ssz_static"
+  const SSZDir = IzarTestsDir/"ssz_static"
 
-  suite "EF - PQ - SSZ consensus objects " & preset():
+  suite "EF - Izar - SSZ consensus objects " & preset():
     for handler in handlers(SSZDir):
       let sszType = handler
       if sszType in listTypes:
@@ -192,5 +183,5 @@ proc runSszTests() {.raises: [OSError].} =
           # meta.yaml): the decoding here does not check the limits of
           # lists, which the state transition checks
 
-if hasPqTests():
+if hasIzarTests():
   runSszTests()

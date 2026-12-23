@@ -55,7 +55,7 @@ type
 
 func consensusForkForVersion(
     cfg: RuntimeConfig, version: Version): Opt[ConsensusFork] =
-  static: doAssert ConsensusFork.high == ConsensusFork.Pq
+  static: doAssert ConsensusFork.high == ConsensusFork.Izar
   if   version == cfg.HEZE_FORK_VERSION:      ok(ConsensusFork.Heze)
   elif version == cfg.GLOAS_FORK_VERSION:     ok(ConsensusFork.Gloas)
   elif version == cfg.FULU_FORK_VERSION:      ok(ConsensusFork.Fulu)

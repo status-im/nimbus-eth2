@@ -135,7 +135,7 @@ let
 debugHezeComment "..."
 # A PQ state comes from PQ genesis: without EIP-8483 registrations, upgrading
 # to PQ exits every validator, so there are no PQ states to test here
-doAssert ConsensusFork.Pq == high(ConsensusFork)
+doAssert ConsensusFork.Izar == high(ConsensusFork)
 doAssert testStates.toOpenArray(0, testStates.len - 3).allIt(it.len > 8)
 
 suite "Beacon chain DB" & preset():

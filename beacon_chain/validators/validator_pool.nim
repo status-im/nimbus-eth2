@@ -90,7 +90,7 @@ type
     lastWarning*: Opt[Slot]
 
     pqKeys*: PqValidatorKeys
-      ## leanXMSS key and VRF tree of local validators for the PQ fork; `nil`
+      ## leanXMSS key and VRF tree of local validators for Izar; `nil`
       ## until derived
     pqAccountSeed*: Opt[PqSeed]
       ## ERC-8517 account seed that the PQ keys derive from, when known: that
@@ -506,7 +506,7 @@ func nonSlashableDutiesSafe*(consensusFork: ConsensusFork): bool =
   ## leaf.
   ## Two instances of one key would sign different messages with the same
   ## leaf, which exposes the key.
-  consensusFork != ConsensusFork.Pq
+  consensusFork != ConsensusFork.Izar
 
 proc getValidatorForDuties*(
     pool: ValidatorPool, key: ValidatorPubKey | ValidatorIndex, slot: Slot,
@@ -657,13 +657,10 @@ proc forkIndex(
     static: raiseAssert "Unsupported fork " & $fork
   elif fork == ConsensusFork.Fulu:
     prop.fuluIndex
-  elif fork == ConsensusFork.Gloas or fork == ConsensusFork.Pq:
+  elif fork == ConsensusFork.Gloas or fork == ConsensusFork.Izar:
     prop.gloasIndex
   elif fork == ConsensusFork.Heze:
     debugHezeComment "add hezeIndex to ProvenProperty"
-    prop.gloasIndex
-  elif fork == ConsensusFork.Izar:
-    debugIzarComment "add izarIndex to ProvenProperty"
     prop.gloasIndex
   else:
     static: raiseAssert "Unknown fork " & $fork
@@ -942,8 +939,7 @@ proc getExecutionPayloadEnvelopeSignature*(v: AttachedValidator, fork: Fork,
                               genesis_validators_root: Eth2Digest,
                               slot: Slot,
                               envelope: gloas.ExecutionPayloadEnvelope |
-                                        heze.ExecutionPayloadEnvelope |
-                                        izar.ExecutionPayloadEnvelope,
+                                        heze.ExecutionPayloadEnvelope,
                              ): Future[SignatureResult]
                              {.async: (raises: [CancelledError]).} =
   case v.kind
@@ -955,7 +951,6 @@ proc getExecutionPayloadEnvelopeSignature*(v: AttachedValidator, fork: Fork,
   of ValidatorKind.Remote:
     when typeof(envelope).kind >= ConsensusFork.Heze:
       debugHezeComment "remote signing of Heze execution payload envelopes"
-      debugIzarComment "remote signing of Izar execution payload envelopes"
       SignatureResult.err(
         "Remote signing of Heze execution payload envelopes not supported")
     else:
@@ -991,7 +986,7 @@ proc getBuilderRequestAuthSignature*(
     await v.signData(Web3SignerRequest.init(request_auth))
 
 # PQ: leanXMSS signing
-# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/validator.md
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md
 #
 # The seeds of the PQ keys of a validator are expanded from its ERC-8517
 # account seed: the secret of its keystore when that is an ERC-8519 one, else
@@ -1367,7 +1362,7 @@ proc savePqTreeCache*(pool: var ValidatorPool) =
         pubkey: validator.pubkey, xmssPubkey: validator.pqKeys.xmss.pubkey,
         xmssTrees: validator.pqKeys.xmss.treeCache(),
         vrfRecord:
-          @(validator.pqKeys.vrf.root.blob) & validator.pqKeys.vrf.cache())
+          @(validator.pqKeys.vrf.root.blob) & validator.pqKeys.vrf.cacheRecord())
     ).isOkOr:
       writer.abandon()
       warn "Unable to write trees of PQ validator keys",
@@ -1390,7 +1385,7 @@ proc xmssSign(
   ## Sign ``signing_root`` at the next unused leaf of the key, in a thread when
   ## the pool has any. The leaf is recorded as used before, on the event loop.
   ##
-  ## https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/validator.md#protection-best-practices
+  ## https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#protection-best-practices
   if v.kind != ValidatorKind.Local:
     return err("PQ signing supports local validators only")
   if v.pqKeys.isNil:

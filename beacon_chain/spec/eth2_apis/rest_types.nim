@@ -423,9 +423,8 @@ type
     of ConsensusFork.Electra:   electraData*:   ElectraSignedBlockContents
     of ConsensusFork.Fulu:      fuluData*:      FuluSignedBlockContents
     of ConsensusFork.Gloas:     gloasData*:     gloas.SignedBeaconBlock
-    of ConsensusFork.Pq:        pqData*:        pq.SignedBeaconBlock
+    of ConsensusFork.Izar:        izarData*:        izar.SignedBeaconBlock
     of ConsensusFork.Heze:      hezeData*:      heze.SignedBeaconBlock
-    of ConsensusFork.Izar:      izarData*:      izar.SignedBeaconBlock
 
   ProduceBlockResponseV3* = ForkedMaybeBlindedBeaconBlock
 
@@ -437,8 +436,8 @@ type
     blobs*:                      deneb.Blobs
 
   PqProducedBlockContents* = object
-    `block`*:                    pq.BeaconBlock
-    execution_payload_envelope*: pq.PqExecutionPayloadEnvelope
+    `block`*:                    izar.BeaconBlock
+    execution_payload_envelope*: izar.PqExecutionPayloadEnvelope
     kzg_proofs*:                 fulu.KzgProofs
     blobs*:                      deneb.Blobs
 
@@ -448,22 +447,14 @@ type
     kzg_proofs*:                 fulu.KzgProofs
     blobs*:                      deneb.Blobs
 
-  IzarProducedBlockContents* = object
-    `block`*:                    izar.BeaconBlock
-    execution_payload_envelope*: izar.ExecutionPayloadEnvelope
-    kzg_proofs*:                 fulu.KzgProofs
-    blobs*:                      deneb.Blobs
-
   ForkedProducedBlockContents* = object
     case kind*: ConsensusFork
     of ConsensusFork.Gloas:
       gloasData*: GloasProducedBlockContents
-    of ConsensusFork.Pq:
-      pqData*: PqProducedBlockContents
+    of ConsensusFork.Izar:
+      izarData*: PqProducedBlockContents
     of ConsensusFork.Heze:
       hezeData*: HezeProducedBlockContents
-    of ConsensusFork.Izar:
-      izarData*: IzarProducedBlockContents
     else:
       discard
 
@@ -860,20 +851,15 @@ func `==`*(a, b: RestValidatorIndex): bool {.borrow.}
 template withForkyBlck*(
     x: RestPublishedSignedBlockContents, body: untyped): untyped =
   case x.kind
-  of ConsensusFork.Izar:
-    const consensusFork {.inject, used.} = ConsensusFork.Izar
-    template forkyData: untyped {.inject, used.} = x.izarData
-    template forkyBlck: untyped {.inject, used.} = x.izarData
-    body
   of ConsensusFork.Heze:
     const consensusFork {.inject, used.} = ConsensusFork.Heze
     template forkyData: untyped {.inject, used.} = x.hezeData
     template forkyBlck: untyped {.inject, used.} = x.hezeData
     body
-  of ConsensusFork.Pq:
-    const consensusFork {.inject, used.} = ConsensusFork.Pq
-    template forkyData: untyped {.inject, used.} = x.pqData
-    template forkyBlck: untyped {.inject, used.} = x.pqData
+  of ConsensusFork.Izar:
+    const consensusFork {.inject, used.} = ConsensusFork.Izar
+    template forkyData: untyped {.inject, used.} = x.izarData
+    template forkyBlck: untyped {.inject, used.} = x.izarData
     body
   of ConsensusFork.Gloas:
     const consensusFork {.inject, used.} = ConsensusFork.Gloas
@@ -927,17 +913,13 @@ template withForkyProducedBlockContents*(
     const consensusFork {.inject, used.} = ConsensusFork.Gloas
     template forkyContents: untyped {.inject, used.} = x.gloasData
     body
-  of ConsensusFork.Pq:
-    const consensusFork {.inject, used.} = ConsensusFork.Pq
-    template forkyContents: untyped {.inject, used.} = x.pqData
+  of ConsensusFork.Izar:
+    const consensusFork {.inject, used.} = ConsensusFork.Izar
+    template forkyContents: untyped {.inject, used.} = x.izarData
     body
   of ConsensusFork.Heze:
     const consensusFork {.inject, used.} = ConsensusFork.Heze
     template forkyContents: untyped {.inject, used.} = x.hezeData
-    body
-  of ConsensusFork.Izar:
-    const consensusFork {.inject, used.} = ConsensusFork.Izar
-    template forkyContents: untyped {.inject, used.} = x.izarData
     body
   else:
     raiseAssert "produceBlockV4: unsupported fork " & $x.kind
@@ -945,12 +927,10 @@ template withForkyProducedBlockContents*(
 template ProducedBlockContents*(kind: static ConsensusFork): typedesc =
   when kind == ConsensusFork.Gloas:
     GloasProducedBlockContents
-  elif kind == ConsensusFork.Pq:
+  elif kind == ConsensusFork.Izar:
     PqProducedBlockContents
   elif kind == ConsensusFork.Heze:
     HezeProducedBlockContents
-  elif kind == ConsensusFork.Izar:
-    IzarProducedBlockContents
   else:
     {.error: "ProducedBlockContents unsupported in " & $kind.}
 
@@ -959,13 +939,10 @@ template init*(T: type ForkedProducedBlockContents,
   T(kind: ConsensusFork.Gloas, gloasData: contents)
 template init*(T: type ForkedProducedBlockContents,
                contents: PqProducedBlockContents): T =
-  T(kind: ConsensusFork.Pq, pqData: contents)
+  T(kind: ConsensusFork.Izar, izarData: contents)
 template init*(T: type ForkedProducedBlockContents,
                contents: HezeProducedBlockContents): T =
   T(kind: ConsensusFork.Heze, hezeData: contents)
-template init*(T: type ForkedProducedBlockContents,
-               contents: IzarProducedBlockContents): T =
-  T(kind: ConsensusFork.Izar, izarData: contents)
 
 func init*(T: type ForkedSignedBeaconBlock,
            contents: RestPublishedSignedBlockContents): T =
@@ -987,12 +964,10 @@ func init*(T: type ForkedSignedBeaconBlock,
       ForkedSignedBeaconBlock.init(contents.fuluData.signed_block)
     of ConsensusFork.Gloas:
       ForkedSignedBeaconBlock.init(contents.gloasData)
-    of ConsensusFork.Pq:
-      ForkedSignedBeaconBlock.init(contents.pqData)
-    of ConsensusFork.Heze:
-      ForkedSignedBeaconBlock.init(contents.hezeData)
     of ConsensusFork.Izar:
       ForkedSignedBeaconBlock.init(contents.izarData)
+    of ConsensusFork.Heze:
+      ForkedSignedBeaconBlock.init(contents.hezeData)
 
 func init*(t: typedesc[RestPublishedSignedBlockContents],
            blck: phase0.BeaconBlock, root: Eth2Digest,
@@ -1108,22 +1083,10 @@ func init*(t: typedesc[RestPublishedSignedBlockContents],
 
 func init*(t: typedesc[RestPublishedSignedBlockContents],
            contents: izar.BlockContents, root: Eth2Digest,
-           signature: ValidatorSig): RestPublishedSignedBlockContents =
+           signature: XMSSSignature): RestPublishedSignedBlockContents =
   RestPublishedSignedBlockContents(
     kind: ConsensusFork.Izar,
     izarData: izar.SignedBeaconBlock(
-      message: contents.`block`,
-      root: root,
-      signature: signature
-    )
-  )
-
-func init*(t: typedesc[RestPublishedSignedBlockContents],
-           contents: pq.BlockContents, root: Eth2Digest,
-           signature: XMSSSignature): RestPublishedSignedBlockContents =
-  RestPublishedSignedBlockContents(
-    kind: ConsensusFork.Pq,
-    pqData: pq.SignedBeaconBlock(
       message: contents.`block`,
       root: root,
       signature: signature

@@ -86,14 +86,14 @@ AllTests-mainnet
   sanity check heze blocks [Preset: mainnet]                                                 Skip
   sanity check heze states [Preset: mainnet]                                                 Skip
   sanity check heze states, reusing buffers [Preset: mainnet]                                Skip
+  sanity check izar and cross-fork getState rollback [Preset: mainnet]                       Skip
+  sanity check izar blocks [Preset: mainnet]                                                 Skip
+  sanity check izar states [Preset: mainnet]                                                 Skip
+  sanity check izar states, reusing buffers [Preset: mainnet]                                Skip
 + sanity check phase0 blocks [Preset: mainnet]                                               OK
 + sanity check phase0 getState rollback [Preset: mainnet]                                    OK
 + sanity check phase0 states [Preset: mainnet]                                               OK
 + sanity check phase0 states, reusing buffers [Preset: mainnet]                              OK
-  sanity check pq and cross-fork getState rollback [Preset: mainnet]                         Skip
-  sanity check pq blocks [Preset: mainnet]                                                   Skip
-  sanity check pq states [Preset: mainnet]                                                   Skip
-  sanity check pq states, reusing buffers [Preset: mainnet]                                  Skip
 + sanity check state diff roundtrip [Preset: mainnet]                                        OK
 ```
 ## Beacon chain file test suite
@@ -669,6 +669,15 @@ AllTests-mainnet
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
 ```
+## Izar fork
+```diff
++ Pending deposit with the XMSS prefix is dropped                                            OK
++ Validators take the keys of their finalized Heze registrations                             OK
+```
+## Izar fork transition
+```diff
++ Heze upgrades to Izar at its epoch, then processes epochs                                  OK
+```
 ## Key splitting
 ```diff
 + k < n                                                                                      OK
@@ -921,11 +930,10 @@ AllTests-mainnet
 ```
 ## PQ VRF tree
 ```diff
-+ VRF proofs reveal the secret their leaf commits to                                         OK
-+ VRF seed, leaf and root match ethpandaops genesis                                          OK
-+ VRF tree rejects the state of another tree                                                 OK
-+ VRF tree states are read by validator index                                                OK
-+ VRF trees hashed in a batch are the same trees                                             OK
++ VRF key loads from its cache only                                                          OK
++ VRF keys made in a batch are the keys made one by one                                      OK
++ VRF proofs verify under their root and slot only                                           OK
++ VRF root matches the shared test vector                                                    OK
 ```
 ## PQ XMSS leaf counter
 ```diff
@@ -943,10 +951,6 @@ AllTests-mainnet
 + Attestations to a block after the deadline are not held back                               OK
 + Attestations to a block are held back for a sixth of the deadline                          OK
 + Attestations to a block before PQ are held back as they were                               OK
-```
-## PQ fork
-```diff
-+ Pending deposit with the XMSS prefix is dropped                                            OK
 ```
 ## PQ key seeds (ERC-8517)
 ```diff
@@ -977,11 +981,11 @@ AllTests-mainnet
 ```
 ## PQ keystore directories
 ```diff
++ Keys are not derived before their leaves are known                                         OK
 + Keystore and its password are loaded                                                       OK
 + Keystore directories are listed                                                            OK
 + Keystore of an unknown scheme is refused                                                   OK
-+ Keystore that names another Merkle root is not signed with                                 OK
-+ Keystore that names another public parameter is refused                                    OK
++ Keystore that names another public key is not signed with                                  OK
 + Keystore with another password is not loaded                                               OK
 + Keystore without its password is not loaded                                                OK
 + Validator signs with the keys of the seed in its keystore                                  OK
@@ -989,16 +993,16 @@ AllTests-mainnet
 ```
 ## PQ leanXMSS
 ```diff
-+ Key derivation matches ethpandaops genesis                                                 OK
 + Key loads from its tree cache                                                              OK
++ Keys made in a batch are the keys made one by one                                          OK
 + Public parameter is the second half of the public key                                      OK
-+ Sign and verify                                                                            OK
++ Sign and verify inside the range of the key                                                OK
 + Signing in a thread gives the same signatures                                              OK
 + Tree cache of another key is refused                                                       OK
-+ Trees built in the background are those built in place                                     OK
 ```
 ## PQ legacy keys
 ```diff
++ An XMSS key in a deposit follows an 8-byte prefix                                          OK
 + Keys of validators that did not register are derived with keccak256                        OK
 ```
 ## PQ state transition
@@ -1009,22 +1013,23 @@ AllTests-mainnet
 ```diff
 + A damaged record ends the reading                                                          OK
 + A file that is not finished leaves the previous one                                        OK
++ Caches of other keys are not used: the trees are hashed                                    OK
++ Caches of unexpected sizes are not written                                                 OK
++ Keys of local validators are kept across restarts                                          OK
++ Keys over other ranges are other keys                                                      OK
 + Records are read back                                                                      OK
-+ Trees of local validators are kept across restarts                                         OK
-+ Trees of unexpected sizes are not written                                                  OK
-+ VRF trees of a cache that do not follow their state are hashed again                       OK
 ```
 ## PQ validator client
 ```diff
 + Consensus fork of a fork version                                                           OK
 + Duties of local validators by XMSS public key                                              OK
-+ Fork configuration of a PQ network                                                         OK
-+ Fork configuration of a beacon node that does not know PQ                                  OK
-+ Fork configuration with PQ before the fork it builds on                                    OK
-+ Fork configuration with later forks scheduled and PQ not                                   OK
-+ Runs of XMSS tree cache records                                                            OK
-+ VRF tree state records of local keys                                                       OK
-+ XMSS tree cache source                                                                     OK
++ Files of the genesis tooling                                                               OK
++ Fork configuration of a beacon node that does not know Izar                                OK
++ Fork configuration of an Izar network                                                      OK
++ Fork configuration with Izar before the fork it builds on                                  OK
++ Fork configuration with later forks scheduled and Izar not                                 OK
++ Ranges of PQ keys                                                                          OK
++ Runs of PQ key cache records                                                               OK
 ```
 ## Partial Column Quarantine
 ```diff
@@ -1399,6 +1404,7 @@ AllTests-mainnet
 ```
 ## Telemetry configuration
 ```diff
++ Attestation slots                                                                          OK
 + Defaults                                                                                   OK
 + Endpoints                                                                                  OK
 + Event families                                                                             OK

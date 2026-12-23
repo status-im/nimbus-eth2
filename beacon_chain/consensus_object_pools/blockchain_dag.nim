@@ -207,7 +207,7 @@ func updatePqValidatorKeys*(
     dag: ChainDAGRef, state: ForkedHashedBeaconState) =
   ## Extend the XMSS key cache with validators added since it was updated.
   withState(state):
-    when consensusFork == ConsensusFork.Pq:
+    when consensusFork == ConsensusFork.Izar:
       for i in dag.pqValidatorKeys.len ..< forkyState.data.validators.len:
         dag.pqValidatorKeys.add forkyState.data.validators.item(i).pubkey
 
@@ -333,11 +333,8 @@ proc getForkedBlock*(db: BeaconChainDB, root: Eth2Digest):
     Opt[ForkedTrustedSignedBeaconBlock] =
   # When we only have a digest, we don't know which fork it's from so we try
   # them one by one - this should be used sparingly
-  static: doAssert high(ConsensusFork) == ConsensusFork.Pq
-  if   (let blck = db.getBlock(root, pq.TrustedSignedBeaconBlock);
-      blck.isSome()):
-    ok(ForkedTrustedSignedBeaconBlock.init(blck.get()))
-  elif (let blck = db.getBlock(root, izar.TrustedSignedBeaconBlock);
+  static: doAssert high(ConsensusFork) == ConsensusFork.Izar
+  if   (let blck = db.getBlock(root, izar.TrustedSignedBeaconBlock);
       blck.isSome()):
     ok(ForkedTrustedSignedBeaconBlock.init(blck.get()))
   elif (let blck = db.getBlock(root, heze.TrustedSignedBeaconBlock);
@@ -724,7 +721,7 @@ func init*(
     attester_dependent_root: attester_dependent_root,
     shuffled_active_validator_indices:
       cache.get_shuffled_active_validator_indices(state, epoch),
-    isPq: state.kind == ConsensusFork.Pq,
+    isPq: state.kind == ConsensusFork.Izar,
   )
 
 func init*(
@@ -781,9 +778,9 @@ func init*(
   epochRef.fork_choice_balances_bytes = withState(state):
     var balances = get_fork_choice_balances(
       forkyState.data.validators.asSeq, epoch)
-    when consensusFork == ConsensusFork.Pq:
-      # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/fork-choice.md#new-get_fork_choice_indices
-      # [Modified in PQ:EIP8558] Fork choice counts the core only
+    when consensusFork == ConsensusFork.Izar:
+      # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork-choice.md#new-get_fork_choice_indices
+      # [Modified in Izar:EIP8558] Fork choice counts the core only
       var is_core = newSeq[bool](balances.len)
       if forkyState.data.has_attesting_set(epoch):
         for index in forkyState.data.get_attesting_set(epoch).core:
@@ -1522,9 +1519,8 @@ proc init*(
       of ConsensusFork.Electra:   electraFork(cfg)
       of ConsensusFork.Fulu:      fuluFork(cfg)
       of ConsensusFork.Gloas:     gloasFork(cfg)
-      of ConsensusFork.Pq:        pqFork(cfg)
+      of ConsensusFork.Izar:        izarFork(cfg)
       of ConsensusFork.Heze:      hezeFork(cfg)
-      of ConsensusFork.Izar:      izarFork(cfg)
     stateFork = dag.headState.fork
 
   # Here, we check only the `current_version` field because the spec
@@ -1696,7 +1692,7 @@ proc init*(
   # Fill validator key cache in case we're loading an old database that doesn't
   # have a cache
   withState(dag.headState):
-    when consensusFork == ConsensusFork.Pq:
+    when consensusFork == ConsensusFork.Izar:
       dag.updatePqValidatorKeys(dag.headState)
     else:
       dag.updateValidatorKeys(
@@ -1836,8 +1832,8 @@ proc computeRandaoMix(
     bdata: ForkedTrustedSignedBeaconBlock): Opt[Eth2Digest] =
   ## Compute the requested RANDAO mix for `bdata` without `state`, if possible.
   withBlck(bdata):
-    when consensusFork == ConsensusFork.Pq:
-      # [Modified in PQ] The mix is hashed, not xored, with the VRF leaf
+    when consensusFork == ConsensusFork.Izar:
+      # [Modified in Izar] The mix is hashed, not xored, with the VRF leaf
       template bdata: auto = forkyBlck.message
       if bdata.slot > GENESIS_SLOT:
         return ok compute_pq_randao_mix(
@@ -1880,7 +1876,7 @@ proc computeRandaoMix*(
     while bid.slot > ancestorSlot:
       let bdata = ? dag.getForkedBlock(bid)
       withBlck(bdata):  # See `process_randao` / `process_randao_mixes_reset`
-        when consensusFork == ConsensusFork.Pq:
+        when consensusFork == ConsensusFork.Izar:
           # PQ mixes are hashed and cannot be unwound
           return err()
         else:
@@ -1892,7 +1888,7 @@ proc computeRandaoMix*(
   # Mix in RANDAO from `bid`
   if ancestorSlot < bid.slot:
     withBlck(bdata):
-      when consensusFork == ConsensusFork.Pq:
+      when consensusFork == ConsensusFork.Izar:
         return Opt.none(Eth2Digest)
       else:
         mix = eth2digest(forkyBlck.message.body.randao_reveal.toRaw())
@@ -1982,20 +1978,20 @@ proc computeShufflingRef*(
   ## Compute `ShufflingRef` for `blck@epoch` based on `state`.
   ## If `state` has unviable `get_active_validator_indices`, return `none`.
 
-  when typeof(state).kind == ConsensusFork.Pq:
+  when typeof(state).kind == ConsensusFork.Izar:
     # The attesting set of `epoch` is in the state only from two epochs
     # before
     if not state.data.has_attesting_set(epoch):
       return Opt.none(ShufflingRef)
   else:
     # A PQ shuffling is of the attesting set, which an earlier state lacks
-    if epoch >= dag.cfg.PQ_FORK_EPOCH:
+    if epoch >= dag.cfg.IZAR_FORK_EPOCH:
       return Opt.none(ShufflingRef)
 
   let dependentBid =
     (? dag.atSlot(blck.bid, epoch.attester_dependent_slot)).bid
 
-  when typeof(state).kind == ConsensusFork.Pq:
+  when typeof(state).kind == ConsensusFork.Izar:
     # The orbit of the attesting set is drawn with the RANDAO of the
     # dependent block, so a state that lacks that block (another branch, or
     # an empty slot processed before the block arrived) holds another set
@@ -2011,7 +2007,7 @@ proc computeShufflingRef*(
     attester_dependent_root: dependentBid.root,
     shuffled_active_validator_indices:
       state.data.get_shuffled_active_validator_indices(epoch, mix),
-    isPq: typeof(state).kind == ConsensusFork.Pq)
+    isPq: typeof(state).kind == ConsensusFork.Izar)
 
 proc computeShufflingRefFromMemory*(
     dag: ChainDAGRef, blck: BlockRef, epoch: Epoch): Opt[ShufflingRef] =
@@ -2837,7 +2833,7 @@ func getBlsToExecutionChangeStatuses(
   var res: PackedSet[ValidatorIndex]
   withState(state):
     # Izar validators have no withdrawal credentials, so none has a BLS one
-    when consensusFork != ConsensusFork.Pq:
+    when consensusFork != ConsensusFork.Izar:
       for vi in vis:
         if  forkyState.data.validators[vi].withdrawal_credentials.data[0] ==
             BLS_WITHDRAWAL_PREFIX:
@@ -2865,7 +2861,7 @@ func checkBlsToExecutionChanges(
   # validator indices multiple times; this is fine.
   withState(state):
     # Izar has no BLS to execution changes
-    when consensusFork == ConsensusFork.Pq:
+    when consensusFork == ConsensusFork.Izar:
       false
     else:
       anyIt(vis, forkyState.data.validators[it].has_eth1_withdrawal_credential)
@@ -2876,7 +2872,7 @@ func getCompoundingStatuses(
   var res: PackedSet[ValidatorIndex]
   withState(state):
     # Izar has no switches to compounding
-    when consensusFork != ConsensusFork.Pq:
+    when consensusFork != ConsensusFork.Izar:
       for vi in vis:
         if  forkyState.data.validators[vi].withdrawal_credentials.data[0] !=
             COMPOUNDING_WITHDRAWAL_PREFIX:
@@ -2888,7 +2884,7 @@ func checkCompoundingChanges(
   # Since it tracks head, it's possible reorgs trigger reporting the same
   # validator indices multiple times; this is fine.
   withState(state):
-    when consensusFork == ConsensusFork.Pq:
+    when consensusFork == ConsensusFork.Izar:
       false
     else:
       anyIt(vis, has_compounding_withdrawal_credential(
@@ -3218,10 +3214,10 @@ template withLookaheadState(
     withState(state):
       when consensusFork >= ConsensusFork.Fulu:
         let stateEpoch {.inject.} = forkyState.data.get_current_epoch()
-        # The PQ upgrade draws the lookahead and the PTCs anew: a state before
+        # The Izar upgrade draws the lookahead and the PTCs anew: a state before
         # it does not hold those of the epochs after it
-        if (consensusFork >= ConsensusFork.Pq or
-              dag.cfg.consensusForkAtEpoch(epoch) < ConsensusFork.Pq) and
+        if (consensusFork >= ConsensusFork.Izar or
+              dag.cfg.consensusForkAtEpoch(epoch) < ConsensusFork.Izar) and
             epoch >= stateEpoch and epoch <= stateEpoch + MIN_SEED_LOOKAHEAD and
             forkyState.get_proposer_dependent_root(epoch) == dependent_root:
           body

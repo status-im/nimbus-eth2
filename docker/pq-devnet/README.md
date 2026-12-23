@@ -1,18 +1,17 @@
 # PQ devnet image and Kurtosis network
 
-Tooling for the PQ (post-quantum) devnet prototype, consensus-specs
-`9954c20cef5b2e7978788f819f6b6e1db1d53a33` of the `pq-orbit` branch
-(orb-devnet-1). The migration to XMSS keys is the Izar fork of
-consensus-specs master (`specs/izar`: execution addresses and sweep
-thresholds in place of withdrawal credentials, a maximum effective balance
-of 8192 ETH, no sync committee); PQ is the orbit feature on top of it
-(`specs/_features/pq`: attesting sets of a core and an orbit, EIP-8558, with
-one XMSS signature per attester). The devnet schedules Gloas at 0, Heze at
-1, and Izar and PQ at 10. Nimbus supports Izar only at the epoch of PQ
-(`IZAR_FORK_EPOCH` must equal `PQ_FORK_EPOCH`): the PQ upgrade from Heze
-applies the Izar upgrade first. The branch of orb-devnet-0 (PQ, with the
-migration, at genesis on leanVM 0.24) is `orb-devnet-0`, and that of
-pq-devnet-2 is `pq-devnet-2`.
+Tooling for the PQ (post-quantum) devnet prototype, consensus-specs `v1.7.2`
+(orb-devnet-1). All of it is the Izar fork (`specs/izar`), which follows
+Heze: XMSS keys with execution addresses and sweep thresholds in place of
+withdrawal credentials, a maximum effective balance of 8192 ETH, no sync
+committee, and the attesting sets of a core and an orbit (EIP-8558) with one
+XMSS signature per attester. The separate `pq` feature fork of earlier
+versions of the specs is part of Izar since: a network config has
+`IZAR_FORK_VERSION` and `IZAR_FORK_EPOCH`, and `PQ_FORK_*` is gone. The devnet
+schedules Gloas at 0, Heze at 1, and Izar at 10. The database of a node that
+ran an earlier version of this branch cannot be used. The branch of
+orb-devnet-0 (PQ, with the migration, at genesis on leanVM 0.24) is
+`orb-devnet-0`, and that of pq-devnet-2 is `pq-devnet-2`.
 
 - `Dockerfile`: an image with the beacon node, which signs and verifies with
   leanXMSS in its own process. `beacon_chain/pq/leanxmss_ffi` pins leanVM to

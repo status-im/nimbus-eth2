@@ -35,8 +35,6 @@ type
       ## gossip source will be ignored.
     case kind: ConsensusFork
     of ConsensusFork.Izar:
-      izarEnvelope: izar.SignedExecutionPayloadEnvelope
-    of ConsensusFork.Pq:
       pqEnvelope: PqSignedExecutionPayloadEnvelope
     of ConsensusFork.Heze:
       hezeEnvelope: heze.SignedExecutionPayloadEnvelope
@@ -82,9 +80,6 @@ template toOrphanCacheKey(
 template withEnvelope(record: OrphanRecord, body: untyped): untyped =
   case record.kind
   of ConsensusFork.Izar:
-    template forkyEnvelope: untyped {.inject, used.} = record.izarEnvelope
-    body
-  of ConsensusFork.Pq:
     template forkyEnvelope: untyped {.inject, used.} = record.pqEnvelope
     body
   of ConsensusFork.Heze:
@@ -97,10 +92,8 @@ template withEnvelope(record: OrphanRecord, body: untyped): untyped =
 func init(
     T: typedesc[OrphanRecord], envelope: ForkySignedExecutionPayloadEnvelope,
     trusted: bool): T =
-  when typeof(envelope).kind == ConsensusFork.Pq:
-    T(trusted: trusted, kind: ConsensusFork.Pq, pqEnvelope: envelope)
-  elif typeof(envelope).kind >= ConsensusFork.Izar:
-    T(trusted: trusted, kind: ConsensusFork.Izar, izarEnvelope: envelope)
+  when typeof(envelope).kind == ConsensusFork.Izar:
+    T(trusted: trusted, kind: ConsensusFork.Izar, pqEnvelope: envelope)
   elif typeof(envelope).kind >= ConsensusFork.Heze:
     T(trusted: trusted, kind: ConsensusFork.Heze, hezeEnvelope: envelope)
   else:
@@ -110,12 +103,9 @@ func get(
     record: OrphanRecord, consensusFork: static ConsensusFork
 ): Opt[consensusFork.SignedExecutionPayloadEnvelope] =
   ## The envelope when it is of `consensusFork`, i.e. of its block's fork.
-  when consensusFork == ConsensusFork.Pq:
-    if record.kind == ConsensusFork.Pq:
-      return ok(record.pqEnvelope)
-  elif consensusFork >= ConsensusFork.Izar:
+  when consensusFork == ConsensusFork.Izar:
     if record.kind == ConsensusFork.Izar:
-      return ok(record.izarEnvelope)
+      return ok(record.pqEnvelope)
   elif consensusFork >= ConsensusFork.Heze:
     if record.kind == ConsensusFork.Heze:
       return ok(record.hezeEnvelope)
@@ -232,7 +222,7 @@ func addUntrustedOrphan*(
 func popOrphan*(
     self: var EnvelopeQuarantine,
     blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
-          izar.SignedBeaconBlock | pq.SignedBeaconBlock,
+          izar.SignedBeaconBlock,
 ): auto =
   ## Pop orphaned envelope from trusted source
   const consensusFork = typeof(blck).kind
@@ -249,7 +239,7 @@ func popOrphan*(
 func popUntrustedOrphans*(
     self: var EnvelopeQuarantine,
     blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
-          izar.SignedBeaconBlock | pq.SignedBeaconBlock,
+          izar.SignedBeaconBlock,
 ): auto =
   ## Pop orphaned envelope from untrusted source
   const consensusFork = typeof(blck).kind

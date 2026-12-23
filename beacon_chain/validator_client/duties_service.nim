@@ -75,9 +75,9 @@ proc updateDependentRoot(
   do:
     dependentRoots[epoch] = dependentRoot
 
-func isPqEpoch(vc: ValidatorClientRef, epoch: Epoch): bool =
-  ## Whether ``epoch`` is of the PQ fork, as far as is known.
-  vc.isPqScheduled() and len(vc.forks) > 0 and vc.isPastPqFork(epoch)
+func isIzarEpoch(vc: ValidatorClientRef, epoch: Epoch): bool =
+  ## Whether ``epoch`` is of Izar, as far as is known.
+  vc.isIzarScheduled() and len(vc.forks) > 0 and vc.isPastIzarFork(epoch)
 
 proc fetchPqXmssCaches(
     vc: ValidatorClientRef, files: PqKeyFiles, ranges: PqKeyRanges
@@ -141,7 +141,7 @@ proc derivePqKeys(
     if validator.kind != ValidatorKind.Local and
         not vc.pqUnsupportedLogged.containsOrIncl(validator.pubkey):
       # TODO PQ: remote signers of XMSS signatures
-      warn "Remote validators cannot do duties in the PQ fork, skipping",
+      warn "Remote validators cannot do duties in Izar, skipping",
            validator = validatorLog(validator)
 
   if vc.config.pqSeedMnemonicFile.isSome and pool[].pqSeedSource.isNone:
@@ -313,8 +313,8 @@ proc pollForValidatorIndices*(
 ) {.async: (raises: [CancelledError]).} =
   let vc = service.client
 
-  if vc.isPqEpoch(vc.currentSlot().epoch()):
-    # TODO PQ: derive the keys ahead of a PQ fork that is not at genesis
+  if vc.isIzarEpoch(vc.currentSlot().epoch()):
+    # TODO PQ: derive the keys ahead of an Izar that is not at genesis
     await service.pollForPqValidatorIndices()
     return
 
@@ -384,7 +384,7 @@ proc pollForAttesterDuties*(
   let
     vc = service.client
     indices = toSeq(vc.attachedValidators[].indices())
-    pqEpoch = vc.isPqEpoch(epoch)
+    pqEpoch = vc.isIzarEpoch(epoch)
   let
     relevantDuties =
       if len(indices) > 0:
@@ -396,7 +396,7 @@ proc pollForAttesterDuties*(
                 let res =
                   try:
                     if pqEpoch:
-                      # [Modified in PQ] Duties name validators by XMSS key
+                      # [Modified in Izar] Duties name validators by XMSS key
                       let pqDuties = await vc.getPqAttesterDuties(
                         epoch, chunk,
                         vc.getMode()[FnKind.getAttesterDuties])
@@ -488,8 +488,8 @@ proc pollForPtcDuties*(
 
   let res =
     try:
-      if vc.isPqEpoch(epoch):
-        # [Modified in PQ] Duties name validators by XMSS key
+      if vc.isIzarEpoch(epoch):
+        # [Modified in Izar] Duties name validators by XMSS key
         let pqDuties = await vc.getPqPtcDuties(
           epoch, indices, vc.getMode()[FnKind.getAttesterDuties])
         GetPtcDutiesResponse(
@@ -706,8 +706,8 @@ proc pollForSyncCommitteeDuties*(
     currentSlot = vc.getCurrentSlot().get(Slot(0))
     currentEpoch = currentSlot.epoch()
 
-  if vc.isPqEpoch(currentEpoch):
-    # [Modified in PQ] Sync committees are removed
+  if vc.isIzarEpoch(currentEpoch):
+    # [Modified in Izar] Sync committees are removed
     return
 
   if not vc.isPastAltairFork(currentEpoch):
@@ -884,7 +884,7 @@ proc sendPqCommitteeSubscriptions(
     service: DutiesServiceRef,
     currentSlot: Slot
 ) {.async: (raises: [CancelledError]).} =
-  ## The beacon committee subscriptions of the PQ fork, where no validator
+  ## The beacon committee subscriptions of Izar, where no validator
   ## aggregates: there are no selection proofs to wait for, so the duties of
   ## this and the next epoch are announced from
   ## when they are known until their slot.
@@ -927,7 +927,7 @@ proc fillSelectionProofs(
     vc = service.client
     currentSlot = vc.getCurrentSlot().get(Slot(0))
 
-  if vc.isPqEpoch(currentSlot.epoch()):
+  if vc.isIzarEpoch(currentSlot.epoch()):
     await service.sendPqCommitteeSubscriptions(currentSlot)
   elif vc.isPastAltairFork(currentSlot.epoch()):
     let
@@ -973,8 +973,8 @@ proc pollForBeaconProposers*(
     for epoch in [currentEpoch, currentEpoch + 1]:
       try:
         let res =
-          if vc.isPqEpoch(epoch):
-            # [Modified in PQ] Duties name validators by XMSS key
+          if vc.isIzarEpoch(epoch):
+            # [Modified in Izar] Duties name validators by XMSS key
             let pqDuties = await vc.getPqProposerDuties(
               epoch, vc.getMode()[FnKind.getProposerDuties])
             GetProposerDutiesResponse(
@@ -1042,8 +1042,8 @@ proc registerValidators*(
     service: DutiesServiceRef
 ) {.async: (raises: [CancelledError]).} =
   let vc = service.client
-  if vc.isPqEpoch(vc.currentSlot().epoch()):
-    # [Modified in PQ] Blocks are self-built: there is no builder to register
+  if vc.isIzarEpoch(vc.currentSlot().epoch()):
+    # [Modified in Izar] Blocks are self-built: there is no builder to register
     # with
     return
   let
@@ -1089,7 +1089,7 @@ proc sendProposerPreferences*(
   if not vc.isPastGloasFork(currentEpoch + 1):
     return
 
-  if vc.getCurrentSlot().isNone() and vc.isPqEpoch(GENESIS_EPOCH):
+  if vc.getCurrentSlot().isNone() and vc.isIzarEpoch(GENESIS_EPOCH):
     # A beacon node may refuse the preferences of a PQ network before its
     # genesis: those of the first epoch are sent in its first slot
     return
@@ -1118,7 +1118,7 @@ proc sendProposerPreferences*(
         continue
       if duty.slot < currentSlot:
         continue
-      if duty.slot == currentSlot and vc.isPqEpoch(duty.slot.epoch):
+      if duty.slot == currentSlot and vc.isIzarEpoch(duty.slot.epoch):
         # A beacon node may refuse the preferences of a slot that has started,
         # and with them the request they are part of
         continue
@@ -1139,8 +1139,8 @@ proc sendProposerPreferences*(
         fee_recipient: vc.getFeeRecipient(validator, epoch),
         target_gas_limit: vc.getGasLimit(validator))
 
-      if vc.isPqEpoch(duty.slot.epoch):
-        # [Modified in PQ] The validator pool refuses to sign other
+      if vc.isIzarEpoch(duty.slot.epoch):
+        # [Modified in Izar] The validator pool refuses to sign other
         # preferences for a slot, such as after a change of the dependent
         # root, which are then not tried again
         let signature = (await validator.getPqProposerPreferencesSignature(

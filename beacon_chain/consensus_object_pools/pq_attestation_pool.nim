@@ -7,14 +7,14 @@
 
 {.push raises: [], gcsafe.}
 
-## Attestation pool for the PQ fork.
+## Attestation pool for Izar.
 ##
 ## Attestations are not aggregated on the network: the pool keeps the
 ## `SingleAttestation`s received, with their XMSS signature, and a proposer
 ## makes the attestations of its block from them, one per data, with a
 ## signature for each attester.
 ##
-## https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/validator.md#attestations
+## https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#attestations
 
 import
   std/[algorithm, sets, tables],
@@ -73,11 +73,11 @@ proc prune*(pool: var PqAttestationPool, wallSlot: Slot) =
   for data_root in toDel:
     pool.groups.del data_root
 
-# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/validator.md#attestations
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#attestations
 proc getAttestationsForBlock*(
-    pool: PqAttestationPool, state: pq.BeaconState, cache: var StateCache,
-    attester_slashings: openArray[pq.AttesterSlashing],
-    stats: var PqPackingStats): seq[pq.Attestation] =
+    pool: PqAttestationPool, state: izar.BeaconState, cache: var StateCache,
+    attester_slashings: openArray[izar.AttesterSlashing],
+    stats: var PqPackingStats): seq[izar.Attestation] =
   ## `compute_block_attestations`: the attestations of a block on ``state``,
   ## made from the single attestations of the pool, within the signatures that
   ## the block's ``attester_slashings`` leave.
@@ -194,12 +194,12 @@ proc getAttestationsForBlock*(
   stats.signatureBudget = signature_budget.int
 
   var
-    res: seq[pq.Attestation]
+    res: seq[izar.Attestation]
     signature_count = 0'u64
     orbit_signature_count = 0'u64
   for candidate in candidates:
     if signature_count == signature_budget or
-        res.lenu64 == MAX_ATTESTATIONS_PQ:
+        res.lenu64 == MAX_ATTESTATIONS_IZAR:
       break
     # The attesters of the lowest indices, as the spec takes them in the
     # order received and this pool has no order of arrival, with at most
@@ -236,7 +236,7 @@ proc getAttestationsForBlock*(
     committee_indices.sort()
 
     var
-      attestation = pq.Attestation(data: candidate.data)
+      attestation = izar.Attestation(data: candidate.data)
       bits: seq[bool]
     for committee_index in committee_indices:
       attestation.committee_bits[committee_index.int] = true
@@ -257,7 +257,7 @@ proc getAttestationsForBlock*(
   res
 
 proc getAttestationsForBlock*(
-    pool: PqAttestationPool, state: pq.BeaconState, cache: var StateCache,
-    attester_slashings: openArray[pq.AttesterSlashing]): seq[pq.Attestation] =
+    pool: PqAttestationPool, state: izar.BeaconState, cache: var StateCache,
+    attester_slashings: openArray[izar.AttesterSlashing]): seq[izar.Attestation] =
   var stats: PqPackingStats
   pool.getAttestationsForBlock(state, cache, attester_slashings, stats)

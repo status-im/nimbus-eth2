@@ -82,7 +82,12 @@ const SKIP = [
   # Block payload envelope is referenced by meta.yaml but not provided
   "gossip_execution_payload_bid__ignore_parent_block_hash_unknown",
   # Parent state is not advanced to the bid's slot
-  "gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch"]
+  "gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch",
+  # The anchor state is epochs after its block, which `ChainDAGRef` cannot
+  # be initialized from
+  "gossip_beacon_attestation__ignore_target_older_than_head_state_holds",
+  "gossip_beacon_attestation__ignore_two_epochs_back_within_clock_disparity",
+  "gossip_beacon_attestation__valid_two_epochs_after_head_state"]
 
 func toValidationResult(expected: string): ValidationResult =
   case expected
@@ -220,7 +225,7 @@ template gossipTest(
     setup
     meta.finalizedEpoch.isErrOr:
       when MsgType is gloas.SignedExecutionPayloadBid |
-          pq.SignedExecutionPayloadBid:
+          izar.SignedExecutionPayloadBid:
         withState(dag.headState):
           when consensusFork >= ConsensusFork.Gloas:
             forkyState.data.finalized_checkpoint.epoch = value
@@ -228,7 +233,7 @@ template gossipTest(
         dag.finalizedHead.slot = value.start_slot
 
     for msg in meta.messages:
-      when MsgType is pq.SignedExecutionPayloadBid:
+      when MsgType is izar.SignedExecutionPayloadBid:
         if msg.name.startsWith("proposer_preferences_"):
           check dag.validatePqProposerPreferences(seenPrefs, parseTest(
             path/msg.name & ".ssz_snappy", SSZ, PqSignedProposerPreferences),
@@ -303,19 +308,19 @@ proc runGossipVoluntaryExit(
 proc runGossipProposerSlashing(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  when consensusFork == ConsensusFork.Pq:
+  when consensusFork == ConsensusFork.Izar:
     type ProposerSlashing = PqProposerSlashing
   gossipTest(
       suiteName, path, consensusFork, ProposerSlashing,
       pool[].validateProposerSlashing(message)):
     pool[].addMessage(message)
-    when consensusFork == ConsensusFork.Pq:
+    when consensusFork == ConsensusFork.Izar:
       # A block on the head takes the slashing from the pool, once
       check:
         pool[].getPqBeaconBlockValidatorChanges(
-          dag.cfg, dag.headState.pqData.data).proposer_slashings == @[message]
+          dag.cfg, dag.headState.izarData.data).proposer_slashings == @[message]
         pool[].getPqBeaconBlockValidatorChanges(
-          dag.cfg, dag.headState.pqData.data).proposer_slashings.len == 0
+          dag.cfg, dag.headState.izarData.data).proposer_slashings.len == 0
 
 proc runGossipBlsToExecutionChange(
     suiteName: static string, path: string,
@@ -329,8 +334,8 @@ proc runGossipBlsToExecutionChange(
 proc runGossipAttesterSlashing(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  when consensusFork == ConsensusFork.Pq:
-    type AttesterSlashing = pq.AttesterSlashing
+  when consensusFork == ConsensusFork.Izar:
+    type AttesterSlashing = izar.AttesterSlashing
   elif consensusFork >= ConsensusFork.Gloas:
     type AttesterSlashing = gloas.AttesterSlashing
   else:
@@ -339,13 +344,13 @@ proc runGossipAttesterSlashing(
       suiteName, path, consensusFork, AttesterSlashing,
       pool[].validateAttesterSlashing(message, wallTime)):
     pool[].addMessage(message)
-    when consensusFork == ConsensusFork.Pq:
+    when consensusFork == ConsensusFork.Izar:
       # A block on the head takes the slashing from the pool, once
       check:
         pool[].getPqBeaconBlockValidatorChanges(
-          dag.cfg, dag.headState.pqData.data).attester_slashings == @[message]
+          dag.cfg, dag.headState.izarData.data).attester_slashings == @[message]
         pool[].getPqBeaconBlockValidatorChanges(
-          dag.cfg, dag.headState.pqData.data).attester_slashings.len == 0
+          dag.cfg, dag.headState.izarData.data).attester_slashings.len == 0
 
 proc runGossipSyncCommitteeMessage(
     suiteName: static string, path: string,
@@ -374,7 +379,7 @@ proc runGossipSyncCommitteeContribution(
 proc runGossipPayloadAttestationMessage(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  when consensusFork == ConsensusFork.Pq:
+  when consensusFork == ConsensusFork.Izar:
     gossipTest(
         suiteName, path, consensusFork, PqPayloadAttestationMessage,
         (let ptcPool = newClone(PayloadAttestationPool.init(dag))),
@@ -407,7 +412,7 @@ proc runGossipExecutionPayloadEnvelope(
 proc runGossipBeaconAttestation(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  when consensusFork == ConsensusFork.Pq:
+  when consensusFork == ConsensusFork.Izar:
     gossipTest(
         suiteName, path, consensusFork, PqSingleAttestation,
         attPool.validatePqAttestation(
@@ -427,8 +432,8 @@ proc runGossipBeaconAttestation(
 proc runGossipBeaconAggregateAndProof(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  when consensusFork == ConsensusFork.Pq:
-    # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md
+  when consensusFork == ConsensusFork.Izar:
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md
     # PQ has no `beacon_aggregate_and_proof` topic
     discard
   else:
@@ -487,7 +492,7 @@ proc runGossipBeaconBlock(
 proc runGossipProposerPreferences(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  when consensusFork == ConsensusFork.Pq:
+  when consensusFork == ConsensusFork.Izar:
     gossipTest(
         suiteName, path, consensusFork, PqSignedProposerPreferences,
         ( dag.updateHead(headRef, quarantine[], []);

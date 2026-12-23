@@ -349,13 +349,10 @@ func getVanityLogs(stdoutKind: StdoutLogKind): VanityLogs =
 
 func getVanityMascot(consensusFork: ConsensusFork): string =
   debugHezeComment "don't know vanity mascot yet"
-  debugIzarComment "don't know vanity mascot yet"
   case consensusFork
-  of ConsensusFork.Izar:
-    "?"
   of ConsensusFork.Heze:
     "?"
-  of ConsensusFork.Pq:
+  of ConsensusFork.Izar:
     "🔐"
   of ConsensusFork.Gloas:
     "🐻‍❄️"
@@ -777,7 +774,7 @@ proc initFullNode(
     let stabilitySubnets =
       node.consensusManager[].actionTracker.stabilitySubnets(
         wallSlot,
-        node.dag.cfg.consensusForkAtEpoch(wallSlot.epoch) == ConsensusFork.Pq)
+        node.dag.cfg.consensusForkAtEpoch(wallSlot.epoch) == ConsensusFork.Izar)
     # Here, we also set the correct ENR should we be in all subnets mode!
     node.network.updateStabilitySubnetMetadata(stabilitySubnets)
 
@@ -914,7 +911,7 @@ proc init*(
     path = config.validatorsDir()
 
   func getValidatorAndIdx(pubkey: ValidatorPubKey): Opt[ValidatorAndIndex] =
-    if dag.headState.kind == ConsensusFork.Pq:
+    if dag.headState.kind == ConsensusFork.Izar:
       # PQ validators have XMSS keys, so no BLS key matches
       return Opt.none(ValidatorAndIndex)
     getValidator(dag.headState.validators, pubkey)
@@ -940,7 +937,7 @@ proc init*(
     validatorPool = newClone(ValidatorPool.init(
       slashingProtectionDB, config.doppelgangerDetection))
 
-  if metadata.cfg.PQ_FORK_EPOCH != FAR_FUTURE_EPOCH:
+  if metadata.cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
     validatorPool[].pqTaskpool = taskpool
     validatorPool[].pqTreeCachePath =
       config.validatorsDir() / PqTreeCacheName
@@ -1057,7 +1054,7 @@ proc updateAttestationSubnetHandlers(node: BeaconNode, slot: Slot) =
       node.consensusManager[].actionTracker.aggregateSubnets(slot)
     stabilitySubnets =
       node.consensusManager[].actionTracker.stabilitySubnets(
-        slot, node.dag.cfg.consensusForkAtEpoch(slot.epoch) == ConsensusFork.Pq)
+        slot, node.dag.cfg.consensusForkAtEpoch(slot.epoch) == ConsensusFork.Izar)
     subnets = aggregateSubnets + stabilitySubnets
     validatorsCount = node.dag.headState.validatorsLen
 
@@ -1297,7 +1294,7 @@ proc addGloasMessageHandlers(
     getProposerPreferencesTopic(forkDigest),
     getProposerPreferencesTopicParams(node.dag.timeParams))
 
-# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md#topics-and-messages
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#topics-and-messages
 proc addPqMessageHandlers(
     node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
   ## PQ removes the `voluntary_exit`, `bls_to_execution_change`,
@@ -1463,7 +1460,7 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     TOPIC_SUBSCRIBE_THRESHOLD_SLOTS = 64
     HYSTERESIS_BUFFER = 16
 
-  static: doAssert high(ConsensusFork) == ConsensusFork.Pq
+  static: doAssert high(ConsensusFork) == ConsensusFork.Izar
 
   let
     head = node.dag.head
@@ -1538,7 +1535,6 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     removeFuluMessageHandlers,
     removeGloasMessageHandlers,
     removeGloasMessageHandlers,    # heze (gloas handlers, different forkDigest)
-    removeGloasMessageHandlers,    # izar (gloas handlers, different forkDigest)
     removePqMessageHandlers
   ]
 
@@ -1557,7 +1553,6 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     addFuluMessageHandlers,
     addGloasMessageHandlers,
     addGloasMessageHandlers,    # heze (gloas handlers, different forkDigest)
-    addGloasMessageHandlers,    # izar (gloas handlers, different forkDigest)
     addPqMessageHandlers
   ]
 
@@ -1828,13 +1823,7 @@ func formatNextConsensusFork(
   if consensusFork == ConsensusFork.high:
     return Opt.none(string)
   let
-    nextConsensusFork =
-      # PQ follows Heze on a network that does not schedule Izar
-      if consensusFork == ConsensusFork.Heze and
-          node.dag.cfg.IZAR_FORK_EPOCH == FAR_FUTURE_EPOCH:
-        ConsensusFork.Pq
-      else:
-        consensusFork.succ()
+    nextConsensusFork = consensusFork.succ()
     nextForkEpoch = node.dag.cfg.consensusForkEpoch(nextConsensusFork)
   if nextForkEpoch == FAR_FUTURE_EPOCH:
     return Opt.none(string)
@@ -2035,12 +2024,12 @@ proc installRestHandlers(restServer: RestServerRef, node: BeaconNode) =
 
 from ./spec/datatypes/capella import SignedBeaconBlock
 
-# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md#topics-and-messages
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#topics-and-messages
 proc installPqMessageValidators(node: BeaconNode, digest: ForkDigest) =
   # beacon_block
   node.network.addValidator(
     getBeaconBlocksTopic(digest), proc (
-      signedBlock: pq.SignedBeaconBlock, src: PeerId): ValidationResult =
+      signedBlock: izar.SignedBeaconBlock, src: PeerId): ValidationResult =
       let res = toValidationResult(
         node.processor[].processSignedBeaconBlock(
           MsgSource.gossip, signedBlock))
@@ -2075,7 +2064,7 @@ proc installPqMessageValidators(node: BeaconNode, digest: ForkDigest) =
           MsgSource.gossip, signed_preferences)))
 
   # beacon_attestation_{subnet_id}
-  for it in 0'u64 ..< ATTESTATION_SUBNET_COUNT_PQ:
+  for it in 0'u64 ..< ATTESTATION_SUBNET_COUNT_IZAR:
     closureScope:  # Needed for inner `proc`; don't lift it out of loop.
       let subnet_id = SubnetId(it)
       node.network.addValidator(
@@ -2102,13 +2091,13 @@ proc installPqMessageValidators(node: BeaconNode, digest: ForkDigest) =
   # attester_slashing: as before PQ, with attestations that carry a proof
   node.network.addValidator(
     getAttesterSlashingsTopic(digest), proc (
-      attesterSlashing: pq.AttesterSlashing, src: PeerId): ValidationResult =
+      attesterSlashing: izar.AttesterSlashing, src: PeerId): ValidationResult =
       toValidationResult(
         node.processor[].processAttesterSlashing(
           MsgSource.gossip, attesterSlashing)))
 
   # proposer_slashing
-  # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/p2p-interface.md#modified-proposer_slashing
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-proposer_slashing
   node.network.addValidator(
     getProposerSlashingsTopic(digest), proc (
       proposerSlashing: PqProposerSlashing, src: PeerId): ValidationResult =
@@ -2117,10 +2106,10 @@ proc installPqMessageValidators(node: BeaconNode, digest: ForkDigest) =
           MsgSource.gossip, proposerSlashing)))
 
   # execution_payload_bid
-  # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/p2p-interface.md#modified-execution_payload_bid
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-execution_payload_bid
   node.network.addValidator(
     getExecutionPayloadBidTopic(digest), proc (
-      signedBid: pq.SignedExecutionPayloadBid, src: PeerId): ValidationResult =
+      signedBid: izar.SignedExecutionPayloadBid, src: PeerId): ValidationResult =
       toValidationResult(
         node.processor[].processExecutionPayloadBid(signedBid)))
 
@@ -2131,7 +2120,7 @@ proc installMessageValidators(node: BeaconNode) =
 
   for fork in ConsensusFork:
     withConsensusFork(fork):
-      when consensusFork == ConsensusFork.Pq:
+      when consensusFork == ConsensusFork.Izar:
         for digest in consensusFork.forkDigests(forkDigests[]):
           node.installPqMessageValidators(digest)
       elif consensusFork >= ConsensusFork.Fulu:
@@ -2181,7 +2170,6 @@ proc installMessageValidators(node: BeaconNode) =
                 if node.shouldSyncViaLightClient(node.currentSlot):
                   when consensusFork >= ConsensusFork.Heze:
                     debugHezeComment "stub: heze envelopes while syncing via light client"
-                    debugIzarComment "stub: izar envelopes while syncing via light client"
                     ValidationResult.Ignore
                   else:
                     toValidationResult(
@@ -2421,7 +2409,7 @@ proc recordTelemetryContexts(node: BeaconNode) =
   recordOrbitContext(
     node.dag.genesis_validators_root, genesisTime, slotNanos,
     distinctBase(node.dag.forkDigests[].atEpoch(
-      max(node.dag.cfg.PQ_FORK_EPOCH, node.dag.head.slot.epoch),
+      max(node.dag.cfg.IZAR_FORK_EPOCH, node.dag.head.slot.epoch),
       node.dag.cfg)),
     fullVersionStr, MAX_ATTESTATION_SIGNATURES_PER_BLOCK,
     MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK,
@@ -2653,9 +2641,9 @@ when not defined(windows):
     asyncSpawn statusBarUpdatesPollingLoop()
 
 proc checkPqCpuSupport(config: BeaconNodeConf) =
-  if config.loadEth2Network().cfg.PQ_FORK_EPOCH != FAR_FUTURE_EPOCH:
+  if config.loadEth2Network().cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
     xmssCpuSupport().isOkOr:
-      fatal "Unable to run the PQ fork on this CPU", reason = error
+      fatal "Unable to run Izar on this CPU", reason = error
       quit QuitFailure
 
 proc startTelemetry(config: BeaconNodeConf) =

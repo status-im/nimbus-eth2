@@ -68,7 +68,7 @@ proc afterBlockDelay*(
   # Take into consideration chains with a different slot time
   let
     extraDelay =
-      if consensusFork == ConsensusFork.Pq:
+      if consensusFork == ConsensusFork.Izar:
         # A PQ block carries no payload and is imported in tens of
         # milliseconds. A sixth of the time to the attestation deadline is
         # half a second in a slot of 12: measured on a devnet of 16 nodes, 96%

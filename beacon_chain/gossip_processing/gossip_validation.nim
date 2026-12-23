@@ -565,7 +565,7 @@ template validateBeaconBlockPerFork(
     dag: ChainDAGRef,
     quarantine: ref Quarantine,
     envelopeQuarantine: ref EnvelopeQuarantine,
-    signed_beacon_block: gloas.SignedBeaconBlock | pq.SignedBeaconBlock | heze.SignedBeaconBlock | izar.SignedBeaconBlock,
+    signed_beacon_block: gloas.SignedBeaconBlock | heze.SignedBeaconBlock | izar.SignedBeaconBlock,
     parent: BlockRef): untyped =
   template blck: untyped = signed_beacon_block.message
   template bid: untyped = blck.body.signed_execution_payload_bid.message
@@ -617,12 +617,12 @@ template validateBeaconBlockPerFork(
       dag.cfg.get_blob_parameters(blck.slot.epoch).MAX_BLOBS_PER_BLOCK):
     return dag.checkedReject("BeaconBlock: too many blob kzg commitments")
 
-  when typeof(signed_beacon_block).kind == ConsensusFork.Pq:
+  when typeof(signed_beacon_block).kind == ConsensusFork.Izar:
     # The attestation and attester slashing limits of the SSZ types of the
     # spec; the execution requests of a PQ block have none
     verify_block_body_operation_limits(blck.body).isOkOr:
       return dag.checkedReject(error)
-    # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md#modified-beacon_block
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-beacon_block
     # [REJECT] The block's signature counts are within the limits
     if not has_valid_signature_counts(blck.body):
       return dag.checkedReject("BeaconBlock: too many signatures")
@@ -984,14 +984,14 @@ proc validateExecutionPayload*(
   # TODO: headState may not match the envelope's fork during extended
   # non-finality.
   when isPq:
-    # [Modified in PQ] XMSS signature at the envelope leaf of the block's slot
+    # [Modified in Izar] XMSS signature at the envelope leaf of the block's slot
     let builderKey =
       if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
         dag.pqValidatorKey(proposerIndex).valueOr:
           return dag.checkedReject("ExecutionPayload: unknown proposer")
       else:
         withState(dag.headState):
-          when consensusFork == ConsensusFork.Pq:
+          when consensusFork == ConsensusFork.Izar:
             if bid.builder_index >= forkyState.data.builders.lenu64:
               return dag.checkedReject("ExecutionPayload: unknown builder")
             forkyState.data.builders.item(bid.builder_index).pubkey
@@ -1006,7 +1006,7 @@ proc validateExecutionPayload*(
     let builderKey =
       withState(dag.headState):
         when consensusFork >= ConsensusFork.Gloas and
-            consensusFork != ConsensusFork.Pq:
+            consensusFork != ConsensusFork.Izar:
           if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
             forkyState.data.validators.item(proposerIndex).pubkey
           else:
@@ -1492,8 +1492,8 @@ proc validateBlsToExecutionChange*(
     when consensusFork < ConsensusFork.Capella:
       return errIgnore(
         "SignedBLSToExecutionChange: can't validate against pre-Capella state")
-    elif consensusFork == ConsensusFork.Pq:
-      # [Modified in PQ] `BLSToExecutionChange` is disabled
+    elif consensusFork == ConsensusFork.Izar:
+      # [Modified in Izar] `BLSToExecutionChange` is disabled
       return pool.checkedReject("SignedBLSToExecutionChange: not a PQ topic")
     else:
       let res = check_bls_to_execution_change(
@@ -1526,12 +1526,12 @@ proc validateBlsToExecutionChange*(
   return ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#attester_slashing
-# https://github.com/ethereum/consensus-specs/blob/v1.7.1/specs/gloas/p2p-interface.md#modified-attester_slashing
-# https://github.com/ethereum/consensus-specs/blob/v1.7.1/specs/izar/p2p-interface.md#modified-attester_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/gloas/p2p-interface.md#modified-attester_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-attester_slashing
 proc validateAttesterSlashing*(
     pool: ValidatorChangePool,
     attester_slashing:
-      electra.AttesterSlashing | gloas.AttesterSlashing | pq.AttesterSlashing,
+      electra.AttesterSlashing | gloas.AttesterSlashing | izar.AttesterSlashing,
     wallTime: BeaconTime): Result[void, ValidationError] =
   # [New in Gloas:EIP8560]
   # [IGNORE] The current epoch is before the Gloas fork epoch
@@ -1542,8 +1542,8 @@ proc validateAttesterSlashing*(
       cfg.is_future_epoch(cfg.IZAR_FORK_EPOCH, wallTime):
     return errIgnore("AttesterSlashing: attester slashings are disabled")
 
-  when typeof(attester_slashing) is pq.AttesterSlashing:
-    # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md#modified-attester_slashing
+  when typeof(attester_slashing) is izar.AttesterSlashing:
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-attester_slashing
     # [REJECT] The slashing fits the signatures a block has for slashings
     if attester_slashing.attestation_1.attesting_indices.lenu64 +
         attester_slashing.attestation_2.attesting_indices.lenu64 >
@@ -1556,10 +1556,10 @@ proc validateAttesterSlashing*(
     return errIgnore(
       "AttesterSlashing: all attester slashing indices already seen")
 
-  # Not from spec: a slashing of the PQ fork is checked against a state of
+  # Not from spec: a slashing of Izar is checked against a state of
   # that fork only, and the other way around
-  if (attester_slashing is pq.AttesterSlashing) !=
-      (pool.dag.headState.kind == ConsensusFork.Pq):
+  if (attester_slashing is izar.AttesterSlashing) !=
+      (pool.dag.headState.kind == ConsensusFork.Izar):
     return errIgnore("AttesterSlashing: head is of another fork")
 
   # [REJECT] The attestation data is slashable (double vote or surround vote)
@@ -1574,7 +1574,7 @@ proc validateAttesterSlashing*(
     return pool.checkedReject(attester_slashing_validity.error)
 
   # Send notification about new attester slashing via callback
-  when typeof(attester_slashing) is pq.AttesterSlashing:
+  when typeof(attester_slashing) is izar.AttesterSlashing:
     # The event stream has no PQ attester slashings
     discard
   else:
@@ -1588,7 +1588,7 @@ proc validateAttesterSlashing*(
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#proposer_slashing
-# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/p2p-interface.md#modified-proposer_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-proposer_slashing
 proc validateProposerSlashing*(
     pool: ValidatorChangePool,
     proposer_slashing: ProposerSlashing | PqProposerSlashing):
@@ -1602,10 +1602,10 @@ proc validateProposerSlashing*(
     return errIgnore(
       "ProposerSlashing: already seen proposer slashing for this proposer")
 
-  # Not from spec: a slashing of the PQ fork is checked against a state of
+  # Not from spec: a slashing of Izar is checked against a state of
   # that fork only, and the other way around
   if (proposer_slashing is PqProposerSlashing) !=
-      (pool.dag.headState.kind == ConsensusFork.Pq):
+      (pool.dag.headState.kind == ConsensusFork.Izar):
     return errIgnore("ProposerSlashing: head is of another fork")
 
   # [REJECT] The header slots match
@@ -1650,8 +1650,8 @@ proc validateVoluntaryExit*(
     return pool.checkedReject("VoluntaryExit: validator index out of range")
 
   withState(pool.dag.headState):
-    when consensusFork == ConsensusFork.Pq:
-      # [Modified in PQ] Voluntary exits are execution layer requests
+    when consensusFork == ConsensusFork.Izar:
+      # [Modified in Izar] Voluntary exits are execution layer requests
       return pool.checkedReject("VoluntaryExit: not a PQ topic")
     else:
       let
@@ -2006,19 +2006,19 @@ proc validateLightClientOptimisticUpdate*(
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-execution_payload_bid
-# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/p2p-interface.md#modified-execution_payload_bid
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-execution_payload_bid
 proc validateExecutionPayloadBid*(
     dag: ChainDAGRef,
     forkChoice: var ForkChoice,
     executionPayloadBidPool: ref ExecutionPayloadBidPool,
     seenProposerPreferences: var SeenProposerPreferences,
     signed_execution_payload_bid:
-      gloas.SignedExecutionPayloadBid | pq.SignedExecutionPayloadBid,
+      gloas.SignedExecutionPayloadBid | izar.SignedExecutionPayloadBid,
     wallTime: BeaconTime): Result[PayloadAvailability, ValidationError] =
-  ## A bid of the PQ fork differs in the key of its builder and in its
+  ## A bid of Izar differs in the key of its builder and in its
   ## signature, which are of leanXMSS.
   template bid: untyped = signed_execution_payload_bid.message
-  const isPqBid = signed_execution_payload_bid is pq.SignedExecutionPayloadBid
+  const isPqBid = signed_execution_payload_bid is izar.SignedExecutionPayloadBid
 
   # [IGNORE] The bid's slot is the current slot or the next slot
   if dag.cfg.check_slot_exact(bid.slot, wallTime).isErr and
@@ -2072,7 +2072,7 @@ proc validateExecutionPayloadBid*(
 
   withState(dag.headState):
     when consensusFork >= ConsensusFork.Gloas and
-        (consensusFork == ConsensusFork.Pq) == isPqBid:
+        (consensusFork == ConsensusFork.Izar) == isPqBid:
       # [REJECT] The builder index is valid
       if bid.builder_index >= forkyState.data.builders.lenu64:
         return dag.checkedReject("ExecutionPayloadBid: builder index out of range")
@@ -2156,9 +2156,9 @@ proc validateExecutionPayloadBid*(
             return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
 
           # [IGNORE] The parent's payload does not try to exit the builder.
-          # A payload before the PQ fork cannot name the leanXMSS key of a
+          # A payload before Izar cannot name the leanXMSS key of a
           # builder of a PQ bid, nor the other way around.
-          when (consensusFork == ConsensusFork.Pq) == isPqBid:
+          when (consensusFork == ConsensusFork.Izar) == isPqBid:
             if executionParent.root == bid.parent_block_root and
                 parentPayload.message.execution_requests.builder_exits.anyIt(
                   (when isPqBid:
@@ -2190,7 +2190,7 @@ proc validateExecutionPayloadBid*(
 
       ok payloadAvailability
     elif consensusFork >= ConsensusFork.Gloas:
-      # Not from spec: the builders of the PQ fork have other keys
+      # Not from spec: the builders of Izar have other keys
       errIgnore("ExecutionPayloadBid: head is of another fork")
     else:
       dag.checkedReject(
@@ -2355,7 +2355,7 @@ proc validateProposerPreferences*(
   ok()
 
 # PQ
-# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md
 #
 # PQ messages carry XMSS signatures, which are verified directly: they cannot
 # join BLS batches.
@@ -2382,7 +2382,7 @@ proc checkPqAttestationPayloadStatus(
       return errIgnore("Attestation: attested payload is optimistic")
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md#modified-beacon_attestation_subnet_id
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-beacon_attestation_subnet_id
 proc validatePqAttestation*(
     pool: ref AttestationPool, envelopeQuarantine: ref EnvelopeQuarantine,
     attestation: PqSingleAttestation, wallTime: BeaconTime,
@@ -2395,8 +2395,14 @@ proc validatePqAttestation*(
   ? pool.dag.cfg.check_propagation_slot_range(slot, wallTime)
 
   # [IGNORE] The attestation is for the upgrade epoch or later
-  if attestation.data.target.epoch < pool.dag.cfg.PQ_FORK_EPOCH:
-    return errIgnore("SingleAttestation: epoch is before the PQ upgrade")
+  if attestation.data.target.epoch < pool.dag.cfg.IZAR_FORK_EPOCH:
+    return errIgnore("SingleAttestation: epoch is before the Izar upgrade")
+
+  # [IGNORE] The head state holds the attesting set of the target epoch: the
+  # clock disparity admits a target two epochs before the head state's
+  if attestation.data.target.epoch + 1 < pool.dag.head.slot.epoch:
+    return errIgnore(
+      "SingleAttestation: epoch is older than the previous epoch of the head")
 
   let (blck, target) = check_beacon_and_target_block(
       pool[], attestation.data).valueOr:
@@ -2450,7 +2456,7 @@ proc validatePqAttestation*(
 
   ok((validator_index, committee))
 
-# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/p2p-interface.md#modified-payload_attestation_message
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-payload_attestation_message
 proc validatePqPayloadAttestationMessage*(
     dag: ChainDAGRef, quarantine: ref Quarantine,
     payloadAttestationPool: ref PayloadAttestationPool,
@@ -2458,8 +2464,8 @@ proc validatePqPayloadAttestationMessage*(
     wallTime: BeaconTime): Result[void, ValidationError] =
   template data: untyped = message.data
 
-  # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/p2p-interface.md#modified-payload_attestation_message
-  if data.slot.epoch < dag.cfg.PQ_FORK_EPOCH:
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-payload_attestation_message
+  if data.slot.epoch < dag.cfg.IZAR_FORK_EPOCH:
     return dag.checkedReject("PayloadAttestationMessage: slot is pre-pq")
   dag.cfg.check_slot_exact(data.slot, wallTime).isOkOr:
     return err(error)
@@ -2498,7 +2504,7 @@ proc validatePqPayloadAttestationMessage*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md#modified-proposer_preferences
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-proposer_preferences
 proc validatePqProposerPreferences*(
     dag: ChainDAGRef, seen: var SeenProposerPreferences,
     signed_preferences: PqSignedProposerPreferences,
@@ -2508,10 +2514,10 @@ proc validatePqProposerPreferences*(
   let proposalEpoch = preferences.proposal_slot.epoch
   if proposalEpoch < dag.cfg.GLOAS_FORK_EPOCH:
     return errIgnore("ProposerPreferences: proposal epoch is pre-gloas")
-  # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md#modified-proposer_preferences
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-proposer_preferences
   # [IGNORE] The proposers of the upgrade epoch are drawn by the upgrade
-  if proposalEpoch == dag.cfg.PQ_FORK_EPOCH and
-      dag.cfg.PQ_FORK_EPOCH != GENESIS_EPOCH:
+  if proposalEpoch == dag.cfg.IZAR_FORK_EPOCH and
+      dag.cfg.IZAR_FORK_EPOCH != GENESIS_EPOCH:
     return errIgnore("ProposerPreferences: proposal epoch is the upgrade epoch")
   if preferences.proposal_slot.start_beacon_time(dag.timeParams) +
       dag.cfg.gossipClockDisparityDuration < wallTime:

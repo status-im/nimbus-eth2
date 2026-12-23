@@ -12,7 +12,7 @@ import
   std/os, ssz_serialization,
   unittest2,
   ../beacon_chain/spec/[eth2_ssz_serialization, eth2_merkleization],
-  ../beacon_chain/spec/datatypes/pq
+  ../beacon_chain/spec/datatypes/izar
 
 suite "PQ SSZ":
   test "Genesis state from ethpandaops/eth-beacon-genesis":
@@ -22,7 +22,7 @@ suite "PQ SSZ":
     else:
       let
         data = readFile(path)
-        state = newClone(SSZ.decode(data, pq.BeaconState))
+        state = newClone(SSZ.decode(data, izar.BeaconState))
       echo "validators: ", state[].validators.len
       echo "state root: ", hash_tree_root(state[])
       echo "validators root: ", hash_tree_root(state[].validators)
@@ -40,7 +40,7 @@ suite "PQ state transition":
     if path.len == 0:
       skip()
     else:
-      let state = newClone(SSZ.decode(readFile(path), pq.BeaconState))
+      let state = newClone(SSZ.decode(readFile(path), izar.BeaconState))
       var cache: StateCache
 
       let forked = ForkedHashedBeaconState.new(state[])
@@ -54,21 +54,21 @@ suite "PQ state transition":
       cfg.ELECTRA_FORK_EPOCH = GENESIS_EPOCH
       cfg.FULU_FORK_EPOCH = GENESIS_EPOCH
       cfg.GLOAS_FORK_EPOCH = GENESIS_EPOCH
+      cfg.HEZE_FORK_EPOCH = GENESIS_EPOCH
       cfg.IZAR_FORK_EPOCH = GENESIS_EPOCH
-      cfg.PQ_FORK_EPOCH = GENESIS_EPOCH
       check:
-        forked[].kind == ConsensusFork.Pq
+        forked[].kind == ConsensusFork.Izar
         process_slots(
           cfg, forked[], Slot(3 * SLOTS_PER_EPOCH + 1), cache, info,
           {}).isOk()
 
 suite "PQ attestation signatures":
   test "Indexed attestation has one signature for each index":
-    let state = (ref pq.BeaconState)()
+    let state = (ref izar.BeaconState)()
     check state[].validators.add(PqValidator())
-    var attestation = pq.IndexedAttestation(attesting_indices: @[0'u64])
+    var attestation = izar.IndexedAttestation(attesting_indices: @[0'u64])
 
-    # [New in PQ:EIP8558] Counted whether or not signatures are verified
+    # [New in Izar:EIP8558] Counted whether or not signatures are verified
     for flags in [{}, {skipBlsValidation}]:
       let res = is_valid_indexed_attestation(state[], attestation, flags)
       check:

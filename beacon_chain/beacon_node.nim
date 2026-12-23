@@ -199,7 +199,7 @@ proc getPayloadBuilderClient*(
 
   let
     pubkey = withState(node.dag.headState):
-      when consensusFork == ConsensusFork.Pq:
+      when consensusFork == ConsensusFork.Izar:
         return err "Payload builder unsupported in PQ"
       else:
         if validator_index >= forkyState.data.validators.lenu64:

@@ -576,7 +576,7 @@ proc registerEpochInfo*(
             validator = id
 
 
-      when state isnot phase0.BeaconState and state isnot pq.BeaconState:
+      when state isnot phase0.BeaconState and state isnot izar.BeaconState:
         # altair+, except PQ which has no sync committees
         # Indicates the number of sync committee signatures that made it into
         # a sync aggregate in the current_epoch (state.epoch - 1).
@@ -630,7 +630,7 @@ proc registerState*(self: var ValidatorMonitor, state: ForkyBeaconState) =
   # Update indices for the validators we're monitoring
   # TODO PQ: monitors are keyed by BLS public key; PQ validators are not
   #      discovered from the state
-  when state isnot pq.BeaconState:
+  when state isnot izar.BeaconState:
     for v in self.knownValidators..<state.validators.len:
       self.monitors.withValue(state.validators[v].pubkey, monitor):
         monitor[][].index = Opt.some(ValidatorIndex(v))
@@ -957,7 +957,7 @@ proc registerAttesterSlashing*(
     self: var ValidatorMonitor, src: MsgSource,
     slashing:
       phase0.AttesterSlashing | electra.AttesterSlashing |
-      gloas.AttesterSlashing | pq.AttesterSlashing) =
+      gloas.AttesterSlashing | izar.AttesterSlashing) =
   let data = slashing.attestation_1.data
 
   for idx in slashing.attestation_2.attesting_indices:

@@ -161,7 +161,7 @@ proc publishRouteBlock(
 
 proc publishSidecars(
     router: ref MessageRouter,
-    _: gloas.SignedBeaconBlock | pq.SignedBeaconBlock | heze.SignedBeaconBlock | izar.SignedBeaconBlock,
+    _: gloas.SignedBeaconBlock | heze.SignedBeaconBlock | izar.SignedBeaconBlock,
     sidecarsOpt: Opt[gloas.DataColumnSidecars]
 ): Future[Opt[gloas.DataColumnSidecars]] {.async: (raises: [CancelledError]).} =
   let cols = sidecarsOpt.get()
@@ -274,7 +274,7 @@ proc routeSignedBeaconBlock*(
 
 proc routeSignedBeaconBlock*(
     router: ref MessageRouter,
-    blck: gloas.SignedBeaconBlock | pq.SignedBeaconBlock | heze.SignedBeaconBlock | izar.SignedBeaconBlock,
+    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock | izar.SignedBeaconBlock,
     checkValidator: bool
 ): Future[RouteBlockResult] {.async: (raises: [CancelledError]).} =
   ## Same as pre-Gloas block but no sidecars publishing.
@@ -633,7 +633,7 @@ proc routeSignedVoluntaryExit*(
 proc routeAttesterSlashing*(
     router: ref MessageRouter,
     slashing:
-      electra.AttesterSlashing | gloas.AttesterSlashing | pq.AttesterSlashing):
+      electra.AttesterSlashing | gloas.AttesterSlashing | izar.AttesterSlashing):
     Future[SendResult] {.async: (raises: [CancelledError]).} =
   block:
     let res =
@@ -800,7 +800,7 @@ proc validateAndPublishEnvelope*(
 proc routeExecutionPayloadEnvelope*(
     router: ref MessageRouter,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
-                 izar.SignedBeaconBlock | pq.SignedBeaconBlock,
+                 izar.SignedBeaconBlock,
     signedEnvelope: ForkySignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
     local = false
@@ -890,7 +890,7 @@ proc routePqAttestation*(
     sendTime = router[].processor.getCurrentBeaconTime()
     slot = attestation.data.slot
     delay = sendTime - slot.attestation_deadline(
-      router[].dag.timeParams, ConsensusFork.Pq)
+      router[].dag.timeParams, ConsensusFork.Izar)
     info = if attTel(): GossipPublishInfo() else: nil
     res = await router[].network.broadcastAttestation(
       subnet_id, attestation, info)

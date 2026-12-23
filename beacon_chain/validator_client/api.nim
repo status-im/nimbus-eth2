@@ -104,15 +104,15 @@ func getMaxAggregationBitsLength(fork: ConsensusFork): uint64 =
   withConsensusFork(fork):
     when consensusFork < ConsensusFork.Electra:
       MAX_VALIDATORS_PER_COMMITTEE
-    elif consensusFork <= ConsensusFork.Pq:
+    elif consensusFork <= ConsensusFork.Izar:
       MAX_VALIDATORS_PER_COMMITTEE * MAX_COMMITTEES_PER_SLOT
     else:
       {.error: "getMaxAggregationBitsLength: unsupported fork!"}
 
-func isPqVersion(version: JsonNode): bool =
-  ## Whether the `version` of a response names the PQ fork.
+func isIzarVersion(version: JsonNode): bool =
+  ## Whether the `version` of a response names Izar.
   not version.isNil and version.kind == JsonNodeKind.JString and
-    version.getStr() == ConsensusFork.Pq.toString()
+    version.getStr() == ConsensusFork.Izar.toString()
 
 func getMaxSubCommitteeBitsLength(): uint64 =
   SYNC_SUBCOMMITTEE_SIZE
@@ -1041,7 +1041,7 @@ proc getPqProposerDuties*(
     strategy: ApiStrategyKind
 ): Future[GetPqProposerDutiesResponse] {.
    async: (raises: [CancelledError, ValidatorApiError], raw: true).} =
-  ## `getProposerDuties` for an epoch of the PQ fork, whose duties name the
+  ## `getProposerDuties` for an epoch of Izar, whose duties name the
   ## validators by XMSS public key
   getProposerDutiesAs[GetPqProposerDutiesResponse](vc, epoch, strategy)
 
@@ -1154,7 +1154,7 @@ proc getPqAttesterDuties*(
     strategy: ApiStrategyKind
 ): Future[GetPqAttesterDutiesResponse] {.
    async: (raises: [CancelledError, ValidatorApiError], raw: true).} =
-  ## `getAttesterDuties` for an epoch of the PQ fork, whose duties name the
+  ## `getAttesterDuties` for an epoch of Izar, whose duties name the
   ## validators by XMSS public key
   getAttesterDutiesAs[GetPqAttesterDutiesResponse](
     vc, epoch, validators, strategy)
@@ -1268,7 +1268,7 @@ proc getPqPtcDuties*(
     strategy: ApiStrategyKind
 ): Future[GetPqPtcDutiesResponse] {.
    async: (raises: [CancelledError, ValidatorApiError], raw: true).} =
-  ## `getPtcDuties` for an epoch of the PQ fork, whose duties name the
+  ## `getPtcDuties` for an epoch of Izar, whose duties name the
   ## validators by XMSS public key
   getPtcDutiesAs[GetPqPtcDutiesResponse](
     vc, epoch, validators, strategy)
@@ -3088,7 +3088,7 @@ template produceBlockV4Request(
     randao_reveal: ValidatorSig | VRFProof, graffiti: GraffitiBytes,
     includePayload: bool, requestVersion: string): untyped =
   when randao_reveal is VRFProof:
-    # [Modified in PQ] The RANDAO reveal is the VRF proof of the slot
+    # [Modified in Izar] The RANDAO reveal is the VRF proof of the slot
     produceBlockV4PqPlain(
       client, slot, builderConfig, randao_reveal, graffiti, includePayload,
       extraHeaders = @[("eth-consensus-version", requestVersion)])
@@ -3471,12 +3471,9 @@ proc publishBlockV2*(
           publishBlockV2(it, some(broadcast_validation), data.hezeData,
                          builderUrl)
         of ConsensusFork.Izar:
-          publishBlockV2(it, some(broadcast_validation), data.izarData,
-                         builderUrl)
-        of ConsensusFork.Pq:
           # SSZ, without `broadcast_validation`, as in the REST shapes used on
           # the PQ devnet
-          publishSszBlockV2(it, none(BroadcastValidationType), data.pqData)
+          publishSszBlockV2(it, none(BroadcastValidationType), data.izarData)
       do:
         if apiResponse.isErr():
           handleCommunicationError()
@@ -3535,11 +3532,9 @@ proc publishBlockV2*(
       of ConsensusFork.Heze:
         publishBlockV2(it, some(broadcast_validation), data.hezeData)
       of ConsensusFork.Izar:
-        publishBlockV2(it, some(broadcast_validation), data.izarData)
-      of ConsensusFork.Pq:
         # SSZ, without `broadcast_validation`, as in the REST shapes used on
         # the PQ devnet
-        publishSszBlockV2(it, none(BroadcastValidationType), data.pqData)
+        publishSszBlockV2(it, none(BroadcastValidationType), data.izarData)
 
     do:
       if apiResponse.isErr():

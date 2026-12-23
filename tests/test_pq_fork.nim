@@ -29,7 +29,7 @@ func pendingDeposit(pubkey: ValidatorPubKey): PendingDeposit =
   PendingDeposit(
     pubkey: pubkey, amount: MIN_ACTIVATION_BALANCE.Gwei, slot: GENESIS_SLOT)
 
-suite "PQ fork":
+suite "Izar fork":
   test "Pending deposit with the XMSS prefix is dropped":
     # A key of 16 zero bytes followed by 32 bytes is no compressed BLS key.
     # The fork keeps only the pending deposits that name a BLS key.
@@ -44,7 +44,7 @@ suite "PQ fork":
       pre[].pending_deposits.add legacy
 
     # No validator exists, so the legacy deposit keeps its BLS key.
-    let deposits = compute_pending_deposits(pre[], [])
+    let deposits = process_legacy_deposits(pre[], [])
     check:
       deposits.len == 1
       deposits[0] == legacy
@@ -53,7 +53,7 @@ suite "PQ fork":
     # Four validators, of which:
     #   0 registered before the finalized slot: it takes the registered keys
     #   1 registered after it: it takes the legacy keys and is exited
-    #   2 registered the legacy key of validator 3: ignored, so exited
+    #   2 registered its own legacy key: it counts as unregistered, so exited
     #   3 did not register: legacy keys, exited; it has BLS credentials, so it
     #     gets no execution address
     # The others register before the finalized slot like 0, so that every
@@ -105,14 +105,14 @@ suite "PQ fork":
 
     let
       finalizedSlot = finalizedEpoch.start_slot
-      legacyOf3 = compute_legacy_xmss_pubkey(legacyPubkey(0xa3))
+      legacyOf2 = compute_legacy_xmss_pubkey(legacyPubkey(0xa2))
     check:
       pre[].validator_pq_registrations.add registration(
         0, filledPubkey(0x10), 0x20, finalizedSlot)
       pre[].validator_pq_registrations.add registration(
         1, filledPubkey(0x11), 0x21, finalizedSlot + 1)
       pre[].validator_pq_registrations.add registration(
-        2, legacyOf3, 0x22, finalizedSlot)
+        2, legacyOf2, 0x22, finalizedSlot)
     for i in 4 ..< validatorCount:
       check pre[].validator_pq_registrations.add registration(
         i.uint64, filledPubkey(byte(0x30 + i)), 0x23, finalizedSlot,
@@ -123,12 +123,12 @@ suite "PQ fork":
       target_index = target.uint64)
 
     var cache: StateCache
-    let post = newClone(upgrade_to_pq(defaultRuntimeConfig, pre[], cache))
+    let post = newClone(upgrade_to_izar(defaultRuntimeConfig, pre[], cache))
     var vrfRoot: VRFRoot
     for i in 0 ..< vrfRoot.blob.len:
       vrfRoot.blob[i] = 0x20
     check:
-      post[].fork.current_version == defaultRuntimeConfig.PQ_FORK_VERSION
+      post[].fork.current_version == defaultRuntimeConfig.IZAR_FORK_VERSION
       post[].validators.item(0).pubkey == filledPubkey(0x10)
       post[].validators.item(0).vrf_root == vrfRoot
       post[].validators.item(0).exit_epoch == FAR_FUTURE_EPOCH
@@ -166,9 +166,9 @@ import
   ../beacon_chain/spec/forks,
   ./teststateutil
 
-suite "PQ fork transition":
-  test "Heze upgrades to Izar and PQ at their epoch, then processes epochs":
-    # Izar and PQ at epoch 2, after a Heze genesis. Every validator registered
+suite "Izar fork transition":
+  test "Heze upgrades to Izar at its epoch, then processes epochs":
+    # Izar at epoch 2, after a Heze genesis. Every validator registered
     # at genesis, which is finalized, so all keep attesting after the upgrade
     const forkEpoch = Epoch(2)
     var cfg = defaultRuntimeConfig
@@ -181,7 +181,6 @@ suite "PQ fork transition":
     cfg.GLOAS_FORK_EPOCH = GENESIS_EPOCH
     cfg.HEZE_FORK_EPOCH = GENESIS_EPOCH
     cfg.IZAR_FORK_EPOCH = forkEpoch
-    cfg.PQ_FORK_EPOCH = forkEpoch
     cfg.checkConfigConsistency()
 
     let state = initGenesisState(cfg)
@@ -201,12 +200,12 @@ suite "PQ fork transition":
     check:
       process_slots(
         cfg, state[], forkEpoch.start_slot, cache, info, {}).isOk()
-      state[].kind == ConsensusFork.Pq
-      state[].pqData.data.fork == Fork(
-        previous_version: cfg.IZAR_FORK_VERSION,
-        current_version: cfg.PQ_FORK_VERSION,
+      state[].kind == ConsensusFork.Izar
+      state[].izarData.data.fork == Fork(
+        previous_version: cfg.HEZE_FORK_VERSION,
+        current_version: cfg.IZAR_FORK_VERSION,
         epoch: forkEpoch)
-    for validator in state[].pqData.data.validators:
+    for validator in state[].izarData.data.validators:
       check:
         validator.exit_epoch == FAR_FUTURE_EPOCH
         validator.max_effective_balance == MIN_ACTIVATION_BALANCE.Gwei
@@ -214,4 +213,4 @@ suite "PQ fork transition":
       process_slots(
         cfg, state[], (forkEpoch + 2).start_slot + 1, cache, info,
         {}).isOk()
-      state[].pqData.root == hash_tree_root(state[].pqData.data)
+      state[].izarData.root == hash_tree_root(state[].izarData.data)

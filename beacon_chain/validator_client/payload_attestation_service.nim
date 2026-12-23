@@ -59,8 +59,8 @@ proc servePayloadAttestation(
 
   let res =
     try:
-      if consensusFork == ConsensusFork.Pq:
-        # [Modified in PQ] XMSS signature at the PTC leaf of the slot
+      if consensusFork == ConsensusFork.Izar:
+        # [Modified in Izar] XMSS signature at the PTC leaf of the slot
         signAndSubmit(
           PqPayloadAttestationMessage, getPqPayloadAttestationSignature)
       else:

@@ -121,14 +121,10 @@ type
     FULU_FORK_EPOCH*: Epoch
     GLOAS_FORK_VERSION*: Version
     GLOAS_FORK_EPOCH*: Epoch
-    PQ_FORK_VERSION*: Version
-    PQ_FORK_EPOCH*: Epoch
     HEZE_FORK_VERSION*: Version
     HEZE_FORK_EPOCH*: Epoch
     IZAR_FORK_VERSION*: Version
     IZAR_FORK_EPOCH*: Epoch
-      ## Izar is supported only together with PQ, at `PQ_FORK_EPOCH`: the PQ
-      ## upgrade then applies the Izar upgrade first
 
     # Time parameters
     timeParams*: TimeParams
@@ -138,7 +134,7 @@ type
     UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY*: uint64
       ## Temporary and only for testing: a devnet lowers it to put its
       ## validators into fewer, larger committees
-    # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/beacon-chain.md#attesting-set
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#attesting-set
     CORE_SIZE*: uint64
     ORBIT_SIZE*: uint64
     SHARD_COMMITTEE_PERIOD*: uint64
@@ -306,9 +302,6 @@ when const_preset == "mainnet":
     # Gloas
     GLOAS_FORK_VERSION: Version [byte 0x07, 0x00, 0x00, 0x00],
     GLOAS_FORK_EPOCH: FAR_FUTURE_EPOCH,
-    # PQ
-    PQ_FORK_VERSION: Version [byte 0xef, 0x00, 0x00, 0x00],
-    PQ_FORK_EPOCH: FAR_FUTURE_EPOCH,
     # Heze
     HEZE_FORK_VERSION: Version [byte 0x08, 0x00, 0x00, 0x00],
     HEZE_FORK_EPOCH: FAR_FUTURE_EPOCH,
@@ -531,9 +524,6 @@ elif const_preset == "gnosis":
     # Gloas
     GLOAS_FORK_VERSION: Version [byte 0x07, 0x00, 0x00, 0x64],
     GLOAS_FORK_EPOCH: FAR_FUTURE_EPOCH,
-    # PQ
-    PQ_FORK_VERSION: Version [byte 0xef, 0x00, 0x00, 0x64],
-    PQ_FORK_EPOCH: FAR_FUTURE_EPOCH,
     # Heze
     HEZE_FORK_VERSION: Version [byte 0x08, 0x00, 0x00, 0x64],
     HEZE_FORK_EPOCH: FAR_FUTURE_EPOCH,
@@ -750,9 +740,6 @@ elif const_preset == "minimal":
     # Gloas
     GLOAS_FORK_VERSION: Version [byte 0x07, 0x00, 0x00, 0x01],
     GLOAS_FORK_EPOCH: Epoch(uint64.high),
-    # PQ
-    PQ_FORK_VERSION: Version [byte 0xef, 0x00, 0x00, 0x01],
-    PQ_FORK_EPOCH: Epoch(uint64.high),
     # Heze
     HEZE_FORK_VERSION: Version [byte 0x08, 0x00, 0x00, 0x01],
     HEZE_FORK_EPOCH: Epoch(uint64.high),
@@ -1165,7 +1152,7 @@ proc readRuntimeConfig*(
   checkCompatibility MESSAGE_DOMAIN_INVALID_SNAPPY
   checkCompatibility MESSAGE_DOMAIN_VALID_SNAPPY
   checkCompatibility ATTESTATION_SUBNET_COUNT
-  checkCompatibility ATTESTATION_SUBNET_COUNT_PQ
+  checkCompatibility ATTESTATION_SUBNET_COUNT_IZAR
   checkCompatibility ATTESTATION_SUBNET_EXTRA_BITS
   checkCompatibility ATTESTATION_SUBNET_PREFIX_BITS
 

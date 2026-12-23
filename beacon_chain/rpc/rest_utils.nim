@@ -20,16 +20,16 @@ export
   results, eth2_rest_serialization, blockchain_dag, rest_types,
   rest_constants, rest_common, route
 
-proc consensusVersionOrPq*(
+proc consensusVersionOrIzar*(
     node: BeaconNode, headerVersion: string): Opt[ConsensusFork] =
   ## The fork that the `Eth-Consensus-Version` header of a request names. A
-  ## request without the header is taken to be of the PQ fork while that is
+  ## request without the header is taken to be of Izar while that is
   ## the fork at the wall clock, as other PQ beacon nodes do.
   let res = ConsensusFork.init(headerVersion)
   if res.isNone and headerVersion.len == 0 and
       node.dag.cfg.consensusForkAtEpoch(node.currentSlot.epoch) ==
-        ConsensusFork.Pq:
-    return Opt.some ConsensusFork.Pq
+        ConsensusFork.Izar:
+    return Opt.some ConsensusFork.Izar
   res
 
 proc getSyncedHead*(
@@ -234,7 +234,7 @@ func keysToIndices*(cacheTable: var Table[ValidatorPubKey, ValidatorIndex],
                     keys: openArray[ValidatorPubKey]
                    ): seq[Opt[ValidatorIndex]] =
   var indices = newSeq[Opt[ValidatorIndex]](len(keys))
-  if forkedState.kind == ConsensusFork.Pq:
+  if forkedState.kind == ConsensusFork.Izar:
     # PQ validators have XMSS keys, so no BLS key matches
     return indices
   let totalValidatorsInState = forkedState.validatorsLen

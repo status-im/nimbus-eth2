@@ -581,10 +581,6 @@ proc new*(T: type BeaconChainDB,
       else:
         nil,
       if cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
-        kvStore db.openKvStore("izar_blocks").expectDb()
-      else:
-        nil,
-      if cfg.PQ_FORK_EPOCH != FAR_FUTURE_EPOCH:
         kvStore db.openKvStore("pq_blocks").expectDb()
       else:
         nil
@@ -608,12 +604,8 @@ proc new*(T: type BeaconChainDB,
         kvStore db.openKvStore("heze_state_no_validator_pubkeys").expectDb()
       else:
         nil,
-      if cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
-        kvStore db.openKvStore("izar_state_no_validator_pubkeys").expectDb()
-      else:
-        nil,
       # PQ states are stored whole: XMSS keys are not split off
-      if cfg.PQ_FORK_EPOCH != FAR_FUTURE_EPOCH:
+      if cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
         kvStore db.openKvStore("pq_state").expectDb()
       else:
         nil
@@ -653,8 +645,7 @@ proc new*(T: type BeaconChainDB,
 
   let blobs = kvStore db.openKvStore("deneb_blobs").expectDb()
 
-  # Heze, Izar and PQ reuse `gloas.DataColumnSidecar`, so they share the Gloas
-  # table
+  # PQ and Heze reuse `gloas.DataColumnSidecar`, so they share the Gloas table
   let gloasColumns =
     if cfg.GLOAS_FORK_EPOCH != FAR_FUTURE_EPOCH:
       kvStore db.openKvStore("gloas_columns").expectDb()
@@ -671,14 +662,13 @@ proc new*(T: type BeaconChainDB,
     kvStore db.openKvStore("fulu_columns").expectDb(),
     gloasColumns, # Gloas
     gloasColumns, # Heze
-    gloasColumns, # Izar
     gloasColumns  # PQ
   ]
 
   var envelopes, pqEnvelopes: KvStoreRef
   if cfg.GLOAS_FORK_EPOCH != FAR_FUTURE_EPOCH:
     envelopes = kvStore db.openKvStore("gloas_envelopes").expectDb()
-  if cfg.PQ_FORK_EPOCH != FAR_FUTURE_EPOCH:
+  if cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
     pqEnvelopes = kvStore db.openKvStore("pq_envelopes").expectDb()
 
   let quarantine = db.initQuarantineDB().expectDb()
@@ -1008,7 +998,7 @@ proc delDataColumnSidecars*(
   let tableName =
     case consensusFork
     of ConsensusFork.Fulu: "fulu_columns"
-    of ConsensusFork.Gloas .. ConsensusFork.Pq:
+    of ConsensusFork.Gloas, ConsensusFork.Izar, ConsensusFork.Heze:
       "gloas_columns"
     else: return 0
 
@@ -1079,9 +1069,7 @@ proc updateImmutableValidators*(
       inc db.firstPostCapellaValidatorIndex
 
 template BeaconStateNoImmutableValidators(kind: static ConsensusFork): auto =
-  when kind == ConsensusFork.Izar:
-    typedesc[IzarBeaconStateNoImmutableValidators]
-  elif kind == ConsensusFork.Heze:
+  when kind == ConsensusFork.Heze:
     typedesc[HezeBeaconStateNoImmutableValidators]
   elif kind == ConsensusFork.Gloas:
     typedesc[GloasBeaconStateNoImmutableValidators]
@@ -1103,7 +1091,7 @@ template BeaconStateNoImmutableValidators(kind: static ConsensusFork): auto =
     {.error: "BeaconStateNoImmutableValidators does not support " & $kind.}
 
 template toBeaconStateNoImmutableValidators(state: ForkyBeaconState): auto =
-  when typeof(state).kind == ConsensusFork.Pq:
+  when typeof(state).kind == ConsensusFork.Izar:
     # PQ states are stored whole
     state
   else:
@@ -1112,7 +1100,7 @@ template toBeaconStateNoImmutableValidators(state: ForkyBeaconState): auto =
 proc putState*(db: BeaconChainDB, key: Eth2Digest, value: ForkyBeaconState) =
   const consensusFork = typeof(value).kind
   doAssert db.statesNoVal[consensusFork] != nil
-  when consensusFork != ConsensusFork.Pq:
+  when consensusFork != ConsensusFork.Izar:
     db.updateImmutableValidators(
       value.validators.asSeq(), consensusFork >= ConsensusFork.Capella)
   when consensusFork >= ConsensusFork.Bellatrix:
@@ -1328,7 +1316,7 @@ proc getPqExecutionPayloadEnvelope*(db: BeaconChainDB, root: Eth2Digest):
 proc getExecutionPayloadEnvelope*(
     db: BeaconChainDB, consensusFork: static ConsensusFork, root: Eth2Digest
 ): Opt[consensusFork.TrustedSignedExecutionPayloadEnvelope] =
-  when consensusFork == ConsensusFork.Pq:
+  when consensusFork == ConsensusFork.Izar:
     # PQ envelopes, signed with leanXMSS, have a table of their own
     db.getPqExecutionPayloadEnvelope(root)
   else:
@@ -1398,7 +1386,7 @@ proc getStateOnlyMutableValidators(
 
   case getResult
   of GetResult.found:
-    when consensusFork != ConsensusFork.Pq:
+    when consensusFork != ConsensusFork.Izar:
       let numValidators = output.validators.len
       doAssert immutableValidators.len >= numValidators
 

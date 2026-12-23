@@ -64,8 +64,8 @@ proc prepareRandao(
     # signature will be requested by block proposer.
     return
 
-  if vc.getConsensusFork(vc.forkAtEpoch(slot.epoch())) == ConsensusFork.Pq:
-    # [Modified in PQ] The RANDAO reveal is a proof of the VRF tree, which
+  if vc.getConsensusFork(vc.forkAtEpoch(slot.epoch())) == ConsensusFork.Izar:
+    # [Modified in Izar] The RANDAO reveal is a proof of the VRF tree, which
     # takes no signature
     return
 
@@ -150,7 +150,7 @@ proc publishBlockV3(
         raise exc
 
   withForkyMaybeBlindedBlck(maybeBlock):
-    when consensusFork == ConsensusFork.Pq:
+    when consensusFork == ConsensusFork.Izar:
       # PQ blocks are produced by `publishPqBlock`
       warn "produceBlockV3 returned a PQ block"
       return
@@ -555,7 +555,7 @@ proc publishBlockV4(
   case response.data.includePayload
   of true:
     withForkyProducedBlockContents(response.data.contents):
-      when consensusFork == ConsensusFork.Pq:
+      when consensusFork == ConsensusFork.Izar:
         # PQ blocks are produced by `publishPqBlock`
         warn "produceBlockV4 returned a PQ block for a BLS RANDAO reveal"
       elif consensusFork >= ConsensusFork.Gloas:
@@ -575,7 +575,7 @@ proc publishBlockV4(
         warn "produceBlockV4 returned a pre-Gloas block"
   of false:
     withBlck(response.data.blck):
-      when consensusFork == ConsensusFork.Pq:
+      when consensusFork == ConsensusFork.Izar:
         # PQ blocks are produced by `publishPqBlock`
         warn "produceBlockV4 returned a PQ block for a BLS RANDAO reveal"
       elif consensusFork >= ConsensusFork.Gloas:
@@ -638,7 +638,7 @@ proc signAndPublishPqBlock(
     warn "Slashing protection activated for block proposal"
     return Opt.none(Eth2Digest)
 
-  # [Modified in PQ] XMSS signature at the proposer leaf of the slot
+  # [Modified in Izar] XMSS signature at the proposer leaf of the slot
   let signature = (await validator.getPqBlockSignature(
       fork, genesisRoot, slot, blockRoot)).valueOr:
     warn "Unable to sign block proposal", reason = error
@@ -648,8 +648,8 @@ proc signAndPublishPqBlock(
     try:
       await vc.publishBlockV2(
         RestPublishedSignedBlockContents(
-          kind: ConsensusFork.Pq,
-          pqData: pq.SignedBeaconBlock(
+          kind: ConsensusFork.Izar,
+          izarData: izar.SignedBeaconBlock(
             message: blck, root: blockRoot, signature: signature)),
         BroadcastValidationType.Gossip,
         vc.getMode()[FnKind.publishBlock])
@@ -673,7 +673,7 @@ proc publishPqBlock(
     fork: Fork,
     validator: AttachedValidator
 ) {.async: (raises: [CancelledError]).} =
-  ## Propose the block of ``slot`` in the PQ fork: the beacon node builds the
+  ## Propose the block of ``slot`` in Izar: the beacon node builds the
   ## block and its payload envelope from the VRF proof of the slot, which
   ## stands for the RANDAO reveal; both are signed with the validator's XMSS
   ## key, the envelope once the block is published.
@@ -694,7 +694,7 @@ proc publishPqBlock(
 
   validator.doppelgangerActivity(slot.epoch)
 
-  # [Modified in PQ] Blocks are self-built, and come with their payload
+  # [Modified in Izar] Blocks are self-built, and come with their payload
   let response =
     try:
       await vc.produceBlockV4(
@@ -706,18 +706,18 @@ proc publishPqBlock(
       return
 
   if not response.data.includePayload or
-      response.data.contents.kind != ConsensusFork.Pq:
+      response.data.contents.kind != ConsensusFork.Izar:
     warn "Beacon node did not produce a PQ block with its payload"
     return
 
   # Blocks, blobs and XMSS signatures are large: kept off the stack
-  let contents = newClone(response.data.contents.pqData)
+  let contents = newClone(response.data.contents.izarData)
 
   if (await vc.signAndPublishPqBlock(
       slot, fork, vindex, validator, contents)).isNone:
     return
 
-  # [Modified in PQ] XMSS signature at the envelope leaf of the slot
+  # [Modified in Izar] XMSS signature at the envelope leaf of the slot
   let signature = (await validator.getPqExecutionPayloadEnvelopeSignature(
       fork, genesisRoot, slot,
       contents[].execution_payload_envelope)).valueOr:
@@ -734,7 +734,7 @@ proc publishPqBlock(
     accepted =
       try:
         await vc.publishExecutionPayloadEnvelope(
-          signedContents[], ConsensusFork.Pq,
+          signedContents[], ConsensusFork.Izar,
           vc.getMode()[FnKind.publishBlock])
       except ValidatorApiError as exc:
         warn "Unable to publish execution payload envelope contents",
@@ -770,7 +770,7 @@ proc publishBlock(
         genesis_root = genesisRoot,
         graffiti = graffiti, fork = fork
 
-  if vc.getConsensusFork(fork) == ConsensusFork.Pq:
+  if vc.getConsensusFork(fork) == ConsensusFork.Izar:
     await vc.publishPqBlock(currentSlot, slot, fork, validator)
     return
 

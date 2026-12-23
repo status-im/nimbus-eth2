@@ -134,7 +134,7 @@ proc addResolvedHeadBlock(
   # Regardless of the chain we're on, the deposits come in the same order so
   # as soon as we import a block, we'll also update the shared public key
   # cache
-  when consensusFork == ConsensusFork.Pq:
+  when consensusFork == ConsensusFork.Izar:
     dag.updatePqValidatorKeys(state)
   else:
     dag.updateValidatorKeys(
@@ -325,8 +325,8 @@ proc addHeadBlockWithParent*(
       info "Block operation counts exceed limits", reason = error
       return err(VerifierError.Invalid)
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.1/specs/gloas/fork-choice.md#modified-on_block
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.1/specs/izar/fork-choice.md#modified-on_block
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/gloas/fork-choice.md#modified-on_block
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork-choice.md#modified-on_block
   when typeof(signedBlock).kind in ConsensusFork.Gloas .. ConsensusFork.Heze:
     # [New in Gloas:EIP8560]
     # Attester slashings are disabled
@@ -374,11 +374,11 @@ proc addHeadBlockWithParent*(
   let stateDataTick = Moment.now()
 
   # First, batch-verify all signatures in block
-  when typeof(signedBlock).kind == ConsensusFork.Pq:
-    # [Modified in PQ] XMSS signatures are not batched
+  when typeof(signedBlock).kind == ConsensusFork.Izar:
+    # [Modified in Izar] XMSS signatures are not batched
     if skipBlsValidation notin dag.updateFlags:
       verifyPqBlockCrypto(
-          dag.clearanceState.pqData.data, signedBlock, cache,
+          dag.clearanceState.izarData.data, signedBlock, cache,
           attestations = false).isOkOr:
         info "Block PQ signature verification failed", err = error
         return err(VerifierError.Invalid)
@@ -386,7 +386,7 @@ proc addHeadBlockWithParent*(
         orbit = orbitTel()
         verificationStarted = if orbit: telemetry().now() else: TelTime()
         attestationsRes = verifyPqBlockAttestations(
-          dag.clearanceState.pqData.data, signedBlock, cache)
+          dag.clearanceState.izarData.data, signedBlock, cache)
       if orbit:
         var inputSignatures = 0
         for attestation in signedBlock.message.body.attestations:
@@ -463,7 +463,7 @@ proc addBackfillBlock*(
         if not signedBlock.signature.isZero:
           info "Invalid genesis block signature"
           return err(VerifierError.Invalid)
-      elif signedBlock isnot pq.SigVerifiedSignedBeaconBlock:
+      elif signedBlock isnot izar.SigVerifiedSignedBeaconBlock:
         let proposerKey = dag.pqValidatorKey(blck.proposer_index).valueOr:
           fatal "Invalid proposer in backfill block - checkpoint state corrupt?",
             head = shortLog(dag.head), tail = shortLog(dag.tail)
@@ -595,7 +595,7 @@ proc addBackfillBlock*(
 proc addHeadExecutionPayload*(
     dag: ChainDAGRef,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
-                 izar.SignedBeaconBlock | pq.SignedBeaconBlock,
+                 izar.SignedBeaconBlock,
     signedEnvelope: ForkySignedExecutionPayloadEnvelope,
     optimisticStatus: OptimisticStatus,
 ): Result[BlockRef, PayloadVerifierError] =
@@ -680,8 +680,7 @@ proc addHeadExecutionPayload*(
 proc addBackfillExecutionPayload*(
     dag: ChainDAGRef,
     signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope |
-                    izar.SignedExecutionPayloadEnvelope,
+                    heze.SignedExecutionPayloadEnvelope,
 ): Result[void, PayloadVerifierError] =
   template blockRoot(): auto = signedEnvelope.message.beacon_block_root
   template envelope(): auto = signedEnvelope.message
@@ -732,7 +731,7 @@ proc addBackfillExecutionPayload*(
     withState(dag.headState):
       # TODO PQ: envelope backfill (PQ envelopes have their own type)
       when consensusFork >= ConsensusFork.Gloas and
-          consensusFork != ConsensusFork.Pq:
+          consensusFork != ConsensusFork.Izar:
         if bidBuilderIdx == BUILDER_INDEX_SELF_BUILD:
           forkyState.data.validators.item(builderIdx).pubkey
         else:

@@ -486,13 +486,13 @@ proc getExecutionPayload*(
   ok EngineBid[consensusFork](eps: eps, execution_requests: requests)
 
 # PQ
-# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/validator.md#execution-requests
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#execution-requests
 
 func decodePqPayloadRequests(
-    eps: gloas.ExecutionPayloadForSigning): Result[pq.ExecutionRequests, string] =
+    eps: gloas.ExecutionPayloadForSigning): Result[izar.ExecutionRequests, string] =
   try:
     var
-      requests: pq.ExecutionRequests
+      requests: izar.ExecutionRequests
       prev_type: Opt[byte]
 
     for request_type_and_payload in eps.executionRequests:
@@ -513,12 +513,7 @@ func decodePqPayloadRequests(
         decodeInto(validator_pq_registrations)
       of BUILDER_PQ_REGISTRATION_REQUEST_TYPE:
         decodeInto(builder_pq_registrations)
-      # [New in PQ:EIP8205]
-      of VALIDATOR_PREREGISTRATION_REQUEST_TYPE:
-        decodeInto(validator_preregistrations)
-      of BUILDER_PREREGISTRATION_REQUEST_TYPE:
-        decodeInto(builder_preregistrations)
-      # [New in PQ]
+      # [New in Izar]
       of VOLUNTARY_EXIT_REQUEST_TYPE: decodeInto(voluntary_exits)
       # [New in Izar:EIP8148]
       of SWEEP_THRESHOLD_REQUEST_TYPE: decodeInto(sweep_thresholds)
@@ -531,7 +526,7 @@ func decodePqPayloadRequests(
 
 func makePqExecutionPayloadEnvelope*(
     eps: gloas.ExecutionPayloadForSigning,
-    execution_requests: pq.ExecutionRequests,
+    execution_requests: izar.ExecutionRequests,
     beacon_block_root: Eth2Digest,
     parent_block_root: Eth2Digest): PqExecutionPayloadEnvelope =
   PqExecutionPayloadEnvelope(
@@ -541,14 +536,14 @@ func makePqExecutionPayloadEnvelope*(
     beacon_block_root: beacon_block_root,
     parent_beacon_block_root: parent_block_root)
 
-# https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/validator.md#signed-execution-payload-bid
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#signed-execution-payload-bid
 func makePqSelfBuildBid*(
     eps: gloas.ExecutionPayloadForSigning,
-    execution_requests: pq.ExecutionRequests,
-    parentBlockRoot: Eth2Digest, slot: Slot): pq.SignedExecutionPayloadBid =
+    execution_requests: izar.ExecutionRequests,
+    parentBlockRoot: Eth2Digest, slot: Slot): izar.SignedExecutionPayloadBid =
   ## For self-builds, the signature MUST be the empty `XMSSSignature()` and
   ## the `bid.value` MUST be zero.
-  pq.SignedExecutionPayloadBid(
+  izar.SignedExecutionPayloadBid(
     message: gloas.ExecutionPayloadBid(
       parent_block_hash: eps.executionPayload.parent_hash,
       parent_block_root: parentBlockRoot,
@@ -569,10 +564,10 @@ const PQ_BLOCK_PROPAGATION_TIME = 500.milliseconds
   ## proof checked there, before the attestation deadline
 
 proc getPqExecutionPayload*(
-    node: BeaconNode, head: BlockRef, state: pq.HashedBeaconState,
+    node: BeaconNode, head: BlockRef, state: izar.HashedBeaconState,
     validator_index: ValidatorIndex, validator_pubkey: ValidatorPubKey,
     should_extend_payload: bool
-): Future[Opt[(gloas.ExecutionPayloadForSigning, pq.ExecutionRequests)]] {.
+): Future[Opt[(gloas.ExecutionPayloadForSigning, izar.ExecutionRequests)]] {.
     async: (raises: [CancelledError]).} =
   ## `getExecutionPayload` for PQ, whose execution requests have PQ types.
   let
@@ -615,10 +610,10 @@ proc getPqExecutionPayload*(
     eps = (await node.elManager.getPayload(
         gloas.ExecutionPayloadForSigning, fcState, attributes,
         max(GETPAYLOAD_DEADLINE, payloadCutoff))).valueOr:
-      return Opt.none((gloas.ExecutionPayloadForSigning, pq.ExecutionRequests))
+      return Opt.none((gloas.ExecutionPayloadForSigning, izar.ExecutionRequests))
     requests = decodePqPayloadRequests(eps).valueOr:
       warn "Cannot decode payload requests from engine", slot, err = error
-      return Opt.none((gloas.ExecutionPayloadForSigning, pq.ExecutionRequests))
+      return Opt.none((gloas.ExecutionPayloadForSigning, izar.ExecutionRequests))
 
   info "Received engine payload",
     slot, value = shortLog(eps.blockValue),
@@ -704,7 +699,6 @@ proc getExecutionPayloadBidFromBuilder(
     return err("getExecutionPayloadBid: HTTP error " & $response.status)
 
   debugHezeComment("")
-  debugIzarComment("")
   let res = decodeBytesJsonOrSsz(
     GetExecutionPayloadBidResponseGloas,
     response.data,
@@ -1225,16 +1219,16 @@ proc getParentExecutionRequests*(
     # execution requests.
     return ok(default(consensusFork.ExecutionRequests))
 
-  when consensusFork == ConsensusFork.Pq:
-    if parentEpoch >= node.dag.cfg.PQ_FORK_EPOCH:
+  when consensusFork == ConsensusFork.Izar:
+    if parentEpoch >= node.dag.cfg.IZAR_FORK_EPOCH:
       let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
-        ConsensusFork.Pq, parentId.root)
+        ConsensusFork.Izar, parentId.root)
       ok(envelope.message.execution_requests)
     elif parentEpoch >= node.dag.cfg.HEZE_FORK_EPOCH:
       let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
         ConsensusFork.Heze, parentId.root)
       template requests: untyped = envelope.message.execution_requests
-      ok(pq.ExecutionRequests(
+      ok(izar.ExecutionRequests(
         deposits: requests.deposits,
         withdrawals: requests.withdrawals,
         consolidations: requests.consolidations,
@@ -1246,7 +1240,7 @@ proc getParentExecutionRequests*(
       let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
         ConsensusFork.Gloas, parentId.root)
       template requests: untyped = envelope.message.execution_requests
-      ok(pq.ExecutionRequests(
+      ok(izar.ExecutionRequests(
         deposits: requests.deposits,
         withdrawals: requests.withdrawals,
         consolidations: requests.consolidations,

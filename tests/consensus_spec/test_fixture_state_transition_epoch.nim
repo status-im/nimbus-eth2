@@ -220,7 +220,6 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
       toHashSet(expectedDirs)
 
 withAll(ConsensusFork):
-  # The tests of the PQ feature fork are run by `pq/all_pq_fixtures`
-  when consensusFork != ConsensusFork.Pq and
-      not consensusFork.hasStaleFixtures:
+  # The tests of Izar are run by `izar/all_izar_fixtures`
+  when consensusFork != ConsensusFork.Izar:
     epochProcessingSuite(consensusFork)

@@ -151,7 +151,7 @@ func toString*(kind: ValidatorFilterKind): string =
     "withdrawal_done"
 
 func pqValidators(
-    state: pq.BeaconState, indices: openArray[ValidatorIndex], all: bool,
+    state: izar.BeaconState, indices: openArray[ValidatorIndex], all: bool,
     mask: ValidatorFilter): Result[seq[RestPqValidator], cstring] =
   ## The validators at ``indices``, or with ``all`` every validator, whose
   ## status is in ``mask``: with the XMSS key and VRF root of a PQ registry.
@@ -173,7 +173,7 @@ func pqValidators(
   ok(res)
 
 func pqValidatorIdentities(
-    state: pq.BeaconState, indices: openArray[ValidatorIndex], all: bool):
+    state: izar.BeaconState, indices: openArray[ValidatorIndex], all: bool):
     seq[RestPqValidatorIdentity] =
   var res: seq[RestPqValidatorIdentity]
   template addValidator(vidx: ValidatorIndex) =
@@ -216,7 +216,7 @@ proc publishPqExecutionPayloadEnvelope(
   template signedEnvelope: untyped = contents.signed_execution_payload_envelope
 
   if node.dag.cfg.consensusForkAtEpoch(signedEnvelope.message.slot.epoch()) !=
-      ConsensusFork.Pq:
+      ConsensusFork.Izar:
     return RestApiResponse.jsonError(Http400, SlotFromTheIncorrectForkError)
 
   let
@@ -225,7 +225,7 @@ proc publishPqExecutionPayloadEnvelope(
       slot: signedEnvelope.message.slot)
     signedBlck = block:
       let trustedBlck = node.dag.getBlock(
-          blckId, pq.TrustedSignedBeaconBlock).valueOr:
+          blckId, izar.TrustedSignedBeaconBlock).valueOr:
         # Block is not found in DAG, so broadcasting the envelope only.
         if blckId.root in node.quarantine[].unviable:
           return RestApiResponse.jsonError(Http400, BlockInvalidError)
@@ -478,12 +478,12 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
               Http400, NonUniqueValidatorIdError,
               Base10.toString(uint64(vindex))))
 
-    if state.kind == ConsensusFork.Pq:
+    if state.kind == ConsensusFork.Izar:
       if len(keyset) > 0:
         return err(RestErrorMessage.init(Http400, PqRegistryKeyError))
       if len(xmssKeyset) > 0:
         withState(state):
-          when consensusFork == ConsensusFork.Pq:
+          when consensusFork == ConsensusFork.Izar:
             # We ignore missing keys.
             for index in 0 ..< forkyState.data.validators.len:
               if forkyState.data.validators.item(index).pubkey in xmssKeyset:
@@ -540,9 +540,9 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
     node.withStateForBlockSlotId(bslot):
       let indices = node.getIndices(validatorIds, state).valueOr:
         return RestApiResponse.jsonError(error)
-      if state.kind == ConsensusFork.Pq:
+      if state.kind == ConsensusFork.Izar:
         let response = withState(state):
-          when consensusFork == ConsensusFork.Pq:
+          when consensusFork == ConsensusFork.Izar:
             pqValidators(
                 forkyState.data, indices, len(validatorIds) == 0,
                 validatorsMask).valueOr:
@@ -603,9 +603,9 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
     node.withStateForBlockSlotId(bslot):
       let indices = node.getIndices(validatorIds, state).valueOr:
         return RestApiResponse.jsonError(error)
-      if state.kind == ConsensusFork.Pq:
+      if state.kind == ConsensusFork.Izar:
         let response = withState(state):
-          when consensusFork == ConsensusFork.Pq:
+          when consensusFork == ConsensusFork.Izar:
             pqValidatorIdentities(
               forkyState.data, indices, len(validatorIds) == 0)
           else:
@@ -767,7 +767,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
         block:
           case vid.kind
           of ValidatorQueryKind.Key:
-            if state.kind == ConsensusFork.Pq:
+            if state.kind == ConsensusFork.Izar:
               return RestApiResponse.jsonError(Http400, PqRegistryKeyError)
             let optIndices = keysToIndices(node.restKeysCache, state, [vid.key])
             if optIndices[0].isNone():
@@ -794,10 +794,10 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
               return RestApiResponse.jsonError(Http404, ValidatorNotFoundError)
             index
 
-      if state.kind == ConsensusFork.Pq:
+      if state.kind == ConsensusFork.Izar:
         # With the XMSS key and the VRF root of the validator
         let response = withState(state):
-          when consensusFork == ConsensusFork.Pq:
+          when consensusFork == ConsensusFork.Izar:
             pqValidators(
                 forkyState.data, [vindex], false,
                 AllValidatorFilterKinds).valueOr:
@@ -1325,18 +1325,13 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
             doAssert strictVerification notin node.dag.updateFlags
             return RestApiResponse.jsonError(Http400, InvalidBlockObjectError)
 
-          static: doAssert high(ConsensusFork) == ConsensusFork.Pq
-          when consensusFork == ConsensusFork.Izar:
-            debugIzarComment "stub: izar block routing"
-            debugIzarComment("data columns")
-            await node.router.routeSignedBeaconBlock(
-              forkyBlck, checkValidator = true)
-          elif consensusFork == ConsensusFork.Heze:
+          static: doAssert high(ConsensusFork) == ConsensusFork.Izar
+          when consensusFork == ConsensusFork.Heze:
             debugHezeComment "stub: heze block routing"
             debugHezeComment("data columns")
             await node.router.routeSignedBeaconBlock(
               forkyBlck, checkValidator = true)
-          elif consensusFork == ConsensusFork.Pq:
+          elif consensusFork == ConsensusFork.Izar:
             # Self-built: the block goes out as that of a validator of this
             # node does, and its payload envelope follows once signed
             let routed = await node.router.routeSignedBeaconBlock(
@@ -1641,7 +1636,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
     let
       headerVersion = request.headers.getString("eth-consensus-version")
-      consensusVersion = node.consensusVersionOrPq(headerVersion)
+      consensusVersion = node.consensusVersionOrIzar(headerVersion)
     if consensusVersion.isNone():
       return RestApiResponse.jsonError(Http400, FailedToObtainConsensusForkError)
 
@@ -1665,9 +1660,9 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
         return RestApiResponse.jsonError(Http400,
                                          UnsupportedForkError,
                                          $UnsupportedForkError)
-      of ConsensusFork.Electra .. ConsensusFork.Izar:
+      of ConsensusFork.Electra .. ConsensusFork.Gloas, ConsensusFork.Heze:
         decodeAttestations(electra.SingleAttestation)
-      of ConsensusFork.Pq:
+      of ConsensusFork.Izar:
         # Each carries the XMSS signature of its attester
         let dres = decodeBody(seq[PqSingleAttestation], contentBody.get())
         if dres.isErr():
@@ -1718,7 +1713,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
       node.dag.cfg.consensusForkAtEpoch(node.currentSlot.epoch)
 
     withConsensusFork(contextFork):
-      when consensusFork == ConsensusFork.Pq:
+      when consensusFork == ConsensusFork.Izar:
         RestApiResponse.jsonResponseWVersion(
           toSeq(node.validatorChangePool.pq_attester_slashings),
           contextFork, node.hasRestAllowedOrigin)
@@ -1768,9 +1763,9 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
                                   $error)
       of ConsensusFork.Electra .. ConsensusFork.Fulu:
         decodeAttesterSlashing(electra.AttesterSlashing)
-      of ConsensusFork.Pq:
-        decodeAttesterSlashing(pq.AttesterSlashing)
-      of ConsensusFork.Gloas .. ConsensusFork.Izar:
+      of ConsensusFork.Izar:
+        decodeAttesterSlashing(izar.AttesterSlashing)
+      of ConsensusFork.Gloas, ConsensusFork.Heze:
         decodeAttesterSlashing(gloas.AttesterSlashing)
 
   # https://ethereum.github.io/beacon-APIs/#/Beacon/getPoolProposerSlashings
@@ -1778,7 +1773,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
     ) -> RestApiResponse:
     # The headers of a proposer slashing are signed with leanXMSS in PQ
     if node.dag.cfg.consensusForkAtEpoch(node.currentSlot.epoch) ==
-        ConsensusFork.Pq:
+        ConsensusFork.Izar:
       RestApiResponse.jsonResponse(
         toSeq(node.validatorChangePool.pq_proposer_slashings))
     else:
@@ -1806,7 +1801,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
     # The headers of a proposer slashing are signed with leanXMSS in PQ
     if node.dag.cfg.consensusForkAtEpoch(node.currentSlot.epoch) ==
-        ConsensusFork.Pq:
+        ConsensusFork.Izar:
       routeSlashing(PqProposerSlashing)
     else:
       routeSlashing(ProposerSlashing)
@@ -2015,13 +2010,13 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
     let
       headerVersion = request.headers.getString("eth-consensus-version")
-      consensusVersion = node.consensusVersionOrPq(headerVersion)
+      consensusVersion = node.consensusVersionOrIzar(headerVersion)
     if consensusVersion.isNone():
       return RestApiResponse.jsonError(
         Http400, FailedToObtainConsensusForkError)
     elif consensusVersion.get() < ConsensusFork.Gloas:
       return RestApiResponse.jsonError(Http400, SlotFromTheIncorrectForkError)
-    elif consensusVersion.get() == ConsensusFork.Pq:
+    elif consensusVersion.get() == ConsensusFork.Izar:
       return await node.publishPqExecutionPayloadEnvelope(
         contentBody.get(), request.headers.getString("eth-blob-data-included"))
 
@@ -2052,10 +2047,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
       return RestApiResponse.jsonError(Http400, SlotFromTheIncorrectForkError)
 
     let res = withConsensusFork(consensusVersion.get()):
-      when consensusFork == ConsensusFork.Izar:
-        debugIzarComment("")
-        return RestApiResponse.jsonError(Http400, SlotFromTheIncorrectForkError)
-      elif consensusFork == ConsensusFork.Heze:
+      when consensusFork == ConsensusFork.Heze:
         debugHezeComment("")
         return RestApiResponse.jsonError(Http400, SlotFromTheIncorrectForkError)
       elif consensusFork == ConsensusFork.Gloas:
@@ -2194,7 +2186,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
     contentBody: Option[ContentBody]) -> RestApiResponse:
     let
       headerVersion = request.headers.getString("eth-consensus-version")
-      consensusVersion = node.consensusVersionOrPq(headerVersion)
+      consensusVersion = node.consensusVersionOrIzar(headerVersion)
     if consensusVersion.isNone():
       return RestApiResponse.jsonError(Http400,
                                        FailedToObtainConsensusForkError)
@@ -2205,7 +2197,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
       return RestApiResponse.jsonError(Http400, EmptyRequestBodyError)
 
     let pendingMessages =
-      if consensusVersion.get() == ConsensusFork.Pq:
+      if consensusVersion.get() == ConsensusFork.Izar:
         let messages = decodeBodyJsonOrSsz(
             seq[PqPayloadAttestationMessage], contentBody.get()).valueOr:
           return RestApiResponse.jsonError(error)
@@ -2537,7 +2529,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
       withState(state):
         # TODO PQ: builders endpoint for `PqBuilder`
         when consensusFork >= ConsensusFork.Gloas and
-            consensusFork != ConsensusFork.Pq:
+            consensusFork != ConsensusFork.Izar:
           template builders: untyped = forkyState.data.builders
 
           let indices = getBuilderIndices(builderIds, builders).valueOr:

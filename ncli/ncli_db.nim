@@ -247,8 +247,7 @@ proc cmdBench(conf: DbConf, cfg: RuntimeConfig) =
     seq[electra.TrustedSignedBeaconBlock],
     seq[fulu.TrustedSignedBeaconBlock],
     seq[gloas.TrustedSignedBeaconBlock],
-    seq[heze.TrustedSignedBeaconBlock],
-    seq[izar.TrustedSignedBeaconBlock])
+    seq[heze.TrustedSignedBeaconBlock])
 
   echo "Loaded head slot ", dag.head.slot,
     " selected ", blockRefs.len, " blocks"
@@ -283,14 +282,11 @@ proc cmdBench(conf: DbConf, cfg: RuntimeConfig) =
       of ConsensusFork.Gloas:
         blocks[7].add dag.db.getBlock(
           blck.root, gloas.TrustedSignedBeaconBlock).get()
-      of ConsensusFork.Pq:
-        raiseAssert "The PQ fork is not supported by this benchmark"
+      of ConsensusFork.Izar:
+        raiseAssert "Izar is not supported by this benchmark"
       of ConsensusFork.Heze:
         blocks[8].add dag.db.getBlock(
           blck.root, heze.TrustedSignedBeaconBlock).get()
-      of ConsensusFork.Izar:
-        blocks[9].add dag.db.getBlock(
-          blck.root, izar.TrustedSignedBeaconBlock).get()
 
   let stateData = newClone(dag.headState)
 
@@ -306,8 +302,7 @@ proc cmdBench(conf: DbConf, cfg: RuntimeConfig) =
     (ref electra.HashedBeaconState)(),
     (ref fulu.HashedBeaconState)(),
     (ref gloas.HashedBeaconState)(),
-    (ref heze.HashedBeaconState)(),
-    (ref izar.HashedBeaconState)())
+    (ref heze.HashedBeaconState)())
 
   withTimer(timers[tLoadState]):
     doAssert dag.updateState(
@@ -377,14 +372,11 @@ proc cmdBench(conf: DbConf, cfg: RuntimeConfig) =
               of ConsensusFork.Gloas:
                 doAssert dbBenchmark.getState(
                   forkyState.root, loadedState[7][].data, noRollback)
-              of ConsensusFork.Pq:
-                raiseAssert "The PQ fork is not supported by this benchmark"
+              of ConsensusFork.Izar:
+                raiseAssert "Izar is not supported by this benchmark"
               of ConsensusFork.Heze:
                 doAssert dbBenchmark.getState(
                   forkyState.root, loadedState[8][].data, noRollback)
-              of ConsensusFork.Izar:
-                doAssert dbBenchmark.getState(
-                  forkyState.root, loadedState[9][].data, noRollback)
 
             if forkyState.data.slot.epoch mod 16 == 0:
               let loadedRoot = case consensusFork
@@ -396,13 +388,12 @@ proc cmdBench(conf: DbConf, cfg: RuntimeConfig) =
                 of ConsensusFork.Electra:   hash_tree_root(loadedState[5][].data)
                 of ConsensusFork.Fulu:      hash_tree_root(loadedState[6][].data)
                 of ConsensusFork.Gloas:     hash_tree_root(loadedState[7][].data)
-                of ConsensusFork.Pq:
-                  raiseAssert "The PQ fork is not supported by this benchmark"
+                of ConsensusFork.Izar:
+                  raiseAssert "Izar is not supported by this benchmark"
                 of ConsensusFork.Heze:      hash_tree_root(loadedState[8][].data)
-                of ConsensusFork.Izar:      hash_tree_root(loadedState[9][].data)
               doAssert hash_tree_root(forkyState.data) == loadedRoot
 
-  staticFor i, 0 .. 9:
+  staticFor i, 0 .. 8:
     processBlocks(blocks[i])
   printTimers(false, timers)
 
@@ -963,7 +954,7 @@ proc insertValidators(db: SqStoreRef, state: ForkedHashedBeaconState,
     (int64, array[48, byte]), void]
   once: insertValidator = db.createInsertValidatorProc
   withState(state):
-    when consensusFork == ConsensusFork.Pq:
+    when consensusFork == ConsensusFork.Izar:
       raiseAssert "The validator database does not support XMSS public keys"
     else:
       db.inTransaction("DB"):
@@ -1144,8 +1135,8 @@ proc cmdValidatorDb(conf: DbConf, cfg: RuntimeConfig) =
 
       if nextSlot.is_epoch:
         withState(tmpState[]):
-          when consensusFork == ConsensusFork.Pq:
-            raiseAssert "Rewards of the PQ fork are not supported"
+          when consensusFork == ConsensusFork.Izar:
+            raiseAssert "Rewards of Izar are not supported"
           else:
             let stateData = newClone(forkyState.data)
             rewardsAndPenalties.collectEpochRewardsAndPenalties(

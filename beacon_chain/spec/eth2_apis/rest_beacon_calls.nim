@@ -24,7 +24,6 @@ type
     ElectraSignedBlockContents |
     FuluSignedBlockContents |
     gloas.SignedBeaconBlock |
-    pq.SignedBeaconBlock |
     heze.SignedBeaconBlock | izar.SignedBeaconBlock
 
 proc getGenesis*(): RestResponse[GetGenesisResponse] {.
@@ -206,13 +205,6 @@ proc publishBlockV2(
 proc publishBlockV2(
     broadcast_validation: Option[BroadcastValidationType],
     body: izar.SignedBeaconBlock
-): RestPlainResponse {.rest, endpoint: "/eth/v2/beacon/blocks",
-   meth: MethodPost.}
-  ## https://ethereum.github.io/beacon-APIs/#/Beacon/publishBlockV2
-
-proc publishBlockV2(
-    broadcast_validation: Option[BroadcastValidationType],
-    body: pq.SignedBeaconBlock
 ): RestPlainResponse {.rest, endpoint: "/eth/v2/beacon/blocks",
    meth: MethodPost.}
   ## A PQ block is published without a contents wrapper, like a Gloas one
@@ -482,7 +474,7 @@ proc submitPoolPayloadAttestations*(
   ## The payload attestations of PQ validators, as JSON
   client.submitPoolPqPayloadAttestationsPlain(
     body,
-    extraHeaders = @[("eth-consensus-version", ConsensusFork.Pq.toString())])
+    extraHeaders = @[("eth-consensus-version", ConsensusFork.Izar.toString())])
 
 proc submitPoolPayloadAttestationsSsz*(
     client: RestClientRef,
@@ -495,7 +487,7 @@ proc submitPoolPayloadAttestationsSsz*(
   client.submitPoolPqPayloadAttestationsPlain(
     body,
     restContentType = $OctetStreamMediaType,
-    extraHeaders = @[("eth-consensus-version", ConsensusFork.Pq.toString())])
+    extraHeaders = @[("eth-consensus-version", ConsensusFork.Izar.toString())])
 
 proc getSignedExecutionPayloadEnvelopePlain*(
        block_id: BlockIdent): RestPlainResponse {.
@@ -605,7 +597,7 @@ proc publishExecutionPayloadEnvelope*(
     envelope,
     restContentType = $OctetStreamMediaType,
     extraHeaders = @[
-      ("eth-consensus-version", ConsensusFork.Pq.toString()),
+      ("eth-consensus-version", ConsensusFork.Izar.toString()),
       ("eth-blob-data-included", "false")])
 
 proc publishPqExecutionPayloadEnvelope(
@@ -629,5 +621,5 @@ proc publishExecutionPayloadEnvelope*(
     contents,
     restContentType = $OctetStreamMediaType,
     extraHeaders = @[
-      ("eth-consensus-version", ConsensusFork.Pq.toString()),
+      ("eth-consensus-version", ConsensusFork.Izar.toString()),
       ("eth-blob-data-included", "true")])

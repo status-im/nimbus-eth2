@@ -367,8 +367,7 @@ proc assemble_data_column_sidecars*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/builder.md#modified-get_data_column_sidecars
 proc assemble_data_column_sidecars*(
-    signed_beacon_block: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
-                         izar.SignedBeaconBlock,
+    signed_beacon_block: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
     blobs: seq[KzgBlob], cell_proofs: seq[KzgProof],
     columns: ColumnMap): gloas.DataColumnSidecars =
   template kzg_commitments(): auto =
@@ -417,7 +416,7 @@ proc assemble_data_column_sidecars*(
   sidecars
 
 proc assemble_data_column_sidecars*(
-    signed_beacon_block: pq.SignedBeaconBlock,
+    signed_beacon_block: izar.SignedBeaconBlock,
     blobs: seq[KzgBlob], cell_proofs: seq[KzgProof],
     columns: ColumnMap): gloas.DataColumnSidecars =
   ## PQ reuses Gloas sidecars, which depend only on the bid's commitments and

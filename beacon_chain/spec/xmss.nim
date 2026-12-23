@@ -7,13 +7,13 @@
 
 {.push raises: [], gcsafe.}
 
-## leanXMSS signatures for the PQ fork.
+## leanXMSS signatures for Izar.
 ##
 ## The scheme comes from leanVM's `lean_xmss` crate, pinned to the revision
 ## shared by the whole devnet (see `beacon_chain/pq/leanxmss_ffi`), through a
 ## small C ABI static library.
 ##
-## https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/izar/beacon-chain.md#new-xmss_sign
+## https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#new-xmss_sign
 ##
 ## A key is built over a range of leaf indices, both ends included, as the
 ## keys of a devnet are (`xmss_leaves` of the genesis tooling): a key pruned

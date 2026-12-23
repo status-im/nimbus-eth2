@@ -400,7 +400,7 @@ proc addSidecarless(
     quarantine: var Quarantine, finalizedSlot: Opt[Slot],
     signedBlock: deneb.SignedBeaconBlock | electra.SignedBeaconBlock |
                  fulu.SignedBeaconBlock | gloas.SignedBeaconBlock |
-                 pq.SignedBeaconBlock | heze.SignedBeaconBlock | izar.SignedBeaconBlock
+                 heze.SignedBeaconBlock | izar.SignedBeaconBlock
 ): bool =
   if finalizedSlot.isSome():
     if signedBlock.message.isUnviableFork(finalizedSlot.get()):
@@ -420,7 +420,7 @@ proc addSidecarless*(
   quarantine: var Quarantine, finalizedSlot: Slot,
   signedBlock: deneb.SignedBeaconBlock | electra.SignedBeaconBlock |
                fulu.SignedBeaconBlock | gloas.SignedBeaconBlock |
-               pq.SignedBeaconBlock | heze.SignedBeaconBlock | izar.SignedBeaconBlock
+               heze.SignedBeaconBlock | izar.SignedBeaconBlock
 ): bool =
   quarantine.addSidecarless(Opt.some(finalizedSlot), signedBlock)
 
@@ -428,7 +428,7 @@ proc addSidecarless*(
   quarantine: var Quarantine,
   signedBlock: deneb.SignedBeaconBlock | electra.SignedBeaconBlock |
                fulu.SignedBeaconBlock | gloas.SignedBeaconBlock |
-               pq.SignedBeaconBlock | heze.SignedBeaconBlock | izar.SignedBeaconBlock
+               heze.SignedBeaconBlock | izar.SignedBeaconBlock
 ) =
   discard quarantine.addSidecarless(Opt.none(Slot), signedBlock)
 

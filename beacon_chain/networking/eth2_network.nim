@@ -893,6 +893,13 @@ func chunkMaxSize[T](cfg: RuntimeConfig): uint32 =
     static: doAssert MAX_PAYLOAD_SIZE < high(uint32).uint64
     MAX_PAYLOAD_SIZE.uint32
 
+const MaxSignedBidSizeIzar =
+  # The offset of the message and the signature, the fields of the message
+  # without the commitments, and the commitments
+  uint64(4 + XMSS_SIGNATURE_SIZE + 224) +
+    48'u64 * MAX_BLOB_COMMITMENTS_PER_BLOCK.uint64
+  ## The size of the largest `izar.SignedExecutionPayloadBid`
+
 template gossipMaxSize(cfg: RuntimeConfig, T: untyped): uint32 =
   when isFixedSize(T):
     static: doAssert fixedPortionSize(T).uint64 <= MAX_PAYLOAD_SIZE
@@ -902,31 +909,29 @@ template gossipMaxSize(cfg: RuntimeConfig, T: untyped): uint32 =
       MAX_BLOBS_PER_BLOCK_ELECTRA: MAX_BLOB_COMMITMENTS_PER_BLOCK
     ).compute_max_data_column_sidecar_size() <= MAX_PAYLOAD_SIZE
     cfg.compute_max_data_column_sidecar_size().uint32
-  # https://github.com/ethereum/consensus-specs/blob/9954c20cef5b2e7978788f819f6b6e1db1d53a33/specs/_features/pq/p2p-interface.md
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md
   # An attester slashing of PQ carries a signature for each attesting index,
   # of which a block holds `MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK`: the
   # gossip limit is that of any message
-  elif T is pq.AttesterSlashing:
+  elif T is izar.AttesterSlashing:
     MAX_PAYLOAD_SIZE.uint32
-  elif T is pq.SignedExecutionPayloadBid:
+  elif T is izar.SignedExecutionPayloadBid:
     static:
-      doAssert MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE_PQ <= MAX_PAYLOAD_SIZE
-    MAX_SIGNED_EXECUTION_PAYLOAD_BID_SIZE_PQ.uint32
-  elif T is pq.SignedBeaconBlock or T is PqSignedExecutionPayloadEnvelope:
+      doAssert MaxSignedBidSizeIzar <= MAX_PAYLOAD_SIZE
+    MaxSignedBidSizeIzar.uint32
+  elif T is izar.SignedBeaconBlock or T is PqSignedExecutionPayloadEnvelope:
     MAX_PAYLOAD_SIZE.uint32
   elif T is bellatrix.SignedBeaconBlock or T is capella.SignedBeaconBlock or
        T is deneb.SignedBeaconBlock or T is electra.SignedBeaconBlock or
        T is fulu.SignedBeaconBlock or T is fulu.DataColumnSidecar or
        T is gloas.SignedExecutionPayloadEnvelope or
-       T is heze.SignedExecutionPayloadEnvelope or
-       T is izar.SignedExecutionPayloadEnvelope:
+       T is heze.SignedExecutionPayloadEnvelope:
     MAX_PAYLOAD_SIZE.uint32
   # TODO https://github.com/status-im/nim-ssz-serialization/issues/20 for
   # Attestation, AttesterSlashing, and SignedAggregateAndProof, which all
   # have lists bounded at MAX_VALIDATORS_PER_COMMITTEE (2048) items, thus
   # having max sizes significantly smaller than MAX_PAYLOAD_SIZE.
   elif T is gloas.SignedBeaconBlock or T is heze.SignedBeaconBlock or
-       T is izar.SignedBeaconBlock or
        T is phase0.Attestation or T is phase0.AttesterSlashing or
        T is phase0.SignedAggregateAndProof or T is phase0.SignedBeaconBlock or
        T is electra.SignedAggregateAndProof or T is electra.Attestation or
@@ -3179,7 +3184,7 @@ proc broadcastVoluntaryExit*(
 proc broadcastAttesterSlashing*(
     node: Eth2Node,
     slashing:
-      electra.AttesterSlashing | gloas.AttesterSlashing | pq.AttesterSlashing):
+      electra.AttesterSlashing | gloas.AttesterSlashing | izar.AttesterSlashing):
     Future[SendResult] {.async: (raises: [CancelledError], raw: true).} =
   let topic = getAttesterSlashingsTopic(
     node.forkDigestAtEpoch(node.getWallEpoch))
