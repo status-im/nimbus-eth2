@@ -252,6 +252,19 @@ proc verifySidecars(
     template bid(): auto =
       signedBlock.message.body.signed_execution_payload_bid
     template kzgCommits: auto = bid.message.blob_kzg_commitments
+    # A Gloas sidecar has no signed header or inclusion proof, and the KZG
+    # check does not cover `slot` or `beacon_block_root`, so a sidecar from
+    # req/resp must be bound to its block here, as gossip validation does.
+    for sidecar in value:
+      if sidecar[].beacon_block_root != signedBlock.root or
+          sidecar[].slot != signedBlock.message.slot:
+        debug "data column does not match its block",
+          blockRoot = shortLog(signedBlock.root),
+          blck = shortLog(signedBlock.message),
+          sidecarRoot = shortLog(sidecar[].beacon_block_root),
+          sidecarSlot = sidecar[].slot,
+          index = sidecar[].index
+        return err(PayloadVerifierError.InvalidSidecars)
     if value.len > 0 and kzgCommits.len > 0:
       verify_data_column_sidecar_kzg_proofs(value, kzgCommits).isOkOr:
         debug "data column validation failed",
