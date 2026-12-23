@@ -54,6 +54,10 @@ if defined(release) and not defined(disableLTO):
     extend "clang.options.linker", " -Wl,-object_path_lto," & nimCachePath & "/lto"
     extend "clang.cpp.options.linker", " -Wl,-object_path_lto," & nimCachePath & "/lto"
 
+# TODO https://github.com/nim-lang/Nim/issues/27093
+put("arm.linux.gcc.linkerexe", "arm-linux-gnueabihf-g++")
+put("arm64.linux.gcc.linkerexe", "aarch64-linux-gnu-g++")
+
 # Hidden visibility allows for better position-independent codegen - it also
 # resolves a build issue in BLST where otherwise private symbols would require
 # an unsupported relocation on PIE-enabled distros such as ubuntu - BLST itself
