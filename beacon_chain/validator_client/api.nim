@@ -600,7 +600,8 @@ template onceToAll*(
            timeout: Duration,
            statuses: set[RestBeaconNodeStatus],
            roles: set[BeaconNodeRole],
-           body: untyped
+           body: untyped,
+           excluded: set[RestBeaconNodeFeature] = {}
          ): ApiResponseSeq[responseType] =
   var it {.inject.}: RestClientRef
   type BodyType = typeof(body)
@@ -614,7 +615,7 @@ template onceToAll*(
   let onlineNodes =
     try:
       await vc.waitNodes(timerFut, statuses, roles, false)
-      vc.filterNodes(statuses, roles)
+      vc.filterNodes(statuses, roles, excluded)
     except CancelledError as exc:
       if not(isNil(timerFut)) and not(timerFut.finished()):
         await timerFut.cancelAndWait()
@@ -3580,11 +3581,17 @@ proc prepareBeaconProposer*(
     data: seq[PrepareBeaconProposer]
 ): Future[int] {.async: (raises: [CancelledError, ValidatorApiError]).} =
   logScope: request = "prepareBeaconProposer"
+  if vc.beaconNodes.allIt(
+      BeaconNodeRole.BlockProposalPublish notin it.roles or
+      RestBeaconNodeFeature.NoProposerPreparation in it.features):
+    return 0
   let resp = vc.onceToAll(RestPlainResponse,
                           vc.SlotDuration,
                           ViableNodeStatus,
                           {BeaconNodeRole.BlockProposalPublish},
-                          prepareBeaconProposer(it, data))
+                          prepareBeaconProposer(it, data),
+                          excluded =
+                            {RestBeaconNodeFeature.NoProposerPreparation})
   if len(resp.data) == 0:
     # We did not get any response from beacon nodes.
     case resp.status
@@ -3612,6 +3619,13 @@ proc prepareBeaconProposer*(
         let response = apiResponse.data.get()
         if response.status == 200:
           inc(count)
+        elif response.status == 410:
+          # Endpoint is optional since Gloas, BN will not accept this request
+          # anymore.
+          apiResponse.node.features.incl(
+            RestBeaconNodeFeature.NoProposerPreparation)
+          debug "Beacon node does not support proposer preparation anymore",
+                endpoint = apiResponse.node
         else:
           debug "Beacon proposer preparation failed", status = response.status,
                 endpoint = apiResponse.node, reason = response.getErrorMessage()

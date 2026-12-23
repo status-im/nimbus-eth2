@@ -23,12 +23,12 @@ proc nodesCount*(vc: ValidatorClientRef,
     vc.beaconNodes.countIt((it.roles * roles != {}) and (it.status in statuses))
 
 proc filterNodes*(vc: ValidatorClientRef, statuses: set[RestBeaconNodeStatus],
-                  roles: set[BeaconNodeRole] = {}): seq[BeaconNodeServerRef] =
-  if len(roles) == 0:
-    vc.beaconNodes.filterIt(it.status in statuses)
-  else:
-    vc.beaconNodes.filterIt((it.roles * roles != {}) and
-                            (it.status in statuses))
+                  roles: set[BeaconNodeRole] = {},
+                  excluded: set[RestBeaconNodeFeature] = {}
+                 ): seq[BeaconNodeServerRef] =
+  vc.beaconNodes.filterIt((len(roles) == 0 or it.roles * roles != {}) and
+                          (it.status in statuses) and
+                          (it.features * excluded == {}))
 
 proc nonameNodes*(vc: ValidatorClientRef): seq[BeaconNodeServerRef] =
   vc.beaconNodes.filterIt(it.status == RestBeaconNodeStatus.Noname)
@@ -205,6 +205,8 @@ proc checkOnline(
       return RestBeaconNodeStatus.Offline
 
   node.ident = Opt.some(agent.version)
+  # BN could have been replaced or updated while it was offline.
+  node.features.excl(RestBeaconNodeFeature.NoProposerPreparation)
   RestBeaconNodeStatus.Online
 
 func getReason(status: RestBeaconNodeStatus): string =

@@ -875,6 +875,68 @@ suite "Validator Client test suite":
           res.isNone()
           beaconNodes[0].status == RestBeaconNodeStatus.UnexpectedResponse
 
+  asyncTest "prepareBeaconProposer() skips beacon nodes which return 410":
+    let address = initTAddress("127.0.0.1:0")
+    var requests: array[2, int]
+    proc start(index: int, code: HttpCode): HttpServerRef =
+      proc process(r: RequestFence): Future[HttpResponseRef] {.async.} =
+        if r.isOk():
+          let request = r.get()
+          case request.uri.path
+          of "/eth/v1/validator/prepare_beacon_proposer":
+            inc(requests[index])
+            return await request.respond(code)
+          of "/eth/v1/node/version":
+            let headers = HttpTable.init([("Content-Type", "application/json")])
+            return await request.respond(
+              Http200, "{\"data\":{\"version\":\"test\"}}", headers)
+          else:
+            return await request.respond(Http404, "Page not found")
+        else:
+          return defaultResponse()
+      let server = createServer(address, process, false)
+      server.start()
+      server
+
+    let servers = [start(0, Http410), start(1, Http200)]
+    defer:
+      for server in servers:
+        await server.stop()
+        await server.closeWait()
+
+    let
+      uris = servers.mapIt("http://" & $it.instance.localAddress)
+      beaconNodes = @[
+        BeaconNodeServerRef.init(parseUri(uris[0]), 0).tryGet(),
+        BeaconNodeServerRef.init(parseUri(uris[1]), 1).tryGet()]
+      vconf = ValidatorClientConf.load(
+        cmdLine = uris.mapIt("--beacon-node=" & it))
+      vc = ValidatorClientRef(
+        config: vconf,
+        beaconNodes: beaconNodes,
+        genesisEvent: newAsyncEvent(),
+        timeParams: defaultRuntimeConfig.timeParams)
+      data = @[PrepareBeaconProposer(validator_index: ValidatorIndex(1))]
+
+    vc.fallbackService = await FallbackServiceRef.init(vc)
+    for node in beaconNodes:
+      node.status = RestBeaconNodeStatus.Synced
+
+    check:
+      (await vc.prepareBeaconProposer(data)) == 1
+      (await vc.prepareBeaconProposer(data)) == 1
+      requests == [1, 2]
+      beaconNodes[0].status == RestBeaconNodeStatus.Synced
+
+    # The request is sent again after the beacon node was offline.
+    beaconNodes[0].status = RestBeaconNodeStatus.Offline
+    discard await vc.fallbackService.checkNodes()
+    beaconNodes[0].status = RestBeaconNodeStatus.Synced
+    beaconNodes[1].status = RestBeaconNodeStatus.Synced
+    check:
+      (await vc.prepareBeaconProposer(data)) == 1
+      requests == [2, 3]
+
   test "getProduceBlockResponseV3Score() default test":
     let
       bdata1 = ProduceBlockResponseV3()

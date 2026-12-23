@@ -1289,6 +1289,7 @@ AllTests-mainnet
 + parseRoles() test                                                                          OK
 + pollForAttesterDuties() requests all validator index chunks                                OK
 + pollForAttesterDuties() restarts when dependent_root changes                               OK
++ prepareBeaconProposer() skips beacon nodes which return 410                                OK
 ```
 ## Validator change pool testing suite
 ```diff

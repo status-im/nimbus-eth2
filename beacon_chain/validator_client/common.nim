@@ -140,6 +140,7 @@ type
 
   RestBeaconNodeFeature* {.pure.} = enum
     NoNimbusExtensions, ## BN does not support Nimbus Extensions
+    NoProposerPreparation, ## BN answered 410 to `prepare_beacon_proposer`
 
   TimeOffset* = object
     value: int64
