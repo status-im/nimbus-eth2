@@ -385,13 +385,6 @@ type
 {.pragma: reader, raises: [IOError, SerializationError].}
 {.pragma: writer, raises: [IOError].}
 
-## https://github.com/ethereum/beacon-APIs/blob/v3.1.0/types/primitive.yaml#L57
-proc write0xHex*(w: var RestJsonWriter, value: openArray[byte]) {.writer.} =
-  w.streamElement(s):
-    s.write("\"0x")
-    s.writeHex(value)
-    s.write('"')
-
 # TODO
 # Tuples are widely used in the responses of the REST server
 # If we switch to concrete types there, it would be possible
@@ -408,12 +401,16 @@ proc writeValue*(
     s.writeText(value)
     s.write('"')
 
+func decodeQuoted[T](
+    r: var RestJsonReader, svalue: openArray[char], value: var T
+) {.raises: [SerializationError].} =
+  value = Base10.decode(T, svalue).valueOr:
+    r.raiseUnexpectedValue($error & ": " & svalue.substr())
+
 proc readValue*[T: uint64 | uint32 | uint16 | uint8](
     r: var RestJsonReader, value: var T
 ) {.reader.} =
-  let svalue = r.readValue(string)
-  value = Base10.decode(T, svalue).valueOr:
-    r.raiseUnexpectedValue($error & ": " & svalue)
+  r.decodeQuoted(r.parseStringView(), value)
 
 proc writeValue*(w: var RestJsonWriter, value: ConsensusFork) {.writer.} =
   w.writeValue(value.toString())

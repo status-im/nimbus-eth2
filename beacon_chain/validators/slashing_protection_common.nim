@@ -153,7 +153,7 @@ template `<`*(a, b: PubKey0x): bool =
 
 proc writeValue*(
     writer: var JsonWriter, value: PubKey0x) {.inline, raises: [IOError].} =
-  writer.writeValue(value.PubKeyBytes.to0xHex())
+  writer.write0xHex(value.PubKeyBytes)
 
 proc readValue*(reader: var JsonReader, value: var PubKey0x)
                {.raises: [SerializationError, IOError].} =
@@ -164,7 +164,7 @@ proc readValue*(reader: var JsonReader, value: var PubKey0x)
 
 proc writeValue*(
     w: var JsonWriter, a: Eth2Digest0x) {.inline, raises: [IOError].} =
-  w.writeValue a.Eth2Digest.data.to0xHex()
+  w.write0xHex(a.Eth2Digest.data)
 
 proc readValue*(r: var JsonReader, a: var Eth2Digest0x)
                {.raises: [SerializationError, IOError].} =

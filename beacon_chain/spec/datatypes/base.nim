@@ -665,7 +665,7 @@ func init*(T: type CommitteeIndex, index, committees_per_slot: uint64):
 
 template writeValue*(
     writer: var JsonWriter, value: Version | ForkDigest | DomainType) =
-  writeValue(writer, to0xHex(distinctBase(value)))
+  writer.write0xHex(distinctBase(value))
 
 proc readValue*(
     reader: var JsonReader, value: var (Version | ForkDigest | DomainType))
@@ -695,7 +695,7 @@ proc readValue*(reader: var JsonReader, value: var JustificationBits)
 
 proc writeValue*(
     writer: var JsonWriter, value: JustificationBits) {.raises: [IOError].} =
-  writer.writeValue $value
+  writer.write0xHex([uint8(value)])
 
 # `ValidatorIndex` seq handling.
 template `[]=`*[T](a: var seq[T], b: ValidatorIndex, c: T) =
