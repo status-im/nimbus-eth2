@@ -31,7 +31,6 @@ GNOSIS_WEB3_URLS := "--el=https://rpc.gnosischain.com/"
 
 VALIDATORS := 1
 CPU_LIMIT := 0
-BUILD_END_MSG := "\\x1B[92mBuild completed successfully:\\x1B[39m"
 
 TEST_MODULES_FLAGS := -d:chronicles_log_level=TRACE -d:chronicles_sinks=json[file]
 
@@ -150,18 +149,45 @@ all: | $(TOOLS) libnfuzz.so libnfuzz.a $(PLATFORM_SPECIFIC_TARGETS)
 # must be included after the default target
 -include $(BUILD_SYSTEM_DIR)/makefiles/targets.mk
 
-#- "--define:release" cannot be added to "config.nims"
-#- disable Nim's default parallelisation because it starts too many processes for too little gain
-#- https://github.com/status-im/nim-libp2p#use-identify-metrics
-NIM_PARAMS := -d:release --parallelBuild:1 -d:libp2p_agents_metrics -d:KnownLibP2PAgents=nimbus,lighthouse,lodestar,prysm,teku,grandine $(NIM_PARAMS)
+# "-d:release" cannot be added to config.nims
+# disable Nim's default parallelisation because it starts too many processes for too little gain
+NIM_PARAMS := -d:release --parallelBuild:1 $(NIM_PARAMS)
 
 ifeq ($(USE_LIBBACKTRACE), 0)
-NIM_PARAMS += -d:disable_libbacktrace
+  NIM_PARAMS += -d:disable_libbacktrace
 endif
+
+BUILD_END_MSG := "\\x1B[92mBuild completed successfully:\\x1B[39m"
+
+# Wraps a command with the standard "Building:" / "Build completed successfully:"
+# messages. Usage: +$(call build_step,<description>,<command>) with the command
+# on its own line(s), eg:
+#
+#	+$(call build_step,build/$@,\
+#		$(ENV_SCRIPT) $(NIMC) c $(NIM_PARAMS) "src/$@.nim")
+define build_step
+echo -e $(BUILD_MSG) "$1" && $2 && echo -e $(BUILD_END_MSG) "$1"
+endef
+
+# Compiles a Nim program through scripts/compile_nim_program.sh,
+# wrapped in the standard build messages. Usage:
+# +$(call compile_nim_program,<program>,<source>,<extra flags>,<output dir>)
+# The optional 4th argument sets the output directory (default: build).
+define compile_nim_program
+$(call build_step,$(or $4,build)/$1,\
+	MAKE="$(MAKE)" V="$(V)" OUTPUT_DIR="$(or $4,build)" $(ENV_SCRIPT) scripts/compile_nim_program.sh \
+	$1 $2 $(NIM_PARAMS) $3)
+endef
 
 deps: | deps-common nat-libs build/generate_makefile
 
-#- deletes binaries that might need to be rebuilt after a Git pull
+# Build the generate_makefile tool which turns Nim compilation into a
+# two-step process (nim c --compileOnly → generate_makefile → sub-make)
+build/generate_makefile: tools/generate_makefile.nim | deps-common
+	+$(call build_step,$@,\
+		$(ENV_SCRIPT) $(NIMC) c -o:$@ $(NIM_PARAMS) tools/generate_makefile.nim $(SILENCE_WARNINGS))
+
+# deletes binaries that might need to be rebuilt after a Git pull
 update: | update-common
 	rm -f build/generate_makefile
 	rm -fr nimcache/
@@ -300,38 +326,23 @@ TEST_BINARIES := \
 
 # Preset-dependent tests
 consensus_spec_tests_mainnet: | build deps
-	+ echo -e $(BUILD_MSG) "build/$@" && \
-		MAKE="$(MAKE)" V="$(V)" $(ENV_SCRIPT) scripts/compile_nim_program.sh \
-			$@ \
-			"tests/consensus_spec/consensus_spec_tests_preset.nim" \
-			$(NIM_PARAMS) -d:const_preset=mainnet $(TEST_MODULES_FLAGS) && \
-		echo -e $(BUILD_END_MSG) "build/$@"
+	+$(call compile_nim_program,$@,\
+		"tests/consensus_spec/consensus_spec_tests_preset.nim",\
+		-d:const_preset=mainnet $(TEST_MODULES_FLAGS))
 
 consensus_spec_tests_minimal: | build deps
-	+ echo -e $(BUILD_MSG) "build/$@" && \
-		MAKE="$(MAKE)" V="$(V)" $(ENV_SCRIPT) scripts/compile_nim_program.sh \
-			$@ \
-			"tests/consensus_spec/consensus_spec_tests_preset.nim" \
-			$(NIM_PARAMS) -d:const_preset=minimal $(TEST_MODULES_FLAGS) && \
-		echo -e $(BUILD_END_MSG) "build/$@"
+	+$(call compile_nim_program,$@,\
+		"tests/consensus_spec/consensus_spec_tests_preset.nim",\
+		-d:const_preset=minimal $(TEST_MODULES_FLAGS))
 
 # Tests we only run for the default preset
 proto_array: | build deps
-	+ echo -e $(BUILD_MSG) "build/$@" && \
-		MAKE="$(MAKE)" V="$(V)" $(ENV_SCRIPT) scripts/compile_nim_program.sh \
-			$@ \
-			"beacon_chain/fork_choice/$@.nim" \
-			$(NIM_PARAMS) $(TEST_MODULES_FLAGS) && \
-		echo -e $(BUILD_END_MSG) "build/$@"
+	+$(call compile_nim_program,$@,\
+		"beacon_chain/fork_choice/$@.nim", $(TEST_MODULES_FLAGS))
 
 fork_choice: | build deps
-	+ echo -e $(BUILD_MSG) "build/$@" && \
-		MAKE="$(MAKE)" V="$(V)" $(ENV_SCRIPT) scripts/compile_nim_program.sh \
-			$@ \
-			"beacon_chain/fork_choice/$@.nim" \
-			$(NIM_PARAMS) $(TEST_MODULES_FLAGS) && \
-		echo -e $(BUILD_END_MSG) "build/$@"
-
+	+$(call compile_nim_program,$@,\
+		"beacon_chain/fork_choice/$@.nim", $(TEST_MODULES_FLAGS))
 
 # Windows GitHub Actions CI runners, as of this writing, have around 8GB of RAM
 # and compiling all_tests requires around 5.5GB of that. It often fails via OOM
@@ -356,29 +367,17 @@ endif
 force_build_alone_all_tests: | $(FORCE_BUILD_ALONE_ALL_TESTS_DEPS)
 
 all_tests: | build deps nimbus_signing_node force_build_alone_all_tests
-	+ echo -e $(BUILD_MSG) "build/$@" && \
-		MAKE="$(MAKE)" V="$(V)" $(ENV_SCRIPT) scripts/compile_nim_program.sh \
-			$@ \
-			"tests/$@.nim" \
-			$(NIM_PARAMS) $(TEST_MODULES_FLAGS) && \
-		echo -e $(BUILD_END_MSG) "build/$@"
+	+$(call compile_nim_program,$@,\
+		"tests/$@.nim",$(TEST_MODULES_FLAGS))
 
 # Block sim; getting to 4th epoch triggers consensus checks
 block_sim: | build deps
-	+ echo -e $(BUILD_MSG) "build/$@" && \
-		MAKE="$(MAKE)" V="$(V)" $(ENV_SCRIPT) scripts/compile_nim_program.sh \
-			$@ \
-			"research/$@.nim" \
-			$(NIM_PARAMS) && \
-		echo -e $(BUILD_END_MSG) "build/$@"
+	+$(call compile_nim_program,$@,\
+		"research/$@.nim")
 
 process_state: | build deps
-	+ echo -e $(BUILD_MSG) "build/$@" && \
-		MAKE="$(MAKE)" V="$(V)" $(ENV_SCRIPT) scripts/compile_nim_program.sh \
-			$@ \
-			"beacon_chain/$@.nim" \
-			$(NIM_PARAMS) && \
-		echo -e $(BUILD_END_MSG) "build/$@"
+	+$(call compile_nim_program,$@,\
+		"beacon_chain/$@.nim")
 
 DISABLE_TEST_FIXTURES_SCRIPT := 0
 # This parameter passing scheme is ugly, but short.
@@ -392,10 +391,10 @@ endif
 		NIMBUS_TEST_KEYMANAGER_BASE_PORT=$$(( $(UNIT_TEST_BASE_PORT) + EXECUTOR_NUMBER * 9 + 0 )) \
 		NIMBUS_TEST_SIGNING_NODE_BASE_PORT=$$(( $(UNIT_TEST_BASE_PORT) + EXECUTOR_NUMBER * 9 + 4 )) \
 		NIMBUS_TEST_DISCOVERY_BASE_PORT=$$(( $(UNIT_TEST_BASE_PORT) + EXECUTOR_NUMBER * 9 + 6 )) \
-			build/$${TEST_BINARY} $${PARAMS} || { \
-				echo -e "\n$${TEST_BINARY} $${PARAMS} failed; Last 5000 lines from the log:"; \
-				tail -n5000 "$${TEST_BINARY}.log"; exit 1; \
-			}; \
+		build/$${TEST_BINARY} $${PARAMS} || { \
+		echo -e "\n$${TEST_BINARY} $${PARAMS} failed; Last 5000 lines from the log:"; \
+		tail -n5000 "$${TEST_BINARY}.log"; exit 1; \
+		}; \
 		done; \
 		rm -rf 0000-*.json t_slashprot_migration.* *.log block_sim_db
 	for TEST_BINARY in $(TEST_BINARIES); do \
@@ -407,8 +406,8 @@ endif
 		echo -e "\nRunning $${TEST_BINARY} $${PARAMS}\n"; \
 		if [[ "$${REDIRECT}" != "" ]]; then \
 			build/$${TEST_BINARY} $${PARAMS} > "$${REDIRECT}" && echo "OK" || { \
-				echo -e "\n$${TEST_BINARY} $${PARAMS} failed; Last 5000 lines from the log:"; \
-				tail -n5000 "$${TEST_BINARY}.log"; exit 1; \
+			echo -e "\n$${TEST_BINARY} $${PARAMS} failed; Last 5000 lines from the log:"; \
+			tail -n5000 "$${TEST_BINARY}.log"; exit 1; \
 			}; \
 		else \
 			build/$${TEST_BINARY} $${PARAMS} || { \
@@ -419,12 +418,6 @@ endif
 		done; \
 		rm -rf 0000-*.json t_slashprot_migration.* *.log block_sim_db
 
-# It's OK to only build this once. `make update` deletes the binary, forcing a rebuild.
-build/generate_makefile: tools/generate_makefile.nim | deps-common
-	+ echo -e $(BUILD_MSG) "$@" && \
-	$(ENV_SCRIPT) $(NIMC) c -o:$@ $(NIM_PARAMS) tools/generate_makefile.nim $(SILENCE_WARNINGS) && \
-	echo -e $(BUILD_END_MSG) "$@"
-
 # GCC's LTO parallelisation is able to detect a GNU Make jobserver and get its
 # maximum number of processes from there, but only if we use the "+" prefix.
 # Without it, it will default to the number of CPU cores, which can be a
@@ -434,9 +427,7 @@ build/generate_makefile: tools/generate_makefile.nim | deps-common
 # makefile instead.
 $(filter-out $(TOOLS_CORE_CUSTOMCOMPILE),$(TOOLS)): | build deps
 	+ for D in $(TOOLS_DIRS); do [ -e "$${D}/$@.nim" ] && TOOL_DIR="$${D}" && break; done && \
-		echo -e $(BUILD_MSG) "build/$@" && \
-		MAKE="$(MAKE)" V="$(V)" $(ENV_SCRIPT) scripts/compile_nim_program.sh $@ "$${TOOL_DIR}/$@.nim" $(NIM_PARAMS) && \
-		echo -e $(BUILD_END_MSG) "build/$@"
+		$(call compile_nim_program,$@,"$${TOOL_DIR}/$@.nim")
 
 # Windows GitHub Actions CI runners, as of this writing, have around 8GB of RAM
 # and compiling nimbus_beacon_node requires more than 5GB. It can fail with OOM
@@ -601,24 +592,14 @@ clean-sepolia:
 ###
 
 gnosis-build gnosis-chain-build: | build deps
-	+ echo -e $(BUILD_MSG) "build/nimbus_beacon_node_gnosis" && \
-		MAKE="$(MAKE)" V="$(V)" $(ENV_SCRIPT) scripts/compile_nim_program.sh \
-			nimbus_beacon_node_gnosis \
-			beacon_chain/nimbus_beacon_node.nim \
-			$(NIM_PARAMS) \
-			-d:const_preset=gnosis \
-			&& \
-		echo -e $(BUILD_END_MSG) "build/nimbus_beacon_node_gnosis"
+	+$(call compile_nim_program,nimbus_beacon_node_gnosis,\
+		beacon_chain/nimbus_beacon_node.nim,\
+		-d:const_preset=gnosis)
 
 gnosis-vc-build: | build deps
-	+ echo -e $(BUILD_MSG) "build/nimbus_validator_client_gnosis" && \
-		MAKE="$(MAKE)" V="$(V)" $(ENV_SCRIPT) scripts/compile_nim_program.sh \
-			nimbus_validator_client_gnosis \
-			beacon_chain/nimbus_validator_client.nim \
-			$(NIM_PARAMS) \
-			-d:const_preset=gnosis \
-			&& \
-		echo -e $(BUILD_END_MSG) "build/nimbus_validator_client_gnosis"
+	+$(call compile_nim_program,nimbus_validator_client_gnosis,\
+		beacon_chain/nimbus_validator_client.nim,\
+		-d:const_preset=gnosis)
 
 gnosis: | gnosis-build
 	$(call CONNECT_TO_NETWORK,gnosis,nimbus_beacon_node_gnosis,$(GNOSIS_WEB3_URLS))
@@ -656,19 +637,19 @@ clean-gnosis-chain:
 ###
 
 libnimbus_lc.a: | build deps
-	+ echo -e $(BUILD_MSG) "build/$@" && \
+	+$(call build_step,build/$@,\
 		rm -f build/$@ && \
-		$(ENV_SCRIPT) $(NIMC) c -d:disable_libbacktrace -d:release --app:staticlib --noMain --nimcache:nimcache/libnimbus_lc_static -o:build/$@ $(NIM_PARAMS) beacon_chain/libnimbus_lc/libnimbus_lc.nim $(SILENCE_WARNINGS) && \
-		echo -e $(BUILD_END_MSG) "build/$@"
+		$(ENV_SCRIPT) $(NIMC) c -d:disable_libbacktrace -d:release --app:staticlib \
+		--noMain --nimcache:nimcache/libnimbus_lc_static -o:build/$@ $(NIM_PARAMS) \
+		beacon_chain/libnimbus_lc/libnimbus_lc.nim $(SILENCE_WARNINGS))
 
 # `-Wno-maybe-uninitialized` in Linux: https://github.com/nim-lang/Nim/issues/22246
 # `-Wno-unsafe-buffer-usage` Support llvm@18 on macOS: https://github.com/status-im/nimbus-eth2/pull/6153
 # `-Wl,--stack,0x0000000000800000` in Windows: MinGW default of 2 MB leads to `SIGSEGV` in `___chkstk_ms` in Nim 2.0
-test_libnimbus_lc: libnimbus_lc.a
-	+ echo -e $(BUILD_MSG) "build/$@" && \
+define TEST_LIBNIMBUS_LC_CASE
 		EXTRA_FLAGS=() && \
 		case "$$(uname)" in \
-		Darwin) \
+			Darwin) \
 			if (( $${WITH_UBSAN:-0} )); then \
 				EXTRA_FLAGS+=('-fsanitize=undefined'); \
 			fi; \
@@ -714,8 +695,11 @@ test_libnimbus_lc: libnimbus_lc.a
 				build/libnimbus_lc.a \
 				"$${EXTRA_FLAGS[@]}"; \
 			;; \
-		esac && \
-		echo -e $(BUILD_END_MSG) "build/$@"
+		esac
+endef
+
+test_libnimbus_lc: libnimbus_lc.a
+	+$(call build_step,build/$@,$(TEST_LIBNIMBUS_LC_CASE))
 
 ###
 ### Other
@@ -737,16 +721,15 @@ clean: | clean-common
 	rm -rf build/{$(TOOLS_CSV),all_tests,test_*,proto_array,fork_choice,*.a,*.so,*_node,*ssz*,nimbus_*,beacon_node*,block_sim,transition*,generate_makefile,nimbus-wix/obj}
 
 libnfuzz.so: | build deps
-	+ echo -e $(BUILD_MSG) "build/$@" && \
-		$(ENV_SCRIPT) $(NIMC) c -d:release --app:lib --noMain --nimcache:nimcache/libnfuzz -o:build/$@ $(NIM_PARAMS) nfuzz/libnfuzz.nim $(SILENCE_WARNINGS) && \
-		echo -e $(BUILD_END_MSG) "build/$@"
+	+$(call build_step,build/$@,\
+		$(ENV_SCRIPT) $(NIMC) c -d:release --app:lib --noMain --nimcache:nimcache/libnfuzz -o:build/$@ $(NIM_PARAMS) \
+		nfuzz/libnfuzz.nim $(SILENCE_WARNINGS))
 
 libnfuzz.a: | build deps
-	+ echo -e $(BUILD_MSG) "build/$@" && \
+	+$(call build_step,build/$@,\
 		rm -f build/$@ && \
-		$(ENV_SCRIPT) $(NIMC) c -d:release --app:staticlib --noMain --nimcache:nimcache/libnfuzz_static -o:build/$@ $(NIM_PARAMS) nfuzz/libnfuzz.nim $(SILENCE_WARNINGS) && \
-		echo -e $(BUILD_END_MSG) "build/$@" && \
-		[[ -e "$@" ]] && mv "$@" build/ || true # workaround for https://github.com/nim-lang/Nim/issues/12745
+		$(ENV_SCRIPT) $(NIMC) c -d:release --app:staticlib --noMain --nimcache:nimcache/libnfuzz_static -o:build/$@ $(NIM_PARAMS) \
+		nfuzz/libnfuzz.nim $(SILENCE_WARNINGS))
 
 book:
 	"$(MAKE)" -C docs book
@@ -775,8 +758,8 @@ publish-book: | book auditors-book
 	cp -a docs/the_auditors_handbook/book/* tmp-book/auditors-book/ && \
 	cd tmp-book && \
 	git add . && { \
-		git commit -m "make publish-book $${CURRENT_COMMIT}" && \
-		git push origin gh-pages || true; } && \
+	git commit -m "make publish-book $${CURRENT_COMMIT}" && \
+	git push origin gh-pages || true; } && \
 	cd .. && \
 	git worktree remove -f tmp-book && \
 	rm -rf tmp-book
