@@ -3248,7 +3248,7 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Heze - Operations - Attester Slashing - basic_surround                      OK
 + [Valid]   EF - Heze - Operations - Attester Slashing - low_balances                        OK
 + [Valid]   EF - Heze - Operations - Attester Slashing - misc_balances                       OK
-+ [Valid]   EF - Heze - Operations - Attester Slashing - process_attester_slashing__removes_ OK
++ [Valid]   EF - Heze - Operations - Attester Slashing - process_attester_slashing__keeps_pq OK
 + [Valid]   EF - Heze - Operations - Attester Slashing - proposer_index_slashed              OK
 + [Valid]   EF - Heze - Operations - Attester Slashing - with_effective_balance_disparity    OK
 ```
@@ -3313,14 +3313,12 @@ ConsensusSpecPreset-mainnet
 ```diff
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__al OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__in OK
++ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__ke OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__no OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__pe OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__pe OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__re OK
-+ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__re OK
-+ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__re OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__su OK
-+ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__sw OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__un OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__wr OK
 ```
@@ -3635,9 +3633,6 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Heze - Operations - Withdrawal Request - partial_withdrawal_incorrect_withd OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - partial_withdrawal_on_exit_initiat OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - pending_withdrawals_consume_all_ex OK
-+ [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
-+ [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
-+ [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__partia OK
@@ -7055,7 +7050,7 @@ ConsensusSpecPreset-mainnet
 + Registry updates - ejection [Preset: mainnet]                                              OK
 + Registry updates - ejection_past_churn_limit_min [Preset: mainnet]                         OK
 + Registry updates - invalid_large_withdrawable_epoch [Preset: mainnet]                      OK
-+ Registry updates - process_registry_updates__ejections_remove_pq_registrations [Preset: ma OK
++ Registry updates - process_registry_updates__ejections_keep_pq_registrations [Preset: main OK
 ```
 ## EF - heze - Epoch Processing - Rewards and penalties [Preset: mainnet]
 ```diff
@@ -7215,7 +7210,7 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - heze - Sanity - Blocks - proposer_and_attester_slashings_partial_overlap [P OK
 + [Valid]   EF - heze - Sanity - Blocks - proposer_self_slashing [Preset: mainnet]           OK
 + [Valid]   EF - heze - Sanity - Blocks - proposer_slashing [Preset: mainnet]                OK
-+ [Valid]   EF - heze - Sanity - Blocks - proposer_slashing_and_voluntary_exits_remove_pq_re OK
++ [Valid]   EF - heze - Sanity - Blocks - proposer_slashing_and_voluntary_exits_keep_pq_regi OK
 + [Valid]   EF - heze - Sanity - Blocks - skipped_slots [Preset: mainnet]                    OK
 + [Valid]   EF - heze - Sanity - Blocks - slash_and_exit_diff_index [Preset: mainnet]        OK
 + [Valid]   EF - heze - Sanity - Blocks - sync_committee_committee__empty [Preset: mainnet]  OK
