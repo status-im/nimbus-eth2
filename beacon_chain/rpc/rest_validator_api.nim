@@ -59,10 +59,11 @@ func pqAttesterDuties(
   res
 
 func pqProposerDuties(
-    dag: ChainDAGRef, epochRef: EpochRef, epoch: Epoch):
+    dag: ChainDAGRef,
+    proposers: array[SLOTS_PER_EPOCH, Opt[ValidatorIndex]], epoch: Epoch):
     seq[RestPqProposerDuty] =
   var res: seq[RestPqProposerDuty]
-  for i, bp in epochRef.beacon_proposers:
+  for i, bp in proposers:
     if i == 0 and epoch == 0:
       # Slot(0) at Epoch(0) do not have a proposer.
       continue
@@ -77,12 +78,13 @@ func pqProposerDuties(
   res
 
 func pqPtcDuties(
-    dag: ChainDAGRef, epochRef: EpochRef, epoch: Epoch,
+    dag: ChainDAGRef,
+    ptcs: array[SLOTS_PER_EPOCH, seq[ValidatorIndex]], epoch: Epoch,
     indices: HashSet[ValidatorIndex]): seq[RestPqPtcDuty] =
   var res: seq[RestPqPtcDuty]
   for slot in epoch.slots():
     var seen: HashSet[ValidatorIndex]
-    for validator_index in get_ptc(epochRef, slot):
+    for validator_index in ptcs[slot.since_epoch_start]:
       if validator_index notin indices or
           seen.containsOrIncl(validator_index):
         continue
@@ -305,7 +307,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
     if epochRef.shufflingRef.isPq:
       return RestApiResponse.jsonResponseWRoot(
-        node.dag.pqProposerDuties(epochRef, qepoch),
+        node.dag.pqProposerDuties(epochRef.beacon_proposers, qepoch),
         epochRef.proposer_dependent_root, optimistic)
 
     RestApiResponse.jsonResponseWRoot(
@@ -360,10 +362,10 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
     let optimistic = node.getShufflingOptimistic(
       qepoch.attester_dependent_slot, lookahead.dependent_root)
 
-    if epochRef.shufflingRef.isPq:
+    if node.dag.cfg.consensusForkAtEpoch(qepoch) >= ConsensusFork.Pq:
       return RestApiResponse.jsonResponseWRoot(
-        node.dag.pqProposerDuties(epochRef, qepoch),
-        epochRef.shufflingRef.attester_dependent_root, optimistic)
+        node.dag.pqProposerDuties(lookahead.proposers, qepoch),
+        lookahead.dependent_root, optimistic)
 
     RestApiResponse.jsonResponseWRoot(
       duties, lookahead.dependent_root, optimistic)
@@ -597,10 +599,10 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
       optimistic = node.getShufflingOptimistic(
         qepoch.attester_dependent_slot, lookahead.dependent_root)
 
-    if shufflingRef.isPq:
+    if node.dag.cfg.consensusForkAtEpoch(qepoch) >= ConsensusFork.Pq:
       return RestApiResponse.jsonResponseWRoot(
-        node.dag.pqPtcDuties(epochRef, qepoch, indexList),
-        shufflingRef.attester_dependent_root, optimistic)
+        node.dag.pqPtcDuties(lookahead.ptcs, qepoch, indexList),
+        lookahead.dependent_root, optimistic)
 
     RestApiResponse.jsonResponseWRoot(
       duties, lookahead.dependent_root, optimistic)

@@ -2694,7 +2694,7 @@ suite "Gloas block validity":
           epochRef.shufflingRef.attester_dependent_root
         proposers.get.proposers == epochRef.beacon_proposers
         ptcs.get.dependent_root == proposers.get.dependent_root
-        ptcs.get.ptcs == @(epochRef.ptc)
+        ptcs.get.ptcs == epochRef.ptc
       for i in 0'u64 ..< SLOTS_PER_EPOCH:
         let
           slot = epoch.start_slot + i

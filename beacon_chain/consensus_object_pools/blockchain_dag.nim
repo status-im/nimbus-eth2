@@ -3218,7 +3218,11 @@ template withLookaheadState(
     withState(state):
       when consensusFork >= ConsensusFork.Fulu:
         let stateEpoch {.inject.} = forkyState.data.get_current_epoch()
-        if epoch >= stateEpoch and epoch <= stateEpoch + MIN_SEED_LOOKAHEAD and
+        # The PQ upgrade draws the lookahead and the PTCs anew: a state before
+        # it does not hold those of the epochs after it
+        if (consensusFork >= ConsensusFork.Pq or
+              dag.cfg.consensusForkAtEpoch(epoch) < ConsensusFork.Pq) and
+            epoch >= stateEpoch and epoch <= stateEpoch + MIN_SEED_LOOKAHEAD and
             forkyState.get_proposer_dependent_root(epoch) == dependent_root:
           body
   tryWithState dag.clearanceState
@@ -3246,16 +3250,16 @@ func computeProposerFromMemory*(
 
 func computePtcsFromMemory*(
     dag: ChainDAGRef, dependent_root: Eth2Digest, epoch: Epoch):
-    Opt[seq[array[PTC_SIZE, ValidatorIndex]]] =
+    Opt[array[SLOTS_PER_EPOCH, seq[ValidatorIndex]]] =
   if epoch > dag.cfg.GLOAS_FORK_EPOCH:
     dag.withLookaheadState(dependent_root, epoch):
       when consensusFork >= ConsensusFork.Gloas:
         let baseIndex = (epoch + 1 - stateEpoch) * SLOTS_PER_EPOCH
-        var ptcs = newSeq[array[PTC_SIZE, ValidatorIndex]](SLOTS_PER_EPOCH)
+        var ptcs: array[SLOTS_PER_EPOCH, seq[ValidatorIndex]]
         for i, ptc in ptcs.mpairs:
-          for j, validator_index in ptc.mpairs:
-            validator_index = ValidatorIndex(
-              forkyState.data.ptc_window.item(baseIndex + i.uint64).item(j))
+          for validator_index in
+              forkyState.data.ptc_window.item(baseIndex + i.uint64):
+            ptc.add ValidatorIndex(validator_index)
         return Opt.some(ptcs)
 
 proc getEpochProposers*(
@@ -3275,14 +3279,14 @@ proc getEpochPtcs*(
     dag: ChainDAGRef, blck: BlockRef, epoch: Epoch, preFinalized: bool):
     Result[tuple[
       dependent_root: Eth2Digest,
-      ptcs: seq[array[PTC_SIZE, ValidatorIndex]]], cstring] =
+      ptcs: array[SLOTS_PER_EPOCH, seq[ValidatorIndex]]], cstring] =
   dag.atSlot(blck.bid, epoch.attester_dependent_slot).isErrOr:
     let dependent_root = value.bid.root
     dag.computePtcsFromMemory(dependent_root, epoch).isErrOr:
       return ok((dependent_root, value))
 
   let epochRef = ? dag.getEpochRef(blck, epoch, preFinalized)
-  ok((epochRef.shufflingRef.attester_dependent_root, @(epochRef.ptc)))
+  ok((epochRef.shufflingRef.attester_dependent_root, epochRef.ptc))
 
 proc getProposer*(
     dag: ChainDAGRef, head: BlockRef, slot: Slot): Opt[ValidatorIndex] =
