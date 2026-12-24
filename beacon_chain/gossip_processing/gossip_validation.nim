@@ -521,14 +521,6 @@ proc validateDataColumnSidecar*(
 template validateBeaconBlockPerFork(
     dag: ChainDAGRef, _: ref Quarantine, _: ref EnvelopeQuarantine,
     signed_beacon_block: fulu.SignedBeaconBlock, _: BlockRef): untyped =
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/p2p-interface.md#modified-beacon_block
-  # [New in Fulu:EIP8560]
-  # [REJECT] The block contains no attester slashings
-  if signed_beacon_block.message.slot.epoch >=
-        dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH and
-      signed_beacon_block.message.body.attester_slashings.len > 0:
-    return dag.checkedReject("BeaconBlock: block contains attester slashings")
-
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/bellatrix/p2p-interface.md#modified-beacon_block
   # If the execution is enabled for the block -- i.e.
   # is_execution_enabled(state, block.body) then validate the following:
@@ -613,13 +605,6 @@ template validateBeaconBlockPerFork(
       discard quarantine[].addOrphan(dag.finalizedHead.slot, signed_beacon_block)
       return errIgnore("BeaconBlock: parent payload is not verified")
 
-  # [New in Fulu:EIP8560]
-  # [REJECT] The block contains no attester slashings
-  when typeof(signed_beacon_block).kind < ConsensusFork.Izar:
-    if blck.slot.epoch >= dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH and
-        blck.body.attester_slashings.len > 0:
-      return dag.checkedReject("BeaconBlock: block contains attester slashings")
-
   # [REJECT] The length of KZG commitments is less than or equal to the
   # limitation defined in the consensus layer -- i.e. validate that
   # `len(bid.blob_kzg_commitments) <= max_blobs_per_block`.
@@ -652,19 +637,6 @@ proc validateBeaconBlock*(
   # In general, checks are ordered from cheap to expensive. Especially, crypto
   # verification could be quite a bit more expensive than the rest. This is an
   # externally easy-to-invoke function by tossing network packets at the node.
-
-  # [IGNORE] The block is not from a future slot (with a
-  # MAXIMUM_GOSSIP_CLOCK_DISPARITY allowance) -- i.e. validate that
-  # signed_beacon_block.message.slot <= current_slot (a client MAY queue future
-  # blocks for processing at the appropriate slot).
-  if dag.cfg.is_future_slot(signed_beacon_block.message.slot, wallTime):
-    return errIgnore("BeaconBlock: block is from a future slot")
-
-  # [IGNORE] The block is from a slot greater than the latest finalized slot --
-  # i.e. validate that signed_beacon_block.message.slot >
-  # compute_start_slot_at_epoch(state.finalized_checkpoint.epoch)
-  if not (signed_beacon_block.message.slot > dag.finalizedHead.slot):
-    return errIgnore("BeaconBlock: block is not from a slot greater than the latest finalized slot")
 
   # [IGNORE] The block is the first block with valid signature received for the
   # proposer for the slot, signed_beacon_block.message.slot.
@@ -700,6 +672,30 @@ proc validateBeaconBlock*(
   if proposerSlotKey in quarantine.seenProposerSlots:
     return errIgnore("BeaconBlock: " &
       "block is not the first valid block for this slot and proposer")
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/p2p-interface.md#modified-beacon_block
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/gloas/p2p-interface.md#modified-beacon_block
+  when typeof(signed_beacon_block).kind in
+      ConsensusFork.Fulu .. ConsensusFork.Heze:
+    # [New in Fulu:EIP8560]
+    # [REJECT] The block contains no attester slashings
+    if signed_beacon_block.message.slot.epoch >=
+          dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH and
+        signed_beacon_block.message.body.attester_slashings.len > 0:
+      return dag.checkedReject("BeaconBlock: block contains attester slashings")
+
+  # [IGNORE] The block is not from a future slot (with a
+  # MAXIMUM_GOSSIP_CLOCK_DISPARITY allowance) -- i.e. validate that
+  # signed_beacon_block.message.slot <= current_slot (a client MAY queue future
+  # blocks for processing at the appropriate slot).
+  if dag.cfg.is_future_slot(signed_beacon_block.message.slot, wallTime):
+    return errIgnore("BeaconBlock: block is from a future slot")
+
+  # [IGNORE] The block is from a slot greater than the latest finalized slot --
+  # i.e. validate that signed_beacon_block.message.slot >
+  # compute_start_slot_at_epoch(state.finalized_checkpoint.epoch)
+  if not (signed_beacon_block.message.slot > dag.finalizedHead.slot):
+    return errIgnore("BeaconBlock: block is not from a slot greater than the latest finalized slot")
 
   # [IGNORE] The block's parent (defined by block.parent_root) has been seen
   # (via both gossip and non-gossip sources) (a client MAY queue blocks for
