@@ -239,7 +239,8 @@ proc setupDatabase(
 
   if genesisState.isNil and checkpointState.isNil:
     fatal "No database and no genesis snapshot found. " &
-      "Please supply a genesis.ssz with the network configuration"
+      "Please supply a genesis.ssz with the network configuration",
+      network = config.eth2Network
     return Opt.none(BeaconChainDB)
 
   if not genesisState.isNil and config.longRangeSync == LongRangeSyncMode.Light:
