@@ -309,14 +309,14 @@ type
       ## On proposer preferences gossip/API added callback
 
     headSyncCommittees*: SyncCommitteeCache
-
-    pqValidatorKeys*: seq[XMSSPubkey]
-      ## XMSS public keys of PQ validators, by index, as observed in any state
-      ## (PQ validators are not in the BLS `immutableValidators` cache)
       ## A cache of the sync committees, as they appear in the head state -
       ## using the head state is slightly wrong - if a reorg deeper than
       ## EPOCHS_PER_SYNC_COMMITTEE_PERIOD is happening, some valid sync
       ## committee messages will be rejected
+
+    pqValidatorKeys*: seq[XMSSPubkey]
+      ## XMSS public keys of PQ validators, by index, as observed in any state
+      ## (PQ validators are not in the BLS `immutableValidators` cache)
 
   EpochKey* = object
     ## The epoch key fully determines the shuffling for proposers and

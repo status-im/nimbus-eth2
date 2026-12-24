@@ -1510,8 +1510,13 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     withState(node.dag.headState):
       if node.consensusManager[].actionTracker.needsUpdate(
           forkyState, slot.epoch):
-        let epochRef = node.dag.getEpochRef(head, slot.epoch, false).expect(
-          "Getting head EpochRef should never fail")
+        let epochRef = node.dag.getEpochRef(head, slot.epoch, false).valueOr:
+          # The head is from before the Izar fork, and too old for its state to
+          # be upgraded. Sync brings a later one
+          debug "Not enabling topic subscriptions yet",
+            wallSlot = slot, headSlot = head.slot, error
+          node.processor[].clearDoppelgangerProtection()
+          return
         node.consensusManager[].actionTracker.updateActions(
           epochRef.shufflingRef, epochRef.beacon_proposers)
 

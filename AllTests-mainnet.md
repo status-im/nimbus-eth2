@@ -674,6 +674,12 @@ AllTests-mainnet
 + Pending deposit with the XMSS prefix is dropped                                            OK
 + Validators take the keys of their finalized Heze registrations                             OK
 ```
+## Izar fork shuffling
+```diff
++ A Heze state gives no shuffling for the first epoch of Izar                                OK
++ A head that no validator registered on has no Izar state                                   OK
++ The keys of the first Izar proposers are known before its first block                      OK
+```
 ## Izar fork transition
 ```diff
 + Heze upgrades to Izar at its epoch, then processes epochs                                  OK

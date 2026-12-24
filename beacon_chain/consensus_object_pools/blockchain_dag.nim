@@ -204,10 +204,14 @@ func pqValidatorKey*(
     Opt.none(XMSSPubkey)
 
 func updatePqValidatorKeys*(
-    dag: ChainDAGRef, state: ForkedHashedBeaconState) =
+    dag: ChainDAGRef, state: ForkedHashedBeaconState, reload = false) =
   ## Extend the XMSS key cache with validators added since it was updated.
+  ## ``reload`` replaces the cached keys: those that the Izar upgrade assigns
+  ## depend on what the state before it has finalized, and so on the branch.
   withState(state):
     when consensusFork == ConsensusFork.Izar:
+      if reload:
+        dag.pqValidatorKeys.setLen(0)
       for i in dag.pqValidatorKeys.len ..< forkyState.data.validators.len:
         dag.pqValidatorKeys.add forkyState.data.validators.item(i).pubkey
 
@@ -668,6 +672,12 @@ func putShufflingRef*(dag: ChainDAGRef, shufflingRef: ShufflingRef) =
     # are seldomly used (ie RPC), so no need to cache
     return
 
+  if shufflingRef.isPq != (shufflingRef.epoch >= dag.cfg.IZAR_FORK_EPOCH):
+    # The Izar upgrade replaces the shuffling of its epoch with that of the
+    # attesting set. One that a state before the upgrade gives for that epoch
+    # has the same dependent root, and would be found in its place
+    return
+
   dag.shufflingRefs.put shufflingRef
 
 func findShufflingRef*(
@@ -1123,9 +1133,11 @@ proc putState(dag: ChainDAGRef, state: ForkedHashedBeaconState, bid: BlockId) =
 proc advanceSlots*(
     dag: ChainDAGRef, state: var ForkedHashedBeaconState, slot: Slot, save: bool,
     cache: var StateCache, info: var ForkedEpochInfo,
-    updateFlags: UpdateFlags) =
+    updateFlags: UpdateFlags): Result[void, cstring] =
   # Given a state, advance it zero or more slots by applying empty slot
-  # processing - the state must be positioned at or before `slot`
+  # processing - the state must be positioned at or before `slot`. This fails
+  # when the state cannot be upgraded to the fork of a slot, and leaves it
+  # inconsistent
   doAssert state.slot <= slot
 
   let stateBid = state.latest_block_id
@@ -1134,9 +1146,8 @@ proc advanceSlots*(
 
     loadStateCache(dag, cache, stateBid, state.slot.epoch)
 
-    process_slots(
-      dag.cfg, state, state.slot + 1, cache, info,
-      updateFlags).expect("process_slots shouldn't fail when state slot is correct")
+    ? process_slots(
+      dag.cfg, state, state.slot + 1, cache, info, updateFlags)
     if save:
       dag.putState(state, stateBid)
 
@@ -1155,6 +1166,8 @@ proc advanceSlots*(
 
           dag.validatorMonitor[].registerEpochInfo(
             forkyState.data, proposers, info)
+
+  ok()
 
 proc loadExecutionAndParentBlockHash*(dag: ChainDAGRef, bid: BlockId):
     tuple[blockHash: Opt[Eth2Digest], parentHash: Opt[Eth2Digest]] =
@@ -1744,6 +1757,15 @@ func getEpochRef*(
   dag.findEpochRef(bid, epoch).valueOr:
     let res = EpochRef.init(dag, state, cache)
     dag.putEpochRef(res)
+
+    # The first Izar block is verified before any Izar state is the head state,
+    # with the keys that the upgrade gives on top of the head
+    if dag.pqValidatorKeys.len == 0:
+      dag.updatePqValidatorKeys(state)
+    elif dag.headState.kind < ConsensusFork.Izar and
+        not dag.head.isNil and bid == dag.head.bid:
+      dag.updatePqValidatorKeys(state, reload = true)
+
     res
 
 proc getEpochRef*(
@@ -2282,7 +2304,14 @@ proc updateState*(
       return false
 
   # ...and make sure to process empty slots as requested
-  dag.advanceSlots(state, bsi.slot, save, cache, info, updateFlags)
+  dag.advanceSlots(state, bsi.slot, save, cache, info, updateFlags).isOkOr:
+    warn "Cannot advance state",
+      request = shortLog(bsi), stateSlot = state.slot, error
+    if addr(state) != addr(dag.headState):
+      # The broken state must not be found for a slot that it does not have
+      assign(state, dag.headState)
+    cache = StateCache()
+    return false
 
   # ...and make sure to load the state cache, if it exists
   loadStateCache(dag, cache, bsi.bid, state.slot.epoch)
@@ -2985,6 +3014,8 @@ proc updateHead*(
 
   let
     lastHeadStateRoot = dag.headState.root
+    reloadPqKeys = dag.headState.kind < ConsensusFork.Izar or
+      not lastHead.isAncestorOf(newHead)
     vanityState = dag.trackVanityState(knownValidators)
 
   # Start off by making sure we have the right state - updateState will try
@@ -3009,7 +3040,7 @@ proc updateHead*(
   withState(dag.headState):
     when consensusFork.hasSyncCommittees:
       dag.headSyncCommittees = forkyState.data.get_sync_committee_cache(cache)
-  dag.updatePqValidatorKeys(dag.headState)
+  dag.updatePqValidatorKeys(dag.headState, reload = reloadPqKeys)
 
   let
     finalized_checkpoint =
@@ -3337,7 +3368,10 @@ proc getProposalState*(
   if state[].slot < slot:
     process_slots(
       dag.cfg, state[], slot, cache, info,
-      {skipLastStateRootCalculation}).expect("advancing 1 slot should not fail")
+      {skipLastStateRootCalculation}).isOkOr:
+        error "Cannot get proposal state - skipping block production",
+          head = shortLog(head), slot, error
+        return err()
 
   ok state
 

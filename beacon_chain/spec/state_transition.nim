@@ -531,10 +531,35 @@ func upgrade_to_izar*(
 
   post[]
 
+func hasIzarAttestingCandidates(pre: heze.BeaconState): bool =
+  ## Whether `upgrade_to_izar` leaves validators to propose and attest in the
+  ## epoch of the upgrade and in the next. Those without a finalized
+  ## registration are exited, which are all of them on a branch that has not
+  ## finalized any, e.g., when advancing an old head while syncing. The spec
+  ## has no state after the upgrade then.
+  let
+    epoch = get_current_epoch(pre)
+    finalized_slot = pre.finalized_checkpoint.epoch.start_slot()
+  var current, next: bool
+  for registration in pre.validator_pq_registrations:
+    let index = registration.validator_index
+    if registration.slot > finalized_slot or index != registration.target_index:
+      continue
+    let validator = pre.validators.item(index)
+    if validator.slashed or
+        xmssPubkeyOf(registration.pq_data) ==
+          compute_legacy_xmss_pubkey(validator.pubkey):
+      continue
+    current = current or is_active_validator(validator, epoch)
+    next = next or is_active_validator(validator, epoch + 1)
+    if current and next:
+      return true
+  false
+
 {.push warning[ProveField]:off.}  # https://github.com/nim-lang/Nim/issues/22060
 func maybeUpgradeState*(
     cfg: RuntimeConfig, state: var ForkedHashedBeaconState, cache: var StateCache
-) =
+): Result[void, cstring] =
   let curFork = cfg.consensusForkAtEpoch(state.slot.epoch)
 
   if state.kind < curFork:
@@ -544,6 +569,8 @@ func maybeUpgradeState*(
     while state.kind < curFork:
       withState(state):
         when consensusFork == ConsensusFork.Heze:
+          if not state.hezeData.data.hasIzarAttestingCandidates():
+            return err("upgrade_to_izar: no registered validator is active")
           let newState =
             (ref ForkedHashedBeaconState)(kind: ConsensusFork.Izar)
           newState[].izarData.data =
@@ -560,6 +587,8 @@ func maybeUpgradeState*(
 
     withState(state):
       forkyState.root = hash_tree_root(forkyState.data)
+
+  ok()
 {.pop.}
 
 {.push warning[ProveField]:off.}  # https://github.com/nim-lang/Nim/issues/22060
@@ -584,7 +613,7 @@ proc process_slots*(
         # block after
         forkyState.root = hash_tree_root(forkyState.data)
 
-    maybeUpgradeState(cfg, state, cache)
+    ? maybeUpgradeState(cfg, state, cache)
 
   ok()
 {.pop.}

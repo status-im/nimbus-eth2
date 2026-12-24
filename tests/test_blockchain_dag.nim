@@ -2703,3 +2703,128 @@ suite "Gloas block validity":
         check:
           proposer.isSome
           proposer == dag.getProposer(head, slot)
+
+suite "Izar fork shuffling":
+  test "A Heze state gives no shuffling for the first epoch of Izar":
+    # The upgrade to Izar replaces the shuffling of its epoch, while the
+    # dependent root that identifies the shuffling remains
+    const hezeEpoch = Epoch(1)
+    for izarEpoch in [hezeEpoch + 1, hezeEpoch + 2]:
+      var cfg = genesisTestRuntimeConfig(ConsensusFork.Fulu)
+      cfg.GLOAS_FORK_EPOCH = hezeEpoch
+      cfg.HEZE_FORK_EPOCH = hezeEpoch
+      cfg.IZAR_FORK_EPOCH = izarEpoch
+      let
+        validatorMonitor = newClone(ValidatorMonitor.init(cfg))
+        dag = init(
+          ChainDAGRef, cfg, cfg.makeTestDB(SLOTS_PER_EPOCH),
+          validatorMonitor, {})
+        rng = HmacDrbgContext.new()
+        state = assignClone(dag.clearanceState)
+      var
+        taskpool = Taskpool.new()
+        verifier = BatchVerifier.init(rng, taskpool)
+        cache = StateCache()
+        info = ForkedEpochInfo()
+      defer: taskpool.shutdown()
+
+      process_slots(
+        cfg, state[], hezeEpoch.start_slot + 1, cache, info,
+        {}).expect("heze fork")
+      let
+        b = addTestEngineBlock(
+          cfg, ConsensusFork.Heze, state[].hezeData, cache)
+        added = dag.addHeadBlock(
+          verifier, b.blck, OnBlockAdded[ConsensusFork.Heze](nil))
+      check added.isOk()
+      check:
+        dag.findShufflingRef(added.get().bid, hezeEpoch).isSome()
+        dag.findShufflingRef(added.get().bid, hezeEpoch + 1).isSome() ==
+          (izarEpoch > hezeEpoch + 1)
+
+  setup:
+    const
+      izarEpoch = Epoch(1)
+      izarSlot = izarEpoch.start_slot
+    var hezeCfg = genesisTestRuntimeConfig(ConsensusFork.Heze)
+    hezeCfg.IZAR_FORK_EPOCH = izarEpoch
+    let rng = HmacDrbgContext.new()
+    var
+      taskpool = Taskpool.new()
+      verifier = BatchVerifier.init(rng, taskpool)
+      quarantine = Quarantine.init(hezeCfg)
+      cache = StateCache()
+      info = ForkedEpochInfo()
+
+    proc initHezeDag(registered: bool): ChainDAGRef =
+      let genState = initGenesisState(hezeCfg, SLOTS_PER_EPOCH)
+      template data: untyped = genState[].hezeData.data
+      # Tell the payload of genesis, that no block extends, from no payload
+      data.latest_execution_payload_bid.block_hash.data[0] = 1
+      data.latest_block_header.body_root = hash_tree_root(
+        get_initial_beacon_block(genState[].hezeData).message.body)
+      if registered:
+        for i in 0 ..< data.validators.len:
+          var registration = heze.ValidatorPQRegistration(
+            validator_index: i.uint64, target_index: i.uint64,
+            slot: GENESIS_SLOT)
+          for b in registration.pq_data.data.mitems:
+            b = byte(i + 1)
+          doAssert data.validator_pq_registrations.add registration
+      genState[].hezeData.root = hash_tree_root(data)
+      let db = BeaconChainDB.new("", hezeCfg, inMemory = true)
+      ChainDAGRef.preInit(db, genState[])
+      init(
+        ChainDAGRef, hezeCfg, db,
+        newClone(ValidatorMonitor.init(hezeCfg)), {})
+
+    proc addHead(dag: ChainDAGRef) =
+      let state = assignClone(dag.headState)
+      process_slots(
+        hezeCfg, state[], state[].slot + 1, cache, info,
+        {}).expect("next slot")
+      let
+        b = addTestEngineBlock(
+          hezeCfg, ConsensusFork.Heze, state[].hezeData, cache,
+          should_extend_payload = false)
+        added = dag.addHeadBlock(
+          verifier, b.blck, OnBlockAdded[ConsensusFork.Heze](nil))
+      doAssert added.isOk()
+      dag.updateHead(added[], quarantine, [])
+
+  teardown:
+    taskpool.shutdown()
+
+  test "The keys of the first Izar proposers are known before its first block":
+    let dag = initHezeDag(registered = true)
+    for _ in 0 ..< 2:
+      dag.addHead()
+      let
+        proposer = dag.getProposer(dag.head, izarSlot)
+        upgraded = assignClone(dag.headState)
+      var upgradedCache = StateCache()
+      check:
+        process_slots(
+          hezeCfg, upgraded[], izarSlot, upgradedCache, info, {}).isOk()
+        dag.headState.kind == ConsensusFork.Heze
+        upgraded[].kind == ConsensusFork.Izar
+        proposer.isSome()
+        dag.pqValidatorKey(proposer.get()).isSome()
+        dag.pqValidatorKeys ==
+          upgraded[].izarData.data.validators.asSeq.mapIt(it.pubkey)
+
+      # The keys follow the head until the fork, as if this one had finalized
+      # another registration
+      dag.pqValidatorKeys[proposer.get().int].reset()
+
+  test "A head that no validator registered on has no Izar state":
+    let dag = initHezeDag(registered = false)
+    dag.addHead()
+    for _ in 0 ..< 2:
+      check:
+        dag.getEpochRef(dag.head, izarEpoch, false).isErr()
+        dag.getProposer(dag.head, izarSlot).isNone()
+        dag.getProposalState(dag.head, izarSlot, cache).isErr()
+        dag.getEpochRef(dag.head, GENESIS_EPOCH, false).isOk()
+    dag.addHead()
+    check dag.head.slot == GENESIS_SLOT + 2

@@ -36,7 +36,7 @@ proc initGenesisState*(
   )
 
   var cache: StateCache
-  maybeUpgradeState(cfg, result[], cache)
+  maybeUpgradeState(cfg, result[], cache).expect("upgradable genesis state")
 
   # Adjust latest_block_header with the right fork
   # https://github.com/ethereum/consensus-specs/pull/2323

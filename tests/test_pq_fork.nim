@@ -187,8 +187,16 @@ suite "Izar fork transition":
     var
       cache: StateCache
       info: ForkedEpochInfo
-    cfg.maybeUpgradeState(state[], cache)
-    check state[].kind == ConsensusFork.Heze
+    check:
+      cfg.maybeUpgradeState(state[], cache).isOk()
+      state[].kind == ConsensusFork.Heze
+
+    # Without registrations, no validator would be left
+    let unregistered = assignClone(state[])
+    check process_slots(
+      cfg, unregistered[], forkEpoch.start_slot, cache, info, {}).isErr()
+    cache = StateCache()
+
     for i in 0 ..< state[].hezeData.data.validators.len:
       var registration = heze.ValidatorPQRegistration(
         validator_index: i.uint64, target_index: i.uint64, slot: GENESIS_SLOT)
