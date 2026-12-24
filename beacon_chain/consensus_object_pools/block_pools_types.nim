@@ -242,7 +242,7 @@ type
 
     epochRefState*: ForkedHashedBeaconState
       ## State used to produce epochRef instances - must only be used in
-      ## `getEpochRef`
+      ## `getEpochRef` and bid gossip validation
 
     clearanceState*: ForkedHashedBeaconState
       ## Cached state used during block clearance - must only be used in

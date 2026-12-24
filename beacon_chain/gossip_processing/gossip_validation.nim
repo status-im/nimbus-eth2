@@ -1971,19 +1971,32 @@ proc validateExecutionPayloadBid*(
     return errIgnore("ExecutionPayloadBid: " &
       "bid is not compatible with the current head branch")
 
-  # The head state is used as is when the bid builds on the head in the same epoch.
+  # Any state at the bid's parent in the bid's epoch has the same builder data
+  template isUsable(state: ForkedHashedBeaconState): bool =
+    state.matches_block(bid.parent_block_root) and
+      state.slot.epoch == bid.slot.epoch
+
   let state =
-    if dag.headState.matches_block(bid.parent_block_root) and
-        dag.headState.slot.epoch == bid.slot.epoch:
+    if dag.headState.isUsable:
       addr dag.headState
+    elif dag.clearanceState.isUsable:
+      addr dag.clearanceState
+    elif dag.epochRefState.isUsable:
+      addr dag.epochRefState
     else:
+      # Keep `clearanceState` on the head
+      let
+        onHead = parentBlck == dag.head
+        state =
+          if onHead: addr dag.clearanceState
+          else: addr dag.epochRefState
       var cache: StateCache
       if not dag.updateState(
-          dag.clearanceState, BlockSlotId.init(parentBlck.bid, bid.slot), true,
+          state[], BlockSlotId.init(parentBlck.bid, bid.slot), save = onHead,
           cache, dag.updateFlags):
         return errIgnore("ExecutionPayloadBid: " &
           "bid's parent block post-state is unavailable")
-      addr dag.clearanceState
+      state
 
   withState(state[]):
     when consensusFork >= ConsensusFork.Gloas:
