@@ -4092,6 +4092,80 @@ ConsensusSpecPreset-minimal
 + EF - Heze - Transition - transition_with_voluntary_exit_right_after_fork [Preset: minimal] OK
 + EF - Heze - Transition - transition_with_voluntary_exit_right_before_fork [Preset: minimal OK
 ```
+## EF - Izar - SSZ consensus objects  [Preset: minimal]
+```diff
++   Testing    AggregationBits                                                               OK
++   Testing    Attestation                                                                   OK
++   Testing    AttestationData                                                               OK
++   Testing    Attestations                                                                  OK
++   Testing    AttesterSlashing                                                              OK
++   Testing    AttesterSlashings                                                             OK
++   Testing    AttestingIndices                                                              OK
++   Testing    AttestingSet                                                                  OK
++   Testing    AttestingSetIndices                                                           OK
+    Testing    BeaconBlock                                                                   Skip
+    Testing    BeaconBlockBody                                                               Skip
++   Testing    BeaconBlockHeader                                                             OK
+    Testing    BeaconState                                                                   Skip
++   Testing    BlobKZGCommitments                                                            OK
++   Testing    Builder                                                                       OK
++   Testing    BuilderDepositRequest                                                         OK
++   Testing    BuilderDepositRequests                                                        OK
++   Testing    BuilderExitRequest                                                            OK
++   Testing    BuilderExitRequests                                                           OK
++   Testing    BuilderPQRegistrationRequest                                                  OK
++   Testing    BuilderPQRegistrationRequests                                                 OK
++   Testing    BuilderPendingPayment                                                         OK
++   Testing    BuilderPendingWithdrawal                                                      OK
++   Testing    CellsBitList                                                                  OK
++   Testing    Checkpoint                                                                    OK
++   Testing    ConsolidationRequest                                                          OK
++   Testing    ConsolidationRequests                                                         OK
++   Testing    DataColumn                                                                    OK
++   Testing    DataColumnSidecar                                                             OK
++   Testing    DataColumnsByRootIdentifier                                                   OK
++   Testing    DepositData                                                                   OK
++   Testing    DepositMessage                                                                OK
++   Testing    DepositRequest                                                                OK
++   Testing    ExecutionPayload                                                              OK
++   Testing    ExecutionPayloadBid                                                           OK
++   Testing    ExecutionPayloadEnvelope                                                      OK
++   Testing    ExecutionRequests                                                             OK
++   Testing    Fork                                                                          OK
++   Testing    ForkData                                                                      OK
++   Testing    HistoricalSummary                                                             OK
++   Testing    IndexedAttestation                                                            OK
++   Testing    KZGProofs                                                                     OK
++   Testing    MatrixEntry                                                                   OK
++   Testing    NewPayloadRequest                                                             OK
++   Testing    PartialDataColumnGroupID                                                      OK
++   Testing    PartialDataColumnPartsMetadata                                                OK
++   Testing    PartialDataColumnSidecar                                                      OK
++   Testing    PayloadAttestationData                                                        OK
++   Testing    PayloadAttestationMessage                                                     OK
++   Testing    PendingConsolidation                                                          OK
++   Testing    PendingDeposit                                                                OK
++   Testing    PendingPartialWithdrawal                                                      OK
++   Testing    PowBlock                                                                      OK
++   Testing    ProposerPreferences                                                           OK
++   Testing    ProposerSlashing                                                              OK
++   Testing    ProposerSlashings                                                             OK
+    Testing    SignedBeaconBlock                                                             Skip
++   Testing    SignedBeaconBlockHeader                                                       OK
++   Testing    SignedExecutionPayloadBid                                                     OK
+    Testing    SignedExecutionPayloadEnvelope                                                Skip
++   Testing    SignedProposerPreferences                                                     OK
++   Testing    SigningData                                                                   OK
++   Testing    SingleAttestation                                                             OK
++   Testing    Transactions                                                                  OK
++   Testing    Validator                                                                     OK
++   Testing    ValidatorPQRegistrationRequest                                                OK
++   Testing    ValidatorPQRegistrationRequests                                               OK
++   Testing    Withdrawal                                                                    OK
++   Testing    WithdrawalRequest                                                             OK
++   Testing    WithdrawalRequests                                                            OK
++   Testing    Withdrawals                                                                   OK
+```
 ## EF - Light client - Data collection [Preset: minimal]
 ```diff
 + Light client - Data collection - minimal/altair/light_client/data_collection/pyspec_tests/ OK

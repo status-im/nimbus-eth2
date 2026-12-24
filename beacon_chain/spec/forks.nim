@@ -26,8 +26,12 @@ from stew/staticfor import staticFor
 export
   extras, block_id, eth2_merkleization, eth2_ssz_serialization, forks_light_client,
   presets,
-  phase0, altair, bellatrix, capella, deneb, electra, fulu, gloas, heze, izar,
+  phase0, altair, bellatrix, capella, deneb, electra, fulu, gloas, heze,
   bellatrix_mev, capella_mev, deneb_mev, electra_mev, fulu_mev, gloas_mev
+export izar except
+  Builder, PayloadAttestationMessage, ProposerSlashing, SignedBeaconBlockHeader,
+  SignedExecutionPayloadBid, SignedProposerPreferences, SingleAttestation,
+  Validator
 
 # This file contains helpers for dealing with forks - we have two ways we can
 # deal with forks:
