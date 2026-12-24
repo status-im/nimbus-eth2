@@ -1329,3 +1329,63 @@ func getLightClientOptimisticUpdate*(
       0
   if numParticipants < MIN_SYNC_COMMITTEE_PARTICIPANTS:
     return default(ForkedLightClientOptimisticUpdate)
+
+func checkpointSlot(data: ForkyLightClientEpochData): Opt[Slot] =
+  for i in countdown(data.block_data.high, data.block_data.low):
+    if data.block_data[i] != static(default(typeof(data.block_data[i]))):
+      return Opt.some(data.epoch.start_slot - (SLOTS_PER_EPOCH - 1 - i.uint64))
+  Opt.none(Slot)
+
+func isLastCheckpointOfPeriod(dag: ChainDAGRef, slot: Slot): bool =
+  let nextPeriodEpoch = (slot.sync_committee_period + 1).start_epoch
+  if dag.finalizedHead.slot.epoch < nextPeriodEpoch:
+    return false
+  let previous = dag.getBlockIdAtSlot((nextPeriodEpoch - 1).start_slot).valueOr:
+    return false
+  if previous.bid.slot > slot:
+    return false
+  let checkpoint = dag.getBlockIdAtSlot(nextPeriodEpoch.start_slot).valueOr:
+    return false
+  if checkpoint.isProposed:
+    previous.bid.slot == slot
+  else:
+    checkpoint.bid.slot == slot
+
+proc getLightClientEpochData*(
+    dag: ChainDAGRef, epoch: Epoch): ForkedLightClientEpochData =
+  result.toLightClientBackfillData = dag.lcDataStore.db.getBackfillData(epoch)
+  withForkyEpochData(result):
+    when lcDataFork > LightClientDataFork.None:
+      let slot = forkyEpochData.checkpointSlot.valueOr:
+        return
+      if dag.isLastCheckpointOfPeriod(slot):
+        template committees: untyped =
+          forkyEpochData.bootstrap_data.current_sync_committee
+        let period = slot.sync_committee_period
+        doAssert committees.setLenUninit(1)
+        dag.lcDataStore.db.getSyncCommittee(period, committees[0]).isOkOr:
+          error "Sync committee failed to load unexpectedly", epoch, period
+          doAssert strictVerification notin dag.updateFlags
+          return default(ForkedLightClientEpochData)
+      forkyEpochData.bootstrap_data.current_sync_committee_branch =
+        getCurrentSyncCommitteeBranch[lcDataFork.CurrentSyncCommitteeBranch](
+            dag.lcDataStore.db, slot).valueOr:
+          error "Committee branch failed to load unexpectedly", epoch, slot
+          doAssert strictVerification notin dag.updateFlags
+          return default(ForkedLightClientEpochData)
+      when lcDataFork >= LightClientDataFork.Capella:
+        let header = getHeader[lcDataFork.LightClientHeader](
+            dag.lcDataStore.db, slot)
+        if header.isNone:
+          error "Header failed to load unexpectedly", epoch, slot
+          doAssert strictVerification notin dag.updateFlags
+          return default(ForkedLightClientEpochData)
+        when lcDataFork >= LightClientDataFork.Gloas:
+          forkyEpochData.bootstrap_data.execution_block_hash =
+            header.get.execution_block_hash
+        else:
+          forkyEpochData.bootstrap_data.execution.assign(header.get.execution)
+        forkyEpochData.bootstrap_data.execution_branch =
+          header.get.execution_branch
+    else:
+      debug "LC epoch data unavailable: Backfill data not cached", epoch
