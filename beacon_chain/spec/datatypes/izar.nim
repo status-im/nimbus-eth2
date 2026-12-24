@@ -29,7 +29,7 @@ from ./altair import
 from ./capella import HistoricalSummary, Withdrawal
 from ./deneb import Blobs
 from ./gloas import
-  Builder, BuilderPendingPayment, BuilderPendingWithdrawal,
+  BuilderPendingPayment, BuilderPendingWithdrawal,
   EpochParticipationFlags, InactivityScores, PayloadAttestation,
   SignedBLSToExecutionChangeList
 from ./heze import
@@ -85,7 +85,7 @@ type
       ## Frozen in Capella, replaced by historical_summaries
 
     # Registry
-    validators*: HashSeq[Validator]
+    validators*: HashSeq[phase0.Validator]
     balances*: HashSeq[Gwei]
 
     # Randomness
@@ -136,7 +136,7 @@ type
     proposer_lookahead*:
         HashArray[Limit ((MIN_SEED_LOOKAHEAD + 1) * SLOTS_PER_EPOCH), uint64]
 
-    builders*: HashSeq[Builder]
+    builders*: HashSeq[gloas.Builder]
     next_withdrawal_builder_index*: uint64
     execution_payload_availability*: BitArray[int(SLOTS_PER_HISTORICAL_ROOT)]
     builder_pending_payments*:
@@ -230,7 +230,7 @@ type
       ## Arbitrary data
 
     # Operations
-    proposer_slashings*: seq[ProposerSlashing]
+    proposer_slashings*: seq[phase0.ProposerSlashing]
     attester_slashings*: seq[gloas.AttesterSlashing]
     attestations*: seq[gloas.Attestation]
     voluntary_exits*: seq[SignedVoluntaryExit]

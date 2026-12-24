@@ -1162,7 +1162,7 @@ func state_roots*(state: ForkedHashedBeaconState): lent HashArray[Limit SLOTS_PE
 func historical_roots*(state: ForkedHashedBeaconState): lent HashList[Eth2Digest, Limit HISTORICAL_ROOTS_LIMIT] =
   (block: withState(state): addr forkyState.data.historical_roots)[]
 
-func validators*(state: ForkedHashedBeaconState): lent seq[Validator] =
+func validators*(state: ForkedHashedBeaconState): lent seq[phase0.Validator] =
   (block: withState(state): addr forkyState.data.validators.asSeq)[]
 
 func balances*(state: ForkedHashedBeaconState): lent seq[Gwei] =
@@ -1479,9 +1479,10 @@ template toBeaconBlockHeader*(
 
 func toSignedBeaconBlockHeader*(
     signedBlock: SomeForkySignedBeaconBlock |
-                 deneb_mev.SignedBlindedBeaconBlock): SignedBeaconBlockHeader =
+                 deneb_mev.SignedBlindedBeaconBlock
+): phase0.SignedBeaconBlockHeader =
   ## Reduce a given `SignedBeaconBlock` to its `SignedBeaconBlockHeader`.
-  SignedBeaconBlockHeader(
+  phase0.SignedBeaconBlockHeader(
     message: signedBlock.message.toBeaconBlockHeader(),
     signature: signedBlock.signature)
 
