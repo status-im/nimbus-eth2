@@ -147,6 +147,7 @@ type
     REORG_HEAD_WEIGHT_THRESHOLD*: uint64
     # TODO REORG_PARENT_WEIGHT_THRESHOLD*: uint64
     REORG_MAX_EPOCHS_SINCE_FINALIZATION*: uint64
+    ATTESTER_SLASHINGS_DISABLED_EPOCH*: Epoch
 
     # Deposit contract
     DEPOSIT_CHAIN_ID*: uint64
@@ -366,6 +367,7 @@ when const_preset == "mainnet":
     # ---------------------------------------------------------------
     REORG_HEAD_WEIGHT_THRESHOLD: 20,
     REORG_MAX_EPOCHS_SINCE_FINALIZATION: 2,
+    ATTESTER_SLASHINGS_DISABLED_EPOCH: FAR_FUTURE_EPOCH,
 
     # Deposit contract
     # ---------------------------------------------------------------
@@ -583,6 +585,7 @@ elif const_preset == "gnosis":
     # ---------------------------------------------------------------
     REORG_HEAD_WEIGHT_THRESHOLD: 20,
     REORG_MAX_EPOCHS_SINCE_FINALIZATION: 2,
+    ATTESTER_SLASHINGS_DISABLED_EPOCH: FAR_FUTURE_EPOCH,
 
     # Deposit contract
     # ---------------------------------------------------------------
@@ -792,6 +795,7 @@ elif const_preset == "minimal":
     # ---------------------------------------------------------------
     REORG_HEAD_WEIGHT_THRESHOLD: 20,
     REORG_MAX_EPOCHS_SINCE_FINALIZATION: 2,
+    ATTESTER_SLASHINGS_DISABLED_EPOCH: Epoch(uint64.high),
 
     # Deposit contract
     # ---------------------------------------------------------------
