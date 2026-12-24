@@ -159,6 +159,10 @@ type
     voted*: BitArray[int PTC_SIZE]
     present*: BitArray[int PTC_SIZE]
     available*: BitArray[int PTC_SIZE]
+    ptc_size*: int
+      ## The members of the PTC, `PTC_SIZE` or `PTC_SIZE_IZAR`; 0 for none yet
+    isPq*: bool
+      ## Whether the votes are of a PQ PTC, which needs a margin
 
   BalanceSource* = object
     # Effective balances / slashings in `info` based on historical checkpoint.

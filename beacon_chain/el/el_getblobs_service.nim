@@ -253,8 +253,6 @@ proc attemptGetBlobs*(
       self.blockProcessor.enqueueBlock(MsgSource.gossip, forkyBlck, sidecarsOpt)
     elif consensusFork == ConsensusFork.Heze:
       debugHezeComment "EL engine_getBlobs dispatch not yet wired for Heze"
-    elif consensusFork == ConsensusFork.Izar:
-      debugIzarComment "EL engine_getBlobs dispatch not yet wired for Izar"
     else:
       discard
 

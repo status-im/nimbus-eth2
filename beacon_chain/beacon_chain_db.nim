@@ -121,6 +121,8 @@ type
 
     envelopes: KvStoreRef # (BlockRoot -> SignedExecutionPayloadEnvelope)
 
+    pqEnvelopes: KvStoreRef # (BlockRoot -> PqSignedExecutionPayloadEnvelope)
+
     statesNoVal: array[ConsensusFork, KvStoreRef] # StateRoot -> ForkBeaconStateNoImmutableValidators
 
     stateDiffs: KvStoreRef ##\
@@ -579,7 +581,7 @@ proc new*(T: type BeaconChainDB,
       else:
         nil,
       if cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
-        kvStore db.openKvStore("izar_blocks").expectDb()
+        kvStore db.openKvStore("pq_blocks").expectDb()
       else:
         nil
     ]
@@ -602,8 +604,9 @@ proc new*(T: type BeaconChainDB,
         kvStore db.openKvStore("heze_state_no_validator_pubkeys").expectDb()
       else:
         nil,
+      # PQ states are stored whole: XMSS keys are not split off
       if cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
-        kvStore db.openKvStore("izar_state_no_validator_pubkeys").expectDb()
+        kvStore db.openKvStore("pq_state").expectDb()
       else:
         nil
     ]
@@ -642,7 +645,7 @@ proc new*(T: type BeaconChainDB,
 
   let blobs = kvStore db.openKvStore("deneb_blobs").expectDb()
 
-  # Heze and Izar reuse `gloas.DataColumnSidecar`, so share the Gloas table
+  # PQ and Heze reuse `gloas.DataColumnSidecar`, so they share the Gloas table
   let gloasColumns =
     if cfg.GLOAS_FORK_EPOCH != FAR_FUTURE_EPOCH:
       kvStore db.openKvStore("gloas_columns").expectDb()
@@ -659,12 +662,14 @@ proc new*(T: type BeaconChainDB,
     kvStore db.openKvStore("fulu_columns").expectDb(),
     gloasColumns, # Gloas
     gloasColumns, # Heze
-    gloasColumns  # Izar
+    gloasColumns  # PQ
   ]
 
-  var envelopes: KvStoreRef
+  var envelopes, pqEnvelopes: KvStoreRef
   if cfg.GLOAS_FORK_EPOCH != FAR_FUTURE_EPOCH:
     envelopes = kvStore db.openKvStore("gloas_envelopes").expectDb()
+  if cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
+    pqEnvelopes = kvStore db.openKvStore("pq_envelopes").expectDb()
 
   let quarantine = db.initQuarantineDB().expectDb()
 
@@ -705,6 +710,7 @@ proc new*(T: type BeaconChainDB,
     blobs: blobs,
     columns: columns,
     envelopes: envelopes,
+    pqEnvelopes: pqEnvelopes,
     stateRoots: stateRoots,
     statesNoVal: statesNoVal,
     stateDiffs: stateDiffs,
@@ -992,7 +998,7 @@ proc delDataColumnSidecars*(
   let tableName =
     case consensusFork
     of ConsensusFork.Fulu: "fulu_columns"
-    of ConsensusFork.Gloas .. ConsensusFork.Izar:
+    of ConsensusFork.Gloas, ConsensusFork.Izar, ConsensusFork.Heze:
       "gloas_columns"
     else: return 0
 
@@ -1019,10 +1025,19 @@ proc delDataColumnSidecars*(
 proc putExecutionPayloadEnvelope*(
     db: BeaconChainDB, value: ForkySignedExecutionPayloadEnvelope) =
   template key: untyped = value.message.beacon_block_root
-  db.envelopes.putSZSSZ(key.data, value)
+  when value is PqSignedExecutionPayloadEnvelope:
+    # PQ envelopes, signed with leanXMSS, have a table of their own
+    db.pqEnvelopes.putSZSSZ(key.data, value)
+  else:
+    db.envelopes.putSZSSZ(key.data, value)
 
 proc delExecutionPayloadEnvelope*(db: BeaconChainDB, root: Eth2Digest): bool =
-  db.envelopes.del(root.data).expectDb()
+  var deleted = false
+  if db.envelopes != nil:
+    deleted = db.envelopes.del(root.data).expectDb()
+  if db.pqEnvelopes != nil:
+    deleted = db.pqEnvelopes.del(root.data).expectDb() or deleted
+  deleted
 
 proc updateImmutableValidators*(
     db: BeaconChainDB, validators: openArray[Validator],
@@ -1054,9 +1069,7 @@ proc updateImmutableValidators*(
       inc db.firstPostCapellaValidatorIndex
 
 template BeaconStateNoImmutableValidators(kind: static ConsensusFork): auto =
-  when kind == ConsensusFork.Izar:
-    typedesc[IzarBeaconStateNoImmutableValidators]
-  elif kind == ConsensusFork.Heze:
+  when kind == ConsensusFork.Heze:
     typedesc[HezeBeaconStateNoImmutableValidators]
   elif kind == ConsensusFork.Gloas:
     typedesc[GloasBeaconStateNoImmutableValidators]
@@ -1078,13 +1091,18 @@ template BeaconStateNoImmutableValidators(kind: static ConsensusFork): auto =
     {.error: "BeaconStateNoImmutableValidators does not support " & $kind.}
 
 template toBeaconStateNoImmutableValidators(state: ForkyBeaconState): auto =
-  isomorphicCast[typeof(state).kind.BeaconStateNoImmutableValidators](state)
+  when typeof(state).kind == ConsensusFork.Izar:
+    # PQ states are stored whole
+    state
+  else:
+    isomorphicCast[typeof(state).kind.BeaconStateNoImmutableValidators](state)
 
 proc putState*(db: BeaconChainDB, key: Eth2Digest, value: ForkyBeaconState) =
   const consensusFork = typeof(value).kind
   doAssert db.statesNoVal[consensusFork] != nil
-  db.updateImmutableValidators(
-    value.validators.asSeq(), consensusFork >= ConsensusFork.Capella)
+  when consensusFork != ConsensusFork.Izar:
+    db.updateImmutableValidators(
+      value.validators.asSeq(), consensusFork >= ConsensusFork.Capella)
   when consensusFork >= ConsensusFork.Bellatrix:
     db.statesNoVal[consensusFork].putSZSSZ(
       key.data, toBeaconStateNoImmutableValidators(value))
@@ -1287,23 +1305,35 @@ proc getSidecar*(
     sidecar: var (fulu.DataColumnSidecar | gloas.DataColumnSidecar)): bool =
   db.getDataColumnSidecar(root, index, sidecar)
 
+proc getPqExecutionPayloadEnvelope*(db: BeaconChainDB, root: Eth2Digest):
+    Opt[PqTrustedSignedExecutionPayloadEnvelope] =
+  if db.pqEnvelopes == nil:
+    return Opt.none(PqTrustedSignedExecutionPayloadEnvelope)
+  result.ok(PqTrustedSignedExecutionPayloadEnvelope())
+  if db.pqEnvelopes.getSZSSZ(root.data, result.get) != GetResult.found:
+    result.err()
+
 proc getExecutionPayloadEnvelope*(
     db: BeaconChainDB, consensusFork: static ConsensusFork, root: Eth2Digest
 ): Opt[consensusFork.TrustedSignedExecutionPayloadEnvelope] =
-  if db.envelopes == nil:
-    return Opt.none(consensusFork.TrustedSignedExecutionPayloadEnvelope)
-  result.ok(default(consensusFork.TrustedSignedExecutionPayloadEnvelope))
-  if db.envelopes.getSZSSZ(root.data, result.get) != GetResult.found:
-    result.err()
+  when consensusFork == ConsensusFork.Izar:
+    # PQ envelopes, signed with leanXMSS, have a table of their own
+    db.getPqExecutionPayloadEnvelope(root)
+  else:
+    if db.envelopes == nil:
+      return Opt.none(consensusFork.TrustedSignedExecutionPayloadEnvelope)
+    result.ok(default(consensusFork.TrustedSignedExecutionPayloadEnvelope))
+    if db.envelopes.getSZSSZ(root.data, result.get) != GetResult.found:
+      result.err()
 
 proc getExecutionPayloadEnvelopeSZ*(db: BeaconChainDB, root: Eth2Digest,
                                     data: var seq[byte]): bool =
-  if db.envelopes == nil:
-    return false
   let dataPtr = addr data # Short-lived
   func decode(data: openArray[byte]) =
     assign(dataPtr[], data)
-  db.envelopes.get(root.data, decode).expectDb()
+  if db.envelopes != nil and db.envelopes.get(root.data, decode).expectDb():
+    return true
+  db.pqEnvelopes != nil and db.pqEnvelopes.get(root.data, decode).expectDb()
 
 proc getBlockSZ*[X: ForkyTrustedSignedBeaconBlock](
     db: BeaconChainDB, key: Eth2Digest,
@@ -1356,18 +1386,19 @@ proc getStateOnlyMutableValidators(
 
   case getResult
   of GetResult.found:
-    let numValidators = output.validators.len
-    doAssert immutableValidators.len >= numValidators
+    when consensusFork != ConsensusFork.Izar:
+      let numValidators = output.validators.len
+      doAssert immutableValidators.len >= numValidators
 
-    for i in prevNumValidators ..< numValidators:
-      # Bypass hash cache invalidation
-      let dstValidator = addr output.validators.data[i]
-      dstValidator.pubkeyData.assign(HashedValidatorPubKey.init(
-        immutableValidators[i].pubkey.toPubKey()))
-      when consensusFork < ConsensusFork.Capella:
-        dstValidator.withdrawal_credentials.assign(
-          immutableValidators[i].withdrawal_credentials)
-      output.validators.clearCaches(i)
+      for i in prevNumValidators ..< numValidators:
+        # Bypass hash cache invalidation
+        let dstValidator = addr output.validators.data[i]
+        dstValidator.pubkeyData.assign(HashedValidatorPubKey.init(
+          immutableValidators[i].pubkey.toPubKey()))
+        when consensusFork < ConsensusFork.Capella:
+          dstValidator.withdrawal_credentials.assign(
+            immutableValidators[i].withdrawal_credentials)
+        output.validators.clearCaches(i)
 
     true
   of GetResult.notFound:
@@ -1546,9 +1577,8 @@ proc containsState*(db: BeaconChainDB, key: Eth2Digest, legacy: bool = true): bo
 
 proc containsExecutionPayloadEnvelope*(
     db: BeaconChainDB, root: Eth2Digest): bool =
-  if db.envelopes == nil:
-    return false
-  db.envelopes.contains(root.data).expectDb()
+  (db.envelopes != nil and db.envelopes.contains(root.data).expectDb()) or
+    (db.pqEnvelopes != nil and db.pqEnvelopes.contains(root.data).expectDb())
 
 proc containsDataColumnSidecar*(
     db: BeaconChainDB, consensusFork: ConsensusFork,

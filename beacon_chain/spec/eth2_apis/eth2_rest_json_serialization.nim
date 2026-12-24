@@ -133,7 +133,6 @@ RestJson.useDefaultSerializationFor(
   ImportDistributedKeystoresBody,
   ImportRemoteKeystoresBody,
   IndexedPayloadAttestation,
-  IzarProducedBlockContents,
   KeymanagerGenericError,
   KeystoreInfo,
   ListFeeRecipientResponse,
@@ -349,6 +348,31 @@ RestJson.useDefaultSerializationFor(
   gloas_mev.SignedBuilderRequestAuth,
   gloas_mev.BuilderPreferences,
   gloas_mev.BuilderPreferencesRequest,
+  izar.Attestation,
+  izar.AttesterSlashing,
+  izar.BeaconBlock,
+  izar.BeaconBlockBody,
+  izar.BeaconState,
+  izar.BlockContents,
+  izar.IndexedAttestation,
+  izar.SignedExecutionPayloadBid,
+  PqBuilder,
+  PqExecutionPayloadEnvelope,
+  PqPayloadAttestationMessage,
+  PqProducedBlockContents,
+  PqProposerSlashing,
+  PqSignedBeaconBlockHeader,
+  PqSignedExecutionPayloadEnvelope,
+  PqSignedExecutionPayloadEnvelopeContents,
+  AttestingSet,
+  PqSignedProposerPreferences,
+  PqSingleAttestation,
+  PqValidator,
+  RestPqAttesterDuty,
+  RestPqProposerDuty,
+  RestPqPtcDuty,
+  RestPqValidator,
+  RestPqValidatorIdentity,
   heze.BeaconBlock,
   heze.BeaconBlockBody,
   heze.BeaconState,
@@ -360,12 +384,6 @@ RestJson.useDefaultSerializationFor(
   heze.SignedExecutionPayloadEnvelope,
   heze.ValidatorPQRegistration,
   heze.ValidatorPQRegistrationRequest,
-  izar.BeaconBlock,
-  izar.BeaconBlockBody,
-  izar.BeaconState,
-  izar.BlockContents,
-  izar.ExecutionPayloadEnvelope,
-  izar.SignedExecutionPayloadEnvelope,
   phase0.AggregateAndProof,
   phase0.Attestation,
   phase0.AttesterSlashing,
@@ -798,10 +816,10 @@ proc readValue*(r: var RestJsonReader, value: var ForkedHashedBeaconState) {.rea
       toValue(fuluData)
     of ConsensusFork.Gloas:
       toValue(gloasData)
-    of ConsensusFork.Heze:
-      toValue(hezeData)
     of ConsensusFork.Izar:
       toValue(izarData)
+    of ConsensusFork.Heze:
+      toValue(hezeData)
   except SerializationError:
     r.raiseUnexpectedValue(&"Incorrect {v.version} beacon state format")
 
@@ -1313,7 +1331,7 @@ proc readValue*(
     # https://ethereum.github.io/beacon-APIs/#/Config/getSpec
     let fieldValue =
       case toLowerAscii(fieldName)
-      of "blob_schedule", "gas_limit_schedule":
+      of "blob_schedule", "gas_limit_schedule", "x_committee_counts":
         string(r.readValue(JsonString))
       else:
         r.readValue(string)
@@ -1467,6 +1485,23 @@ proc writeValue*(w: var RestJsonWriter, value: ValidatorIdent) {.writer.} =
     w.writeValue(value.index)
   of ValidatorQueryKind.Key:
     w.writeValue(value.key)
+  of ValidatorQueryKind.XmssKey:
+    w.writeValue(value.xmssKey)
+
+proc writeValue*(
+    w: var RestJsonWriter, value: RestBlockSignature) {.writer.} =
+  w.writeValue(to0xHex(distinctBase(value)))
+
+proc readValue*(
+    r: var RestJsonReader, value: var RestBlockSignature) {.reader.} =
+  let bytes =
+    try:
+      hexToSeqByte(r.readValue(string))
+    except ValueError:
+      r.raiseUnexpectedValue("Hex-encoded block signature expected")
+  if bytes.len notin [RawSigSize, XMSS_SIGNATURE_SIZE]:
+    r.raiseUnexpectedValue("BLS or XMSS block signature expected")
+  value = RestBlockSignature(bytes)
 
 proc readValue*(r: var RestJsonReader, value: var ValidatorIdent) {.reader.} =
   value = ValidatorIdent.parse(r.readValue(string)).valueOr:

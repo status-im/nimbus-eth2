@@ -77,7 +77,8 @@ suite "Validator change pool testing suite":
         pool[].addMessage(msg)
         check: pool[].isSeen(msg)
       withState(dag.headState):
-        when consensusFork >= ConsensusFork.Electra:
+        when consensusFork >= ConsensusFork.Electra and
+            consensusFork != ConsensusFork.Izar:
           check:
             pool[].getBeaconBlockValidatorChanges(
                 cfg, forkyState.data).proposer_slashings.lenu64 ==
@@ -103,11 +104,34 @@ suite "Validator change pool testing suite":
         pool[].addMessage(msg)
         check: pool[].isSeen(msg)
       withState(dag.headState):
-        when consensusFork >= ConsensusFork.Electra:
+        when consensusFork >= ConsensusFork.Electra and
+            consensusFork != ConsensusFork.Izar:
           check:
             pool[].getBeaconBlockValidatorChanges(
                 cfg, forkyState.data).attester_slashings.lenu64 ==
               min(i + 1, MAX_ATTESTER_SLASHINGS_ELECTRA)
+
+  test "No attester slashings from ATTESTER_SLASHINGS_DISABLED_EPOCH":
+    var
+      cache: StateCache
+      info: ForkedEpochInfo
+    process_slots(
+      dag.cfg, dag.headState, dag.cfg.FULU_FORK_EPOCH.start_slot + 1,
+      cache, info, {}).expect("ok")
+    let msg = dag.headState.makeAttesterSlashing(
+      [0'u64], Slot(1), makeFakeHash(0), makeFakeHash(1))
+
+    withState(dag.headState):
+      when consensusFork == ConsensusFork.Fulu:
+        let epoch = get_current_epoch(forkyState.data)
+        for (disabledEpoch, expected) in [(epoch, 0), (epoch + 1, 1)]:
+          var disabledCfg = cfg
+          disabledCfg.ATTESTER_SLASHINGS_DISABLED_EPOCH = disabledEpoch
+          pool[].addMessage(msg)
+          check pool[].getBeaconBlockValidatorChanges(
+            disabledCfg, forkyState.data).attester_slashings.len == expected
+      else:
+        raiseAssert "Unexpected fork: " & $consensusFork
 
   test "addValidatorChangeMessage/getVoluntaryExitMessage":
     # Need to advance state or it will not accept voluntary exits
@@ -131,7 +155,8 @@ suite "Validator change pool testing suite":
         check: pool[].isSeen(msg)
 
       withState(dag.headState):
-        when consensusFork >= ConsensusFork.Electra:
+        when consensusFork >= ConsensusFork.Electra and
+            consensusFork != ConsensusFork.Izar:
           check:
             pool[].getBeaconBlockValidatorChanges(
                 cfg, forkyState.data).voluntary_exits.lenu64 ==
@@ -167,7 +192,8 @@ suite "Validator change pool testing suite":
         check: pool[].isSeen(msg)
 
       withState(dag.headState):
-        when consensusFork >= ConsensusFork.Electra:
+        when consensusFork >= ConsensusFork.Electra and
+            consensusFork != ConsensusFork.Izar:
           let blsToExecutionChanges = pool[].getBeaconBlockValidatorChanges(
             cfg, forkyState.data).bls_to_execution_changes
           check:
@@ -211,7 +237,8 @@ suite "Validator change pool testing suite":
       {}).expect("ok")
 
     withState(dag.headState):
-      when consensusFork >= ConsensusFork.Electra:
+      when consensusFork >= ConsensusFork.Electra and
+          consensusFork != ConsensusFork.Izar:
         check:
           # Message signed with a (fork-2) domain can no longer be added as that
           # fork is not present in the BeaconState and thus fails transition

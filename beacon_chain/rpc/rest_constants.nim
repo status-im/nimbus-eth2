@@ -38,6 +38,10 @@ const
     "Unable to decode block object(s)"
   UnsupportedForkError* =
     "Slot is from an unsupported fork"
+  PqUnsupportedError* =
+    "Not yet supported for PQ states"
+  PqRegistryKeyError* =
+    "The validator registry uses XMSS public keys"
   InvalidAttestationObjectError* =
     "Unable to decode attestation object(s)"
   AttestationValidationError* =

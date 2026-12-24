@@ -91,6 +91,8 @@ func genesisTestRuntimeConfig*(consensusFork: ConsensusFork): RuntimeConfig =
     res.GLOAS_FORK_EPOCH = GENESIS_EPOCH
   if consensusFork >= ConsensusFork.Heze:
     res.HEZE_FORK_EPOCH = GENESIS_EPOCH
+  if consensusFork >= ConsensusFork.Izar:
+    res.IZAR_FORK_EPOCH = GENESIS_EPOCH
 
   res
 

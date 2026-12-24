@@ -123,7 +123,7 @@ proc getLightClientBlockData(
     output: var lcDataFork.LightClientBlockData): Opt[void] =
   dag.getForkedBlock(bid).isErrOr:
     withBlck(value):
-      when consensusFork >= ConsensusFork.Altair and
+      when consensusFork.hasSyncCommittees and
           lcDataForkAtConsensusFork(consensusFork) <= lcDataFork:
         output = forkyBlck.toLightClientBlockData(lcDataFork)
         return ok()
@@ -135,7 +135,7 @@ proc finalityMatchesBlock(
   const lcDataFork = typeof(forkyEpochData).kind
   dag.getForkedBlock(bid).isErrOr:
     withBlck(value):
-      when consensusFork >= ConsensusFork.Altair and
+      when consensusFork.hasSyncCommittees and
           lcDataForkAtConsensusFork(consensusFork) <= lcDataFork:
         const gindex =
           lcDataForkAtConsensusFork(consensusFork).finalized_root_gindex
@@ -151,7 +151,8 @@ proc bootstrapDataMatchesBlock(
   const lcDataFork = typeof(bootstrapData).kind
   dag.getForkedBlock(bid).isErrOr:
     withBlck(value):
-      when lcDataForkAtConsensusFork(consensusFork) == lcDataFork:
+      when consensusFork.hasSyncCommittees and
+          lcDataForkAtConsensusFork(consensusFork) == lcDataFork:
         if not is_valid_normalized_merkle_branch(
             hash_tree_root(committee),
             bootstrapData.current_sync_committee_branch,

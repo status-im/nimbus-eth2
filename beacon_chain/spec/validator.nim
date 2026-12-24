@@ -379,7 +379,9 @@ template compute_proposer_index(
         random_byte = (eth2digest(buffer).data)[i mod 32]
         effective_balance = state.validators[candidate_index].effective_balance
       const max_effective_balance =
-        when typeof(state).kind >= ConsensusFork.Electra:
+        when typeof(state).kind == ConsensusFork.Izar:
+          MAX_EFFECTIVE_BALANCE_IZAR.Gwei  # [Modified in Izar:EIP8561]
+        elif typeof(state).kind >= ConsensusFork.Electra:
           MAX_EFFECTIVE_BALANCE_ELECTRA.Gwei  # [Modified in Electra:EIP7251]
         else:
           MAX_EFFECTIVE_BALANCE.Gwei
@@ -424,7 +426,9 @@ template compute_proposer_index(
       rv_buf[0 .. 1] = random_bytes.toOpenArray(offset, offset + 1)
       let  random_value = bytes_to_uint64(rv_buf)
       const max_effective_balance =
-        when typeof(state).kind >= ConsensusFork.Electra:
+        when typeof(state).kind == ConsensusFork.Izar:
+          MAX_EFFECTIVE_BALANCE_IZAR.Gwei  # [Modified in Izar:EIP8561]
+        elif typeof(state).kind >= ConsensusFork.Electra:
           MAX_EFFECTIVE_BALANCE_ELECTRA.Gwei  # [Modified in Electra:EIP7251]
         else:
           MAX_EFFECTIVE_BALANCE.Gwei
@@ -497,7 +501,11 @@ iterator compute_balance_weighted_selection*(
     let
       weight = effective_balances(next_index) * MAX_RANDOM_VALUE
       random_value = bytes_to_uint64(rv_buf)
-      threshold = MAX_EFFECTIVE_BALANCE_ELECTRA * random_value
+      threshold =
+        when state is izar.BeaconState:
+          MAX_EFFECTIVE_BALANCE_IZAR * random_value  # [Modified in Izar:EIP8561]
+        else:
+          MAX_EFFECTIVE_BALANCE_ELECTRA * random_value
 
     if weight >= threshold:
       yield indices[next_index]
@@ -564,12 +572,21 @@ func get_beacon_proposer_index*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#modified-get_beacon_proposer_indices
 func get_beacon_proposer_indices*(
     state: electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
-           heze.BeaconState |
-           izar.BeaconState, epoch: Epoch): seq[Opt[ValidatorIndex]] =
+           heze.BeaconState | izar.BeaconState,
+    epoch: Epoch): seq[Opt[ValidatorIndex]] =
   ## Return the proposer indices for the given `epoch`.
   let seed = get_seed(state, epoch, DOMAIN_BEACON_PROPOSER)
 
-  when typeof(state).kind >= ConsensusFork.Gloas:
+  when state is izar.BeaconState:
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_beacon_proposer_indices
+    # [Modified in Izar:EIP8558] Proposers are drawn from all the attesting
+    # candidates, not only the attesting set
+    var indices = newSeqOfCap[ValidatorIndex](state.validators.len)
+    for vidx in get_attesting_candidates(state, epoch):
+      indices.add vidx
+    let proposers = compute_proposer_indices(state, epoch, seed, indices)
+    proposers.mapIt(Opt.some(it))
+  elif typeof(state).kind >= ConsensusFork.Gloas:
     # [Modified in Gloas:EIP8045] Build the active-and-unslashed candidate
     # set in a single pass, avoiding a second copy of the active indices.
     var indices = newSeqOfCap[ValidatorIndex](state.validators.len)
@@ -778,46 +795,64 @@ func payloadFailSafeInEffect*(
   false
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/phase0/p2p-interface.md#attestation-subnet-subscription
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-compute_subscribed_subnet
 func compute_subscribed_subnet(
     node_id: UInt256, epoch: Epoch, index: uint64,
     nodeOffset: uint64,
-    epochsPerSubnetSubscription: uint64): SubnetId =
+    epochsPerSubnetSubscription: uint64,
+    isPq: bool): SubnetId =
   # Ensure neither `truncate` loses information
   static:
     doAssert sizeof(UInt256) * 8 == NODE_ID_BITS
     doAssert ATTESTATION_SUBNET_PREFIX_BITS < sizeof(SubnetId) * 8
 
   let
-    node_id_prefix = truncate(
-      node_id shr (
-        NODE_ID_BITS - static(ATTESTATION_SUBNET_PREFIX_BITS.int)), uint64)
+    # `compute_attestation_subnet_prefix_bits`
+    prefixBits =
+      if isPq:
+        ATTESTATION_SUBNET_PREFIX_BITS_IZAR
+      else:
+        ATTESTATION_SUBNET_PREFIX_BITS
+    subnetCount =
+      if isPq:
+        ATTESTATION_SUBNET_COUNT_IZAR
+      else:
+        ATTESTATION_SUBNET_COUNT
+    node_id_prefix =
+      if prefixBits == 0:
+        0'u64
+      else:
+        truncate(node_id shr (NODE_ID_BITS - prefixBits.int), uint64)
     permutation_seed = eth2digest(uint_to_bytes(
       uint64((epoch + nodeOffset) div epochsPerSubnetSubscription)))
     permutated_prefix = compute_shuffled_index(
       node_id_prefix,
-      1 shl ATTESTATION_SUBNET_PREFIX_BITS,
+      1'u64 shl prefixBits,
       permutation_seed,
     )
-  SubnetId((permutated_prefix + index) mod ATTESTATION_SUBNET_COUNT)
+  SubnetId((permutated_prefix + index) mod subnetCount)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.10/specs/phase0/p2p-interface.md#attestation-subnet-subscription
 iterator compute_subscribed_subnets*(
     node_id: UInt256, epoch: Epoch,
     nodeOffset: uint64,
     epochsPerSubnetSubscription: uint64,
-    subnetsPerNode: uint64): SubnetId =
+    subnetsPerNode: uint64,
+    isPq = false): SubnetId =
   for index in 0'u64 ..< subnetsPerNode:
     yield compute_subscribed_subnet(
       node_id, epoch, index,
-      nodeOffset, epochsPerSubnetSubscription)
+      nodeOffset, epochsPerSubnetSubscription, isPq)
 
-iterator get_committee_indices*(bits: AttestationCommitteeBits): CommitteeIndex =
+iterator get_committee_indices*(
+    bits: AttestationCommitteeBits | izar.CommitteeBits): CommitteeIndex =
   for index, b in bits:
     if b:
       yield CommitteeIndex.init(uint64(index)).valueOr:
         break # Too many bits! Shouldn't happen
 
-func get_committee_index_one*(bits: AttestationCommitteeBits): Opt[CommitteeIndex] =
+func get_committee_index_one*(
+    bits: AttestationCommitteeBits | izar.CommitteeBits): Opt[CommitteeIndex] =
   var res = Opt.none(CommitteeIndex)
   for committee_index in get_committee_indices(bits):
     if res.isSome(): return Opt.none(CommitteeIndex)

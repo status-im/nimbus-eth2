@@ -23,6 +23,143 @@ export rest_utils
 
 logScope: topics = "rest_validatorapi"
 
+func dutyPubkey(dag: ChainDAGRef, index: ValidatorIndex): ValidatorPubKey =
+  ## The BLS key of ``index``, or zeros for PQ validators, which have none.
+  let key = dag.validatorKey(index).valueOr:
+    return default(ValidatorPubKey)
+  key.toPubKey()
+
+# The duties of PQ validators carry the XMSS key: the registry has no BLS
+# keys.
+
+func pqAttesterDuties(
+    dag: ChainDAGRef, shufflingRef: ShufflingRef, epoch: Epoch,
+    indices: HashSet[ValidatorIndex]): seq[RestPqAttesterDuty] =
+  ## No validator aggregates in PQ: a duty is only to attest.
+  var res: seq[RestPqAttesterDuty]
+  let committees_per_slot = get_committee_count_per_slot(shufflingRef)
+  for committee_index in get_committee_indices(committees_per_slot):
+    for slot in epoch.slots():
+      let committee =
+        get_beacon_committee(shufflingRef, slot, committee_index)
+      for index_in_committee, validator_index in committee:
+        if validator_index notin indices:
+          continue
+        let pubkey = dag.pqValidatorKey(validator_index).valueOr:
+          continue
+        res.add(
+          RestPqAttesterDuty(
+            pubkey: pubkey,
+            validator_index: validator_index,
+            committee_index: committee_index,
+            committee_length: lenu64(committee),
+            committees_at_slot: committees_per_slot,
+            validator_committee_index: uint64(index_in_committee),
+            slot: slot))
+  res
+
+func pqProposerDuties(
+    dag: ChainDAGRef,
+    proposers: array[SLOTS_PER_EPOCH, Opt[ValidatorIndex]], epoch: Epoch):
+    seq[RestPqProposerDuty] =
+  var res: seq[RestPqProposerDuty]
+  for i, bp in proposers:
+    if i == 0 and epoch == 0:
+      # Slot(0) at Epoch(0) do not have a proposer.
+      continue
+    if bp.isSome():
+      let pubkey = dag.pqValidatorKey(bp.get()).valueOr:
+        continue
+      res.add(
+        RestPqProposerDuty(
+          pubkey: pubkey,
+          validator_index: bp.get(),
+          slot: epoch.start_slot() + i))
+  res
+
+func pqPtcDuties(
+    dag: ChainDAGRef,
+    ptcs: array[SLOTS_PER_EPOCH, seq[ValidatorIndex]], epoch: Epoch,
+    indices: HashSet[ValidatorIndex]): seq[RestPqPtcDuty] =
+  var res: seq[RestPqPtcDuty]
+  for slot in epoch.slots():
+    var seen: HashSet[ValidatorIndex]
+    for validator_index in ptcs[slot.since_epoch_start]:
+      if validator_index notin indices or
+          seen.containsOrIncl(validator_index):
+        continue
+      let pubkey = dag.pqValidatorKey(validator_index).valueOr:
+        continue
+      res.add(
+        RestPqPtcDuty(
+          pubkey: pubkey, validator_index: validator_index, slot: slot))
+  res
+
+proc producePqBlockV4(
+    node: BeaconNode, head: BlockRef, slot: Slot, proposer: ValidatorIndex,
+    randaoReveal: string, graffiti: GraffitiBytes, includePayload: bool,
+    contentType: MediaType
+): Future[RestApiResponse] {.async: (raises: [CancelledError]).} =
+  ## produceBlockV4 for a PQ block: self-built, with the VRF proof of the slot
+  ## for RANDAO reveal. The envelope is the one to sign once the block is.
+  let
+    proof = decodeString(VRFProof, randaoReveal).valueOr:
+      return RestApiResponse.jsonError(
+        Http400, InvalidRandaoRevealValue, $error)
+    proofValid = withState(node.dag.headState):
+      when consensusFork == ConsensusFork.Izar:
+        is_valid_vrf_proof(forkyState.data, proposer, slot, proof)
+      else:
+        false
+  if not proofValid:
+    return RestApiResponse.jsonError(Http400, InvalidRandaoRevealValue)
+
+  let
+    shouldExtendPayload =
+      node.attestationPool[].forkChoice.should_build_on_full(
+        node.dag, head, node.dag.headPayloadFull, slot)
+    # A validator client has no keystore here to configure a fee recipient
+    # by: the one of `prepare_beacon_proposer` or the default is used
+    build = (await node.buildPqBlock(
+        head, shouldExtendPayload, slot, proposer, default(ValidatorPubKey),
+        proof, graffiti)).valueOr:
+      # HTTP 400 error is only for incorrect parameters.
+      return RestApiResponse.jsonError(Http500, error.msg)
+    envelope = makePqExecutionPayloadEnvelope(
+      build.eps, build.executionRequests, hash_tree_root(build.blck),
+      build.blck.parent_root)
+
+  # The blobs of the payload, for a validator client that sends the signed
+  # envelope back without them
+  node.pqProducedPayload = Opt.some(
+    PqSignedExecutionPayloadEnvelopeContents(
+      signed_execution_payload_envelope:
+        PqSignedExecutionPayloadEnvelope(message: envelope),
+      kzg_proofs: build.eps.blobsBundle.proofs,
+      blobs: build.eps.blobsBundle.blobs))
+
+  let response = ProduceBlockResponseV4(
+    data:
+      if includePayload:
+        ForkedProducedBlock(
+          includePayload: true,
+          contents: ForkedProducedBlockContents.init(
+            PqProducedBlockContents(
+              `block`: build.blck,
+              execution_payload_envelope: envelope,
+              kzg_proofs: build.eps.blobsBundle.proofs,
+              blobs: build.eps.blobsBundle.blobs)))
+      else:
+        ForkedProducedBlock(
+          includePayload: false,
+          blck: ForkedBeaconBlock.init(build.blck)),
+    consensusBlockValue: Opt.some(build.consensusValue),
+    executionPayloadValue: Opt.some(build.eps.blockValue),
+    builderUrl: Opt.none(string))
+
+  RestApiResponse.produceBlockV4Response(
+    response, ConsensusFork.Izar, contentType, node.hasRestAllowedOrigin)
+
 proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
   # https://ethereum.github.io/beacon-APIs/#/Validator/getAttesterDuties
   router.api2(MethodPost, "/eth/v1/validator/duties/attester/{epoch}") do (
@@ -75,6 +212,14 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
         res.get()
     let shufflingRef = node.dag.getShufflingRef(qhead, qepoch, true).valueOr:
       return RestApiResponse.jsonError(Http400, PrunedStateError)
+
+    if shufflingRef.isPq:
+      let optimistic = node.getShufflingOptimistic(
+        shufflingRef.attester_dependent_slot,
+        shufflingRef.attester_dependent_root)
+      return RestApiResponse.jsonResponseWRoot(
+        node.dag.pqAttesterDuties(shufflingRef, qepoch, indexList),
+        shufflingRef.attester_dependent_root, optimistic)
 
     let duties =
       block:
@@ -149,7 +294,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
           if bp.isSome():
             res.add(
               RestProposerDuty(
-                pubkey: node.dag.validatorKey(bp.get()).get().toPubKey(),
+                pubkey: node.dag.dutyPubkey(bp.get()),
                 validator_index: bp.get(),
                 slot: qepoch.start_slot() + i
               )
@@ -159,6 +304,11 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
     let optimistic = node.getShufflingOptimistic(
       epochRef.proposer_dependent_slot,
       epochRef.proposer_dependent_root)
+
+    if epochRef.shufflingRef.isPq:
+      return RestApiResponse.jsonResponseWRoot(
+        node.dag.pqProposerDuties(epochRef.beacon_proposers, qepoch),
+        epochRef.proposer_dependent_root, optimistic)
 
     RestApiResponse.jsonResponseWRoot(
       duties, epochRef.proposer_dependent_root, optimistic)
@@ -202,7 +352,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
           if bp.isSome():
             res.add(
               RestProposerDuty(
-                pubkey: node.dag.validatorKey(bp.get()).get().toPubKey(),
+                pubkey: node.dag.dutyPubkey(bp.get()),
                 validator_index: bp.get(),
                 slot: qepoch.start_slot() + i
               )
@@ -211,6 +361,11 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
     let optimistic = node.getShufflingOptimistic(
       qepoch.attester_dependent_slot, lookahead.dependent_root)
+
+    if node.dag.cfg.consensusForkAtEpoch(qepoch) >= ConsensusFork.Izar:
+      return RestApiResponse.jsonResponseWRoot(
+        node.dag.pqProposerDuties(lookahead.proposers, qepoch),
+        lookahead.dependent_root, optimistic)
 
     RestApiResponse.jsonResponseWRoot(
       duties, lookahead.dependent_root, optimistic)
@@ -313,7 +468,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
     if qSyncPeriod == headSyncPeriod:
       let res = withState(node.dag.headState):
-        when consensusFork >= ConsensusFork.Altair:
+        when consensusFork.hasSyncCommittees:
           produceResponse(indexList,
                           forkyState.data.current_sync_committee.pubkeys.data,
                           forkyState.data.validators.asSeq)
@@ -322,7 +477,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
       return RestApiResponse.jsonResponseWOpt(res, optimistic)
     elif qSyncPeriod == (headSyncPeriod + 1):
       let res = withState(node.dag.headState):
-        when consensusFork >= ConsensusFork.Altair:
+        when consensusFork.hasSyncCommittees:
           produceResponse(indexList,
                           forkyState.data.next_sync_committee.pubkeys.data,
                           forkyState.data.validators.asSeq)
@@ -353,7 +508,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
       node.withStateForBlockSlotId(bsi):
         let res = withState(state):
-          when consensusFork >= ConsensusFork.Altair:
+          when consensusFork.hasSyncCommittees:
             produceResponse(indexList,
                             forkyState.data.current_sync_committee.pubkeys.data,
                             forkyState.data.validators.asSeq)
@@ -443,6 +598,11 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
       optimistic = node.getShufflingOptimistic(
         qepoch.attester_dependent_slot, lookahead.dependent_root)
+
+    if node.dag.cfg.consensusForkAtEpoch(qepoch) >= ConsensusFork.Izar:
+      return RestApiResponse.jsonResponseWRoot(
+        node.dag.pqPtcDuties(lookahead.ptcs, qepoch, indexList),
+        lookahead.dependent_root, optimistic)
 
     RestApiResponse.jsonResponseWRoot(
       duties, lookahead.dependent_root, optimistic)
@@ -593,7 +753,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
   # https://github.com/ethereum/beacon-APIs/blob/e76cf1c173be80101e130266cd08f9a108442a97/apis/validator/block.v4.yaml
   router.api(MethodPost, "/eth/v4/validator/blocks/{slot}") do (
-      slot: Slot, randao_reveal: Option[ValidatorSig],
+      slot: Slot, randao_reveal: Option[string],
       graffiti: Option[GraffitiBytes],
       skip_randao_verification: Option[string],
       include_payload: Option[string],
@@ -633,7 +793,8 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
             return RestApiResponse.jsonError(
               Http400, InvalidSkipRandaoVerificationValue)
           true
-      qrandao =
+      # A BLS signature, or for PQ the SSZ encoding of a VRF proof
+      qrandaoValue =
         if randao_reveal.isNone():
           return RestApiResponse.jsonError(Http400, MissingRandaoRevealValue)
         else:
@@ -667,7 +828,10 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
             return RestApiResponse.jsonError(
               Http400, "Invalid include_payload value")
       qbuilderConfig =
-        if contentBody.isNone():
+        if consensusVersion == ConsensusFork.Izar:
+          # PQ blocks are self-built: there is no builder to configure
+          default(gloas_mev.BuilderConfig)
+        elif contentBody.isNone():
           return RestApiResponse.jsonError(Http400, EmptyRequestBodyError)
         else:
           let dres = decodeBodyJsonOrSsz(
@@ -693,12 +857,26 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
       return RestApiResponse.jsonError(
         Http400, "Eth-Consensus-Version does not match the requested slot")
 
+    if consensusVersion == ConsensusFork.Izar:
+      if qskip_randao_verification:
+        # Every VRF proof is verified
+        return RestApiResponse.jsonError(
+          Http400, InvalidSkipRandaoVerificationValue)
+      return await node.producePqBlockV4(
+        qhead, qslot, proposer, qrandaoValue, qgraffiti, qinclude_payload,
+        contentType)
+
+    let qrandao = decodeString(ValidatorSig, qrandaoValue).valueOr:
+      return RestApiResponse.jsonError(Http400, InvalidRandaoRevealValue,
+                                       $error)
+
     if not node.verifyRandao(
         qslot, proposer, qrandao, qskip_randao_verification):
       return RestApiResponse.jsonError(Http400, InvalidRandaoRevealValue)
 
     withConsensusFork(consensusVersion):
-      when consensusFork >= ConsensusFork.Gloas:
+      when consensusFork >= ConsensusFork.Gloas and
+          consensusFork != ConsensusFork.Izar:
         let contents = (await node.makeBlockAndMaybeEnvelopeForHeadAndSlot(
             consensusFork, proposer, qrandao, qgraffiti, qhead, qslot,
             qbuilderConfig)).valueOr:
@@ -725,7 +903,6 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
         if contents.payloadAvailable and not payloadIncluded:
           when consensusFork >= ConsensusFork.Heze:
             debugHezeComment "stub: cache produced Heze payload envelope"
-            debugIzarComment "stub: cache produced Izar payload envelope"
           else:
             node.producedPayloadContents = Opt.some(
               gloas.SignedExecutionPayloadEnvelopeContents(
@@ -882,8 +1059,14 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
                             InvalidAttestationDataRootValueError, $res.error())
         res.get()
 
+    let qfork = node.dag.cfg.consensusForkAtEpoch(qslot.epoch)
+
+    if qfork == ConsensusFork.Izar:
+      # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#attestation-aggregation
+      return RestApiResponse.jsonError(
+        Http400, UnsupportedForkError, "PQ attestations are not aggregated")
+
     let
-      qfork = node.dag.cfg.consensusForkAtEpoch(qslot.epoch)
       forked =
         if qfork >= ConsensusFork.Gloas:
           let attestation =
@@ -918,7 +1101,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
     let
       headerVersion = request.headers.getString("eth-consensus-version")
-      consensusVersion = ConsensusFork.init(headerVersion)
+      consensusVersion = node.consensusVersionOrIzar(headerVersion)
     if consensusVersion.isNone():
       return RestApiResponse.jsonError(Http400, FailedToObtainConsensusForkError)
 
@@ -938,8 +1121,11 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
                                          $UnsupportedForkError)
       of ConsensusFork.Electra .. ConsensusFork.Fulu:
         addDecodedProofs(electra.SignedAggregateAndProof)
-      of ConsensusFork.Gloas .. ConsensusFork.Izar:
+      of ConsensusFork.Gloas, ConsensusFork.Heze:
         addDecodedProofs(gloas.SignedAggregateAndProof)
+      of ConsensusFork.Izar:
+        return RestApiResponse.jsonError(
+          Http400, UnsupportedForkError, "PQ attestations are not aggregated")
 
     await allFutures(proofs)
     for future in proofs:
@@ -992,7 +1178,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
       if uint64(request.committee_index) >= uint64(MAX_COMMITTEES_PER_SLOT):
         return RestApiResponse.jsonError(Http400,
                                          InvalidCommitteeIndexValueError)
-      if uint64(request.validator_index) >= node.dag.headState.validators.lenu64:
+      if uint64(request.validator_index) >= node.dag.headState.validatorsLen:
         return RestApiResponse.jsonError(Http400,
                                          InvalidValidatorIndexValueError)
       if wallSlot > request.slot + 1:
@@ -1008,6 +1194,29 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
           else:
             return RestApiResponse.jsonError(Http400,
                                              SlotNotInNextWallSlotEpochError)
+
+      if shufflingRef.isPq:
+        let
+          committees_per_slot = get_committee_count_per_slot(shufflingRef)
+          committee_index = CommitteeIndex.init(
+              request.committee_index.uint64, committees_per_slot).valueOr:
+            return RestApiResponse.jsonError(Http400,
+                                             InvalidCommitteeIndexValueError)
+        withState(node.dag.headState):
+          when consensusFork == ConsensusFork.Izar:
+            if not is_active_validator(
+                forkyState.data.validators.item(request.validator_index),
+                request.slot.epoch):
+              return RestApiResponse.jsonError(Http400, ValidatorNotActive)
+
+        # No validator aggregates in PQ
+        node.consensusManager[].actionTracker.registerDuty(
+          request.slot,
+          compute_subnet_for_attestation_pq(
+            committees_per_slot, request.slot, committee_index),
+          request.validator_index, false)
+        # TODO PQ: validator monitor, which knows validators by BLS key
+        continue
 
       let subnet_id = compute_subnet_for_attestation(
         get_committee_count_per_slot(shufflingRef), request.slot,
@@ -1051,11 +1260,15 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
           if item.until_epoch < node.dag.cfg.ALTAIR_FORK_EPOCH:
             return RestApiResponse.jsonError(Http400,
                                              EpochFromTheIncorrectForkError)
-          if uint64(item.validator_index) >= node.dag.headState.validators.lenu64:
+          if uint64(item.validator_index) >= node.dag.headState.validatorsLen:
             return RestApiResponse.jsonError(Http400,
                                              InvalidValidatorIndexValueError)
           res.add(item)
         res
+
+    if node.dag.headState.kind == ConsensusFork.Izar:
+      # PQ removes sync committees
+      return RestApiResponse.jsonError(Http400, PqUnsupportedError)
 
     for item in subscriptions:
       let validator_pubkey =
@@ -1243,11 +1456,21 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
     contentBody: Option[ContentBody]) -> RestApiResponse:
     if contentBody.isNone():
       return RestApiResponse.jsonError(Http400, EmptyRequestBodyError)
-    let
-      preferences = decodeBodyJsonOrSsz(seq[SignedProposerPreferences],
-                                        contentBody.get()).valueOr:
-        return RestApiResponse.jsonError(Http400, InvalidProposerPreferencesError)
-      pending = preferences.mapIt(node.router.routeProposerPreferences(it))
+    let pending =
+      if node.consensusVersionOrIzar(
+          request.headers.getString("eth-consensus-version")) ==
+            Opt.some(ConsensusFork.Izar):
+        let preferences = decodeBodyJsonOrSsz(
+            seq[PqSignedProposerPreferences], contentBody.get()).valueOr:
+          return RestApiResponse.jsonError(
+            Http400, InvalidProposerPreferencesError)
+        preferences.mapIt(node.router.routePqProposerPreferences(it))
+      else:
+        let preferences = decodeBodyJsonOrSsz(
+            seq[SignedProposerPreferences], contentBody.get()).valueOr:
+          return RestApiResponse.jsonError(
+            Http400, InvalidProposerPreferencesError)
+        preferences.mapIt(node.router.routeProposerPreferences(it))
 
     var failures: seq[RestIndexedErrorMessageItem]
     for index, future in pending:

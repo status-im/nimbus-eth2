@@ -131,6 +131,12 @@ type
     SECONDS_PER_ETH1_BLOCK*: uint64
     MIN_VALIDATOR_WITHDRAWABILITY_DELAY*: uint64
     MIN_BUILDER_WITHDRAWABILITY_DELAY*: uint64
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY*: uint64
+      ## Temporary and only for testing: a devnet lowers it to put its
+      ## validators into fewer, larger committees
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#attesting-set
+    CORE_SIZE*: uint64
+    ORBIT_SIZE*: uint64
     SHARD_COMMITTEE_PERIOD*: uint64
     ETH1_FOLLOW_DISTANCE*: uint64
 
@@ -343,6 +349,12 @@ when const_preset == "mainnet":
     MIN_VALIDATOR_WITHDRAWABILITY_DELAY: 256,
     # 2**6 (= 64) epochs
     MIN_BUILDER_WITHDRAWABILITY_DELAY: 64,
+    # 2**14 (= 16,384) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
+    # 7 * 2**10 (= 7,168) validators
+    CORE_SIZE: 7168,
+    # 2**10 (= 1,024) validators
+    ORBIT_SIZE: 1024,
     # 2**8 (= 256) epochs ~27 hours
     SHARD_COMMITTEE_PERIOD: 256,
     # 2**11 (= 2,048) Eth1 blocks ~8 hours
@@ -367,7 +379,8 @@ when const_preset == "mainnet":
     # ---------------------------------------------------------------
     REORG_HEAD_WEIGHT_THRESHOLD: 20,
     REORG_MAX_EPOCHS_SINCE_FINALIZATION: 2,
-    ATTESTER_SLASHINGS_DISABLED_EPOCH: FAR_FUTURE_EPOCH,
+    # January 7, 2027, 06:27:35am UTC
+    ATTESTER_SLASHINGS_DISABLED_EPOCH: Epoch(501248),
 
     # Deposit contract
     # ---------------------------------------------------------------
@@ -560,6 +573,12 @@ elif const_preset == "gnosis":
     MIN_VALIDATOR_WITHDRAWABILITY_DELAY: 256,
     # 2**6 (= 64) epochs
     MIN_BUILDER_WITHDRAWABILITY_DELAY: 64,
+    # 2**14 (= 16,384) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
+    # 7 * 2**10 (= 7,168) validators
+    CORE_SIZE: 7168,
+    # 2**10 (= 1,024) validators
+    ORBIT_SIZE: 1024,
     # 2**8 (= 256) epochs ~27 hours
     SHARD_COMMITTEE_PERIOD: 256,
     # 2**11 (= 2,048) Eth1 blocks ~8 hours
@@ -771,6 +790,12 @@ elif const_preset == "minimal":
     MIN_VALIDATOR_WITHDRAWABILITY_DELAY: 256,
     # 2**1 (= 2) epochs
     MIN_BUILDER_WITHDRAWABILITY_DELAY: 2,
+    # 2**14 (= 16,384) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
+    # 7 * 2**10 (= 7,168) validators
+    CORE_SIZE: 7168,
+    # 2**10 (= 1,024) validators
+    ORBIT_SIZE: 1024,
     # [customized] higher frequency of committee turnover and faster time to acceptable voluntary exit
     SHARD_COMMITTEE_PERIOD: 64,
     # [customized] process deposits more quickly, but insecure
@@ -795,7 +820,7 @@ elif const_preset == "minimal":
     # ---------------------------------------------------------------
     REORG_HEAD_WEIGHT_THRESHOLD: 20,
     REORG_MAX_EPOCHS_SINCE_FINALIZATION: 2,
-    ATTESTER_SLASHINGS_DISABLED_EPOCH: Epoch(uint64.high),
+    ATTESTER_SLASHINGS_DISABLED_EPOCH: FAR_FUTURE_EPOCH,
 
     # Deposit contract
     # ---------------------------------------------------------------
@@ -1132,6 +1157,7 @@ proc readRuntimeConfig*(
   checkCompatibility MESSAGE_DOMAIN_INVALID_SNAPPY
   checkCompatibility MESSAGE_DOMAIN_VALID_SNAPPY
   checkCompatibility ATTESTATION_SUBNET_COUNT
+  checkCompatibility ATTESTATION_SUBNET_COUNT_IZAR
   checkCompatibility ATTESTATION_SUBNET_EXTRA_BITS
   checkCompatibility ATTESTATION_SUBNET_PREFIX_BITS
 

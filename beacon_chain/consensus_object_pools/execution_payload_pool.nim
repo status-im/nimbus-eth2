@@ -98,6 +98,18 @@ proc addBid*(
 
   slotData.highestBids[key] = signedBid
 
+proc addBid*(
+    pool: var ExecutionPayloadBidPool,
+    signedBid: izar.SignedExecutionPayloadBid,
+    payloadAvailability: PayloadAvailability,
+    wallTime: BeaconTime) =
+  ## The pool tells which bids have been seen, for which the message is
+  ## enough. Proposals of Izar take no bids from it: the leanXMSS
+  ## signature of the bid is not kept.
+  pool.addBid(
+    gloas.SignedExecutionPayloadBid(message: signedBid.message),
+    payloadAvailability, wallTime)
+
 func getHighestBidForSlotAndParent*(
     pool: var ExecutionPayloadBidPool, slot: Slot,
     parentBlockRoot: Eth2Digest, payloadAvailability: PayloadAvailability

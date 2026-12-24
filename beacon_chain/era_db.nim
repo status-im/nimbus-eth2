@@ -243,13 +243,17 @@ proc verify*(f: EraFile, cfg: RuntimeConfig): Result[Eth2Digest, string] =
           return err("Block slot does not match era index")
         if blck[].root != state[].get_block_root_at_slot(blck[].slot):
           return err("Block does not match state")
-        if slot > GENESIS_SLOT:
+        # PQ blocks carry XMSS signatures, which era verification skips
+        if slot > GENESIS_SLOT and state[].kind != ConsensusFork.Izar:
           let
             proposer = blck[].proposer_index
             key = withState(state[]):
               if proposer >= forkyState.data.validators.lenu64:
                 return err("Invalid proposer in block")
-              forkyState.data.validators.item(proposer).pubkey
+              when consensusFork == ConsensusFork.Izar:
+                default(ValidatorPubKey)
+              else:
+                forkyState.data.validators.item(proposer).pubkey
             cooked = key.load()
             sig = blck[].signature.load()
 
@@ -521,7 +525,6 @@ iterator getBlockIds*(
     # `case` ensures we're on a fork for which the `PartialBeaconState`
     # definition is consistent
     debugHezeComment "actually do this"
-    debugIzarComment "actually do this"
     case db.cfg.consensusForkAtEpoch(slot.epoch)
     of ConsensusFork.Phase0 .. ConsensusFork.Izar:
       let stateSlot = (slot.era() + 1).start_slot()

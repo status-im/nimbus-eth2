@@ -687,6 +687,84 @@ type
         defaultValue: 10
         name: "local-block-value-boost" .}: uint8
 
+      vrfCacheUrl* {.
+        hidden
+        desc: "URL or path of the `.vrf` file of the genesis tooling of the " &
+              "PQ network: per validator index, the root of its VRF key and the " &
+              "cache of the key. By default, the `.vrf` file beside the `.xmss` " &
+              "file of --xmss-cache-url. Without it, the VRF trees of local " &
+              "validators are hashed at startup"
+        name: "vrf-cache-url" .}: Option[string]
+
+      vrfStateUrl* {.
+        hidden
+        desc: "Former name of --vrf-cache-url, which the ethereum-package " &
+              "passes"
+        name: "vrf-state-url" .}: Option[string]
+
+      xmssCacheUrl* {.
+        hidden
+        desc: "URL or path of the `.xmss` file of the genesis tooling of the " &
+              "PQ network: per validator index, the cache of its leanXMSS key. " &
+              "By default, the `.xmss` file beside the `.vrf` file of " &
+              "--vrf-cache-url. The ranges of the keys are read from the " &
+              "`.json` file beside it. Without it, the trees of local " &
+              "validators are hashed at startup"
+        name: "xmss-cache-url" .}: Option[string]
+
+      pqXmssLeaves* {.
+        hidden
+        desc: "Leaf indices `first:last` (or `full`) that the leanXMSS keys " &
+              "of the PQ network are built over; by default, `xmss_leaves` of " &
+              "the `.json` file of the genesis tooling"
+        name: "pq-xmss-leaves" .}: Option[string]
+
+      pqVrfSlots* {.
+        hidden
+        desc: "Slots `first:last` (or `full`) that the VRF keys of the PQ " &
+              "network are built over; by default, `vrf_slots` of the `.json` " &
+              "file of the genesis tooling"
+        name: "pq-vrf-slots" .}: Option[string]
+
+      telemetryEvents* {.
+        hidden
+        desc: "Families of measurement events to export as OTLP logs, " &
+              "separated by commas: `cl`, `cl-attestation`, `orbit`. The " &
+              "OTEL_EXPORTER_OTLP_LOGS_* variables of the environment set " &
+              "the receiver, and eth.node.id in OTEL_RESOURCE_ATTRIBUTES " &
+              "names the node"
+        name: "telemetry-events" .}: Option[string]
+
+      telemetryAttestationSlots* {.
+        hidden
+        desc: "Positions in the epoch of the slots whose single " &
+              "attestations the `cl-attestation` measurement events " &
+              "record, separated by commas; all slots by default"
+        name: "telemetry-attestation-slots" .}: Option[string]
+
+      pqSeedMnemonicFile* {.
+        hidden
+        desc: "File with the mnemonic that the post-quantum keys of local " &
+              "validators derive from (ERC-8517): the validator whose BLS " &
+              "key is at index i of the mnemonic uses account i. Without " &
+              "it, the keys derive from the BLS keys of the validators"
+        name: "pq-seed-mnemonic-file" .}: Option[InputFile]
+
+      pqSeedAccountMin* {.
+        hidden
+        desc: "First account of the mnemonic of --pq-seed-mnemonic-file " &
+              "that a local validator may have"
+        defaultValue: 0
+        name: "pq-seed-account-min" .}: uint64
+
+      pqSeedAccountMax* {.
+        hidden
+        desc: "Account of the mnemonic of --pq-seed-mnemonic-file after " &
+              "the last one that a local validator may have; 0 looks " &
+              "through the 131072 accounts from the first one"
+        defaultValue: 0
+        name: "pq-seed-account-max" .}: uint64
+
       historyMode* {.
         desc: "Retention strategy for historical data (prune/archive/column-archive)"
         defaultValue: HistoryMode.Prune
@@ -1148,6 +1226,75 @@ type
       defaultValue: false
       name: "batch-attestations".}: bool
 
+    numThreads* {.
+      defaultValue: 0,
+      desc: "Number of threads that make the XMSS signatures of PQ " &
+            "validators (\"0\" = use as many threads as there are CPU " &
+            "cores available)"
+      name: "num-threads" .}: int
+
+    vrfCacheUrl* {.
+      hidden
+      desc: "URL or path of the `.vrf` file of the genesis tooling of the " &
+            "PQ network: per validator index, the root of its VRF key and the " &
+            "cache of the key. By default, the `.vrf` file beside the `.xmss` " &
+            "file of --xmss-cache-url. Without it, the VRF trees of local " &
+            "validators are hashed at startup"
+      name: "vrf-cache-url" .}: Option[string]
+
+    vrfStateUrl* {.
+      hidden
+      desc: "Former name of --vrf-cache-url, which the ethereum-package " &
+            "passes"
+      name: "vrf-state-url" .}: Option[string]
+
+    xmssCacheUrl* {.
+      hidden
+      desc: "URL or path of the `.xmss` file of the genesis tooling of the " &
+            "PQ network: per validator index, the cache of its leanXMSS key. " &
+            "By default, the `.xmss` file beside the `.vrf` file of " &
+            "--vrf-cache-url. The ranges of the keys are read from the " &
+            "`.json` file beside it. Without it, the trees of local " &
+            "validators are hashed at startup"
+      name: "xmss-cache-url" .}: Option[string]
+
+    pqXmssLeaves* {.
+      hidden
+      desc: "Leaf indices `first:last` (or `full`) that the leanXMSS keys " &
+            "of the PQ network are built over; by default, `xmss_leaves` of " &
+            "the `.json` file of the genesis tooling"
+      name: "pq-xmss-leaves" .}: Option[string]
+
+    pqVrfSlots* {.
+      hidden
+      desc: "Slots `first:last` (or `full`) that the VRF keys of the PQ " &
+            "network are built over; by default, `vrf_slots` of the `.json` " &
+            "file of the genesis tooling"
+      name: "pq-vrf-slots" .}: Option[string]
+
+    pqSeedMnemonicFile* {.
+      hidden
+      desc: "File with the mnemonic that the post-quantum keys of the " &
+            "validators derive from (ERC-8517): the validator whose BLS " &
+            "key is at index i of the mnemonic uses account i. Without " &
+            "it, the keys derive from the BLS keys of the validators"
+      name: "pq-seed-mnemonic-file" .}: Option[InputFile]
+
+    pqSeedAccountMin* {.
+      hidden
+      desc: "First account of the mnemonic of --pq-seed-mnemonic-file " &
+            "that a validator may have"
+      defaultValue: 0
+      name: "pq-seed-account-min" .}: uint64
+
+    pqSeedAccountMax* {.
+      hidden
+      desc: "Account of the mnemonic of --pq-seed-mnemonic-file after the " &
+            "last one that a validator may have; 0 looks through the " &
+            "131072 accounts from the first one"
+      defaultValue: 0
+      name: "pq-seed-account-max" .}: uint64
+
     logFile* {.
       obsolete: "Logging to file has been deprecated since v1.5.3, see https://nimbus.guide/logging.html#logging-to-a-file"
       name: "log-file" .}: Option[OutFile]
@@ -1605,3 +1752,11 @@ proc engineApiUrls*(config: auto): seq[EngineApiUrl] =
     config.elUrls
 
   (elUrls & config.web3Urls).toFinalEngineApiUrls(config.jwtSecretOpt)
+
+func pqVrfCacheUrl*(config: BeaconNodeConf | ValidatorClientConf):
+    Option[string] =
+  ## --vrf-cache-url, or its former name --vrf-state-url
+  if config.vrfCacheUrl.isSome:
+    config.vrfCacheUrl
+  else:
+    config.vrfStateUrl

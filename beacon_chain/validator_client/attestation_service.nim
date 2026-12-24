@@ -416,7 +416,10 @@ proc produceAndPublishAggregatesV2(
       var res: seq[Future[bool].Raising([CancelledError])]
       for item in aggregateItems:
         withAttestation(attestation):
-          when consensusFork >= ConsensusFork.Gloas:
+          when consensusFork == ConsensusFork.Izar:
+            # PQ attestations are not aggregated
+            discard
+          elif consensusFork >= ConsensusFork.Gloas:
             let proof =
               gloas.AggregateAndProof(
                 aggregator_index: item.aggregator_index,
@@ -472,6 +475,153 @@ proc produceAndPublishAggregatesV2(
         not_accepted = statistics[2], delay = delay, slot = slot,
         committee_index = committee_index
 
+func isOnly(bits: izar.CommitteeBits, committee_index: CommitteeIndex): bool =
+  ## Whether ``bits`` name ``committee_index`` and no other committee.
+  var count = 0
+  for index in bits.get_committee_indices():
+    if index != committee_index:
+      return false
+    inc count
+  count == 1
+
+proc produceAndPublishPqAttestations(
+    service: AttestationServiceRef,
+    slot: Slot,
+    duties: seq[DutyAndProof]
+): Future[AttestationData] {.
+   async: (raises: [CancelledError, ValidatorApiError]).} =
+  ## `produceAndPublishAttestationsV2` for Izar: attestations are
+  ## signed with the XMSS keys of the validators and published as
+  ## `PqSingleAttestation`.
+  let
+    vc = service.client
+    fork = vc.forkAtEpoch(slot.epoch)
+    genesisRoot = vc.beaconGenesis.genesis_validators_root
+    data = await vc.produceAttestationData(
+      slot,
+      CommitteeIndex(0),
+      vc.getMode()[FnKind.produceAttestationData])
+    signingRoot = compute_attestation_signing_root(fork, genesisRoot, data)
+
+    registeredRes =
+      vc.attachedValidators[].slashingProtection.withContext:
+        var tmp: seq[RegisteredAttestation]
+        for duty in duties:
+          if (duty.data.slot != data.slot):
+            warn "Inconsistent validator duties during attestation signing",
+                  pubkey = shortLog(duty.data.pubkey),
+                  duty_slot = duty.data.slot,
+                  duty_index = duty.data.committee_index,
+                  attestation_slot = data.slot
+            continue
+
+          let
+            validator =
+              vc.getValidatorForDuties(
+                  duty.data.pubkey, duty.data.slot).valueOr:
+                continue
+            validator_index =
+              validator.index.expect("duty validator should have index")
+
+          # Slashing protection is keyed by the keystore key, as it is for
+          # the PQ validators of a beacon node
+          registerAttestationInContext(
+            validator_index, validator.pubkey, data.source.epoch,
+            data.target.epoch, signingRoot).isOkOr:
+            warn "Slashing protection activated for attestation",
+                validator = validatorLog(validator),
+                attestationData = shortLog(data),
+                signingRoot = shortLog(signingRoot),
+                badVoteDetails = $error
+            continue
+
+          tmp.add(RegisteredAttestation(
+            validator: validator,
+            validator_index: validator_index,
+            committee_index: duty.data.committee_index,
+            index_in_committee: duty.data.validator_committee_index,
+            committee_len: int(duty.data.committee_length),
+            data: data
+          ))
+        tmp
+
+  if registeredRes.isErr():
+    warn "Could not update slashing database, skipping attestation duties",
+         reason = registeredRes.error()
+    return
+
+  let
+    registered = registeredRes[]
+    signed =
+      block:
+        var res: seq[PqSingleAttestation]
+        let pending = registered.mapIt(
+          it.validator.getPqAttestationSignature(fork, genesisRoot, it.data))
+        try:
+          await allFutures(pending)
+        except CancelledError as exc:
+          debug "Attestation signature process was interrupted"
+          await noCancel allFutures(pending.mapIt(it.cancelAndWait()))
+          raise exc
+        for index, future in pending.pairs():
+          # Futures that are neither cancelled nor able to fail
+          let signature = future.value.valueOr:
+            warn "Unable to sign attestation",
+                 reason = error,
+                 validator = shortLog(registered[index].validator),
+                 attestation = shortLog(registered[index].data)
+            continue
+          res.add(PqSingleAttestation(
+            committee_index: distinctBase(registered[index].committee_index),
+            attester_index: distinctBase(registered[index].validator_index),
+            data: data,
+            signature: signature))
+        res
+
+  for it in registered:
+    it.validator.doppelgangerActivity(slot.epoch)
+
+  let delay = vc.getDelay(slot.attestation_deadline(
+    vc.timeParams, ConsensusFork.Izar))
+
+  if len(signed) == 0:
+    debug "No attestations to publish", slot = slot, delay = delay,
+          duties_count = len(duties)
+    return data
+
+  debug "Sending attestations", count = len(signed), delay = delay
+
+  let accepted = await vc.submitPoolAttestationsV2(
+    signed, ConsensusFork.Izar, vc.getMode()[FnKind.submitPoolAttestations])
+  if accepted:
+    beacon_attestations_sent.inc(len(signed).int64)
+    beacon_attestation_sent_delay.observe(delay.toFloatSeconds())
+    notice "Attestations published", slot = slot, count = len(signed),
+           attestation = shortLog(data), delay = delay
+  else:
+    warn "Attestations were not accepted by beacon node", slot = slot,
+         count = len(signed)
+  data
+
+proc publishPqAttestations(
+    service: AttestationServiceRef,
+    slot: Slot,
+    duties: seq[DutyAndProof]
+) {.async: (raises: [CancelledError]).} =
+  ## `publishAttestationsAndAggregatesV2` for Izar, where no validator
+  ## aggregates.
+  let vc = service.client
+
+  debug "Producing attestations", slot = slot, duties_count = len(duties),
+        delay = vc.getDelay(slot.attestation_deadline(
+          vc.timeParams, ConsensusFork.Izar))
+
+  try:
+    discard await service.produceAndPublishPqAttestations(slot, duties)
+  except ValidatorApiError as exc:
+    warn "Unable to proceed attestations", slot = slot,
+         duties_count = len(duties), reason = exc.getFailureReason()
+
 proc publishAttestationsAndAggregatesV2(
     service: AttestationServiceRef,
     slot: Slot,
@@ -483,6 +633,10 @@ proc publishAttestationsAndAggregatesV2(
 
   if consensusFork < ConsensusFork.Electra:
     warn "Unsupported fork for attestations", consensusFork
+    return
+
+  if consensusFork == ConsensusFork.Izar:
+    await service.publishPqAttestations(slot, duties)
     return
 
   block:

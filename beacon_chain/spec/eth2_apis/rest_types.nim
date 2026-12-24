@@ -69,7 +69,7 @@ type
   RestValidatorIndex* = distinct uint64
 
   ValidatorQueryKind* {.pure.} = enum
-    Index, Key
+    Index, Key, XmssKey
 
   ValidatorIndexError* {.pure.} = enum
     UnsupportedValue, TooHighValue
@@ -80,6 +80,9 @@ type
       index*: RestValidatorIndex
     of ValidatorQueryKind.Key:
       key*: ValidatorPubKey
+    of ValidatorQueryKind.XmssKey:
+      xmssKey*: XMSSPubkey
+        ## PQ registries have XMSS public keys
 
   ValidatorFilterKind* {.pure.} = enum
     PendingInitialized, PendingQueued,
@@ -171,6 +174,28 @@ type
     validator_index*: ValidatorIndex
     slot*: Slot
 
+  # The duties of PQ validators carry the XMSS public key. There is no
+  # beacon-APIs specification for PQ yet: the shapes are those used on the PQ
+  # devnet.
+  RestPqAttesterDuty* = object
+    pubkey*: XMSSPubkey
+    validator_index*: ValidatorIndex
+    committee_index*: CommitteeIndex
+    committee_length*: uint64
+    committees_at_slot*: uint64
+    validator_committee_index*: uint64
+    slot*: Slot
+
+  RestPqProposerDuty* = object
+    pubkey*: XMSSPubkey
+    validator_index*: ValidatorIndex
+    slot*: Slot
+
+  RestPqPtcDuty* = object
+    pubkey*: XMSSPubkey
+    validator_index*: ValidatorIndex
+    slot*: Slot
+
   # https://github.com/ethereum/beacon-APIs/blob/v5.0.0-beta.0/apis/beacon/states/ptc.yaml#L37-L47
   RestPtcCommittee* = object
     slot*: Slot
@@ -256,10 +281,24 @@ type
     status*: string
     validator*: Validator
 
+  RestPqValidator* = object
+    index*: ValidatorIndex
+    balance*: string
+    status*: string
+    validator*: PqValidator
+
   RestValidatorIdentity* = object
     index*: ValidatorIndex
     pubkey*: ValidatorPubKey
     activation_epoch*: Epoch
+
+  RestPqValidatorIdentity* = object
+    index*: ValidatorIndex
+    pubkey*: XMSSPubkey
+    activation_epoch*: Epoch
+
+  RestBlockSignature* = distinct seq[byte]
+    ## Signature of a block header: BLS, or XMSS for PQ blocks
 
   RestBlockHeader* = object
     slot*: Slot
@@ -270,7 +309,7 @@ type
 
   RestSignedBlockHeader* = object
     message*: RestBlockHeader
-    signature*: ValidatorSig
+    signature*: RestBlockSignature
 
   RestBlockHeaderInfo* = object
     root*: Eth2Digest
@@ -384,8 +423,8 @@ type
     of ConsensusFork.Electra:   electraData*:   ElectraSignedBlockContents
     of ConsensusFork.Fulu:      fuluData*:      FuluSignedBlockContents
     of ConsensusFork.Gloas:     gloasData*:     gloas.SignedBeaconBlock
+    of ConsensusFork.Izar:        izarData*:        izar.SignedBeaconBlock
     of ConsensusFork.Heze:      hezeData*:      heze.SignedBeaconBlock
-    of ConsensusFork.Izar:      izarData*:      izar.SignedBeaconBlock
 
   ProduceBlockResponseV3* = ForkedMaybeBlindedBeaconBlock
 
@@ -396,15 +435,15 @@ type
     kzg_proofs*:                 fulu.KzgProofs
     blobs*:                      deneb.Blobs
 
-  HezeProducedBlockContents* = object
-    `block`*:                    heze.BeaconBlock
-    execution_payload_envelope*: heze.ExecutionPayloadEnvelope
+  PqProducedBlockContents* = object
+    `block`*:                    izar.BeaconBlock
+    execution_payload_envelope*: izar.PqExecutionPayloadEnvelope
     kzg_proofs*:                 fulu.KzgProofs
     blobs*:                      deneb.Blobs
 
-  IzarProducedBlockContents* = object
-    `block`*:                    izar.BeaconBlock
-    execution_payload_envelope*: izar.ExecutionPayloadEnvelope
+  HezeProducedBlockContents* = object
+    `block`*:                    heze.BeaconBlock
+    execution_payload_envelope*: heze.ExecutionPayloadEnvelope
     kzg_proofs*:                 fulu.KzgProofs
     blobs*:                      deneb.Blobs
 
@@ -412,10 +451,10 @@ type
     case kind*: ConsensusFork
     of ConsensusFork.Gloas:
       gloasData*: GloasProducedBlockContents
+    of ConsensusFork.Izar:
+      izarData*: PqProducedBlockContents
     of ConsensusFork.Heze:
       hezeData*: HezeProducedBlockContents
-    of ConsensusFork.Izar:
-      izarData*: IzarProducedBlockContents
     else:
       discard
 
@@ -667,6 +706,13 @@ type
   GetAggregatedAttestationResponse* = DataEnclosedObject[phase0.Attestation]
   GetAttesterDutiesResponse* = DataRootEnclosedObject[seq[RestAttesterDuty]]
   GetPtcDutiesResponse* = DataRootEnclosedObject[seq[RestPtcDuty]]
+  GetPqAttesterDutiesResponse* =
+    DataRootEnclosedObject[seq[RestPqAttesterDuty]]
+  GetPqPtcDutiesResponse* = DataRootEnclosedObject[seq[RestPqPtcDuty]]
+  GetPqProposerDutiesResponse* =
+    DataRootEnclosedObject[seq[RestPqProposerDuty]]
+  GetPqStateValidatorResponse* = DataEnclosedObject[RestPqValidator]
+  GetPqStateValidatorsResponse* = DataOptimisticObject[seq[RestPqValidator]]
   GetBlockHeaderResponse* = DataOptimisticAndFinalizedObject[RestBlockHeaderInfo]
   GetBlockHeadersResponse* = DataEnclosedObject[seq[RestBlockHeaderInfo]]
   GetBlockRootResponse* = DataOptimisticObject[RestRoot]
@@ -805,15 +851,15 @@ func `==`*(a, b: RestValidatorIndex): bool {.borrow.}
 template withForkyBlck*(
     x: RestPublishedSignedBlockContents, body: untyped): untyped =
   case x.kind
-  of ConsensusFork.Izar:
-    const consensusFork {.inject, used.} = ConsensusFork.Izar
-    template forkyData: untyped {.inject, used.} = x.izarData
-    template forkyBlck: untyped {.inject, used.} = x.izarData
-    body
   of ConsensusFork.Heze:
     const consensusFork {.inject, used.} = ConsensusFork.Heze
     template forkyData: untyped {.inject, used.} = x.hezeData
     template forkyBlck: untyped {.inject, used.} = x.hezeData
+    body
+  of ConsensusFork.Izar:
+    const consensusFork {.inject, used.} = ConsensusFork.Izar
+    template forkyData: untyped {.inject, used.} = x.izarData
+    template forkyBlck: untyped {.inject, used.} = x.izarData
     body
   of ConsensusFork.Gloas:
     const consensusFork {.inject, used.} = ConsensusFork.Gloas
@@ -867,13 +913,13 @@ template withForkyProducedBlockContents*(
     const consensusFork {.inject, used.} = ConsensusFork.Gloas
     template forkyContents: untyped {.inject, used.} = x.gloasData
     body
-  of ConsensusFork.Heze:
-    const consensusFork {.inject, used.} = ConsensusFork.Heze
-    template forkyContents: untyped {.inject, used.} = x.hezeData
-    body
   of ConsensusFork.Izar:
     const consensusFork {.inject, used.} = ConsensusFork.Izar
     template forkyContents: untyped {.inject, used.} = x.izarData
+    body
+  of ConsensusFork.Heze:
+    const consensusFork {.inject, used.} = ConsensusFork.Heze
+    template forkyContents: untyped {.inject, used.} = x.hezeData
     body
   else:
     raiseAssert "produceBlockV4: unsupported fork " & $x.kind
@@ -881,10 +927,10 @@ template withForkyProducedBlockContents*(
 template ProducedBlockContents*(kind: static ConsensusFork): typedesc =
   when kind == ConsensusFork.Gloas:
     GloasProducedBlockContents
+  elif kind == ConsensusFork.Izar:
+    PqProducedBlockContents
   elif kind == ConsensusFork.Heze:
     HezeProducedBlockContents
-  elif kind == ConsensusFork.Izar:
-    IzarProducedBlockContents
   else:
     {.error: "ProducedBlockContents unsupported in " & $kind.}
 
@@ -892,11 +938,11 @@ template init*(T: type ForkedProducedBlockContents,
                contents: GloasProducedBlockContents): T =
   T(kind: ConsensusFork.Gloas, gloasData: contents)
 template init*(T: type ForkedProducedBlockContents,
+               contents: PqProducedBlockContents): T =
+  T(kind: ConsensusFork.Izar, izarData: contents)
+template init*(T: type ForkedProducedBlockContents,
                contents: HezeProducedBlockContents): T =
   T(kind: ConsensusFork.Heze, hezeData: contents)
-template init*(T: type ForkedProducedBlockContents,
-               contents: IzarProducedBlockContents): T =
-  T(kind: ConsensusFork.Izar, izarData: contents)
 
 func init*(T: type ForkedSignedBeaconBlock,
            contents: RestPublishedSignedBlockContents): T =
@@ -918,10 +964,10 @@ func init*(T: type ForkedSignedBeaconBlock,
       ForkedSignedBeaconBlock.init(contents.fuluData.signed_block)
     of ConsensusFork.Gloas:
       ForkedSignedBeaconBlock.init(contents.gloasData)
-    of ConsensusFork.Heze:
-      ForkedSignedBeaconBlock.init(contents.hezeData)
     of ConsensusFork.Izar:
       ForkedSignedBeaconBlock.init(contents.izarData)
+    of ConsensusFork.Heze:
+      ForkedSignedBeaconBlock.init(contents.hezeData)
 
 func init*(t: typedesc[RestPublishedSignedBlockContents],
            blck: phase0.BeaconBlock, root: Eth2Digest,
@@ -1037,7 +1083,7 @@ func init*(t: typedesc[RestPublishedSignedBlockContents],
 
 func init*(t: typedesc[RestPublishedSignedBlockContents],
            contents: izar.BlockContents, root: Eth2Digest,
-           signature: ValidatorSig): RestPublishedSignedBlockContents =
+           signature: XMSSSignature): RestPublishedSignedBlockContents =
   RestPublishedSignedBlockContents(
     kind: ConsensusFork.Izar,
     izarData: izar.SignedBeaconBlock(
@@ -1065,11 +1111,20 @@ func init*(t: typedesc[BlockIdent], v: Eth2Digest): BlockIdent =
 func init*(t: typedesc[ValidatorIdent], v: ValidatorPubKey): ValidatorIdent =
   ValidatorIdent(kind: ValidatorQueryKind.Key, key: v)
 
+func init*(t: typedesc[ValidatorIdent], v: XMSSPubkey): ValidatorIdent =
+  ValidatorIdent(kind: ValidatorQueryKind.XmssKey, xmssKey: v)
+
 func init*(t: typedesc[RestValidator], index: ValidatorIndex,
            balance: Gwei, status: string,
            validator: Validator): RestValidator =
   RestValidator(index: index, balance: Base10.toString(balance),
                 status: status, validator: validator)
+
+func init*(t: typedesc[RestPqValidator], index: ValidatorIndex,
+           balance: Gwei, status: string,
+           validator: PqValidator): RestPqValidator =
+  RestPqValidator(index: index, balance: Base10.toString(balance),
+                  status: status, validator: validator)
 
 func init*(t: typedesc[RestValidatorIdentity], index: ValidatorIndex,
            pubkey: ValidatorPubKey,
@@ -1545,6 +1600,11 @@ func parse*(
     _: type ValidatorIdent, value: string): Result[ValidatorIdent, cstring] =
   # Either key or index depending on prefix
   if len(value) > 2 and (value[0] == '0') and (value[1] == 'x'):
+    if len(value) == 2 + 2 * XMSS_PUBKEY_SIZE:
+      # The key of a PQ validator; a BLS key is longer
+      let res = XMSSPubkey.fromHex(value).valueOr:
+        return err("Invalid XMSS public key")
+      return ok(ValidatorIdent(kind: ValidatorQueryKind.XmssKey, xmssKey: res))
     let res = ? ValidatorPubKey.fromHex(value)
     ok(ValidatorIdent(kind: ValidatorQueryKind.Key, key: res))
   else:

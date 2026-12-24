@@ -36,6 +36,8 @@ if [[ -n "${CACHE_DIR}" ]]; then
 fi
 
 pushd "${SUBREPO_DIR}"
-./download_test_vectors.sh
+# The submodule names an earlier release than `SPEC_VERSION`
+CONSENSUS_TEST_VECTOR_VERSIONS="${CONSENSUS_TEST_VECTOR_VERSIONS:-v1.7.3}" \
+  ./download_test_vectors.sh
 ./download_slashing_interchange_tests.sh
 popd

@@ -41,6 +41,7 @@
 #   slow itself, causes additional processing to recalculate the Merkle tree.
 
 import
+  std/[sets, tables],
   chronicles,
   results,
   stew/objects,
@@ -49,6 +50,8 @@ import
     beaconstate, eth2_merkleization, forks, helpers, signatures,
     state_transition_block, state_transition_epoch, validator,
   ]
+
+from std/sequtils import filterIt
 
 export results, extras, state_transition_block
 
@@ -59,18 +62,23 @@ logScope:
 proc verify_block_signature(
     state: ForkyBeaconState, signed_block: SomeForkySignedBeaconBlock):
     Result[void, cstring] =
-  let
-    proposer_index = signed_block.message.proposer_index
-  if proposer_index >= state.validators.lenu64:
-   return err("block: invalid proposer index")
+  when signed_block is izar.SigVerifiedSignedBeaconBlock or
+      signed_block is izar.TrustedSignedBeaconBlock:
+    # XMSS signatures carry no `TrustedSig` marker
+    ok()
+  else:
+    let
+      proposer_index = signed_block.message.proposer_index
+    if proposer_index >= state.validators.lenu64:
+      return err("block: invalid proposer index")
 
-  if not verify_block_signature(
-      state.fork, state.genesis_validators_root, signed_block.message.slot,
-      signed_block.root, state.validators[proposer_index].pubkey,
-      signed_block.signature):
-    return err("block: signature verification failed")
+    if not verify_block_signature(
+        state.fork, state.genesis_validators_root, signed_block.message.slot,
+        signed_block.root, state.validators[proposer_index].pubkey,
+        signed_block.signature):
+      return err("block: signature verification failed")
 
-  ok()
+    ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/phase0/beacon-chain.md#beacon-chain-state-transition-function
 func verifyStateRoot(
@@ -180,10 +188,378 @@ proc advance_slot(
 
   ok()
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-process_legacy_deposits
+func process_legacy_deposits*(
+    pre: heze.BeaconState, validators: openArray[PqValidator]):
+    seq[PendingDeposit] =
+  ## The pending deposits after the upgrade. A deposit for a validator names
+  ## its XMSS public key. Another deposit that names an XMSS public key is not
+  ## valid before the upgrade, and is dropped.
+  var validatorIndices: Table[ValidatorPubKey, int]
+  for i, validator in pre.validators:
+    validatorIndices[validator.pubkey] = i
+  for deposit in pre.pending_deposits:
+    var upgraded = deposit
+    validatorIndices.withValue(deposit.pubkey, index):
+      upgraded.pubkey = toDepositPubkey(validators[index[]].pubkey)
+    do:
+      if not is_legacy_pubkey(deposit.pubkey):
+        continue
+    result.add upgraded
+
+func xmssPubkeyOf(pq_data: heze.Bytes80): XMSSPubkey =
+  ## `XMSSPubkey(pq_data[:40])`
+  var pubkey: XMSSPubkey
+  pubkey.blob[0 ..< XMSS_PUBKEY_SIZE] =
+    pq_data.data.toOpenArray(0, XMSS_PUBKEY_SIZE - 1)
+  pubkey
+
+func vrfRootOf(pq_data: heze.Bytes80): VRFRoot =
+  ## `VRFRoot(pq_data[40:])`
+  var vrf_root: VRFRoot
+  vrf_root.blob[0 ..< VRF_VALUE_SIZE] =
+    pq_data.data.toOpenArray(XMSS_PUBKEY_SIZE, XMSS_PUBKEY_SIZE + VRF_VALUE_SIZE - 1)
+  vrf_root
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-get_upgrade_sweep_threshold
+func get_upgrade_sweep_threshold(
+    pre: heze.BeaconState, registration: heze.ValidatorPQRegistration): Gwei =
+  ## The sweep threshold for the validator of ``registration``: the one it
+  ## registered, or its maximum effective balance when that is out of range,
+  ## raised to its effective balance when below it.
+  let
+    validator = pre.validators.item(registration.validator_index)
+    requested = Gwei(
+      registration.sweep_threshold.uint64 * EFFECTIVE_BALANCE_INCREMENT.uint64)
+    sweep_threshold =
+      if requested < static(MIN_ACTIVATION_BALANCE.Gwei) or
+          requested > static(MAX_EFFECTIVE_BALANCE_IZAR.Gwei):
+        get_max_effective_balance(ConsensusFork.Heze, validator)
+      else:
+        requested
+  max(sweep_threshold, validator.effective_balance)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-upgrade_validators_to_izar
+func upgrade_validators_to_izar(
+    pre: heze.BeaconState, is_legacy: var seq[bool]): seq[PqValidator] =
+  ## The validators with the keys of their finalized registrations. A
+  ## validator without one gets keys derived from its BLS public key.
+  ## ``is_legacy`` is `is_legacy_validator` of each: whether it has the derived
+  ## XMSS public key, which a registration may name as well.
+  result = newSeqOfCap[PqValidator](pre.validators.len)
+  for validator in pre.validators:
+    # A validator with BLS withdrawal credentials gets no execution address,
+    # and its balance is locked
+    var execution_address: ExecutionAddress
+    if has_execution_withdrawal_credential(ConsensusFork.Heze, validator):
+      execution_address.data[0 .. 19] =
+        validator.withdrawal_credentials.data.toOpenArray(12, 31)
+    result.add PqValidator(
+      version: 0,
+      pubkey: compute_legacy_xmss_pubkey(validator.pubkey),
+      vrf_root: compute_legacy_vrf_root(validator.pubkey),
+      execution_address: execution_address,
+      max_effective_balance:
+        get_max_effective_balance(ConsensusFork.Heze, validator),
+      effective_balance: validator.effective_balance,
+      slashed: validator.slashed,
+      activation_eligibility_epoch: validator.activation_eligibility_epoch,
+      activation_epoch: validator.activation_epoch,
+      exit_epoch: validator.exit_epoch,
+      withdrawable_epoch: validator.withdrawable_epoch)
+
+  is_legacy = newSeq[bool](result.len)
+  for legacy in is_legacy.mitems:
+    legacy = true
+  let finalized_slot = pre.finalized_checkpoint.epoch.start_slot()
+  for registration in pre.validator_pq_registrations:
+    if registration.slot > finalized_slot:
+      continue
+    if registration.validator_index != registration.target_index:
+      continue
+    let
+      index = registration.validator_index
+      pubkey = xmssPubkeyOf(registration.pq_data)
+    is_legacy[index] = pubkey ==
+      compute_legacy_xmss_pubkey(pre.validators.item(index).pubkey)
+    result[index].pubkey = pubkey
+    result[index].vrf_root = vrfRootOf(registration.pq_data)
+    result[index].max_effective_balance =
+      get_upgrade_sweep_threshold(pre, registration)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-is_valid_consolidation
+func is_valid_consolidation(
+    post: izar.BeaconState, is_legacy: openArray[bool],
+    source_index, target_index: uint64): bool =
+  let
+    source_validator = post.validators.item(source_index)
+    target_validator = post.validators.item(target_index)
+  source_validator.activation_epoch <= get_current_epoch(post) and
+    not source_validator.slashed and
+    target_validator.exit_epoch == FAR_FUTURE_EPOCH and
+    not is_legacy[target_index]
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-apply_consolidation
+func apply_consolidation(
+    pre: heze.BeaconState, post: var izar.BeaconState,
+    source_index, target_index: uint64) =
+  ## Move the balance of the source, less what its pending withdrawals lock,
+  ## into the target, up to the sweep threshold of the target.
+  func saturating_sub(a, b: Gwei): Gwei =
+    if a > b: a - b else: 0.Gwei
+  let
+    target_capacity = saturating_sub(
+      post.validators.item(target_index).max_effective_balance,
+      post.balances.item(target_index))
+    unlocked_balance = saturating_sub(
+      post.balances.item(source_index),
+      get_pending_balance_to_withdraw(pre, ValidatorIndex(source_index)))
+    amount = min(target_capacity, unlocked_balance)
+  decrease_balance(post, ValidatorIndex(source_index), amount)
+  increase_balance(post, ValidatorIndex(target_index), amount)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-process_consolidations
+func process_consolidations(
+    pre: heze.BeaconState, post: var izar.BeaconState,
+    is_legacy: openArray[bool]) =
+  ## Apply the pending consolidations, then those via PQ registration, without
+  ## churn.
+  template consolidate(source_index, target_index: uint64) =
+    if is_valid_consolidation(post, is_legacy, source_index, target_index):
+      apply_consolidation(pre, post, source_index, target_index)
+
+  for consolidation in pre.pending_consolidations:
+    consolidate(consolidation.source_index, consolidation.target_index)
+
+  let finalized_slot = pre.finalized_checkpoint.epoch.start_slot()
+  for registration in pre.validator_pq_registrations:
+    if registration.slot > finalized_slot:
+      continue
+    if registration.validator_index == registration.target_index:
+      continue
+    if pre.validators.item(registration.validator_index).exit_epoch !=
+        FAR_FUTURE_EPOCH:
+      continue
+    consolidate(registration.validator_index, registration.target_index)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-initiate_legacy_validator_exits
+func initiate_legacy_validator_exits(
+    cfg: RuntimeConfig, pre: heze.BeaconState, post: var izar.BeaconState,
+    is_legacy: openArray[bool]) =
+  let
+    current_epoch = get_current_epoch(post)
+    withdrawable_epoch =
+      current_epoch + cfg.UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY
+  for index in 0 ..< pre.validators.len:
+    if not is_legacy[index]:
+      continue
+    let pre_validator = pre.validators.item(index)
+    # A slashed validator keeps its withdrawable epoch, so that
+    # `process_slashings` still applies its penalty
+    if pre_validator.slashed:
+      continue
+    if pre_validator.withdrawable_epoch < current_epoch:
+      continue
+
+    template post_validator: untyped = post.validators.mitem(index)
+    if pre_validator.exit_epoch == FAR_FUTURE_EPOCH:
+      post_validator.exit_epoch = current_epoch
+      post_validator.withdrawable_epoch = withdrawable_epoch
+    else:
+      if pre_validator.exit_epoch > current_epoch:
+        post_validator.exit_epoch = current_epoch
+      if pre_validator.withdrawable_epoch < withdrawable_epoch:
+        post_validator.withdrawable_epoch = withdrawable_epoch
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-get_eligible_builder_pq_registrations
+func get_eligible_builder_pq_registrations(
+    pre: heze.BeaconState): Table[ValidatorPubKey, XMSSPubkey] =
+  ## The registrations of builders that have not initiated an exit.
+  var not_exiting_builder_pubkeys: HashSet[ValidatorPubKey]
+  for builder in pre.builders:
+    if builder.withdrawable_epoch == FAR_FUTURE_EPOCH:
+      not_exiting_builder_pubkeys.incl builder.pubkey
+  for registration in pre.builder_pq_registrations:
+    if registration.builder_pubkey in not_exiting_builder_pubkeys:
+      result[registration.builder_pubkey] =
+        XMSSPubkey(blob: registration.pq_data.data)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-upgrade_builders_to_izar
+func upgrade_builders_to_izar(
+    pre: heze.BeaconState, registered: Table[ValidatorPubKey, XMSSPubkey]):
+    seq[PqBuilder] =
+  ## The builders with their XMSS public keys. An unregistered builder gets a
+  ## key derived from its BLS public key and is exited.
+  let epoch = get_current_epoch(pre)
+  result = newSeqOfCap[PqBuilder](pre.builders.len)
+  for builder in pre.builders:
+    var
+      pubkey: XMSSPubkey
+      withdrawable_epoch = builder.withdrawable_epoch
+    if builder.pubkey in registered:
+      pubkey = registered.getOrDefault(builder.pubkey)
+    else:
+      pubkey = compute_legacy_xmss_pubkey(builder.pubkey)
+      withdrawable_epoch = min(builder.withdrawable_epoch, epoch)
+    result.add PqBuilder(
+      pubkey: pubkey,
+      version: builder.version,
+      execution_address: builder.execution_address,
+      balance: builder.balance,
+      deposit_epoch: builder.deposit_epoch,
+      withdrawable_epoch: withdrawable_epoch)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-process_builder_payments
+func process_builder_payments(
+    pre: heze.BeaconState, post: var izar.BeaconState,
+    registered: Table[ValidatorPubKey, XMSSPubkey], quorum: uint64) =
+  ## The pending payments of unregistered builders that reached ``quorum`` are
+  ## paid out, and the others of theirs are cleared.
+  post.builder_pending_withdrawals = pre.builder_pending_withdrawals
+  post.builder_pending_payments = pre.builder_pending_payments
+  for i in 0 ..< pre.builder_pending_payments.len:
+    let payment = pre.builder_pending_payments.item(i)
+    if payment.withdrawal.amount == 0.Gwei:
+      continue
+    if pre.builders.item(payment.withdrawal.builder_index).pubkey in
+        registered:
+      continue
+    if distinctBase(payment.weight) >= quorum:
+      discard post.builder_pending_withdrawals.add payment.withdrawal
+    post.builder_pending_payments[i] = default(BuilderPendingPayment)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#upgrading-the-state
+func upgrade_to_izar*(
+    cfg: RuntimeConfig, pre: heze.BeaconState, cache: var StateCache):
+    izar.BeaconState =
+  ## A validator takes the keys of its finalized Heze PQ registration, and a
+  ## builder those of its registration; one without takes the legacy key
+  ## derived from its BLS public key, and is exited. Consolidations into a
+  ## registered validator are applied without churn, up to its sweep threshold.
+  let epoch = get_current_epoch(pre)
+  var is_legacy: seq[bool]
+  let
+    validators = upgrade_validators_to_izar(pre, is_legacy)
+    registered_builders = get_eligible_builder_pq_registrations(pre)
+    builders = upgrade_builders_to_izar(pre, registered_builders)
+    # Of the state before the upgrade, whose balances the cache may hold
+    quorum = get_builder_payment_quorum_threshold(pre, cache)
+
+  # On the heap: the state does not fit the stack limit
+  let post = (ref izar.BeaconState)(
+    genesis_time: pre.genesis_time,
+    genesis_validators_root: pre.genesis_validators_root,
+    slot: pre.slot,
+    fork: Fork(
+      previous_version: pre.fork.current_version,
+      current_version: cfg.IZAR_FORK_VERSION,
+      epoch: epoch),
+    latest_block_header: pre.latest_block_header,
+    block_roots: pre.block_roots,
+    state_roots: pre.state_roots,
+    historical_roots: pre.historical_roots,
+    validators: HashSeq[PqValidator].init(validators),
+    balances: pre.balances,
+    randao_mixes: pre.randao_mixes,
+    slashings: pre.slashings,
+    previous_epoch_participation: pre.previous_epoch_participation,
+    current_epoch_participation: pre.current_epoch_participation,
+    justification_bits: pre.justification_bits,
+    previous_justified_checkpoint: pre.previous_justified_checkpoint,
+    current_justified_checkpoint: pre.current_justified_checkpoint,
+    finalized_checkpoint: pre.finalized_checkpoint,
+    inactivity_scores: pre.inactivity_scores,
+    latest_block_hash: pre.latest_block_hash,
+    next_withdrawal_index: pre.next_withdrawal_index,
+    next_withdrawal_validator_index: pre.next_withdrawal_validator_index,
+    historical_summaries: pre.historical_summaries,
+    deposit_balance_to_consume: pre.deposit_balance_to_consume,
+    exit_balance_to_consume: pre.exit_balance_to_consume,
+    earliest_exit_epoch: pre.earliest_exit_epoch,
+    consolidation_balance_to_consume: pre.consolidation_balance_to_consume,
+    earliest_consolidation_epoch: pre.earliest_consolidation_epoch,
+    pending_deposits: HashSeq[PendingDeposit].init(
+      process_legacy_deposits(pre, validators)),
+    builders: HashSeq[PqBuilder].init(builders),
+    next_withdrawal_builder_index: pre.next_withdrawal_builder_index,
+    execution_payload_availability: pre.execution_payload_availability,
+    latest_execution_payload_bid: pre.latest_execution_payload_bid,
+    payload_expected_withdrawals: pre.payload_expected_withdrawals)
+
+  process_consolidations(pre, post[], is_legacy)
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-process_legacy_partial_withdrawals
+  post.pending_partial_withdrawals =
+    HashSeq[PendingPartialWithdrawal].init(
+      pre.pending_partial_withdrawals.asSeq.filterIt(
+        not is_legacy[it.validator_index]))
+  initiate_legacy_validator_exits(cfg, pre, post[], is_legacy)
+  process_effective_balance_updates(post[])
+  process_builder_payments(pre, post[], registered_builders, quorum)
+
+  # [Modified in Izar] Each committee of the window keeps its first
+  # `PTC_SIZE_IZAR` members
+  static: doAssert PTC_SIZE_IZAR <= PTC_SIZE
+  for i in 0 ..< pre.ptc_window.len:
+    for j in 0'u64 ..< PTC_SIZE_IZAR:
+      post.ptc_window.data[i].data[j] = pre.ptc_window.data[i].data[j]
+    clearCaches(post.ptc_window, i.Limit)
+
+  # The cached shufflings and balances are of the active validators, not of
+  # the attesting sets
+  cache.clear()
+
+  # [New in Izar:EIP8558]
+  initialize_attesting_sets(cfg, post[], cache)
+
+  # [New in Izar:EIP8558] The proposers are of the attesting candidates
+  for i in 0'u64 .. MIN_SEED_LOOKAHEAD:
+    let proposers = get_beacon_proposer_indices(post[], epoch + i)
+    for j in 0'u64 ..< SLOTS_PER_EPOCH:
+      if proposers[j].isSome:
+        post.proposer_lookahead.mitem(i * SLOTS_PER_EPOCH + j) =
+          proposers[j].get.uint64
+
+  # [New in Izar:EIP8558] Redraw the PTC of the upgrade epoch and the next from
+  # the upgraded state
+  for offset in SLOTS_PER_EPOCH ..< post.ptc_window.lenu64:
+    let slot = epoch.start_slot + offset - SLOTS_PER_EPOCH
+    clearCaches(post.ptc_window, offset.Limit)
+    var i = 0
+    for idx in compute_ptc(post[], slot, cache):
+      post.ptc_window.data[offset][i] = uint64(idx)
+      inc i
+
+  post[]
+
+func hasIzarAttestingCandidates(pre: heze.BeaconState): bool =
+  ## Whether `upgrade_to_izar` leaves validators to propose and attest in the
+  ## epoch of the upgrade and in the next. Those without a finalized
+  ## registration are exited, which are all of them on a branch that has not
+  ## finalized any, e.g., when advancing an old head while syncing. The spec
+  ## has no state after the upgrade then.
+  let
+    epoch = get_current_epoch(pre)
+    finalized_slot = pre.finalized_checkpoint.epoch.start_slot()
+  var current, next: bool
+  for registration in pre.validator_pq_registrations:
+    let index = registration.validator_index
+    if registration.slot > finalized_slot or index != registration.target_index:
+      continue
+    let validator = pre.validators.item(index)
+    if validator.slashed or
+        xmssPubkeyOf(registration.pq_data) ==
+          compute_legacy_xmss_pubkey(validator.pubkey):
+      continue
+    current = current or is_active_validator(validator, epoch)
+    next = next or is_active_validator(validator, epoch + 1)
+    if current and next:
+      return true
+  false
+
 {.push warning[ProveField]:off.}  # https://github.com/nim-lang/Nim/issues/22060
 func maybeUpgradeState*(
     cfg: RuntimeConfig, state: var ForkedHashedBeaconState, cache: var StateCache
-) =
+): Result[void, cstring] =
   let curFork = cfg.consensusForkAtEpoch(state.slot.epoch)
 
   if state.kind < curFork:
@@ -192,7 +568,17 @@ func maybeUpgradeState*(
     # all the forks
     while state.kind < curFork:
       withState(state):
-        when consensusFork < high(ConsensusFork):
+        when consensusFork == ConsensusFork.Heze:
+          if not state.hezeData.data.hasIzarAttestingCandidates():
+            return err("upgrade_to_izar: no registered validator is active")
+          let newState =
+            (ref ForkedHashedBeaconState)(kind: ConsensusFork.Izar)
+          newState[].izarData.data =
+            upgrade_to_izar(cfg, state.hezeData.data, cache)
+          state = move(newState[])
+        elif consensusFork == ConsensusFork.Izar:
+          raiseAssert "No fork is scheduled after PQ"
+        elif consensusFork < high(ConsensusFork):
           const nextFork = succ(consensusFork)
           let newState = (ref ForkedHashedBeaconState)(kind: nextFork)
           newState[].forky(nextFork).data =
@@ -201,6 +587,8 @@ func maybeUpgradeState*(
 
     withState(state):
       forkyState.root = hash_tree_root(forkyState.data)
+
+  ok()
 {.pop.}
 
 {.push warning[ProveField]:off.}  # https://github.com/nim-lang/Nim/issues/22060
@@ -225,7 +613,7 @@ proc process_slots*(
         # block after
         forkyState.root = hash_tree_root(forkyState.data)
 
-    maybeUpgradeState(cfg, state, cache)
+    ? maybeUpgradeState(cfg, state, cache)
 
   ok()
 {.pop.}
@@ -527,3 +915,40 @@ proc makeBeaconBlock*(
     execution_requests, signed_execution_payload_bid, payload_attestations,
     parent_execution_requests
   )
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#constructing-the-beaconblockbody
+proc makeBeaconBlockWithRewards*(
+    cfg: RuntimeConfig,
+    state: var izar.HashedBeaconState,
+    cache: var StateCache,
+    proposer_index: ValidatorIndex,
+    randao_reveal: VRFProof,
+    graffiti: GraffitiBytes,
+    attestations: seq[izar.Attestation],
+    validator_changes: PqBeaconBlockValidatorChanges,
+    signed_execution_payload_bid: izar.SignedExecutionPayloadBid,
+    parent_execution_requests: izar.ExecutionRequests,
+    verificationFlags: UpdateFlags
+): Result[tuple[blck: izar.BeaconBlock, rewards: BlockRewards], cstring] =
+  ## Create a PQ block for the given state, which must have been advanced to
+  ## the slot of the block.
+  var blck = izar.BeaconBlock(
+    slot: state.data.slot,
+    proposer_index: proposer_index.uint64,
+    parent_root: state.latest_block_root,
+    body: izar.BeaconBlockBody(
+      randao_reveal: randao_reveal,
+      graffiti: graffiti,
+      proposer_slashings: validator_changes.proposer_slashings,
+      attester_slashings: validator_changes.attester_slashings,
+      attestations: attestations,
+      signed_execution_payload_bid: signed_execution_payload_bid,
+      parent_execution_requests: parent_execution_requests))
+
+  let rewards = ? process_block(
+    cfg, state.data, blck.asSigVerified(), verificationFlags, cache)
+
+  state.root = hash_tree_root(state.data)
+  blck.state_root = state.root
+
+  ok((blck: blck, rewards: rewards))

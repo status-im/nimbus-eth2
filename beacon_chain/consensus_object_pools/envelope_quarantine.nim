@@ -35,7 +35,7 @@ type
       ## gossip source will be ignored.
     case kind: ConsensusFork
     of ConsensusFork.Izar:
-      izarEnvelope: izar.SignedExecutionPayloadEnvelope
+      pqEnvelope: PqSignedExecutionPayloadEnvelope
     of ConsensusFork.Heze:
       hezeEnvelope: heze.SignedExecutionPayloadEnvelope
     else:
@@ -63,17 +63,24 @@ type
       ## This asynchronous event is triggered when a new orphaned block is added
       ## to the quarantine.
 
+func orphanSigKey(signature: ValidatorSig): ValidatorSig = signature
+
+func orphanSigKey(signature: XMSSSignature): ValidatorSig =
+  var res: ValidatorSig
+  res.blob[0 ..< 32] = eth2digest(signature.blob).data
+  res
+
 template toOrphanCacheKey(
     envelope: ForkySignedExecutionPayloadEnvelope): OrphanCacheKey =
   (
     envelope.message.beacon_block_root,
-    envelope.message.builder_index, envelope.signature,
+    envelope.message.builder_index, envelope.signature.orphanSigKey,
   )
 
 template withEnvelope(record: OrphanRecord, body: untyped): untyped =
   case record.kind
   of ConsensusFork.Izar:
-    template forkyEnvelope: untyped {.inject, used.} = record.izarEnvelope
+    template forkyEnvelope: untyped {.inject, used.} = record.pqEnvelope
     body
   of ConsensusFork.Heze:
     template forkyEnvelope: untyped {.inject, used.} = record.hezeEnvelope
@@ -85,8 +92,8 @@ template withEnvelope(record: OrphanRecord, body: untyped): untyped =
 func init(
     T: typedesc[OrphanRecord], envelope: ForkySignedExecutionPayloadEnvelope,
     trusted: bool): T =
-  when typeof(envelope).kind >= ConsensusFork.Izar:
-    T(trusted: trusted, kind: ConsensusFork.Izar, izarEnvelope: envelope)
+  when typeof(envelope).kind == ConsensusFork.Izar:
+    T(trusted: trusted, kind: ConsensusFork.Izar, pqEnvelope: envelope)
   elif typeof(envelope).kind >= ConsensusFork.Heze:
     T(trusted: trusted, kind: ConsensusFork.Heze, hezeEnvelope: envelope)
   else:
@@ -96,9 +103,9 @@ func get(
     record: OrphanRecord, consensusFork: static ConsensusFork
 ): Opt[consensusFork.SignedExecutionPayloadEnvelope] =
   ## The envelope when it is of `consensusFork`, i.e. of its block's fork.
-  when consensusFork >= ConsensusFork.Izar:
+  when consensusFork == ConsensusFork.Izar:
     if record.kind == ConsensusFork.Izar:
-      return ok(record.izarEnvelope)
+      return ok(record.pqEnvelope)
   elif consensusFork >= ConsensusFork.Heze:
     if record.kind == ConsensusFork.Heze:
       return ok(record.hezeEnvelope)

@@ -99,4 +99,6 @@ template runForkBlockTests(consensusFork: static ConsensusFork) =
         RandomDir, suiteName, path)
 
 withAll(ConsensusFork):
-  runForkBlockTests(consensusFork)
+  # The tests of Izar are run by `izar/all_izar_fixtures`
+  when consensusFork != ConsensusFork.Izar:
+    runForkBlockTests(consensusFork)

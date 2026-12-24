@@ -1,0 +1,75 @@
+# beacon_chain
+# Copyright (c) 2026 Status Research & Development GmbH
+# Licensed and distributed under either of
+#   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
+#   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
+# at your option. This file may not be copied, modified, or distributed except according to those terms.
+
+# orb-devnet-0 interop network: the clients of the devnet at their
+# orb-devnet-0 images, with Nimbus. Validators run inside the beacon nodes
+# where they can (PQ signing is local), in the validator client of Prysm.
+participants:
+  - el_type: geth
+    el_image: ethpandaops/geth:hegota-devnet-0
+    cl_type: lodestar
+    cl_image: ethpandaops/lodestar:orb-devnet-0
+    supernode: true
+    validator_count: 32
+  - el_type: geth
+    el_image: ethpandaops/geth:hegota-devnet-0
+    cl_type: lighthouse
+    cl_image: ethpandaops/lighthouse:orb-devnet-0
+    supernode: true
+    validator_count: 32
+  - el_type: geth
+    el_image: ethpandaops/geth:hegota-devnet-0
+    cl_type: prysm
+    cl_image: ethpandaops/prysm-beacon-chain:orb-devnet-0
+    vc_image: ethpandaops/prysm-validator:orb-devnet-0
+    supernode: true
+    validator_count: 32
+  - el_type: geth
+    el_image: ethpandaops/geth:hegota-devnet-0
+    cl_type: teku
+    cl_image: ethpandaops/teku:orb-devnet-0
+    supernode: true
+    validator_count: 32
+  - el_type: geth
+    el_image: ethpandaops/geth:hegota-devnet-0
+    cl_type: nimbus
+    cl_image: nimbus-eth2/orb-devnet-0
+    use_separate_vc: false
+    supernode: true
+    validator_count: 32
+    cl_extra_params:
+      - --subscribe-all-subnets
+
+network_params:
+  preset: mainnet
+  network_id: "3151908"
+  seconds_per_slot: 12
+  slot_duration_ms: 12000
+  # Allow time for the keys and VRF trees of five clients
+  genesis_delay: 240
+  altair_fork_epoch: 0
+  bellatrix_fork_epoch: 0
+  capella_fork_epoch: 0
+  deneb_fork_epoch: 0
+  electra_fork_epoch: 0
+  fulu_fork_epoch: 0
+  gloas_fork_epoch: 0
+  heze_fork_epoch: 0
+  pq_fork_epoch: 0
+  builder_count: 0
+  shuffle_genesis_validators: false
+  # Compounding validators of two tiers of balance, as on orb-devnet-0: one
+  # of 1000 to 2000 ETH for two of 32 to 100 ETH. The core takes the 64
+  # richest: attesting sets of the size the package tests the mainnet preset
+  # with, for 160 validators
+  withdrawal_type: "0x02"
+  validator_balance_tiers: "1000-2000:1,32-100:2"
+  core_size: 64
+  orbit_size: 16
+# Self-built payloads; no external builder or remote signer.
+checkpoint_sync_enabled: false
+additional_services: []

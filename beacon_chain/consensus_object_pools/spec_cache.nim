@@ -97,7 +97,7 @@ iterator get_attesting_indices*(
 iterator get_attesting_indices*(
     shufflingRef: ShufflingRef,
     slot: Slot,
-    committee_bits: AttestationCommitteeBits,
+    committee_bits: AttestationCommitteeBits | izar.CommitteeBits,
     aggregation_bits: electra.AggregationBits | gloas.AggregationBits,
 ): ValidatorIndex =
   if slot.epoch == shufflingRef.epoch:
@@ -117,7 +117,7 @@ iterator get_attesting_indices*(
 func get_attesting_indices*(
     shufflingRef: ShufflingRef,
     slot: Slot,
-    committee_bits: AttestationCommitteeBits,
+    committee_bits: AttestationCommitteeBits | izar.CommitteeBits,
     aggregation_bits: electra.AggregationBits | gloas.AggregationBits,
 ): seq[ValidatorIndex] =
   for vidx in shufflingRef.get_attesting_indices(slot, committee_bits, aggregation_bits):
@@ -139,7 +139,7 @@ iterator get_attesting_indices*(
     shufflingRef: ShufflingRef,
     attestation:
       electra.Attestation | electra.TrustedAttestation |
-      gloas.Attestation | gloas.TrustedAttestation,
+      gloas.Attestation | gloas.TrustedAttestation | izar.Attestation,
 ): ValidatorIndex =
   for vidx in shufflingRef.get_attesting_indices(
     attestation.data.slot, attestation.committee_bits, attestation.aggregation_bits
@@ -151,7 +151,7 @@ iterator get_attesting_indices*(
     attestation:
       phase0.Attestation | phase0.TrustedAttestation |
       electra.Attestation | electra.TrustedAttestation |
-      gloas.Attestation | gloas.TrustedAttestation,
+      gloas.Attestation | gloas.TrustedAttestation | izar.Attestation,
 ): ValidatorIndex =
   ## Iterate over the attesting indices based on the target of the attestation -
   ## looks up the shuffling based on the attestation target which in the case
@@ -248,8 +248,13 @@ iterator get_ptc*(
     let committee = get_beacon_committee(shufflingRef, slot, committee_index)
     indices.add(committee)
 
+  const size =
+    when state is izar.BeaconState:
+      PTC_SIZE_IZAR
+    else:
+      PTC_SIZE
   for candidate_index in compute_balance_weighted_selection(
-      state, indices, seed, size=PTC_SIZE, shuffle_indices=false):
+      state, indices, seed, size=size, shuffle_indices=false):
     yield candidate_index
 
 iterator get_ptc*(epochRef: EpochRef, slot: Slot): ValidatorIndex =

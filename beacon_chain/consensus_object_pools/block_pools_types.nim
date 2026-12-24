@@ -314,6 +314,10 @@ type
       ## EPOCHS_PER_SYNC_COMMITTEE_PERIOD is happening, some valid sync
       ## committee messages will be rejected
 
+    pqValidatorKeys*: seq[XMSSPubkey]
+      ## XMSS public keys of PQ validators, by index, as observed in any state
+      ## (PQ validators are not in the BLS `immutableValidators` cache)
+
   EpochKey* = object
     ## The epoch key fully determines the shuffling for proposers and
     ## committees in a beacon state - the epoch level information in the state
@@ -332,7 +336,8 @@ type
     checkpoints*: FinalityCheckpoints
 
     beacon_proposers*: array[SLOTS_PER_EPOCH, Opt[ValidatorIndex]]
-    ptc*: array[SLOTS_PER_EPOCH, array[PTC_SIZE, ValidatorIndex]]
+    ptc*: array[SLOTS_PER_EPOCH, seq[ValidatorIndex]]
+      ## `PTC_SIZE` members a slot, `PTC_SIZE_IZAR` in PQ
     proposer_dependent_root*: Eth2Digest
 
     shufflingRef*: ShufflingRef
@@ -667,9 +672,7 @@ func init*(
 
 func init*(
     T: typedesc[EventExecutionPayloadGossipObject],
-    v: gloas.SignedExecutionPayloadEnvelope |
-       heze.SignedExecutionPayloadEnvelope |
-       izar.SignedExecutionPayloadEnvelope,
+    v: ForkySignedExecutionPayloadEnvelope,
 ): EventExecutionPayloadGossipObject =
   EventExecutionPayloadGossipObject(
     slot: v.message.slot,

@@ -220,4 +220,6 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
       toHashSet(expectedDirs)
 
 withAll(ConsensusFork):
-  epochProcessingSuite(consensusFork)
+  # The tests of Izar are run by `izar/all_izar_fixtures`
+  when consensusFork != ConsensusFork.Izar:
+    epochProcessingSuite(consensusFork)

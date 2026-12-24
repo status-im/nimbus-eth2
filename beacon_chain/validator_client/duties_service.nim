@@ -7,8 +7,10 @@
 
 {.push raises: [], gcsafe.}
 
-import std/[sets, sequtils]
+import std/[os, sets, sequtils]
 import chronicles, metrics
+import ../spec/[pq_vrf, xmss]
+import ../validators/[pq_key_files, pq_tree_cache, xmss_leaf_record]
 import ./[common, api, block_service, selection_proofs]
 
 const
@@ -73,10 +75,248 @@ proc updateDependentRoot(
   do:
     dependentRoots[epoch] = dependentRoot
 
+func isIzarEpoch(vc: ValidatorClientRef, epoch: Epoch): bool =
+  ## Whether ``epoch`` is of Izar, as far as is known.
+  vc.isIzarScheduled() and len(vc.forks) > 0 and vc.isPastIzarFork(epoch)
+
+proc fetchPqXmssCaches(
+    vc: ValidatorClientRef, files: PqKeyFiles, ranges: PqKeyRanges
+): Future[XmssTreeCaches] {.async: (raises: [CancelledError]).} =
+  ## The caches of the PQ keys of the local validators: those the validator
+  ## client wrote when it last ran, and for the others, their records in the
+  ## files of the genesis tooling. The records of a validator are those of
+  ## its account in the mnemonic of the network, as on a devnet, if the
+  ## validator of that index has the public parameter of the local key: a
+  ## cache loads against the XMSS public key only, which is not known
+  ## without the trees.
+  var res = vc.attachedValidators[].loadPqTreeCache()
+  if files.xmss.isNone and files.vrf.isNone:
+    return res
+  var
+    params: Table[ValidatorPubKey, array[XMSS_PUBLIC_PARAM_SIZE, byte]]
+    owners: Table[uint64, XmssCacheOwner]
+  for (pubkey, param) in vc.attachedValidators[].pqPublicParams():
+    # The trees the validator client wrote when it last ran are those it was
+    # signing with: the files are for the validators without them
+    if pubkey notin res:
+      params[pubkey] = param
+  if len(params) == 0:
+    return res
+  for pubkey in params.keys:
+    let
+      validator = vc.attachedValidators[].getValidator(pubkey).valueOr:
+        continue
+      record = validator.pqAccount.valueOr:
+        continue
+    if record > uint64(high(int32)):
+      continue
+    let item =
+      try:
+        await vc.getPqValidator(
+          ValidatorIdent(kind: ValidatorQueryKind.Index,
+                         index: RestValidatorIndex(record)),
+          vc.getMode()[FnKind.getValidators])
+      except ValidatorApiError as exc:
+        debug "Unable to get validator of PQ key cache record",
+              record = record, reason = exc.getFailureReason()
+        continue
+    if item.isSome() and params.getOrDefault(pubkey) ==
+        item.get().validator.pubkey.publicParam:
+      owners[record] = (pubkey, item.get().validator.pubkey)
+  for pubkey, cache in await fetchXmssTreeCaches(
+      files, ranges, owners, len(params)):
+    res[pubkey] = cache
+  res
+
+proc derivePqKeys(
+    service: DutiesServiceRef
+) {.async: (raises: [CancelledError]).} =
+  ## Derive the XMSS key and the VRF key of the local validators that do not
+  ## have them yet, as the beacon node does for its validators.
+  let
+    vc = service.client
+    pool = vc.attachedValidators
+
+  for validator in pool[].items():
+    if validator.kind != ValidatorKind.Local and
+        not vc.pqUnsupportedLogged.containsOrIncl(validator.pubkey):
+      # TODO PQ: remote signers of XMSS signatures
+      warn "Remote validators cannot do duties in Izar, skipping",
+           validator = validatorLog(validator)
+
+  if vc.config.pqSeedMnemonicFile.isSome and pool[].pqSeedSource.isNone:
+    # The network of the keys is that of the beacon nodes
+    var chainId = Opt.none(uint64)
+    for node in vc.beaconNodes:
+      let value = Base10.decode(
+          uint64, node.config.getOrDefault("DEPOSIT_CHAIN_ID", "")).valueOr:
+        continue
+      chainId = Opt.some value
+      break
+    if chainId.isNone:
+      # Not known before a beacon node has answered
+      return
+    let seedSource = loadPqSeedSource(
+        string vc.config.pqSeedMnemonicFile.get, chainId.get,
+        vc.config.pqSeedAccountMin, vc.config.pqSeedAccountMax).valueOr:
+      if not vc.pqSeedSourceLogged:
+        vc.pqSeedSourceLogged = true
+        error "Cannot use the mnemonic of the PQ keys of validators, " &
+              "they cannot do duties", reason = error
+      return
+    pool[].pqSeedSource = Opt.some seedSource
+  pool[].assignPqAccountSeeds()
+
+  var pending = 0
+  for validator in pool[].items():
+    if validator.needsPqKeys:
+      inc pending
+  if pending == 0:
+    return
+
+  let files = pqKeyFiles(vc.config.xmssCacheUrl, vc.config.pqVrfCacheUrl())
+  if pool[].pqKeyRanges.isNone:
+    let ranges = (await fetchPqKeyRanges(
+        files, vc.config.pqXmssLeaves, vc.config.pqVrfSlots)).valueOr:
+      if not vc.pqKeyRangesLogged:
+        vc.pqKeyRangesLogged = true
+        error "PQ validator keys cannot be derived, the validators cannot " &
+              "do duties", reason = error
+      return
+    pool[].pqKeyRanges = Opt.some ranges
+
+  if pool[].xmssLeafRecord.isNil:
+    # An XMSS key must never sign two messages at one leaf, across restarts
+    pool[].xmssLeafRecord =
+      XmssLeafRecord.init(vc.config.validatorsDir()).valueOr:
+        error "Cannot open XMSS leaf record, PQ validators cannot sign",
+              path = vc.config.validatorsDir(), reason = error
+        return
+  if pool[].pqTaskpool.isNil:
+    pool[].pqTaskpool = setupTaskpool(vc.config.numThreads)
+  if len(pool[].pqTreeCachePath) == 0:
+    pool[].pqTreeCachePath = vc.config.validatorsDir() / PqTreeCacheName
+
+  let xmssCaches =
+    await vc.fetchPqXmssCaches(files, pool[].pqKeyRanges.get)
+  pool[].initPqKeys(xmssCaches)
+  pool[].savePqTreeCache()
+
+proc pollForPqValidatorIndices(
+    service: DutiesServiceRef
+) {.async: (raises: [CancelledError]).} =
+  ## `pollForValidatorIndices` for a PQ registry, which holds the XMSS public
+  ## keys of the validators: each local validator is looked up by the key
+  ## derived from its keystore.
+  const ConcurrentRequests = 16
+  let vc = service.client
+
+  await service.derivePqKeys()
+
+  let
+    start = Moment.now()
+    pending =
+      block:
+        var res: seq[AttachedValidator]
+        for validator in vc.attachedValidators[].items():
+          if validator.needsUpdate() and validator.xmssPubkey.isSome:
+            res.add(validator)
+        res
+  var
+    updated = 0
+    unregistered = 0
+    fromBlsKey = 0
+
+  for chunk in pending.chunks(ConcurrentRequests):
+    let requests = chunk.mapIt(vc.getPqValidator(
+      ValidatorIdent.init(it.xmssPubkey.get()),
+      vc.getMode()[FnKind.getValidators]))
+    try:
+      await allFutures(requests)
+    except CancelledError as exc:
+      debug "Validator's indices processing was interrupted"
+      await noCancel allFutures(requests.mapIt(it.cancelAndWait()))
+      raise exc
+
+    for i, request in requests:
+      let validator = chunk[i]
+      if not request.completed():
+        warn "Unable to get head state's validator information",
+             validator = shortLog(validator),
+             reason = (if request.failed(): request.error.msg
+                       else: "interrupted")
+        return
+      let
+        data = request.value.valueOr:
+          if not validator.updated:
+            notice "Validator deposit not yet processed, monitoring",
+                   pubkey = validator.pubkey,
+                   xmss_pubkey = shortLog(validator.xmssPubkey.get())
+            validator.updated = true
+          inc unregistered
+          if validator.pqKeysFromBlsKey:
+            inc fromBlsKey
+          continue
+      validator.updated = true
+      var changed = false
+      if Opt.some(data.validator.pubkey) != validator.xmssPubkey:
+        warn "Beacon node returned another validator than the one asked for",
+             validator = shortLog(validator), index = data.index,
+             xmss_pubkey = shortLog(data.validator.pubkey)
+        continue
+      if validator.index != Opt.some(data.index):
+        vc.attachedValidators[].setValidatorIndex(validator, data.index)
+        changed = true
+        info "Attached PQ validator", validator = shortLog(validator),
+             index = data.index,
+             xmss_pubkey = shortLog(data.validator.pubkey)
+        if validator.vrfRoot.isSome and
+            validator.vrfRoot != Opt.some(data.validator.vrf_root):
+          # Its RANDAO reveals would not verify: every proposal is invalid
+          error "VRF root of PQ validator does not match its VRF key; " &
+                "see --pq-vrf-slots",
+                validator = shortLog(validator), index = data.index,
+                vrf_root = shortLog(data.validator.vrf_root),
+                derived = shortLog(validator.vrfRoot.get())
+      if validator.activationEpoch != data.validator.activation_epoch:
+        validator.activationEpoch = data.validator.activation_epoch
+        changed = true
+      if changed:
+        inc(updated)
+
+  if unregistered > 0 and not vc.pqUnregisteredLogged:
+    vc.pqUnregisteredLogged = true
+    # Not an error by itself: a deposit may be on its way
+    if fromBlsKey > 0 and vc.attachedValidators[].pqSeedSource.isNone:
+      warn "PQ keys of local validators are not in the validator registry, " &
+           "they have no duties. The keys derive from the BLS keys of the " &
+           "validators: a network whose PQ keys derive from a mnemonic " &
+           "needs --pq-seed-mnemonic-file",
+           validators = unregistered, total = len(pending)
+    else:
+      warn "PQ keys of local validators are not in the validator registry, " &
+           "they have no duties",
+           validators = unregistered, total = len(pending)
+
+  if updated > 0:
+    info "Validator indices updated",
+      pending = len(pending) - updated,
+      updated = updated,
+      elapsed_time = (Moment.now() - start)
+    vc.indicesAvailable.fire()
+    vc.attesterDutiesInvalidationEvent.fire()
+    vc.proposerDutiesInvalidationEvent.fire()
+    vc.ptcDutiesInvalidationEvent.fire()
+
 proc pollForValidatorIndices*(
     service: DutiesServiceRef
 ) {.async: (raises: [CancelledError]).} =
   let vc = service.client
+
+  if vc.isIzarEpoch(vc.currentSlot().epoch()):
+    # TODO PQ: derive the keys ahead of an Izar that is not at genesis
+    await service.pollForPqValidatorIndices()
+    return
 
   let
     validatorIdents =
@@ -144,6 +384,8 @@ proc pollForAttesterDuties*(
   let
     vc = service.client
     indices = toSeq(vc.attachedValidators[].indices())
+    pqEpoch = vc.isIzarEpoch(epoch)
+  let
     relevantDuties =
       if len(indices) > 0:
         var duties: seq[RestAttesterDuty]
@@ -153,9 +395,24 @@ proc pollForAttesterDuties*(
               for chunk in indices.chunks(DutiesMaximumValidatorIds):
                 let res =
                   try:
-                    await vc.getAttesterDuties(
-                      epoch, chunk,
-                      vc.getMode()[FnKind.getAttesterDuties])
+                    if pqEpoch:
+                      # [Modified in Izar] Duties name validators by XMSS key
+                      let pqDuties = await vc.getPqAttesterDuties(
+                        epoch, chunk,
+                        vc.getMode()[FnKind.getAttesterDuties])
+                      var local = GetAttesterDutiesResponse(
+                        dependent_root: pqDuties.dependent_root,
+                        execution_optimistic: pqDuties.execution_optimistic)
+                      for duty in pqDuties.data:
+                        let localDuty =
+                          vc.attachedValidators[].toLocalDuty(duty).valueOr:
+                            continue
+                        local.data.add(localDuty)
+                      local
+                    else:
+                      await vc.getAttesterDuties(
+                        epoch, chunk,
+                        vc.getMode()[FnKind.getAttesterDuties])
                   except ValidatorApiError as exc:
                     warn "Unable to get attester duties", epoch = epoch,
                          reason = exc.getFailureReason()
@@ -231,8 +488,19 @@ proc pollForPtcDuties*(
 
   let res =
     try:
-      await vc.getPtcDuties(
-        epoch, indices, vc.getMode()[FnKind.getAttesterDuties])
+      if vc.isIzarEpoch(epoch):
+        # [Modified in Izar] Duties name validators by XMSS key
+        let pqDuties = await vc.getPqPtcDuties(
+          epoch, indices, vc.getMode()[FnKind.getAttesterDuties])
+        GetPtcDutiesResponse(
+          dependent_root: pqDuties.dependent_root,
+          execution_optimistic: pqDuties.execution_optimistic,
+          data: pqDuties.data.mapIt(
+            vc.attachedValidators[].toLocalDuty(it)).filterIt(
+              it.isSome()).mapIt(it.get()))
+      else:
+        await vc.getPtcDuties(
+          epoch, indices, vc.getMode()[FnKind.getAttesterDuties])
     except ValidatorApiError as exc:
       warn "Unable to get PTC duties", epoch = epoch,
            reason = exc.getFailureReason()
@@ -438,6 +706,10 @@ proc pollForSyncCommitteeDuties*(
     currentSlot = vc.getCurrentSlot().get(Slot(0))
     currentEpoch = currentSlot.epoch()
 
+  if vc.isIzarEpoch(currentEpoch):
+    # [Modified in Izar] Sync committees are removed
+    return
+
   if not vc.isPastAltairFork(currentEpoch):
     notice "Sync committee duties will not be queried before ALTAIR fork",
            epoch = currentEpoch
@@ -608,6 +880,46 @@ proc fillSyncCommitteeSelections(
     else:
       service.syncSubscriptionEpoch = Opt.some(currentEpoch)
 
+proc sendPqCommitteeSubscriptions(
+    service: DutiesServiceRef,
+    currentSlot: Slot
+) {.async: (raises: [CancelledError]).} =
+  ## The beacon committee subscriptions of Izar, where no validator
+  ## aggregates: there are no selection proofs to wait for, so the duties of
+  ## this and the next epoch are announced from
+  ## when they are known until their slot.
+  let
+    vc = service.client
+    currentEpoch = currentSlot.epoch()
+    subscriptions =
+      block:
+        var res: seq[RestCommitteeSubscription]
+        for epoch in [currentEpoch, currentEpoch + 1]:
+          for duty in vc.attesterDutiesForEpoch(epoch):
+            if duty.data.slot >= currentSlot:
+              res.add(RestCommitteeSubscription(
+                validator_index: duty.data.validator_index,
+                committee_index: duty.data.committee_index,
+                committees_at_slot: duty.data.committees_at_slot,
+                slot: duty.data.slot,
+                is_aggregator: false))
+        res
+
+  if len(subscriptions) > 0:
+    let res =
+      try:
+        await vc.prepareBeaconCommitteeSubnet(subscriptions)
+      except ValidatorApiError as exc:
+        warn "Failed to subscribe validators to beacon committee subnets",
+             slot = currentSlot, epoch = currentEpoch,
+             subscriptions_count = len(subscriptions),
+             reason = exc.msg
+        return
+    if res == 0:
+      warn "Failed to subscribe validators to beacon committee subnets",
+           slot = currentSlot, epoch = currentEpoch,
+           subscriptions_count = len(subscriptions)
+
 proc fillSelectionProofs(
     service: DutiesServiceRef
 ) {.async: (raises: [CancelledError]).} =
@@ -615,7 +927,9 @@ proc fillSelectionProofs(
     vc = service.client
     currentSlot = vc.getCurrentSlot().get(Slot(0))
 
-  if vc.isPastAltairFork(currentSlot.epoch()):
+  if vc.isIzarEpoch(currentSlot.epoch()):
+    await service.sendPqCommitteeSubscriptions(currentSlot)
+  elif vc.isPastAltairFork(currentSlot.epoch()):
     let
       attestFut = service.fillAttestationSelections(currentSlot)
       syncFut = service.fillSyncCommitteeSelections(currentSlot)
@@ -658,8 +972,20 @@ proc pollForBeaconProposers*(
     # can broadcast proposer preferences one epoch ahead
     for epoch in [currentEpoch, currentEpoch + 1]:
       try:
-        let res = await vc.getProposerDuties(
-          epoch, vc.getMode()[FnKind.getProposerDuties])
+        let res =
+          if vc.isIzarEpoch(epoch):
+            # [Modified in Izar] Duties name validators by XMSS key
+            let pqDuties = await vc.getPqProposerDuties(
+              epoch, vc.getMode()[FnKind.getProposerDuties])
+            GetProposerDutiesResponse(
+              dependent_root: pqDuties.dependent_root,
+              execution_optimistic: pqDuties.execution_optimistic,
+              data: pqDuties.data.mapIt(
+                vc.attachedValidators[].toLocalDuty(it)).filterIt(
+                  it.isSome()).mapIt(it.get()))
+          else:
+            await vc.getProposerDuties(
+              epoch, vc.getMode()[FnKind.getProposerDuties])
         let
           dependentRoot = res.dependent_root
           duties = res.data
@@ -716,6 +1042,10 @@ proc registerValidators*(
     service: DutiesServiceRef
 ) {.async: (raises: [CancelledError]).} =
   let vc = service.client
+  if vc.isIzarEpoch(vc.currentSlot().epoch()):
+    # [Modified in Izar] Blocks are self-built: there is no builder to register
+    # with
+    return
   let
     currentSlot = vc.getCurrentSlot().get(Slot(0))
     genesis_fork_version = vc.forks[0].current_version
@@ -759,12 +1089,19 @@ proc sendProposerPreferences*(
   if not vc.isPastGloasFork(currentEpoch + 1):
     return
 
+  if vc.getCurrentSlot().isNone() and vc.isIzarEpoch(GENESIS_EPOCH):
+    # A beacon node may refuse the preferences of a PQ network before its
+    # genesis: those of the first epoch are sent in its first slot
+    return
+
   if currentSlot.is_epoch() and currentEpoch > 0:
     vc.sentProposerPreferences[(currentEpoch - 1).uint64 mod 2].clear()
 
   let genesis_validators_root = vc.beaconGenesis.genesis_validators_root
 
-  var preferences: seq[SignedProposerPreferences]
+  var
+    preferences: seq[SignedProposerPreferences]
+    pqPreferences: seq[PqSignedProposerPreferences]
   for epoch in [currentEpoch, currentEpoch + 1]:
     let
       proposedData = vc.proposers.getOrDefault(epoch)
@@ -781,12 +1118,18 @@ proc sendProposerPreferences*(
         continue
       if duty.slot < currentSlot:
         continue
+      if duty.slot == currentSlot and vc.isIzarEpoch(duty.slot.epoch):
+        # A beacon node may refuse the preferences of a slot that has started,
+        # and with them the request they are part of
+        continue
       let key = (uint64(duty.validator_index), duty.slot)
       if key in vc.sentProposerPreferences[epoch.uint64 mod 2]:
         continue
 
       let validator = vc.getValidatorForDuties(
-          duty.pubkey, duty.slot, slashingSafe = true).valueOr:
+          duty.pubkey, currentSlot,
+          slashingSafe = nonSlashableDutiesSafe(vc.getConsensusFork(fork))
+      ).valueOr:
         continue
 
       let data = ProposerPreferences(
@@ -796,6 +1139,21 @@ proc sendProposerPreferences*(
         fee_recipient: vc.getFeeRecipient(validator, epoch),
         target_gas_limit: vc.getGasLimit(validator))
 
+      if vc.isIzarEpoch(duty.slot.epoch):
+        # [Modified in Izar] The validator pool refuses to sign other
+        # preferences for a slot, such as after a change of the dependent
+        # root, which are then not tried again
+        let signature = (await validator.getPqProposerPreferencesSignature(
+            fork, genesis_validators_root, data)).valueOr:
+          warn "Unable to sign proposer preferences",
+               validator = shortLog(validator), slot = duty.slot,
+               reason = error
+          vc.sentProposerPreferences[epoch.uint64 mod 2].incl(key)
+          continue
+        pqPreferences.add(PqSignedProposerPreferences(
+          message: data, signature: signature))
+        continue
+
       let signature = (await validator.getProposerPreferencesSignature(
           fork, genesis_validators_root, data)).valueOr:
         warn "Unable to sign proposer preferences",
@@ -803,6 +1161,26 @@ proc sendProposerPreferences*(
         continue
       preferences.add(SignedProposerPreferences(
         message: data, signature: signature))
+
+  if len(pqPreferences) > 0:
+    let count =
+      try:
+        await vc.submitProposerPreferences(pqPreferences)
+      except ValidatorApiError as exc:
+        warn "Unable to submit proposer preferences", slot = currentSlot,
+             err_name = exc.name, err_msg = exc.msg,
+             reason = exc.getFailureReason()
+        0
+      except CancelledError as exc:
+        debug "Proposer preferences submission was interrupted"
+        raise exc
+    if count > 0:
+      for p in pqPreferences:
+        let slot = p.message.proposal_slot
+        vc.sentProposerPreferences[slot.epoch.uint64 mod 2].incl(
+          (p.message.validator_index, slot))
+    debug "Proposer preferences submitted",
+          preferences_count = len(pqPreferences), submitted_count = count
 
   if len(preferences) == 0:
     return
@@ -916,7 +1294,11 @@ proc validatorIndexLoop(
 ) {.async: (raises: [CancelledError]).} =
   let vc = service.client
   debug "Validator indices loop is waiting for initialization"
-  await vc.preGenesisEvent.wait()
+  # The fork schedule says whether the registry holds BLS or XMSS public keys
+  await allFutures(
+    vc.preGenesisEvent.wait(),
+    vc.forksAvailable.wait()
+  )
   while true:
     await service.pollForValidatorIndices()
     await service.waitForNextSlot()
