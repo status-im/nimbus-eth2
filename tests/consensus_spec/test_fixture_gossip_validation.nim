@@ -324,7 +324,7 @@ proc runGossipAttesterSlashing(
     type AttesterSlashing = electra.AttesterSlashing
   gossipTest(
       suiteName, path, consensusFork, AttesterSlashing,
-      pool[].validateAttesterSlashing(message)):
+      pool[].validateAttesterSlashing(message, wallTime)):
     pool[].addMessage(message)
 
 proc runGossipSyncCommitteeMessage(
@@ -496,7 +496,7 @@ template gossipSuite(
       let fork = forkForPathComponent(path).valueOr:
         raiseAssert "Unknown test fork: " & testsPath
       withConsensusFork(fork):
-        when consensusFork >= ConsensusFork.Fulu:
+        when consensusFork in ConsensusFork.Fulu .. ConsensusFork.Heze:
           for kind, path in walkDir(
               testsPath, relative = true, checkDir = true):
             if kind != pcDir:

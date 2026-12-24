@@ -1058,7 +1058,8 @@ export
   blockchain_dag_light_client.getLightClientBootstrap,
   blockchain_dag_light_client.getLightClientUpdateForPeriod,
   blockchain_dag_light_client.getLightClientFinalityUpdate,
-  blockchain_dag_light_client.getLightClientOptimisticUpdate
+  blockchain_dag_light_client.getLightClientOptimisticUpdate,
+  blockchain_dag_light_client.getLightClientEpochData
 
 proc putState(dag: ChainDAGRef, state: ForkedHashedBeaconState, bid: BlockId) =
   # Store a state and its root
@@ -3124,6 +3125,79 @@ proc preInit*(
       else:
         notice "Database initialized from checkpoint", blockRoot = $blockRoot
 
+template withLookaheadState(
+    dag: ChainDAGRef, dependent_root: Eth2Digest, epoch: Epoch,
+    body: untyped) =
+  template tryWithState(state: ForkedHashedBeaconState) =
+    withState(state):
+      when consensusFork >= ConsensusFork.Fulu:
+        let stateEpoch {.inject.} = forkyState.data.get_current_epoch()
+        if epoch >= stateEpoch and epoch <= stateEpoch + MIN_SEED_LOOKAHEAD and
+            forkyState.get_proposer_dependent_root(epoch) == dependent_root:
+          body
+  tryWithState dag.clearanceState
+  tryWithState dag.headState
+  tryWithState dag.epochRefState
+
+func computeProposersFromMemory*(
+    dag: ChainDAGRef, dependent_root: Eth2Digest, epoch: Epoch):
+    Opt[array[SLOTS_PER_EPOCH, Opt[ValidatorIndex]]] =
+  if epoch > dag.cfg.FULU_FORK_EPOCH:
+    dag.withLookaheadState(dependent_root, epoch):
+      let baseIndex = (epoch - stateEpoch) * SLOTS_PER_EPOCH
+      var proposers: array[SLOTS_PER_EPOCH, Opt[ValidatorIndex]]
+      for i, proposer in proposers.mpairs:
+        proposer = ValidatorIndex.init(
+          forkyState.data.proposer_lookahead.item(
+            baseIndex + i.uint64)).optValue
+      return Opt.some(proposers)
+
+func computeProposerFromMemory*(
+    dag: ChainDAGRef, dependent_root: Eth2Digest,
+    slot: Slot): Opt[ValidatorIndex] =
+  let proposers = ? dag.computeProposersFromMemory(dependent_root, slot.epoch)
+  proposers[slot.since_epoch_start]
+
+func computePtcsFromMemory*(
+    dag: ChainDAGRef, dependent_root: Eth2Digest, epoch: Epoch):
+    Opt[seq[array[PTC_SIZE, ValidatorIndex]]] =
+  if epoch > dag.cfg.GLOAS_FORK_EPOCH:
+    dag.withLookaheadState(dependent_root, epoch):
+      when consensusFork >= ConsensusFork.Gloas:
+        let baseIndex = (epoch + 1 - stateEpoch) * SLOTS_PER_EPOCH
+        var ptcs = newSeq[array[PTC_SIZE, ValidatorIndex]](SLOTS_PER_EPOCH)
+        for i, ptc in ptcs.mpairs:
+          for j, validator_index in ptc.mpairs:
+            validator_index = ValidatorIndex(
+              forkyState.data.ptc_window.item(baseIndex + i.uint64).item(j))
+        return Opt.some(ptcs)
+
+proc getEpochProposers*(
+    dag: ChainDAGRef, blck: BlockRef, epoch: Epoch, preFinalized: bool):
+    Result[tuple[
+      dependent_root: Eth2Digest,
+      proposers: array[SLOTS_PER_EPOCH, Opt[ValidatorIndex]]], cstring] =
+  dag.atSlot(blck.bid, epoch.attester_dependent_slot).isErrOr:
+    let dependent_root = value.bid.root
+    dag.computeProposersFromMemory(dependent_root, epoch).isErrOr:
+      return ok((dependent_root, value))
+
+  let epochRef = ? dag.getEpochRef(blck, epoch, preFinalized)
+  ok((epochRef.shufflingRef.attester_dependent_root, epochRef.beacon_proposers))
+
+proc getEpochPtcs*(
+    dag: ChainDAGRef, blck: BlockRef, epoch: Epoch, preFinalized: bool):
+    Result[tuple[
+      dependent_root: Eth2Digest,
+      ptcs: seq[array[PTC_SIZE, ValidatorIndex]]], cstring] =
+  dag.atSlot(blck.bid, epoch.attester_dependent_slot).isErrOr:
+    let dependent_root = value.bid.root
+    dag.computePtcsFromMemory(dependent_root, epoch).isErrOr:
+      return ok((dependent_root, value))
+
+  let epochRef = ? dag.getEpochRef(blck, epoch, preFinalized)
+  ok((epochRef.shufflingRef.attester_dependent_root, @(epochRef.ptc)))
+
 proc getProposer*(
     dag: ChainDAGRef, head: BlockRef, slot: Slot): Opt[ValidatorIndex] =
   let
@@ -3382,8 +3456,7 @@ proc rebuildIndex*(dag: ChainDAGRef, cancel: proc(): bool {.raises: [], gcsafe.}
       dag.db.delStateRoot(i[0][1], i[0][0])
       dag.db.delState(dag.cfg.consensusForkAtEpoch(i[0][0].epoch), i[1])
 
-# Check if there are other heads from the same proposer.
-# Reference: https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fork-choice.md#is_proposer_equivocation
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fork-choice.md#is_proposer_equivocation
 proc is_proposer_equivocation*(dag: ChainDAGRef, root: Eth2Digest): bool =
   let
     blck = dag.getBlockRef(root).valueOr: return false

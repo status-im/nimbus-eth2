@@ -2638,3 +2638,68 @@ suite "Gloas block validity":
 
       check:
         dag.head.executionBlockHash == bRef.executionParentHash
+
+  test "Proposers and PTCs from memory":
+    let state = assignClone(dag.clearanceState)
+    const currentFork = ConsensusFork.Gloas
+    let
+      lookaheadEpoch = cfg.GLOAS_FORK_EPOCH + 1
+      proposalEpoch = lookaheadEpoch + MIN_SEED_LOOKAHEAD
+
+    for slot in [
+        cfg.GLOAS_FORK_EPOCH.start_slot + 1,
+        lookaheadEpoch.start_slot - 2,
+        lookaheadEpoch.start_slot - 1]:
+      process_slots(
+        cfg, state[], slot, cache, info, {}).expect("next slot")
+      let
+        b = addTestEngineBlock(cfg, currentFork, state[].gloasData, cache)
+        added = dag.addHeadBlockWithParent(
+          verifier, b.blck, dag.head,
+          OptimisticStatus.missing, nilGloasCallback)
+      check added.isOk()
+      dag.updateHead(added.get(), quarantine, @[])
+      check dag.addHeadExecutionPayload(
+        b.blck, b.envelope, OptimisticStatus.valid).isOk()
+      dag.updateHeadExecutionPayload(true, false)
+
+    let head = dag.head
+    check:
+      head.slot == proposalEpoch.attester_dependent_slot
+      dag.computeProposersFromMemory(head.root, proposalEpoch).isNone
+      dag.computePtcsFromMemory(head.root, proposalEpoch).isNone
+      dag.updateState(
+        dag.clearanceState,
+        BlockSlotId.init(head.bid, lookaheadEpoch.start_slot),
+        false, cache, {})
+      dag.computeProposersFromMemory(head.parent.root, proposalEpoch).isNone
+      dag.computePtcsFromMemory(head.parent.root, proposalEpoch).isNone
+      dag.computeProposersFromMemory(head.root, proposalEpoch + 1).isNone
+      dag.computePtcsFromMemory(head.root, proposalEpoch + 1).isNone
+      dag.computePtcsFromMemory(
+        dag.genesis.get.root, cfg.GLOAS_FORK_EPOCH).isNone
+
+    for epoch in [lookaheadEpoch, proposalEpoch]:
+      let
+        proposers = dag.getEpochProposers(head, epoch, false)
+        ptcs = dag.getEpochPtcs(head, epoch, false)
+      check:
+        proposers.isOk
+        ptcs.isOk
+        dag.findEpochRef(head.bid, epoch).isNone
+
+      let epochRef = dag.getEpochRef(head, epoch, false).expect("epochRef")
+      check:
+        proposers.get.dependent_root ==
+          epochRef.shufflingRef.attester_dependent_root
+        proposers.get.proposers == epochRef.beacon_proposers
+        ptcs.get.dependent_root == proposers.get.dependent_root
+        ptcs.get.ptcs == @(epochRef.ptc)
+      for i in 0'u64 ..< SLOTS_PER_EPOCH:
+        let
+          slot = epoch.start_slot + i
+          proposer = dag.computeProposerFromMemory(
+            proposers.get.dependent_root, slot)
+        check:
+          proposer.isSome
+          proposer == dag.getProposer(head, slot)

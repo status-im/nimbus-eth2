@@ -118,6 +118,60 @@ func lcDataMatchesHeads*(dag: ChainDAGRef): bool =
   expected.len == dag.lcDataStore.cache.data.len and
   expected.allIt(it in dag.lcDataStore.cache.data)
 
+proc getLightClientBlockData(
+    dag: ChainDAGRef, bid: BlockId, lcDataFork: static LightClientDataFork,
+    output: var lcDataFork.LightClientBlockData): Opt[void] =
+  dag.getForkedBlock(bid).isErrOr:
+    withBlck(value):
+      when consensusFork >= ConsensusFork.Altair and
+          lcDataForkAtConsensusFork(consensusFork) <= lcDataFork:
+        output = forkyBlck.toLightClientBlockData(lcDataFork)
+        return ok()
+  err()
+
+proc finalityMatchesBlock(
+    dag: ChainDAGRef, bid: BlockId,
+    forkyEpochData: ForkyLightClientEpochData): bool =
+  const lcDataFork = typeof(forkyEpochData).kind
+  dag.getForkedBlock(bid).isErrOr:
+    withBlck(value):
+      when consensusFork >= ConsensusFork.Altair and
+          lcDataForkAtConsensusFork(consensusFork) <= lcDataFork:
+        const gindex =
+          lcDataForkAtConsensusFork(consensusFork).finalized_root_gindex
+        return is_valid_normalized_merkle_branch(
+          forkyEpochData.finalized_root, forkyEpochData.finality_branch,
+          gindex, forkyBlck.message.state_root)
+  false
+
+proc bootstrapDataMatchesBlock(
+    dag: ChainDAGRef, bid: BlockId,
+    bootstrapData: ForkyLightClientBootstrapData,
+    committee: SyncCommittee): bool =
+  const lcDataFork = typeof(bootstrapData).kind
+  dag.getForkedBlock(bid).isErrOr:
+    withBlck(value):
+      when lcDataForkAtConsensusFork(consensusFork) == lcDataFork:
+        if not is_valid_normalized_merkle_branch(
+            hash_tree_root(committee),
+            bootstrapData.current_sync_committee_branch,
+            lcDataFork.current_sync_committee_gindex,
+            forkyBlck.message.state_root):
+          return false
+        when lcDataFork >= LightClientDataFork.Capella:
+          let header = forkyBlck.toLightClientHeader(lcDataFork)
+          when lcDataFork >= LightClientDataFork.Gloas:
+            if bootstrapData.execution_block_hash !=
+                header.execution_block_hash:
+              return false
+          else:
+            if bootstrapData.execution != header.execution:
+              return false
+          if bootstrapData.execution_branch != header.execution_branch:
+            return false
+        return true
+  false
+
 proc lcBackfillDataMatchesFinalized*(
     dag: ChainDAGRef, startEpoch = dag.cfg.ALTAIR_FORK_EPOCH): bool =
   let
@@ -148,8 +202,7 @@ proc lcBackfillDataMatchesFinalized*(
           epoch
       contextLcDataFork = lcDataForkAtConsensusFork(
         dag.cfg.consensusForkAtEpoch(contextEpoch))
-    var data: ForkedLightClientEpochData
-    data.toLightClientBackfillData = db.getBackfillData(epoch)
+    let data = dag.getLightClientEpochData(epoch)
     if data.kind != contextLcDataFork:
       return false
     withForkyEpochData(data):
@@ -175,32 +228,45 @@ proc lcBackfillDataMatchesFinalized*(
             continue
           if slot < epoch.start_slot and finalityBid.isNone:
             finalityBid.ok bsi.bid
-          let blck = dag.getForkedBlock(bsi.bid).valueOr:
+          dag.getLightClientBlockData(
+              bsi.bid, lcDataFork,
+              expected[SLOTS_PER_EPOCH - 1 - (epoch.start_slot - slot)]).isOkOr:
             return false
-          withBlck(blck):
-            when consensusFork >= ConsensusFork.Altair and
-                lcDataForkAtConsensusFork(consensusFork) <= lcDataFork:
-              expected[SLOTS_PER_EPOCH - 1 - (epoch.start_slot - slot)] =
-                forkyBlck.toLightClientBlockData(lcDataFork)
-            else:
-              return false
         if forkyEpochData.block_data != expected:
           return false
         if finalityBid.isSome:
-          let blck = dag.getForkedBlock(finalityBid.get).valueOr:
+          if not dag.finalityMatchesBlock(finalityBid.get, forkyEpochData):
             return false
-          withBlck(blck):
-            when consensusFork >= ConsensusFork.Altair and
-                lcDataForkAtConsensusFork(consensusFork) <= lcDataFork:
-              const gindex =
-                lcDataForkAtConsensusFork(consensusFork).finalized_root_gindex
-              if not is_valid_normalized_merkle_branch(
-                  forkyEpochData.finalized_root, forkyEpochData.finality_branch,
-                  gindex, forkyBlck.message.state_root):
-                return false
-            else:
-              return false
         elif not forkyEpochData.finalized_root.isZero or
             not forkyEpochData.finality_branch.allIt(it.isZero):
           return false
+        template bootstrapData: untyped = forkyEpochData.bootstrap_data
+        if checkpoint.bid.slot < firstSlot:
+          if bootstrapData != static(default(typeof(bootstrapData))):
+            return false
+        else:
+          let
+            period = checkpoint.bid.slot.sync_committee_period
+            nextPeriodEpoch = (period + 1).start_epoch
+          var isLastCheckpointOfPeriod = finalizedEpoch >= nextPeriodEpoch
+          if isLastCheckpointOfPeriod:
+            for laterEpoch in epoch + 1 .. nextPeriodEpoch:
+              let later = dag.getBlockIdAtSlot(laterEpoch.start_slot).valueOr:
+                return false
+              if later.bid != checkpoint.bid and
+                  later.bid.slot.sync_committee_period == period:
+                isLastCheckpointOfPeriod = false
+          var committee {.noinit.}: SyncCommittee
+          db.getSyncCommittee(period, committee).isOkOr:
+            return false
+          template committees: untyped = bootstrapData.current_sync_committee
+          if isLastCheckpointOfPeriod:
+            if committees.len != 1 or committees[0] != committee:
+              return false
+          else:
+            if committees.len != 0:
+              return false
+          if not dag.bootstrapDataMatchesBlock(
+              checkpoint.bid, bootstrapData, committee):
+            return false
   true

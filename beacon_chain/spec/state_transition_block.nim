@@ -706,11 +706,6 @@ func process_consolidation_request*(
   discard state.pending_consolidations.add(PendingConsolidation(
     source_index: source_index.uint64, target_index: target_index.uint64))
 
-  # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-initiate_validator_consolidation
-  # [New in Heze:EIP8483]
-  when typeof(state).kind >= ConsensusFork.Heze:
-    remove_validator_pq_registration(state, source_index)
-
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.2/specs/gloas/beacon-chain.md#payload-attestations
 proc process_payload_attestation*(
     cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState |
@@ -1175,7 +1170,7 @@ func process_builder_exit_request*(
 
   initiate_builder_exit(cfg, state, builder_index)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0/specs/heze/beacon-chain.md#new-process_validator_pq_registration_request
+# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/heze/beacon-chain.md#new-process_validator_pq_registration_request
 func process_validator_pq_registration_request*(
     state: var (heze.BeaconState | izar.BeaconState),
     bucketSortedValidators: BucketSortedValidators,
@@ -1231,9 +1226,11 @@ func process_validator_pq_registration_request*(
       if request.sweep_threshold != 0:
         return
 
-      # Verify the target is active
-      if not is_active_validator(
-          state.validators.item(target_index), get_current_epoch(state)):
+      # Verify the target is active and has not initiated an exit
+      let target_validator = state.validators.item(target_index)
+      if not is_active_validator(target_validator, get_current_epoch(state)):
+        return
+      if target_validator.exit_epoch != FAR_FUTURE_EPOCH:
         return
 
       # Verify the target has registered for itself
