@@ -96,6 +96,9 @@ const
   VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE* = 0x05'u8
   BUILDER_PQ_REGISTRATION_REQUEST_TYPE* = 0x06'u8
 
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#xmss
+  XMSS_SIGNATURE_SIZE* = 2264
+
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#misc
   BUILDER_INDEX_SELF_BUILD* = high(uint64)
   BUILDER_PAYMENT_THRESHOLD_NUMERATOR* = 6'u64

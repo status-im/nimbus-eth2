@@ -26,18 +26,133 @@ import
 
 from ./altair import
   SyncAggregate, SyncCommittee, TrustedSyncAggregate, num_active_participants
+from ./bellatrix import ExecutionAddress
 from ./capella import HistoricalSummary, Withdrawal
 from ./deneb import Blobs
 from ./gloas import
-  BuilderPendingPayment, BuilderPendingWithdrawal,
+  AttestingIndices, BuilderPendingPayment, BuilderPendingWithdrawal,
   EpochParticipationFlags, InactivityScores, PayloadAttestation,
-  SignedBLSToExecutionChangeList
+  PayloadAttestationData, ProposerPreferences, SignedBLSToExecutionChangeList
 from ./heze import
   BuilderPQRegistrations, ExecutionRequests, ValidatorPQRegistrations
 
 export json_serialization, base
 
 type
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-vrfroot
+  VRFRoot = object
+    data*: array[40, byte]
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-xmsspubkey
+  XMSSPubkey = object
+    data*: array[40, byte]
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-xmsssignature
+  XMSSSignature = object
+    data*: array[XMSS_SIGNATURE_SIZE, byte]
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-xmsssignatures
+  XMSSSignatures = seq[XMSSSignature]
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-attestingsetindices
+  AttestingSetIndices* = seq[uint64]
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#attestation
+  Attestation* {.sszActiveFields: [1, 1, 1, 1].} = object
+    aggregation_bits*: gloas.AggregationBits
+    data*: AttestationData
+    # [Modified in Izar:EIP8530:EIP8558]
+    signature*: XMSSSignatures
+    committee_bits*: AttestationCommitteeBits
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#indexedattestation
+  IndexedAttestation* {.sszActiveFields: [1, 1, 1].} = object
+    attesting_indices*: AttestingIndices
+    data*: AttestationData
+    # [Modified in Izar:EIP8530:EIP8558]
+    signature*: XMSSSignatures
+
+  AttesterSlashing* = object
+    attestation_1*: IndexedAttestation
+    attestation_2*: IndexedAttestation
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#singleattestation
+  SingleAttestation* = object
+    committee_index*: uint64
+    attester_index*: uint64
+    data*: AttestationData
+    # [Modified in Izar:EIP8530]
+    signature*: XMSSSignature
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#payloadattestationmessage
+  PayloadAttestationMessage* = object
+    validator_index*: uint64
+    data*: PayloadAttestationData
+    # [Modified in Izar:EIP8530]
+    signature*: XMSSSignature
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#signedbeaconblockheader
+  SignedBeaconBlockHeader* = object
+    message*: BeaconBlockHeader
+    # [Modified in Izar:EIP8530]
+    signature*: XMSSSignature
+
+  ProposerSlashing* = object
+    signed_header_1*: SignedBeaconBlockHeader
+    signed_header_2*: SignedBeaconBlockHeader
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#signedexecutionpayloadbid
+  SignedExecutionPayloadBid* = object
+    message*: gloas.ExecutionPayloadBid
+    # [Modified in Izar:EIP8530]
+    signature*: XMSSSignature
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-signedproposerpreferences
+  SignedProposerPreferences* = object
+    message*: ProposerPreferences
+    # [Modified in Izar:EIP8530]
+    signature*: XMSSSignature
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#builder
+  Builder* = object
+    # [Modified in Izar:EIP8530]
+    pubkey*: XMSSPubkey
+    version*: uint8
+    execution_address*: ExecutionAddress
+    balance*: Gwei
+    deposit_epoch*: Epoch
+    withdrawable_epoch*: Epoch
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#validator
+  # [Modified in Izar]
+  Validator* {.sszActiveFields: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
+    # [New in Izar]
+    version*: uint8
+    # [Modified in Izar:EIP8530]
+    pubkey*: XMSSPubkey
+    # [New in Izar:EIP8530]
+    vrf_root*: VRFRoot
+    # [New in Izar]
+    execution_address*: ExecutionAddress
+    # [New in Izar:EIP8148]
+    max_effective_balance*: Gwei
+    # [Modified in Izar]
+    # Removed `withdrawal_credentials`
+    effective_balance*: Gwei
+    slashed*: bool
+    activation_eligibility_epoch*: Epoch
+    activation_epoch*: Epoch
+    exit_epoch*: Epoch
+    withdrawable_epoch*: Epoch
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#attestingset
+  # [New in Izar:EIP8558]
+  AttestingSet* = object
+    epoch*: Epoch
+    core*: AttestingSetIndices
+    orbit*: AttestingSetIndices
+    orbit_candidate_count*: uint64
+
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/gloas/beacon-chain.md#executionpayloadenvelope
   ExecutionPayloadEnvelope* {.sszActiveFields: [1, 1, 1, 1, 1].} = object
     payload*: gloas.ExecutionPayload
