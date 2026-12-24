@@ -321,7 +321,7 @@ func validateBlocks*(
       commitmentsLen =
         if blck.isSome():
           withBlck(blck.get()[]):
-            when consensusFork in [ConsensusFork.Gloas, ConsensusFork.Izar]:
+            when consensusFork in ConsensusFork.Gloas .. ConsensusFork.Izar:
               Opt.some(
                 len(forkyBlck.message.body.signed_execution_payload_bid.message.
                     blob_kzg_commitments))
@@ -478,7 +478,7 @@ func combineResponse*(
       check.signedBlock = nil
     else:
       let bid = blocks[bindex][].toBlockHid()
-      if blocks[bindex][].kind notin [ConsensusFork.Gloas, ConsensusFork.Izar]:
+      if blocks[bindex][].kind notin ConsensusFork.Gloas .. ConsensusFork.Izar:
         return err("Received block from incorrect fork")
       if bid.slot < slot:
         return err("The range of received blocks is not ordered correctly")

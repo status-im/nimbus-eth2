@@ -333,6 +333,7 @@ type
     ## fork of its context bytes
     case kind*: ConsensusFork
     of ConsensusFork.Izar: izarData*: PqSignedExecutionPayloadEnvelope
+    of ConsensusFork.Heze: hezeData*: heze.SignedExecutionPayloadEnvelope
     else: gloasData*: gloas.SignedExecutionPayloadEnvelope
 
   ForkedEnvelopePayloadView* = object
@@ -1358,6 +1359,11 @@ func init*(
 
 func init*(
     T: type ForkedSignedExecutionPayloadEnvelope,
+    envelope: heze.SignedExecutionPayloadEnvelope): T =
+  T(kind: ConsensusFork.Heze, hezeData: envelope)
+
+func init*(
+    T: type ForkedSignedExecutionPayloadEnvelope,
     envelope: PqSignedExecutionPayloadEnvelope): T =
   T(kind: ConsensusFork.Izar, izarData: envelope)
 
@@ -1371,11 +1377,13 @@ func message*(
       parent_beacon_block_root: m.parent_beacon_block_root)
   case envelope.kind
   of ConsensusFork.Izar: view(envelope.izarData.message)
+  of ConsensusFork.Heze: view(envelope.hezeData.message)
   else: view(envelope.gloasData.message)
 
 func slot*(envelope: ForkedSignedExecutionPayloadEnvelope): Slot =
   case envelope.kind
   of ConsensusFork.Izar: envelope.izarData.message.payload.slot_number
+  of ConsensusFork.Heze: envelope.hezeData.message.payload.slot_number
   else: envelope.gloasData.message.payload.slot_number
 
 template forky*(
@@ -1384,6 +1392,8 @@ template forky*(
   ## The envelope of ``consensusFork``, which must match ``envelope.kind``.
   when consensusFork == ConsensusFork.Izar:
     envelope.izarData
+  elif consensusFork == ConsensusFork.Heze:
+    envelope.hezeData
   else:
     envelope.gloasData
 

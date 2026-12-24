@@ -122,8 +122,12 @@ func should_build_on_full*(
 proc should_build_on_full*(
     self: var ForkChoice, dag: ChainDAGRef, head: BlockRef, full: bool,
     wallSlot: Slot): bool =
-  if head.slot == GENESIS_SLOT or head.slot.epoch < dag.cfg.GLOAS_FORK_EPOCH:
+  if head.slot.epoch < dag.cfg.GLOAS_FORK_EPOCH:
     return true
+  if head.slot == GENESIS_SLOT:
+    # The bid of a Gloas genesis state commits to no payload: build on it as
+    # empty, i.e. on the bid's `parent_block_hash`
+    return false
   self.backend.should_build_on_full(head.root, full, wallSlot)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-is_bid_compatible_with_head
