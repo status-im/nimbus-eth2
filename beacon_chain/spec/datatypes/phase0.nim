@@ -22,6 +22,49 @@ import
 export base
 
 type
+  # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/beacon-chain.md#validator
+  Validator* = object
+    pubkeyData*{.serializedFieldName: "pubkey".}: HashedValidatorPubKey
+
+    withdrawal_credentials*: Eth2Digest
+      ## Commitment to pubkey for withdrawals and transfers
+
+    effective_balance*: Gwei
+      ## Balance at stake
+
+    slashed*: bool
+
+    # Status epochs
+    activation_eligibility_epoch*: Epoch
+      ## When criteria for activation were met
+
+    activation_epoch*: Epoch
+    exit_epoch*: Epoch
+
+    withdrawable_epoch*: Epoch
+      ## When validator can withdraw funds
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/phase0/beacon-chain.md#signedbeaconblockheader
+  SignedBeaconBlockHeader* = object
+    message*: BeaconBlockHeader
+    signature*: ValidatorSig
+
+  TrustedSignedBeaconBlockHeader* = object
+    message*: BeaconBlockHeader
+    signature*: TrustedSig
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/phase0/beacon-chain.md#proposerslashing
+  ProposerSlashing* = object
+    signed_header_1*: SignedBeaconBlockHeader
+    signed_header_2*: SignedBeaconBlockHeader
+
+  TrustedProposerSlashing* = object
+    # The Trusted version, at the moment, implies that the cryptographic signature was checked.
+    # It DOES NOT imply that the state transition was verified.
+    # Currently the code MUST verify the state transition as soon as the signature is verified
+    signed_header_1*: TrustedSignedBeaconBlockHeader
+    signed_header_2*: TrustedSignedBeaconBlockHeader
+
   # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.6/specs/phase0/beacon-chain.md#beaconstate
   BeaconState* = object
     # Versioning
@@ -302,6 +345,8 @@ type
     message*: AggregateAndProof
     signature*: ValidatorSig
 
+  SomeProposerSlashing* = ProposerSlashing | TrustedProposerSlashing
+  SomeSignedBeaconBlockHeader* = SignedBeaconBlockHeader | TrustedSignedBeaconBlockHeader
   SomeIndexedAttestation* = IndexedAttestation | TrustedIndexedAttestation
   SomeAttesterSlashing* = AttesterSlashing | TrustedAttesterSlashing
   SomeSignedBeaconBlock* =
@@ -325,9 +370,37 @@ type
 chronicles.formatIt BeaconBlock: it.shortLog
 chronicles.formatIt Attestation: it.shortLog
 
+template pubkey*(v: Validator): ValidatorPubKey =
+  v.pubkeyData.pubkey
+
+func getImmutableValidatorData*(validator: Validator): ImmutableValidatorData2 =
+  let cookedKey = validator.pubkey.loadValid()  # `Validator` has valid key
+  ImmutableValidatorData2(
+    pubkey: cookedKey,
+    withdrawal_credentials: validator.withdrawal_credentials)
+
+iterator vindices*(
+    a: HashList[Validator, Limit VALIDATOR_REGISTRY_LIMIT] |
+       HashSeq[Validator]): ValidatorIndex =
+  static: doAssert distinctBase(ValidatorIndex) is uint32
+  for i in 0..<a.len.uint32:
+    yield i.ValidatorIndex
+
 func clear*(info: var EpochInfo) =
   info.validators.setLen(0)
   info.balances = TotalBalances()
+
+func shortLog*(v: SomeSignedBeaconBlockHeader): auto =
+  (
+    message: shortLog(v.message),
+    signature: shortLog(v.signature)
+  )
+
+func shortLog*(v: SomeProposerSlashing): auto =
+  (
+    signed_header_1: shortLog(v.signed_header_1),
+    signed_header_2: shortLog(v.signed_header_2)
+  )
 
 func shortLog*(v: SomeIndexedAttestation): auto =
   (
@@ -421,3 +494,7 @@ func init*(
     data: data,
     signature: signature
   )
+
+static:
+  # Sanity checks - these types should be trivial enough to copy with memcpy
+  doAssert supportsCopyMem(Validator)

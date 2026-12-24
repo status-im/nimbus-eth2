@@ -10,7 +10,7 @@
 import
   std/typetraits,
   results,
-  ../spec/datatypes/base
+  ../spec/datatypes/phase0
 
 from ../spec/eth2_apis/dynamic_fee_recipients import
   DynamicFeeRecipientsStore, getDynamicFeeRecipient

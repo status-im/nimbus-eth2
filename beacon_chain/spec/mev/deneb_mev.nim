@@ -10,7 +10,8 @@
 import ../datatypes/[altair, bellatrix, deneb]
 
 from stew/byteutils import to0xHex
-from ../datatypes/phase0 import Attestation, AttesterSlashing
+from ../datatypes/phase0 import
+  Attestation, AttesterSlashing, ProposerSlashing
 from ../datatypes/capella import SignedBLSToExecutionChange
 from ../eth2_merkleization import hash_tree_root
 

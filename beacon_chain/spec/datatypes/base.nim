@@ -214,18 +214,6 @@ type
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/beacon-chain.md#custom-types
   ParticipationFlags* = uint8
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/phase0/beacon-chain.md#proposerslashing
-  ProposerSlashing* = object
-    signed_header_1*: SignedBeaconBlockHeader
-    signed_header_2*: SignedBeaconBlockHeader
-
-  TrustedProposerSlashing* = object
-    # The Trusted version, at the moment, implies that the cryptographic signature was checked.
-    # It DOES NOT imply that the state transition was verified.
-    # Currently the code MUST verify the state transition as soon as the signature is verified
-    signed_header_1*: TrustedSignedBeaconBlockHeader
-    signed_header_2*: TrustedSignedBeaconBlockHeader
-
   CommitteeValidatorsBits* = BitList[Limit MAX_VALIDATORS_PER_COMMITTEE]
 
   ForkDigest* = distinct array[4, byte]
@@ -282,8 +270,6 @@ type
       ## Earliest epoch when voluntary exit can be processed
     validator_index*: uint64 # `ValidatorIndex` after validation
 
-  SomeProposerSlashing* = ProposerSlashing | TrustedProposerSlashing
-  SomeSignedBeaconBlockHeader* = SignedBeaconBlockHeader | TrustedSignedBeaconBlockHeader
   SomeSignedVoluntaryExit* = SignedVoluntaryExit | TrustedSignedVoluntaryExit
 
   # Legacy database type, see BeaconChainDB
@@ -307,28 +293,6 @@ type
 
   HashedValidatorPubKey* = object
     value*: ptr HashedValidatorPubKeyItem
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/beacon-chain.md#validator
-  Validator* = object
-    pubkeyData*{.serializedFieldName: "pubkey".}: HashedValidatorPubKey
-
-    withdrawal_credentials*: Eth2Digest
-      ## Commitment to pubkey for withdrawals and transfers
-
-    effective_balance*: Gwei
-      ## Balance at stake
-
-    slashed*: bool
-
-    # Status epochs
-    activation_eligibility_epoch*: Epoch
-      ## When criteria for activation were met
-
-    activation_epoch*: Epoch
-    exit_epoch*: Epoch
-
-    withdrawable_epoch*: Epoch
-      ## When validator can withdraw funds
 
   # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/beacon-chain.md#pendingattestation
   PendingAttestation* = object
@@ -386,15 +350,6 @@ type
     ## Text of at most `maxLen` bytes. SSZ en/decoding is identical to
     ## `List[byte, maxLen]`; JSON en/decoding uses a plain JSON string instead
     ## of the `0x`-prefixed hex string used for `ByteList[N]`.
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/phase0/beacon-chain.md#signedbeaconblockheader
-  SignedBeaconBlockHeader* = object
-    message*: BeaconBlockHeader
-    signature*: ValidatorSig
-
-  TrustedSignedBeaconBlockHeader* = object
-    message*: BeaconBlockHeader
-    signature*: TrustedSig
 
   SyncCommitteeCache* = object
     current_sync_committee*: array[SYNC_COMMITTEE_SIZE, ValidatorIndex]
@@ -562,9 +517,6 @@ func pubkey*(v: HashedValidatorPubKey): ValidatorPubKey =
   else:
     v.value[].key
 
-template pubkey*(v: Validator): ValidatorPubKey =
-  v.pubkeyData.pubkey
-
 func hash_tree_root*(v: HashedValidatorPubKey): Eth2Digest =
   if isNil(v.value):
     # Safety net - have to use a constant because the general hash_tree_root
@@ -574,12 +526,6 @@ func hash_tree_root*(v: HashedValidatorPubKey): Eth2Digest =
     zeroPubkeyHash
   else:
     v.value[].root
-
-func getImmutableValidatorData*(validator: Validator): ImmutableValidatorData2 =
-  let cookedKey = validator.pubkey.loadValid()  # `Validator` has valid key
-  ImmutableValidatorData2(
-    pubkey: cookedKey,
-    withdrawal_credentials: validator.withdrawal_credentials)
 
 template makeLimitedUInt*(T: untyped, limit: SomeUnsignedInt) =
   static: doAssert limit <= distinctBase(T).high()
@@ -704,13 +650,6 @@ template `[]=`*[T](a: var seq[T], b: ValidatorIndex, c: T) =
 template `[]`*[T](a: seq[T], b: ValidatorIndex): auto = # Also var seq (!)
   a[b.int]
 
-iterator vindices*(
-    a: HashList[Validator, Limit VALIDATOR_REGISTRY_LIMIT] |
-       HashSeq[Validator]): ValidatorIndex =
-  static: doAssert distinctBase(ValidatorIndex) is uint32
-  for i in 0..<a.len.uint32:
-    yield i.ValidatorIndex
-
 func isSortedAndUnique*(a: openArray[uint64]): bool =
   for i in 1 ..< a.len:
     if a[i - 1] >= a[i]:
@@ -804,12 +743,6 @@ func shortLog*(v: BeaconBlockHeader): auto =
     state_root: shortLog(v.state_root)
   )
 
-func shortLog*(v: SomeSignedBeaconBlockHeader): auto =
-  (
-    message: shortLog(v.message),
-    signature: shortLog(v.signature)
-  )
-
 func shortLog*(v: DepositData): auto =
   (
     pubkey: shortLog(v.pubkey),
@@ -837,12 +770,6 @@ func shortLog*(v: PendingAttestation): auto =
     data: shortLog(v.data),
     inclusion_delay: v.inclusion_delay,
     proposer_index: v.proposer_index
-  )
-
-func shortLog*(v: SomeProposerSlashing): auto =
-  (
-    signed_header_1: shortLog(v.signed_header_1),
-    signed_header_2: shortLog(v.signed_header_2)
   )
 
 func shortLog*(v: VoluntaryExit): auto =
@@ -950,7 +877,6 @@ template hash*(header: BeaconBlockHeader): Hash =
 
 static:
   # Sanity checks - these types should be trivial enough to copy with memcpy
-  doAssert supportsCopyMem(Validator)
   doAssert supportsCopyMem(Eth2Digest)
   doAssert ATTESTATION_SUBNET_COUNT <= high(distinctBase SubnetId)
 

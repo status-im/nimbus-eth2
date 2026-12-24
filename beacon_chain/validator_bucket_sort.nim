@@ -9,7 +9,8 @@
 
 import std/typetraits
 import ./spec/crypto
-from ./spec/datatypes/base import Validator, ValidatorIndex, pubkey, `==`
+from ./spec/datatypes/base import ValidatorIndex, `==`
+from ./spec/datatypes/phase0 import Validator, pubkey
 from ./spec/datatypes/gloas import Builder
 
 const
