@@ -33,7 +33,6 @@ import
 
 from std/algorithm import fill, sorted
 from std/sequtils import allIt, count, foldl, filterIt, mapIt
-from stew/objects import toArray
 
 export extras, phase0, altair
 
