@@ -19,7 +19,7 @@ import
   # Internal
   ./[eth2_merkleization, forks, ssz_codec]
 
-from std/sequtils import allIt
+from std/sequtils import allIt, anyIt
 from std/strutils import toLowerAscii, contains, endsWith
 from std/uri import parseUri, UriParseError
 from std/net import parseIpAddress
@@ -653,6 +653,11 @@ func compute_execution_block_hash*(
     envelope: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope |
               izar.ExecutionPayloadEnvelope):
     Eth2Digest =
+  # ethereum/EIPs#12845 devnet: the transaction trie holds `0x06 ||
+  # hash_tree_root` for a frame transaction, which is not computed here, so
+  # a payload with one is left to the execution client.
+  if envelope.payload.transactions.anyIt(it.len > 0 and it[0] == 0x06'u8):
+    return envelope.payload.block_hash
   const consensusFork = typeof(envelope).kind
   compute_execution_block_hash(
     consensusFork,
