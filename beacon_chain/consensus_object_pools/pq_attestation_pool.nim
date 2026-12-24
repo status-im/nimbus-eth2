@@ -14,7 +14,7 @@
 ## makes the attestations of its block from them, one per data, with a
 ## signature for each attester.
 ##
-## https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#attestations
+## https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#attestations
 
 import
   std/[algorithm, sets, tables],
@@ -73,7 +73,7 @@ proc prune*(pool: var PqAttestationPool, wallSlot: Slot) =
   for data_root in toDel:
     pool.groups.del data_root
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#attestations
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#attestations
 proc getAttestationsForBlock*(
     pool: PqAttestationPool, state: izar.BeaconState, cache: var StateCache,
     attester_slashings: openArray[izar.AttesterSlashing],

@@ -188,7 +188,7 @@ proc advance_slot(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork.md#new-process_legacy_deposits
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-process_legacy_deposits
 func process_legacy_deposits*(
     pre: heze.BeaconState, validators: openArray[PqValidator]):
     seq[PendingDeposit] =
@@ -221,7 +221,7 @@ func vrfRootOf(pq_data: heze.Bytes80): VRFRoot =
     pq_data.data.toOpenArray(XMSS_PUBKEY_SIZE, XMSS_PUBKEY_SIZE + VRF_VALUE_SIZE - 1)
   vrf_root
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork.md#new-get_upgrade_sweep_threshold
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-get_upgrade_sweep_threshold
 func get_upgrade_sweep_threshold(
     pre: heze.BeaconState, registration: heze.ValidatorPQRegistration): Gwei =
   ## The sweep threshold for the validator of ``registration``: the one it
@@ -239,7 +239,7 @@ func get_upgrade_sweep_threshold(
         requested
   max(sweep_threshold, validator.effective_balance)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork.md#new-upgrade_validators_to_izar
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-upgrade_validators_to_izar
 func upgrade_validators_to_izar(
     pre: heze.BeaconState, is_legacy: var seq[bool]): seq[PqValidator] =
   ## The validators with the keys of their finalized registrations. A
@@ -287,7 +287,7 @@ func upgrade_validators_to_izar(
     result[index].max_effective_balance =
       get_upgrade_sweep_threshold(pre, registration)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork.md#new-is_valid_consolidation
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-is_valid_consolidation
 func is_valid_consolidation(
     post: izar.BeaconState, is_legacy: openArray[bool],
     source_index, target_index: uint64): bool =
@@ -299,7 +299,7 @@ func is_valid_consolidation(
     target_validator.exit_epoch == FAR_FUTURE_EPOCH and
     not is_legacy[target_index]
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork.md#new-apply_consolidation
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-apply_consolidation
 func apply_consolidation(
     pre: heze.BeaconState, post: var izar.BeaconState,
     source_index, target_index: uint64) =
@@ -318,7 +318,7 @@ func apply_consolidation(
   decrease_balance(post, ValidatorIndex(source_index), amount)
   increase_balance(post, ValidatorIndex(target_index), amount)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork.md#new-process_consolidations
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-process_consolidations
 func process_consolidations(
     pre: heze.BeaconState, post: var izar.BeaconState,
     is_legacy: openArray[bool]) =
@@ -342,7 +342,7 @@ func process_consolidations(
       continue
     consolidate(registration.validator_index, registration.target_index)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork.md#new-initiate_legacy_validator_exits
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-initiate_legacy_validator_exits
 func initiate_legacy_validator_exits(
     cfg: RuntimeConfig, pre: heze.BeaconState, post: var izar.BeaconState,
     is_legacy: openArray[bool]) =
@@ -371,7 +371,7 @@ func initiate_legacy_validator_exits(
       if pre_validator.withdrawable_epoch < withdrawable_epoch:
         post_validator.withdrawable_epoch = withdrawable_epoch
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork.md#new-get_eligible_builder_pq_registrations
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-get_eligible_builder_pq_registrations
 func get_eligible_builder_pq_registrations(
     pre: heze.BeaconState): Table[ValidatorPubKey, XMSSPubkey] =
   ## The registrations of builders that have not initiated an exit.
@@ -384,7 +384,7 @@ func get_eligible_builder_pq_registrations(
       result[registration.builder_pubkey] =
         XMSSPubkey(blob: registration.pq_data.data)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork.md#new-upgrade_builders_to_izar
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-upgrade_builders_to_izar
 func upgrade_builders_to_izar(
     pre: heze.BeaconState, registered: Table[ValidatorPubKey, XMSSPubkey]):
     seq[PqBuilder] =
@@ -409,7 +409,7 @@ func upgrade_builders_to_izar(
       deposit_epoch: builder.deposit_epoch,
       withdrawable_epoch: withdrawable_epoch)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork.md#new-process_builder_payments
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-process_builder_payments
 func process_builder_payments(
     pre: heze.BeaconState, post: var izar.BeaconState,
     registered: Table[ValidatorPubKey, XMSSPubkey], quorum: uint64) =
@@ -428,7 +428,7 @@ func process_builder_payments(
       discard post.builder_pending_withdrawals.add payment.withdrawal
     post.builder_pending_payments[i] = default(BuilderPendingPayment)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork.md#upgrading-the-state
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#upgrading-the-state
 func upgrade_to_izar*(
     cfg: RuntimeConfig, pre: heze.BeaconState, cache: var StateCache):
     izar.BeaconState =
@@ -487,7 +487,7 @@ func upgrade_to_izar*(
     payload_expected_withdrawals: pre.payload_expected_withdrawals)
 
   process_consolidations(pre, post[], is_legacy)
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork.md#new-process_legacy_partial_withdrawals
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-process_legacy_partial_withdrawals
   post.pending_partial_withdrawals =
     HashSeq[PendingPartialWithdrawal].init(
       pre.pending_partial_withdrawals.asSeq.filterIt(
@@ -887,7 +887,7 @@ proc makeBeaconBlock*(
     parent_execution_requests
   )
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#constructing-the-beaconblockbody
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#constructing-the-beaconblockbody
 proc makeBeaconBlockWithRewards*(
     cfg: RuntimeConfig,
     state: var izar.HashedBeaconState,

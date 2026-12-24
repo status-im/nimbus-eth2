@@ -1456,6 +1456,7 @@ AllTests-mainnet
 ```
 ## Validator change pool testing suite
 ```diff
++ No attester slashings from ATTESTER_SLASHINGS_DISABLED_EPOCH                               OK
 + addValidatorChangeMessage/getAttesterSlashingMessage (Electra)                             OK
 + addValidatorChangeMessage/getBlsToExecutionChange                                          OK
 + addValidatorChangeMessage/getBlsToExecutionChange - dropped message stays seen             OK

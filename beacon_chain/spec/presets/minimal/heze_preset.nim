@@ -8,7 +8,7 @@
 {.push raises: [], gcsafe.}
 
 # Minimal preset - Heze
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/presets/minimal/heze.yaml
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/presets/minimal/heze.yaml
 const
   # Execution
   # ---------------------------------------------------------------

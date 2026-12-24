@@ -521,6 +521,14 @@ proc validateDataColumnSidecar*(
 template validateBeaconBlockPerFork(
     dag: ChainDAGRef, _: ref Quarantine, _: ref EnvelopeQuarantine,
     signed_beacon_block: fulu.SignedBeaconBlock, _: BlockRef): untyped =
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/p2p-interface.md#modified-beacon_block
+  # [New in Fulu:EIP8560]
+  # [REJECT] The block contains no attester slashings
+  if signed_beacon_block.message.slot.epoch >=
+      dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH:
+    if signed_beacon_block.message.body.attester_slashings.len > 0:
+      return dag.checkedReject("BeaconBlock: block contains attester slashings")
+
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/bellatrix/p2p-interface.md#modified-beacon_block
   # If the execution is enabled for the block -- i.e.
   # is_execution_enabled(state, block.body) then validate the following:
@@ -604,11 +612,12 @@ template validateBeaconBlockPerFork(
       discard quarantine[].addOrphan(dag.finalizedHead.slot, signed_beacon_block)
       return errIgnore("BeaconBlock: parent payload is not verified")
 
-  # [New in Gloas:EIP8560]
   # [REJECT] The block contains no attester slashings
   when typeof(signed_beacon_block).kind < ConsensusFork.Izar:
-    if blck.body.attester_slashings.len > 0:
-      return dag.checkedReject("BeaconBlock: block contains attester slashings")
+    if blck.slot.epoch >= dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH:
+      if blck.body.attester_slashings.len > 0:
+        return dag.checkedReject(
+          "BeaconBlock: block contains attester slashings")
 
   # [REJECT] The length of KZG commitments is less than or equal to the
   # limitation defined in the consensus layer -- i.e. validate that
@@ -622,10 +631,27 @@ template validateBeaconBlockPerFork(
     # spec; the execution requests of a PQ block have none
     verify_block_body_operation_limits(blck.body).isOkOr:
       return dag.checkedReject(error)
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-beacon_block
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-beacon_block
     # [REJECT] The block's signature counts are within the limits
     if not has_valid_signature_counts(blck.body):
       return dag.checkedReject("BeaconBlock: too many signatures")
+
+    # [New in Izar:EIP8558]
+    # [REJECT] Each attestation has one signature for each set aggregation bit
+    for attestation in blck.body.attestations:
+      if attestation.signature.len != attestation.aggregation_bits.countOnes():
+        return dag.checkedReject(
+          "BeaconBlock: attestation has the wrong number of signatures")
+
+    # [New in Izar:EIP8558]
+    # [REJECT] Each attester slashing has one signature for each attesting index
+    for attester_slashing in blck.body.attester_slashings:
+      template hasSignatureCount(attestation: untyped): bool =
+        attestation.signature.len == attestation.attesting_indices.len
+      if not attester_slashing.attestation_1.hasSignatureCount() or
+          not attester_slashing.attestation_2.hasSignatureCount():
+        return dag.checkedReject(
+          "BeaconBlock: attester slashing has the wrong number of signatures")
   else:
     # [REJECT] The counts of `block.body.parent_execution_requests` are within
     # their respective limits.
@@ -1526,24 +1552,24 @@ proc validateBlsToExecutionChange*(
   return ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#attester_slashing
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/gloas/p2p-interface.md#modified-attester_slashing
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-attester_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/p2p-interface.md#modified-attester_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-attester_slashing
 proc validateAttesterSlashing*(
     pool: ValidatorChangePool,
     attester_slashing:
       electra.AttesterSlashing | gloas.AttesterSlashing | izar.AttesterSlashing,
     wallTime: BeaconTime): Result[void, ValidationError] =
-  # [New in Gloas:EIP8560]
-  # [IGNORE] The current epoch is before the Gloas fork epoch
+  # [New in Fulu:EIP8560]
+  # [IGNORE] The current epoch is before ATTESTER_SLASHINGS_DISABLED_EPOCH
   # [Modified in Izar:EIP8560]
-  # [IGNORE] The current epoch is at or after the Izar fork epoch
+  # [IGNORE] Attester slashings are not disabled in the current epoch
   template cfg: untyped = pool.dag.cfg
-  if not cfg.is_future_epoch(cfg.GLOAS_FORK_EPOCH, wallTime) and
+  if not cfg.is_future_epoch(cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH, wallTime) and
       cfg.is_future_epoch(cfg.IZAR_FORK_EPOCH, wallTime):
     return errIgnore("AttesterSlashing: attester slashings are disabled")
 
   when typeof(attester_slashing) is izar.AttesterSlashing:
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-attester_slashing
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-attester_slashing
     # [REJECT] The slashing fits the signatures a block has for slashings
     if attester_slashing.attestation_1.attesting_indices.lenu64 +
         attester_slashing.attestation_2.attesting_indices.lenu64 >
@@ -1588,7 +1614,7 @@ proc validateAttesterSlashing*(
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#proposer_slashing
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-proposer_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-proposer_slashing
 proc validateProposerSlashing*(
     pool: ValidatorChangePool,
     proposer_slashing: ProposerSlashing | PqProposerSlashing):
@@ -1651,7 +1677,7 @@ proc validateVoluntaryExit*(
 
   withState(pool.dag.headState):
     when consensusFork == ConsensusFork.Izar:
-      # [Modified in Izar] Voluntary exits are execution layer requests
+      # [Modified in Izar] The `voluntary_exit` topic is removed
       return pool.checkedReject("VoluntaryExit: not a PQ topic")
     else:
       let
@@ -2006,7 +2032,7 @@ proc validateLightClientOptimisticUpdate*(
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-execution_payload_bid
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-execution_payload_bid
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-execution_payload_bid
 proc validateExecutionPayloadBid*(
     dag: ChainDAGRef,
     forkChoice: var ForkChoice,
@@ -2355,7 +2381,7 @@ proc validateProposerPreferences*(
   ok()
 
 # PQ
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md
 #
 # PQ messages carry XMSS signatures, which are verified directly: they cannot
 # join BLS batches.
@@ -2382,7 +2408,7 @@ proc checkPqAttestationPayloadStatus(
       return errIgnore("Attestation: attested payload is optimistic")
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-beacon_attestation_subnet_id
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-beacon_attestation_subnet_id
 proc validatePqAttestation*(
     pool: ref AttestationPool, envelopeQuarantine: ref EnvelopeQuarantine,
     attestation: PqSingleAttestation, wallTime: BeaconTime,
@@ -2456,7 +2482,7 @@ proc validatePqAttestation*(
 
   ok((validator_index, committee))
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-payload_attestation_message
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-payload_attestation_message
 proc validatePqPayloadAttestationMessage*(
     dag: ChainDAGRef, quarantine: ref Quarantine,
     payloadAttestationPool: ref PayloadAttestationPool,
@@ -2464,7 +2490,7 @@ proc validatePqPayloadAttestationMessage*(
     wallTime: BeaconTime): Result[void, ValidationError] =
   template data: untyped = message.data
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-payload_attestation_message
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-payload_attestation_message
   if data.slot.epoch < dag.cfg.IZAR_FORK_EPOCH:
     return dag.checkedReject("PayloadAttestationMessage: slot is pre-pq")
   dag.cfg.check_slot_exact(data.slot, wallTime).isOkOr:
@@ -2504,7 +2530,7 @@ proc validatePqPayloadAttestationMessage*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-proposer_preferences
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-proposer_preferences
 proc validatePqProposerPreferences*(
     dag: ChainDAGRef, seen: var SeenProposerPreferences,
     signed_preferences: PqSignedProposerPreferences,
@@ -2514,7 +2540,7 @@ proc validatePqProposerPreferences*(
   let proposalEpoch = preferences.proposal_slot.epoch
   if proposalEpoch < dag.cfg.GLOAS_FORK_EPOCH:
     return errIgnore("ProposerPreferences: proposal epoch is pre-gloas")
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-proposer_preferences
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-proposer_preferences
   # [IGNORE] The proposers of the upgrade epoch are drawn by the upgrade
   if proposalEpoch == dag.cfg.IZAR_FORK_EPOCH and
       dag.cfg.IZAR_FORK_EPOCH != GENESIS_EPOCH:

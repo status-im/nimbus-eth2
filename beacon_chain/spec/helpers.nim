@@ -126,7 +126,7 @@ func get_active_validator_indices_len*(state: ForkyBeaconState, epoch: Epoch):
     if is_active_validator(state.validators.item(vidx), epoch):
       inc result
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#new-get_attesting_set
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_attesting_set
 func has_attesting_set*(state: izar.BeaconState, epoch: Epoch): bool =
   ## Whether ``state`` holds the attesting set of ``epoch``: those of the
   ## previous, current and next epochs.
@@ -137,7 +137,7 @@ template get_attesting_set*(state: izar.BeaconState, epoch: Epoch): AttestingSet
   ## hold for.
   state.attesting_sets.item(epoch mod ATTESTING_SET_EPOCHS)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#modified-get_active_validator_indices
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_active_validator_indices
 func get_attesting_set_indices*(state: izar.BeaconState, epoch: Epoch):
     seq[ValidatorIndex] =
   ## [Modified in Izar:EIP8558] Return the attesting set (core and orbit) of
@@ -172,7 +172,7 @@ func get_active_validator_indices_len*(state: izar.BeaconState, epoch: Epoch):
   else:
     0
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#new-get_attesting_candidates
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_attesting_candidates
 iterator get_attesting_candidates*(state: izar.BeaconState, epoch: Epoch):
     ValidatorIndex =
   ## The validators that can be in the attesting set at ``epoch``.
@@ -440,7 +440,6 @@ func verify_block_body_operation_limits*(
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-verify_execution_requests_limits
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#executionrequests
 func verify_execution_requests_limits*(
     execution_requests: gloas.ExecutionRequests | heze.ExecutionRequests
 ): Result[void, cstring] =
@@ -614,43 +613,6 @@ func computeRequestsHash*(
       mixInRequests(
         BUILDER_PQ_REGISTRATION_REQUEST_TYPE,
         requests.builder_pq_registrations)
-
-  requestsHash.to(EthHash32)
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#modified-get_execution_requests_list
-func computeRequestsHash*(
-    requests: izar.ExecutionRequests): EthHash32 =
-
-  template individualHash(requestType, requestList): Digest =
-    computeDigest:
-      h.update([requestType.byte])
-      for request in requestList:
-        h.update SSZ.encode(request)
-
-  let requestsHash = computeDigest:
-    template mixInRequests(requestType, requestList): untyped =
-      if requestList.len > 0:
-        h.update(individualHash(requestType, requestList).data)
-
-    static:
-      doAssert BUILDER_EXIT_REQUEST_TYPE < VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE
-      doAssert VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE <
-        BUILDER_PQ_REGISTRATION_REQUEST_TYPE
-      doAssert BUILDER_PQ_REGISTRATION_REQUEST_TYPE <
-        VOLUNTARY_EXIT_REQUEST_TYPE
-      doAssert VOLUNTARY_EXIT_REQUEST_TYPE < SWEEP_THRESHOLD_REQUEST_TYPE
-    mixInRequests(DEPOSIT_REQUEST_TYPE, requests.deposits)
-    mixInRequests(WITHDRAWAL_REQUEST_TYPE, requests.withdrawals)
-    mixInRequests(CONSOLIDATION_REQUEST_TYPE, requests.consolidations)
-    mixInRequests(BUILDER_DEPOSIT_REQUEST_TYPE, requests.builder_deposits)
-    mixInRequests(BUILDER_EXIT_REQUEST_TYPE, requests.builder_exits)
-    mixInRequests(
-      VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE,
-      requests.validator_pq_registrations)
-    mixInRequests(
-      BUILDER_PQ_REGISTRATION_REQUEST_TYPE, requests.builder_pq_registrations)
-    mixInRequests(VOLUNTARY_EXIT_REQUEST_TYPE, requests.voluntary_exits)
-    mixInRequests(SWEEP_THRESHOLD_REQUEST_TYPE, requests.sweep_thresholds)
 
   requestsHash.to(EthHash32)
 

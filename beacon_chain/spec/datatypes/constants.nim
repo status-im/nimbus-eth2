@@ -31,7 +31,7 @@ static: doAssert 1 shl (ATTESTATION_SUBNET_PREFIX_BITS - ATTESTATION_SUBNET_EXTR
   ATTESTATION_SUBNET_COUNT
 
 const
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#configs
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#configs
   ATTESTATION_SUBNET_COUNT_IZAR*: uint64 = 1
     ## There are no aggregators: every node is on the one attestation subnet
   SUBNETS_PER_NODE_IZAR*: uint64 = 1

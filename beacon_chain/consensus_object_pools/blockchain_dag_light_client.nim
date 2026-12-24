@@ -210,7 +210,7 @@ func shouldImportLcData(dag: ChainDAGRef): bool =
   dag.cfg.ALTAIR_FORK_EPOCH != FAR_FUTURE_EPOCH and
   dag.cfg.IZAR_FORK_EPOCH == FAR_FUTURE_EPOCH
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#introduction
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#introduction
 func shouldServeLightClientSync*(cfg: RuntimeConfig, serve: bool): bool =
   ## Whether to register the light client Req/Resp protocol.
   ## PQ removes sync committees and the light client protocol, and no light

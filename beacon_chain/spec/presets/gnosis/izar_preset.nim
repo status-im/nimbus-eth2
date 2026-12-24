@@ -8,7 +8,7 @@
 {.push raises: [], gcsafe.}
 
 # Mainnet preset - Izar (Gnosis version not available yet; EF mainnet for now)
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/presets/mainnet/izar.yaml
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/presets/mainnet/izar.yaml
 const
   # Misc
   # ---------------------------------------------------------------
@@ -36,10 +36,3 @@ const
   MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK*: uint64 = 128
   # 2**6 (= 64) attester slashings
   MAX_ATTESTER_SLASHINGS_IZAR*: uint64 = 64
-
-  # Execution
-  # ---------------------------------------------------------------
-  # 2**4 (= 16)
-  MAX_VOLUNTARY_EXIT_REQUESTS_PER_PAYLOAD*: uint64 = 16
-  # 2**4 (= 16)
-  MAX_SET_SWEEP_THRESHOLD_REQUESTS_PER_PAYLOAD*: uint64 = 16

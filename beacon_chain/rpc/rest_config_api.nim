@@ -286,6 +286,8 @@ proc installConfigApiHandlers*(router: var RestRouter, node: BeaconNode) =
             Base10.toString(REORG_PARENT_WEIGHT_THRESHOLD),
           REORG_MAX_EPOCHS_SINCE_FINALIZATION:
             Base10.toString(cfg.REORG_MAX_EPOCHS_SINCE_FINALIZATION),
+          ATTESTER_SLASHINGS_DISABLED_EPOCH:
+            Base10.toString(uint64(cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH)),
 
           DEPOSIT_CHAIN_ID:
             Base10.toString(cfg.DEPOSIT_CHAIN_ID),

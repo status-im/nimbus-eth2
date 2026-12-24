@@ -114,9 +114,9 @@ type
       checks: JsonNode
 
 proc testRuntimeConfig(path: string, fork: ConsensusFork): RuntimeConfig =
-  ## The tests of Izar come with their config, which also holds the
-  ## committee counts of the process.
-  if fork == ConsensusFork.Izar and os_ops.fileExists(path/"config.yaml"):
+  ## Tests that need another config than that of their fork come with it, as
+  ## do those of Izar, whose config holds the committee counts of the process.
+  if os_ops.fileExists(path/"config.yaml"):
     let cfg =
       try:
         readRuntimeConfig(path/"config.yaml")[0]
@@ -583,7 +583,7 @@ proc doRunTest(
         CommitteeIndex(step.electraAtt.data.index), time)
       doAssert status.isOk == step.valid
     of opOnPqAttestation:
-      # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork-choice.md#modified-validate_on_attestation
+      # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork-choice.md#modified-validate_on_attestation
       let
         indices = toSeq(stores.dag.get_attesting_indices(step.pqAtt))
         status = stores.fkChoice[].on_attestation(
@@ -626,7 +626,7 @@ proc doRunTest(
     of opOnPqExecutionPayload:
       stepOnExecutionPayload(step.pqExecutionPayload, step.valid)
     of opOnPqPayloadAttestation:
-      # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork-choice.md#modified-on_payload_attestation_message
+      # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork-choice.md#modified-on_payload_attestation_message
       # This suite has no gossip layer, which is what checks the signature
       template pa: untyped = step.pqPayloadAttestation
       let

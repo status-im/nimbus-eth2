@@ -1,14 +1,16 @@
 # PQ devnet image and Kurtosis network
 
-Tooling for the PQ (post-quantum) devnet prototype, consensus-specs `v1.7.2`
-(orb-devnet-1). All of it is the Izar fork (`specs/izar`), which follows
-Heze: XMSS keys with execution addresses and sweep thresholds in place of
-withdrawal credentials, a maximum effective balance of 8192 ETH, no sync
-committee, and the attesting sets of a core and an orbit (EIP-8558) with one
-XMSS signature per attester. The separate `pq` feature fork of earlier
-versions of the specs is part of Izar since: a network config has
-`IZAR_FORK_VERSION` and `IZAR_FORK_EPOCH`, and `PQ_FORK_*` is gone. The devnet
-schedules Gloas at 0, Heze at 1, and Izar at 10. The database of a node that
+Tooling for the PQ (post-quantum) devnet prototype, consensus-specs `v1.7.3`
+(orb-devnet-1). All of it is the Izar fork (`specs/izar`), which follows Heze:
+XMSS keys with execution addresses and sweep thresholds in place of withdrawal
+credentials, a maximum effective balance of 8192 ETH, no sync committee, and
+the attesting sets of a core and an orbit (EIP-8558) with one XMSS signature
+per attester. The separate `pq` feature fork of earlier versions of the specs
+is part of Izar since: a network config has `IZAR_FORK_VERSION` and
+`IZAR_FORK_EPOCH`, and `PQ_FORK_*` is gone. The devnet schedules Gloas at 0,
+Heze at 1, and Izar at 10. Attester slashings are disabled from
+`ATTESTER_SLASHINGS_DISABLED_EPOCH` until Izar (EIP-8560): a config that leaves
+it out has that of the preset, 501248 for mainnet. The database of a node that
 ran an earlier version of this branch cannot be used. The branch of
 orb-devnet-0 (PQ, with the migration, at genesis on leanVM 0.24) is
 `orb-devnet-0`, and that of pq-devnet-2 is `pq-devnet-2`.

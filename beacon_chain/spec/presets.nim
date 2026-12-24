@@ -134,7 +134,7 @@ type
     UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY*: uint64
       ## Temporary and only for testing: a devnet lowers it to put its
       ## validators into fewer, larger committees
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#attesting-set
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#attesting-set
     CORE_SIZE*: uint64
     ORBIT_SIZE*: uint64
     SHARD_COMMITTEE_PERIOD*: uint64
@@ -153,6 +153,7 @@ type
     REORG_HEAD_WEIGHT_THRESHOLD*: uint64
     # TODO REORG_PARENT_WEIGHT_THRESHOLD*: uint64
     REORG_MAX_EPOCHS_SINCE_FINALIZATION*: uint64
+    ATTESTER_SLASHINGS_DISABLED_EPOCH*: Epoch
 
     # Deposit contract
     DEPOSIT_CHAIN_ID*: uint64
@@ -378,6 +379,8 @@ when const_preset == "mainnet":
     # ---------------------------------------------------------------
     REORG_HEAD_WEIGHT_THRESHOLD: 20,
     REORG_MAX_EPOCHS_SINCE_FINALIZATION: 2,
+    # January 7, 2027, 06:27:35am UTC
+    ATTESTER_SLASHINGS_DISABLED_EPOCH: Epoch(501248),
 
     # Deposit contract
     # ---------------------------------------------------------------
@@ -601,6 +604,7 @@ elif const_preset == "gnosis":
     # ---------------------------------------------------------------
     REORG_HEAD_WEIGHT_THRESHOLD: 20,
     REORG_MAX_EPOCHS_SINCE_FINALIZATION: 2,
+    ATTESTER_SLASHINGS_DISABLED_EPOCH: FAR_FUTURE_EPOCH,
 
     # Deposit contract
     # ---------------------------------------------------------------
@@ -816,6 +820,7 @@ elif const_preset == "minimal":
     # ---------------------------------------------------------------
     REORG_HEAD_WEIGHT_THRESHOLD: 20,
     REORG_MAX_EPOCHS_SINCE_FINALIZATION: 2,
+    ATTESTER_SLASHINGS_DISABLED_EPOCH: FAR_FUTURE_EPOCH,
 
     # Deposit contract
     # ---------------------------------------------------------------

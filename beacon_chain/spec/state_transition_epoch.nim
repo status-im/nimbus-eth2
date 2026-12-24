@@ -226,7 +226,7 @@ func get_unslashed_participating_balances*(
 
   res
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#modified-get_active_validator_indices
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_active_validator_indices
 func markAttestingSet(
     state: izar.BeaconState, epoch: Epoch,
     member, core: var seq[bool]) =
@@ -245,8 +245,8 @@ func markAttestingSet(
     if index < state.validators.lenu64:
       member[index.int] = true
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#modified-process_justification_and_finalization
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#modified-get_flag_index_deltas
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_justification_and_finalization
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_flag_index_deltas
 func get_unslashed_participating_balances*(state: izar.BeaconState):
     ParticipatingBalances =
   ## The active validators of an epoch are its attesting set.
@@ -1656,7 +1656,7 @@ proc init*(
 
   let previous_epoch = get_previous_epoch(state)
   when state is izar.BeaconState:
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#modified-get_eligible_validator_indices
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_eligible_validator_indices
     # [Modified in Izar:EIP8558] The attesting set of the previous epoch
     var previous_member, previous_core: seq[bool]
     state.markAttestingSet(previous_epoch, previous_member, previous_core)
@@ -1981,7 +1981,7 @@ proc get_attestation_rewards*(
     ideal_rewards: ideal_rewards, total_rewards: total_rewards)
 
 # PQ epoch processing
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#epoch-processing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#epoch-processing
 
 func findValidatorIndex(
     state: izar.BeaconState, pubkey: XMSSPubkey): Opt[ValidatorIndex] =
@@ -1990,7 +1990,7 @@ func findValidatorIndex(
       return Opt.some vidx
   Opt.none(ValidatorIndex)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#modified-apply_pending_deposit
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-apply_pending_deposit
 func apply_pending_deposit(
     cfg: RuntimeConfig, state: var izar.BeaconState, deposit: PendingDeposit,
     pubkey: XMSSPubkey, validator_index: Opt[ValidatorIndex]) =
@@ -2017,7 +2017,7 @@ func apply_pending_deposit(
     state.validators.mitem(index).withdrawable_epoch =
       epoch + cfg.MIN_VALIDATOR_WITHDRAWABILITY_DELAY
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#modified-process_pending_deposits
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_pending_deposits
 func process_pending_deposits*(
     cfg: RuntimeConfig, state: var izar.BeaconState,
     cache: var StateCache): Result[void, cstring] =
@@ -2082,7 +2082,7 @@ func process_pending_deposits*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#modified-process_epoch
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_epoch
 proc process_epoch*(
     cfg: RuntimeConfig, state: var izar.BeaconState,
     flags: UpdateFlags, cache: var StateCache, info: var altair.EpochInfo):

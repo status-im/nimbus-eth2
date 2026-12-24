@@ -25,7 +25,7 @@ type
     root: string
     signing_root {.defaultVal: "".}: string
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/gloas/beacon-chain.md#newpayloadrequest
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/gloas/beacon-chain.md#newpayloadrequest
   PqNewPayloadRequest {.sszActiveFields: [1, 1, 1, 1].} = object
     execution_payload: gloas.ExecutionPayload
     versioned_hashes: VersionedHashes
@@ -80,9 +80,8 @@ const
     "AttestingIndices", "AttestingSetIndices", "BlobKZGCommitments",
     "BuilderDepositRequests", "BuilderExitRequests",
     "BuilderPQRegistrationRequests", "CellsBitList", "ConsolidationRequests",
-    "DataColumn", "KZGProofs", "ProposerSlashings", "SweepThresholdRequests",
-    "Transactions", "ValidatorPQRegistrationRequests",
-    "VoluntaryExitRequests", "WithdrawalRequests", "Withdrawals"]
+    "DataColumn", "KZGProofs", "ProposerSlashings", "Transactions",
+    "ValidatorPQRegistrationRequests", "WithdrawalRequests", "Withdrawals"]
 
 proc checkType(
     sszType, path: string, hash: SSZHashTreeRoot
@@ -153,14 +152,11 @@ proc checkType(
     checkSSZ(PqSignedExecutionPayloadEnvelope, path, hash)
   of "SignedProposerPreferences":
     checkSSZ(PqSignedProposerPreferences, path, hash)
-  of "SetSweepThresholdRequest":
-    checkSSZ(SetSweepThresholdRequest, path, hash)
   of "SigningData": checkSSZ(SigningData, path, hash)
   of "SingleAttestation": checkSSZ(PqSingleAttestation, path, hash)
   of "Validator": checkSSZ(PqValidator, path, hash)
   of "ValidatorPQRegistrationRequest":
     checkSSZ(heze.ValidatorPQRegistrationRequest, path, hash)
-  of "VoluntaryExitRequest": checkSSZ(VoluntaryExitRequest, path, hash)
   of "Withdrawal": checkSSZ(Withdrawal, path, hash)
   of "WithdrawalRequest": checkSSZ(WithdrawalRequest, path, hash)
   else:

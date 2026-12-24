@@ -583,13 +583,13 @@ proc verify_builder_request_auth_signature*(
   blsVerify(pubkey, signing_root.data, signature)
 
 # PQ: leanXMSS signatures
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#protection-best-practices
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#protection-best-practices
 #
 # [Modified in Izar:EIP8530] A message is signed at any leaf the signer has not
 # used yet, see `get_next_xmss_leaf_index`, and verified at the leaf that its
 # signature carries (`xmss_verify`).
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#signature
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#signature
 func get_block_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest, slot: Slot,
     root: Eth2Digest, privkey: XMSSSecretKeyRef,
@@ -598,7 +598,7 @@ func get_block_signature*(
     fork, genesis_validators_root, slot, root)
   privkey.sign(leaf_index, signing_root.data)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#modified-verify_block_signature
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-verify_block_signature
 func verify_block_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest, slot: Slot,
     blck: Eth2Digest | SomeForkyBeaconBlock | BeaconBlockHeader,
@@ -608,7 +608,7 @@ func verify_block_signature*(
   {.noSideEffect.}:
     verifyAnyLeaf(pubkey, signing_root.data, signature)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#signature-1
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#signature-1
 func get_attestation_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     attestation_data: AttestationData,
@@ -626,7 +626,7 @@ func verify_attestation_signature*(
   {.noSideEffect.}:
     verifyAnyLeaf(pubkey, signing_root.data, signature)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/builder.md#constructing-the-signedexecutionpayloadbid
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/builder.md#constructing-the-signedexecutionpayloadbid
 func get_execution_payload_bid_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     epoch: Epoch, msg: gloas.ExecutionPayloadBid,
@@ -635,7 +635,7 @@ func get_execution_payload_bid_signature*(
     fork, genesis_validators_root, epoch, msg)
   privkey.sign(leaf_index, signing_root.data)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#modified-verify_execution_payload_bid_signature
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-verify_execution_payload_bid_signature
 func verify_execution_payload_bid_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     epoch: Epoch, msg: gloas.ExecutionPayloadBid,
@@ -645,7 +645,7 @@ func verify_execution_payload_bid_signature*(
   {.noSideEffect.}:
     verifyAnyLeaf(pubkey, signing_root.data, signature)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/builder.md#constructing-the-signedexecutionpayloadenvelope
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/builder.md#constructing-the-signedexecutionpayloadenvelope
 func get_execution_payload_envelope_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     epoch: Epoch, msg: PqExecutionPayloadEnvelope,
@@ -654,7 +654,7 @@ func get_execution_payload_envelope_signature*(
     fork, genesis_validators_root, epoch, msg)
   privkey.sign(leaf_index, signing_root.data)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#modified-verify_execution_payload_envelope_signature
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-verify_execution_payload_envelope_signature
 func verify_execution_payload_envelope_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
     msg: PqExecutionPayloadEnvelope | PqTrustedExecutionPayloadEnvelope,
@@ -664,7 +664,7 @@ func verify_execution_payload_envelope_signature*(
   {.noSideEffect.}:
     verifyAnyLeaf(pubkey, signing_root.data, signature)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#constructing-the-payloadattestationmessage
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#constructing-the-payloadattestationmessage
 func get_payload_attestation_message_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     data: PayloadAttestationData,
@@ -682,7 +682,7 @@ func verify_payload_attestation_message_signature*(
   {.noSideEffect.}:
     verifyAnyLeaf(pubkey, signing_root.data, signature)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#broadcasting-signedproposerpreferences
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#broadcasting-signedproposerpreferences
 func get_proposer_preferences_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     data: ProposerPreferences,

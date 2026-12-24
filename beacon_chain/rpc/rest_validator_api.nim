@@ -1062,7 +1062,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
     let qfork = node.dag.cfg.consensusForkAtEpoch(qslot.epoch)
 
     if qfork == ConsensusFork.Izar:
-      # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#attestation-aggregation
+      # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#attestation-aggregation
       return RestApiResponse.jsonError(
         Http400, UnsupportedForkError, "PQ attestations are not aggregated")
 

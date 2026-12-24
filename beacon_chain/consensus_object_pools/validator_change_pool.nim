@@ -286,9 +286,11 @@ proc getBeaconBlockValidatorChanges*(
   # Exits (with priority on slashings)
   block:
     var indices: HashSet[uint64]
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/gloas/validator.md#attester-slashings
-    # [Modified in Gloas:EIP8560] Attester slashings are disabled
-    when typeof(state).kind < ConsensusFork.Gloas:
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/fork-choice.md#modified-on_block
+    # [New in Fulu:EIP8560] A block with attester slashings is invalid from
+    # `ATTESTER_SLASHINGS_DISABLED_EPOCH`
+    if typeof(state).kind < ConsensusFork.Fulu or
+        state.slot.epoch < cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH:
       getValidatorChangeMessagesForBlock(
         pool.attester_slashings, cfg, state, indices,
         res.attester_slashings, MAX_ATTESTER_SLASHINGS_ELECTRA)
@@ -313,12 +315,12 @@ proc getBeaconBlockValidatorChanges*(
 
   res
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#attester-slashings
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#attester-slashings
 proc getPqBeaconBlockValidatorChanges*(
     pool: var ValidatorChangePool, cfg: RuntimeConfig,
     state: izar.BeaconState): PqBeaconBlockValidatorChanges =
   ## The slashings for a block on `state`. Voluntary exits and credential
-  ## changes are requests of the execution layer in PQ and are not in a block.
+  ## changes are not in a block of Izar.
   ## The attester slashings come first, with at most
   ## `MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK` signatures in all: those
   ## that do not fit are left for a later block.

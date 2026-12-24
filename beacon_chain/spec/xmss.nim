@@ -13,7 +13,7 @@
 ## shared by the whole devnet (see `beacon_chain/pq/leanxmss_ffi`), through a
 ## small C ABI static library.
 ##
-## https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#new-xmss_sign
+## https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-xmss_sign
 ##
 ## A key is built over a range of leaf indices, both ends included, as the
 ## keys of a devnet are (`xmss_leaves` of the genesis tooling): a key pruned

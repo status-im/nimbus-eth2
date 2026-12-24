@@ -578,7 +578,7 @@ func get_beacon_proposer_indices*(
   let seed = get_seed(state, epoch, DOMAIN_BEACON_PROPOSER)
 
   when state is izar.BeaconState:
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#modified-get_beacon_proposer_indices
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_beacon_proposer_indices
     # [Modified in Izar:EIP8558] Proposers are drawn from all the attesting
     # candidates, not only the attesting set
     var indices = newSeqOfCap[ValidatorIndex](state.validators.len)
@@ -795,7 +795,7 @@ func payloadFailSafeInEffect*(
   false
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/phase0/p2p-interface.md#attestation-subnet-subscription
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-compute_subscribed_subnet
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-compute_subscribed_subnet
 func compute_subscribed_subnet(
     node_id: UInt256, epoch: Epoch, index: uint64,
     nodeOffset: uint64,

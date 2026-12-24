@@ -9,7 +9,7 @@
 {.used.}
 
 import
-  std/[sequtils, strutils, tables],
+  std/[strutils, tables],
   unittest2,
   stew/byteutils,
   ../beacon_chain/telemetry/telemetry

@@ -433,7 +433,7 @@ proc runGossipBeaconAggregateAndProof(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
   when consensusFork == ConsensusFork.Izar:
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md
     # PQ has no `beacon_aggregate_and_proof` topic
     discard
   else:

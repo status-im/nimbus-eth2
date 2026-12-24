@@ -486,7 +486,7 @@ proc getExecutionPayload*(
   ok EngineBid[consensusFork](eps: eps, execution_requests: requests)
 
 # PQ
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#execution-requests
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/heze/validator.md#execution-requests
 
 func decodePqPayloadRequests(
     eps: gloas.ExecutionPayloadForSigning): Result[izar.ExecutionRequests, string] =
@@ -513,10 +513,6 @@ func decodePqPayloadRequests(
         decodeInto(validator_pq_registrations)
       of BUILDER_PQ_REGISTRATION_REQUEST_TYPE:
         decodeInto(builder_pq_registrations)
-      # [New in Izar]
-      of VOLUNTARY_EXIT_REQUEST_TYPE: decodeInto(voluntary_exits)
-      # [New in Izar:EIP8148]
-      of SWEEP_THRESHOLD_REQUEST_TYPE: decodeInto(sweep_thresholds)
       else:
         return err("Execution layer invalid request type")
 
@@ -536,7 +532,7 @@ func makePqExecutionPayloadEnvelope*(
     beacon_block_root: beacon_block_root,
     parent_beacon_block_root: parent_block_root)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#signed-execution-payload-bid
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#signed-execution-payload-bid
 func makePqSelfBuildBid*(
     eps: gloas.ExecutionPayloadForSigning,
     execution_requests: izar.ExecutionRequests,
@@ -1227,15 +1223,7 @@ proc getParentExecutionRequests*(
     elif parentEpoch >= node.dag.cfg.HEZE_FORK_EPOCH:
       let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
         ConsensusFork.Heze, parentId.root)
-      template requests: untyped = envelope.message.execution_requests
-      ok(izar.ExecutionRequests(
-        deposits: requests.deposits,
-        withdrawals: requests.withdrawals,
-        consolidations: requests.consolidations,
-        builder_deposits: requests.builder_deposits,
-        builder_exits: requests.builder_exits,
-        validator_pq_registrations: requests.validator_pq_registrations,
-        builder_pq_registrations: requests.builder_pq_registrations))
+      ok(envelope.message.execution_requests)
     else:
       let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
         ConsensusFork.Gloas, parentId.root)

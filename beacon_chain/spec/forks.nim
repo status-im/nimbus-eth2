@@ -1619,7 +1619,7 @@ func gloasFork*(cfg: RuntimeConfig): Fork =
     current_version: cfg.GLOAS_FORK_VERSION,
     epoch: cfg.GLOAS_FORK_EPOCH)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork.md#upgrading-the-state
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#upgrading-the-state
 func izarFork*(cfg: RuntimeConfig): Fork =
   Fork(
     previous_version: cfg.HEZE_FORK_VERSION,

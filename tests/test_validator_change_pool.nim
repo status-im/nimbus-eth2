@@ -111,6 +111,28 @@ suite "Validator change pool testing suite":
                 cfg, forkyState.data).attester_slashings.lenu64 ==
               min(i + 1, MAX_ATTESTER_SLASHINGS_ELECTRA)
 
+  test "No attester slashings from ATTESTER_SLASHINGS_DISABLED_EPOCH":
+    var
+      cache: StateCache
+      info: ForkedEpochInfo
+    process_slots(
+      dag.cfg, dag.headState, dag.cfg.FULU_FORK_EPOCH.start_slot + 1,
+      cache, info, {}).expect("ok")
+    let msg = dag.headState.makeAttesterSlashing(
+      [0'u64], Slot(1), makeFakeHash(0), makeFakeHash(1))
+
+    withState(dag.headState):
+      when consensusFork == ConsensusFork.Fulu:
+        let epoch = get_current_epoch(forkyState.data)
+        for (disabledEpoch, expected) in [(epoch, 0), (epoch + 1, 1)]:
+          var disabledCfg = cfg
+          disabledCfg.ATTESTER_SLASHINGS_DISABLED_EPOCH = disabledEpoch
+          pool[].addMessage(msg)
+          check pool[].getBeaconBlockValidatorChanges(
+            disabledCfg, forkyState.data).attester_slashings.len == expected
+      else:
+        raiseAssert "Unexpected fork: " & $consensusFork
+
   test "addValidatorChangeMessage/getVoluntaryExitMessage":
     # Need to advance state or it will not accept voluntary exits
     var

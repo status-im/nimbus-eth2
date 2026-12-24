@@ -779,7 +779,7 @@ func init*(
     var balances = get_fork_choice_balances(
       forkyState.data.validators.asSeq, epoch)
     when consensusFork == ConsensusFork.Izar:
-      # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork-choice.md#new-get_fork_choice_indices
+      # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork-choice.md#new-get_fork_choice_indices
       # [Modified in Izar:EIP8558] Fork choice counts the core only
       var is_core = newSeq[bool](balances.len)
       if forkyState.data.has_attesting_set(epoch):

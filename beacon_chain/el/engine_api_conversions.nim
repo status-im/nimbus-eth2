@@ -340,30 +340,6 @@ proc asEngineExecutionRequests*(
       requests.add @[request_type.byte] & request_data
   requests
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/beacon-chain.md#modified-get_execution_requests_list
-proc asEngineExecutionRequests*(
-    execution_requests: izar.ExecutionRequests): seq[seq[byte]] =
-  var requests: seq[seq[byte]]
-  for (request_type, request_data) in [
-      (DEPOSIT_REQUEST_TYPE, SSZ.encode(execution_requests.deposits)),
-      (WITHDRAWAL_REQUEST_TYPE, SSZ.encode(execution_requests.withdrawals)),
-      (CONSOLIDATION_REQUEST_TYPE,
-       SSZ.encode(execution_requests.consolidations)),
-      (BUILDER_DEPOSIT_REQUEST_TYPE,
-       SSZ.encode(execution_requests.builder_deposits)),
-      (BUILDER_EXIT_REQUEST_TYPE, SSZ.encode(execution_requests.builder_exits)),
-      (VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE,
-       SSZ.encode(execution_requests.validator_pq_registrations)),
-      (BUILDER_PQ_REGISTRATION_REQUEST_TYPE,
-       SSZ.encode(execution_requests.builder_pq_registrations)),
-      (VOLUNTARY_EXIT_REQUEST_TYPE,
-       SSZ.encode(execution_requests.voluntary_exits)),
-      (SWEEP_THRESHOLD_REQUEST_TYPE,
-       SSZ.encode(execution_requests.sweep_thresholds))]:
-    if request_data.len > 0:
-      requests.add @[request_type.byte] & request_data
-  requests
-
 # https://eips.ethereum.org/EIPS/eip-7685
 # [Modified in Gloas:EIP8282] also emits builder deposit/exit requests
 proc asEngineExecutionRequests*(

@@ -36,7 +36,7 @@ const
     "builder_deposit_request", "builder_exit_request",
     "consolidation_request", "deposit_request", "execution_payload_bid",
     "parent_execution_payload", "proposer_slashing", "randao",
-    "voluntary_exit_request", "withdrawal_request", "withdrawals"]
+    "withdrawal_request", "withdrawals"]
 
 proc testConfig*(testDir: string): RuntimeConfig =
   ## The configuration a test case was made with, which is also the one that
@@ -201,13 +201,6 @@ proc runOperationsTests() {.raises: [OSError].} =
     process_randao(
       state, parseTest(testDir/"body.ssz_snappy", SSZ, izar.BeaconBlockBody),
       {}, cache)
-
-  runCases("voluntary_exit_request", "Voluntary Exit Request"):
-    process_voluntary_exit_request(
-      cfg, state, parseTest(
-        testDir/"voluntary_exit_request.ssz_snappy", SSZ,
-        VoluntaryExitRequest), cache)
-    Result[void, cstring].ok()
 
   runCases("withdrawal_request", "Withdrawal Request"):
     process_withdrawal_request(

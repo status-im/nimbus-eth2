@@ -15,7 +15,7 @@
 ## (`get_next_xmss_leaf_index`), and the counter is written past it before the
 ## signature is made, so that no leaf is used twice across restarts.
 ##
-## https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#protection-best-practices
+## https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#protection-best-practices
 
 import
   results,

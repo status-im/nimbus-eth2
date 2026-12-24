@@ -134,7 +134,7 @@ func compute_subnet_for_attestation*(
     (committees_since_epoch_start + committee_index.asUInt64) mod
     ATTESTATION_SUBNET_COUNT)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/validator.md#modified-compute_subnet_for_attestation
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#modified-compute_subnet_for_attestation
 func compute_subnet_for_attestation_pq*(
     committees_per_slot: uint64, slot: Slot,
     committee_index: CommitteeIndex): SubnetId =

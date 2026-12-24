@@ -325,12 +325,15 @@ proc addHeadBlockWithParent*(
       info "Block operation counts exceed limits", reason = error
       return err(VerifierError.Invalid)
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/gloas/fork-choice.md#modified-on_block
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/fork-choice.md#modified-on_block
-  when typeof(signedBlock).kind in ConsensusFork.Gloas .. ConsensusFork.Heze:
-    # [New in Gloas:EIP8560]
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/fork-choice.md#modified-on_block
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/gloas/fork-choice.md#modified-on_block
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork-choice.md#modified-on_block
+  when typeof(signedBlock).kind in ConsensusFork.Fulu .. ConsensusFork.Heze:
+    # [New in Fulu:EIP8560]
     # Attester slashings are disabled
-    if signedBlock.message.body.attester_slashings.len > 0:
+    if signedBlock.message.slot.epoch >=
+          dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH and
+        signedBlock.message.body.attester_slashings.len > 0:
       info "Block contains attester slashings"
       return err(VerifierError.Invalid)
 

@@ -1294,7 +1294,7 @@ proc addGloasMessageHandlers(
     getProposerPreferencesTopic(forkDigest),
     getProposerPreferencesTopicParams(node.dag.timeParams))
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#topics-and-messages
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#topics-and-messages
 proc addPqMessageHandlers(
     node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
   ## PQ removes the `voluntary_exit`, `bls_to_execution_change`,
@@ -2024,7 +2024,7 @@ proc installRestHandlers(restServer: RestServerRef, node: BeaconNode) =
 
 from ./spec/datatypes/capella import SignedBeaconBlock
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#topics-and-messages
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#topics-and-messages
 proc installPqMessageValidators(node: BeaconNode, digest: ForkDigest) =
   # beacon_block
   node.network.addValidator(
@@ -2097,7 +2097,7 @@ proc installPqMessageValidators(node: BeaconNode, digest: ForkDigest) =
           MsgSource.gossip, attesterSlashing)))
 
   # proposer_slashing
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-proposer_slashing
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-proposer_slashing
   node.network.addValidator(
     getProposerSlashingsTopic(digest), proc (
       proposerSlashing: PqProposerSlashing, src: PeerId): ValidationResult =
@@ -2106,7 +2106,7 @@ proc installPqMessageValidators(node: BeaconNode, digest: ForkDigest) =
           MsgSource.gossip, proposerSlashing)))
 
   # execution_payload_bid
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/izar/p2p-interface.md#modified-execution_payload_bid
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-execution_payload_bid
   node.network.addValidator(
     getExecutionPayloadBidTopic(digest), proc (
       signedBid: izar.SignedExecutionPayloadBid, src: PeerId): ValidationResult =

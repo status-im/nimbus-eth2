@@ -4329,23 +4329,17 @@ ConsensusSpecPreset-mainnet
 ```
 ## EF - Izar - Operations - Parent Execution Payload  [Preset: mainnet]
 ```diff
-+ [Invalid] EF - Izar - Operations - Parent Execution Payload - invalid_post_fork_parent_com OK
-+ [Invalid] EF - Izar - Operations - Parent Execution Payload - invalid_pre_fork_parent_comm OK
-+ [Invalid] EF - Izar - Operations - Parent Execution Payload - invalid_pre_fork_parent_swee OK
-+ [Invalid] EF - Izar - Operations - Parent Execution Payload - invalid_pre_fork_parent_volu OK
 + [Invalid] EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - deposit_requests_greater_tha OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - max_builder_deposit_requests OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - max_builder_exit_requests    OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - max_consolidation_requests   OK
-+ [Valid]   EF - Izar - Operations - Parent Execution Payload - max_voluntary_exit_requests  OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - max_withdrawal_requests      OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_builder_pq_re OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_deposit_proce OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_late_registra OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_registered_va OK
-+ [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_voluntary_exi OK
-+ [Valid]   EF - Izar - Operations - Parent Execution Payload - pre_fork_parent_committed_as OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - pre_fork_parent_requests     OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
@@ -4408,20 +4402,6 @@ ConsensusSpecPreset-mainnet
 ```diff
 + [Invalid] EF - Izar - Operations - RANDAO - invalid_randao_reveal_of_other_validator       OK
 + [Valid]   EF - Izar - Operations - RANDAO - randao_reveal_hashes_vrf_secret_into_mix       OK
-```
-## EF - Izar - Operations - Voluntary Exit Request  [Preset: mainnet]
-```diff
-+ [Valid]   EF - Izar - Operations - Voluntary Exit Request - voluntary_exit_request         OK
-+ [Valid]   EF - Izar - Operations - Voluntary Exit Request - voluntary_exit_request_already OK
-+ [Valid]   EF - Izar - Operations - Voluntary Exit Request - voluntary_exit_request_inactiv OK
-+ [Valid]   EF - Izar - Operations - Voluntary Exit Request - voluntary_exit_request_legacy_ OK
-+ [Valid]   EF - Izar - Operations - Voluntary Exit Request - voluntary_exit_request_not_act OK
-+ [Valid]   EF - Izar - Operations - Voluntary Exit Request - voluntary_exit_request_outside OK
-+ [Valid]   EF - Izar - Operations - Voluntary Exit Request - voluntary_exit_request_pending OK
-+ [Valid]   EF - Izar - Operations - Voluntary Exit Request - voluntary_exit_request_unknown OK
-+ [Valid]   EF - Izar - Operations - Voluntary Exit Request - voluntary_exit_request_vrf_roo OK
-+ [Valid]   EF - Izar - Operations - Voluntary Exit Request - voluntary_exit_request_zero_ex OK
-+ [Valid]   EF - Izar - Operations - Voluntary Exit Request - voluntary_exit_request_zero_pu OK
 ```
 ## EF - Izar - Operations - Withdrawal Request  [Preset: mainnet]
 ```diff
@@ -4643,7 +4623,6 @@ ConsensusSpecPreset-mainnet
 +   Testing    PowBlock                                                                      OK
 +   Testing    ProposerPreferences                                                           OK
 +   Testing    ProposerSlashing                                                              OK
-+   Testing    SetSweepThresholdRequest                                                      OK
 +   Testing    SignedBeaconBlock                                                             OK
 +   Testing    SignedBeaconBlockHeader                                                       OK
 +   Testing    SignedExecutionPayloadBid                                                     OK
@@ -4653,7 +4632,6 @@ ConsensusSpecPreset-mainnet
 +   Testing    SingleAttestation                                                             OK
 +   Testing    Validator                                                                     OK
 +   Testing    ValidatorPQRegistrationRequest                                                OK
-+   Testing    VoluntaryExitRequest                                                          OK
 +   Testing    Withdrawal                                                                    OK
 +   Testing    WithdrawalRequest                                                             OK
 ```
@@ -4737,7 +4715,6 @@ ConsensusSpecPreset-mainnet
 ```
 ## EF - Izar - Transition  [Preset: mainnet]
 ```diff
-+ [Invalid] EF - Izar - Transition - transition_full_last_pre_fork_payload_with_voluntary_ex OK
 + [Invalid] EF - Izar - Transition - transition_invalid_attestation_targeting_epoch_before_u OK
 + [Valid]   EF - Izar - Transition - non_empty_historical_roots [Preset: mainnet]            OK
 + [Valid]   EF - Izar - Transition - normal_transition [Preset: mainnet]                     OK
@@ -4816,6 +4793,8 @@ ConsensusSpecPreset-mainnet
 + fulu - gossip_attester_slashing__ignore_already_seen                                       OK
 + fulu - gossip_attester_slashing__ignore_empty_attesting_indices_1                          OK
 + fulu - gossip_attester_slashing__ignore_empty_attesting_indices_2                          OK
++ fulu - gossip_attester_slashing__ignore_not_slashable_data                                 OK
++ fulu - gossip_attester_slashing__ignore_valid                                              OK
 + fulu - gossip_attester_slashing__reject_attesting_index_out_of_range_1                     OK
 + fulu - gossip_attester_slashing__reject_attesting_index_out_of_range_2                     OK
 + fulu - gossip_attester_slashing__reject_invalid_attestation_1                              OK
@@ -4825,10 +4804,34 @@ ConsensusSpecPreset-mainnet
 + fulu - gossip_attester_slashing__reject_unsorted_indices_1                                 OK
 + fulu - gossip_attester_slashing__reject_unsorted_indices_2                                 OK
 + fulu - gossip_attester_slashing__valid                                                     OK
++ gloas - gossip_attester_slashing__ignore_already_seen                                      OK
++ gloas - gossip_attester_slashing__ignore_empty_attesting_indices_1                         OK
++ gloas - gossip_attester_slashing__ignore_empty_attesting_indices_2                         OK
 + gloas - gossip_attester_slashing__ignore_not_slashable_data                                OK
 + gloas - gossip_attester_slashing__ignore_valid                                             OK
++ gloas - gossip_attester_slashing__reject_attesting_index_out_of_range_1                    OK
++ gloas - gossip_attester_slashing__reject_attesting_index_out_of_range_2                    OK
++ gloas - gossip_attester_slashing__reject_invalid_attestation_1                             OK
++ gloas - gossip_attester_slashing__reject_invalid_attestation_2                             OK
++ gloas - gossip_attester_slashing__reject_no_slashable_validators                           OK
++ gloas - gossip_attester_slashing__reject_not_slashable_data                                OK
++ gloas - gossip_attester_slashing__reject_unsorted_indices_1                                OK
++ gloas - gossip_attester_slashing__reject_unsorted_indices_2                                OK
++ gloas - gossip_attester_slashing__valid                                                    OK
++ heze - gossip_attester_slashing__ignore_already_seen                                       OK
++ heze - gossip_attester_slashing__ignore_empty_attesting_indices_1                          OK
++ heze - gossip_attester_slashing__ignore_empty_attesting_indices_2                          OK
 + heze - gossip_attester_slashing__ignore_not_slashable_data                                 OK
 + heze - gossip_attester_slashing__ignore_valid                                              OK
++ heze - gossip_attester_slashing__reject_attesting_index_out_of_range_1                     OK
++ heze - gossip_attester_slashing__reject_attesting_index_out_of_range_2                     OK
++ heze - gossip_attester_slashing__reject_invalid_attestation_1                              OK
++ heze - gossip_attester_slashing__reject_invalid_attestation_2                              OK
++ heze - gossip_attester_slashing__reject_no_slashable_validators                            OK
++ heze - gossip_attester_slashing__reject_not_slashable_data                                 OK
++ heze - gossip_attester_slashing__reject_unsorted_indices_1                                 OK
++ heze - gossip_attester_slashing__reject_unsorted_indices_2                                 OK
++ heze - gossip_attester_slashing__valid                                                     OK
 + izar - gossip_attester_slashing__ignore_already_seen                                       OK
 + izar - gossip_attester_slashing__ignore_empty_attesting_indices_1                          OK
 + izar - gossip_attester_slashing__reject_duplicate_index_1                                  OK
@@ -5123,6 +5126,7 @@ ConsensusSpecPreset-mainnet
 + fulu - gossip_beacon_block__ignore_parent_execution_verified_invalid                       OK
 + fulu - gossip_beacon_block__ignore_parent_not_seen                                         OK
 + fulu - gossip_beacon_block__ignore_slot_not_greater_than_finalized                         OK
++ fulu - gossip_beacon_block__reject_attester_slashing                                       OK
   fulu - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                       Skip
 + fulu - gossip_beacon_block__reject_incorrect_execution_payload_timestamp                   OK
 + fulu - gossip_beacon_block__reject_invalid_proposer_index                                  OK
@@ -5219,6 +5223,12 @@ ConsensusSpecPreset-mainnet
 + izar - gossip_beacon_block__ignore_parent_not_seen                                         OK
 + izar - gossip_beacon_block__ignore_parent_payload_not_verified                             OK
 + izar - gossip_beacon_block__ignore_slot_not_greater_than_finalized                         OK
++ izar - gossip_beacon_block__reject_attestation_one_signature_extra                         OK
++ izar - gossip_beacon_block__reject_attestation_one_signature_short                         OK
++ izar - gossip_beacon_block__reject_attester_slashing_one_signature_extra_1                 OK
++ izar - gossip_beacon_block__reject_attester_slashing_one_signature_extra_2                 OK
++ izar - gossip_beacon_block__reject_attester_slashing_one_signature_short_1                 OK
++ izar - gossip_beacon_block__reject_attester_slashing_one_signature_short_2                 OK
 + izar - gossip_beacon_block__reject_bid_not_on_parent_execution_head                        OK
 + izar - gossip_beacon_block__reject_bid_parent_root_mismatch                                OK
   izar - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                       Skip
@@ -5231,6 +5241,8 @@ ConsensusSpecPreset-mainnet
 + izar - gossip_beacon_block__reject_too_many_kzg_commitments                                OK
 + izar - gossip_beacon_block__reject_wrong_proposer_index                                    OK
 + izar - gossip_beacon_block__valid_at_blob_parameters_limit                                 OK
++ izar - gossip_beacon_block__valid_attestation_signatures                                   OK
++ izar - gossip_beacon_block__valid_attester_slashing_signatures                             OK
 + izar - gossip_beacon_block__valid_block                                                    OK
 + izar - gossip_beacon_block__valid_execution_enabled                                        OK
 + izar - gossip_beacon_block__valid_max_attestations                                         OK
@@ -8694,6 +8706,7 @@ ConsensusSpecPreset-mainnet
   ForkChoice - mainnet/fulu/fork_choice/get_proposer_head/pyspec_tests/basic_is_parent_root  Skip
 + ForkChoice - mainnet/fulu/fork_choice/get_proposer_head/pyspec_tests/epoch_boundary        OK
 + ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/basic                          OK
++ ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_act OK
 + ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root       OK
   ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_future_block          Skip
 + ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_inde OK
@@ -8740,6 +8753,7 @@ ConsensusSpecPreset-mainnet
 + ForkChoice - mainnet/gloas/fork_choice/on_attestation/pyspec_tests/validate_on_attestation OK
 + ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/basic                         OK
 + ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/on_block_accepts_proposer_sla OK
++ ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_ac OK
 + ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root      OK
   ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/on_block_future_block         Skip
 + ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/on_block_parent_full_accepts_ OK
@@ -8798,6 +8812,7 @@ ConsensusSpecPreset-mainnet
 + ForkChoice - mainnet/heze/fork_choice/on_attestation/pyspec_tests/validate_on_attestation_ OK
 + ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/basic                          OK
 + ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_accepts_proposer_slas OK
++ ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_act OK
 + ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root       OK
   ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_future_block          Skip
 + ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_parent_full_accepts_v OK
