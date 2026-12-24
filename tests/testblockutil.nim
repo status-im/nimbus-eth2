@@ -393,13 +393,18 @@ proc addTestEngineBlock*(
         )
         consensusFork.SignedExecutionPayloadEnvelope(
           message: msg,
-          signature: get_execution_payload_envelope_signature(
-            state.data.fork,
-            state.data.genesis_validators_root,
-            state.data.slot.epoch,
-            msg,
-            privKey,
-          ).toValidatorSig(),
+          signature:
+            when consensusFork >= ConsensusFork.Izar:
+              debugIzarComment "needs xmss_sign"
+              default(XMSSSignature)
+            else:
+              get_execution_payload_envelope_signature(
+                state.data.fork,
+                state.data.genesis_validators_root,
+                state.data.slot.epoch,
+                msg,
+                privKey,
+              ).toValidatorSig(),
         )
       else:
         default(gloas.SignedExecutionPayloadEnvelope)

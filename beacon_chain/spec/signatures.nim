@@ -483,8 +483,7 @@ proc verify_execution_payload_bid_signature*(
 func compute_execution_payload_envelope_signing_root(
     fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
     msg: gloas.ExecutionPayloadEnvelope | gloas.TrustedExecutionPayloadEnvelope |
-         heze.ExecutionPayloadEnvelope | heze.TrustedExecutionPayloadEnvelope |
-         izar.ExecutionPayloadEnvelope | izar.TrustedExecutionPayloadEnvelope): Eth2Digest =
+         heze.ExecutionPayloadEnvelope | heze.TrustedExecutionPayloadEnvelope): Eth2Digest =
   let
     domain = get_domain(
       fork, DOMAIN_BEACON_BUILDER, epoch, genesis_validators_root)
@@ -492,8 +491,7 @@ func compute_execution_payload_envelope_signing_root(
 
 func get_execution_payload_envelope_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
-    msg: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope |
-         izar.ExecutionPayloadEnvelope,
+    msg: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope,
     privkey: ValidatorPrivKey): CookedSig =
   let signing_root = compute_execution_payload_envelope_signing_root(
     fork, genesis_validators_root, epoch, msg)
@@ -502,13 +500,21 @@ func get_execution_payload_envelope_signature*(
 proc verify_execution_payload_envelope_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
     msg: gloas.ExecutionPayloadEnvelope | gloas.TrustedExecutionPayloadEnvelope |
-         heze.ExecutionPayloadEnvelope | heze.TrustedExecutionPayloadEnvelope |
-         izar.ExecutionPayloadEnvelope | izar.TrustedExecutionPayloadEnvelope,
+         heze.ExecutionPayloadEnvelope | heze.TrustedExecutionPayloadEnvelope,
     pubkey: ValidatorPubKey | CookedPubKey, signature: SomeSig): bool =
   withTrust(signature):
     let signing_root = compute_execution_payload_envelope_signing_root(
       fork, genesis_validators_root, epoch, msg)
     blsVerify(pubkey, signing_root.data, signature)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-verify_execution_payload_envelope_signature
+func verify_execution_payload_envelope_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
+    msg: izar.ExecutionPayloadEnvelope | izar.TrustedExecutionPayloadEnvelope,
+    pubkey: ValidatorPubKey | CookedPubKey,
+    signature: XMSSSignature): bool =
+  debugIzarComment "needs xmss_verify; rejects every signature until then"
+  false
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.1/specs/gloas/validator.md#constructing-a-payload-attestation
 func compute_payload_attestation_message_signing_root*(

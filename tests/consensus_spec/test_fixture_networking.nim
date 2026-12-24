@@ -65,13 +65,14 @@ proc runGetCustodyGroups(suiteName, path: string) =
 suite "EF - PeerDAS - Networking" & preset():
   const presetPath = SszTestsDir/const_preset
   # foldering to be resolved in alpha 11 release of consensus spec tests
-  block:
-    let basePath =
-      presetPath/"fulu"/"networking"/"get_custody_groups"/"pyspec_tests"
-    for kind, path in walkDir(basePath, relative = true, checkDir = true):
-      runGetCustodyGroups(suiteName, basePath/path)
-  block:
-    let basePath =
-      presetPath/"fulu"/"networking"/"compute_columns_for_custody_group"/"pyspec_tests"
-    for kind, path in walkDir(basePath, relative = true, checkDir = true):
-      runComputeForCustodyGroup(suiteName, basePath/path)
+  for fork in ["fulu", "gloas", "heze", "izar"]:
+    let networkingPath = presetPath/fork/"networking"
+    block:
+      let basePath = networkingPath/"get_custody_groups"/"pyspec_tests"
+      for kind, path in walkDir(basePath, relative = true, checkDir = true):
+        runGetCustodyGroups(suiteName, basePath/path)
+    block:
+      let basePath =
+        networkingPath/"compute_columns_for_custody_group"/"pyspec_tests"
+      for kind, path in walkDir(basePath, relative = true, checkDir = true):
+        runComputeForCustodyGroup(suiteName, basePath/path)
