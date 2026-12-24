@@ -260,10 +260,13 @@ proc getBeaconBlockValidatorChanges*(
     var indices: HashSet[uint64]
     # https://github.com/ethereum/consensus-specs/blob/v1.7.1/specs/gloas/validator.md#attester-slashings
     # https://github.com/ethereum/consensus-specs/blob/v1.7.1/specs/izar/validator.md#attester-slashings
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/fork-choice.md#modified-on_block
     when typeof(state).kind notin ConsensusFork.Gloas .. ConsensusFork.Heze:
-      getValidatorChangeMessagesForBlock(
-        pool.attester_slashings, cfg, state, indices,
-        res.attester_slashings, MAX_ATTESTER_SLASHINGS_ELECTRA)
+      if typeof(state).kind != ConsensusFork.Fulu or
+          get_current_epoch(state) < cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH:
+        getValidatorChangeMessagesForBlock(
+          pool.attester_slashings, cfg, state, indices,
+          res.attester_slashings, MAX_ATTESTER_SLASHINGS_ELECTRA)
     getValidatorChangeMessagesForBlock(
       pool.proposer_slashings, cfg, state, indices,
       res.proposer_slashings, MAX_PROPOSER_SLASHINGS)

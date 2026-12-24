@@ -3922,6 +3922,8 @@ ConsensusSpecPreset-mainnet
 + fulu - gossip_attester_slashing__ignore_already_seen                                       OK
 + fulu - gossip_attester_slashing__ignore_empty_attesting_indices_1                          OK
 + fulu - gossip_attester_slashing__ignore_empty_attesting_indices_2                          OK
++ fulu - gossip_attester_slashing__ignore_not_slashable_data                                 OK
++ fulu - gossip_attester_slashing__ignore_valid                                              OK
 + fulu - gossip_attester_slashing__reject_attesting_index_out_of_range_1                     OK
 + fulu - gossip_attester_slashing__reject_attesting_index_out_of_range_2                     OK
 + fulu - gossip_attester_slashing__reject_invalid_attestation_1                              OK
@@ -3931,10 +3933,34 @@ ConsensusSpecPreset-mainnet
 + fulu - gossip_attester_slashing__reject_unsorted_indices_1                                 OK
 + fulu - gossip_attester_slashing__reject_unsorted_indices_2                                 OK
 + fulu - gossip_attester_slashing__valid                                                     OK
++ gloas - gossip_attester_slashing__ignore_already_seen                                      OK
++ gloas - gossip_attester_slashing__ignore_empty_attesting_indices_1                         OK
++ gloas - gossip_attester_slashing__ignore_empty_attesting_indices_2                         OK
 + gloas - gossip_attester_slashing__ignore_not_slashable_data                                OK
 + gloas - gossip_attester_slashing__ignore_valid                                             OK
++ gloas - gossip_attester_slashing__reject_attesting_index_out_of_range_1                    OK
++ gloas - gossip_attester_slashing__reject_attesting_index_out_of_range_2                    OK
++ gloas - gossip_attester_slashing__reject_invalid_attestation_1                             OK
++ gloas - gossip_attester_slashing__reject_invalid_attestation_2                             OK
++ gloas - gossip_attester_slashing__reject_no_slashable_validators                           OK
++ gloas - gossip_attester_slashing__reject_not_slashable_data                                OK
++ gloas - gossip_attester_slashing__reject_unsorted_indices_1                                OK
++ gloas - gossip_attester_slashing__reject_unsorted_indices_2                                OK
++ gloas - gossip_attester_slashing__valid                                                    OK
++ heze - gossip_attester_slashing__ignore_already_seen                                       OK
++ heze - gossip_attester_slashing__ignore_empty_attesting_indices_1                          OK
++ heze - gossip_attester_slashing__ignore_empty_attesting_indices_2                          OK
 + heze - gossip_attester_slashing__ignore_not_slashable_data                                 OK
 + heze - gossip_attester_slashing__ignore_valid                                              OK
++ heze - gossip_attester_slashing__reject_attesting_index_out_of_range_1                     OK
++ heze - gossip_attester_slashing__reject_attesting_index_out_of_range_2                     OK
++ heze - gossip_attester_slashing__reject_invalid_attestation_1                              OK
++ heze - gossip_attester_slashing__reject_invalid_attestation_2                              OK
++ heze - gossip_attester_slashing__reject_no_slashable_validators                            OK
++ heze - gossip_attester_slashing__reject_not_slashable_data                                 OK
++ heze - gossip_attester_slashing__reject_unsorted_indices_1                                 OK
++ heze - gossip_attester_slashing__reject_unsorted_indices_2                                 OK
++ heze - gossip_attester_slashing__valid                                                     OK
 ```
 ## EF - Networking - Gossip - BLS To Execution Change [Preset: mainnet]
 ```diff
@@ -4172,6 +4198,7 @@ ConsensusSpecPreset-mainnet
 + fulu - gossip_beacon_block__ignore_parent_execution_verified_invalid                       OK
 + fulu - gossip_beacon_block__ignore_parent_not_seen                                         OK
 + fulu - gossip_beacon_block__ignore_slot_not_greater_than_finalized                         OK
++ fulu - gossip_beacon_block__reject_attester_slashing                                       OK
   fulu - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                       Skip
 + fulu - gossip_beacon_block__reject_incorrect_execution_payload_timestamp                   OK
 + fulu - gossip_beacon_block__reject_invalid_proposer_index                                  OK
@@ -7571,6 +7598,7 @@ ConsensusSpecPreset-mainnet
   ForkChoice - mainnet/fulu/fork_choice/get_proposer_head/pyspec_tests/basic_is_parent_root  Skip
 + ForkChoice - mainnet/fulu/fork_choice/get_proposer_head/pyspec_tests/epoch_boundary        OK
 + ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/basic                          OK
++ ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_act OK
 + ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root       OK
   ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_future_block          Skip
 + ForkChoice - mainnet/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_inde OK
@@ -7617,6 +7645,7 @@ ConsensusSpecPreset-mainnet
 + ForkChoice - mainnet/gloas/fork_choice/on_attestation/pyspec_tests/validate_on_attestation OK
 + ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/basic                         OK
 + ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/on_block_accepts_proposer_sla OK
++ ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_ac OK
 + ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root      OK
   ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/on_block_future_block         Skip
 + ForkChoice - mainnet/gloas/fork_choice/on_block/pyspec_tests/on_block_parent_full_accepts_ OK
@@ -7675,6 +7704,7 @@ ConsensusSpecPreset-mainnet
 + ForkChoice - mainnet/heze/fork_choice/on_attestation/pyspec_tests/validate_on_attestation_ OK
 + ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/basic                          OK
 + ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_accepts_proposer_slas OK
++ ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_act OK
 + ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root       OK
   ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_future_block          Skip
 + ForkChoice - mainnet/heze/fork_choice/on_block/pyspec_tests/on_block_parent_full_accepts_v OK

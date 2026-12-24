@@ -521,6 +521,14 @@ proc validateDataColumnSidecar*(
 template validateBeaconBlockPerFork(
     dag: ChainDAGRef, _: ref Quarantine, _: ref EnvelopeQuarantine,
     signed_beacon_block: fulu.SignedBeaconBlock, _: BlockRef): untyped =
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/p2p-interface.md#modified-beacon_block
+  # [New in Fulu:EIP8560]
+  # [REJECT] The block contains no attester slashings
+  if signed_beacon_block.message.slot.epoch >=
+        dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH and
+      signed_beacon_block.message.body.attester_slashings.len > 0:
+    return dag.checkedReject("BeaconBlock: block contains attester slashings")
+
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/bellatrix/p2p-interface.md#modified-beacon_block
   # If the execution is enabled for the block -- i.e.
   # is_execution_enabled(state, block.body) then validate the following:
@@ -605,10 +613,11 @@ template validateBeaconBlockPerFork(
       discard quarantine[].addOrphan(dag.finalizedHead.slot, signed_beacon_block)
       return errIgnore("BeaconBlock: parent payload is not verified")
 
-  # [New in Gloas:EIP8560]
+  # [New in Fulu:EIP8560]
   # [REJECT] The block contains no attester slashings
   when typeof(signed_beacon_block).kind < ConsensusFork.Izar:
-    if blck.body.attester_slashings.len > 0:
+    if blck.slot.epoch >= dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH and
+        blck.body.attester_slashings.len > 0:
       return dag.checkedReject("BeaconBlock: block contains attester slashings")
 
   # [REJECT] The length of KZG commitments is less than or equal to the
@@ -1485,18 +1494,19 @@ proc validateBlsToExecutionChange*(
   return ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#attester_slashing
-# https://github.com/ethereum/consensus-specs/blob/v1.7.1/specs/gloas/p2p-interface.md#modified-attester_slashing
-# https://github.com/ethereum/consensus-specs/blob/v1.7.1/specs/izar/p2p-interface.md#modified-attester_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/p2p-interface.md#modified-attester_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-attester_slashing
 proc validateAttesterSlashing*(
     pool: ValidatorChangePool,
     attester_slashing: electra.AttesterSlashing | gloas.AttesterSlashing,
     wallTime: BeaconTime): Result[void, ValidationError] =
-  # [New in Gloas:EIP8560]
-  # [IGNORE] The current epoch is before the Gloas fork epoch
+  # [New in Fulu:EIP8560]
+  # [IGNORE] The current epoch is before ATTESTER_SLASHINGS_DISABLED_EPOCH
   # [Modified in Izar:EIP8560]
-  # [IGNORE] The current epoch is at or after the Izar fork epoch
+  # [IGNORE] Attester slashings are not disabled in the current epoch
   template cfg: untyped = pool.dag.cfg
-  if not cfg.is_future_epoch(cfg.GLOAS_FORK_EPOCH, wallTime) and
+  if not cfg.is_future_epoch(
+        cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH, wallTime) and
       cfg.is_future_epoch(cfg.IZAR_FORK_EPOCH, wallTime):
     return errIgnore("AttesterSlashing: attester slashings are disabled")
 
