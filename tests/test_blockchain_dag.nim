@@ -1338,6 +1338,41 @@ suite "Starting states":
     check:
       dag.getFinalizedEpochRef() != nil
 
+  test "Checkpoint with missed epoch":
+    const checkpointEpoch = Epoch(2)
+    var
+      cache: StateCache
+      info: ForkedEpochInfo
+    while tailState[].slot < (checkpointEpoch - 1).start_slot:
+      discard addTestBlock(tailState[], cache)
+
+    # Only the first slot of the epoch before the checkpoint has a block
+    check cfg.process_slots(
+      tailState[], checkpointEpoch.start_slot, cache, info, {}).isOk()
+
+    ChainDAGRef.preInit(db, tailState[])
+
+    let rng = HmacDrbgContext.new()
+    var
+      taskpool = Taskpool.new()
+      verifier = BatchVerifier.init(rng, taskpool)
+    defer: taskpool.shutdown()
+
+    # The finalized checkpoint must remain the same after a restart
+    for _ in 0 ..< 2:
+      let
+        validatorMonitor = newClone(ValidatorMonitor.init(cfg))
+        dag = init(ChainDAGRef, cfg, db, validatorMonitor, {})
+        pool = newClone(AttestationPool.init(dag, quarantine))
+      check pool[].forkChoice.checkpoints.finalized ==
+        Checkpoint(epoch: checkpointEpoch, root: dag.tail.root)
+
+      let added = dag.addHeadBlock(
+        verifier, addTestBlock(tailState[], cache).phase0Data,
+        nilPhase0Callback)
+      check: added.isOk()
+      dag.updateHead(added[], quarantine[], [])
+
   test "Checkpoint with missed epoch start slot":
     var
       cache: StateCache

@@ -850,19 +850,11 @@ proc getState(
 
 proc containsState*(
     db: BeaconChainDB, cfg: RuntimeConfig, block_root: Eth2Digest,
-    slots: Slice[Slot], legacy = true): bool =
-  var slot = slots.b
-  while slot >= slots.a:
-    let state_root = db.getStateRoot(block_root, slot)
-    if state_root.isSome() and
-        db.containsState(
-          cfg.consensusForkAtEpoch(slot.epoch), state_root.get(), legacy):
-      return true
+    slot: Slot, legacy = true): bool =
+  let state_root = db.getStateRoot(block_root, slot).valueOr:
+    return false
 
-    if slot == slots.a: # avoid underflow at genesis
-      break
-    slot -= 1
-  false
+  db.containsState(cfg.consensusForkAtEpoch(slot.epoch), state_root, legacy)
 
 proc getState*(
     db: BeaconChainDB, cfg: RuntimeConfig, block_root: Eth2Digest,
@@ -1456,6 +1448,9 @@ proc init*(
   # table, that provides another hint
   var finalizedSlot =
     db.finalizedBlocks.high.get(tail.slot).nextEpochBoundarySlot
+  if not db.containsState(cfg, tail.root, tail.slot):
+    # In case we started from a checkpoint with an empty slot
+    finalizedSlot = max(finalizedSlot, (tail.slot.epoch + 1).start_slot)
 
   dag.head = dag.loadHead(headRoot, finalizedSlot, invalidBlockRoots).valueOr:
     fatal "Error while loading head from database", reason = error, headRoot
@@ -1469,10 +1464,6 @@ proc init*(
     withState(dag.headState):
       when consensusFork >= ConsensusFork.Altair:
         dag.headSyncCommittees = forkyState.data.get_sync_committee_cache(cache)
-
-    if dag.headState.latest_block_root == tail.root:
-      # In case we started from a checkpoint with an empty slot
-      finalizedSlot = dag.headState.slot
 
     finalizedSlot =
       max(finalizedSlot, dag.headState.finalized_checkpoint.epoch.start_slot)
@@ -2508,8 +2499,7 @@ proc pruneHistory*(dag: ChainDAGRef, startup = false) =
         let bs = cur.get()
         # We don't delete legacy states because the legacy database is openend
         # in read-only and slow to delete from due to its sub-optimal structure
-        if dag.db.containsState(
-            dag.cfg, bs.bid.root, bs.slot..bs.slot, legacy = first):
+        if dag.db.containsState(dag.cfg, bs.bid.root, bs.slot, legacy = first):
           if first:
             # We leave the state on the prune horizon intact and update the tail
             # to point to this state, indicating the new point in time from

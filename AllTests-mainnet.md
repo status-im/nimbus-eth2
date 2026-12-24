@@ -1184,6 +1184,7 @@ AllTests-mainnet
 ```
 ## Starting states
 ```diff
++ Checkpoint with missed epoch                                                               OK
 + Checkpoint with missed epoch start slot                                                    OK
 + Starting state without block                                                               OK
 ```
