@@ -196,6 +196,20 @@ suite "Light client" & preset():
     dag.advanceToSlot(gloasStartSlot, verifier, quarantine[])
     dag.lcDataStore.cache.recentBlockData.del(dag.head.parent.bid)
 
+    # Empty period start slot after a block at the start of the last epoch
+    block:
+      var
+        cache: StateCache
+        info: ForkedEpochInfo
+      check process_slots(
+        dag.cfg, dag.headState, (periodEpoch - 4).start_slot,
+        cache, info, flags = {}).isOk()
+      dag.advanceToSlot((periodEpoch - 3).start_slot, verifier, quarantine[])
+      dag.advanceToSlot((periodEpoch - 1).start_slot, verifier, quarantine[])
+      check process_slots(
+        dag.cfg, dag.headState, periodEpoch.start_slot,
+        cache, info, flags = {}).isOk()
+
     dag.advanceToSlot(headSlot, verifier, quarantine[])
     let currentSlot = dag.headState.slot
 

@@ -1090,6 +1090,7 @@ export
   blockchain_dag_light_client.getLightClientUpdateForPeriod,
   blockchain_dag_light_client.getLightClientFinalityUpdate,
   blockchain_dag_light_client.getLightClientOptimisticUpdate,
+  blockchain_dag_light_client.getLightClientEpochData,
   blockchain_dag_light_client.shouldServeLightClientSync
 
 proc putState(dag: ChainDAGRef, state: ForkedHashedBeaconState, bid: BlockId) =

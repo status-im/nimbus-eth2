@@ -113,21 +113,8 @@ type
     of opChecks:
       checks: JsonNode
 
-proc testRuntimeConfig(path: string, fork: ConsensusFork): RuntimeConfig =
-  ## Tests that need another config than that of their fork come with it, as
-  ## do those of Izar, whose config holds the committee counts of the process.
-  if os_ops.fileExists(path/"config.yaml"):
-    let cfg =
-      try:
-        readRuntimeConfig(path/"config.yaml")[0]
-      except IOError, PresetFileError, PresetIncompatibleError:
-        raiseAssert "Unreadable config: " & path
-    cfg
-  else:
-    fork.genesisTestRuntimeConfig
-
 proc initialLoad(
-    path: string, db: BeaconChainDB,
+    path: string, cfg: RuntimeConfig, db: BeaconChainDB,
     StateType, BlockType: typedesc
 ): tuple[dag: ChainDAGRef, fkChoice: ref ForkChoice] =
   let
@@ -138,7 +125,6 @@ proc initialLoad(
   ChainDAGRef.preInit(db, forkedState[])
 
   let
-    cfg = testRuntimeConfig(path, forkedState[].kind)
     validatorMonitor = newClone(ValidatorMonitor.init(cfg))
     dag = ChainDAGRef.init(cfg, db, validatorMonitor, {})
     fkChoice = newClone(ForkChoice.init(
@@ -520,16 +506,23 @@ proc stepChecks(
 
 proc doRunTest(
     path: string, fork: ConsensusFork,
-    verifier: var BatchVerifier) {.raises: [KeyError, ValueError].} =
-  let db = BeaconChainDB.new(
-    "", testRuntimeConfig(path, fork), inMemory = true)
+    verifier: var BatchVerifier) {.raises: [
+      IOError, KeyError, PresetFileError, PresetIncompatibleError,
+      ValueError].} =
+  let
+    cfg =
+      if os_ops.fileExists(path/"config.yaml"):
+        readRuntimeConfig(path/"config.yaml")[0]
+      else:
+        fork.genesisTestRuntimeConfig
+    db = BeaconChainDB.new("", cfg, inMemory = true)
   defer:
     db.close()
 
   let
     stores = withConsensusFork(fork):
       initialLoad(
-        path, db, consensusFork.BeaconState, consensusFork.BeaconBlock)
+        path, cfg, db, consensusFork.BeaconState, consensusFork.BeaconBlock)
     steps = loadOps(path, fork)
 
   # https://github.com/ethereum/consensus-specs/pull/5376 ("Enable FCR tests for

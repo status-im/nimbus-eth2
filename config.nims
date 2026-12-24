@@ -7,7 +7,7 @@
 
 import std/strutils
 
---noNimblePath
+switch("noNimblePath")
 
 const currentDir = currentSourcePath()[0 .. ^(len("config.nims") + 1)]
 
@@ -30,7 +30,8 @@ switch("nimcache", nimCachePath)
 if defined(release) and not defined(disableLTO):
   # TODO https://github.com/nim-lang/Nim/issues/25847
   # https://github.com/nim-lang/Nim/blob/bfeb3146d1638b39f69007a4ae5a23e23ae4e5ef/config/nim.cfg#L331
-  template extend(name, value) = put(name, get(name) & value)
+  template extend(name, value) =
+    put(name, get(name) & value)
 
   extend "vcc.options.always", " /GL /Gw /Gy"
   extend "vcc.cpp.options.always", " /GL /Gw /Gy"
@@ -46,10 +47,13 @@ if defined(release) and not defined(disableLTO):
   extend "icl.cpp.options.always", " /Qipo"
   extend "gcc.options.always", " -flto=auto -finline-limit=100000"
   extend "gcc.cpp.options.always", " -flto=auto -finline-limit=100000"
-  extend "gcc.options.linker", " -flto=auto -Wno-stringop-overflow -Wno-stringop-overread -finline-limit=100000"  # https://github.com/nim-lang/Nim/issues/21595
-  extend "gcc.cpp.options.linker", " -flto=auto -Wno-stringop-overflow -Wno-stringop-overread -finline-limit=100000"
+  extend "gcc.options.linker",
+    " -flto=auto -Wno-stringop-overflow -Wno-stringop-overread -finline-limit=100000"
+    # https://github.com/nim-lang/Nim/issues/21595
+  extend "gcc.cpp.options.linker",
+    " -flto=auto -Wno-stringop-overflow -Wno-stringop-overread -finline-limit=100000"
 
-  if defined(macosx):
+  if defined(macosx) and not defined(emscripten):
     # https://clang.llvm.org/docs/CommandGuide/clang.html#cmdoption-flto
     extend "clang.options.linker", " -Wl,-object_path_lto," & nimCachePath & "/lto"
     extend "clang.cpp.options.linker", " -Wl,-object_path_lto," & nimCachePath & "/lto"
@@ -91,7 +95,7 @@ block:
   const e = (2, 4, 4)
   doAssert (NimMajor, NimMinor, NimPatch) >= e, "requires Nim " & $e
 
---reportLargeStackObjects:720896
+switch("reportLargeStackObjects", "720896")
 
 if defined(windows):
   # disable timestamps in Windows PE headers - https://wiki.debian.org/ReproducibleBuilds/TimestampsInPEBinaries
@@ -99,7 +103,7 @@ if defined(windows):
   # increase stack size
   switch("passL", "-Wl,--stack,8388608")
   # https://github.com/nim-lang/Nim/issues/4057
-  --tlsEmulation:off
+  switch("tlsEmulation", "off")
 
   # Avoid some rare stack corruption while using exceptions with a SEH-enabled
   # toolchain: https://github.com/status-im/nimbus-eth2/issues/3121
@@ -124,7 +128,7 @@ elif defined(riscv64):
   # and seems to be the minimum extensions needed to build.
   switch("passC", "-march=rv64gc")
   switch("passL", "-march=rv64gc")
-elif not(defined(macosx) and defined(arm64)):
+elif not (defined(macosx) and defined(arm64)):
   # Apple's Clang can't handle "-march=native" on M1: https://github.com/status-im/nimbus-eth2/issues/2758
   switch("passC", "-march=native")
   switch("passL", "-march=native")
@@ -141,9 +145,8 @@ elif not(defined(macosx) and defined(arm64)):
 switch("passC", "-fno-omit-frame-pointer")
 switch("passL", "-fno-omit-frame-pointer")
 
---threads:on
---opt:speed
-
+switch("threads", "on")
+switch("opt", "speed")
 # Use refc unless the command line selects a memory manager
 var useRefc = true
 for i in 1 .. system.paramCount():
@@ -151,19 +154,23 @@ for i in 1 .. system.paramCount():
   if param.startsWith("--mm:") or param.startsWith("--mm="):
     useRefc = false
 if useRefc:
-  --mm:refc
+  switch("mm", "refc")
 
---excessiveStackTrace:on
+switch("excessiveStackTrace", "on")
 # enable metric collection
---define:metrics
---define:chronicles_line_numbers # These are disabled for release binaries
+switch("define", "metrics")
+switch("define", "chronicles_line_numbers") # These are disabled for release binaries
 # for heap-usage-by-instance-type metrics and object base-type strings
---define:nimTypeNames
+switch("define", "nimTypeNames")
+
+# https://github.com/status-im/nim-libp2p#use-identify-metrics
+switch("define", "libp2p_agents_metrics")
+switch("define", "KnownLibP2PAgents=nimbus,lighthouse,lodestar,prysm,teku,grandine")
 
 switch("define", "nim_compiler_path=" & currentDir & "env.sh nim")
 
 when not defined(disable_libbacktrace):
-  --define:nimStackTraceOverride
+  switch("define", "nimStackTraceOverride")
   switch("stacktrace", "off")
   switch("import", "libbacktrace")
 else:
@@ -177,7 +184,8 @@ if defined(macosx):
   let openFilesLimitTarget = 1024
   var openFilesLimit = 0
   try:
-    openFilesLimit = staticExec("ulimit -n").strip(chars = Whitespace + Newlines).parseInt()
+    openFilesLimit =
+      staticExec("ulimit -n").strip(chars = Whitespace + Newlines).parseInt()
     if openFilesLimit < openFilesLimitTarget:
       echo "Open files limit too low to enable debugging symbols and lightweight stack traces."
       echo "Increase it with \"ulimit -n " & $openFilesLimitTarget & "\""
@@ -190,7 +198,7 @@ if defined(macosx):
 
 if canEnableDebuggingSymbols:
   # add debugging symbols and original files and line numbers
-  --debugger:native
+  switch("debugger", "native")
 
 switch("warningAsError", "BareExcept:on")
 switch("warningAsError", "CaseTransition:on")
@@ -221,7 +229,7 @@ switch("hint", "XCannotRaiseY:off")
 # Useful for Chronos metrics.
 #--define:chronosFutureTracking
 
---define:kzgExternalBlst
+switch("define", "kzgExternalBlst")
 
 # ############################################################
 #
@@ -239,7 +247,9 @@ put("server.always", "-fno-lto")
 put("assembly.always", "-fno-lto")
 
 # Secp256k1
-# -fomit-frame-pointer for https://github.com/status-im/nimbus-eth2/issues/6324
+# -fomit-frame-pointer for:
+# https://github.com/status-im/nimbus-eth1/issues/2127
+# https://github.com/status-im/nimbus-eth2/issues/6324
 put("secp256k1.always", "-fno-lto -fomit-frame-pointer")
 
 # BearSSL - only RNGs

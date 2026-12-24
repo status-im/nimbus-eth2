@@ -385,15 +385,6 @@ func initiate_validator_exit*(
   ok(ExitQueueInfo(
     exit_queue_epoch: exit_queue_epoch, exit_queue_churn: exit_queue_churn))
 
-func del[T](x: var HashSeq[T], i: int) =
-  ## Move the last item into slot `i`, then drop the last slot, in place
-  let last = x.high
-  if i != last:
-    x[i] = x.item(last)
-  clearCaches(x, last.int64)
-  x.data.setLen(last)
-  x.resizeHashes()
-
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-initiate_builder_exit
 func initiate_builder_exit*(
     cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState | izar.BeaconState),

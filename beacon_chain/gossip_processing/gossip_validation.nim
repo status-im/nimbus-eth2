@@ -525,9 +525,9 @@ template validateBeaconBlockPerFork(
   # [New in Fulu:EIP8560]
   # [REJECT] The block contains no attester slashings
   if signed_beacon_block.message.slot.epoch >=
-      dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH:
-    if signed_beacon_block.message.body.attester_slashings.len > 0:
-      return dag.checkedReject("BeaconBlock: block contains attester slashings")
+        dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH and
+      signed_beacon_block.message.body.attester_slashings.len > 0:
+    return dag.checkedReject("BeaconBlock: block contains attester slashings")
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/bellatrix/p2p-interface.md#modified-beacon_block
   # If the execution is enabled for the block -- i.e.
@@ -612,12 +612,12 @@ template validateBeaconBlockPerFork(
       discard quarantine[].addOrphan(dag.finalizedHead.slot, signed_beacon_block)
       return errIgnore("BeaconBlock: parent payload is not verified")
 
+  # [New in Fulu:EIP8560]
   # [REJECT] The block contains no attester slashings
   when typeof(signed_beacon_block).kind < ConsensusFork.Izar:
-    if blck.slot.epoch >= dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH:
-      if blck.body.attester_slashings.len > 0:
-        return dag.checkedReject(
-          "BeaconBlock: block contains attester slashings")
+    if blck.slot.epoch >= dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH and
+        blck.body.attester_slashings.len > 0:
+      return dag.checkedReject("BeaconBlock: block contains attester slashings")
 
   # [REJECT] The length of KZG commitments is less than or equal to the
   # limitation defined in the consensus layer -- i.e. validate that
@@ -1564,7 +1564,8 @@ proc validateAttesterSlashing*(
   # [Modified in Izar:EIP8560]
   # [IGNORE] Attester slashings are not disabled in the current epoch
   template cfg: untyped = pool.dag.cfg
-  if not cfg.is_future_epoch(cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH, wallTime) and
+  if not cfg.is_future_epoch(
+        cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH, wallTime) and
       cfg.is_future_epoch(cfg.IZAR_FORK_EPOCH, wallTime):
     return errIgnore("AttesterSlashing: attester slashings are disabled")
 

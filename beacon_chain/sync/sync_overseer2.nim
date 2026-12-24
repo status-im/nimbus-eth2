@@ -1827,7 +1827,8 @@ proc doRootSyncStep(
   let
     blocks =
       try:
-        (await beaconBlocksByRoot_v2(peer, BlockRootsList roots)).valueOr:
+        (await beaconBlocksByRoot_v2(peer, BlockRootsList roots,
+            maxResponseItems = len(roots))).valueOr:
           debug "Blocks by root request failed", reason = error, version = 2
           if roots.countIt(it in peerKnownRoots) > 0:
             peer.updateScore(PeerScoreNoValues)
@@ -2010,7 +2011,8 @@ proc doFuluRootSidecarsRequest(
   let
     columnSidecars =
       (await dataColumnSidecarsByRoot(peer,
-        DataColumnsByRootIdentifierList request)).valueOr:
+        DataColumnsByRootIdentifierList request,
+        maxResponseItems = columnsCount)).valueOr:
           debug "Data columns by root request failed", reason = error
           if request.countIt(it.block_root in peerKnownRoots) > 0:
             # Apply a penalty to a peer only when the `block_root` is known.
@@ -2428,7 +2430,8 @@ proc doRootEnvelopeSyncStep(
   let
     envelopes =
       (await executionPayloadEnvelopesByRoot(peer,
-        BlockRootsList request.roots)).valueOr:
+        BlockRootsList request.roots,
+        maxResponseItems = len(request.roots))).valueOr:
           debug "Envelopes by root request failed", reason = error
           for root in request.roots:
             overseer.sdag.restoreDownload(root, DagEntity.Envelopes)
@@ -2569,7 +2572,8 @@ proc doRangeSyncStep(
     let
       blocks =
         (await beaconBlocksByRange_v2(
-          peer, request.data.slot, request.data.count, 1'u64)).valueOr:
+          peer, request.data.slot, request.data.count, 1'u64,
+          maxResponseItems = int(request.data.count))).valueOr:
             debug "Failed to get block range from peer", reason = error
             overseer.tbsqueue(direction).push(request)
             if direction.isBackward() and rsrcUnavailable(error):
@@ -2605,7 +2609,8 @@ proc doRangeSyncStep(
           let
             payloads =
               (await executionPayloadEnvelopesByRange(
-                peer, request.data.slot, request.data.count)).valueOr:
+                peer, request.data.slot, request.data.count,
+                maxResponseItems = int(request.data.count))).valueOr:
                   debug "Failed to get payloads range from peer", reason = error
                   overseer.tbsqueue(direction).push(request)
                   if rsrcUnavailable(error):
@@ -2929,7 +2934,9 @@ proc doFuluRangeSidecarsRequest(
       (await dataColumnSidecarsByRange(
         peer, request.data.slot, request.data.count,
         List[ColumnIndex, NUMBER_OF_COLUMNS](
-          pdata.intersectMap.items().toSeq()))).valueOr:
+          pdata.intersectMap.items().toSeq()),
+        maxResponseItems =
+          int(request.data.count) * len(pdata.intersectMap))).valueOr:
         debug "Failed to get data column sidecars range from peer",
           reason = $error
         overseer.tssqueue(direction).push(request)
