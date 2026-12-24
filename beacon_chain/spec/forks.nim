@@ -433,6 +433,11 @@ type
     heze.SignedExecutionPayloadEnvelope |
     izar.SignedExecutionPayloadEnvelope
 
+  ForkySignedBlindedExecutionPayloadEnvelope* =
+    gloas.SignedBlindedExecutionPayloadEnvelope |
+    heze.SignedBlindedExecutionPayloadEnvelope |
+    izar.SignedBlindedExecutionPayloadEnvelope
+
 const noEnvelope* = default(NoEnvelope)
 
 template kind*(
@@ -797,6 +802,17 @@ template TrustedSignedExecutionPayloadEnvelope*(
     gloas.TrustedSignedExecutionPayloadEnvelope
   else:
     {.error: "TrustedSignedExecutionPayloadEnvelope unsupported in " & $kind.}
+
+template TrustedSignedBlindedExecutionPayloadEnvelope*(
+    kind: static ConsensusFork): typedesc =
+  when kind >= ConsensusFork.Izar:
+    izar.TrustedSignedBlindedExecutionPayloadEnvelope
+  elif kind >= ConsensusFork.Heze:
+    heze.TrustedSignedBlindedExecutionPayloadEnvelope
+  elif kind >= ConsensusFork.Gloas:
+    gloas.TrustedSignedBlindedExecutionPayloadEnvelope
+  else:
+    {.error: "TrustedSignedBlindedExecutionPayloadEnvelope unsupported in " & $kind.}
 
 template KzgCommitments*(kind: static ConsensusFork): typedesc =
   when kind >= ConsensusFork.Gloas:
