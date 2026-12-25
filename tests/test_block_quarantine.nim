@@ -185,3 +185,21 @@ suite "Block quarantine":
 
       quarantine.addMissing(b1.root).isOk()
       b1.root notin quarantine.missing
+
+  test "Keep new orphans after a reorg":
+    let
+      b0 = makeBlock(Slot 0, ZERO_HASH)
+      b1 = makeBlock(Slot 1, b0.root)
+      b2 = makeBlock(Slot 2, b1.root)
+    var quarantine = Quarantine.init(defaultRuntimeConfig)
+
+    check:
+      quarantine.addOrphan(Slot 0, b1).isOk
+      quarantine.checkOrphan(b1.root)
+
+    quarantine.clearAfterReorg()
+
+    check:
+      not quarantine.checkOrphan(b1.root)
+      quarantine.addOrphan(Slot 0, b2).isOk
+      quarantine.checkOrphan(b2.root)
