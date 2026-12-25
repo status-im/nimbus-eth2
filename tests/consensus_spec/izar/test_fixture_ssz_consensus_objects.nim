@@ -58,7 +58,7 @@ suite "EF - Izar - SSZ consensus objects " & preset():
     test &"  Testing    {sszType}":
       if sszType in [
           "BeaconBlock", "BeaconBlockBody", "BeaconState",
-          "SignedBeaconBlock", "SignedExecutionPayloadEnvelope"]:
+          "SignedBeaconBlock"]:
         skip()
       else:
         let path = SSZDir/sszType
@@ -156,6 +156,8 @@ suite "EF - Izar - SSZ consensus objects " & preset():
               checkSSZ(izar.SignedBeaconBlockHeader, path, hash)
             of "SignedExecutionPayloadBid":
               checkSSZ(izar.SignedExecutionPayloadBid, path, hash)
+            of "SignedExecutionPayloadEnvelope":
+              checkSSZ(izar.SignedExecutionPayloadEnvelope, path, hash)
             of "SignedProposerPreferences":
               checkSSZ(izar.SignedProposerPreferences, path, hash)
             of "SigningData": checkSSZ(SigningData, path, hash)

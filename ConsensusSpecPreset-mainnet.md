@@ -3933,7 +3933,7 @@ ConsensusSpecPreset-mainnet
     Testing    SignedBeaconBlock                                                             Skip
 +   Testing    SignedBeaconBlockHeader                                                       OK
 +   Testing    SignedExecutionPayloadBid                                                     OK
-    Testing    SignedExecutionPayloadEnvelope                                                Skip
++   Testing    SignedExecutionPayloadEnvelope                                                OK
 +   Testing    SignedProposerPreferences                                                     OK
 +   Testing    SigningData                                                                   OK
 +   Testing    SingleAttestation                                                             OK

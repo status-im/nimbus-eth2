@@ -827,8 +827,7 @@ proc getExecutionPayloadEnvelopeSignature*(v: AttachedValidator, fork: Fork,
                               genesis_validators_root: Eth2Digest,
                               slot: Slot,
                               envelope: gloas.ExecutionPayloadEnvelope |
-                                        heze.ExecutionPayloadEnvelope |
-                                        izar.ExecutionPayloadEnvelope,
+                                        heze.ExecutionPayloadEnvelope,
                              ): Future[SignatureResult]
                              {.async: (raises: [CancelledError]).} =
   case v.kind
@@ -840,12 +839,19 @@ proc getExecutionPayloadEnvelopeSignature*(v: AttachedValidator, fork: Fork,
   of ValidatorKind.Remote:
     when typeof(envelope).kind >= ConsensusFork.Heze:
       debugHezeComment "remote signing of Heze execution payload envelopes"
-      debugIzarComment "remote signing of Izar execution payload envelopes"
       SignatureResult.err(
         "Remote signing of Heze execution payload envelopes not supported")
     else:
       await v.signData(
         Web3SignerRequest.init(fork, genesis_validators_root, envelope))
+
+proc getExecutionPayloadEnvelopeSignature*(
+    v: AttachedValidator, fork: Fork, genesis_validators_root: Eth2Digest,
+    slot: Slot, envelope: izar.ExecutionPayloadEnvelope
+): Future[Result[XMSSSignature, string]]
+    {.async: (raises: [CancelledError]).} =
+  debugIzarComment "needs xmss_sign"
+  err("Signing of Izar execution payload envelopes not supported")
 
 proc getProposerPreferencesSignature*(v: AttachedValidator, fork: Fork,
                               genesis_validators_root: Eth2Digest,

@@ -350,6 +350,21 @@ AllTests-mainnet
 + Networking - Compute Columns for Custody Group - mainnet/fulu/networking/compute_columns_f OK
 + Networking - Compute Columns for Custody Group - mainnet/fulu/networking/compute_columns_f OK
 + Networking - Compute Columns for Custody Group - mainnet/fulu/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/gloas/networking/compute_columns_ OK
++ Networking - Compute Columns for Custody Group - mainnet/gloas/networking/compute_columns_ OK
++ Networking - Compute Columns for Custody Group - mainnet/gloas/networking/compute_columns_ OK
++ Networking - Compute Columns for Custody Group - mainnet/gloas/networking/compute_columns_ OK
++ Networking - Compute Columns for Custody Group - mainnet/gloas/networking/compute_columns_ OK
++ Networking - Compute Columns for Custody Group - mainnet/heze/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/heze/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/heze/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/heze/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/heze/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/izar/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/izar/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/izar/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/izar/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/izar/networking/compute_columns_f OK
 + Networking - Get Custody Groups - mainnet/fulu/networking/get_custody_groups/pyspec_tests/ OK
 + Networking - Get Custody Groups - mainnet/fulu/networking/get_custody_groups/pyspec_tests/ OK
 + Networking - Get Custody Groups - mainnet/fulu/networking/get_custody_groups/pyspec_tests/ OK
@@ -361,6 +376,39 @@ AllTests-mainnet
 + Networking - Get Custody Groups - mainnet/fulu/networking/get_custody_groups/pyspec_tests/ OK
 + Networking - Get Custody Groups - mainnet/fulu/networking/get_custody_groups/pyspec_tests/ OK
 + Networking - Get Custody Groups - mainnet/fulu/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
 ```
 ## EIP-7594 Unit Tests
 ```diff

@@ -24,6 +24,7 @@ import
   ssz_serialization/types as sszTypes,
   ../digest
 
+from stew/byteutils import toHex
 from ./altair import
   SyncAggregate, SyncCommittee, TrustedSyncAggregate, num_active_participants
 from ./bellatrix import ExecutionAddress
@@ -48,7 +49,7 @@ type
     data*: array[40, byte]
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-xmsssignature
-  XMSSSignature = object
+  XMSSSignature* = object
     data*: array[XMSS_SIGNATURE_SIZE, byte]
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-xmsssignatures
@@ -168,14 +169,15 @@ type
     beacon_block_root*: Eth2Digest
     parent_beacon_block_root*: Eth2Digest
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/gloas/beacon-chain.md#signedexecutionpayloadenvelope
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#signedexecutionpayloadenvelope
   SignedExecutionPayloadEnvelope* = object
     message*: ExecutionPayloadEnvelope
-    signature*: ValidatorSig
+    # [Modified in Izar:EIP8530]
+    signature*: XMSSSignature
 
   TrustedSignedExecutionPayloadEnvelope* = object
     message*: TrustedExecutionPayloadEnvelope
-    signature*: TrustedSig
+    signature*: XMSSSignature
 
   # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#beaconstate
   BeaconState* {.sszActiveFields: [
@@ -464,6 +466,11 @@ type
     `block`*: izar.BeaconBlock
     kzg_proofs*: fulu.KzgProofs
     blobs*: Blobs
+
+template toRaw*(v: XMSSSignature): auto = v.data
+
+func shortLog*(v: XMSSSignature): string =
+  toHex(v.data.toOpenArray(0, 3))
 
 func shortLog*(v: SomeBeaconBlock): auto =
   (
