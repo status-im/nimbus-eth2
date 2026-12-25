@@ -56,7 +56,7 @@ If you come across any issues, please [report them here](https://github.com/stat
           --rpc-ws-host="0.0.0.0"        \
           --host-allowlist="*"           \
           --engine-host-allowlist="*"    \
-          --engine-jwt-enabled=true      \
+          --engine-rpc-enabled=true      \
           --engine-jwt-secret=/opt/jwtsecret
         ```
 
