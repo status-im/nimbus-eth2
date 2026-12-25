@@ -55,7 +55,6 @@ If you come across any issues, please [report them here](https://github.com/stat
           --data-storage-format="BONSAI" \
           --rpc-ws-host="0.0.0.0"        \
           --host-allowlist="*"           \
-          --engine-rpc-enabled=true      \
           --engine-host-allowlist="*"    \
           --engine-jwt-enabled=true      \
           --engine-jwt-secret=/opt/jwtsecret
