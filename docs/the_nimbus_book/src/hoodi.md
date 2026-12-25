@@ -118,5 +118,3 @@ If one does this before the node which will attest and propose using those valid
 - Hoodi consensus layer [beacon chain explorer](https://hoodi.beaconcha.in/)
 
 - Hoodi execution layer [transaction explorer](https://hoodi.etherscan.io/)
-
-- If `hoodi.ethpandaops.io` is unavailable or rate-limited, check the [Chain.Love Ethereum faucets directory](https://eth.chain.love/toolbox/faucets) for alternatives. Filter for **Hoodi** (`chainId 560048`) rather than Sepolia (`chainId 11155111`). Listings do not guarantee availability. Check each faucet's eligibility requirements before use.
