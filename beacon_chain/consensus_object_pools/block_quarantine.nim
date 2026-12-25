@@ -290,7 +290,7 @@ proc clearAfterReorg*(quarantine: var Quarantine) =
   ## Clear missing and orphans to start with a fresh slate in case of a reorg
   ## Unviables remain unviable and are not cleared.
   quarantine.missing.resetItems()
-  quarantine.orphans.reset()
+  quarantine.orphans = OrphanLru.init(MaxOrphans)
 
 proc pruneAfterFinalization*(quarantine: var Quarantine, epoch: Epoch) =
   quarantine.cleanupSidecarless(epoch.start_slot())
