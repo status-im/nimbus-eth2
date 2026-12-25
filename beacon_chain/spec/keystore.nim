@@ -463,15 +463,27 @@ func validateMnemonic*(inputWords: string,
   # leave partial copies of the mnemonic in memory:
   outputMnemonic = Mnemonic newStringOfCap(words.len * maxWordLen)
 
-  for word in words:
+  # Entropy followed by its checksum, 11 bits per word
+  var bits: array[33, byte]
+  defer: burnMem(bits)
+
+  for i, word in words:
     let foundIdx = binarySearch(englishWords, word, cmpIgnoreCase)
     if foundIdx == -1:
       return false
+    for j in 0 ..< 11:
+      if (foundIdx and (1 shl (10 - j))) != 0:
+        let pos = i * 11 + j
+        bits[pos div 8] = bits[pos div 8] or (0x80'u8 shr (pos mod 8))
     if outputMnemonic.string.len > 0:
       outputMnemonic.add " "
     outputMnemonic.add englishWords[foundIdx]
 
-  return true
+  let
+    checksumBits = words.len div 3 # ranges from 4 to 8
+    entropyLen = checksumBits * 4
+    checksum = sha256.digest(bits.toOpenArray(0, entropyLen - 1))
+  ((bits[entropyLen] xor checksum.data[0]) shr (8 - checksumBits)) == 0
 
 func deriveChildKey*(parentKey: ValidatorPrivKey,
                      index: Natural): ValidatorPrivKey =
