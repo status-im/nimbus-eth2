@@ -564,10 +564,9 @@ func prune*(
 
   # Rebuild the index tables, `unrealized`, and the parent/best-child/
   # best-descendant links against the new logical indices of the survivors.
-  let oldUnrealized = self.unrealized
+  let oldUnrealized = move(self.unrealized)
   self.indices.clear()
   self.fullBlockIndices.clear()
-  self.unrealized.clear()
   for i in 0 ..< newBuf.len:
     let newLogicalIdx = newOffset + i
     newBuf[i].parent = remapIdx(newBuf[i].parent, oldToNew)

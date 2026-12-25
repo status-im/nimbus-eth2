@@ -925,6 +925,45 @@ suite "Attestation pool electra processing" & preset():
 
     check proto_array.checkpoints(root).get().unrealized_justified == unrealized
 
+  test "Pruning retains unrealized checkpoints of remaining blocks":
+    template forkChoice: ForkChoice = pool[].forkChoice
+    template proto_array: ProtoArray = forkChoice.backend.proto_array
+
+    state[].addElectraBlock(dag, pool, verifier, quarantine, cache)
+    let oldRoot = dag.head.root
+
+    # Stop before the last slot of epoch 4: its blocks have justified epoch 4,
+    # but this is only realized when epoch 5 starts
+    while state[].slot < 5.Epoch.start_slot - 2:
+      state[].addElectraBlock(dag, pool, verifier, quarantine, cache)
+
+    var
+      expected: seq[(Eth2Digest, Checkpoint)]
+      blck = dag.head
+    while blck != dag.finalizedHead.blck:
+      expected.add (
+        blck.root,
+        proto_array.checkpoints(blck.root).get().unrealized_justified)
+      blck = blck.parent
+    check:
+      oldRoot in forkChoice.backend
+      expected[0][1].epoch == 4.Epoch
+      forkChoice.checkpoints.justified.checkpoint.epoch == 3.Epoch
+      forkChoice.checkpoints.finalized.epoch == 2.Epoch
+
+    pool[].prune(dag)
+    check oldRoot notin forkChoice.backend
+    for (root, unrealized_justified) in expected:
+      check proto_array.checkpoints(root).get().unrealized_justified ==
+        unrealized_justified
+
+    # No further block arrives in epoch 4. Epoch 5 still realizes its checkpoints
+    check:
+      pool[].selectOptimisticHead(
+        5.Epoch.start_slot.start_beacon_time(cfg.timeParams)).isSome
+      forkChoice.checkpoints.justified.checkpoint == expected[0][1]
+      forkChoice.checkpoints.finalized.epoch == 3.Epoch
+
   test "Working with electra aggregates" & preset():
     # Create an attestation for slot 1!
     let bc0 = get_beacon_committee(
