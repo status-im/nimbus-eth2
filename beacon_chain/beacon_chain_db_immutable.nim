@@ -728,7 +728,7 @@ type
   IzarBeaconStateNoImmutableValidators* {.sszActiveFields: [
       1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
       1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
+      1, 1, 1, 1, 1, 1, 0, 0, 1, 1].} = object
     # Versioning
     genesis_time*: uint64
     genesis_validators_root*: Eth2Digest
@@ -813,9 +813,6 @@ type
     ptc_window*:
       HashArray[Limit ((2 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH),
         HashArray[Limit PTC_SIZE, uint64]]
-
-    validator_pq_registrations*: ValidatorPQRegistrations
-    builder_pq_registrations*: BuilderPQRegistrations
 
     # [New in Izar:EIP8558]
     attesting_sets*: array[ATTESTING_SET_EPOCHS, AttestingSet]

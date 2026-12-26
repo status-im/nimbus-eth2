@@ -3243,11 +3243,7 @@ func upgrade_to_next*(
     latest_block_hash: pre.latest_block_hash,
     latest_execution_payload_bid: pre.latest_execution_payload_bid,
     payload_expected_withdrawals: pre.payload_expected_withdrawals,
-    ptc_window: pre.ptc_window,
-
-    # Heze
-    validator_pq_registrations: pre.validator_pq_registrations,
-    builder_pq_registrations: pre.builder_pq_registrations
+    ptc_window: pre.ptc_window
   )
 
 func latest_block_root*(state: ForkyBeaconState, state_root: Eth2Digest):
