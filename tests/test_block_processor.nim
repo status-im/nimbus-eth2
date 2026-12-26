@@ -605,6 +605,60 @@ suite "Block processor" & preset():
           not envelopeQuarantine[].hasOrphan(engineBlock.envelope)
           FetchRecord(root: root) notin envelopeQuarantine[].checkMissing(32)
 
+  asyncTest "Gloas sidecars not bound to their block are rejected" & preset():
+    process_slots(
+      cfg, state[], start_slot(cfg.GLOAS_FORK_EPOCH),
+      cache, info, {}
+    ).expect("OK")
+
+    let processor = BlockProcessor.new(
+      false, "", "", batchVerifier, consensusManager, validatorMonitor,
+      dataColumnQuarantine, gloasColumnQuarantine, envelopeQuarantine,
+      getTimeFn
+    )
+
+    withState(state[]):
+      when consensusFork == ConsensusFork.Gloas:
+        let
+          engineBlock = addTestEngineBlock(
+            cfg, ConsensusFork.Gloas, forkyState, cache)
+          root = engineBlock.blck.root
+          slot = engineBlock.blck.message.slot
+          wrongSlot = (ref gloas.DataColumnSidecar)(
+            index: ColumnIndex(7), slot: slot + 1, beacon_block_root: root)
+          wrongRoot = (ref gloas.DataColumnSidecar)(
+            index: ColumnIndex(8), slot: slot,
+            beacon_block_root: engineBlock.blck.message.parent_root)
+          column = (ref gloas.DataColumnSidecar)(
+            index: ColumnIndex(9), slot: slot, beacon_block_root: root)
+
+        check (await processor.addBlock(
+          MsgSource.gossip, engineBlock.blck, noSidecars)).isOk
+
+        # Nothing but the block binds `slot` and `beacon_block_root` of a
+        # Gloas sidecar received over req/resp
+        for forged in [wrongSlot, wrongRoot]:
+          let res = await processor.addPayload(
+            engineBlock.blck, engineBlock.envelope,
+            Opt.some(@[column, forged]))
+          check:
+            res.isErr and res.error == PayloadVerifierError.InvalidSidecars
+            not db.containsExecutionPayloadEnvelope(root)
+
+        var stored: gloas.DataColumnSidecar
+        check:
+          not db.getDataColumnSidecar(root, ColumnIndex(7), stored)
+          not db.getDataColumnSidecar(
+            engineBlock.blck.message.parent_root, ColumnIndex(8), stored)
+          not db.getDataColumnSidecar(root, ColumnIndex(9), stored)
+
+        check (await processor.addPayload(
+          engineBlock.blck, engineBlock.envelope,
+          Opt.some(@[column]))).isOk
+        check:
+          db.getDataColumnSidecar(root, ColumnIndex(9), stored)
+          stored.slot == slot
+
   asyncTest "Gloas column arriving after payload import is persisted" & preset():
     process_slots(
       cfg, state[], start_slot(cfg.GLOAS_FORK_EPOCH),
