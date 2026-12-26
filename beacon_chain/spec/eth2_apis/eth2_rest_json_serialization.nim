@@ -621,7 +621,7 @@ proc readValue*(
                 heze.Bytes80 | XMSSSignature)
 ) {.reader.} =
   try:
-    hexToByteArray(r.readValue(string), value.data)
+    hexToByteArrayStrict(r.readValue(string), value.data)
   except ValueError:
     r.raiseUnexpectedValue(&"{$type(value)} should be a valid hex string")
 
@@ -634,7 +634,7 @@ proc writeValue*(
 
 proc readValue*(r: var RestJsonReader, value: var Blob) {.reader.} =
   try:
-    hexToByteArray(r.readValue(string), value)
+    hexToByteArrayStrict(r.readValue(string), value)
   except ValueError:
     r.raiseUnexpectedValue(&"{$type(value)} should be a valid hex string")
 
@@ -653,7 +653,7 @@ proc readValue*(
     r: var RestJsonReader, value: var (KzgCommitment | KzgProof | KzgCell)
 ) {.reader.} =
   try:
-    hexToByteArray(r.readValue(string), distinctBase(value.bytes))
+    hexToByteArrayStrict(r.readValue(string), distinctBase(value.bytes))
   except ValueError:
     r.raiseUnexpectedValue(&"{$typeof(value)} should be a valid hex string")
 
@@ -681,7 +681,7 @@ proc readValue*(
     value: var (Version | ForkDigest | DomainType | RestWithdrawalPrefix),
 ) {.reader.} =
   try:
-    hexToByteArray(r.readValue(string), distinctBase(value))
+    hexToByteArrayStrict(r.readValue(string), distinctBase(value))
   except ValueError:
     r.raiseUnexpectedValue(
       &"Expected a valid hex string with {distinctBase(value).len()} bytes"
