@@ -678,12 +678,11 @@ proc get_head*(
     wallTime: BeaconTime): FcResult[tuple[root: Eth2Digest, full: bool]] =
   ? self.update_time(dag, wallTime)
   let current_slot = self.checkpoints.time.slotOrZero(dag.timeParams)
-  let boostRoot =
-    if current_slot.epoch >= dag.cfg.GLOAS_FORK_EPOCH and
-        not self.should_apply_proposer_boost(dag):
-      ZERO_HASH
-    else:
-      self.checkpoints.proposer_boost_root
+  var boostRoot = self.checkpoints.proposer_boost_root
+  if current_slot.epoch >= dag.cfg.GLOAS_FORK_EPOCH and not boostRoot.isZero:
+    discard ? self.backend.find_head(current_slot, self.checkpoints, ZERO_HASH)
+    if not self.should_apply_proposer_boost(dag):
+      boostRoot = ZERO_HASH
   self.backend.find_head(current_slot, self.checkpoints, boostRoot)
 
 proc advance_fcr(
