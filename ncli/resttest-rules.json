@@ -2151,6 +2151,28 @@
     "topics": ["beacon", "states_validator_balances_slow", "slow", "post"],
     "request": {
       "method": "POST",
+      "url": "/eth/v1/beacon/states/head/validator_balances",
+      "headers": {"Accept": "application/json"}
+    },
+    "response": {
+      "status": {"operator": "equals", "value": "200"},
+      "headers": [{"key": "Content-Type", "value": "application/json", "operator": "equals"}],
+      "body": [{"operator": "jstructcmps", "start": ["data"], "value": [{"index": "", "balance": ""}]}]
+    }
+  },
+  {
+    "topics": ["beacon", "states_validator_balances", "post"],
+    "request": {
+      "method": "POST",
+      "url": "/eth/v1/beacon/states/0x0000000000000000000000000000000000000000000000000000000000000000/validator_balances",
+      "headers": {"Accept": "application/json"}
+    },
+    "response": {"status": {"operator": "equals", "value": "404"}}
+  },
+  {
+    "topics": ["beacon", "states_validator_balances_slow", "slow", "post"],
+    "request": {
+      "method": "POST",
       "body": {
         "content-type": "application/json",
         "data": "[]"
@@ -2435,6 +2457,28 @@
     "topics": ["beacon", "states_validator_identities", "slow", "post"],
     "request": {
       "method": "POST",
+      "url": "/eth/v1/beacon/states/head/validator_identities",
+      "headers": {"Accept": "application/json"}
+    },
+    "response": {
+      "status": {"operator": "equals", "value": "200"},
+      "headers": [{"key": "Content-Type", "value": "application/json", "operator": "equals"}],
+      "body": [{"operator": "jstructcmps", "start": ["data"], "value": [{"index": "", "pubkey": "", "activation_epoch": ""}]}]
+    }
+  },
+  {
+    "topics": ["beacon", "states_validator_identities", "post"],
+    "request": {
+      "method": "POST",
+      "url": "/eth/v1/beacon/states/0x0000000000000000000000000000000000000000000000000000000000000000/validator_identities",
+      "headers": {"Accept": "application/json"}
+    },
+    "response": {"status": {"operator": "equals", "value": "404"}}
+  },
+  {
+    "topics": ["beacon", "states_validator_identities", "slow", "post"],
+    "request": {
+      "method": "POST",
       "body": {
         "content-type": "application/json",
         "data": "[]"
@@ -2445,7 +2489,7 @@
     "response": {
       "status": {"operator": "equals", "value": "200"},
       "headers": [{"key": "Content-Type", "value": "application/json", "operator": "equals"}],
-      "body": [{"operator": "jstructcmps", "start": ["data"], "value": [{"index": "", "pubkey": ""}]}]
+      "body": [{"operator": "jstructcmps", "start": ["data"], "value": [{"index": "", "pubkey": "", "activation_epoch": ""}]}]
     }
   },
   {
@@ -2463,7 +2507,7 @@
     "response": {
       "status": {"operator": "equals", "value": "200"},
       "headers": [{"key": "Content-Type", "value": "application/json", "operator": "equals"}],
-      "body": [{"operator": "jstructcmps", "start": ["data"], "value": [{"index": "", "pubkey": ""}]}]
+      "body": [{"operator": "jstructcmps", "start": ["data"], "value": [{"index": "", "pubkey": "", "activation_epoch": ""}]}]
     }
   },
   {
@@ -5266,6 +5310,19 @@
       "headers": {"Accept": "application/json"}
     },
     "response": {"status": {"operator": "equals", "value": "400"}}
+  },
+  {
+    "topics": ["beacon", "rewards", "sync_committee_rewards_blockid"],
+    "request": {
+      "method": "POST",
+      "url": "/eth/v1/beacon/rewards/sync_committee/head",
+      "headers": {"Accept": "application/json"}
+    },
+    "response": {
+      "status": {"operator": "equals", "value": "200"},
+      "headers": [{"key": "Content-Type", "value": "application/json", "operator": "equals"}],
+      "body": [{"operator": "jstructcmps", "start": ["data"], "value": [{"validator_index": "", "reward": ""}]}]
+    }
   },
   {
     "topics": ["beacon", "rewards", "sync_committee_rewards_blockid"],

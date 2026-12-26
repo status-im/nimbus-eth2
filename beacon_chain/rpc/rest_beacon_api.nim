@@ -648,14 +648,9 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
     {RestServerMetricsType.Status, Response}) do (
     state_id: StateIdent, contentBody: Option[ContentBody]) -> RestApiResponse:
     let
-      validatorIds =
-        block:
-          if contentBody.isNone():
-            return RestApiResponse.jsonError(Http400, EmptyRequestBodyError)
-          let body = contentBody.get()
-          decodeBody(seq[ValidatorIdent], body).valueOr:
-            return RestApiResponse.jsonError(
-              Http400, InvalidValidatorIdValueError, $error)
+      validatorIds = decodeOptionalValidatorIds(contentBody).valueOr:
+        return RestApiResponse.jsonError(
+          Http400, InvalidValidatorIdValueError, $error)
       sid = state_id.valueOr:
         return RestApiResponse.jsonError(Http400, InvalidStateIdValueError,
                                          $error)
@@ -669,14 +664,9 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
     {RestServerMetricsType.Status, Response}) do (
     state_id: StateIdent, contentBody: Option[ContentBody]) -> RestApiResponse:
     let
-      validatorIds =
-        block:
-          if contentBody.isNone():
-            return RestApiResponse.jsonError(Http400, EmptyRequestBodyError)
-          let body = contentBody.get()
-          decodeBody(seq[ValidatorIdent], body).valueOr:
-            return RestApiResponse.jsonError(
-              Http400, InvalidValidatorIdValueError, $error)
+      validatorIds = decodeOptionalValidatorIds(contentBody).valueOr:
+        return RestApiResponse.jsonError(
+          Http400, InvalidValidatorIdValueError, $error)
       sid = state_id.valueOr:
         return RestApiResponse.jsonError(Http400, InvalidStateIdValueError,
                                          $error)
