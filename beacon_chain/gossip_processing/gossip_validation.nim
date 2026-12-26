@@ -59,6 +59,15 @@ type
     array[MIN_SEED_LOOKAHEAD + 2,
       array[SLOTS_PER_EPOCH, Table[Eth2Digest, SignedProposerPreferences]]]
 
+func getProposerPreferences*(
+    seen: SeenProposerPreferences, dependent_root: Eth2Digest,
+    proposal_slot: Slot): Opt[ProposerPreferences] =
+  seen[proposal_slot.epoch.uint64 mod (MIN_SEED_LOOKAHEAD + 2)][
+      proposal_slot.uint64 mod SLOTS_PER_EPOCH].withValue(
+      dependent_root, signed_preferences):
+    return Opt.some(signed_preferences.message)
+  Opt.none(ProposerPreferences)
+
 template errIgnore*(msg: cstring): untyped =
   err((ValidationResult.Ignore, msg))
 template errReject*(msg: cstring): untyped =
@@ -2038,15 +2047,8 @@ proc validateExecutionPayloadBid*(
           "ExecutionPayloadBid: builder cannot cover bid value")
 
       # [IGNORE] The matching proposer preferences have been seen
-      let bidDependentRoot = dag.get_dependent_root(parentBlck.bid, bid.slot)
-      let
-        seenBucket = uint64(bid.slot.epoch()) mod (MIN_SEED_LOOKAHEAD + 2)
-        seenKey = uint64(bid.slot) mod SLOTS_PER_EPOCH
-      var seenPref: ProposerPreferences
-      seenProposerPreferences[seenBucket][seenKey].withValue(
-          bidDependentRoot, pref):
-        seenPref = pref[].message
-      do:
+      let seenPref = seenProposerPreferences.getProposerPreferences(
+          dag.get_dependent_root(parentBlck.bid, bid.slot), bid.slot).valueOr:
         return errIgnore("ExecutionPayloadBid: matching proposer preferences have not been seen")
 
       # [IGNORE] The bid's fee recipient matches the proposer's preference

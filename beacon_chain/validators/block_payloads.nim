@@ -392,6 +392,23 @@ proc makeEngineBlock*(
     blobsBundle: eps.blobsBundle,
   )
 
+proc getSeenProposerPreferences*(
+    node: BeaconNode, parent: BlockId,
+    proposalSlot: Slot): Opt[ProposerPreferences] =
+  node.processor.seenProposerPreferences.getProposerPreferences(
+    node.dag.get_dependent_root(parent, proposalSlot), proposalSlot)
+
+proc getProposerPreferences(
+    node: BeaconNode, parent: BlockId, proposalSlot: Slot,
+    proposerPubkey: ValidatorPubKey,
+    proposerIndex: Opt[ValidatorIndex]): ProposerPreferences =
+  node.getSeenProposerPreferences(parent, proposalSlot).valueOr:
+    debugHezeComment "rm fee and gas fallback"
+    ProposerPreferences(
+      fee_recipient: node.consensusManager[].getFeeRecipient(
+        proposerPubkey, proposerIndex, proposalSlot.epoch),
+      target_gas_limit: node.consensusManager[].getGasLimit(proposerPubkey))
+
 proc getExecutionPayload*(
     node: BeaconNode,
     consensusFork: static ConsensusFork,
@@ -406,11 +423,18 @@ proc getExecutionPayload*(
   template forkyState(): untyped =
     proposalState[].forky(consensusFork)
 
-  let
-    slot = forkyState.data.slot
-    feeRecipient = node.consensusManager[].getFeeRecipient(
+  let slot = forkyState.data.slot
+  when consensusFork >= ConsensusFork.Gloas:
+    let
+      preferences = node.getProposerPreferences(
+        head.bid, slot, validator_pubkey, Opt.some(validator_index))
+      feeRecipient = preferences.fee_recipient
+  else:
+    debugHezeComment "rm pre-Gloas fee recipient"
+    let feeRecipient = node.consensusManager[].getFeeRecipient(
       validator_pubkey, Opt.some(validator_index), slot.epoch
     )
+  let
     beaconHead = node.attestationPool[].getBeaconHead(head)
     executionHead =
       when consensusFork >= ConsensusFork.Gloas:
@@ -458,8 +482,7 @@ proc getExecutionPayload*(
       when consensusFork >= ConsensusFork.Gloas:
         PayloadAttributesV4.init(
           timestamp, prevRandao, feeRecipient, withdrawals,
-          beaconHead.blck.bid.root, slot,
-          node.consensusManager[].getGasLimit(validator_pubkey),
+          beaconHead.blck.bid.root, slot, preferences.target_gas_limit,
         )
       else:
         PayloadAttributesV3.init(
@@ -597,9 +620,6 @@ proc checkProposerPreferences(
   let
     parentBlck = node.dag.getBlockRef(bid.parent_block_root).valueOr:
       return err("bid's parent block root is not a known beacon block")
-    dependentRoot = node.dag.get_dependent_root(parentBlck.bid, bid.slot)
-    seenBucket = uint64(bid.slot.epoch()) mod (MIN_SEED_LOOKAHEAD + 2)
-    seenKey = uint64(bid.slot) mod SLOTS_PER_EPOCH
     executionParent =
       node.dag.executionParent(parentBlck, bid.parent_block_hash).valueOr:
         return err("bid's parent block hash is not a known execution payload")
@@ -613,15 +633,11 @@ proc checkProposerPreferences(
         return err("bid's parent block hash is not a known execution payload")
       parent_gas_limit = Opt.some(parentPayload.message.payload.gas_limit)
 
-  var preferences = ProposerPreferences(
-    fee_recipient: node.consensusManager[].getFeeRecipient(
-      proposerPubkey, proposerIndex, bid.slot.epoch()),
-    target_gas_limit: node.consensusManager[].getGasLimit(proposerPubkey))
-  node.processor.seenProposerPreferences[seenBucket][seenKey].withValue(
-      dependentRoot, pref):
-    preferences = pref[].message
-
-  checkProposerPreferences(bid, preferences, parent_gas_limit)
+  checkProposerPreferences(
+    bid,
+    node.getProposerPreferences(
+      parentBlck.bid, bid.slot, proposerPubkey, proposerIndex),
+    parent_gas_limit)
 
 proc getBuilderExecutionPayloadBid(
     node: BeaconNode,

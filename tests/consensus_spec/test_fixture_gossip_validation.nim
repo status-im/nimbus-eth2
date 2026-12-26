@@ -437,8 +437,12 @@ proc runGossipProposerPreferences(
       ( dag.updateHead(headRef, quarantine[], []);
         var seenPrefs: SeenProposerPreferences),
       dag.validateProposerPreferences(seenPrefs, message, wallTime)):
-    check dag.validateProposerPreferences(
-      seenPrefs, message, wallTime).error[0] == ValidationResult.Ignore
+    check:
+      seenPrefs.getProposerPreferences(
+        message.message.dependent_root, message.message.proposal_slot) ==
+          Opt.some(message.message)
+      dag.validateProposerPreferences(
+        seenPrefs, message, wallTime).error[0] == ValidationResult.Ignore
 
 template bidAttestationPool(
     dag: ChainDAGRef, meta: GossipTestMeta, path: string, headRef: BlockRef,
