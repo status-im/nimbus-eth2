@@ -3225,10 +3225,6 @@ func upgrade_to_next*(
     # Inactivity
     inactivity_scores: pre.inactivity_scores,
 
-    # Sync
-    current_sync_committee: pre.current_sync_committee,
-    next_sync_committee: pre.next_sync_committee,
-
     # Execution
     next_withdrawal_index: pre.next_withdrawal_index,
     next_withdrawal_validator_index: pre.next_withdrawal_validator_index,

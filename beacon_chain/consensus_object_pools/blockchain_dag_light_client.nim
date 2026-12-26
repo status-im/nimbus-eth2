@@ -564,7 +564,7 @@ proc createLightClientBootstrap(
     period = bid.slot.sync_committee_period
   if not dag.lcDataStore.db.hasSyncCommittee(period):
     let didPutSyncCommittee = withState(dag.headState):
-      when consensusFork >= ConsensusFork.Altair:
+      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
         if period == forkyState.data.slot.sync_committee_period:
           dag.lcDataStore.db.putSyncCommittee(
             period, forkyState.data.current_sync_committee)
@@ -647,7 +647,7 @@ proc initLightClientBootstrapForPeriod(
         res.err()
         continue
       withStateAndBlck(tmpState[], bdata):
-        when consensusFork >= ConsensusFork.Altair:
+        when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
           const lcDataFork = lcDataForkAtConsensusFork(consensusFork)
           if not dag.lcDataStore.db.hasSyncCommittee(period):
             dag.lcDataStore.db.putSyncCommittee(
@@ -799,7 +799,7 @@ proc initLightClientUpdateForPeriod(
       dag.handleUnexpectedLightClientError(bid.slot)
       return err()
     withStateAndBlck(updatedState, bdata):
-      when consensusFork >= ConsensusFork.Altair:
+      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
         const lcDataFork = lcDataForkAtConsensusFork(consensusFork)
         update = ForkedLightClientUpdate.init lcDataFork.LightClientUpdate(
           attested_header: forkyBlck.toLightClientHeader(lcDataFork),
@@ -927,7 +927,7 @@ proc loadHead(dag: ChainDAGRef, head: BlockRef): Opt[void] =
       result.err()
       continue
     withStateAndBlck(dag.clearanceState, bdata):
-      when consensusFork >= ConsensusFork.Altair:
+      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
         if i == blocks.high:
           let
             finalized_checkpoint = newClone forkyState.data.finalized_checkpoint
@@ -1062,7 +1062,7 @@ proc processNewBlockForLightClient*(
     return
 
   const consensusFork = typeof(signedBlock).kind
-  when consensusFork >= ConsensusFork.Altair:
+  when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
     template forkyState: untyped = state.forky(consensusFork)
     dag.createLightClientUpdate(forkyState, signedBlock, parentBid)
   else:
@@ -1224,7 +1224,7 @@ proc getLightClientBootstrap(
     let tmpState = assignClone(dag.headState)
     dag.withUpdatedExistingState(tmpState[], bsi) do:
       withState(updatedState):
-        when consensusFork >= ConsensusFork.Altair:
+        when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
           const lcDataFork = lcDataForkAtConsensusFork(consensusFork)
           if not dag.lcDataStore.db.hasSyncCommittee(period):
             dag.lcDataStore.db.putSyncCommittee(

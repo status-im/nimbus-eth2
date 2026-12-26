@@ -428,7 +428,7 @@ cli do(validatorsDir: string, secretsDir: string,
 
           aggregates.add(attestation)
 
-      when consensusFork >= ConsensusFork.Altair:
+      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
         let
           nextSlot = slot + 1
           pubkeys =

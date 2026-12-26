@@ -982,7 +982,7 @@ proc currentSyncCommitteeForPeriod*(
     bsi = ? dag.getBlockIdAtSlot(syncCommitteeSlot)
   dag.withUpdatedState(tmpState, bsi) do:
     withState(updatedState):
-      when consensusFork >= ConsensusFork.Altair:
+      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
         ok forkyState.data.current_sync_committee
       else: err()
   do: err()
@@ -1485,7 +1485,7 @@ proc init*(
   var cache: StateCache
   block:
     withState(dag.headState):
-      when consensusFork >= ConsensusFork.Altair:
+      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
         dag.headSyncCommittees = forkyState.data.get_sync_committee_cache(cache)
 
     finalizedSlot =
@@ -2941,7 +2941,7 @@ proc updateHead*(
   updateBeaconMetrics(dag.headState, dag.head.bid, cache)
 
   withState(dag.headState):
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       dag.headSyncCommittees = forkyState.data.get_sync_committee_cache(cache)
 
   let

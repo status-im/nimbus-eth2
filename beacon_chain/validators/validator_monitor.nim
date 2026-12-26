@@ -576,7 +576,7 @@ proc registerEpochInfo*(
             validator = id
 
 
-      when state isnot phase0.BeaconState: # altair+
+      when typeof(state).kind in ConsensusFork.Altair ..< ConsensusFork.Izar:
         # Indicates the number of sync committee signatures that made it into
         # a sync aggregate in the current_epoch (state.epoch - 1).
         # Note: Unlike attestations, sync committee signatures must be included in the

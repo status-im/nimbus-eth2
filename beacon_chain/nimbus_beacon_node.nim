@@ -1151,7 +1151,7 @@ func hasSyncPubKey(node: BeaconNode, epoch: Epoch): auto =
 func getCurrentSyncCommiteeSubnets(
     node: BeaconNode, epoch: Epoch): SyncnetBits =
   let syncCommittee = withState(node.dag.headState):
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       forkyState.data.current_sync_committee
     else:
       return static(default(SyncnetBits))
@@ -1161,7 +1161,7 @@ func getCurrentSyncCommiteeSubnets(
 func getNextSyncCommitteeSubnets(
     node: BeaconNode, epoch: Epoch): SyncnetBits =
   let syncCommittee = withState(node.dag.headState):
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       forkyState.data.next_sync_committee
     else:
       return static(default(SyncnetBits))

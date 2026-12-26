@@ -170,7 +170,7 @@ proc installRewardsApiHandlers*(router: var RestRouter, node: BeaconNode) =
     let response =
       withState(tmpState[]):
         var resp: seq[RestSyncCommitteeReward]
-        when consensusFork > ConsensusFork.Phase0:
+        when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
           let
             total_active_balance =
               get_total_active_balance(forkyState.data, cache)

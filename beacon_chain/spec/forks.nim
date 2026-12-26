@@ -1629,7 +1629,8 @@ static:
   for consensusFork in ConsensusFork:
     withConsensusFork(consensusFork):
       const lcDataFork = lcDataForkAtConsensusFork(consensusFork)
-      when lcDataFork > LightClientDataFork.None:
+      when lcDataFork > LightClientDataFork.None and
+          consensusFork < ConsensusFork.Izar:
         template check(gindex, T: untyped, path: varargs[untyped]): untyped =
           doAssert gindex == consensusFork.T.get_generalized_index(path)
 
