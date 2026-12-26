@@ -1169,9 +1169,9 @@ func process_builder_exit_request*(
 
   initiate_builder_exit(cfg, state, builder_index)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.2/specs/heze/beacon-chain.md#new-process_validator_pq_registration_request
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/heze/beacon-chain.md#new-process_validator_pq_registration_request
 func process_validator_pq_registration_request*(
-    state: var (heze.BeaconState | izar.BeaconState),
+    state: var heze.BeaconState,
     bucketSortedValidators: BucketSortedValidators,
     request: heze.ValidatorPQRegistrationRequest) =
   let
@@ -1262,9 +1262,9 @@ func process_validator_pq_registration_request*(
     sweep_threshold: request.sweep_threshold,
     slot: state.slot))
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0/specs/heze/beacon-chain.md#new-process_builder_pq_registration_request
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/heze/beacon-chain.md#new-process_builder_pq_registration_request
 func process_builder_pq_registration_request*(
-    state: var (heze.BeaconState | izar.BeaconState),
+    state: var heze.BeaconState,
     bucket_sorted_builders: BucketSortedValidators,
     request: heze.BuilderPQRegistrationRequest) =
   let
@@ -1303,12 +1303,6 @@ func process_builder_pq_registration_request*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.3/specs/gloas/beacon-chain.md#new-apply_parent_execution_payload
 # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-apply_parent_execution_payload
-proc apply_parent_execution_payload*(
-    cfg: RuntimeConfig, state: var izar.BeaconState,
-    requests: heze.ExecutionRequests, cache: var StateCache):
-    Result[void, cstring] =
-  err("apply_parent_execution_payload: not implemented for Izar")
-
 proc apply_parent_execution_payload*(
     cfg: RuntimeConfig,
     state: var (gloas.BeaconState | heze.BeaconState),
@@ -1394,6 +1388,13 @@ proc apply_parent_execution_payload*(
   state.latest_block_hash = parent_bid.block_hash
 
   ok()
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-apply_parent_execution_payload
+proc apply_parent_execution_payload*(
+    cfg: RuntimeConfig, state: var izar.BeaconState,
+    requests: heze.ExecutionRequests, cache: var StateCache):
+    Result[void, cstring] =
+  err("apply_parent_execution_payload: not implemented for Izar")
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/validator.md#signed-execution-payload-bid
 # `proposal_slot` only for spec tests of unreachable combos
