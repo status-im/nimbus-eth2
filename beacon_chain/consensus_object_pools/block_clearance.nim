@@ -99,12 +99,7 @@ proc addResolvedHeadBlock(
   dag.putBlock(trustedBlock)
   dag.registerHead(blockRef)
   let putBlockTick = Moment.now()
-
-  # Regardless of the chain we're on, the deposits come in the same order so
-  # as soon as we import a block, we'll also update the shared public key
-  # cache
-  dag.updateValidatorKeys(
-    state.validators, consensusFork >= ConsensusFork.Capella)
+  dag.updateValidatorKeys(state.forky(consensusFork).data)
 
   # Getting epochRef with the state will potentially create a new EpochRef
   let
@@ -346,8 +341,11 @@ proc addHeadBlockWithParent*(
   if skipBlsValidation notin dag.updateFlags:
     # TODO: remove skipBlsValidation
     var sigs: seq[SignatureSet]
+    let numFinalized = finalizedValidatorCount(
+      dag.clearanceState.forky(typeof(signedBlock).kind).data)
     sigs.collectSignatureSets(
-      signedBlock, dag.db.immutableValidators, dag.clearanceState,
+      signedBlock, dag.db.immutableValidators.toOpenArray(0, numFinalized - 1),
+      dag.clearanceState,
       dag.cfg.GENESIS_FORK_VERSION, dag.cfg.CAPELLA_FORK_VERSION, cache,
     ).isOkOr:
       # A PublicKey or Signature isn't on the BLS12-381 curve

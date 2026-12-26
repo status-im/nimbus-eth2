@@ -16,6 +16,7 @@ import
   ./networking/network_metadata, ./beacon_chain_db_immutable,
   ./spec/[eth2_ssz_serialization,
           eth2_merkleization,
+          beaconstate,
           forks,
           presets,
           state_transition],
@@ -106,6 +107,9 @@ type
     # queries. (v1.4.0+)
     immutableValidatorsDb*: DbSeq[ImmutableValidatorDataDb2]
     immutableValidators*: seq[ImmutableValidatorData2]
+      ## Which pre-finalized validator an index points to can depend on the
+      ## branch leading up to the Gloas fork.
+    numFinalizedValidators*: int
     firstPostCapellaValidatorIndex: int
 
     checkpoint*: proc() {.gcsafe, raises: [].}
@@ -1025,10 +1029,29 @@ proc delExecutionPayloadEnvelope*(db: BeaconChainDB, root: Eth2Digest): bool =
   db.envelopes.del(root.data).expectDb()
 
 proc updateImmutableValidators*(
-    db: BeaconChainDB, validators: openArray[Validator],
-    afterCapella: static bool) =
+    db: BeaconChainDB, validators: openArray[Validator], numFinalized: int,
+    afterCapella: static bool, head = false): int =
+  ## Add the validators that are new. Those of the first `numFinalized` that are
+  ## finalized for the first time replace what another branch may have left at
+  ## their index, and so do all of them when they are those of the `head`:
+  ## returns how many did.
   # Must be called before storing a state that references the new validators
   let numValidators = validators.len
+  doAssert numFinalized <= numValidators
+
+  var replaced = 0
+  for i in db.numFinalizedValidators ..<
+      min(if head: numValidators else: numFinalized,
+        db.immutableValidators.len):
+    if db.immutableValidators[i].pubkey.toPubKey() != validators[i].pubkey:
+      let immutableValidator = getImmutableValidatorData(validators[i])
+      if not db.db.readOnly:
+        db.immutableValidatorsDb.put(i, ImmutableValidatorDataDb2(
+          pubkey: immutableValidator.pubkey.toUncompressed(),
+          withdrawal_credentials: immutableValidator.withdrawal_credentials))
+      db.immutableValidators[i] = immutableValidator
+      inc replaced
+  db.numFinalizedValidators = max(db.numFinalizedValidators, numFinalized)
 
   while db.immutableValidators.len() < numValidators:
     let immutableValidator =
@@ -1052,6 +1075,8 @@ proc updateImmutableValidators*(
             withdrawal_credentials: credentials))
         assign(db.immutableValidators[i].withdrawal_credentials, credentials)
       inc db.firstPostCapellaValidatorIndex
+
+  replaced
 
 template BeaconStateNoImmutableValidators(kind: static ConsensusFork): auto =
   when kind == ConsensusFork.Izar:
@@ -1083,8 +1108,9 @@ template toBeaconStateNoImmutableValidators(state: ForkyBeaconState): auto =
 proc putState*(db: BeaconChainDB, key: Eth2Digest, value: ForkyBeaconState) =
   const consensusFork = typeof(value).kind
   doAssert db.statesNoVal[consensusFork] != nil
-  db.updateImmutableValidators(
-    value.validators.asSeq(), consensusFork >= ConsensusFork.Capella)
+  discard db.updateImmutableValidators(
+    value.validators.asSeq(), finalizedValidatorCount(value),
+    consensusFork >= ConsensusFork.Capella)
   when consensusFork >= ConsensusFork.Bellatrix:
     db.statesNoVal[consensusFork].putSZSSZ(
       key.data, toBeaconStateNoImmutableValidators(value))
@@ -1347,7 +1373,7 @@ proc getStateOnlyMutableValidators(
   #      https://github.com/nim-lang/Nim/issues/14126
   const consensusFork = typeof(output).kind
   let
-    prevNumValidators = output.validators.len
+    prevNumFinalized = finalizedValidatorCount(output)
     getResult =
       when consensusFork >= ConsensusFork.Bellatrix:
         store.getSZSSZ(key, toBeaconStateNoImmutableValidators(output))
@@ -1359,7 +1385,8 @@ proc getStateOnlyMutableValidators(
     let numValidators = output.validators.len
     doAssert immutableValidators.len >= numValidators
 
-    for i in prevNumValidators ..< numValidators:
+    for i in min(prevNumFinalized, finalizedValidatorCount(output)) ..<
+        numValidators:
       # Bypass hash cache invalidation
       let dstValidator = addr output.validators.data[i]
       dstValidator.pubkeyData.assign(HashedValidatorPubKey.init(
@@ -1424,6 +1451,16 @@ proc getState*(
   when consensusFork < ConsensusFork.Altair:
     # During initial releases phase0, we stored states in a different table
     res = res or db.v0.getState(db.immutableValidators, key, output, rollback)
+  if res:
+    let numFinalized = finalizedValidatorCount(output)
+    if numFinalized < output.validators.len and hash_tree_root(output) != key:
+      notice "State has validators of another branch, not using it",
+        stateRoot = shortLog(key), slot = output.slot,
+        validators = output.validators.len, numFinalized
+      rollback()
+      return false
+
+    db.numFinalizedValidators = max(db.numFinalizedValidators, numFinalized)
   res
 
 proc getState*(

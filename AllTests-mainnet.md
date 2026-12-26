@@ -1372,6 +1372,13 @@ AllTests-mainnet
 + incremental construction                                                                   OK
 + one-shot construction                                                                      OK
 ```
+## Validators that differ between branches
+```diff
++ Blocks, side branch first                                                                  OK
++ Blocks, side branch last                                                                   OK
++ Same index, different validators                                                           OK
++ States with validators of another branch are not loaded                                    OK
+```
 ## Zero signature sanity checks
 ```diff
 + SSZ serialization roundtrip of SignedBeaconBlockHeader                                     OK
