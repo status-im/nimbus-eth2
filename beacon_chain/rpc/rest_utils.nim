@@ -225,22 +225,24 @@ func keysToIndices*(cacheTable: var Table[ValidatorPubKey, ValidatorIndex],
   let totalValidatorsInState = forkedState.validators.lenu64
   var keyset =
     block:
-      var res: Table[ValidatorPubKey, int]
+      # The same key may be requested at several positions.
+      var res: Table[ValidatorPubKey, seq[int]]
       for inputIndex, pubkey in keys:
         # Try to search in cache first.
         cacheTable.withValue(pubkey, vindex):
           if uint64(vindex[]) < totalValidatorsInState:
             indices[inputIndex] = Opt.some(vindex[])
         do:
-          res[pubkey] = inputIndex
+          res.mgetOrPut(pubkey, @[]).add(inputIndex)
       res
   if len(keyset) > 0:
     for validatorIndex, validator in forkedState.validators:
-      keyset.withValue(validator.pubkey, listIndex):
+      keyset.withValue(validator.pubkey, listIndices):
         # Store pair (pubkey, index) into cache table.
         cacheTable[validator.pubkey] = ValidatorIndex(validatorIndex)
         # Fill result sequence.
-        indices[listIndex[]] = Opt.some(ValidatorIndex(validatorIndex))
+        for listIndex in listIndices[]:
+          indices[listIndex] = Opt.some(ValidatorIndex(validatorIndex))
   indices
 
 func selectBlobs*(
