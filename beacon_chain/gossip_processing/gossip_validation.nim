@@ -1934,7 +1934,7 @@ proc validateLightClientOptimisticUpdate*(
   pool.latestForwardedOptimisticSlot = attested_slot
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-execution_payload_bid
+# https://github.com/ethereum/consensus-specs/blob/v1.7.0/specs/gloas/p2p-interface.md#new-execution_payload_bid
 proc validateExecutionPayloadBid*(
     dag: ChainDAGRef,
     forkChoice: var ForkChoice,
@@ -1994,7 +1994,34 @@ proc validateExecutionPayloadBid*(
     return errIgnore("ExecutionPayloadBid: " &
       "bid is not compatible with the current head branch")
 
-  withState(dag.headState):
+  # Any state at the bid's parent in the bid's epoch has the same builder data
+  template isUsable(state: ForkedHashedBeaconState): bool =
+    state.matches_block(bid.parent_block_root) and
+      state.slot.epoch == bid.slot.epoch
+
+  let state =
+    if dag.headState.isUsable:
+      addr dag.headState
+    elif dag.clearanceState.isUsable:
+      addr dag.clearanceState
+    elif dag.epochRefState.isUsable:
+      addr dag.epochRefState
+    else:
+      # Keep `clearanceState` on the head
+      let
+        onHead = parentBlck == dag.head
+        state =
+          if onHead: addr dag.clearanceState
+          else: addr dag.epochRefState
+      var cache: StateCache
+      if not dag.updateState(
+          state[], BlockSlotId.init(parentBlck.bid, bid.slot), save = onHead,
+          cache, dag.updateFlags):
+        return errIgnore("ExecutionPayloadBid: " &
+          "bid's parent block post-state is unavailable")
+      state
+
+  withState(state[]):
     when consensusFork >= ConsensusFork.Gloas:
       # [REJECT] The builder index is valid
       if bid.builder_index >= forkyState.data.builders.lenu64:

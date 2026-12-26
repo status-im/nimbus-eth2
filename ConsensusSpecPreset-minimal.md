@@ -4771,7 +4771,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_execution_payload_bid__valid_on_head_parent_uses_parent_randao              OK
 + gloas - gossip_execution_payload_bid__valid_parent_exit_unknown_pubkey                     OK
 + gloas - gossip_execution_payload_bid__valid_parent_exit_wrong_source_address               OK
-  gloas - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch           Skip
++ gloas - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch           OK
 + gloas - gossip_execution_payload_bid__valid_slot_at_upper_disparity                        OK
 + gloas - gossip_execution_payload_bid__valid_zero_value_first_bid                           OK
 + heze - gossip_execution_payload_bid__ignore_before_payload_attestation_due                 OK
@@ -4820,7 +4820,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_execution_payload_bid__valid_on_head_parent_uses_parent_randao               OK
 + heze - gossip_execution_payload_bid__valid_parent_exit_unknown_pubkey                      OK
 + heze - gossip_execution_payload_bid__valid_parent_exit_wrong_source_address                OK
-  heze - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch            Skip
++ heze - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch            OK
 + heze - gossip_execution_payload_bid__valid_slot_at_upper_disparity                         OK
 + heze - gossip_execution_payload_bid__valid_zero_value_first_bid                            OK
 ```
