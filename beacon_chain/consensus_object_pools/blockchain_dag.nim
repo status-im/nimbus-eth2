@@ -143,14 +143,23 @@ func get_fork_choice_balances*(
           distinctBase(validator[].effective_balance))
 
 proc updateValidatorKeys*(
-    dag: ChainDAGRef, validators: openArray[Validator],
-    afterCapella: static bool) =
+    dag: ChainDAGRef, state: ForkyBeaconState, head = false) =
   # Update validator key cache - must be called every time a valid block is
   # applied to the state - this is important to ensure that when we sync blocks
   # without storing a state (non-epoch blocks essentially), the deposits from
   # those blocks are persisted to the in-database cache of immutable validator
   # data (but no earlier than that the whole block as been validated)
-  dag.db.updateImmutableValidators(validators, afterCapella)
+  let replaced = dag.db.updateImmutableValidators(state, head)
+  if replaced > 0:
+    notice "Validator keys replaced with those of another branch",
+      replaced, head, finalized = shortLog(state.finalized_checkpoint)
+
+    for e in dag.shufflingRefs.entries:
+      if e.value != nil:
+        e.value.committee_aggregates.setLen(0)
+    for e in dag.epochRefs.entries:
+      if e.value != nil:
+        e.value.shufflingRef.committee_aggregates.setLen(0)
 
 proc updateFinalizedBlocks*(db: BeaconChainDB, newFinalized: openArray[BlockId]) =
   if db.db.readOnly: return # TODO abstraction leak - where to put this?
@@ -191,7 +200,15 @@ func validatorKey*(
   ## at any point in time - this function may return pubkeys for indicies that
   ## are not (yet) part of the head state (if the key has been observed on a
   ## non-head branch)!
-  dag.db.immutableValidators.load(index)
+  if not dag.db.validatorsDiffer or
+      index.uint64 < dag.db.numFinalizedValidators.uint64:
+    dag.db.immutableValidators.load(index)
+  else:
+    withState(dag.headState):
+      if index.uint64 < forkyState.data.validators.lenu64:
+        Opt.some(forkyState.data.validators.item(index).pubkey.loadValid())
+      else:
+        Opt.none(CookedPubKey)
 
 template is_merge_transition_complete*(
     stateParam: ForkedHashedBeaconState): bool =
@@ -1097,6 +1114,12 @@ proc advanceSlots*(
     process_slots(
       dag.cfg, state, state.slot + 1, cache, info,
       updateFlags).expect("process_slots shouldn't fail when state slot is correct")
+    if preEpoch != state.slot.epoch:
+      withState(state):
+        # Validators get finalized here, and not only in the states that are
+        # stored: don't leave the keys of another branch in their place
+        if dag.db.sharedValidatorCount(forkyState.data).isSome:
+          dag.updateValidatorKeys(forkyState.data)
     if save:
       dag.putState(state, stateBid)
 
@@ -1651,8 +1674,8 @@ proc init*(
   # Fill validator key cache in case we're loading an old database that doesn't
   # have a cache
   withState(dag.headState):
-    dag.updateValidatorKeys(
-      forkyState.data.validators.asSeq, consensusFork >= ConsensusFork.Capella)
+    dag.db.resumeValidatorKeys(forkyState.data)
+    dag.updateValidatorKeys(forkyState.data, head = true)
 
   # Initialize pruning such that when starting with a database that hasn't been
   # pruned, we work our way from the tail to the horizon in incremental steps
@@ -2910,7 +2933,10 @@ proc updateHead*(
 
   dag.head = newHead
   dag.processVanityLogs(vanityState)
-  dag.db.putHeadBlock(newHead.root)
+  dag.db.withManyWrites:
+    withState(dag.headState):
+      dag.updateValidatorKeys(forkyState.data, head = true)
+    dag.db.putHeadBlock(newHead.root)
 
   updateBeaconMetrics(dag.headState, dag.head.bid, cache)
 
@@ -3199,12 +3225,14 @@ proc getProposer*(
 
   let proposer = epochRef.beacon_proposers[slotInEpoch]
   if proposer.isSome():
-    if proposer.get().uint64 >= dag.db.immutableValidators.lenu64():
+    if dag.validatorKey(proposer.get()).isNone():
       # Sanity check - it should never happen that the key cache doesn't contain
       # a key for the selected proposer - that would mean that we somehow
       # created validators in the state without updating the cache!
       warn "Proposer key not found",
-        keys = dag.db.immutableValidators.lenu64(), proposer = proposer.get()
+        keys = dag.db.immutableValidators.lenu64(),
+        finalizedKeys = dag.db.numFinalizedValidators,
+        proposer = proposer.get()
       return Opt.none(ValidatorIndex)
 
   proposer
