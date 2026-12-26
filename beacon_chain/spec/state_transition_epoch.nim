@@ -1654,8 +1654,7 @@ proc process_epoch*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#modified-process_epoch
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/beacon-chain.md#modified-process_epoch
 proc process_epoch*(
-    cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState |
-                                    izar.BeaconState),
+    cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState),
     flags: UpdateFlags, cache: var StateCache, info: var altair.EpochInfo):
     Result[void, cstring] =
   let epoch = get_current_epoch(state)
@@ -1692,6 +1691,13 @@ proc process_epoch*(
   ? process_proposer_lookahead(state, cache)
   process_ptc_window(state, cache) # [New in Gloas:EIP7732]
   ok()
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_epoch
+proc process_epoch*(
+    cfg: RuntimeConfig, state: var izar.BeaconState,
+    flags: UpdateFlags, cache: var StateCache, info: var altair.EpochInfo):
+    Result[void, cstring] =
+  err("process_epoch: not implemented for Izar")
 
 type
   # https://ethereum.github.io/beacon-APIs/#/Rewards/getAttestationsRewards

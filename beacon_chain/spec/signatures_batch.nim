@@ -616,7 +616,7 @@ proc collectSignatureSets*(
       )
 
   # 8. BLS to execution changes
-  when consensusFork >= ConsensusFork.Capella:
+  when consensusFork in ConsensusFork.Capella .. ConsensusFork.Heze:
     for bls_change in signed_block.message.body.bls_to_execution_changes:
       # Otherwise, expensive loadWithCache can be spammed with irrelevant pubkeys
       ?check_bls_to_execution_change(

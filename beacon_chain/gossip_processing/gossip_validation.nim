@@ -1468,6 +1468,8 @@ proc validateBlsToExecutionChange*(
     when consensusFork < ConsensusFork.Capella:
       return errIgnore(
         "SignedBLSToExecutionChange: can't validate against pre-Capella state")
+    elif consensusFork >= ConsensusFork.Izar:
+      return errIgnore("SignedBLSToExecutionChange: removed in Izar")
     else:
       let res = check_bls_to_execution_change(
         pool.dag.cfg.GENESIS_FORK_VERSION, forkyState.data, signed_address_change,
