@@ -87,9 +87,21 @@ func init(T: type SignatureSet,
     blscurve.Signature(signature)
   )
 
+func load(
+    validatorKeys: openArray[ImmutableValidatorData2],
+    validators: openArray[Validator],
+    index: ValidatorIndex | uint64): Opt[CookedPubKey] =
+  if index.uint64 < validatorKeys.lenu64:
+    Opt.some(validatorKeys[index.int].pubkey)
+  elif index.uint64 < validators.lenu64:
+    Opt.some(validators[index.int].pubkey.loadValid())
+  else:
+    Opt.none(CookedPubKey)
+
 func aggregateAttesters(
       validatorIndices: openArray[uint64|ValidatorIndex],
-      validatorKeys: auto,
+      validatorKeys: openArray[ImmutableValidatorData2],
+      validators: openArray[Validator],
      ): Result[CookedPubKey, cstring] =
   if validatorIndices.len == 0:
     # Aggregation spec requires non-empty collection
@@ -99,14 +111,14 @@ func aggregateAttesters(
     return err("aggregateAttesters: no attesting indices")
 
   let
-    firstKey = validatorKeys.load(validatorIndices[0]).valueOr:
+    firstKey = validatorKeys.load(validators, validatorIndices[0]).valueOr:
       return err("aggregateAttesters: invalid attesting index")
 
   var attestersAgg{.noinit.}: AggregatePublicKey
 
   attestersAgg.init(firstKey)
   for i in 1 ..< validatorIndices.len:
-    let key = validatorKeys.load(validatorIndices[i]).valueOr:
+    let key = validatorKeys.load(validators, validatorIndices[i]).valueOr:
       return err("aggregateAttesters: invalid attesting index")
     attestersAgg.aggregate(key)
 
@@ -115,7 +127,8 @@ func aggregateAttesters(
 func aggregateAttesters(
       validatorIndices: openArray[uint64|ValidatorIndex],
       bits: auto,
-      validatorKeys: auto,
+      validatorKeys: openArray[ImmutableValidatorData2],
+      validators: openArray[Validator],
      ): Result[CookedPubKey, cstring] =
   if validatorIndices.len == 0:
     # Aggregation spec requires non-empty collection
@@ -129,7 +142,7 @@ func aggregateAttesters(
   var inited = false
   for i in 0..<bits.len:
     if bits[i]:
-      let key = validatorKeys.load(validatorIndices[i]).valueOr:
+      let key = validatorKeys.load(validators, validatorIndices[i]).valueOr:
         return err("aggregateAttesters: invalid attesting index")
       if inited:
         attestersAgg.aggregate(key)
@@ -247,7 +260,8 @@ func aggregateAttesters(
         return ok(value)
 
   aggregateAttesters(
-    state.data.get_attesting_indices(attestation, cache), validatorKeys)
+    state.data.get_attesting_indices(attestation, cache), validatorKeys,
+    state.data.validators.asSeq)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/altair/beacon-chain.md#sync-aggregate-processing
 proc aggregateSyncCommittee(
@@ -255,6 +269,7 @@ proc aggregateSyncCommittee(
     validatorIndices: openArray[ValidatorIndex],
     bits: BitArray[SYNC_COMMITTEE_SIZE],
     validatorKeys: openArray[ImmutableValidatorData2],
+    validators: openArray[Validator],
 ): Result[CookedPubKey, cstring] =
   let
     num_attesters = bits.countOnes()
@@ -266,12 +281,12 @@ proc aggregateSyncCommittee(
       var missed = newSeqOfCap[CookedPubKey](num_missed)
       for i in 0 ..< SYNC_COMMITTEE_SIZE:
         if not bits[i]:
-          let key = validatorKeys.load(validatorIndices[i]).valueOr:
+          let key = validatorKeys.load(validators, validatorIndices[i]).valueOr:
             return err("aggregateSyncCommittee: invalid attesting index")
           missed.add key
       return ok(full.get().subtractAll(missed))
 
-  aggregateAttesters(validatorIndices, bits, validatorKeys)
+  aggregateAttesters(validatorIndices, bits, validatorKeys, validators)
 
 # Public API
 # ------------------------------------------------------
@@ -438,6 +453,10 @@ proc collectSignatureSets*(
   ##
   ## We do not include deposits as they can be invalid while still leaving the
   ## block valid
+  ##
+  ## `validatorKeys` doesn't have to cover the validators that `state` doesn't
+  ## share with every other branch, and should not: those are looked up in
+  ## `state`.
 
   # Metadata
   # ----------------------------------------------------
@@ -446,12 +465,14 @@ proc collectSignatureSets*(
   const consensusFork = ForkySignedBeaconBlock.kind
   template forkyState(): untyped =
     state.forky(consensusFork)
+  template stateValidators(): untyped =
+    forkyState.data.validators.asSeq
 
   let
     fork = forkyState.data.fork
     genesis_validators_root = forkyState.data.genesis_validators_root
     proposer_index = signed_block.message.proposer_index
-    proposer_key = validatorKeys.load(proposer_index).valueOr:
+    proposer_key = validatorKeys.load(stateValidators, proposer_index).valueOr:
       return err("collectSignatureSets: invalid proposer index")
 
 
@@ -488,7 +509,8 @@ proc collectSignatureSets*(
     block:
       let
         header = slashing.signed_header_1
-        key = validatorKeys.load(header.message.proposer_index).valueOr:
+        key = validatorKeys.load(
+            stateValidators, header.message.proposer_index).valueOr:
           return err("collectSignatureSets: invalid slashing proposer index 1")
         sig = header.signature.load().valueOr:
           return err("collectSignatureSets: cannot load proposer slashing 1 signature")
@@ -501,7 +523,8 @@ proc collectSignatureSets*(
     block:
       let
         header = slashing.signed_header_2
-        key = validatorKeys.load(header.message.proposer_index).valueOr:
+        key = validatorKeys.load(
+            stateValidators, header.message.proposer_index).valueOr:
           return err("collectSignatureSets: invalid slashing proposer index 2")
         sig = header.signature.load().valueOr:
           return err("collectSignatureSets: cannot load proposer slashing 2 signature")
@@ -528,7 +551,8 @@ proc collectSignatureSets*(
       let
         key =
           ?aggregateAttesters(
-            slashing.attestation_1.attesting_indices.asSeq(), validatorKeys
+            slashing.attestation_1.attesting_indices.asSeq(), validatorKeys,
+            stateValidators
           )
         sig = slashing.attestation_1.signature.load().valueOr:
           return err("Invalid attestation slashing signature 1")
@@ -541,7 +565,8 @@ proc collectSignatureSets*(
       let
         key =
           ?aggregateAttesters(
-            slashing.attestation_2.attesting_indices.asSeq(), validatorKeys
+            slashing.attestation_2.attesting_indices.asSeq(), validatorKeys,
+            stateValidators
           )
         sig = slashing.attestation_2.signature.load().valueOr:
           return err("Invalid attestation slashing signature 2")
@@ -579,7 +604,7 @@ proc collectSignatureSets*(
     for volex in signed_block.message.body.voluntary_exits:
       let
         idx = volex.message.validator_index
-        key = validatorKeys.load(idx).valueOr:
+        key = validatorKeys.load(stateValidators, idx).valueOr:
           return err("collectSignatureSets: invalid voluntary exit")
         sig = volex.signature.load.valueOr:
           return err("collectSignatureSets: cannot load voluntary exit signature")
@@ -607,6 +632,7 @@ proc collectSignatureSets*(
           ?aggregateSyncCommittee(
             forkyState.data.current_sync_committee, current_sync_committee,
             signed_block.message.body.sync_aggregate.sync_committee_bits, validatorKeys,
+            stateValidators,
           )
         sig = signed_block.message.body.sync_aggregate.sync_committee_signature.load().valueOr:
           return err("collectSignatureSets: cannot load signature")

@@ -741,6 +741,15 @@ func is_eligible_for_activation*(
   # Has not yet been activated
     validator.activation_epoch == FAR_FUTURE_EPOCH
 
+func finalizedValidatorCount*(state: ForkyBeaconState): int =
+  let finalized_epoch = state.finalized_checkpoint.epoch
+  var res = state.validators.len
+  while res > 0 and
+      state.validators.item(res - 1).activation_eligibility_epoch >
+        finalized_epoch:
+    dec res
+  res
+
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#is_valid_indexed_attestation
 proc is_valid_indexed_attestation*(
     state: ForkyBeaconState,
