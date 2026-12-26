@@ -92,7 +92,7 @@ pipeline {
 
     stage('Build') {
       steps { timeout(50) {
-        sh 'make LOG_LEVEL=TRACE'
+        sh 'make LOG_LEVEL=TRACE nimbus_beacon_node'
       } }
     }
 
