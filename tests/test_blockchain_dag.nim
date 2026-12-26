@@ -1338,15 +1338,14 @@ suite "Starting states":
     check:
       dag.getFinalizedEpochRef() != nil
 
-  test "Checkpoint with missed epoch":
-    const checkpointEpoch = Epoch(2)
+  template checkpointWithMissedEpochTest(checkpointEpoch: Epoch) =
     var
       cache: StateCache
       info: ForkedEpochInfo
-    while tailState[].slot < (checkpointEpoch - 1).start_slot:
+    while tailState[].slot < 1.Epoch.start_slot:
       discard addTestBlock(tailState[], cache)
 
-    # Only the first slot of the epoch before the checkpoint has a block
+    # There are no blocks after the first slot of epoch 1
     check cfg.process_slots(
       tailState[], checkpointEpoch.start_slot, cache, info, {}).isOk()
 
@@ -1372,6 +1371,12 @@ suite "Starting states":
         nilPhase0Callback)
       check: added.isOk()
       dag.updateHead(added[], quarantine[], [])
+
+  test "Checkpoint with missed epoch":
+    checkpointWithMissedEpochTest(2.Epoch)
+
+  test "Checkpoint with multiple missed epochs":
+    checkpointWithMissedEpochTest(4.Epoch)
 
   test "Checkpoint with missed epoch start slot":
     var
