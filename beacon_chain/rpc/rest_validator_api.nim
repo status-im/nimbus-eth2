@@ -800,7 +800,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
               return RestApiResponse.jsonError(Http400, InvalidSlotValueError,
                                                $res.error())
             res.get()
-        if qslot <= node.dag.finalizedHead.slot:
+        if qslot.isAlreadyFinalized(node.dag.finalizedHead.slot):
           return RestApiResponse.jsonError(Http400, InvalidSlotValueError,
                                            "Slot already finalized")
         let wallTime = node.beaconClock.now()
@@ -1087,7 +1087,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
         return RestApiResponse.jsonError(Http400,
                                          SlotFromTheIncorrectForkError)
       rslot
-    if qslot <= node.dag.finalizedHead.slot:
+    if qslot.isAlreadyFinalized(node.dag.finalizedHead.slot):
       return RestApiResponse.jsonError(Http400, InvalidSlotValueError,
                                        "Slot already finalized")
     let qindex =

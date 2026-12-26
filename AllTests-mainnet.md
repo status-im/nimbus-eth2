@@ -610,6 +610,7 @@ AllTests-mainnet
 ```diff
 + Execution valid                                                                            OK
 + Execution valid after checkpoint sync                                                      OK
++ Genesis block is execution valid                                                           OK
 + Proposers and PTCs from memory                                                             OK
 ```
 ## Gloas builder deposit requests within a block
@@ -1062,6 +1063,12 @@ AllTests-mainnet
 + selectBlobs ignores repeated versioned hashes in the request                               OK
 + selectBlobs orders blobs by first occurrence in the block                                  OK
 + selectBlobs returns one blob per requested versioned hash                                  OK
+```
+## REST API utilities - finalized slots
+```diff
++ isAlreadyFinalized accepts slots after the finalized slot                                  OK
++ isAlreadyFinalized accepts the genesis slot before finality                                OK
++ isAlreadyFinalized rejects the finalized slot and earlier slots                            OK
 ```
 ## REST API utilities - sync committee rewards
 ```diff

@@ -2524,6 +2524,15 @@ suite "Gloas block validity":
   teardown:
     taskpool.shutdown()
 
+  test "Genesis block is execution valid":
+    # The genesis block of a network that starts post-merge has no execution
+    # payload of its own, so it must not be reported as optimistic
+    check:
+      dag.head.slot == GENESIS_SLOT
+      dag.finalizedHead.blck == dag.head
+      dag.head.executionValid
+      not dag.is_optimistic(dag.head.bid)
+
   test "Execution valid":
     let state = assignClone(dag.clearanceState)
     const
