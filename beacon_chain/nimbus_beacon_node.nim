@@ -39,6 +39,7 @@ from std/sequtils import toSeq
 from libp2p/protocols/pubsub/gossipsub import
   TopicParams, validateParameters, init
 from ./spec/datatypes/deneb import SignedBeaconBlock
+from ./validators/block_payloads import getSeenProposerPreferences
 
 logScope: topics = "beacnde"
 
@@ -1715,7 +1716,8 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
         # but this risk should be small - this function also prepares the
         # clearance state for the most likely block to be arriving next
         node.consensusManager.prepareNextSlot(
-          nextSlot, sleepAsync(nextSlotCutoff.offset)
+          nextSlot, node.getSeenProposerPreferences(head.bid, nextSlot),
+          sleepAsync(nextSlotCutoff.offset)
         )
       else:
         nil
