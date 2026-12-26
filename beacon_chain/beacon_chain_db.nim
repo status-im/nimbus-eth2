@@ -1451,6 +1451,23 @@ proc getStateRoot*(db: BeaconChainDB,
   db.stateRoots.getRaw(stateRootKey(root, slot), Eth2Digest) or
     db.v0.getStateRoot(root, slot)
 
+proc getStateSlot*(
+    db: BeaconChainDB, root: Eth2Digest, minSlot: Slot): Opt[Slot] =
+  ## First slot >= `minSlot` for which there is a state of the given block root
+  let stmt = expectDb db.db.prepareStmt(
+    "SELECT key FROM 'state_roots' " &
+    "WHERE key >= ? AND substr(key, 9) == ? " &
+    "ORDER BY key LIMIT 1;",
+    (array[40, byte], array[32, byte]), array[40, byte], managed = false)
+  defer: stmt.dispose()
+
+  var row: stmt.Result
+  for rowRes in stmt.exec((stateRootKey(root, minSlot), root.data), row):
+    expectDb rowRes
+    return ok(Slot(uint64.fromBytesBE(row.toOpenArray(0, 7))))
+
+  return Opt.none(Slot)
+
 proc getStateDiff*(db: BeaconChainDB,
                    root: Eth2Digest): Opt[BeaconStateDiff] =
   result.ok(BeaconStateDiff())

@@ -950,6 +950,16 @@ proc getNearbyState(
       continue
     return ok()
 
+template nextEpochBoundarySlot*(slot: Slot): Slot =
+  ## Compute the first possible epoch boundary state slot of a `Checkpoint`
+  ## referring to a block at given slot.
+  (slot + (SLOTS_PER_EPOCH - 1)).epoch.start_slot
+
+proc tailStateSlot(dag: ChainDAGRef): Slot =
+  ## Slot of the earliest state of `dag.tail`
+  dag.db.getStateSlot(dag.tail.root, dag.tail.slot).get(
+    dag.tail.slot.nextEpochBoundarySlot)
+
 proc currentSyncCommitteeForPeriod*(
     dag: ChainDAGRef,
     tmpState: var ForkedHashedBeaconState,
@@ -1038,11 +1048,6 @@ proc incSafeRestarts*() =
 
 proc incSafeErrors*() =
   beacon_safe_errors_total.inc()
-
-template nextEpochBoundarySlot*(slot: Slot): Slot =
-  ## Compute the first possible epoch boundary state slot of a `Checkpoint`
-  ## referring to a block at given slot.
-  (slot + (SLOTS_PER_EPOCH - 1)).epoch.start_slot
 
 import blockchain_dag_light_client
 
@@ -1202,7 +1207,7 @@ proc loadHead(
 
     # When starting from a checkpoint with an empty block, we'll store the state
     # "ahead" of the head slot - this slot would be considered finalized
-    slot = max(head.slot, (dag.tail.slot.epoch + 1).start_slot)
+    slot = max(head.slot, finalizedSlot)
     foundHeadState = false
     headBlocks: seq[BlockRef]
 
@@ -1447,10 +1452,10 @@ proc init*(
   # state - the tail is implicitly finalized, and if we have a finalized block
   # table, that provides another hint
   var finalizedSlot =
-    db.finalizedBlocks.high.get(tail.slot).nextEpochBoundarySlot
-  if not db.containsState(cfg, tail.root, tail.slot):
-    # In case we started from a checkpoint with an empty slot
-    finalizedSlot = max(finalizedSlot, (tail.slot.epoch + 1).start_slot)
+    if db.finalizedBlocks.high.get(tail.slot) > tail.slot:
+      db.finalizedBlocks.high.get.nextEpochBoundarySlot
+    else:
+      dag.tailStateSlot
 
   dag.head = dag.loadHead(headRoot, finalizedSlot, invalidBlockRoots).valueOr:
     fatal "Error while loading head from database", reason = error, headRoot
