@@ -360,6 +360,7 @@ RestJson.useDefaultSerializationFor(
   heze.SignedExecutionPayloadEnvelope,
   heze.ValidatorPQRegistration,
   heze.ValidatorPQRegistrationRequest,
+  izar.AttestingSet,
   izar.BeaconBlock,
   izar.BeaconBlockBody,
   izar.BeaconState,
