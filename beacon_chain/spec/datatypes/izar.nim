@@ -183,7 +183,7 @@ type
   BeaconState* {.sszActiveFields: [
       1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
       1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 1, 1, 1, 1, 1, 1].} = object
+      1, 1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
     # Versioning
     genesis_time*: uint64
     genesis_validators_root*: Eth2Digest
@@ -270,6 +270,11 @@ type
 
     validator_pq_registrations*: ValidatorPQRegistrations
     builder_pq_registrations*: BuilderPQRegistrations
+
+    # [New in Izar:EIP8558]
+    attesting_sets*: array[ATTESTING_SET_EPOCHS, AttestingSet]
+    # [New in Izar:EIP8558]
+    core_entry_balance*: Gwei
 
   # TODO Careful, not nil analysis is broken / incomplete and the semantics will
   #      likely change in future versions of the language:
