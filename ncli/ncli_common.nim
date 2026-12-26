@@ -442,7 +442,7 @@ func collectFromSyncAggregate(
     forkedBlock: ForkedTrustedSignedBeaconBlock,
     cache: var StateCache) =
   withStateAndBlck(forkedState, forkedBlock):
-    when consensusFork > ConsensusFork.Phase0:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       let
         total_active_balance = get_total_active_balance(forkyState.data, cache)
         participant_reward = get_participant_reward(total_active_balance)

@@ -26,7 +26,7 @@ import
 
 from stew/byteutils import toHex
 from ./altair import
-  SyncAggregate, SyncCommittee, TrustedSyncAggregate, num_active_participants
+  SyncAggregate, TrustedSyncAggregate, num_active_participants
 from ./bellatrix import ExecutionAddress
 from ./capella import HistoricalSummary, Withdrawal
 from ./deneb import Blobs
@@ -181,7 +181,7 @@ type
   # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#beaconstate
   BeaconState* {.sszActiveFields: [
       1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+      1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
       1, 1, 1, 1, 1, 1, 0, 0, 1, 1].} = object
     # Versioning
     genesis_time*: uint64
@@ -225,10 +225,6 @@ type
 
     # Inactivity
     inactivity_scores*: gloas.InactivityScores
-
-    # Light client sync committees
-    current_sync_committee*: SyncCommittee
-    next_sync_committee*: SyncCommittee
 
     latest_block_hash*: Eth2Digest
 

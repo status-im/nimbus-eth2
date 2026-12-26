@@ -720,7 +720,7 @@ proc makeSyncAggregate(
   let
     syncCommittee =
       withState(state):
-        when consensusFork >= ConsensusFork.Altair:
+        when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
           if (forkyState.data.slot + 1).is_sync_committee_period():
             forkyState.data.next_sync_committee
           else:

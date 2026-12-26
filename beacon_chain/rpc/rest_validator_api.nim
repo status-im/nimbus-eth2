@@ -313,7 +313,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
     if qSyncPeriod == headSyncPeriod:
       let res = withState(node.dag.headState):
-        when consensusFork >= ConsensusFork.Altair:
+        when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
           produceResponse(indexList,
                           forkyState.data.current_sync_committee.pubkeys.data,
                           forkyState.data.validators.asSeq)
@@ -322,7 +322,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
       return RestApiResponse.jsonResponseWOpt(res, optimistic)
     elif qSyncPeriod == (headSyncPeriod + 1):
       let res = withState(node.dag.headState):
-        when consensusFork >= ConsensusFork.Altair:
+        when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
           produceResponse(indexList,
                           forkyState.data.next_sync_committee.pubkeys.data,
                           forkyState.data.validators.asSeq)
@@ -353,7 +353,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
       node.withStateForBlockSlotId(bsi):
         let res = withState(state):
-          when consensusFork >= ConsensusFork.Altair:
+          when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
             produceResponse(indexList,
                             forkyState.data.current_sync_committee.pubkeys.data,
                             forkyState.data.validators.asSeq)

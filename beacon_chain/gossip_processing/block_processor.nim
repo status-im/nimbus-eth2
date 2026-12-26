@@ -577,7 +577,7 @@ proc onBlockAdded*(
           attestation.data, vidx, blck.message.slot
         )
 
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       for i in blck.message.body.sync_aggregate.sync_committee_bits.oneIndices():
         validatorMonitor[].registerSyncAggregateInBlock(
           blck.message.slot, blck.root, state.current_sync_committee.pubkeys.data[i]

@@ -727,7 +727,7 @@ type
   # reading and writing
   IzarBeaconStateNoImmutableValidators* {.sszActiveFields: [
       1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+      1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
       1, 1, 1, 1, 1, 1, 0, 0, 1, 1].} = object
     # Versioning
     genesis_time*: uint64
@@ -771,10 +771,6 @@ type
 
     # Inactivity
     inactivity_scores*: gloas.InactivityScores
-
-    # Light client sync committees
-    current_sync_committee*: SyncCommittee
-    next_sync_committee*: SyncCommittee
 
     latest_block_hash*: Eth2Digest
 
