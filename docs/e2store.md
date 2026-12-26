@@ -162,7 +162,7 @@ def read_slot_index(f):
 
   start_slot = struct.unpack("<q", data[0:8])[0]
 
-  # Convert slot indices to absolute file offsets
+  # Decode signed offsets relative to the start of the index record
   slot_entries = (data[(i+1) * 8:(i+2)*8] for i in range(0, (len(data)//8 - 2)))
   slot_offsets = [struct.unpack("<q", entry)[0] for entry in slot_entries]
 
@@ -223,6 +223,8 @@ The structure of the era file gives it the following properties:
 
 ## Reading era files
 
+Nimbus can encode an empty block slot as an offset pointing to byte zero of the original file. When independently written era files are concatenated, this offset points to the appended group's version record. The reader skips these entries as well as zero offsets and uses the state to locate the group if all block slots are empty.
+
 ```python
 def read_era_file(name):
   # Print contents of an era file, backwards
@@ -246,7 +248,7 @@ def read_era_file(name):
       # The start of the state index record is the end of the block index record, if any
       f.seek(state_index_start)
 
-      # This can underflow! Python should complain when seeking - ymmv
+      # With no blocks, the state immediately follows the version header.
       prev_group = state_index_start + state_slot_offsets[0] - 8
       if start_slot > 0:
         (block_slot, block_index_start, block_slot_offsets) = read_slot_index(f)
@@ -256,14 +258,25 @@ def read_era_file(name):
           "block index start:", block_index_start,
           "offsets", len(block_slot_offsets))
 
-        if any((x for x in block_slot_offsets if x != 0)):
-          # This can underflow! Python should complain when seeking - ymmv
-          prev_group = block_index_start + [x for x in block_slot_offsets if x != 0][0] - 8
+        # Empty slots can store zero or an offset pointing to byte zero.
+        empty_offsets = {0, -block_index_start}
+        for offset in block_slot_offsets:
+          if offset in empty_offsets:
+            continue
+
+          block_start = block_index_start + offset
+          f.seek(block_start)
+          # In an appended era, empty slots can point to its version header.
+          if f.read(8) == b"e2" + bytes(6):
+            empty_offsets.add(offset)
+            continue
+
+          prev_group = block_start - 8
+          break
 
       print("Previous group starts at:", prev_group)
-      # The beginning of the first block (or the state, if there are no blocks)
-      # is the end of the previous group
-      f.seek(prev_group) # Skip header
+      # The current group's version header starts where the previous group ends.
+      f.seek(prev_group)
 
       groups += 1
     print("Groups in file:", groups)
