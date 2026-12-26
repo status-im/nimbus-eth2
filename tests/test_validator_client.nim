@@ -17,6 +17,12 @@ import ../beacon_chain/spec/eth2_apis/eth2_rest_serialization,
                                          duties_service]
 import ../beacon_chain/validators/validator_pool
 
+when defined(metrics):
+  import ../beacon_chain/validators/[activity_metrics, validator_duties]
+  from ../beacon_chain/validator_client/attestation_service {.all.} import
+    serveAttestations
+  from ./testblockutil import MockPrivKeys, `[]`
+
 const
   HostNames = [
     "[2001:db8::1]",
@@ -559,6 +565,99 @@ suite "Validator Client test suite":
       socketFlags = {ServerFlags.TcpNoDelay, ServerFlags.ReuseAddr}
       res = HttpServerRef.new(address, process, socketFlags = socketFlags)
     res.get()
+
+  when defined(metrics):
+    asyncTest "serveAttestations() records metrics per published attestation":
+      proc metricValue(collector: Collector, metricName: string): float64 =
+        var res = NaN
+        collector.collect do (name: string, value: float64,
+                              labels, labelValues: openArray[string],
+                              timestamp: Time):
+          if name == metricName:
+            res = value
+        res
+
+      proc activityCounts(): tuple[sent, delayCount: float64] =
+        {.gcsafe.}:
+          (metricValue(beacon_attestations_sent, "beacon_attestations_sent_total"),
+           metricValue(beacon_attestation_sent_delay,
+                       "beacon_attestation_sent_delay_count"))
+
+      var
+        publishStatus = Http200
+        publishRequests = 0
+        submittedAttestations = 0
+      proc process(r: RequestFence): Future[HttpResponseRef] {.async.} =
+        if r.isErr():
+          return defaultResponse()
+        let
+          request = r.get()
+          body = await request.getBody()
+        if request.uri.path == "/eth/v2/beacon/pool/attestations":
+          inc publishRequests
+          submittedAttestations =
+            RestJson.decode(body, seq[electra.SingleAttestation]).len
+          return await request.respond(publishStatus, "")
+        if request.uri.path.startsWith("/api/v1/eth2/sign/"):
+          return await request.respond(Http400, "Signing rejected")
+        return await request.respond(Http404, "Page not found")
+
+      let server = createServer(initTAddress("127.0.0.1:0"), process, false)
+      server.start()
+      defer:
+        await server.stop()
+        await server.closeWait()
+
+      var timeParams = defaultRuntimeConfig.timeParams
+      timeParams.SLOT_DURATION = 1.seconds
+      let
+        uri = parseUri("http://" & $server.instance.localAddress)
+        node = BeaconNodeServerRef.init(uri, 0).tryGet()
+        fork = Fork(current_version: defaultRuntimeConfig.ELECTRA_FORK_VERSION)
+        beaconClock = BeaconClock.init(timeParams, getTime().toUnix().uint64).get()
+        vc = ValidatorClientRef(
+          config: ValidatorClientConf(beaconNodeMode: BeaconNodeMode.Fallback),
+          beaconNodes: @[node], timeParams: timeParams, beaconClock: beaconClock,
+          forkConfig: Opt.some({ConsensusFork.Electra:
+            ForkConfigItem(version: fork.current_version)}.toTable))
+        service = AttestationServiceRef(client: vc)
+        slot = Slot(1)
+      vc.fallbackService = await FallbackServiceRef.init(vc)
+
+      for (localCount, remoteCount, status, expected) in [
+          (10, 0, Http200, 10), (8, 2, Http200, 8), (10, 0, Http500, 0),
+          (0, 2, Http200, 0), (1, 0, Http200, 1)]:
+        var registered: seq[RegisteredAttestation]
+        for i in 0 ..< localCount + remoteCount:
+          let
+            index = ValidatorIndex(i)
+            privateKey = MockPrivKeys[index]
+            pubkey = privateKey.toPubKey().toPubKey()
+            validator =
+              if i < localCount:
+                AttachedValidator(kind: ValidatorKind.Local,
+                  data: KeystoreData(kind: KeystoreKind.Local,
+                    pubkey: pubkey, privateKey: privateKey))
+              else:
+                AttachedValidator(kind: ValidatorKind.Remote,
+                  data: KeystoreData(kind: KeystoreKind.Remote, pubkey: pubkey),
+                  clients: @[(node.client, RemoteSignerInfo(pubkey: pubkey))])
+          registered.add RegisteredAttestation(validator: validator,
+            validator_index: index, data: AttestationData(slot: slot))
+
+        publishStatus = status
+        publishRequests = 0
+        node.status = RestBeaconNodeStatus.Synced
+        let
+          countsBefore = activityCounts()
+          statistics = await service.serveAttestations(slot, fork, registered)
+          countsAfter = activityCounts()
+        check:
+          publishRequests == 1
+          submittedAttestations == localCount
+          statistics == (registered.len, expected, registered.len - expected)
+          countsAfter.sent - countsBefore.sent == expected.float64
+          countsAfter.delayCount - countsBefore.delayCount == expected.float64
 
   test "normalizeUri() test vectors":
     for hostname in HostNames:
