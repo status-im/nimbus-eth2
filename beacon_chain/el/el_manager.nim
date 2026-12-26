@@ -57,6 +57,12 @@ const
   # https://github.com/ethereum/execution-apis/blob/74feb592ce7b3a33fd8f6866d9464f8028c8a5e3/src/engine/osaka.md#request-2
   GETBLOBS_TIMEOUT = 1.seconds
 
+  # From Gloas, blocks are imported without waiting for their columns, so the
+  # import occupies the event loop. Allow for that on top of the 1 second the
+  # engine API asks callers to wait:
+  # https://github.com/ethereum/execution-apis/blob/v1.0.0-beta.7/src/engine/amsterdam.md#engine_getblobsv4
+  GETBLOBS_V4_TIMEOUT = 2.seconds
+
   # Rebuilding payloads to serve envelopes by range/root; not latency-critical
   # but a peer is waiting on the response.
   GETPAYLOADS_TIMEOUT = 4.seconds
@@ -794,6 +800,8 @@ proc firstOrCancel[T; U: Future[T]](
   defer:
     await cancelAndWait(requests)
 
+  let startTime = Moment.now()
+
   while requests.len > 0:
     # Wait for at least one requests or deadline to finish
     discard await race(race(requests), deadline)
@@ -807,6 +815,11 @@ proc firstOrCancel[T; U: Future[T]](
       not it.finished
 
     if deadline.finished:
+      if requests.len > 0:
+        # `elapsed` well above the timeout means that the event loop was late,
+        # as opposed to the execution client being slow
+        debug "Execution client request timed out",
+          pending = requests.len, elapsed = Moment.now() - startTime
       break
 
   Opt.none(T)
@@ -863,7 +876,7 @@ proc getBlobsV4*(
     blck.message.body.signed_execution_payload_bid.message.blob_kzg_commitments
 
   let
-    deadline = sleepAsync(GETBLOBS_TIMEOUT)
+    deadline = sleepAsync(GETBLOBS_V4_TIMEOUT)
     indices_bitarray = FixedBytes[16](columns.toBitvectorBytes())
   m.elConnections
     .mapIt(

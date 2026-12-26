@@ -39,7 +39,7 @@ declareCounter beacon_engine_getblobs_requests,
 
 declareHistogram beacon_engine_getblobs_duration_seconds,
   "Time(s) taken by engine_getBlobs, including timeouts",
-  buckets = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 0.75, 1.0, Inf],
+  buckets = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, Inf],
   labels = ["trigger"]
 
 declareCounter beacon_engine_getblobs_skipped,
