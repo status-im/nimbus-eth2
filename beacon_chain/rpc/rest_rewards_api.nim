@@ -121,14 +121,9 @@ proc installRewardsApiHandlers*(router: var RestRouter, node: BeaconNode) =
       block_id: BlockIdent,
       contentBody: Option[ContentBody]) -> RestApiResponse:
     let
-      idents =
-        block:
-          if contentBody.isNone():
-            return RestApiResponse.jsonError(Http400, EmptyRequestBodyError)
-          let res = decodeBody(seq[ValidatorIdent], contentBody.get()).valueOr:
-            return RestApiResponse.jsonError(
-              Http400, InvalidRequestBodyError, $error)
-          res
+      idents = decodeOptionalValidatorIds(contentBody).valueOr:
+        return RestApiResponse.jsonError(
+          Http400, InvalidRequestBodyError, $error)
 
       bident = block_id.valueOr:
         return RestApiResponse.jsonError(Http400, InvalidBlockIdValueError,
@@ -253,13 +248,9 @@ proc installRewardsApiHandlers*(router: var RestRouter, node: BeaconNode) =
         return RestApiResponse.jsonError(Http400, InvalidEpochValueError,
                                          $error)
 
-      idents =
-        if contentBody.isSome():
-          decodeBody(seq[ValidatorIdent], contentBody.get()).valueOr:
-            return RestApiResponse.jsonError(
-              Http400, InvalidRequestBodyError, $error)
-        else:
-          default(seq[ValidatorIdent])
+      idents = decodeOptionalValidatorIds(contentBody).valueOr:
+        return RestApiResponse.jsonError(
+          Http400, InvalidRequestBodyError, $error)
 
     # `qepoch + 2` must not overflow when computing the state slot below
     if qepoch >= MaxEpoch - 2:
