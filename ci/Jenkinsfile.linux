@@ -86,7 +86,7 @@ pipeline {
       steps {
         timeout(50) {
           script {
-            sh 'make LOG_LEVEL=TRACE'
+            sh 'make LOG_LEVEL=TRACE nimbus_beacon_node'
           }
         }
       }
