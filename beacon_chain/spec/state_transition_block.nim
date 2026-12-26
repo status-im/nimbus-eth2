@@ -480,8 +480,7 @@ proc process_voluntary_exit*(
 proc process_bls_to_execution_change*(
     cfg: RuntimeConfig,
     state: var (capella.BeaconState | deneb.BeaconState | electra.BeaconState |
-                fulu.BeaconState | gloas.BeaconState | heze.BeaconState |
-                izar.BeaconState),
+                fulu.BeaconState | gloas.BeaconState | heze.BeaconState),
     signed_address_change: SignedBLSToExecutionChange): Result[void, cstring] =
   ? check_bls_to_execution_change(
     cfg.GENESIS_FORK_VERSION, state, signed_address_change, {})
@@ -836,7 +835,7 @@ proc process_operations(
     exit_queue_info = ? process_voluntary_exit(
       cfg, state, op, flags, exit_queue_info, cache)
 
-  when consensusFork >= ConsensusFork.Capella:
+  when consensusFork in ConsensusFork.Capella .. ConsensusFork.Heze:
     for op in body.bls_to_execution_changes:
       ? process_bls_to_execution_change(cfg, state, op)
 
@@ -1305,8 +1304,14 @@ func process_builder_pq_registration_request*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.3/specs/gloas/beacon-chain.md#new-apply_parent_execution_payload
 # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-apply_parent_execution_payload
 proc apply_parent_execution_payload*(
+    cfg: RuntimeConfig, state: var izar.BeaconState,
+    requests: heze.ExecutionRequests, cache: var StateCache):
+    Result[void, cstring] =
+  err("apply_parent_execution_payload: not implemented for Izar")
+
+proc apply_parent_execution_payload*(
     cfg: RuntimeConfig,
-    state: var (gloas.BeaconState | heze.BeaconState | izar.BeaconState),
+    state: var (gloas.BeaconState | heze.BeaconState),
     requests: gloas.ExecutionRequests | heze.ExecutionRequests,
     cache: var StateCache): Result[void, cstring] =
   static: doAssert requests is typeof(state).kind.ExecutionRequests
@@ -2086,25 +2091,4 @@ proc process_block*(
     cfg: RuntimeConfig,
     state: var izar.BeaconState, blck: izar.SomeBeaconBlock,
     flags: UpdateFlags, cache: var StateCache): Result[BlockRewards, cstring] =
-  ## When there's a new block, we need to verify that the block is sane and
-  ## update the state accordingly - the state is left in an unknown state when
-  ## block application fails (!)
-
-  ? process_parent_execution_payload(cfg, state, blck, flags, cache)
-  ? process_block_header(state, blck, flags, cache)
-  ? process_withdrawals(state)
-  let parent_slot = ? process_execution_payload_bid(
-    cfg, state, blck.body.signed_execution_payload_bid, cache)
-  ? process_randao(state, blck.body, flags, cache)
-
-  let
-    total_active_balance = get_total_active_balance(state, cache)
-    base_reward_per_increment =
-      get_base_reward_per_increment(total_active_balance)
-  var operations_rewards = ? process_operations(
-    cfg, state, blck.body, base_reward_per_increment, flags, cache,
-    parent_slot)
-  operations_rewards.sync_aggregate = ? process_sync_aggregate(
-    state, blck.body.sync_aggregate, total_active_balance, flags, cache)
-
-  ok(operations_rewards)
+  err("process_block: not implemented for Izar")

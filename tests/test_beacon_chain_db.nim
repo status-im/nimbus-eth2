@@ -130,6 +130,9 @@ let
   testStates = block:
     var res: array[ConsensusFork, seq[ref ForkedHashedBeaconState]]
     for consensusFork in ConsensusFork:
+      if consensusFork >= ConsensusFork.Izar:
+        debugIzarComment "needs the Izar state transition"
+        continue
       res[consensusFork] = cfg.getTestStates(consensusFork)
     res
 debugHezeComment "..."

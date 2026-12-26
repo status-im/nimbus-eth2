@@ -275,7 +275,7 @@ proc getBeaconBlockValidatorChanges*(
       res.voluntary_exits, MAX_VOLUNTARY_EXITS)
 
   # Credential changes (can be combined with exit)
-  when typeof(state).kind >= ConsensusFork.Capella:
+  when typeof(state).kind in ConsensusFork.Capella .. ConsensusFork.Heze:
     block:
       var indices: HashSet[uint64]
       # Prioritize those from API
