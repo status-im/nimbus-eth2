@@ -341,10 +341,25 @@ proc addHeadBlockWithParent*(
   if skipBlsValidation notin dag.updateFlags:
     # TODO: remove skipBlsValidation
     var sigs: seq[SignatureSet]
-    let numFinalized = finalizedValidatorCount(
-      dag.clearanceState.forky(typeof(signedBlock).kind).data)
+    template validatorKeys: untyped = dag.db.immutableValidators
+    template blockState: untyped =
+      dag.clearanceState.forky(typeof(signedBlock).kind).data
+    # The keys that are not those of every branch may not be the ones of this
+    # block's either: those are for the state to provide
+    let numShared = min(
+      dag.db.sharedValidatorCount(blockState).get(validatorKeys.len),
+      validatorKeys.len)
+    if numShared < blockState.validators.len:
+      template valid(attestation: untyped): bool =
+        is_valid_indexed_attestation(
+          blockState, attestation, {skipBlsValidation}).isOk
+      for slashing in signedBlock.message.body.attester_slashings:
+        if not valid(slashing.attestation_1) or
+            not valid(slashing.attestation_2):
+          info "Attester slashing not valid"
+          return err(VerifierError.Invalid)
     sigs.collectSignatureSets(
-      signedBlock, dag.db.immutableValidators.toOpenArray(0, numFinalized - 1),
+      signedBlock, validatorKeys.toOpenArray(0, numShared - 1),
       dag.clearanceState,
       dag.cfg.GENESIS_FORK_VERSION, dag.cfg.CAPELLA_FORK_VERSION, cache,
     ).isOkOr:

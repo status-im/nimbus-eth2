@@ -149,15 +149,7 @@ proc updateValidatorKeys*(
   # without storing a state (non-epoch blocks essentially), the deposits from
   # those blocks are persisted to the in-database cache of immutable validator
   # data (but no earlier than that the whole block as been validated)
-  #
-  # It's also how the keys that `state` finalizes get to replace those of a
-  # branch that was seen earlier and gave the same indices to other validators.
-  # Until then, the keys follow the `head`: its states are the ones that must
-  # load from the database, the others can be replayed from where the branches
-  # still agreed.
-  let replaced = dag.db.updateImmutableValidators(
-    state.validators.asSeq, finalizedValidatorCount(state),
-    typeof(state).kind >= ConsensusFork.Capella, head)
+  let replaced = dag.db.updateImmutableValidators(state, head)
   if replaced > 0:
     notice "Validator keys replaced with those of another branch",
       replaced, head, finalized = shortLog(state.finalized_checkpoint)
@@ -204,10 +196,12 @@ proc updateFrontfillBlocks*(dag: ChainDAGRef) =
 
 func validatorKey*(
     dag: ChainDAGRef, index: ValidatorIndex or uint64): Opt[CookedPubKey] =
-  ## Returns the validator pubkey for the index - this function may return
-  ## pubkeys for indicies that are not (yet) part of the head state, if they
-  ## have been finalized on a non-head branch!
-  if index.uint64 < dag.db.numFinalizedValidators.uint64:
+  ## Returns the validator pubkey for the index, assuming it's been observed
+  ## at any point in time - this function may return pubkeys for indicies that
+  ## are not (yet) part of the head state (if the key has been observed on a
+  ## non-head branch)!
+  if not dag.db.validatorsDiffer or
+      index.uint64 < dag.db.numFinalizedValidators.uint64:
     dag.db.immutableValidators.load(index)
   else:
     withState(dag.headState):
@@ -1122,7 +1116,10 @@ proc advanceSlots*(
       updateFlags).expect("process_slots shouldn't fail when state slot is correct")
     if preEpoch != state.slot.epoch:
       withState(state):
-        dag.updateValidatorKeys(forkyState.data)
+        # Validators get finalized here, and not only in the states that are
+        # stored: don't leave the keys of another branch in their place
+        if dag.db.sharedValidatorCount(forkyState.data).isSome:
+          dag.updateValidatorKeys(forkyState.data)
     if save:
       dag.putState(state, stateBid)
 
@@ -1677,6 +1674,7 @@ proc init*(
   # Fill validator key cache in case we're loading an old database that doesn't
   # have a cache
   withState(dag.headState):
+    dag.db.resumeValidatorKeys(forkyState.data)
     dag.updateValidatorKeys(forkyState.data, head = true)
 
   # Initialize pruning such that when starting with a database that hasn't been
@@ -3232,7 +3230,9 @@ proc getProposer*(
       # a key for the selected proposer - that would mean that we somehow
       # created validators in the state without updating the cache!
       warn "Proposer key not found",
-        keys = dag.db.numFinalizedValidators, proposer = proposer.get()
+        keys = dag.db.immutableValidators.lenu64(),
+        finalizedKeys = dag.db.numFinalizedValidators,
+        proposer = proposer.get()
       return Opt.none(ValidatorIndex)
 
   proposer

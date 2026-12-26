@@ -1376,6 +1376,7 @@ AllTests-mainnet
 ```diff
 + Blocks, side branch first                                                                  OK
 + Blocks, side branch last                                                                   OK
++ Only between the fork and its finalization                                                 OK
 + Same index, different validators                                                           OK
 + States with validators of another branch are not loaded                                    OK
 ```

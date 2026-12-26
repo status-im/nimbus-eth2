@@ -2895,9 +2895,7 @@ suite "Validators that differ between branches":
           hash_tree_root(reused[]) == good.root
 
       template setHead(state: gloas.HashedBeaconState): int =
-        db.updateImmutableValidators(
-          state.data.validators.asSeq, finalizedValidatorCount(state.data),
-          true, head = true)
+        db.updateImmutableValidators(state.data, head = true)
 
       if sideFirst:
         db.putState(sideLateState)
@@ -2962,6 +2960,120 @@ suite "Validators that differ between branches":
       checkLoads(finalizedState, sideLateState)
       checkLoads(canonicalState, sideLateState)
 
+  test "Only between the fork and its finalization":
+    let
+      db = BeaconChainDB.new("", cfg, inMemory = true)
+      state = (ref fulu.BeaconState)()
+      # Not the root of any state: loads when nothing looks into it
+      unchecked = Eth2Digest.fromHex(
+        "0x0300000000000000000000000000000000000000000000000000000000000000")
+    defer: db.close()
+
+    # Before the fork, validators are assumed to be those of every branch
+    db.putState(sideState)
+    db.putState(unchecked, sideState.data)
+    check:
+      db.sharedValidatorCount(sideState.data).isNone
+      not db.validatorsDiffer
+      db.numFinalizedValidators == 0
+      db.updateImmutableValidators(sideState.data, head = true) == 0
+      db.getState(unchecked, state[], noRollback)
+      db.getState(sideState.root, state[], noRollback)
+      hash_tree_root(state[]) == sideState.root
+
+    # The first state of Gloas changes that for the earlier ones too
+    db.putState(canonicalState)
+    check:
+      db.validatorsDiffer
+      db.numFinalizedValidators == numValidators
+      db.sharedValidatorCount(sideState.data) == Opt.some(numValidators)
+      db.sharedValidatorCount(canonicalState.data) == Opt.some(numValidators)
+      db.immutableValidators[numValidators].pubkey.toPubKey() == keyA
+      not db.getState(unchecked, state[], noRollback)
+      db.getState(sideState.root, state[], noRollback)
+      hash_tree_root(state[]) == sideState.root
+
+    # A state that has finalized Gloas doesn't end that when it's not the
+    # head's
+    let
+      finalized = assignClone(canonical[])
+      gloasState = (ref gloas.BeaconState)()
+    template finalizedState: untyped = finalized[].gloasData
+    finalizedState.data.finalized_checkpoint.epoch = cfg.GLOAS_FORK_EPOCH
+    finalizedState.root = hash_tree_root(finalizedState.data)
+    db.putState(finalizedState)
+    db.putState(unchecked, finalizedState.data)
+    check:
+      db.validatorsDiffer
+      db.sharedValidatorCount(finalizedState.data) == Opt.some(numValidators)
+      db.immutableValidators[numValidators].pubkey.toPubKey() == keyA
+      not db.getState(unchecked, gloasState[], noRollback)
+      not db.getState(finalizedState.root, gloasState[], noRollback)
+
+    # After a restart, the keys can only be assumed to be those of every state
+    # of before the fork when they are those of the head
+    for (head, differ) in [(genesis, true), (side, false)]:
+      let db2 = BeaconChainDB.new(db.db, cfg)
+      check:
+        not db2.validatorsDiffer
+        db2.immutableValidators.len == numValidators + 2
+      db2.resumeValidatorKeys(head[].fuluData.data)
+      check:
+        db2.validatorsDiffer == differ
+        db2.numFinalizedValidators == (if differ: numValidators else: 0)
+
+    # The head finalizing Gloas is the end of it: its keys are everyone's, and
+    # what another branch left beyond them is gone
+    check:
+      db.updateImmutableValidators(finalizedState.data, head = true) == 1
+      not db.validatorsDiffer
+      db.immutableValidators.len == numValidators + 1
+      db.immutableValidators[numValidators].pubkey.toPubKey() == keyB
+      db.sharedValidatorCount(sideState.data).isNone
+      db.sharedValidatorCount(canonicalState.data).isNone
+      db.sharedValidatorCount(finalizedState.data).isNone
+
+      db.getState(unchecked, gloasState[], noRollback)
+      db.getState(finalizedState.root, gloasState[], noRollback)
+      hash_tree_root(gloasState[]) == finalizedState.root
+      # No keys for all the validators of this one
+      not db.getState(sideState.root, state[], noRollback)
+
+    # What a state from before that has left behind isn't taken over
+    let sideLate = assignClone(side[])
+    process_slots(
+      cfg, sideLate[], canonical[].slot, sideCache, info, {}).expect("slot")
+    gloasState[] = sideLate[].gloasData.data
+    check:
+      gloasState[].validators.item(numValidators).pubkey == keyA
+      db.getState(finalizedState.root, gloasState[], noRollback)
+      hash_tree_root(gloasState[]) == finalizedState.root
+
+    # A restart starts from there, with no such states to look out for: what
+    # is loaded onto is taken as it is again
+    block:
+      let db2 = BeaconChainDB.new(db.db, cfg)
+      check db2.immutableValidators.len == numValidators + 1
+      db2.resumeValidatorKeys(finalizedState.data)
+      check:
+        db2.updateImmutableValidators(finalizedState.data, head = true) == 0
+        not db2.validatorsDiffer
+        db2.sharedValidatorCount(canonicalState.data).isNone
+        db2.immutableValidators.len == numValidators + 1
+
+      gloasState[] = sideLate[].gloasData.data
+      check:
+        db2.getState(finalizedState.root, gloasState[], noRollback)
+        gloasState[].validators.item(numValidators).pubkey == keyA
+
+    # Validators are only ever added again, whatever the state
+    check:
+      db.updateImmutableValidators(sideState.data, head = true) == 0
+      not db.validatorsDiffer
+      db.immutableValidators.len == numValidators + 2
+      db.immutableValidators[numValidators].pubkey.toPubKey() == keyB
+      db.getState(sideState.root, state[], noRollback)
+
   for sideFirst in [true, false]:
     test "Blocks, side branch " & (if sideFirst: "first" else: "last"):
       let db = BeaconChainDB.new("", cfg, inMemory = true)
@@ -2995,6 +3107,11 @@ suite "Validators that differ between branches":
       if sideFirst:
         for i in 0 ..< sideBlocks.len - 2:
           dag.addSideBlock(i)
+        # Before the fork, there's nothing to tell apart
+        check:
+          not dag.db.validatorsDiffer
+          dag.db.numFinalizedValidators == 0
+          dag.validatorKey(ValidatorIndex(numValidators)).get.toPubKey() == keyA
       for i in 0 ..< canonicalBlocks.len - 2:
         dag.addCanonicalBlock(i)
       if not sideFirst:
@@ -3004,16 +3121,26 @@ suite "Validators that differ between branches":
       dag.addCanonicalBlock(canonicalBlocks.len - 2)
 
       check:
+        dag.db.validatorsDiffer
         dag.db.numFinalizedValidators == numValidators
         # What the head says goes for validators that aren't finalized
         dag.db.immutableValidators[numValidators].pubkey.toPubKey() == keyB
         dag.validatorKey(ValidatorIndex(numValidators)).get.toPubKey() == keyB
         dag.validatorKey(ValidatorIndex(numValidators + 1)).isNone
 
+      # A restart only has what made it to the database to go by
+      let db2 = BeaconChainDB.new(db.db, cfg)
+      check:
+        not db2.validatorsDiffer
+        db2.numFinalizedValidators == 0
+        db2.immutableValidators[numValidators].pubkey.toPubKey() == keyB
+
       var
         validatorMonitor2 = newClone(ValidatorMonitor.init(cfg))
-        dag2 = init(ChainDAGRef, cfg, db, validatorMonitor2, {})
+        dag2 = init(ChainDAGRef, cfg, db2, validatorMonitor2, {})
       check:
+        dag2.db.validatorsDiffer
+        dag2.db.numFinalizedValidators == numValidators
         dag2.head.root == canonicalBlocks[^2].blck.root
         dag2.headState.gloasData.data.validators.item(
           numValidators).pubkey == keyB
@@ -3037,9 +3164,14 @@ suite "Validators that differ between branches":
         dag2.validatorKey(ValidatorIndex(numValidators + 1)).get.toPubKey() ==
           keyB
 
+      let db3 = BeaconChainDB.new(db.db, cfg)
+      check:
+        db3.immutableValidators[numValidators].pubkey.toPubKey() == keyA
+        db3.immutableValidators[numValidators + 1].pubkey.toPubKey() == keyB
+
       var
         validatorMonitor3 = newClone(ValidatorMonitor.init(cfg))
-        dag3 = init(ChainDAGRef, cfg, db, validatorMonitor3, {})
+        dag3 = init(ChainDAGRef, cfg, db3, validatorMonitor3, {})
       check:
         dag3.head.root == sideBlocks[^1].root
         hash_tree_root(dag3.headState.fuluData.data) ==
