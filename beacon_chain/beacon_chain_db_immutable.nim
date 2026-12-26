@@ -808,7 +808,7 @@ type
     payload_expected_withdrawals*: HashSeq[Withdrawal]
     ptc_window*:
       HashArray[Limit ((2 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH),
-        HashArray[Limit PTC_SIZE, uint64]]
+        HashArray[Limit PTC_SIZE_IZAR, uint64]]
 
     # [New in Izar:EIP8558]
     attesting_sets*: array[ATTESTING_SET_EPOCHS, AttestingSet]

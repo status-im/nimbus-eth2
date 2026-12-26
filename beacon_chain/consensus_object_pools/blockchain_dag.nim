@@ -3180,6 +3180,7 @@ func computePtcsFromMemory*(
   if epoch > dag.cfg.GLOAS_FORK_EPOCH:
     dag.withLookaheadState(dependent_root, epoch):
       when consensusFork >= ConsensusFork.Gloas:
+        debugIzarComment "PTC_SIZE_IZAR"
         let baseIndex = (epoch + 1 - stateEpoch) * SLOTS_PER_EPOCH
         var ptcs = newSeq[array[PTC_SIZE, ValidatorIndex]](SLOTS_PER_EPOCH)
         for i, ptc in ptcs.mpairs:

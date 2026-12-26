@@ -3247,8 +3247,7 @@ func upgrade_to_next*(
     builder_pending_withdrawals: pre.builder_pending_withdrawals,
     latest_block_hash: pre.latest_block_hash,
     latest_execution_payload_bid: pre.latest_execution_payload_bid,
-    payload_expected_withdrawals: pre.payload_expected_withdrawals,
-    ptc_window: pre.ptc_window
+    payload_expected_withdrawals: pre.payload_expected_withdrawals
   )
 
 func latest_block_root*(state: ForkyBeaconState, state_root: Eth2Digest):
