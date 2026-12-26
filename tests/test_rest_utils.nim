@@ -9,9 +9,10 @@
 {.used.}
 
 import
-  std/sequtils,
+  std/[sequtils, tables],
   unittest2,
   ../beacon_chain/spec/datatypes/deneb,
+  ../beacon_chain/spec/forks,
   ../beacon_chain/rpc/rest_utils
 
 func makeBlobs(tags: openArray[byte]): seq[deneb.Blob] =
@@ -48,6 +49,39 @@ suite "REST API utilities":
     let res = selectBlobs(
       blobs, blobHashes, [makeHash(2), makeHash(3), makeHash(1)]).asSeq
     check res == blobs[0 .. 1]
+
+func makePubKey(tag: byte): ValidatorPubKey =
+  var res: ValidatorPubKey
+  res.blob[0] = tag
+  res
+
+suite "REST API utilities - validator keys":
+  setup:
+    # Validators 0, 1 and 2 have the keys 10, 11 and 12
+    let state = (ref ForkedHashedBeaconState)(kind: ConsensusFork.Phase0)
+    for tag in [10'u8, 11, 12]:
+      check state.phase0Data.data.validators.add(
+        Validator(pubkeyData: HashedValidatorPubKey.init(makePubKey(tag))))
+    var cache: Table[ValidatorPubKey, ValidatorIndex]
+
+    proc getIndices(tags: openArray[byte]): seq[int] =
+      # -1 marks a key without an index
+      keysToIndices(cache, state[], tags.mapIt(makePubKey(it))).mapIt(
+        if it.isSome: int(it.get) else: -1)
+
+  test "keysToIndices fills every position of a repeated key":
+    check:
+      getIndices([12'u8, 10, 12, 11, 10, 12]) == @[2, 0, 2, 1, 0, 2]
+      cache.len == 3
+      # All keys are cached now
+      getIndices([12'u8, 10, 12, 11, 10, 12]) == @[2, 0, 2, 1, 0, 2]
+
+  test "keysToIndices handles repeated keys that are partly cached":
+    cache[makePubKey(11)] = ValidatorIndex(1)
+    # Validator 3 is not in this state yet
+    cache[makePubKey(13)] = ValidatorIndex(3)
+    check getIndices([11'u8, 12, 13, 20, 11, 12, 13, 20]) ==
+      @[1, 2, -1, -1, 1, 2, -1, -1]
 
 func makeRewards(rewards: openArray[(int, int)]): seq[RestSyncCommitteeReward] =
   rewards.mapIt(RestSyncCommitteeReward(
