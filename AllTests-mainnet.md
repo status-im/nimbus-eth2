@@ -1408,6 +1408,7 @@ AllTests-mainnet
 ```diff
 + restoring mnemonic with password                                                           OK
 + restoring mnemonic without password                                                        OK
++ seed phrase with a wrong checksum                                                          OK
 ```
 ## get_ancestor_info
 ```diff
