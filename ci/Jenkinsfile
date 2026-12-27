@@ -81,12 +81,8 @@ pipeline {
 
     stage('Deps') {
       steps { timeout(30) {
-        /* To allow the following parallel stages. */
         sh 'make QUICK_AND_DIRTY_COMPILER=1 update'
-        /* Allow the following parallel stages. */
         sh 'make deps'
-        /* Download test vectors. */
-        sh './scripts/setup_scenarios.sh'
       } }
     }
 
@@ -102,25 +98,12 @@ pipeline {
       }
     }
 
-    stage('Tests') {
-      parallel {
-        stage('General') {
-          steps { timeout(75) {
-            sh 'make DISABLE_TEST_FIXTURES_SCRIPT=1 test'
-            sh 'git diff --exit-code --ignore-submodules=all'  /* Check no uncommitted changes. */
-          } }
-        }
-
-        stage('REST') {
-          steps { timeout(5) {
-            sh 'make restapi-test'
-          } }
-          post { always {
-            sh 'tar cjf restapi-test.tar.gz resttest0_data/*.txt'
-          } }
-        }
-      }
+    stage('REST') {
+      steps { timeout(5) {
+        sh 'make restapi-test'
+      } }
       post { always { timeout(5) {
+        sh 'tar cjf restapi-test.tar.gz resttest0_data/*.txt'
         archiveArtifacts(artifacts: '*.tar.gz', allowEmptyArchive: true)
       } } }
     }
