@@ -10,7 +10,7 @@
 import
   std/[strformat, strutils],
   results,
-  stew/[assign2, base10, byteutils],
+  stew/[assign2, base10],
   faststreams/textio,
   json_serialization,
   json_serialization/pkg/results,
@@ -591,19 +591,10 @@ proc writeValue*(
 ) {.writer.} =
   w.write0xHex(toRaw(value))
 
-proc readValue*[T: ValidatorSig | ValidatorPubKey](
-    r: var RestJsonReader, value: var T
+proc readValue*(
+    r: var RestJsonReader, value: var (ValidatorSig | TrustedSig | ValidatorPubKey)
 ) {.reader.} =
-  let hexValue = r.readValue(string)
-  value = T.fromHex(hexValue).valueOr:
-    r.raiseUnexpectedValue($error)
-
-proc readValue*(r: var RestJsonReader, value: var TrustedSig) {.reader.} =
-  let hexValue = r.readValue(string)
-  let sig = ValidatorSig.fromHex(hexValue).valueOr:
-    r.raiseUnexpectedValue($error)
-
-  value = TrustedSig(blob: sig.blob)
+  r.read0xHex(value.blob)
 
 proc readValue*(r: var RestJsonReader, value: var HashedValidatorPubKey) {.reader.} =
   let key = r.readValue(ValidatorPubKey)
@@ -618,10 +609,7 @@ proc readValue*(
     value: var (Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes40 |
                 heze.Bytes80 | XMSSSignature)
 ) {.reader.} =
-  try:
-    hexToByteArrayStrict(r.readValue(string), value.data)
-  except ValueError:
-    r.raiseUnexpectedValue(&"{$type(value)} should be a valid hex string")
+  r.read0xHex(value.data)
 
 proc writeValue*(
     w: var RestJsonWriter,
@@ -631,10 +619,7 @@ proc writeValue*(
   w.write0xHex(value.data)
 
 proc readValue*(r: var RestJsonReader, value: var Blob) {.reader.} =
-  try:
-    hexToByteArrayStrict(r.readValue(string), value)
-  except ValueError:
-    r.raiseUnexpectedValue(&"{$type(value)} should be a valid hex string")
+  r.read0xHex(value)
 
 proc writeValue*(w: var RestJsonWriter, value: Blob) {.writer.} =
   w.write0xHex(value)
@@ -650,10 +635,7 @@ proc writeValue*(w: var RestJsonWriter, value: HashArray | HashList) {.writer.} 
 proc readValue*(
     r: var RestJsonReader, value: var (KzgCommitment | KzgProof | KzgCell)
 ) {.reader.} =
-  try:
-    hexToByteArrayStrict(r.readValue(string), distinctBase(value.bytes))
-  except ValueError:
-    r.raiseUnexpectedValue(&"{$typeof(value)} should be a valid hex string")
+  r.read0xHex(distinctBase(value.bytes))
 
 proc writeValue*(
     w: var RestJsonWriter, value: KzgCommitment | KzgProof | KzgCell
@@ -668,22 +650,12 @@ proc writeValue*(w: var RestJsonWriter, value: Blobs) {.writer.} =
 proc writeValue*(w: var RestJsonWriter, value: GraffitiBytes) {.writer.} =
   w.write0xHex(distinctBase(value))
 
-proc readValue*(r: var RestJsonReader, value: var GraffitiBytes) {.reader.} =
-  try:
-    value = init(GraffitiBytes, r.readValue(string))
-  except ValueError as err:
-    r.raiseUnexpectedValue err.msg
-
 proc readValue*(
     r: var RestJsonReader,
-    value: var (Version | ForkDigest | DomainType | RestWithdrawalPrefix),
+    value: var (
+      Version | ForkDigest | DomainType | GraffitiBytes | RestWithdrawalPrefix),
 ) {.reader.} =
-  try:
-    hexToByteArrayStrict(r.readValue(string), distinctBase(value))
-  except ValueError:
-    r.raiseUnexpectedValue(
-      &"Expected a valid hex string with {distinctBase(value).len()} bytes"
-    )
+  r.read0xHex(distinctBase(value))
 
 template unrecognizedFieldWarning(fieldNameParam, typeNameParam: string) =
   # TODO: There should be a different notification mechanism for informing the

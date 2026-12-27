@@ -1080,7 +1080,7 @@ AllTests-mainnet
 + BuilderConfig round-trip                                                                   OK
 + DenebSignedBlockContents decoding                                                          OK
 + GloasProducedBlockContents round-trip                                                      OK
-+ JSON hex length                                                                            OK
++ JSON hex prefix and length                                                                 OK
 + JustificationBits                                                                          OK
 + KzgCommitment                                                                              OK
 + KzgProof                                                                                   OK
