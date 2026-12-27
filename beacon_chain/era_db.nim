@@ -247,9 +247,13 @@ proc verify*(f: EraFile, cfg: RuntimeConfig): Result[Eth2Digest, string] =
           let
             proposer = blck[].proposer_index
             key = withState(state[]):
-              if proposer >= forkyState.data.validators.lenu64:
-                return err("Invalid proposer in block")
-              forkyState.data.validators.item(proposer).pubkey
+              when consensusFork >= ConsensusFork.Izar:
+                debugIzarComment "needs xmss_verify"
+                return err("Izar block signatures can't be verified yet")
+              else:
+                if proposer >= forkyState.data.validators.lenu64:
+                  return err("Invalid proposer in block")
+                forkyState.data.validators.item(proposer).pubkey
             cooked = key.load()
             sig = blck[].signature.load()
 

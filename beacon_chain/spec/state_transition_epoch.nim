@@ -159,7 +159,8 @@ func is_eligible_validator*(validator: RewardStatus): bool =
     (validator.flags.contains(RewardFlags.isSlashed) and not
       (validator.flags.contains RewardFlags.canWithdrawInCurrentEpoch))
 
-func is_eligible_validator*(validator: Validator, previous_epoch: Epoch): bool =
+func is_eligible_validator*(
+    validator: Validator | izar.Validator, previous_epoch: Epoch): bool =
   is_active_validator(validator, previous_epoch) or
     (validator.slashed and previous_epoch + 1 < validator.withdrawable_epoch)
 
@@ -966,7 +967,8 @@ func get_adjusted_total_slashing_balance*(
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/altair/beacon-chain.md#slashings
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/bellatrix/beacon-chain.md#slashings
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.7/specs/electra/beacon-chain.md#modified-process_slashings
-func slashing_penalty_applies*(validator: Validator, epoch: Epoch): bool =
+func slashing_penalty_applies*(
+    validator: Validator | izar.Validator, epoch: Epoch): bool =
   validator.slashed and
   epoch + EPOCHS_PER_SLASHINGS_VECTOR div 2 == validator.withdrawable_epoch
 
@@ -975,7 +977,7 @@ func slashing_penalty_applies*(validator: Validator, epoch: Epoch): bool =
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/bellatrix/beacon-chain.md#slashings
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.7/specs/electra/beacon-chain.md#modified-process_slashings
 func get_slashing_penalty*(
-    consensusFork: static ConsensusFork, validator: Validator,
+    consensusFork: static ConsensusFork, validator: Validator | izar.Validator,
     adjusted_total_slashing_balance, total_balance: Gwei): Gwei =
   # Factored out from penalty numerator to avoid uint64 overflow
   const increment = EFFECTIVE_BALANCE_INCREMENT.Gwei

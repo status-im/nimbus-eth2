@@ -205,9 +205,13 @@ func validatorKey*(
     dag.db.immutableValidators.load(index)
   else:
     withState(dag.headState):
-      if index.uint64 < forkyState.data.validators.lenu64:
-        Opt.some(forkyState.data.validators.item(index).pubkey.loadValid())
+      when consensusFork < ConsensusFork.Izar:
+        if index.uint64 < forkyState.data.validators.lenu64:
+          Opt.some(forkyState.data.validators.item(index).pubkey.loadValid())
+        else:
+          Opt.none(CookedPubKey)
       else:
+        debugIzarComment "validator key lookup needs XMSS pubkeys"
         Opt.none(CookedPubKey)
 
 template is_merge_transition_complete*(
@@ -2780,10 +2784,11 @@ func getBlsToExecutionChangeStatuses(
     PackedSet[ValidatorIndex] =
   var res: PackedSet[ValidatorIndex]
   withState(state):
-    for vi in vis:
-      if  forkyState.data.validators[vi].withdrawal_credentials.data[0] ==
-          BLS_WITHDRAWAL_PREFIX:
-        res.incl vi
+    when consensusFork < ConsensusFork.Izar:
+      for vi in vis:
+        if  forkyState.data.validators[vi].withdrawal_credentials.data[0] ==
+            BLS_WITHDRAWAL_PREFIX:
+          res.incl vi
   res
 
 func checkBlsToExecutionChanges(
@@ -2806,17 +2811,21 @@ func checkBlsToExecutionChanges(
   # Since it tracks head, it's possible reorgs trigger reporting the same
   # validator indices multiple times; this is fine.
   withState(state):
-    anyIt(vis, forkyState.data.validators[it].has_eth1_withdrawal_credential)
+    when consensusFork < ConsensusFork.Izar:
+      anyIt(vis, forkyState.data.validators[it].has_eth1_withdrawal_credential)
+    else:
+      false
 
 func getCompoundingStatuses(
     state: ForkedHashedBeaconState, vis: openArray[ValidatorIndex]):
     PackedSet[ValidatorIndex] =
   var res: PackedSet[ValidatorIndex]
   withState(state):
-    for vi in vis:
-      if  forkyState.data.validators[vi].withdrawal_credentials.data[0] !=
-          COMPOUNDING_WITHDRAWAL_PREFIX:
-        res.incl vi
+    when consensusFork < ConsensusFork.Izar:
+      for vi in vis:
+        if  forkyState.data.validators[vi].withdrawal_credentials.data[0] !=
+            COMPOUNDING_WITHDRAWAL_PREFIX:
+          res.incl vi
   res
 
 func checkCompoundingChanges(
@@ -2824,8 +2833,11 @@ func checkCompoundingChanges(
   # Since it tracks head, it's possible reorgs trigger reporting the same
   # validator indices multiple times; this is fine.
   withState(state):
-    anyIt(vis, has_compounding_withdrawal_credential(
-      consensusFork, forkyState.data.validators[it]))
+    when consensusFork < ConsensusFork.Izar:
+      anyIt(vis, has_compounding_withdrawal_credential(
+        consensusFork, forkyState.data.validators[it]))
+    else:
+      false
 
 func trackVanityState(
     dag: ChainDAGRef, knownValidators: openArray[ValidatorIndex]): auto =

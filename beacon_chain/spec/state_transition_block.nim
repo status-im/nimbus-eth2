@@ -138,7 +138,8 @@ func process_eth1_data(
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/beacon-chain.md#is_slashable_validator
-func is_slashable_validator(validator: Validator, epoch: Epoch): bool =
+func is_slashable_validator(
+    validator: Validator | izar.Validator, epoch: Epoch): bool =
   # Check if ``validator`` is slashable.
   (not validator.slashed) and
     (validator.activation_epoch <= epoch) and

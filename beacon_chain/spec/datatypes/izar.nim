@@ -40,11 +40,11 @@ export json_serialization, base
 
 type
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-vrfroot
-  VRFRoot = object
+  VRFRoot* = object
     data*: array[40, byte]
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-xmsspubkey
-  XMSSPubkey = object
+  XMSSPubkey* = object
     data*: array[40, byte]
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-xmsssignature
@@ -465,6 +465,14 @@ type
     blobs*: Blobs
 
 template toRaw*(v: XMSSSignature): auto = v.data
+
+iterator vindices*(a: HashSeq[Validator]): ValidatorIndex =
+  static: doAssert distinctBase(ValidatorIndex) is uint32
+  for i in 0..<a.len.uint32:
+    yield i.ValidatorIndex
+
+func shortLog*(v: XMSSPubkey): string =
+  toHex(v.data.toOpenArray(0, 3))
 
 func shortLog*(v: XMSSSignature): string =
   toHex(v.data.toOpenArray(0, 3))

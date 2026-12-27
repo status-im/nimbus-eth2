@@ -695,25 +695,29 @@ proc verifyEnvelope(
   ):
     return false
 
-  let builderKey =
-    withState(dag.headState):
-      when consensusFork >= ConsensusFork.Gloas:
-        if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
-          forkyState.data.validators.item(
-            signedBlock.message.proposer_index).pubkey
+  when typeof(signedEnvelope).kind >= ConsensusFork.Izar:
+    debugIzarComment "Izar envelopes need XMSS proposer/builder keys"
+    false
+  else:
+    let builderKey =
+      withState(dag.headState):
+        when consensusFork in ConsensusFork.Gloas .. ConsensusFork.Heze:
+          if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
+            forkyState.data.validators.item(
+              signedBlock.message.proposer_index).pubkey
+          else:
+            if bid.builder_index >= forkyState.data.builders.lenu64:
+              return false
+            forkyState.data.builders.item(bid.builder_index).pubkey
         else:
-          if bid.builder_index >= forkyState.data.builders.lenu64:
-            return false
-          forkyState.data.builders.item(bid.builder_index).pubkey
-      else:
-        return false
-  verify_execution_payload_envelope_signature(
-    dag.forkAtEpoch(envelope.slot.epoch),
-    dag.genesis_validators_root,
-    envelope.slot.epoch,
-    envelope,
-    builderKey,
-    signedEnvelope.signature)
+          return false
+    verify_execution_payload_envelope_signature(
+      dag.forkAtEpoch(envelope.slot.epoch),
+      dag.genesis_validators_root,
+      envelope.slot.epoch,
+      envelope,
+      builderKey,
+      signedEnvelope.signature)
 
 func slotMaybeFinalized(currentSlot, lastPayload, wallSlot: Slot): bool =
   (lastPayload + SLOTS_PER_PAYLOAD) > currentSlot and

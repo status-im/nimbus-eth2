@@ -365,8 +365,10 @@ RestJson.useDefaultSerializationFor(
   izar.BeaconBlockBody,
   izar.BeaconState,
   izar.BlockContents,
+  izar.Builder,
   izar.ExecutionPayloadEnvelope,
   izar.SignedExecutionPayloadEnvelope,
+  izar.Validator,
   phase0.AggregateAndProof,
   phase0.Attestation,
   phase0.AttesterSlashing,
@@ -616,7 +618,7 @@ proc writeValue*(w: var RestJsonWriter, value: HashedValidatorPubKey) {.writer.}
 proc readValue*(
     r: var RestJsonReader,
     value: var (Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes40 |
-                heze.Bytes80 | XMSSSignature)
+                heze.Bytes80 | XMSSSignature | XMSSPubkey | VRFRoot)
 ) {.reader.} =
   try:
     hexToByteArrayStrict(r.readValue(string), value.data)
@@ -626,7 +628,7 @@ proc readValue*(
 proc writeValue*(
     w: var RestJsonWriter,
     value: Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes40 |
-           heze.Bytes80 | XMSSSignature
+           heze.Bytes80 | XMSSSignature | XMSSPubkey | VRFRoot
 ) {.writer.} =
   w.write0xHex(value.data)
 

@@ -941,7 +941,7 @@ proc is_valid_indexed_attestation(
   # Verify aggregate signature
   if not (skipBlsValidation in flags or attestation.signature is TrustedSig):
     var
-      pubkeys = newSeqOfCap[ValidatorPubKey](sigs)
+      pubkeys = newSeqOfCap[typeof(state.validators[0].pubkey)](sigs)
     for vidx in state.get_attesting_indices(attestation, cache):
       pubkeys.add(state.validators[vidx].pubkey)
 
@@ -2091,7 +2091,7 @@ func get_validators_sweep_withdrawals(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#modified-get_expected_withdrawals
 func get_expected_withdrawals*(
-    state: gloas.BeaconState | heze.BeaconState | izar.BeaconState,
+    state: gloas.BeaconState | heze.BeaconState,
     extra_builder_payment = Opt.none(BuilderPendingWithdrawal)):
     ExpectedWithdrawals =
   # Get builder withdrawals
@@ -2130,6 +2130,12 @@ func get_expected_withdrawals*(
     # [New in Gloas:EIP7732]
     processed_builders_sweep_count: processed_builders_sweep_count,
     processed_sweep_withdrawals_count: processed_validators_sweep_count)
+
+func get_expected_withdrawals*(
+    state: izar.BeaconState,
+    extra_builder_payment = Opt.none(BuilderPendingWithdrawal)):
+    ExpectedWithdrawals =
+  default(ExpectedWithdrawals)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/altair/beacon-chain.md#get_next_sync_committee
 func get_next_sync_committee*(
@@ -3418,7 +3424,7 @@ func get_indexed_payload_attestation*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-is_valid_indexed_payload_attestation
 proc is_valid_indexed_payload_attestation*(
-    state: gloas.BeaconState | heze.BeaconState | izar.BeaconState,
+    state: gloas.BeaconState | heze.BeaconState,
     indexed_payload_attestation: IndexedPayloadAttestation): bool =
   ## Check if ``indexed_payload_attestation`` is not empty, has sorted
   ## and unique indices and has a valid aggregate signature.
@@ -3444,6 +3450,11 @@ proc is_valid_indexed_payload_attestation*(
 
   blsFastAggregateVerify(
     pubkeys, signing_root.data, indexed_payload_attestation.signature)
+
+func is_valid_indexed_payload_attestation*(
+    state: izar.BeaconState,
+    indexed_payload_attestation: IndexedPayloadAttestation): bool =
+  false
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-is_active_builder
 func is_active_builder*(

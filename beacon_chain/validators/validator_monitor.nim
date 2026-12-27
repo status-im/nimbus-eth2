@@ -628,12 +628,15 @@ proc registerEpochInfo*(
 proc registerState*(self: var ValidatorMonitor, state: ForkyBeaconState) =
   # Update indices for the validators we're monitoring
   for v in self.knownValidators..<state.validators.len:
-    self.monitors.withValue(state.validators[v].pubkey, monitor):
-      monitor[][].index = Opt.some(ValidatorIndex(v))
-      self.indices[uint64(v)] = monitor[]
+    when typeof(state).kind < ConsensusFork.Izar:
+      self.monitors.withValue(state.validators[v].pubkey, monitor):
+        monitor[][].index = Opt.some(ValidatorIndex(v))
+        self.indices[uint64(v)] = monitor[]
 
-      info "Started monitoring validator",
-        validator = monitor[][].id, pubkey = state.validators[v].pubkey, index = v
+        info "Started monitoring validator",
+          validator = monitor[][].id, pubkey = state.validators[v].pubkey, index = v
+    else:
+      debugIzarComment "monitors are keyed by BLS pubkey"
 
   self.knownValidators = state.validators.len
 
