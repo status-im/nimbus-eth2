@@ -972,7 +972,7 @@ template nextEpochBoundarySlot*(slot: Slot): Slot =
   ## referring to a block at given slot.
   (slot + (SLOTS_PER_EPOCH - 1)).epoch.start_slot
 
-proc tailStateSlot(dag: ChainDAGRef): Slot =
+proc tailStateSlot*(dag: ChainDAGRef): Slot =
   ## Slot of the earliest state of `dag.tail`
   dag.db.getStateSlot(dag.tail.root, dag.tail.slot).get(
     dag.tail.slot.nextEpochBoundarySlot)
@@ -983,7 +983,7 @@ proc currentSyncCommitteeForPeriod*(
     period: SyncCommitteePeriod): Opt[SyncCommittee] =
   ## Fetch a `SyncCommittee` for a given sync committee period.
   ## For non-finalized periods, follow the chain as selected by fork choice.
-  let lowSlot = max(dag.tail.slot, dag.cfg.ALTAIR_FORK_EPOCH.start_slot)
+  let lowSlot = max(dag.tailStateSlot, dag.cfg.ALTAIR_FORK_EPOCH.start_slot)
   if period < lowSlot.sync_committee_period:
     return err()
   let

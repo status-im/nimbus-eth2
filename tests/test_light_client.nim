@@ -473,6 +473,27 @@ suite "Light client" & preset():
             dag.advanceToSlot(finalizedSlot, verifier, quarantine[])
             assignClone dag.headState
 
+        # Start with the checkpoint block already backfilled
+        block:
+          let
+            backfilledDb = BeaconChainDB.new("", cfg, inMemory = true)
+            bdata = dag.getForkedBlock(dag.head.bid).get
+          ChainDAGRef.preInit(backfilledDb, genesisState[])
+          ChainDAGRef.preInit(backfilledDb, cpState[])
+          let syncDag = ChainDAGRef.init(
+            cfg, backfilledDb, validatorMonitor, {})
+          withBlck(bdata):
+            check syncDag.addBackfillBlock(forkyBlck.asSigned()).isOk()
+          let backfilledDag = ChainDAGRef.init(
+            cfg, backfilledDb, validatorMonitor, {strictVerification},
+            lcDataConfig = LightClientDataConfig(
+              serve: true, importMode: importMode))
+          check:
+            backfilledDag.lcDataStore.cache.tailSlot == finalizedSlot
+            backfilledDag.currentSyncCommitteeForPeriod(
+              assignClone(backfilledDag.headState)[],
+              finalizedSlot.sync_committee_period).isSome
+
         let cpDb = BeaconChainDB.new(
           "", cfg, inMemory = true, lightClientDataImportBackfill = true)
         ChainDAGRef.preInit(cpDb, genesisState[])
