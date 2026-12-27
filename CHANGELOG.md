@@ -1,3 +1,61 @@
+2026-12-27 v26.12.1
+===================
+
+The Nimbus consensus client `v26.12.1` is `high-urgency` for all of mainnet, Hoodi, and Sepolia. It schedules soft forks on 2026-01-07 around 06:30 UTC on all of mainnet, Hoodi, and Sepolia to temporarily disable attester slashings per EIP-8560. It also schedules Glamsterdam on mainnet at 2027-01-26 02:40:23 UTC. All Nimbus consensus client users on any of mainnet, Hoodi, or Sepolia must update to v26.12.1 or later by 2026-01-07 to continue participating on those chains.
+
+### Improvements
+
+- Schedule mainnet, Hoodi, and Sepolia attestation slashing-disabling soft fork:
+  https://github.com/status-im/nimbus-eth2/pull/9692
+  https://github.com/status-im/nimbus-eth2/pull/9693
+
+- Schedule Glamsterdam on mainnet at epoch 505600:
+  https://github.com/status-im/nimbus-eth2/pull/9656
+
+- Optimize attestation aggregation:
+  https://github.com/status-im/nimbus-eth2/pull/9420
+
+- Assemble light client epoch data from backfill:
+  https://github.com/status-im/nimbus-eth2/pull/9691
+
+- Avoid light client data copies:
+  https://github.com/status-im/nimbus-eth2/pull/9581
+
+### Fixes
+
+- Fix block quarantine orphan storage:
+  https://github.com/status-im/nimbus-eth2/pull/9720
+
+- Stop column backfiller from advertising eaSlot over unstored blocks:
+  https://github.com/status-im/nimbus-eth2/pull/9615
+
+- Catch up on data column pruning after downtime:
+  https://github.com/status-im/nimbus-eth2/pull/9404
+
+- Return 204 when deleting an unset fee recipient, gas limit, or graffiti via the keymanager API:
+  https://github.com/status-im/nimbus-eth2/pull/9525
+
+- Return one blob per requested versioned hash in getBlobs beacon REST API endpoint:
+  https://github.com/status-im/nimbus-eth2/pull/9480
+
+- Reject SingleAttestation from an unknown attester index regardless of shuffling cache:
+  https://github.com/status-im/nimbus-eth2/pull/9514
+
+- Parse era file names of networks with hyphenated names:
+  https://github.com/status-im/nimbus-eth2/pull/9584
+
+- Avoid validator client crash on certain buggy or malicious beacon REST API responses:
+  https://github.com/status-im/nimbus-eth2/pull/9557
+
+- Fix validator client negative sync committee creation failure metrics:
+  https://github.com/status-im/nimbus-eth2/pull/9621
+
+- Bound req/resp responses to requested item count:
+  https://github.com/status-im/nimbus-eth2/pull/9677
+
+- Limit by-root column request size:
+  https://github.com/status-im/nimbus-eth2/pull/9630
+
 2026-12-09 v26.12.0
 ===================
 
