@@ -425,6 +425,30 @@ suite "REST encoding and decoding":
     checkPrefix(ValidatorPubKey, 48)
     checkPrefix(ValidatorSig, 96)
 
+  test "JSON hex length":
+    template checkLength(T: type, size: int) =
+      let digits = "ab".repeat(size)
+      check RestJson.encode(
+        RestJson.decode("\"0x" & digits & "\"", T)) == "\"0x" & digits & "\""
+      for value in [digits[0 .. ^2], digits & "a", digits & "ab"]:
+        expect SerializationError:
+          discard RestJson.decode("\"0x" & value & "\"", T)
+
+    checkLength(Eth1Address, 20)
+    checkLength(Eth2Digest, 32)
+    checkLength(BloomLogs, 256)
+    checkLength(Blob, sizeof(Blob))
+    checkLength(KzgCommitment, 48)
+    checkLength(KzgProof, 48)
+    checkLength(Version, 4)
+    checkLength(ForkDigest, 4)
+
+    # One digit twice must not set another fee recipient
+    expect SerializationError:
+      discard RestJson.decode(
+        """{"ethaddress":"0xabcdeef0123456789abcdef0123456789abcdef01"}""",
+        SetFeeRecipientRequest)
+
   test "strictParse(Stuint) tests":
     const
       GoodVectors16 = [
