@@ -1049,7 +1049,7 @@ proc selectBestBid*(
 
 proc selectBestBidFromRequests*(
     node: BeaconNode,
-    stateBuilders: HashSeq[Builder],
+    stateBuilders: HashSeq[gloas.Builder] | HashSeq[izar.Builder],
     builderConfig: gloas_mev.BuilderConfig | ResolvedBuilderConfig,
     engineBlockValue: Wei,
     poolBid: Opt[gloas.SignedExecutionPayloadBid],
@@ -1074,9 +1074,13 @@ proc selectBestBidFromRequests*(
     if len(builderConfig.builders[i].builder_pubkeys) > 0:
       if bid.message.builder_index >= stateBuilders.lenu64:
         continue
-      if stateBuilders.item(bid.message.builder_index).pubkey notin
-          builderConfig.builders[i].builder_pubkeys:
+      when stateBuilders is HashSeq[izar.Builder]:
+        debugIzarComment "`builder_pubkeys` allowlist needs XMSS pubkeys"
         continue
+      else:
+        if stateBuilders.item(bid.message.builder_index).pubkey notin
+            builderConfig.builders[i].builder_pubkeys:
+          continue
 
     bid.toBidCandidate(
       builderConfig.builders[i].max_execution_payment,

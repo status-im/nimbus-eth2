@@ -980,25 +980,31 @@ proc validateExecutionPayload*(
     return dag.checkedReject(
       "ExecutionPayload: payload's parent hash does not match the latest block hash")
 
-  let builderKey = withState(dag.headState):
-    when consensusFork >= ConsensusFork.Gloas:
-      if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
-        forkyState.data.validators.item(proposerIndex).pubkey
-      else:
-        if bid.builder_index >= forkyState.data.builders.lenu64:
-          return dag.checkedReject("ExecutionPayload: unknown builder")
-        forkyState.data.builders.item(bid.builder_index).pubkey
+  let validSignature =
+    when typeof(signed_execution_payload_envelope).kind >= ConsensusFork.Izar:
+      debugIzarComment "Izar envelopes need XMSS proposer/builder keys"
+      false
     else:
-      return dag.checkedReject("ExecutionPayload: invalid fork")
+      let builderKey = withState(dag.headState):
+        when consensusFork in ConsensusFork.Gloas .. ConsensusFork.Heze:
+          if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
+            forkyState.data.validators.item(proposerIndex).pubkey
+          else:
+            if bid.builder_index >= forkyState.data.builders.lenu64:
+              return dag.checkedReject("ExecutionPayload: unknown builder")
+            forkyState.data.builders.item(bid.builder_index).pubkey
+        else:
+          return dag.checkedReject("ExecutionPayload: invalid fork")
+      verify_execution_payload_envelope_signature(
+        dag.forkAtEpoch(envelope.slot.epoch),
+        dag.genesis_validators_root,
+        envelope.slot.epoch,
+        signed_execution_payload_envelope.message,
+        builderKey,
+        signed_execution_payload_envelope.signature)
 
   # [REJECT] The envelope signature is valid
-  if not verify_execution_payload_envelope_signature(
-      dag.forkAtEpoch(envelope.slot.epoch),
-      dag.genesis_validators_root,
-      envelope.slot.epoch,
-      signed_execution_payload_envelope.message,
-      builderKey,
-      signed_execution_payload_envelope.signature):
+  if not validSignature:
     return dag.checkedReject("ExecutionPayload: invalid envelope signature")
 
   let bsi = BlockSlotId.init(blckRef.bid, payload.slot_number)
@@ -2075,9 +2081,11 @@ proc validateExecutionPayloadBid*(
             return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
         builder = addr forkyState.data.builders.item(bid.builder_index)
 
+      debugIzarComment "builder exit check is skipped for XMSS builder pubkeys"
       withConsensusFork(
           dag.cfg.consensusForkAtEpoch(executionParent.slot.epoch())):
-        when consensusFork >= ConsensusFork.Gloas:
+        when consensusFork >= ConsensusFork.Gloas and
+            builder[] isnot izar.Builder:
           let parentPayload = dag.db.getExecutionPayloadEnvelope(
               consensusFork, executionParent.root).valueOr:
             return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")

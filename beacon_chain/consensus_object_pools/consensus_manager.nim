@@ -311,9 +311,13 @@ proc getFeeRecipient*(
   let validator =
     if validatorIdx.isSome():
       withState(self.dag.headState):
-        if validatorIdx.get < forkyState.data.validators.lenu64:
-          Opt.some forkyState.data.validators.item(validatorIdx.get)
+        when consensusFork < ConsensusFork.Izar:
+          if validatorIdx.get < forkyState.data.validators.lenu64:
+            Opt.some forkyState.data.validators.item(validatorIdx.get)
+          else:
+            Opt.none Validator
         else:
+          debugIzarComment "fee recipient fallback needs `execution_address`"
           Opt.none Validator
     else:
       Opt.none Validator

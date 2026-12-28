@@ -93,15 +93,18 @@ func integer_squareroot*(n: SomeInteger): SomeInteger =
   x
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.7/specs/phase0/beacon-chain.md#is_active_validator
-func is_active_validator*(validator: Validator, epoch: Epoch): bool =
+func is_active_validator*(
+    validator: Validator | izar.Validator, epoch: Epoch): bool =
   ## Check if ``validator`` is active.
   validator.activation_epoch <= epoch and epoch < validator.exit_epoch
 
-func is_exited_validator*(validator: Validator, epoch: Epoch): bool =
+func is_exited_validator*(
+    validator: Validator | izar.Validator, epoch: Epoch): bool =
   ## Check if ``validator`` is exited.
   validator.exit_epoch <= epoch
 
-func is_withdrawable_validator*(validator: Validator, epoch: Epoch): bool =
+func is_withdrawable_validator*(
+    validator: Validator | izar.Validator, epoch: Epoch): bool =
   epoch >= validator.withdrawable_epoch
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#get_active_validator_indices

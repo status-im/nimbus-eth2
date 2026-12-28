@@ -2278,7 +2278,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
     node.withStateForBlockSlotId(bslot):
       withState(state):
-        when consensusFork >= ConsensusFork.Gloas:
+        when consensusFork in ConsensusFork.Gloas .. ConsensusFork.Heze:
           template builders: untyped = forkyState.data.builders
 
           let indices = getBuilderIndices(builderIds, builders).valueOr:
@@ -2314,6 +2314,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
             node.getStateOptimistic(state),
             node.dag.isFinalized(bslot.bid))
         else:
+          debugIzarComment "needs `izar.Builder` in `RestBuilder`"
           return RestApiResponse.jsonError(
             Http400, SlotFromTheIncorrectForkError)
 

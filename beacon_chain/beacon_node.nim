@@ -191,9 +191,13 @@ proc getPayloadBuilderClient*(
 
   let
     pubkey = withState(node.dag.headState):
-      if validator_index >= forkyState.data.validators.lenu64:
-        return err "Validator index too high"
-      forkyState.data.validators.item(validator_index).pubkey
+      when consensusFork < ConsensusFork.Izar:
+        if validator_index >= forkyState.data.validators.lenu64:
+          return err "Validator index too high"
+        forkyState.data.validators.item(validator_index).pubkey
+      else:
+        debugIzarComment "payload builder lookup is keyed by BLS pubkey"
+        return err "Payload builder not available in Izar"
     payloadBuilderAddress = node.getPayloadBuilderAddress(pubkey)
 
   if payloadBuilderAddress.isNone:

@@ -358,18 +358,22 @@ proc addHeadBlockWithParent*(
             not valid(slashing.attestation_2):
           info "Attester slashing not valid"
           return err(VerifierError.Invalid)
-    sigs.collectSignatureSets(
-      signedBlock, validatorKeys.toOpenArray(0, numShared - 1),
-      dag.clearanceState,
-      dag.cfg.GENESIS_FORK_VERSION, dag.cfg.CAPELLA_FORK_VERSION, cache,
-    ).isOkOr:
-      # A PublicKey or Signature isn't on the BLS12-381 curve
-      info "Unable to load signature sets", err = error
-      return err(VerifierError.Invalid)
+    when typeof(signedBlock).kind < ConsensusFork.Izar:
+      sigs.collectSignatureSets(
+        signedBlock, validatorKeys.toOpenArray(0, numShared - 1),
+        dag.clearanceState,
+        dag.cfg.GENESIS_FORK_VERSION, dag.cfg.CAPELLA_FORK_VERSION, cache,
+      ).isOkOr:
+        # A PublicKey or Signature isn't on the BLS12-381 curve
+        info "Unable to load signature sets", err = error
+        return err(VerifierError.Invalid)
 
-    if not verifier.batchVerify(sigs):
-      info "Block batch signature verification failed",
-        signature = shortLog(signedBlock.signature)
+      if not verifier.batchVerify(sigs):
+        info "Block batch signature verification failed",
+          signature = shortLog(signedBlock.signature)
+        return err(VerifierError.Invalid)
+    else:
+      debugIzarComment "needs xmss_verify"
       return err(VerifierError.Invalid)
 
   let sigVerifyTick = Moment.now()
@@ -670,24 +674,31 @@ proc addBackfillExecutionPayload*(
     return err(PayloadVerifierError.Invalid)
 
   # Verify signature
-  let builderKey =
-    withState(dag.headState):
-      when consensusFork >= ConsensusFork.Gloas:
-        if bidBuilderIdx == BUILDER_INDEX_SELF_BUILD:
-          forkyState.data.validators.item(builderIdx).pubkey
-        else:
-          if bidBuilderIdx >= forkyState.data.builders.lenu64:
-            return err(PayloadVerifierError.Invalid)
-          forkyState.data.builders.item(bidBuilderIdx).pubkey
-      else:
-        return err(PayloadVerifierError.UnviableFork)
-  if not verify_execution_payload_envelope_signature(
-      dag.forkAtEpoch(envelope.slot.epoch),
-      dag.genesis_validators_root,
-      envelope.slot.epoch,
-      envelope,
-      builderKey,
-      signedEnvelope.signature):
+  let validSignature =
+    when typeof(signedEnvelope).kind >= ConsensusFork.Izar:
+      debugIzarComment "Izar envelopes need XMSS proposer/builder keys"
+      false
+    else:
+      let builderKey =
+        withState(dag.headState):
+          when consensusFork in ConsensusFork.Gloas .. ConsensusFork.Heze:
+            if bidBuilderIdx == BUILDER_INDEX_SELF_BUILD:
+              forkyState.data.validators.item(builderIdx).pubkey
+            else:
+              if bidBuilderIdx >= forkyState.data.builders.lenu64:
+                return err(PayloadVerifierError.Invalid)
+              forkyState.data.builders.item(bidBuilderIdx).pubkey
+          else:
+            debugIzarComment "pre-Izar envelope backfill needs BLS keys"
+            return err(PayloadVerifierError.UnviableFork)
+      verify_execution_payload_envelope_signature(
+        dag.forkAtEpoch(envelope.slot.epoch),
+        dag.genesis_validators_root,
+        envelope.slot.epoch,
+        envelope,
+        builderKey,
+        signedEnvelope.signature)
+  if not validSignature:
     return err(PayloadVerifierError.Invalid)
   let sigVerifyTick = Moment.now
 
