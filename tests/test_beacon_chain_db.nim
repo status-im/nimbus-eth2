@@ -135,7 +135,6 @@ let
         continue
       res[consensusFork] = cfg.getTestStates(consensusFork)
     res
-debugHezeComment "..."
 doAssert testStates.toOpenArray(0, testStates.len - 2).allIt(it.len > 8)
 
 suite "Beacon chain DB" & preset():

@@ -545,8 +545,7 @@ proc forkIndex(
   elif fork == ConsensusFork.Gloas:
     prop.gloasIndex
   elif fork == ConsensusFork.Heze:
-    debugHezeComment "add hezeIndex to ProvenProperty"
-    prop.gloasIndex
+    prop.hezeIndex
   elif fork == ConsensusFork.Izar:
     debugIzarComment "add izarIndex to ProvenProperty"
     prop.gloasIndex

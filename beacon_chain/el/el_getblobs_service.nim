@@ -251,16 +251,12 @@ proc attemptGetBlobs*(
         self.fuluColumnQuarantine[].popSidecarsForImport(forkyBlck.root)
 
       self.blockProcessor.enqueueBlock(MsgSource.gossip, forkyBlck, sidecarsOpt)
-    elif consensusFork == ConsensusFork.Heze:
-      debugHezeComment "EL engine_getBlobs dispatch not yet wired for Heze"
-    elif consensusFork == ConsensusFork.Izar:
-      debugIzarComment "EL engine_getBlobs dispatch not yet wired for Izar"
     else:
       discard
 
 proc getCustodyCellsV4(
     self: GetBlobsServiceRef,
-    blck: gloas.SignedBeaconBlock,
+    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
     custody: ColumnMap
 ): Future[Opt[CustodyCells]] {.async: (raises: [CancelledError]).} =
   let
@@ -297,8 +293,9 @@ proc getCustodyCellsV4(
 
 proc attemptGetBlobs*(
     self: GetBlobsServiceRef,
-    blck: gloas.SignedBeaconBlock) {.async: (raises: [CancelledError]).} =
-  ## Gloas variant: invoked directly with the gossiped block, because Gloas
+    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock
+) {.async: (raises: [CancelledError]).} =
+  ## Gloas+ variant: invoked directly with the gossiped block, because Gloas+
   ## blocks don't sit in the sidecarless quarantine — they're enqueued
   ## immediately with `noSidecars`, and the column sidecars are needed by the
   ## envelope flow rather than by block processing. We populate
@@ -468,8 +465,10 @@ proc consumeBlockGossip(
         withBlck(event.blck):
           when consensusFork == ConsensusFork.Fulu:
             await self.attemptGetBlobs(forkyBlck.root)
-          elif consensusFork == ConsensusFork.Gloas:
+          elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Heze:
             await self.attemptGetBlobs(forkyBlck)
+          elif consensusFork == ConsensusFork.Izar:
+            debugIzarComment "EL engine_getBlobs dispatch not yet wired for Izar"
           else:
             discard
   except AsyncEventQueueFullError:
