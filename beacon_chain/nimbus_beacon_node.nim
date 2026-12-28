@@ -36,7 +36,6 @@ import
 
 from std/sequtils import toSeq
 #from std/strutils import
-from libp2p/switch import peerInfo
 from libp2p/protocols/pubsub/gossipsub import
   TopicParams, validateParameters, init
 from ./spec/datatypes/deneb import SignedBeaconBlock
@@ -2233,7 +2232,7 @@ proc run*(node: BeaconNode, stopper: StopFuture) {.raises: [CatchableError].} =
     version = fullVersionStr,
     nimVersion = NimVersion,
     enr = node.network.announcedENR.toURI,
-    peerId = $node.network.switch.peerId(),
+    peerId = $node.network.peerId(),
     timeSinceFinalization =
       node.beaconClock.now() -
       finalizedHead.slot.start_beacon_time(node.dag.timeParams),
