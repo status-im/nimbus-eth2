@@ -1146,6 +1146,11 @@ proc updateImmutableValidators*(
 
   replaced
 
+func updateImmutableValidators*(
+    db: BeaconChainDB, state: izar.BeaconState, head = false): int =
+  debugIzarComment "validator key cache needs XMSS pubkeys"
+  0
+
 template BeaconStateNoImmutableValidators(kind: static ConsensusFork): auto =
   when kind == ConsensusFork.Izar:
     typedesc[IzarBeaconStateNoImmutableValidators]
@@ -1457,30 +1462,31 @@ proc getStateOnlyMutableValidators(
 
   case getResult
   of GetResult.found:
-    let numValidators = output.validators.len
-    if immutableValidators.len < numValidators:
-      # Stored before Gloas finalized with validators that head didn't have;
-      # their keys have been removed.
-      debug "State has validators without keys, not using it",
-        slot = output.slot, validators = numValidators,
-        keys = immutableValidators.len
-      rollback()
-      return false
+    when consensusFork < ConsensusFork.Izar:
+      let numValidators = output.validators.len
+      if immutableValidators.len < numValidators:
+        # Stored before Gloas finalized with validators that head didn't have;
+        # their keys have been removed.
+        debug "State has validators without keys, not using it",
+          slot = output.slot, validators = numValidators,
+          keys = immutableValidators.len
+        rollback()
+        return false
 
-    let numShared =
-      if gloasValidators == GloasValidators.Differ:
-        finalizedValidatorCount(output)
-      else:
-        numValidators
-    for i in min(prevNumShared, numShared) ..< numValidators:
-      # Bypass hash cache invalidation
-      let dstValidator = addr output.validators.data[i]
-      dstValidator.pubkeyData.assign(HashedValidatorPubKey.init(
-        immutableValidators[i].pubkey.toPubKey()))
-      when consensusFork < ConsensusFork.Capella:
-        dstValidator.withdrawal_credentials.assign(
-          immutableValidators[i].withdrawal_credentials)
-      output.validators.clearCaches(i)
+      let numShared =
+        if gloasValidators == GloasValidators.Differ:
+          finalizedValidatorCount(output)
+        else:
+          numValidators
+      for i in min(prevNumShared, numShared) ..< numValidators:
+        # Bypass hash cache invalidation
+        let dstValidator = addr output.validators.data[i]
+        dstValidator.pubkeyData.assign(HashedValidatorPubKey.init(
+          immutableValidators[i].pubkey.toPubKey()))
+        when consensusFork < ConsensusFork.Capella:
+          dstValidator.withdrawal_credentials.assign(
+            immutableValidators[i].withdrawal_credentials)
+        output.validators.clearCaches(i)
 
     true
   of GetResult.notFound:

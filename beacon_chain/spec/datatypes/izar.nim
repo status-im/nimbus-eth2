@@ -212,7 +212,7 @@ type
       ## Frozen in Capella, replaced by historical_summaries
 
     # Registry
-    validators*: HashSeq[phase0.Validator]
+    validators*: HashSeq[Validator]
     balances*: HashSeq[Gwei]
 
     # Randomness
@@ -259,7 +259,7 @@ type
     proposer_lookahead*:
         HashArray[Limit ((MIN_SEED_LOOKAHEAD + 1) * SLOTS_PER_EPOCH), uint64]
 
-    builders*: HashSeq[gloas.Builder]
+    builders*: HashSeq[Builder]
     next_withdrawal_builder_index*: uint64
     execution_payload_availability*: BitArray[int(SLOTS_PER_HISTORICAL_ROOT)]
     builder_pending_payments*:

@@ -1,7 +1,7 @@
 2026-12-27 v26.12.1
 ===================
 
-The Nimbus consensus client `v26.12.1` is `high-urgency` for all of mainnet, Hoodi, and Sepolia. It schedules soft forks on 2026-01-07 around 06:30 UTC on all of mainnet, Hoodi, and Sepolia to temporarily disable attester slashings per EIP-8560. It also schedules Glamsterdam on mainnet at 2027-01-26 02:40:23 UTC. All Nimbus consensus client users on any of mainnet, Hoodi, or Sepolia must update to v26.12.1 or later by 2026-01-07 to continue participating on those chains.
+The Nimbus consensus client `v26.12.1` is `high-urgency` for all of mainnet, Hoodi, and Sepolia. It schedules soft forks on 2027-01-07 around 06:30 UTC on all of mainnet, Hoodi, and Sepolia to temporarily disable attester slashings per EIP-8560. It also schedules Glamsterdam on mainnet at 2027-01-26 02:40:23 UTC. All Nimbus consensus client users on any of mainnet, Hoodi, or Sepolia must update to v26.12.1 or later by 2027-01-07 to continue participating on those chains.
 
 ### Improvements
 

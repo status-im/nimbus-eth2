@@ -535,7 +535,7 @@ proc verify_execution_payload_envelope_signature*(
 func verify_execution_payload_envelope_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
     msg: izar.ExecutionPayloadEnvelope | izar.TrustedExecutionPayloadEnvelope,
-    pubkey: ValidatorPubKey | CookedPubKey,
+    pubkey: XMSSPubkey,
     signature: XMSSSignature): bool =
   debugIzarComment "needs xmss_verify; rejects every signature until then"
   false

@@ -12,7 +12,8 @@ import
   ../testutil,
   ./fixtures_utils, ./os_ops
 
-from ../../beacon_chain/spec/beaconstate import get_base_reward_per_increment
+from ../../beacon_chain/spec/beaconstate import
+  get_base_reward_per_increment, get_total_active_stake
 
 export ConsensusFork
 
@@ -97,7 +98,7 @@ proc runRewardsTest*(
 proc runRewardsTest*[T:
     altair.BeaconState | bellatrix.BeaconState | capella.BeaconState |
     deneb.BeaconState | electra.BeaconState | fulu.BeaconState |
-    gloas.BeaconState | heze.BeaconState](
+    gloas.BeaconState | heze.BeaconState | izar.BeaconState](
     rewardsDir, identifier: string, _: typedesc[T]) =
   var info: altair.EpochInfo
 
@@ -113,7 +114,11 @@ proc runRewardsTest*[T:
 
   info.init(state[])
   let
-    total_balance = info.balances.current_epoch
+    total_balance =
+      when T.kind >= ConsensusFork.Izar:
+        get_total_active_stake(state[])
+      else:
+        info.balances.current_epoch
     base_reward_per_increment = get_base_reward_per_increment(total_balance)
 
   var

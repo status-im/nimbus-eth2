@@ -723,6 +723,9 @@ type
     # [New in Heze:EIP8483]
     builder_pq_registrations*: BuilderPQRegistrations
 
+debugIzarComment "recreate immutable validator structure"
+
+type
   # Memory-representation-equivalent to an Izar BeaconState for in-place SSZ
   # reading and writing
   IzarBeaconStateNoImmutableValidators* {.sszActiveFields: [
@@ -747,7 +750,7 @@ type
       ## Frozen in Capella, replaced by historical_summaries
 
     # Registry
-    validators*: HashSeq[ValidatorStatusCapella]
+    validators*: HashSeq[izar.Validator]
     balances*: HashSeq[Gwei]
 
     # Randomness
@@ -795,7 +798,7 @@ type
     proposer_lookahead*:
       HashArray[Limit ((MIN_SEED_LOOKAHEAD + 1) * SLOTS_PER_EPOCH), uint64]
 
-    builders*: HashSeq[Builder]
+    builders*: HashSeq[izar.Builder]
     next_withdrawal_builder_index*: uint64
     execution_payload_availability*: BitArray[int(SLOTS_PER_HISTORICAL_ROOT)]
     builder_pending_payments*:
