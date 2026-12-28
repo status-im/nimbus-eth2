@@ -89,8 +89,9 @@ func validateFilter(filters: seq[ValidatorFilter]): Result[ValidatorFilter,
     return ok(AllValidatorFilterKinds)
   ok(res)
 
-func getStatus(validator: Validator,
-               current_epoch: Epoch): Result[ValidatorFilterKind, cstring] =
+func getStatus*(validator: Validator, balance: Gwei,
+                current_epoch: Epoch): Result[ValidatorFilterKind, cstring] =
+  # https://github.com/ethereum/beacon-APIs/blob/v5.0.0/types/api.yaml#L55-L66
   if validator.activation_epoch > current_epoch:
     # pending
     if validator.activation_eligibility_epoch == FAR_FUTURE_EPOCH:
@@ -119,10 +120,10 @@ func getStatus(validator: Validator,
       ok(ValidatorFilterKind.ExitedSlashed)
   elif validator.withdrawable_epoch <= current_epoch:
     # withdrawal
-    if validator.effective_balance != 0.Gwei:
+    if balance != 0.Gwei:
       ok(ValidatorFilterKind.WithdrawalPossible)
     else:
-      # validator.effective_balance == 0.Gwei
+      # balance == 0.Gwei
       ok(ValidatorFilterKind.WithdrawalDone)
   else:
     err("Invalid validator status")
@@ -396,7 +397,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
                 for index, validator in state.validators:
                   let
                     balance = state.balances[index]
-                    status = validator.getStatus(stateEpoch).valueOr:
+                    status = validator.getStatus(balance, stateEpoch).valueOr:
                       return RestApiResponse.jsonError(
                         Http400, ValidatorStatusNotFoundError, $error)
                   if status in validatorsMask:
@@ -407,7 +408,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
                 let
                   validator = state.validators[index]
                   balance = state.balances[index]
-                  status = validator.getStatus(stateEpoch).valueOr:
+                  status = validator.getStatus(balance, stateEpoch).valueOr:
                     return RestApiResponse.jsonError(
                       Http400, ValidatorStatusNotFoundError, $error)
                 if status in validatorsMask:
@@ -605,7 +606,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
         balance = state.balances[vindex]
         status =
           block:
-            let sres = validator.getStatus(current_epoch)
+            let sres = validator.getStatus(balance, current_epoch)
             if sres.isErr():
               return RestApiResponse.jsonError(Http400,
                                                ValidatorStatusNotFoundError,
