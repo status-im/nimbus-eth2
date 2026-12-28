@@ -1126,6 +1126,17 @@ func get_total_active_balance*(state: ForkyBeaconState, cache: var StateCache): 
     cache.total_active_balance[epoch] = tab
     return tab
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_total_active_stake
+func get_total_active_stake*(state: izar.BeaconState): Gwei =
+  ## Return the combined effective balance of all active validators, including
+  ## those outside the attesting set.
+  let epoch = get_current_epoch(state)
+  var res: Gwei
+  for vidx in state.validators.vindices:
+    if is_active_validator(state.validators.item(vidx), epoch):
+      res += state.validators.item(vidx).effective_balance
+  max(EFFECTIVE_BALANCE_INCREMENT.Gwei, res)
+
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.9/specs/altair/beacon-chain.md#get_base_reward_per_increment
 func get_base_reward_per_increment_sqrt(
     total_active_balance_sqrt: uint64): Gwei =

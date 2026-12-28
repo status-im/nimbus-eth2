@@ -19,6 +19,7 @@ import
   # Internal
   ./[eth2_merkleization, forks, ssz_codec]
 
+from std/algorithm import sort
 from std/sequtils import allIt
 from std/strutils import toLowerAscii, contains, endsWith
 from std/uri import parseUri, UriParseError
@@ -108,25 +109,68 @@ func is_withdrawable_validator*(
   epoch >= validator.withdrawable_epoch
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#get_active_validator_indices
-iterator get_active_validator_indices*(state: ForkyBeaconState, epoch: Epoch):
-    ValidatorIndex =
+iterator get_active_validator_indices*(
+    state: phase0.BeaconState | altair.BeaconState | bellatrix.BeaconState |
+           capella.BeaconState | deneb.BeaconState | electra.BeaconState |
+           fulu.BeaconState | gloas.BeaconState | heze.BeaconState,
+    epoch: Epoch): ValidatorIndex =
   for vidx in state.validators.vindices:
     if is_active_validator(state.validators[vidx], epoch):
       yield vidx
 
-func get_active_validator_indices*(state: ForkyBeaconState, epoch: Epoch):
-    seq[ValidatorIndex] =
+func get_active_validator_indices*(
+    state: phase0.BeaconState | altair.BeaconState | bellatrix.BeaconState |
+           capella.BeaconState | deneb.BeaconState | electra.BeaconState |
+           fulu.BeaconState | gloas.BeaconState | heze.BeaconState,
+    epoch: Epoch): seq[ValidatorIndex] =
   ## Return the sequence of active validator indices at ``epoch``.
   var res = newSeqOfCap[ValidatorIndex](state.validators.len)
   for vidx in get_active_validator_indices(state, epoch):
     res.add vidx
   res
 
-func get_active_validator_indices_len*(state: ForkyBeaconState, epoch: Epoch):
-    uint64 =
+func get_active_validator_indices_len*(
+    state: phase0.BeaconState | altair.BeaconState | bellatrix.BeaconState |
+           capella.BeaconState | deneb.BeaconState | electra.BeaconState |
+           fulu.BeaconState | gloas.BeaconState | heze.BeaconState,
+    epoch: Epoch): uint64 =
   for vidx in state.validators.vindices:
     if is_active_validator(state.validators.item(vidx), epoch):
       inc result
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_attesting_set
+func get_attesting_set*(
+    state: izar.BeaconState, epoch: Epoch): lent izar.AttestingSet =
+  ## Return the attesting set of ``epoch``.
+  doAssert state.attesting_sets[int(epoch mod ATTESTING_SET_EPOCHS)].epoch ==
+    epoch
+  state.attesting_sets[int(epoch mod ATTESTING_SET_EPOCHS)]
+
+func get_active_validator_indices_len*(state: izar.BeaconState, epoch: Epoch):
+    uint64 =
+  get_attesting_set(state, epoch).core.lenu64 +
+    get_attesting_set(state, epoch).orbit.lenu64
+
+iterator get_attesting_set_indices*(
+    state: izar.BeaconState, epoch: Epoch): ValidatorIndex =
+  ## Non-spec: the attesting set (core and orbit) of ``epoch`` in no particular
+  ## order, for when `get_active_validator_indices` would be used as a set.
+  template attesting_set: untyped = get_attesting_set(state, epoch)
+  for vidx in attesting_set.core:
+    yield vidx.ValidatorIndex
+  for vidx in attesting_set.orbit:
+    yield vidx.ValidatorIndex
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_active_validator_indices
+func get_active_validator_indices*(state: izar.BeaconState, epoch: Epoch):
+    seq[ValidatorIndex] =
+  ## Return the attesting set (core and orbit) of ``epoch``.
+  var indices = newSeqOfCap[ValidatorIndex](
+    get_active_validator_indices_len(state, epoch).int)
+  for vidx in get_attesting_set_indices(state, epoch):
+    indices.add vidx
+  sort(indices)
+  indices
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#get_current_epoch
 func get_current_epoch*(state: ForkyBeaconState): Epoch =

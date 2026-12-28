@@ -26,7 +26,8 @@ import
 
 from stew/byteutils import toHex
 from ./altair import
-  SyncAggregate, TrustedSyncAggregate, num_active_participants
+  SyncAggregate, TIMELY_TARGET_WEIGHT, TrustedSyncAggregate,
+  num_active_participants
 from ./bellatrix import ExecutionAddress
 from ./capella import HistoricalSummary, Withdrawal
 from ./deneb import Blobs
@@ -37,6 +38,16 @@ from ./gloas import
 from ./heze import ExecutionRequests
 
 export json_serialization, base
+
+const
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#incentivization-weights
+  TIMELY_SOURCE_WEIGHT_IZAR = 15
+  TIMELY_HEAD_WEIGHT_IZAR = 15
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#misc
+  PARTICIPATION_FLAG_WEIGHTS_IZAR*: array[TimelyFlag, uint64] = [
+    uint64 TIMELY_SOURCE_WEIGHT_IZAR, TIMELY_TARGET_WEIGHT,
+    TIMELY_HEAD_WEIGHT_IZAR]
 
 type
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-vrfroot

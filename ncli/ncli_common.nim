@@ -283,11 +283,19 @@ proc collectEpochRewardsAndPenalties*(
   doAssert info.validators.len == state.validators.len
   rewardsAndPenalties.setLen(state.validators.len)
 
-  process_justification_and_finalization(state, info.balances, flags)
+  when typeof(state).kind >= ConsensusFork.Izar:
+    debugIzarComment "max rewards need Izar weights and orbit scaling"
+    process_justification_and_finalization(state, flags)
+  else:
+    process_justification_and_finalization(state, info.balances, flags)
   process_inactivity_updates(cfg, state, info)
 
   let
-    total_active_balance = info.balances.current_epoch
+    total_active_balance =
+      when typeof(state).kind >= ConsensusFork.Izar:
+        get_total_active_stake(state)
+      else:
+        info.balances.current_epoch
     base_reward_per_increment = get_base_reward_per_increment(
       total_active_balance)
     finality_delay = get_finality_delay(state)
