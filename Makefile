@@ -26,7 +26,7 @@ BASE_METRICS_PORT := 8008
 # WARNING: Use lazy assignment to allow CI to override.
 EXECUTOR_NUMBER ?= 0
 
-SEPOLIA_WEB3_URL := "--el=https://rpc.sepolia.dev --el=https://www.sepoliarpc.space"
+SEPOLIA_WEB3_URL := "--el=https://rpc.sepolia.dev" "--el=https://www.sepoliarpc.space"
 GNOSIS_WEB3_URLS := "--el=https://rpc.gnosischain.com/"
 
 VALIDATORS := 1
@@ -541,7 +541,7 @@ define CONNECT_TO_NETWORK_WITH_VALIDATOR_CLIENT
 		--log-level="$(RUNTIME_LOG_LEVEL)" \
 		--log-file=build/data/shared_$(1)_$(NODE_ID)/nbc_vc_$$(date +"%Y%m%d%H%M%S").log \
 		--data-dir=build/data/shared_$(1)_$(NODE_ID) \
-		--rest-port=$$(( $(BASE_REST_PORT) + $(NODE_ID) ))
+		--beacon-node="http://127.0.0.1:$$(( $(BASE_REST_PORT) + $(NODE_ID) ))"
 endef
 
 define CONNECT_TO_NETWORK_WITH_LIGHT_CLIENT
