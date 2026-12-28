@@ -934,8 +934,8 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
     RestApiResponse.jsonError(Http404, StateNotFoundError)
 
-  # https://ethereum.github.io/beacon-APIs/?urls.primaryName=v3.1.0#/Beacon/getStateRandao
-  # https://github.com/ethereum/beacon-APIs/blob/v3.1.0/apis/beacon/states/randao.yaml
+  # https://ethereum.github.io/beacon-APIs/?urls.primaryName=v5.0.0#/Beacon/getStateRandao
+  # https://github.com/ethereum/beacon-APIs/blob/v5.0.0/apis/beacon/states/randao.yaml
   router.metricsApi2(
     MethodGet, "/eth/v1/beacon/states/{state_id}/randao",
     {RestServerMetricsType.Status, Response}) do (
@@ -957,12 +957,10 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
         let res = repoch.get()
         if res > MaxEpoch:
           return RestApiResponse.jsonError(Http400, EpochOverflowValueError)
-        if res < node.dag.cfg.ALTAIR_FORK_EPOCH:
+        if res > bslot.slot.epoch() or
+            res + EPOCHS_PER_HISTORICAL_VECTOR <= bslot.slot.epoch():
           return RestApiResponse.jsonError(Http400,
-                                           EpochFromTheIncorrectForkError)
-        if res > bslot.slot.epoch() + 1:
-          return RestApiResponse.jsonError(Http400,
-                                           EpochFromFutureError)
+                                           EpochOutOfRandaoMixesRangeError)
         res
       else:
         # If ``epoch`` not present then the RANDAO mix for the epoch of

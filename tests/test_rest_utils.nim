@@ -10,11 +10,16 @@
 
 import
   std/sequtils,
-  unittest2,
+  chronos/unittest2/asynctests,
+  chronos/apps/http/httpclient,
+  ../beacon_chain/[beacon_chain_db, beacon_node],
   ../beacon_chain/spec/datatypes/deneb,
-  ../beacon_chain/rpc/rest_utils
+  ../beacon_chain/rpc/rest_utils,
+  ./teststateutil
 
-from ../beacon_chain/rpc/rest_beacon_api import getStatus
+from std/uri import parseUri
+from ../beacon_chain/rpc/rest_beacon_api import
+  getStatus, installBeaconApiHandlers
 
 func makeBlobs(tags: openArray[byte]): seq[deneb.Blob] =
   # A `Blob` is 128 KiB: fill the blobs in place on the heap and compare them
@@ -108,3 +113,60 @@ suite "REST API utilities - validator status":
           ValidatorFilterKind.ActiveExiting
         validator.getStatus(balance, Epoch(9)).get() ==
           ValidatorFilterKind.ExitedUnslashed
+
+suite "REST API utilities - state RANDAO":
+  const
+    stateEpoch = Epoch(EPOCHS_PER_HISTORICAL_VECTOR + 10)
+    oldestEpoch = stateEpoch - EPOCHS_PER_HISTORICAL_VECTOR + 1
+
+  proc checkRandaoEpochs(cfg: RuntimeConfig) {.async.} =
+    # Checkpoint state without earlier history, one mix per epoch
+    let state = initGenesisState(cfg)
+    withState(state[]):
+      forkyState.data.slot = stateEpoch.start_slot
+      forkyState.data.latest_block_header.slot = stateEpoch.start_slot
+      for epoch in oldestEpoch .. stateEpoch:
+        forkyState.data.randao_mixes[epoch mod EPOCHS_PER_HISTORICAL_VECTOR] =
+          eth2digest(uint_to_bytes(epoch.uint64))
+      forkyState.root = hash_tree_root(forkyState.data)
+    let db = BeaconChainDB.new("", cfg, inMemory = true)
+    ChainDAGRef.preInit(db, state[])
+
+    let node = BeaconNode(
+      dag: ChainDAGRef.init(
+        cfg, db, newClone(ValidatorMonitor.init(cfg)), {}))
+    var router = RestRouter.init(proc(p: string, v: string): int = 0)
+    router.installBeaconApiHandlers(node)
+    let
+      server = RestServerRef.new(router, initTAddress("127.0.0.1:0")).get
+      session = HttpSessionRef.new()
+    server.start()
+
+    proc getRandao(epoch: Epoch): Future[HttpResponseTuple] {.async.} =
+      await session.fetch(parseUri(
+        "http://" & $server.localAddress() &
+        "/eth/v1/beacon/states/head/randao?epoch=" & $epoch))
+
+    for epoch in [oldestEpoch, stateEpoch - 1, stateEpoch]:
+      let response = await getRandao(epoch)
+      check response.status == 200
+      if response.status == 200:
+        check RestJson.decode(
+          response.data, GetStateRandaoResponse).data.randao ==
+            eth2digest(uint_to_bytes(epoch.uint64))
+
+    for epoch in [GENESIS_EPOCH, oldestEpoch - 1, stateEpoch + 1]:
+      let response = await getRandao(epoch)
+      check response.status == 400
+
+    await session.closeWait()
+    await server.stop()
+    await server.closeWait()
+
+  asyncTest "RANDAO of a phase0 state for the epochs in randao_mixes":
+    await checkRandaoEpochs(defaultRuntimeConfig)
+
+  asyncTest "RANDAO of an Altair state for the epochs in randao_mixes":
+    var cfg = defaultRuntimeConfig
+    cfg.ALTAIR_FORK_EPOCH = GENESIS_EPOCH
+    await checkRandaoEpochs(cfg)
