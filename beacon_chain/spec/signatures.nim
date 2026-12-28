@@ -188,7 +188,7 @@ proc verify_attestation_signature*(
 func verify_attestation_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     attestation_data: AttestationData,
-    pubkeys: seq[XMSSPubkey], signature: SomeSig): bool =
+    pubkeys: seq[XMSSPubkey], signature: SomeSig | seq[XMSSSignature]): bool =
   false
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/electra/beacon-chain.md#new-is_valid_deposit_signature

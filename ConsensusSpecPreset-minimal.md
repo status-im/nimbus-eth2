@@ -4092,6 +4092,37 @@ ConsensusSpecPreset-minimal
 + EF - Heze - Transition - transition_with_voluntary_exit_right_after_fork [Preset: minimal] OK
 + EF - Heze - Transition - transition_with_voluntary_exit_right_before_fork [Preset: minimal OK
 ```
+## EF - Izar - Operations - Attester Slashing  [Preset: minimal]
+```diff
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_all_empty_indices           OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att1_bad_extra_index        OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att1_duplicate_index_double OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att1_duplicate_index_normal OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att1_empty_indices          OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att1_high_index             OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att2_bad_extra_index        OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att2_duplicate_index_double OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att2_duplicate_index_normal OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att2_empty_indices          OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att2_high_index             OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_no_double_or_surround       OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_participants_already_slashe OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_same_data                   OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_unsorted_att_1              OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_unsorted_att_2              OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - already_exited_long_ago             OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - already_exited_recent               OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - attestation_from_future             OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - basic_double                        OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - basic_surround                      OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - low_balances                        OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - misc_balances                       OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - proposer_index_slashed              OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - target_epoch_2_pow_29               OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - target_epoch_2_pow_53               OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - target_epoch_max                    OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - with_effective_balance_disparity    OK
+```
 ## EF - Izar - Operations - Deposit Request  [Preset: minimal]
 ```diff
 + [Valid]   EF - Izar - Operations - Deposit Request - bls_deposit_request_is_ignored        OK

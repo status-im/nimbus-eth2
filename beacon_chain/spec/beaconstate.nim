@@ -827,6 +827,7 @@ func finalizedValidatorCount*(state: ForkyBeaconState): int =
   res
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#is_valid_indexed_attestation
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-is_valid_indexed_attestation
 proc is_valid_indexed_attestation*(
     state: ForkyBeaconState,
     # phase0.SomeIndexedAttestation | electra.SomeIndexedAttestation |
@@ -835,7 +836,8 @@ proc is_valid_indexed_attestation*(
     indexed_attestation:
       phase0.IndexedAttestation | phase0.TrustedIndexedAttestation |
       electra.IndexedAttestation | electra.TrustedIndexedAttestation |
-      gloas.IndexedAttestation | gloas.TrustedIndexedAttestation,
+      gloas.IndexedAttestation | gloas.TrustedIndexedAttestation |
+      izar.IndexedAttestation,
     flags: UpdateFlags): Result[void, cstring] =
   ## Check if ``indexed_attestation`` is not empty, has sorted and unique
   ## indices and has a valid aggregate signature.
@@ -854,6 +856,14 @@ proc is_valid_indexed_attestation*(
 
   if not isSortedAndUnique(indexed_attestation.attesting_indices.asSeq):
     return err("indexed attestation: indices not sorted and unique")
+
+  debugIzarComment "once izar.BeaconBlockBody is updated, mask pre-Izar slashings in callers, check typeof(state).kind here, and rm the IndexedAttestation types from `kind`"
+  when typeof(indexed_attestation).kind >= ConsensusFork.Izar:
+    # [Modified in Izar:EIP8530:EIP8558]
+    # Verify one signature for each index
+    if len(indexed_attestation.signature) !=
+        len(indexed_attestation.attesting_indices):
+      return err("indexed attestation: signature count mismatch")
 
   # Verify aggregate signature
   if not (skipBlsValidation in flags or indexed_attestation.signature is TrustedSig):
