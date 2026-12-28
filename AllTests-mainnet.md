@@ -517,6 +517,10 @@ AllTests-mainnet
 + Malformed era file names are rejected                                                      OK
 + eraFileName round-trips through fromEraFile                                                OK
 ```
+## Error responses
+```diff
++ Response codes that are not in the specification                                           OK
+```
 ## Eth2 specific discovery tests
 ```diff
 + Attestation subnet query                                                                   OK
