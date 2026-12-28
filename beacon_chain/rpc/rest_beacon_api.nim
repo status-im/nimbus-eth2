@@ -1109,12 +1109,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
             debugIzarComment("data columns")
             await node.router.routeSignedBeaconBlock(
               forkyBlck, checkValidator = true)
-          elif consensusFork == ConsensusFork.Heze:
-            debugHezeComment "stub: heze block routing"
-            debugHezeComment("data columns")
-            await node.router.routeSignedBeaconBlock(
-              forkyBlck, checkValidator = true)
-          elif consensusFork == ConsensusFork.Gloas:
+          elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Heze:
             let routed = await node.router.routeSignedBeaconBlock(
               forkyBlck, checkValidator = true)
             # If a builder-API bid won, hand the signed block back to the builder

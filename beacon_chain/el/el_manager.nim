@@ -865,7 +865,7 @@ proc getBlobsV2*(
 
 proc getBlobsV4*(
     m: ELManager,
-    blck: gloas.SignedBeaconBlock,
+    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
     columns: ColumnMap
 ): Future[Opt[seq[Opt[BlobCellsAndProofsV1]]]] {.
     async: (raises: [CancelledError], raw: true)
