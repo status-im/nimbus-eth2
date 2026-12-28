@@ -3872,6 +3872,64 @@ ConsensusSpecPreset-mainnet
 + EF - Heze - Transition - transition_with_random_half_participation [Preset: mainnet]       OK
 + EF - Heze - Transition - transition_with_random_three_quarters_participation [Preset: main OK
 ```
+## EF - Izar - Operations - Deposit Request  [Preset: mainnet]
+```diff
++ [Valid]   EF - Izar - Operations - Deposit Request - bls_deposit_request_is_ignored        OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request__builder_cred OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request__builder_pubk OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request__builder_pubk OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_eth1_credenti OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_extra_gwei    OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_greater_than_ OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_invalid_sig   OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_max_effective OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_min_activatio OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_pending_depos OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_top_up_invali OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_top_up_min_ac OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_top_up_still_ OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_undefined_cre OK
++ [Valid]   EF - Izar - Operations - Deposit Request - xmss_deposit_request                  OK
+```
+## EF - Izar - Operations - Proposer Slashing  [Preset: mainnet]
+```diff
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_different_proposer_indices  OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_headers_are_same_sigs_are_d OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_headers_are_same_sigs_are_s OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_incorrect_proposer_index    OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_proposer_is_not_activated   OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_proposer_is_slashed         OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_proposer_is_withdrawn       OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_proposer_withdrawable_curre OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_slots_of_different_epochs   OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_slots_same_epoch_different_ OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - basic                               OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - block_header_from_future            OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - block_header_from_past              OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_deletion_current_ep OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_deletion_current_ep OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_deletion_current_ep OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_deletion_previous_e OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_deletion_previous_e OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_deletion_previous_e OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_deletion_too_late   OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_empty_current_epoch OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_empty_old_epoch     OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_empty_previous_epoc OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_not_deleted_foreign OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - header_slot_at_epoch_end            OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - header_slot_at_epoch_start          OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - headers_differ_multiple_roots       OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - headers_differ_only_body_root       OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - headers_differ_only_state_root      OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - proposer_activated_current_epoch    OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - proposer_index_last                 OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - proposer_index_zero                 OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - proposer_withdrawable_next_epoch    OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - self_slashing_future_slot           OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - slash_proposer_outside_attesting_se OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - slashed_and_proposer_index_the_same OK
+```
 ## EF - Izar - Operations - Withdrawals  [Preset: mainnet]
 ```diff
 + [Valid]   EF - Izar - Operations - Withdrawals - all_builder_withdrawals_zero_balance      OK

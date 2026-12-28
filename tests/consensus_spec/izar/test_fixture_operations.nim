@@ -9,6 +9,8 @@
 {.used.}
 
 import
+  # Utilities
+  chronicles,
   # Beacon chain internals
   ../../../beacon_chain/spec/state_transition_block,
   ../../../beacon_chain/spec/datatypes/izar,
@@ -17,13 +19,75 @@ import
   ../fixtures_utils, ../os_ops,
   ../../helpers/debug_state
 
+from ../../../beacon_chain/spec/beaconstate import get_state_exit_queue_info
+
 const
-  OpDir            = SszTestsDir/const_preset/"izar"/"operations"
-  OpWithdrawalsDir = OpDir/"withdrawals"
+  OpDir                 = SszTestsDir/const_preset/"izar"/"operations"
+  OpDepositRequestDir   = OpDir/"deposit_request"
+  OpProposerSlashingDir = OpDir/"proposer_slashing"
+  OpWithdrawalsDir      = OpDir/"withdrawals"
 
   baseDescription = "EF - Izar - Operations - "
 
-debugIzarComment "only withdrawals are implemented"
+debugIzarComment "other operations are not implemented"
+
+proc runTest[T, U](
+    testSuiteDir, opName, applyFile: string, applyProc: U,
+    identifier: string) =
+  let
+    testDir = testSuiteDir / "pyspec_tests" / identifier
+    isValid = fileExists(testDir/"post.ssz_snappy")
+    prefix = if isValid: "[Valid]   " else: "[Invalid] "
+
+  test prefix & baseDescription & opName & " - " & identifier:
+    let
+      preState = parseTest(testDir/"pre.ssz_snappy", SSZ, ref izar.BeaconState)
+      done = applyProc(
+        preState[], parseTest(testDir/(applyFile & ".ssz_snappy"), SSZ, T))
+
+    if isValid:
+      let postState =
+        parseTest(testDir/"post.ssz_snappy", SSZ, ref izar.BeaconState)
+      check:
+        done.isOk()
+        hash_tree_root(preState[]) == hash_tree_root(postState[])
+      reportDiff(preState, postState)
+    else:
+      check: done.isErr() # No post state = processing should fail
+
+suite baseDescription & "Deposit Request " & preset():
+  func applyDepositRequest(
+      preState: var izar.BeaconState, depositRequest: DepositRequest):
+      Result[void, cstring] =
+    process_deposit_request(
+      defaultRuntimeConfig, preState, depositRequest, {})
+
+  for path in walkTests(OpDepositRequestDir):
+    runTest[DepositRequest, typeof applyDepositRequest](
+      OpDepositRequestDir, "Deposit Request", "deposit_request",
+      applyDepositRequest, path)
+
+suite baseDescription & "Proposer Slashing " & preset():
+  proc applyProposerSlashing(
+      preState: var izar.BeaconState, proposerSlashing: izar.ProposerSlashing):
+      Result[void, cstring] =
+    var cache: StateCache
+    doAssert (? process_proposer_slashing(
+      defaultRuntimeConfig, preState, proposerSlashing, {skipBlsValidation},
+      get_state_exit_queue_info(preState), cache))[0] > 0.Gwei
+    ok()
+
+  for path in walkTests(OpProposerSlashingDir):
+    debugIzarComment "needs xmss_verify"
+    if path in ["invalid_incorrect_sig_1",
+                "invalid_incorrect_sig_1_and_2",
+                "invalid_incorrect_sig_1_and_2_swap",
+                "invalid_incorrect_sig_2",
+                "invalid_proposer_outside_attesting_set_unsigned_header"]:
+      continue
+    runTest[izar.ProposerSlashing, typeof applyProposerSlashing](
+      OpProposerSlashingDir, "Proposer Slashing", "proposer_slashing",
+      applyProposerSlashing, path)
 
 suite baseDescription & "Withdrawals " & preset():
   for path in walkTests(OpWithdrawalsDir):

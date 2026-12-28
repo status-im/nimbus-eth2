@@ -119,7 +119,7 @@ proc verify_block_signature*(
 func verify_block_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest, slot: Slot,
     blck: Eth2Digest | izar.SomeBeaconBlock | BeaconBlockHeader,
-    pubkey: XMSSPubkey, signature: SomeSig): bool =
+    pubkey: XMSSPubkey, signature: SomeSig | XMSSSignature): bool =
   false
 
 func compute_aggregate_and_proof_signing_root*(

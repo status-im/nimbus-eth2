@@ -147,7 +147,8 @@ func is_slashable_validator(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/phase0/beacon-chain.md#proposer-slashings
 proc check_proposer_slashing*(
-    state: ForkyBeaconState, proposer_slashing: SomeProposerSlashing,
+    state: ForkyBeaconState,
+    proposer_slashing: SomeProposerSlashing | izar.ProposerSlashing,
     flags: UpdateFlags):
     Result[ValidatorIndex, cstring] =
 
@@ -195,9 +196,11 @@ proc check_proposer_slashing*(
     check_proposer_slashing(forkyState.data, proposer_slashing, flags)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.6/specs/phase0/beacon-chain.md#proposer-slashings
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_proposer_slashing
 proc process_proposer_slashing*(
     cfg: RuntimeConfig, state: var ForkyBeaconState,
-    proposer_slashing: SomeProposerSlashing, flags: UpdateFlags,
+    proposer_slashing: SomeProposerSlashing | izar.ProposerSlashing,
+    flags: UpdateFlags,
     exit_queue_info: ExitQueueInfo, cache: var StateCache):
     Result[(Gwei, ExitQueueInfo), cstring] =
   let proposer_index = ? check_proposer_slashing(state, proposer_slashing, flags)
@@ -382,6 +385,7 @@ proc process_deposit*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.11/specs/electra/beacon-chain.md#new-process_deposit_request
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.11/specs/fulu/beacon-chain.md#modified-process_deposit_request
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_deposit_request
 func process_deposit_request*(
     cfg: RuntimeConfig,
     state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
@@ -393,6 +397,11 @@ func process_deposit_request*(
     if state.deposit_requests_start_index ==
         UNSET_DEPOSIT_REQUESTS_START_INDEX:
       state.deposit_requests_start_index = deposit_request.index
+
+  when typeof(state).kind >= ConsensusFork.Izar:
+    # [New in Izar:EIP8530]
+    if is_legacy_pubkey(deposit_request.pubkey):
+      return ok()
 
   # Create pending deposit
   if state.pending_deposits.add(PendingDeposit(
