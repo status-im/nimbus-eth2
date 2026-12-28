@@ -16,6 +16,7 @@ import
 
 from std/algorithm import fill, isSorted, sort
 from std/sequtils import anyIt, mapIt
+from stew/objects import isZeroMemory
 from ./deposit_sig_cache import verify_deposit_signature_cached
 from ./helpers import is_builder_withdrawal_credential
 
@@ -52,20 +53,21 @@ func is_compounding_withdrawal_credential*(
   withdrawal_credentials.data[0] == COMPOUNDING_WITHDRAWAL_PREFIX
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.7/specs/electra/beacon-chain.md#new-has_compounding_withdrawal_credential
-func has_compounding_withdrawal_credential*(
-    consensusFork: static ConsensusFork, validator: Validator): bool =
+func has_compounding_withdrawal_credential*(validator: Validator): bool =
   ## Check if ``validator`` has an 0x02 prefixed "compounding" withdrawal
   ## credential.
   is_compounding_withdrawal_credential(validator.withdrawal_credentials)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-beta.0/specs/electra/beacon-chain.md#new-get_max_effective_balance
-func get_max_effective_balance*(
-    consensusFork: static ConsensusFork, validator: Validator): Gwei =
+func get_max_effective_balance*(validator: Validator): Gwei =
   ## Get max effective balance for ``validator``.
-  if has_compounding_withdrawal_credential(consensusFork, validator):
+  if has_compounding_withdrawal_credential(validator):
     MAX_EFFECTIVE_BALANCE_ELECTRA.Gwei
   else:
     MIN_ACTIVATION_BALANCE.Gwei
+
+func get_max_effective_balance*(validator: izar.Validator): Gwei =
+  validator.max_effective_balance
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-alpha.3/specs/phase0/beacon-chain.md#deposits
 # https://github.com/ethereum/consensus-specs/blob/v1.3.0/specs/altair/beacon-chain.md#modified-apply_deposit
@@ -106,7 +108,7 @@ func get_validator_from_deposit*(
   )
 
   # [Modified in Electra:EIP7251]
-  let max_effective_balance = get_max_effective_balance(type(state).kind, validator)
+  let max_effective_balance = get_max_effective_balance(validator)
   validator.effective_balance = min(
     amount - amount mod static(Gwei(EFFECTIVE_BALANCE_INCREMENT)),
     max_effective_balance)
@@ -1575,21 +1577,31 @@ func has_eth1_withdrawal_credential*(validator: Validator): bool =
   validator.withdrawal_credentials.data[0] == ETH1_ADDRESS_WITHDRAWAL_PREFIX
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-beta.0/specs/electra/beacon-chain.md#new-has_execution_withdrawal_credential
-func has_execution_withdrawal_credential*(
-    consensusFork: static ConsensusFork, validator: Validator): bool =
+func has_execution_withdrawal_credential*(validator: Validator): bool =
   ## Check if ``validator`` has a 0x01 or 0x02 prefixed withdrawal credential.
-  has_compounding_withdrawal_credential(consensusFork, validator) or
+  has_compounding_withdrawal_credential(validator) or
     has_eth1_withdrawal_credential(validator)
+
+func has_execution_withdrawal_credential*(validator: izar.Validator): bool =
+  not validator.execution_address.isZeroMemory
+
+func execution_address(validator: Validator): ExecutionAddress =
+  var address {.noinit.}: ExecutionAddress
+  assign(
+    distinctBase(address),
+    validator.withdrawal_credentials.data.toOpenArray(12, 31))
+  address
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.9/specs/capella/beacon-chain.md#is_fully_withdrawable_validator
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.3/specs/electra/beacon-chain.md#updated-is_fully_withdrawable_validator
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-is_fully_withdrawable_validator
 func is_fully_withdrawable_validator(
-    fork: static ConsensusFork, validator: Validator, balance: Gwei,
-    epoch: Epoch): bool =
+    fork: static ConsensusFork, validator: Validator | izar.Validator,
+    balance: Gwei, epoch: Epoch): bool =
   ## Check if ``validator`` is fully withdrawable.
   when fork >= ConsensusFork.Electra:
     # [Modified in Electra:EIP7251]
-    has_execution_withdrawal_credential(fork, validator) and
+    has_execution_withdrawal_credential(validator) and
       validator.withdrawable_epoch <= epoch and balance > 0.Gwei
   else:
     has_eth1_withdrawal_credential(validator) and
@@ -1597,18 +1609,20 @@ func is_fully_withdrawable_validator(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.5/specs/capella/beacon-chain.md#is_partially_withdrawable_validator
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/electra/beacon-chain.md#modified-is_partially_withdrawable_validator
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-is_partially_withdrawable_validator
 func is_partially_withdrawable_validator(
-    fork: static ConsensusFork, validator: Validator, balance: Gwei): bool =
+    fork: static ConsensusFork, validator: Validator | izar.Validator,
+    balance: Gwei): bool =
   ## Check if ``validator`` is partially withdrawable.
   when fork >= ConsensusFork.Electra:
     # [Modified in Electra:EIP7251]
     let
-      max_effective_balance = get_max_effective_balance(fork, validator)
+      max_effective_balance = get_max_effective_balance(validator)
       has_max_effective_balance =
         validator.effective_balance == max_effective_balance
       has_excess_balance =
         balance > max_effective_balance  # [Modified in Electra:EIP7251]
-    has_execution_withdrawal_credential(fork, validator) and
+    has_execution_withdrawal_credential(validator) and
       has_max_effective_balance and has_excess_balance
   else:
     let
@@ -1685,7 +1699,7 @@ template get_effective_balance_update*(
       state.validators.item(vidx).max_effective_balance)
   else:
     let effective_balance_limit =
-      if has_compounding_withdrawal_credential(consensusFork, state.validators.item(vidx)):
+      if has_compounding_withdrawal_credential(state.validators.item(vidx)):
         MAX_EFFECTIVE_BALANCE_ELECTRA.Gwei
       else:
         MIN_ACTIVATION_BALANCE.Gwei
@@ -1836,7 +1850,7 @@ template get_expected_withdrawals_with_partial_count_aux*(
         index: withdrawal_index,
         validator_index: validator_index,
         # [Modified in Electra:EIP7251]
-        amount: balance - get_max_effective_balance(type(state).kind, validator))
+        amount: balance - get_max_effective_balance(validator))
       w.address.data[0..19] = validator.withdrawal_credentials.data[12..^1]
       withdrawals.add w
       withdrawal_index = WithdrawalIndex(withdrawal_index + 1)
@@ -1934,7 +1948,7 @@ func get_balance_after_withdrawals(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.1/specs/electra/beacon-chain.md#new-is_eligible_for_partial_withdrawals
 func is_eligible_for_partial_withdrawals(
-    validator: Validator, balance: Gwei): bool =
+    validator: Validator | izar.Validator, balance: Gwei): bool =
   ## Check if ``validator`` can process a pending partial withdrawal.
   let
     has_sufficient_effective_balance =
@@ -1945,6 +1959,7 @@ func is_eligible_for_partial_withdrawals(
     has_sufficient_effective_balance and has_excess_balance
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.2/specs/electra/beacon-chain.md#new-get_pending_partial_withdrawals
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_pending_partial_withdrawals
 func get_pending_partial_withdrawals(
     state: gloas.BeaconState | heze.BeaconState | izar.BeaconState,
     withdrawal_index: WithdrawalIndex, prior_withdrawals: seq[Withdrawal]):
@@ -1977,12 +1992,10 @@ func get_pending_partial_withdrawals(
     if is_eligible_for_partial_withdrawals(validator, balance):
       let withdrawal_amount =
         min(balance - Gwei(MIN_ACTIVATION_BALANCE), withdrawal.amount)
-      var address {.noinit.}: ExecutionAddress
-      distinctBase(address)[0 .. 19] = validator.withdrawal_credentials.data.toOpenArray(12, 31)
       withdrawals.add(Withdrawal(
           index: withdrawal_index,
           validator_index: validator_index,
-          address: address,
+          address: validator.execution_address,
           amount: withdrawal_amount))
       withdrawal_index += WithdrawalIndex(1)
 
@@ -2049,6 +2062,7 @@ func get_builders_sweep_withdrawals(
   (withdrawals, withdrawal_index, processed_count)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.2/specs/electra/beacon-chain.md#modified-get_validators_sweep_withdrawals
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_validators_sweep_withdrawals
 func get_validators_sweep_withdrawals(
     state: gloas.BeaconState | heze.BeaconState | izar.BeaconState,
     withdrawal_index: WithdrawalIndex,
@@ -2079,15 +2093,12 @@ func get_validators_sweep_withdrawals(
       validator = state.validators.item(validator_index)
       balance =
         get_balance_after_withdrawals(state, validator_index, all_withdrawals)
-    var address {.noinit.}: ExecutionAddress
-    distinctBase(address)[0 .. 19] =
-      validator.withdrawal_credentials.data.toOpenArray(12, 31)
     if is_fully_withdrawable_validator(
         state.typeof.kind, validator, balance, epoch):
       withdrawals.add(Withdrawal(
         index: withdrawal_index,
         validator_index: validator_index,
-        address: address,
+        address: validator.execution_address,
         amount: balance))
       withdrawal_index += WithdrawalIndex(1)
     elif is_partially_withdrawable_validator(
@@ -2095,9 +2106,8 @@ func get_validators_sweep_withdrawals(
       withdrawals.add(Withdrawal(
         index: withdrawal_index,
         validator_index: validator_index,
-        address: address,
-        amount:
-          balance - get_max_effective_balance(state.typeof.kind, validator)))
+        address: validator.execution_address,
+        amount: balance - get_max_effective_balance(validator)))
       withdrawal_index += WithdrawalIndex(1)
 
     validator_index = (validator_index + 1) mod lenu64(state.validators)
@@ -2107,7 +2117,7 @@ func get_validators_sweep_withdrawals(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#modified-get_expected_withdrawals
 func get_expected_withdrawals*(
-    state: gloas.BeaconState | heze.BeaconState,
+    state: gloas.BeaconState | heze.BeaconState | izar.BeaconState,
     extra_builder_payment = Opt.none(BuilderPendingWithdrawal)):
     ExpectedWithdrawals =
   # Get builder withdrawals
@@ -2146,12 +2156,6 @@ func get_expected_withdrawals*(
     # [New in Gloas:EIP7732]
     processed_builders_sweep_count: processed_builders_sweep_count,
     processed_sweep_withdrawals_count: processed_validators_sweep_count)
-
-func get_expected_withdrawals*(
-    state: izar.BeaconState,
-    extra_builder_payment = Opt.none(BuilderPendingWithdrawal)):
-    ExpectedWithdrawals =
-  default(ExpectedWithdrawals)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/altair/beacon-chain.md#get_next_sync_committee
 func get_next_sync_committee*(
@@ -2925,7 +2929,7 @@ func upgrade_to_next*(
   # Ensure early adopters of compounding credentials go through the activation
   # churn
   for index, validator in post.validators:
-    if has_compounding_withdrawal_credential(type(post).kind, validator):
+    if has_compounding_withdrawal_credential(validator):
       queue_excess_active_balance(post, index.uint64)
 
   # result = post

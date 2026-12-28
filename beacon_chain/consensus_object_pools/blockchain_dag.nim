@@ -2835,7 +2835,7 @@ func checkCompoundingChanges(
   withState(state):
     when consensusFork < ConsensusFork.Izar:
       anyIt(vis, has_compounding_withdrawal_credential(
-        consensusFork, forkyState.data.validators[it]))
+        forkyState.data.validators[it]))
     else:
       false
 
