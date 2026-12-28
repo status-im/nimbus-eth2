@@ -475,7 +475,7 @@ type
     kzg_proofs*: fulu.KzgProofs
     blobs*: Blobs
 
-template toRaw*(v: XMSSSignature): auto = v.data
+template toRaw*(v: XMSSPubkey | XMSSSignature): auto = v.data
 
 iterator vindices*(a: HashSeq[Validator]): ValidatorIndex =
   static: doAssert distinctBase(ValidatorIndex) is uint32

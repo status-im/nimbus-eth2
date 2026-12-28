@@ -16,6 +16,8 @@ import
 
 from std/algorithm import fill, isSorted, sort
 from std/sequtils import anyIt, mapIt
+from eth/common/hashes import keccak256
+from stew/arrayops import `&`
 from stew/objects import isZeroMemory
 from ./deposit_sig_cache import verify_deposit_signature_cached
 from ./helpers import is_builder_withdrawal_credential
@@ -94,7 +96,7 @@ func get_validator_from_deposit*(
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-beta.0/specs/electra/beacon-chain.md#modified-get_validator_from_deposit
 func get_validator_from_deposit*(
     state: electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
-           heze.BeaconState | izar.BeaconState,
+           heze.BeaconState,
     pubkey: ValidatorPubKey,
     withdrawal_credentials: Eth2Digest, amount: Gwei): Validator =
   var validator = Validator(
@@ -115,16 +117,89 @@ func get_validator_from_deposit*(
 
   validator
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_validator_from_deposit
+func get_validator_from_deposit(
+    pubkey: XMSSPubkey, vrf_root: VRFRoot, withdrawal_credentials: Eth2Digest,
+    amount: Gwei): izar.Validator =
+  # [New in Izar:EIP8148:EIP8561]
+  let
+    increments =
+      uint16.fromBytesLE(withdrawal_credentials.data.toOpenArray(1, 2))
+    requested_threshold = EFFECTIVE_BALANCE_INCREMENT.Gwei * increments.uint64
+    sweep_threshold =
+      if requested_threshold < MIN_ACTIVATION_BALANCE.Gwei or
+          requested_threshold > MAX_EFFECTIVE_BALANCE_IZAR.Gwei:
+        MAX_EFFECTIVE_BALANCE_IZAR.Gwei
+      else:
+        requested_threshold
+
+  var validator = izar.Validator(
+    pubkey: pubkey,
+    vrf_root: vrf_root,
+    max_effective_balance: sweep_threshold,
+    effective_balance: min(
+      amount - amount mod EFFECTIVE_BALANCE_INCREMENT.Gwei, sweep_threshold),
+    activation_eligibility_epoch: FAR_FUTURE_EPOCH,
+    activation_epoch: FAR_FUTURE_EPOCH,
+    exit_epoch: FAR_FUTURE_EPOCH,
+    withdrawable_epoch: FAR_FUTURE_EPOCH)
+  assign(
+    distinctBase(validator.execution_address),
+    withdrawal_credentials.data.toOpenArray(12, 31))
+  validator
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-is_legacy_pubkey
+func is_legacy_pubkey*(pubkey: ValidatorPubKey): bool =
+  ## Check if ``pubkey`` is a BLS public key rather than an XMSS public key.
+  pubkey.blob.toOpenArray(0, 7) != XMSS_DEPOSIT_PREFIX
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-compute_deposit_pubkey
+func compute_deposit_pubkey*(
+    pubkey: ValidatorPubKey, withdrawal_credentials: Eth2Digest): XMSSPubkey =
+  ## Return the XMSS public key that a deposit naming ``pubkey`` with
+  ## ``withdrawal_credentials`` is for.
+  var res: XMSSPubkey
+  if is_legacy_pubkey(pubkey):
+    assign(
+      res.data.toOpenArray(0, 31),
+      keccak256(pubkey.blob & withdrawal_credentials.data &
+        [LEGACY_DEPOSIT_PUBKEY_DOMAIN]).data)
+  else:
+    assign(res.data, pubkey.blob.toOpenArray(8, 47))
+  res
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-compute_legacy_vrf_root
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-compute_deposit_vrf_root
+func compute_deposit_vrf_root(deposit_data: DepositData): VRFRoot =
+  ## Return the VRF root of the validator that ``deposit_data`` creates.
+  var res: VRFRoot
+  if is_legacy_pubkey(deposit_data.pubkey):
+    assign(
+      res.data.toOpenArray(0, 31),
+      keccak256(deposit_data.pubkey.blob & [LEGACY_VRF_ROOT_DOMAIN]).data)
+  else:
+    assign(res.data, deposit_data.signature.blob.toOpenArray(0, 39))
+  res
+
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.7/specs/electra/beacon-chain.md#modified-add_validator_to_registry
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-add_validator_to_registry
 func add_validator_to_registry*(
     state: var ForkyBeaconState, deposit_data: DepositData, amount: Gwei):
     Result[void, cstring] =
   const consensusFork = typeof(state).kind
 
   # New validator! Add validator and balance entries
-  if not state.validators.add(get_validator_from_deposit(
-      state, deposit_data.pubkey, deposit_data.withdrawal_credentials, amount)):
-    return err("apply_deposit: too many validators")
+  when consensusFork >= ConsensusFork.Izar:
+    state.validators.add get_validator_from_deposit(
+      compute_deposit_pubkey(
+        deposit_data.pubkey, deposit_data.withdrawal_credentials),
+      compute_deposit_vrf_root(deposit_data),
+      deposit_data.withdrawal_credentials, amount)
+  else:
+    if not state.validators.add(get_validator_from_deposit(
+        state, deposit_data.pubkey, deposit_data.withdrawal_credentials,
+        amount)):
+      return err("apply_deposit: too many validators")
 
   when consensusFork >= ConsensusFork.Gloas:
     state.balances.add amount
