@@ -159,9 +159,12 @@ template rewardsTestSuite*(consensusFork: static ConsensusFork): untyped =
     RewardsDirBasic = RewardsDirBase/"basic"/"pyspec_tests"
     RewardsDirLeak = RewardsDirBase/"leak"/"pyspec_tests"
     RewardsDirRandom = RewardsDirBase/"random"/"pyspec_tests"
+    RewardsDirs = @[RewardsDirBasic, RewardsDirLeak, RewardsDirRandom] & (
+      when consensusFork == ConsensusFork.Phase0: @[]
+      else: @[RewardsDirBase/"inactivity_scores"/"pyspec_tests"])
 
   suite "EF - " & forkName & " - Rewards " & preset():
-    for rewardsDir in [RewardsDirBasic, RewardsDirLeak, RewardsDirRandom]:
+    for rewardsDir in RewardsDirs:
       for kind, path in walkDir(rewardsDir, relative = true, checkDir = true):
         test "EF - " & forkName & " - Rewards - " & path & preset():
           runRewardsTest(rewardsDir, path, consensusFork.BeaconState)

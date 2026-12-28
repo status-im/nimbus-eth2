@@ -4092,6 +4092,89 @@ ConsensusSpecPreset-minimal
 + EF - Heze - Transition - transition_with_voluntary_exit_right_after_fork [Preset: minimal] OK
 + EF - Heze - Transition - transition_with_voluntary_exit_right_before_fork [Preset: minimal OK
 ```
+## EF - Izar - Operations - Withdrawals  [Preset: minimal]
+```diff
++ [Valid]   EF - Izar - Operations - Withdrawals - all_builder_withdrawals_zero_balance      OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_and_pending_leave_room_for_sweep  OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_max_minus_one_plus_one_regular    OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_after_pending_withdrawal    OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_index_wrap_around           OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_not_withdrawable_skipped    OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_withdrawals_limit           OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_zero_balance_skipped        OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_uses_fee_recipient_address        OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_withdrawal_insufficient_balance   OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_withdrawal_insufficient_balance_r OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_withdrawals_processed_order       OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_zero_withdrawal_amount            OK
++ [Valid]   EF - Izar - Operations - Withdrawals - compounding_validator_partial_withdrawal  OK
++ [Valid]   EF - Izar - Operations - Withdrawals - duplicate_builder_index_in_pending_withdr OK
++ [Valid]   EF - Izar - Operations - Withdrawals - early_return_empty_parent_block           OK
++ [Valid]   EF - Izar - Operations - Withdrawals - empty_parent_preserves_populated_expected OK
++ [Valid]   EF - Izar - Operations - Withdrawals - full_pending_withdrawals_but_first_skippe OK
++ [Valid]   EF - Izar - Operations - Withdrawals - full_pending_withdrawals_but_first_skippe OK
++ [Valid]   EF - Izar - Operations - Withdrawals - full_pending_withdrawals_but_first_skippe OK
++ [Valid]   EF - Izar - Operations - Withdrawals - maximum_withdrawals_per_payload_limit     OK
++ [Valid]   EF - Izar - Operations - Withdrawals - multiple_builder_sweep_withdrawals        OK
++ [Valid]   EF - Izar - Operations - Withdrawals - multiple_builder_withdrawals              OK
++ [Valid]   EF - Izar - Operations - Withdrawals - no_builders_max_pending_with_sweep_spillo OK
++ [Valid]   EF - Izar - Operations - Withdrawals - no_builders_no_pending_max_sweep_withdraw OK
++ [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_compound OK
++ [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_compound OK
++ [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_compound OK
++ [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_compound OK
++ [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_compound OK
++ [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_compound OK
++ [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_legacy_e OK
++ [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_legacy_m OK
++ [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_legacy_m OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_at_max                OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_at_max_mixed_with_swe OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_exiting_validator     OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_low_effective_balance OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_mixed_with_sweep_and_ OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_next_epoch            OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_no_excess_balance     OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_one_skipped_one_effec OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_processing            OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_processing_exceeds_li OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_two_partial_withdrawa OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_two_partial_withdrawa OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_with_effective_sweep_ OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_with_ineffective_swee OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_with_ineffective_swee OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_with_sweep_different_ OK
++ [Valid]   EF - Izar - Operations - Withdrawals - random_0                                  OK
++ [Valid]   EF - Izar - Operations - Withdrawals - random_partial_withdrawals_1              OK
++ [Valid]   EF - Izar - Operations - Withdrawals - random_partial_withdrawals_2              OK
++ [Valid]   EF - Izar - Operations - Withdrawals - random_partial_withdrawals_3              OK
++ [Valid]   EF - Izar - Operations - Withdrawals - random_partial_withdrawals_4              OK
++ [Valid]   EF - Izar - Operations - Withdrawals - random_partial_withdrawals_5              OK
++ [Valid]   EF - Izar - Operations - Withdrawals - single_builder_sweep_withdrawal           OK
++ [Valid]   EF - Izar - Operations - Withdrawals - single_builder_withdrawal                 OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_excess_balance_but_no_max_effecti OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_excess_balance_but_no_max_effecti OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_max_partial_withdrawable          OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_max_plus_one_withdrawable         OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_mixed_fully_and_partial_withdrawa OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_mixed_fully_and_partial_withdrawa OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_no_excess_balance                 OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_no_excess_balance_compounding     OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_no_max_effective_balance          OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_no_max_effective_balance_compound OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_one_full_withdrawal               OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_one_partial_withdrawable_active_a OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_one_partial_withdrawable_exited   OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_one_partial_withdrawable_exited_a OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_one_partial_withdrawable_in_exit_ OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_one_partial_withdrawable_not_yet_ OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_one_partial_withdrawal            OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_two_partial_withdrawable          OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_zero_expected_withdrawals         OK
++ [Valid]   EF - Izar - Operations - Withdrawals - withdrawable_epoch_but_0_balance          OK
++ [Valid]   EF - Izar - Operations - Withdrawals - withdrawable_epoch_but_0_effective_balanc OK
++ [Valid]   EF - Izar - Operations - Withdrawals - zero_hash_genesis_skips_withdrawals       OK
+```
 ## EF - Izar - SSZ consensus objects  [Preset: minimal]
 ```diff
 +   Testing    AggregationBits                                                               OK
@@ -5497,8 +5580,19 @@ ConsensusSpecPreset-minimal
 + EF - altair - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]      OK
 + EF - altair - Rewards - half_full [Preset: minimal]                                        OK
 + EF - altair - Rewards - half_full_leak [Preset: minimal]                                   OK
++ EF - altair - Rewards - half_zero_half_random_inactivity_scores [Preset: minimal]          OK
++ EF - altair - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: minimal]  OK
 + EF - altair - Rewards - quarter_full [Preset: minimal]                                     OK
 + EF - altair - Rewards - quarter_full_leak [Preset: minimal]                                OK
++ EF - altair - Rewards - random_high_inactivity_scores [Preset: minimal]                    OK
++ EF - altair - Rewards - random_high_inactivity_scores_leaking [Preset: minimal]            OK
++ EF - altair - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: minimal]   OK
++ EF - altair - Rewards - random_inactivity_scores_0 [Preset: minimal]                       OK
++ EF - altair - Rewards - random_inactivity_scores_1 [Preset: minimal]                       OK
++ EF - altair - Rewards - random_inactivity_scores_leaking_0 [Preset: minimal]               OK
++ EF - altair - Rewards - random_inactivity_scores_leaking_1 [Preset: minimal]               OK
++ EF - altair - Rewards - random_inactivity_scores_low_balances_0 [Preset: minimal]          OK
++ EF - altair - Rewards - random_inactivity_scores_low_balances_1 [Preset: minimal]          OK
 + EF - altair - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal]   OK
 + EF - altair - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: minim OK
 + EF - altair - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: mini OK
@@ -5743,8 +5837,19 @@ ConsensusSpecPreset-minimal
 + EF - bellatrix - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]   OK
 + EF - bellatrix - Rewards - half_full [Preset: minimal]                                     OK
 + EF - bellatrix - Rewards - half_full_leak [Preset: minimal]                                OK
++ EF - bellatrix - Rewards - half_zero_half_random_inactivity_scores [Preset: minimal]       OK
++ EF - bellatrix - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: minima OK
 + EF - bellatrix - Rewards - quarter_full [Preset: minimal]                                  OK
 + EF - bellatrix - Rewards - quarter_full_leak [Preset: minimal]                             OK
++ EF - bellatrix - Rewards - random_high_inactivity_scores [Preset: minimal]                 OK
++ EF - bellatrix - Rewards - random_high_inactivity_scores_leaking [Preset: minimal]         OK
++ EF - bellatrix - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: minimal OK
++ EF - bellatrix - Rewards - random_inactivity_scores_0 [Preset: minimal]                    OK
++ EF - bellatrix - Rewards - random_inactivity_scores_1 [Preset: minimal]                    OK
++ EF - bellatrix - Rewards - random_inactivity_scores_leaking_0 [Preset: minimal]            OK
++ EF - bellatrix - Rewards - random_inactivity_scores_leaking_1 [Preset: minimal]            OK
++ EF - bellatrix - Rewards - random_inactivity_scores_low_balances_0 [Preset: minimal]       OK
++ EF - bellatrix - Rewards - random_inactivity_scores_low_balances_1 [Preset: minimal]       OK
 + EF - bellatrix - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal OK
 + EF - bellatrix - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: mi OK
 + EF - bellatrix - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: m OK
@@ -5992,8 +6097,19 @@ ConsensusSpecPreset-minimal
 + EF - capella - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]     OK
 + EF - capella - Rewards - half_full [Preset: minimal]                                       OK
 + EF - capella - Rewards - half_full_leak [Preset: minimal]                                  OK
++ EF - capella - Rewards - half_zero_half_random_inactivity_scores [Preset: minimal]         OK
++ EF - capella - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: minimal] OK
 + EF - capella - Rewards - quarter_full [Preset: minimal]                                    OK
 + EF - capella - Rewards - quarter_full_leak [Preset: minimal]                               OK
++ EF - capella - Rewards - random_high_inactivity_scores [Preset: minimal]                   OK
++ EF - capella - Rewards - random_high_inactivity_scores_leaking [Preset: minimal]           OK
++ EF - capella - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: minimal]  OK
++ EF - capella - Rewards - random_inactivity_scores_0 [Preset: minimal]                      OK
++ EF - capella - Rewards - random_inactivity_scores_1 [Preset: minimal]                      OK
++ EF - capella - Rewards - random_inactivity_scores_leaking_0 [Preset: minimal]              OK
++ EF - capella - Rewards - random_inactivity_scores_leaking_1 [Preset: minimal]              OK
++ EF - capella - Rewards - random_inactivity_scores_low_balances_0 [Preset: minimal]         OK
++ EF - capella - Rewards - random_inactivity_scores_low_balances_1 [Preset: minimal]         OK
 + EF - capella - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal]  OK
 + EF - capella - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: mini OK
 + EF - capella - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: min OK
@@ -6258,8 +6374,19 @@ ConsensusSpecPreset-minimal
 + EF - deneb - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]       OK
 + EF - deneb - Rewards - half_full [Preset: minimal]                                         OK
 + EF - deneb - Rewards - half_full_leak [Preset: minimal]                                    OK
++ EF - deneb - Rewards - half_zero_half_random_inactivity_scores [Preset: minimal]           OK
++ EF - deneb - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: minimal]   OK
 + EF - deneb - Rewards - quarter_full [Preset: minimal]                                      OK
 + EF - deneb - Rewards - quarter_full_leak [Preset: minimal]                                 OK
++ EF - deneb - Rewards - random_high_inactivity_scores [Preset: minimal]                     OK
++ EF - deneb - Rewards - random_high_inactivity_scores_leaking [Preset: minimal]             OK
++ EF - deneb - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: minimal]    OK
++ EF - deneb - Rewards - random_inactivity_scores_0 [Preset: minimal]                        OK
++ EF - deneb - Rewards - random_inactivity_scores_1 [Preset: minimal]                        OK
++ EF - deneb - Rewards - random_inactivity_scores_leaking_0 [Preset: minimal]                OK
++ EF - deneb - Rewards - random_inactivity_scores_leaking_1 [Preset: minimal]                OK
++ EF - deneb - Rewards - random_inactivity_scores_low_balances_0 [Preset: minimal]           OK
++ EF - deneb - Rewards - random_inactivity_scores_low_balances_1 [Preset: minimal]           OK
 + EF - deneb - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal]    OK
 + EF - deneb - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: minima OK
 + EF - deneb - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: minim OK
@@ -6605,8 +6732,19 @@ ConsensusSpecPreset-minimal
 + EF - electra - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]     OK
 + EF - electra - Rewards - half_full [Preset: minimal]                                       OK
 + EF - electra - Rewards - half_full_leak [Preset: minimal]                                  OK
++ EF - electra - Rewards - half_zero_half_random_inactivity_scores [Preset: minimal]         OK
++ EF - electra - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: minimal] OK
 + EF - electra - Rewards - quarter_full [Preset: minimal]                                    OK
 + EF - electra - Rewards - quarter_full_leak [Preset: minimal]                               OK
++ EF - electra - Rewards - random_high_inactivity_scores [Preset: minimal]                   OK
++ EF - electra - Rewards - random_high_inactivity_scores_leaking [Preset: minimal]           OK
++ EF - electra - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: minimal]  OK
++ EF - electra - Rewards - random_inactivity_scores_0 [Preset: minimal]                      OK
++ EF - electra - Rewards - random_inactivity_scores_1 [Preset: minimal]                      OK
++ EF - electra - Rewards - random_inactivity_scores_leaking_0 [Preset: minimal]              OK
++ EF - electra - Rewards - random_inactivity_scores_leaking_1 [Preset: minimal]              OK
++ EF - electra - Rewards - random_inactivity_scores_low_balances_0 [Preset: minimal]         OK
++ EF - electra - Rewards - random_inactivity_scores_low_balances_1 [Preset: minimal]         OK
 + EF - electra - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal]  OK
 + EF - electra - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: mini OK
 + EF - electra - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: min OK
@@ -6978,8 +7116,19 @@ ConsensusSpecPreset-minimal
 + EF - fulu - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]        OK
 + EF - fulu - Rewards - half_full [Preset: minimal]                                          OK
 + EF - fulu - Rewards - half_full_leak [Preset: minimal]                                     OK
++ EF - fulu - Rewards - half_zero_half_random_inactivity_scores [Preset: minimal]            OK
++ EF - fulu - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: minimal]    OK
 + EF - fulu - Rewards - quarter_full [Preset: minimal]                                       OK
 + EF - fulu - Rewards - quarter_full_leak [Preset: minimal]                                  OK
++ EF - fulu - Rewards - random_high_inactivity_scores [Preset: minimal]                      OK
++ EF - fulu - Rewards - random_high_inactivity_scores_leaking [Preset: minimal]              OK
++ EF - fulu - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: minimal]     OK
++ EF - fulu - Rewards - random_inactivity_scores_0 [Preset: minimal]                         OK
++ EF - fulu - Rewards - random_inactivity_scores_1 [Preset: minimal]                         OK
++ EF - fulu - Rewards - random_inactivity_scores_leaking_0 [Preset: minimal]                 OK
++ EF - fulu - Rewards - random_inactivity_scores_leaking_1 [Preset: minimal]                 OK
++ EF - fulu - Rewards - random_inactivity_scores_low_balances_0 [Preset: minimal]            OK
++ EF - fulu - Rewards - random_inactivity_scores_low_balances_1 [Preset: minimal]            OK
 + EF - fulu - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal]     OK
 + EF - fulu - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: minimal OK
 + EF - fulu - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: minima OK
@@ -7363,8 +7512,19 @@ ConsensusSpecPreset-minimal
 + EF - gloas - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]       OK
 + EF - gloas - Rewards - half_full [Preset: minimal]                                         OK
 + EF - gloas - Rewards - half_full_leak [Preset: minimal]                                    OK
++ EF - gloas - Rewards - half_zero_half_random_inactivity_scores [Preset: minimal]           OK
++ EF - gloas - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: minimal]   OK
 + EF - gloas - Rewards - quarter_full [Preset: minimal]                                      OK
 + EF - gloas - Rewards - quarter_full_leak [Preset: minimal]                                 OK
++ EF - gloas - Rewards - random_high_inactivity_scores [Preset: minimal]                     OK
++ EF - gloas - Rewards - random_high_inactivity_scores_leaking [Preset: minimal]             OK
++ EF - gloas - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: minimal]    OK
++ EF - gloas - Rewards - random_inactivity_scores_0 [Preset: minimal]                        OK
++ EF - gloas - Rewards - random_inactivity_scores_1 [Preset: minimal]                        OK
++ EF - gloas - Rewards - random_inactivity_scores_leaking_0 [Preset: minimal]                OK
++ EF - gloas - Rewards - random_inactivity_scores_leaking_1 [Preset: minimal]                OK
++ EF - gloas - Rewards - random_inactivity_scores_low_balances_0 [Preset: minimal]           OK
++ EF - gloas - Rewards - random_inactivity_scores_low_balances_1 [Preset: minimal]           OK
 + EF - gloas - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal]    OK
 + EF - gloas - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: minima OK
 + EF - gloas - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: minim OK
@@ -7751,8 +7911,19 @@ ConsensusSpecPreset-minimal
 + EF - heze - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]        OK
 + EF - heze - Rewards - half_full [Preset: minimal]                                          OK
 + EF - heze - Rewards - half_full_leak [Preset: minimal]                                     OK
++ EF - heze - Rewards - half_zero_half_random_inactivity_scores [Preset: minimal]            OK
++ EF - heze - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: minimal]    OK
 + EF - heze - Rewards - quarter_full [Preset: minimal]                                       OK
 + EF - heze - Rewards - quarter_full_leak [Preset: minimal]                                  OK
++ EF - heze - Rewards - random_high_inactivity_scores [Preset: minimal]                      OK
++ EF - heze - Rewards - random_high_inactivity_scores_leaking [Preset: minimal]              OK
++ EF - heze - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: minimal]     OK
++ EF - heze - Rewards - random_inactivity_scores_0 [Preset: minimal]                         OK
++ EF - heze - Rewards - random_inactivity_scores_1 [Preset: minimal]                         OK
++ EF - heze - Rewards - random_inactivity_scores_leaking_0 [Preset: minimal]                 OK
++ EF - heze - Rewards - random_inactivity_scores_leaking_1 [Preset: minimal]                 OK
++ EF - heze - Rewards - random_inactivity_scores_low_balances_0 [Preset: minimal]            OK
++ EF - heze - Rewards - random_inactivity_scores_low_balances_1 [Preset: minimal]            OK
 + EF - heze - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal]     OK
 + EF - heze - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: minimal OK
 + EF - heze - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: minima OK
@@ -8006,8 +8177,19 @@ ConsensusSpecPreset-minimal
 + EF - izar - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]        OK
 + EF - izar - Rewards - half_full [Preset: minimal]                                          OK
 + EF - izar - Rewards - half_full_leak [Preset: minimal]                                     OK
++ EF - izar - Rewards - half_zero_half_random_inactivity_scores [Preset: minimal]            OK
++ EF - izar - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: minimal]    OK
 + EF - izar - Rewards - quarter_full [Preset: minimal]                                       OK
 + EF - izar - Rewards - quarter_full_leak [Preset: minimal]                                  OK
++ EF - izar - Rewards - random_high_inactivity_scores [Preset: minimal]                      OK
++ EF - izar - Rewards - random_high_inactivity_scores_leaking [Preset: minimal]              OK
++ EF - izar - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: minimal]     OK
++ EF - izar - Rewards - random_inactivity_scores_0 [Preset: minimal]                         OK
++ EF - izar - Rewards - random_inactivity_scores_1 [Preset: minimal]                         OK
++ EF - izar - Rewards - random_inactivity_scores_leaking_0 [Preset: minimal]                 OK
++ EF - izar - Rewards - random_inactivity_scores_leaking_1 [Preset: minimal]                 OK
++ EF - izar - Rewards - random_inactivity_scores_low_balances_0 [Preset: minimal]            OK
++ EF - izar - Rewards - random_inactivity_scores_low_balances_1 [Preset: minimal]            OK
 + EF - izar - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal]     OK
 + EF - izar - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: minimal OK
 + EF - izar - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: minima OK
