@@ -977,7 +977,7 @@ proc initLightClientDataCache*(dag: ChainDAGRef) =
     dag.targetLightClientTailSlot,
     max(
       # State availability, needed for `cacheLightClientData`
-      dag.tail.slot,
+      dag.tailStateSlot,
       # Block availability, needed for `LightClientHeader.execution_branch`
       dag.backfill.slot))
 
