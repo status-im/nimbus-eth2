@@ -287,11 +287,14 @@ suite "Light client" & preset():
           forkyStore.optimistic_header == forkyUpdate.attested_header
 
     # Prune old periods, then widen retention and compute data on demand
-    let prunedDag = ChainDAGRef.init(
-      cfg, dag.db, validatorMonitor, {},
-      lcDataConfig = LightClientDataConfig(
-        serve: true, importMode: LightClientDataImportMode.OnDemand,
-        maxPeriods: some(1'u64)))
+    let
+      altairPeriod = altairStartSlot.sync_committee_period
+      altairUpdate = dag.getLightClientUpdateForPeriod(altairPeriod)
+      prunedDag = ChainDAGRef.init(
+        cfg, dag.db, validatorMonitor, {},
+        lcDataConfig = LightClientDataConfig(
+          serve: true, importMode: LightClientDataImportMode.OnDemand,
+          maxPeriods: some(1'u64)))
     prunedDag.advanceToSlot(
       prunedDag.head.slot + SLOTS_PER_EPOCH, verifier, quarantine[])
     let
@@ -307,6 +310,9 @@ suite "Light client" & preset():
         let storeRes = newClone(initialize_light_client_store(
           trusted_block_root, forkyBootstrap, cfg))
         check storeRes[].isOk
+    let onDemandAltairUpdate =
+      onDemandDag.getLightClientUpdateForPeriod(altairPeriod)
+    check onDemandAltairUpdate.toMeta() == altairUpdate.toMeta()
 
   test "Empty epochs after genesis":
     # Set up finalized checkpoint as genesis block root @ non-0 epoch

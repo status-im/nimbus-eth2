@@ -783,7 +783,7 @@ proc initLightClientUpdateForPeriod(
             continue
         else:
           continue
-    if pendingFinalizedBsi.bid.slot >= lowSlot:
+    if pendingFinalizedBsi.bid.slot >= periodStartSlot:
       finalizedBsi = pendingFinalizedBsi
       break
     if signatureBid == maxParticipantsBid:
