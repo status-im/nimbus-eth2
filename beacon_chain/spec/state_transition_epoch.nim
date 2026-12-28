@@ -1328,7 +1328,6 @@ from ../validator_bucket_sort import
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.7/specs/electra/beacon-chain.md#new-apply_pending_deposit
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/beacon-chain.md#modified-apply_pending_deposit
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-apply_pending_deposit
 func apply_pending_deposit(
     cfg: RuntimeConfig,
     state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
@@ -1342,25 +1341,14 @@ func apply_pending_deposit(
       # Do not create validators with BLS withdrawal credentials
       if deposit.withdrawal_credentials.data[0] == BLS_WITHDRAWAL_PREFIX:
         return ok()
+    # Verify the deposit signature (proof of possession) which is not checked by
+    # the deposit contract
     let deposit_data = DepositData(
       pubkey: deposit.pubkey,
       withdrawal_credentials: deposit.withdrawal_credentials,
       amount: deposit.amount, signature: deposit.signature)
-    when typeof(state).kind >= ConsensusFork.Izar:
-      # [Modified in Izar:EIP8530]
+    if verify_deposit_signature(cfg.GENESIS_FORK_VERSION, deposit_data):
       ? add_validator_to_registry(state, deposit_data, deposit_data.amount)
-      if is_legacy_pubkey(deposit.pubkey):
-        let
-          epoch = get_current_epoch(state)
-          validator = addr state.validators.mitem(state.validators.len - 1)
-        validator.exit_epoch = epoch
-        validator.withdrawable_epoch =
-          epoch + cfg.MIN_VALIDATOR_WITHDRAWABILITY_DELAY
-    else:
-      # Verify the deposit signature (proof of possession) which is not checked
-      # by the deposit contract
-      if verify_deposit_signature(cfg.GENESIS_FORK_VERSION, deposit_data):
-        ? add_validator_to_registry(state, deposit_data, deposit_data.amount)
   else:
     # Increase balance
     increase_balance(state, validator_index.get, deposit.amount)
@@ -1370,7 +1358,6 @@ func apply_pending_deposit(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.10/specs/electra/beacon-chain.md#new-process_pending_deposits
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.10/specs/fulu/beacon-chain.md#modified-process_pending_deposits
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#modified-process_pending_deposits
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_pending_deposits
 func process_pending_deposits*(
     cfg: RuntimeConfig,
     state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
@@ -1416,15 +1403,8 @@ func process_pending_deposits*(
     var
       is_validator_exited = false
       is_validator_withdrawn = false
-    let
-      pubkey =
-        when typeof(state).kind >= ConsensusFork.Izar:
-          # [New in Izar:EIP8530]
-          compute_deposit_pubkey(
-            deposit.pubkey, deposit.withdrawal_credentials)
-        else:
-          deposit.pubkey
-      index = findValidatorIndex(state.validators.asSeq, bsv[], pubkey)
+    let index =
+      findValidatorIndex(state.validators.asSeq, bsv[], deposit.pubkey)
     if index.isOk:
       let validator = state.validators.item(index.get)
       is_validator_exited = validator.exit_epoch < FAR_FUTURE_EPOCH

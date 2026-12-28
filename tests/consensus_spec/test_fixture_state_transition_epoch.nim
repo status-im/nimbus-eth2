@@ -49,7 +49,8 @@ template runSuiteImpl(
 
 const izarSkippedSuites = [
   # Not implemented
-  "Proposer lookahead", "PTC window",
+  "Pending deposits", "Pending deposits churn", "Proposer lookahead",
+  "PTC window",
   # No test vectors
   "Pending consolidations"]
 

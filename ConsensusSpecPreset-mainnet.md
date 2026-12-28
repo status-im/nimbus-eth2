@@ -7561,52 +7561,6 @@ ConsensusSpecPreset-mainnet
 + Participation flag updates - random_2 [Preset: mainnet]                                    OK
 + Participation flag updates - random_genesis [Preset: mainnet]                              OK
 ```
-## EF - izar - Epoch Processing - Pending deposits [Preset: mainnet]
-```diff
-+ Pending deposits - apply_pending_deposit_compounding_withdrawal_credentials_max [Preset: m OK
-+ Pending deposits - apply_pending_deposit_compounding_withdrawal_credentials_over_max [Pres OK
-+ Pending deposits - apply_pending_deposit_compounding_withdrawal_credentials_under_max [Pre OK
-+ Pending deposits - apply_pending_deposit_correct_sig_but_forked_state [Preset: mainnet]    OK
-+ Pending deposits - apply_pending_deposit_effective_deposit_with_genesis_fork_version [Pres OK
-+ Pending deposits - apply_pending_deposit_eth1_withdrawal_credentials [Preset: mainnet]     OK
-+ Pending deposits - apply_pending_deposit_incorrect_withdrawal_credentials_top_up [Preset:  OK
-+ Pending deposits - apply_pending_deposit_min_activation [Preset: mainnet]                  OK
-+ Pending deposits - apply_pending_deposit_non_versioned_withdrawal_credentials [Preset: mai OK
-+ Pending deposits - apply_pending_deposit_non_versioned_withdrawal_credentials_over_min_act OK
-+ Pending deposits - apply_pending_deposit_over_min_activation [Preset: mainnet]             OK
-+ Pending deposits - apply_pending_deposit_success_top_up_to_withdrawn_validator [Preset: ma OK
-+ Pending deposits - apply_pending_deposit_top_up__less_effective_balance [Preset: mainnet]  OK
-+ Pending deposits - apply_pending_deposit_top_up__min_activation_balance [Preset: mainnet]  OK
-+ Pending deposits - apply_pending_deposit_under_min_activation [Preset: mainnet]            OK
-+ Pending deposits - new_bls_withdrawal_credentials_consumes_churn [Preset: mainnet]         OK
-+ Pending deposits - new_bls_withdrawal_credentials_count_toward_deposit_limit [Preset: main OK
-+ Pending deposits - new_bls_withdrawal_credentials_invalid_signature [Preset: mainnet]      OK
-+ Pending deposits - new_bls_withdrawal_credentials_valid_signature [Preset: mainnet]        OK
-+ Pending deposits - new_validator_bls_named_deposit_gets_legacy_key [Preset: mainnet]       OK
-+ Pending deposits - new_validator_bls_named_deposits_other_credentials [Preset: mainnet]    OK
-+ Pending deposits - new_validator_deposit_consumes_churn [Preset: mainnet]                  OK
-+ Pending deposits - process_pending_deposits_balance_above_churn [Preset: mainnet]          OK
-+ Pending deposits - process_pending_deposits_balance_equal_churn [Preset: mainnet]          OK
-+ Pending deposits - process_pending_deposits_mixture_of_skipped_and_above_churn [Preset: ma OK
-+ Pending deposits - process_pending_deposits_multiple_pending_deposits_above_churn [Preset: OK
-+ Pending deposits - process_pending_deposits_multiple_pending_deposits_below_churn [Preset: OK
-+ Pending deposits - process_pending_deposits_multiple_pending_one_skipped [Preset: mainnet] OK
-+ Pending deposits - process_pending_deposits_multiple_skipped_deposits_exiting_validators [ OK
-+ Pending deposits - process_pending_deposits_preexisting_churn [Preset: mainnet]            OK
-+ Pending deposits - process_pending_deposits_skipped_deposit_exiting_validator [Preset: mai OK
-+ Pending deposits - process_pending_deposits_withdrawable_validator_not_churned [Preset: ma OK
-+ Pending deposits - repeat_deposit_to_new_legacy_validator_is_postponed [Preset: mainnet]   OK
-+ Pending deposits - top_up_deposit_names_xmss_pubkey [Preset: mainnet]                      OK
-+ Pending deposits - top_up_exited_validator_postponed [Preset: mainnet]                     OK
-+ Pending deposits - top_up_withdrawable_validator_applied_without_churn [Preset: mainnet]   OK
-+ Pending deposits - xmss_deposit_below_activation_balance [Preset: mainnet]                 OK
-+ Pending deposits - xmss_deposit_creates_entrant [Preset: mainnet]                          OK
-+ Pending deposits - xmss_deposit_existing_key_tops_up [Preset: mainnet]                     OK
-```
-## EF - izar - Epoch Processing - Pending deposits churn [Preset: mainnet]
-```diff
-+ Pending deposits churn - activation_churn__less_than_cap [Preset: mainnet]                 OK
-```
 ## EF - izar - Epoch Processing - RANDAO mixes reset [Preset: mainnet]
 ```diff
 + RANDAO mixes reset - updated_randao_mixes [Preset: mainnet]                                OK

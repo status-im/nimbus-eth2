@@ -8094,56 +8094,6 @@ ConsensusSpecPreset-minimal
 + Participation flag updates - random_genesis [Preset: minimal]                              OK
 + Participation flag updates - slightly_larger_random [Preset: minimal]                      OK
 ```
-## EF - izar - Epoch Processing - Pending deposits [Preset: minimal]
-```diff
-+ Pending deposits - apply_pending_deposit_compounding_withdrawal_credentials_max [Preset: m OK
-+ Pending deposits - apply_pending_deposit_compounding_withdrawal_credentials_over_max [Pres OK
-+ Pending deposits - apply_pending_deposit_compounding_withdrawal_credentials_under_max [Pre OK
-+ Pending deposits - apply_pending_deposit_correct_sig_but_forked_state [Preset: minimal]    OK
-+ Pending deposits - apply_pending_deposit_effective_deposit_with_genesis_fork_version [Pres OK
-+ Pending deposits - apply_pending_deposit_eth1_withdrawal_credentials [Preset: minimal]     OK
-+ Pending deposits - apply_pending_deposit_incorrect_withdrawal_credentials_top_up [Preset:  OK
-+ Pending deposits - apply_pending_deposit_min_activation [Preset: minimal]                  OK
-+ Pending deposits - apply_pending_deposit_non_versioned_withdrawal_credentials [Preset: min OK
-+ Pending deposits - apply_pending_deposit_non_versioned_withdrawal_credentials_over_min_act OK
-+ Pending deposits - apply_pending_deposit_over_min_activation [Preset: minimal]             OK
-+ Pending deposits - apply_pending_deposit_success_top_up_to_withdrawn_validator [Preset: mi OK
-+ Pending deposits - apply_pending_deposit_top_up__less_effective_balance [Preset: minimal]  OK
-+ Pending deposits - apply_pending_deposit_top_up__min_activation_balance [Preset: minimal]  OK
-+ Pending deposits - apply_pending_deposit_under_min_activation [Preset: minimal]            OK
-+ Pending deposits - new_bls_withdrawal_credentials_consumes_churn [Preset: minimal]         OK
-+ Pending deposits - new_bls_withdrawal_credentials_count_toward_deposit_limit [Preset: mini OK
-+ Pending deposits - new_bls_withdrawal_credentials_invalid_signature [Preset: minimal]      OK
-+ Pending deposits - new_bls_withdrawal_credentials_valid_signature [Preset: minimal]        OK
-+ Pending deposits - new_validator_bls_named_deposit_gets_legacy_key [Preset: minimal]       OK
-+ Pending deposits - new_validator_bls_named_deposits_other_credentials [Preset: minimal]    OK
-+ Pending deposits - new_validator_deposit_consumes_churn [Preset: minimal]                  OK
-+ Pending deposits - process_pending_deposits_balance_above_churn [Preset: minimal]          OK
-+ Pending deposits - process_pending_deposits_balance_equal_churn [Preset: minimal]          OK
-+ Pending deposits - process_pending_deposits_mixture_of_skipped_and_above_churn [Preset: mi OK
-+ Pending deposits - process_pending_deposits_multiple_pending_deposits_above_churn [Preset: OK
-+ Pending deposits - process_pending_deposits_multiple_pending_deposits_below_churn [Preset: OK
-+ Pending deposits - process_pending_deposits_multiple_pending_one_skipped [Preset: minimal] OK
-+ Pending deposits - process_pending_deposits_multiple_skipped_deposits_exiting_validators [ OK
-+ Pending deposits - process_pending_deposits_preexisting_churn [Preset: minimal]            OK
-+ Pending deposits - process_pending_deposits_scaled_churn [Preset: minimal]                 OK
-+ Pending deposits - process_pending_deposits_skipped_deposit_exiting_validator [Preset: min OK
-+ Pending deposits - process_pending_deposits_withdrawable_validator_not_churned [Preset: mi OK
-+ Pending deposits - repeat_deposit_to_new_legacy_validator_is_postponed [Preset: minimal]   OK
-+ Pending deposits - top_up_deposit_names_xmss_pubkey [Preset: minimal]                      OK
-+ Pending deposits - top_up_exited_validator_postponed [Preset: minimal]                     OK
-+ Pending deposits - top_up_withdrawable_validator_applied_without_churn [Preset: minimal]   OK
-+ Pending deposits - xmss_deposit_below_activation_balance [Preset: minimal]                 OK
-+ Pending deposits - xmss_deposit_creates_entrant [Preset: minimal]                          OK
-+ Pending deposits - xmss_deposit_existing_key_tops_up [Preset: minimal]                     OK
-```
-## EF - izar - Epoch Processing - Pending deposits churn [Preset: minimal]
-```diff
-+ Pending deposits churn - activation_churn__equal_to_cap [Preset: minimal]                  OK
-+ Pending deposits churn - activation_churn__greater_than_cap [Preset: minimal]              OK
-+ Pending deposits churn - activation_churn__less_than_cap [Preset: minimal]                 OK
-+ Pending deposits churn - deposit_above_activation_churn_not_processed [Preset: minimal]    OK
-```
 ## EF - izar - Epoch Processing - RANDAO mixes reset [Preset: minimal]
 ```diff
 + RANDAO mixes reset - updated_randao_mixes [Preset: minimal]                                OK
