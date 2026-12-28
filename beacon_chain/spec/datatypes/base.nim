@@ -829,13 +829,6 @@ proc writeValue*(
 template `==`*(lhs, rhs: GraffitiBytes): bool =
   distinctBase(lhs) == distinctBase(rhs)
 
-proc readValue*(r: var JsonReader, T: type GraffitiBytes): T
-               {.raises: [IOError, SerializationError].} =
-  try:
-    init(GraffitiBytes, r.readValue(string))
-  except ValueError as err:
-    r.raiseUnexpectedValue err.msg
-
 func init*[N: static Limit](
     T: type BoundedString[N], x: seq[byte]): BoundedString[N] =
   ## Like `List.init`, the length is not checked against `N`.
