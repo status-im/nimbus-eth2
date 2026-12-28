@@ -26,7 +26,6 @@ BASE_METRICS_PORT := 8008
 # WARNING: Use lazy assignment to allow CI to override.
 EXECUTOR_NUMBER ?= 0
 
-SEPOLIA_WEB3_URL := "--el=https://rpc.sepolia.dev --el=https://www.sepoliarpc.space"
 GNOSIS_WEB3_URLS := "--el=https://rpc.gnosischain.com/"
 
 VALIDATORS := 1
@@ -516,76 +515,11 @@ define CONNECT_TO_NETWORK_IN_DEV_MODE
 		--dump $(NODE_PARAMS)
 endef
 
-define CONNECT_TO_NETWORK_WITH_VALIDATOR_CLIENT
-	# if launching a VC as well - send the BN looking nowhere for validators/secrets
-	scripts/makedir.sh build/data/shared_$(1)_$(NODE_ID)
-	scripts/makedir.sh build/data/shared_$(1)_$(NODE_ID)/empty_dummy_folder
-
-	scripts/make_prometheus_config.sh \
-		--nodes 1 \
-		--base-metrics-port $$(($(BASE_METRICS_PORT) + $(NODE_ID))) \
-		--config-file "build/data/shared_$(1)_$(NODE_ID)/prometheus.yml"
-
-	$(CPU_LIMIT_CMD) build/$(2) \
-		--network=$(1) $(3) $(GOERLI_TESTNETS_PARAMS) \
-		--log-level="$(RUNTIME_LOG_LEVEL)" \
-		--log-file=build/data/shared_$(1)_$(NODE_ID)/nbc_bn_$$(date +"%Y%m%d%H%M%S").log \
-		--data-dir=build/data/shared_$(1)_$(NODE_ID) \
-		--validators-dir=build/data/shared_$(1)_$(NODE_ID)/empty_dummy_folder \
-		--secrets-dir=build/data/shared_$(1)_$(NODE_ID)/empty_dummy_folder \
-		$(NODE_PARAMS) &
-
-	sleep 4
-
-	build/nimbus_validator_client \
-		--log-level="$(RUNTIME_LOG_LEVEL)" \
-		--log-file=build/data/shared_$(1)_$(NODE_ID)/nbc_vc_$$(date +"%Y%m%d%H%M%S").log \
-		--data-dir=build/data/shared_$(1)_$(NODE_ID) \
-		--rest-port=$$(( $(BASE_REST_PORT) + $(NODE_ID) ))
-endef
-
-define CONNECT_TO_NETWORK_WITH_LIGHT_CLIENT
-	scripts/makedir.sh build/data/shared_$(1)_$(NODE_ID)
-
-	$(CPU_LIMIT_CMD) build/nimbus_light_client \
-		--network=$(1) \
-		--log-level="$(RUNTIME_LOG_LEVEL)" \
-		--log-file=build/data/shared_$(1)_$(NODE_ID)/nbc_lc_$$(date +"%Y%m%d%H%M%S").log \
-		--data-dir=build/data/shared_$(1)_$(NODE_ID) \
-		--trusted-block-root="$(LC_TRUSTED_BLOCK_ROOT)"
-endef
-
 define CLEAN_NETWORK
 	rm -rf build/data/shared_$(1)*/db
 	rm -rf build/data/shared_$(1)*/dump
 	rm -rf build/data/shared_$(1)*/*.log
 endef
-
-###
-### Sepolia
-###
-sepolia-build: | nimbus_beacon_node nimbus_signing_node
-
-# https://www.gnu.org/software/make/manual/html_node/Call-Function.html#Call-Function
-sepolia: | sepolia-build
-	$(call CONNECT_TO_NETWORK,sepolia,nimbus_beacon_node,$(SEPOLIA_WEB3_URL))
-
-sepolia-vc: | sepolia-build nimbus_validator_client
-	$(call CONNECT_TO_NETWORK_WITH_VALIDATOR_CLIENT,sepolia,nimbus_beacon_node,$(SEPOLIA_WEB3_URL))
-
-sepolia-lc: | nimbus_light_client
-	$(call CONNECT_TO_NETWORK_WITH_LIGHT_CLIENT,sepolia)
-
-ifneq ($(LOG_LEVEL), TRACE)
-sepolia-dev:
-	+ "$(MAKE)" LOG_LEVEL=TRACE $@
-else
-sepolia-dev: | sepolia-build
-	$(call CONNECT_TO_NETWORK_IN_DEV_MODE,sepolia,nimbus_beacon_node,$(SEPOLIA_WEB3_URL))
-endif
-
-clean-sepolia:
-	$(call CLEAN_NETWORK,sepolia)
 
 ###
 ### Gnosis chain binary
