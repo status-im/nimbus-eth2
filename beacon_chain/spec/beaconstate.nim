@@ -171,7 +171,6 @@ func compute_deposit_pubkey*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-compute_legacy_vrf_root
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-compute_deposit_vrf_root
 func compute_deposit_vrf_root(deposit_data: DepositData): VRFRoot =
-  ## Return the VRF root of the validator that ``deposit_data`` creates.
   var res: VRFRoot
   if is_legacy_pubkey(deposit_data.pubkey):
     assign(
