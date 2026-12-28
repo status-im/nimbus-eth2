@@ -200,6 +200,13 @@ template strData*(body: ContentBody): string =
   bind fromBytes
   string.fromBytes(body.data)
 
+proc decodeOptionalValidatorIds*(
+    body: Option[ContentBody]): Result[seq[ValidatorIdent], cstring] =
+  if body.isSome():
+    decodeBody(seq[ValidatorIdent], body.get())
+  else:
+    ok(default(seq[ValidatorIdent]))
+
 func syncCommitteeParticipants*(forkedState: ForkedHashedBeaconState,
                                 epoch: Epoch
                                ): Result[seq[ValidatorPubKey], cstring] =
