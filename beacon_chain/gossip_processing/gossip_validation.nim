@@ -1795,7 +1795,7 @@ proc validateContribution*(
   # [IGNORE] A valid sync committee contribution with equal slot,
   # beacon_block_root and subcommittee_index whose aggregation_bits is
   # non-strict superset has not already been seen
-  if syncCommitteeMsgPool[].covers(msg.message.contribution, blck.bid):
+  if syncCommitteeMsgPool[].covers(msg.message.contribution):
     return errIgnore("Contribution: already seen contribution for this data")
 
   let sig = if checkSignature:

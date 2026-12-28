@@ -57,9 +57,21 @@ type
     period: SyncCommitteePeriod  # Based on message `slot + 1`
     fork: ConsensusFork  # Based on message `slot`
 
+  # Unlike `SyncMsgTarget`, this includes the message `slot`, as gossip rules
+  # only relate contributions with equal slot. If a slot is missed, the same
+  # `beacon_block_root` is signed again and has to be propagated once more.
+  SeenContributionKey = object
+    slot: Slot
+    beacon_block_root: Eth2Digest
+
+  SeenContributionBits =
+    array[SYNC_COMMITTEE_SUBNET_COUNT, SyncCommitteeAggregationBits]
+
   SyncCommitteeMsgPool* = object
     seenSyncMsgByAuthor*: Table[SyncCommitteeMsgKey, Eth2Digest]
     seenContributionByAuthor*: HashSet[SyncCommitteeMsgKey]
+    seenContributionBits: Table[SeenContributionKey, SeenContributionBits]
+      ## Aggregation bits of the best contribution seen per subcommittee
     syncMessages*: Table[SyncMsgTarget, seq[TrustedSyncCommitteeMsg]]
     bestContributions*: Table[SyncMsgTarget, BestSyncSubcommitteeContributions]
     onContributionReceived*: OnSyncContributionCallback
@@ -69,6 +81,15 @@ type
 
 func hash*(x: SyncCommitteeMsgKey): Hash =
   hashAllFields(x)
+
+func hash(x: SeenContributionKey): Hash =
+  hashAllFields(x)
+
+func toSeenContributionKey(
+    contribution: SyncCommitteeContribution): SeenContributionKey =
+  SeenContributionKey(
+    slot: contribution.slot,
+    beacon_block_root: contribution.beacon_block_root)
 
 func toSyncMsgTarget(
     cfg: RuntimeConfig, bid: BlockId, slot: Slot): SyncMsgTarget =
@@ -98,6 +119,7 @@ func init*(T: type SyncCommitteeMsgPool,
 func pruneData*(pool: var SyncCommitteeMsgPool, slot: Slot, force = false) =
   ## This should be called at the end of slot.
   clear pool.seenContributionByAuthor
+  clear pool.seenContributionBits
   clear pool.seenSyncMsgByAuthor
 
   if slot < syncCommitteeMsgsRetentionSlots:
@@ -243,24 +265,25 @@ func isSeen*(
     subcommitteeIdx: msg.contribution.subcommittee_index)
   seenKey in pool.seenContributionByAuthor
 
-func covers(
-    contributions: BestSyncSubcommitteeContributions,
-    contribution: SyncCommitteeContribution): bool =
-  contribution.aggregation_bits.isSubsetOf(
-    contributions.subnets[contribution.subcommittee_index].participationBits)
-
 func covers*(
     pool: var SyncCommitteeMsgPool,
-    contribution: SyncCommitteeContribution,
-    bid: BlockId): bool =
+    contribution: SyncCommitteeContribution): bool =
   ## Return true iff the given contribution brings no new information compared
-  ## to the contributions already seen in the pool, ie if the contriubution is a
-  ## subset of the best contribution so far
-  let target = pool.cfg.toSyncMsgTarget(bid, contribution.slot)
-  pool.bestContributions.withValue(target, best):
-    return best[].covers(contribution)
+  ## to the contributions already seen for the same slot and block root, ie if
+  ## the contribution is a subset of the best contribution so far
+  pool.seenContributionBits.withValue(
+      contribution.toSeenContributionKey(), seenBits):
+    return contribution.aggregation_bits.isSubsetOf(
+      seenBits[][contribution.subcommittee_index])
 
   return false
+
+func addContribution(
+    seenBits: var SeenContributionBits,
+    contribution: SyncCommitteeContribution) =
+  template bestBits: untyped = seenBits[contribution.subcommittee_index]
+  if countOnes(contribution.aggregation_bits) > countOnes(bestBits):
+    bestBits = contribution.aggregation_bits
 
 proc addContribution(pool: var SyncCommitteeMsgPool,
                      aggregator_index: uint64,
@@ -272,6 +295,10 @@ proc addContribution(pool: var SyncCommitteeMsgPool,
     slot: contribution.slot,
     subcommitteeIdx: contribution.subcommittee_index)
   pool.seenContributionByAuthor.incl seenKey
+
+  pool.seenContributionBits.mgetOrPut(
+    contribution.toSeenContributionKey(), default(SeenContributionBits)
+  ).addContribution(contribution)
 
   let target = pool.cfg.toSyncMsgTarget(bid, contribution.slot)
   pool.bestContributions.withValue(target, contributions):
