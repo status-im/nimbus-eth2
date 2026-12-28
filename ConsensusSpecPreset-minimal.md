@@ -4181,6 +4181,43 @@ ConsensusSpecPreset-minimal
 + [Valid]   EF - Izar - Operations - Proposer Slashing - slash_proposer_outside_attesting_se OK
 + [Valid]   EF - Izar - Operations - Proposer Slashing - slashed_and_proposer_index_the_same OK
 ```
+## EF - Izar - Operations - Withdrawal Request  [Preset: minimal]
+```diff
++ [Valid]   EF - Izar - Operations - Withdrawal Request - activation_epoch_less_than_shard_c OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - basic_partial_withdrawal_request   OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - basic_partial_withdrawal_request_h OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - basic_partial_withdrawal_request_l OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - basic_withdrawal_request           OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - basic_withdrawal_request_with_comp OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - basic_withdrawal_request_with_firs OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - basic_withdrawal_request_with_full OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - full_exit_request                  OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - full_exit_request_bls_pubkey_ignor OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - full_exit_request_has_partial_with OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - full_exit_request_unknown_pubkey   OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - incorrect_inactive_validator       OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - incorrect_source_address           OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - insufficient_balance               OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - insufficient_effective_balance     OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - no_compounding_credentials         OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - no_excess_balance                  OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - on_withdrawal_request_initiated_ex OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - outside_attesting_set_full_exit_fr OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - outside_attesting_set_full_exit_wi OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - outside_attesting_set_partial_with OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_activation_epoc OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_incorrect_sourc OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_on_exit_initiat OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_queue_full      OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_request         OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_request_with_hi OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_request_with_hi OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_request_with_lo OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_request_with_pe OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_request_with_pe OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - pending_withdrawals_consume_all_ex OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - unknown_pubkey                     OK
+```
 ## EF - Izar - Operations - Withdrawals  [Preset: minimal]
 ```diff
 + [Valid]   EF - Izar - Operations - Withdrawals - all_builder_withdrawals_zero_balance      OK

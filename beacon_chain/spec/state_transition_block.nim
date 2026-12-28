@@ -510,12 +510,18 @@ proc process_bls_to_execution_change*(
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.3/specs/electra/beacon-chain.md#new-process_withdrawal_request
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_withdrawal_request
 func process_withdrawal_request*(
     cfg: RuntimeConfig,
     state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
                 heze.BeaconState | izar.BeaconState),
     bucketSortedValidators: BucketSortedValidators,
     withdrawal_request: WithdrawalRequest, cache: var StateCache) =
+  when typeof(state).kind >= ConsensusFork.Izar:
+    # [New in Izar:EIP8530]
+    if is_legacy_pubkey(withdrawal_request.validator_pubkey):
+      return
+
   let
     amount = withdrawal_request.amount
     is_full_exit_request = amount == static(FULL_EXIT_REQUEST_AMOUNT.Gwei)
@@ -526,7 +532,13 @@ func process_withdrawal_request*(
     return
 
   let
-    request_pubkey = withdrawal_request.validator_pubkey
+    request_pubkey =
+      when typeof(state).kind >= ConsensusFork.Izar:
+        # [Modified in Izar:EIP8530]
+        XMSSPubkey(data: toArray(
+          40, withdrawal_request.validator_pubkey.blob.toOpenArray(8, 47)))
+      else:
+        withdrawal_request.validator_pubkey
     # Verify pubkey exists
     index = findValidatorIndex(
         state.validators.asSeq, bucketSortedValidators,
@@ -534,15 +546,21 @@ func process_withdrawal_request*(
       return
     validator = state.validators.item(index)
 
-  # Verify withdrawal credentials
-  let
-    has_correct_credential = has_execution_withdrawal_credential(validator)
-    is_correct_source_address =
-      validator.withdrawal_credentials.data.toOpenArray(12, 31) ==
-        withdrawal_request.source_address.data
+  when typeof(state).kind >= ConsensusFork.Izar:
+    # Verify the execution address
+    # [Modified in Izar]
+    if validator.execution_address != withdrawal_request.source_address:
+      return
+  else:
+    # Verify withdrawal credentials
+    let
+      has_correct_credential = has_execution_withdrawal_credential(validator)
+      is_correct_source_address =
+        validator.withdrawal_credentials.data.toOpenArray(12, 31) ==
+          withdrawal_request.source_address.data
 
-  if not (has_correct_credential and is_correct_source_address):
-    return
+    if not (has_correct_credential and is_correct_source_address):
+      return
 
   # Verify the validator is active
   if not is_active_validator(validator, get_current_epoch(state)):
@@ -572,9 +590,13 @@ func process_withdrawal_request*(
     has_excess_balance = state.balances.item(index) >
       static(MIN_ACTIVATION_BALANCE.Gwei) + pending_balance_to_withdraw
 
-  # Only allow partial withdrawals with compounding withdrawal credentials
-  if  has_compounding_withdrawal_credential(validator) and
-      has_sufficient_effective_balance and has_excess_balance:
+  when typeof(state).kind < ConsensusFork.Izar:
+    # Only allow partial withdrawals with compounding withdrawal credentials
+    if not has_compounding_withdrawal_credential(validator):
+      return
+
+  # [Modified in Izar]
+  if has_sufficient_effective_balance and has_excess_balance:
     let
       to_withdraw = min(
         state.balances.item(index) - static(MIN_ACTIVATION_BALANCE.Gwei) -
