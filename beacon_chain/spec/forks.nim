@@ -941,8 +941,6 @@ template PayloadAttributes*(
     {.error: "PayloadAttributes unsupported in " & $kind.}
 
 # `eth2_merkleization` cannot import `forks` (circular), so the check is here
-debugHezeComment "actually verify this"
-debugIzarComment "actually verify this"
 static: doAssert ConsensusFork.high == ConsensusFork.Izar,
   "eth2_merkleization has been checked and `hash_tree_root` is up to date"
 
@@ -1665,17 +1663,16 @@ static:
         else:
           discard  # Light client data does not track execution data
 
-func getForkSchedule*(cfg: RuntimeConfig): array[9, Fork] =
+func getForkSchedule*(cfg: RuntimeConfig): array[10, Fork] =
   ## This procedure returns list of known and/or scheduled forks.
   ##
   ## This procedure is used by HTTP REST framework and validator client.
   ##
   ## NOTE: Update this procedure when new fork will be scheduled.
-  debugIzarComment "add izarFork to getForkSchedule"
   static: doAssert high(ConsensusFork) == ConsensusFork.Izar
   [cfg.genesisFork(), cfg.altairFork(), cfg.bellatrixFork(), cfg.capellaFork(),
    cfg.denebFork(), cfg.electraFork(), cfg.fuluFork(), cfg.gloasFork(),
-   cfg.hezeFork()]
+   cfg.hezeFork(), cfg.izarFork()]
 
 type
   # The first few fields of a state, shared across all forks
