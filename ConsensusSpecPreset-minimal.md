@@ -4106,7 +4106,7 @@ ConsensusSpecPreset-minimal
     Testing    BeaconBlock                                                                   Skip
     Testing    BeaconBlockBody                                                               Skip
 +   Testing    BeaconBlockHeader                                                             OK
-    Testing    BeaconState                                                                   Skip
++   Testing    BeaconState                                                                   OK
 +   Testing    BlobKZGCommitments                                                            OK
 +   Testing    Builder                                                                       OK
 +   Testing    BuilderDepositRequest                                                         OK
@@ -7853,6 +7853,171 @@ ConsensusSpecPreset-minimal
 + [Valid]   EF - heze - Sanity - Blocks - voluntary_exit [Preset: minimal]                   OK
 + [Valid]   EF - heze - Sanity - Blocks - voluntary_exit_after_parent_payload_pq_registratio OK
 + [Valid]   EF - heze - Sanity - Blocks - withdrawal_success_two_blocks [Preset: minimal]    OK
+```
+## EF - izar - Epoch Processing - Builder pending payments [Preset: minimal]
+```diff
++ Builder pending payments - process_builder_pending_payments_above_quorum [Preset: minimal] OK
++ Builder pending payments - process_builder_pending_payments_below_quorum [Preset: minimal] OK
++ Builder pending payments - process_builder_pending_payments_empty_queue [Preset: minimal]  OK
++ Builder pending payments - process_builder_pending_payments_equal_quorum [Preset: minimal] OK
++ Builder pending payments - process_builder_pending_payments_mixed_weights [Preset: minimal OK
++ Builder pending payments - process_builder_pending_payments_multiple_above_quorum [Preset: OK
++ Builder pending payments - process_builder_pending_payments_queue_rotation [Preset: minima OK
+```
+## EF - izar - Epoch Processing - Effective balance updates [Preset: minimal]
+```diff
++ Effective balance updates - effective_balance_hysteresis [Preset: minimal]                 OK
++ Effective balance updates - effective_balance_hysteresis_with_compounding_credentials [Pre OK
+```
+## EF - izar - Epoch Processing - Historical summaries update [Preset: minimal]
+```diff
++ Historical summaries update - historical_summaries_accumulator [Preset: minimal]           OK
+```
+## EF - izar - Epoch Processing - Inactivity [Preset: minimal]
+```diff
++ Inactivity - all_zero_inactivity_scores_empty_participation [Preset: minimal]              OK
++ Inactivity - all_zero_inactivity_scores_empty_participation_leaking [Preset: minimal]      OK
++ Inactivity - all_zero_inactivity_scores_full_participation [Preset: minimal]               OK
++ Inactivity - all_zero_inactivity_scores_full_participation_leaking [Preset: minimal]       OK
++ Inactivity - all_zero_inactivity_scores_random_participation [Preset: minimal]             OK
++ Inactivity - all_zero_inactivity_scores_random_participation_leaking [Preset: minimal]     OK
++ Inactivity - genesis [Preset: minimal]                                                     OK
++ Inactivity - genesis_random_scores [Preset: minimal]                                       OK
++ Inactivity - random_inactivity_scores_empty_participation [Preset: minimal]                OK
++ Inactivity - random_inactivity_scores_empty_participation_leaking [Preset: minimal]        OK
++ Inactivity - random_inactivity_scores_full_participation [Preset: minimal]                 OK
++ Inactivity - random_inactivity_scores_full_participation_leaking [Preset: minimal]         OK
++ Inactivity - random_inactivity_scores_random_participation [Preset: minimal]               OK
++ Inactivity - random_inactivity_scores_random_participation_leaking [Preset: minimal]       OK
++ Inactivity - some_exited_full_random_leaking [Preset: minimal]                             OK
++ Inactivity - some_slashed_full_random [Preset: minimal]                                    OK
++ Inactivity - some_slashed_full_random_leaking [Preset: minimal]                            OK
++ Inactivity - some_slashed_zero_scores_full_participation [Preset: minimal]                 OK
++ Inactivity - some_slashed_zero_scores_full_participation_leaking [Preset: minimal]         OK
+```
+## EF - izar - Epoch Processing - Justification & Finalization [Preset: minimal]
+```diff
++ Justification & Finalization - 12_ok_support [Preset: minimal]                             OK
++ Justification & Finalization - 12_ok_support_messed_target [Preset: minimal]               OK
++ Justification & Finalization - 12_poor_support [Preset: minimal]                           OK
++ Justification & Finalization - 234_ok_support [Preset: minimal]                            OK
++ Justification & Finalization - 234_poor_support [Preset: minimal]                          OK
++ Justification & Finalization - 23_ok_support [Preset: minimal]                             OK
++ Justification & Finalization - 23_poor_support [Preset: minimal]                           OK
++ Justification & Finalization - balance_threshold_with_exited_validators [Preset: minimal]  OK
++ Justification & Finalization - core_justifies_without_orbit [Preset: minimal]              OK
++ Justification & Finalization - orbit_target_votes_do_not_justify [Preset: minimal]         OK
+```
+## EF - izar - Epoch Processing - Participation flag updates [Preset: minimal]
+```diff
++ Participation flag updates - all_zeroed [Preset: minimal]                                  OK
++ Participation flag updates - current_epoch_zeroed [Preset: minimal]                        OK
++ Participation flag updates - current_filled [Preset: minimal]                              OK
++ Participation flag updates - filled [Preset: minimal]                                      OK
++ Participation flag updates - large_random [Preset: minimal]                                OK
++ Participation flag updates - previous_epoch_zeroed [Preset: minimal]                       OK
++ Participation flag updates - previous_filled [Preset: minimal]                             OK
++ Participation flag updates - random_0 [Preset: minimal]                                    OK
++ Participation flag updates - random_1 [Preset: minimal]                                    OK
++ Participation flag updates - random_2 [Preset: minimal]                                    OK
++ Participation flag updates - random_genesis [Preset: minimal]                              OK
++ Participation flag updates - slightly_larger_random [Preset: minimal]                      OK
+```
+## EF - izar - Epoch Processing - RANDAO mixes reset [Preset: minimal]
+```diff
++ RANDAO mixes reset - updated_randao_mixes [Preset: minimal]                                OK
+```
+## EF - izar - Epoch Processing - Registry updates [Preset: minimal]
+```diff
++ Registry updates - activation_queue_activation_and_ejection__1 [Preset: minimal]           OK
++ Registry updates - activation_queue_activation_and_ejection__churn_limit [Preset: minimal] OK
++ Registry updates - activation_queue_activation_and_ejection__exceed_churn_limit [Preset: m OK
++ Registry updates - activation_queue_activation_and_ejection__exceed_scaled_churn_limit [Pr OK
++ Registry updates - activation_queue_activation_and_ejection__scaled_churn_limit [Preset: m OK
++ Registry updates - activation_queue_efficiency_min [Preset: minimal]                       OK
++ Registry updates - activation_queue_efficiency_scaled [Preset: minimal]                    OK
++ Registry updates - activation_queue_eligibility__greater_than_min_activation_balance [Pres OK
++ Registry updates - activation_queue_eligibility__less_than_min_activation_balance [Preset: OK
++ Registry updates - activation_queue_eligibility__min_activation_balance [Preset: minimal]  OK
++ Registry updates - activation_queue_eligibility__min_activation_balance_compounding_creds  OK
++ Registry updates - activation_queue_eligibility__min_activation_balance_eth1_creds [Preset OK
++ Registry updates - activation_queue_no_activation_no_finality [Preset: minimal]            OK
++ Registry updates - activation_queue_sorting [Preset: minimal]                              OK
++ Registry updates - activation_queue_to_activated_if_finalized [Preset: minimal]            OK
++ Registry updates - ejection [Preset: minimal]                                              OK
++ Registry updates - ejection_past_churn_limit_min [Preset: minimal]                         OK
++ Registry updates - ejection_past_churn_limit_scaled [Preset: minimal]                      OK
++ Registry updates - invalid_large_withdrawable_epoch [Preset: minimal]                      OK
+```
+## EF - izar - Epoch Processing - Rewards and penalties [Preset: minimal]
+```diff
++ Rewards and penalties - almost_empty_attestations [Preset: minimal]                        OK
++ Rewards and penalties - almost_empty_attestations_with_leak [Preset: minimal]              OK
++ Rewards and penalties - almost_full_attestations [Preset: minimal]                         OK
++ Rewards and penalties - almost_full_attestations_with_leak [Preset: minimal]               OK
++ Rewards and penalties - attestations_some_slashed [Preset: minimal]                        OK
++ Rewards and penalties - duplicate_attestation [Preset: minimal]                            OK
++ Rewards and penalties - flag_rewards_weigh_previous_attesting_set [Preset: minimal]        OK
++ Rewards and penalties - full_attestation_participation [Preset: minimal]                   OK
++ Rewards and penalties - full_attestation_participation_with_leak [Preset: minimal]         OK
++ Rewards and penalties - full_attestations_default_balances_except_a_validator_with_one_gwe OK
++ Rewards and penalties - full_attestations_misc_balances [Preset: minimal]                  OK
++ Rewards and penalties - full_participation_pays_flag_share_of_base_reward [Preset: minimal OK
++ Rewards and penalties - genesis_epoch_full_attestations_no_rewards [Preset: minimal]       OK
++ Rewards and penalties - genesis_epoch_no_attestations_no_penalties [Preset: minimal]       OK
++ Rewards and penalties - no_attestations_all_penalties [Preset: minimal]                    OK
++ Rewards and penalties - orbit_inactivity_penalty_not_scaled_in_leak [Preset: minimal]      OK
++ Rewards and penalties - random_fill_attestations [Preset: minimal]                         OK
++ Rewards and penalties - random_fill_attestations_with_leak [Preset: minimal]               OK
++ Rewards and penalties - slashed_orbit_validator_flag_penalty_not_multiplied [Preset: minim OK
+```
+## EF - izar - Epoch Processing - Slashings [Preset: minimal]
+```diff
++ Slashings - low_penalty [Preset: minimal]                                                  OK
++ Slashings - max_penalties [Preset: minimal]                                                OK
++ Slashings - minimal_penalty [Preset: minimal]                                              OK
++ Slashings - scaled_penalties [Preset: minimal]                                             OK
+```
+## EF - izar - Epoch Processing - Slashings reset [Preset: minimal]
+```diff
++ Slashings reset - flush_slashings [Preset: minimal]                                        OK
+```
+## EF - izar - Rewards  [Preset: minimal]
+```diff
++ EF - izar - Rewards - all_balances_too_low_for_reward [Preset: minimal]                    OK
++ EF - izar - Rewards - empty [Preset: minimal]                                              OK
++ EF - izar - Rewards - empty_leak [Preset: minimal]                                         OK
++ EF - izar - Rewards - full_all_correct [Preset: minimal]                                   OK
++ EF - izar - Rewards - full_but_partial_participation [Preset: minimal]                     OK
++ EF - izar - Rewards - full_but_partial_participation_leak [Preset: minimal]                OK
++ EF - izar - Rewards - full_leak [Preset: minimal]                                          OK
++ EF - izar - Rewards - full_random_0 [Preset: minimal]                                      OK
++ EF - izar - Rewards - full_random_1 [Preset: minimal]                                      OK
++ EF - izar - Rewards - full_random_2 [Preset: minimal]                                      OK
++ EF - izar - Rewards - full_random_3 [Preset: minimal]                                      OK
++ EF - izar - Rewards - full_random_4 [Preset: minimal]                                      OK
++ EF - izar - Rewards - full_random_leak [Preset: minimal]                                   OK
++ EF - izar - Rewards - full_random_low_balances_0 [Preset: minimal]                         OK
++ EF - izar - Rewards - full_random_low_balances_1 [Preset: minimal]                         OK
++ EF - izar - Rewards - full_random_misc_balances [Preset: minimal]                          OK
++ EF - izar - Rewards - full_random_seven_epoch_leak [Preset: minimal]                       OK
++ EF - izar - Rewards - full_random_ten_epoch_leak [Preset: minimal]                         OK
++ EF - izar - Rewards - full_random_without_leak_0 [Preset: minimal]                         OK
++ EF - izar - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]        OK
++ EF - izar - Rewards - half_full [Preset: minimal]                                          OK
++ EF - izar - Rewards - half_full_leak [Preset: minimal]                                     OK
++ EF - izar - Rewards - quarter_full [Preset: minimal]                                       OK
++ EF - izar - Rewards - quarter_full_leak [Preset: minimal]                                  OK
++ EF - izar - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal]     OK
++ EF - izar - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: minimal OK
++ EF - izar - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: minima OK
++ EF - izar - Rewards - some_very_low_effective_balances_that_did_not_attest_leak [Preset: m OK
++ EF - izar - Rewards - with_exited_validators [Preset: minimal]                             OK
++ EF - izar - Rewards - with_exited_validators_leak [Preset: minimal]                        OK
++ EF - izar - Rewards - with_not_yet_activated_validators [Preset: minimal]                  OK
++ EF - izar - Rewards - with_not_yet_activated_validators_leak [Preset: minimal]             OK
++ EF - izar - Rewards - with_slashed_validators [Preset: minimal]                            OK
++ EF - izar - Rewards - with_slashed_validators_leak [Preset: minimal]                       OK
 ```
 ## EF - phase0 - Epoch Processing - Effective balance updates [Preset: minimal]
 ```diff

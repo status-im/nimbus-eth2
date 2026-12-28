@@ -1167,7 +1167,12 @@ func historical_roots*(state: ForkedHashedBeaconState): lent HashList[Eth2Digest
   (block: withState(state): addr forkyState.data.historical_roots)[]
 
 func validators*(state: ForkedHashedBeaconState): lent seq[phase0.Validator] =
-  (block: withState(state): addr forkyState.data.validators.asSeq)[]
+  (block: withState(state):
+    when consensusFork >= ConsensusFork.Izar:
+      debugIzarComment "Izar validators are `izar.Validator`"
+      raiseAssert "validators: not available for Izar"
+    else:
+      addr forkyState.data.validators.asSeq)[]
 
 func balances*(state: ForkedHashedBeaconState): lent seq[Gwei] =
   (block: withState(state): addr forkyState.data.balances.asSeq)[]

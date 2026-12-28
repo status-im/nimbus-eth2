@@ -56,9 +56,7 @@ suite "EF - Izar - SSZ consensus objects " & preset():
     doAssert pathKind == pcDir
 
     test &"  Testing    {sszType}":
-      if sszType in [
-          "BeaconBlock", "BeaconBlockBody", "BeaconState",
-          "SignedBeaconBlock"]:
+      if sszType in ["BeaconBlock", "BeaconBlockBody", "SignedBeaconBlock"]:
         skip()
       else:
         let path = SSZDir/sszType
@@ -86,6 +84,7 @@ suite "EF - Izar - SSZ consensus objects " & preset():
             of "AttestingSetIndices":
               checkSSZ(izar.AttestingSetIndices, path, hash)
             of "BeaconBlockHeader": checkSSZ(BeaconBlockHeader, path, hash)
+            of "BeaconState": checkSSZ(izar.BeaconState, path, hash)
             of "BlobKZGCommitments": checkSSZ(gloas.KzgCommitments, path, hash)
             of "Builder": checkSSZ(izar.Builder, path, hash)
             of "BuilderDepositRequest":

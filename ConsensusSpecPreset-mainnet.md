@@ -3886,7 +3886,7 @@ ConsensusSpecPreset-mainnet
     Testing    BeaconBlock                                                                   Skip
     Testing    BeaconBlockBody                                                               Skip
 +   Testing    BeaconBlockHeader                                                             OK
-    Testing    BeaconState                                                                   Skip
++   Testing    BeaconState                                                                   OK
 +   Testing    BlobKZGCommitments                                                            OK
 +   Testing    Builder                                                                       OK
 +   Testing    BuilderDepositRequest                                                         OK
@@ -7323,6 +7323,165 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - heze - Sanity - Blocks - voluntary_exit [Preset: mainnet]                   OK
 + [Valid]   EF - heze - Sanity - Blocks - voluntary_exit_after_parent_payload_pq_registratio OK
 + [Valid]   EF - heze - Sanity - Blocks - withdrawal_success_two_blocks [Preset: mainnet]    OK
+```
+## EF - izar - Epoch Processing - Builder pending payments [Preset: mainnet]
+```diff
++ Builder pending payments - process_builder_pending_payments_above_quorum [Preset: mainnet] OK
++ Builder pending payments - process_builder_pending_payments_below_quorum [Preset: mainnet] OK
++ Builder pending payments - process_builder_pending_payments_empty_queue [Preset: mainnet]  OK
++ Builder pending payments - process_builder_pending_payments_equal_quorum [Preset: mainnet] OK
++ Builder pending payments - process_builder_pending_payments_mixed_weights [Preset: mainnet OK
++ Builder pending payments - process_builder_pending_payments_multiple_above_quorum [Preset: OK
++ Builder pending payments - process_builder_pending_payments_queue_rotation [Preset: mainne OK
+```
+## EF - izar - Epoch Processing - Effective balance updates [Preset: mainnet]
+```diff
++ Effective balance updates - effective_balance_hysteresis [Preset: mainnet]                 OK
++ Effective balance updates - effective_balance_hysteresis_with_compounding_credentials [Pre OK
+```
+## EF - izar - Epoch Processing - Historical summaries update [Preset: mainnet]
+```diff
++ Historical summaries update - historical_summaries_accumulator [Preset: mainnet]           OK
+```
+## EF - izar - Epoch Processing - Inactivity [Preset: mainnet]
+```diff
++ Inactivity - all_zero_inactivity_scores_empty_participation [Preset: mainnet]              OK
++ Inactivity - all_zero_inactivity_scores_empty_participation_leaking [Preset: mainnet]      OK
++ Inactivity - all_zero_inactivity_scores_full_participation [Preset: mainnet]               OK
++ Inactivity - all_zero_inactivity_scores_full_participation_leaking [Preset: mainnet]       OK
++ Inactivity - all_zero_inactivity_scores_random_participation [Preset: mainnet]             OK
++ Inactivity - all_zero_inactivity_scores_random_participation_leaking [Preset: mainnet]     OK
++ Inactivity - genesis [Preset: mainnet]                                                     OK
++ Inactivity - genesis_random_scores [Preset: mainnet]                                       OK
++ Inactivity - random_inactivity_scores_empty_participation [Preset: mainnet]                OK
++ Inactivity - random_inactivity_scores_empty_participation_leaking [Preset: mainnet]        OK
++ Inactivity - random_inactivity_scores_full_participation [Preset: mainnet]                 OK
++ Inactivity - random_inactivity_scores_full_participation_leaking [Preset: mainnet]         OK
++ Inactivity - random_inactivity_scores_random_participation [Preset: mainnet]               OK
++ Inactivity - random_inactivity_scores_random_participation_leaking [Preset: mainnet]       OK
++ Inactivity - some_exited_full_random_leaking [Preset: mainnet]                             OK
++ Inactivity - some_slashed_full_random [Preset: mainnet]                                    OK
++ Inactivity - some_slashed_full_random_leaking [Preset: mainnet]                            OK
++ Inactivity - some_slashed_zero_scores_full_participation [Preset: mainnet]                 OK
++ Inactivity - some_slashed_zero_scores_full_participation_leaking [Preset: mainnet]         OK
+```
+## EF - izar - Epoch Processing - Justification & Finalization [Preset: mainnet]
+```diff
++ Justification & Finalization - 12_ok_support [Preset: mainnet]                             OK
++ Justification & Finalization - 12_ok_support_messed_target [Preset: mainnet]               OK
++ Justification & Finalization - 12_poor_support [Preset: mainnet]                           OK
++ Justification & Finalization - 234_ok_support [Preset: mainnet]                            OK
++ Justification & Finalization - 234_poor_support [Preset: mainnet]                          OK
++ Justification & Finalization - 23_ok_support [Preset: mainnet]                             OK
++ Justification & Finalization - 23_poor_support [Preset: mainnet]                           OK
++ Justification & Finalization - balance_threshold_with_exited_validators [Preset: mainnet]  OK
++ Justification & Finalization - core_justifies_without_orbit [Preset: mainnet]              OK
++ Justification & Finalization - orbit_target_votes_do_not_justify [Preset: mainnet]         OK
+```
+## EF - izar - Epoch Processing - Participation flag updates [Preset: mainnet]
+```diff
++ Participation flag updates - all_zeroed [Preset: mainnet]                                  OK
++ Participation flag updates - current_epoch_zeroed [Preset: mainnet]                        OK
++ Participation flag updates - current_filled [Preset: mainnet]                              OK
++ Participation flag updates - filled [Preset: mainnet]                                      OK
++ Participation flag updates - previous_epoch_zeroed [Preset: mainnet]                       OK
++ Participation flag updates - previous_filled [Preset: mainnet]                             OK
++ Participation flag updates - random_0 [Preset: mainnet]                                    OK
++ Participation flag updates - random_1 [Preset: mainnet]                                    OK
++ Participation flag updates - random_2 [Preset: mainnet]                                    OK
++ Participation flag updates - random_genesis [Preset: mainnet]                              OK
+```
+## EF - izar - Epoch Processing - RANDAO mixes reset [Preset: mainnet]
+```diff
++ RANDAO mixes reset - updated_randao_mixes [Preset: mainnet]                                OK
+```
+## EF - izar - Epoch Processing - Registry updates [Preset: mainnet]
+```diff
++ Registry updates - activation_queue_activation_and_ejection__1 [Preset: mainnet]           OK
++ Registry updates - activation_queue_activation_and_ejection__churn_limit [Preset: mainnet] OK
++ Registry updates - activation_queue_activation_and_ejection__exceed_churn_limit [Preset: m OK
++ Registry updates - activation_queue_efficiency_min [Preset: mainnet]                       OK
++ Registry updates - activation_queue_eligibility__greater_than_min_activation_balance [Pres OK
++ Registry updates - activation_queue_eligibility__less_than_min_activation_balance [Preset: OK
++ Registry updates - activation_queue_eligibility__min_activation_balance [Preset: mainnet]  OK
++ Registry updates - activation_queue_eligibility__min_activation_balance_compounding_creds  OK
++ Registry updates - activation_queue_eligibility__min_activation_balance_eth1_creds [Preset OK
++ Registry updates - activation_queue_no_activation_no_finality [Preset: mainnet]            OK
++ Registry updates - activation_queue_sorting [Preset: mainnet]                              OK
++ Registry updates - activation_queue_to_activated_if_finalized [Preset: mainnet]            OK
++ Registry updates - ejection [Preset: mainnet]                                              OK
++ Registry updates - ejection_past_churn_limit_min [Preset: mainnet]                         OK
++ Registry updates - invalid_large_withdrawable_epoch [Preset: mainnet]                      OK
+```
+## EF - izar - Epoch Processing - Rewards and penalties [Preset: mainnet]
+```diff
++ Rewards and penalties - almost_empty_attestations [Preset: mainnet]                        OK
++ Rewards and penalties - almost_empty_attestations_with_leak [Preset: mainnet]              OK
++ Rewards and penalties - almost_full_attestations [Preset: mainnet]                         OK
++ Rewards and penalties - almost_full_attestations_with_leak [Preset: mainnet]               OK
++ Rewards and penalties - attestations_some_slashed [Preset: mainnet]                        OK
++ Rewards and penalties - duplicate_attestation [Preset: mainnet]                            OK
++ Rewards and penalties - flag_rewards_weigh_previous_attesting_set [Preset: mainnet]        OK
++ Rewards and penalties - full_attestation_participation [Preset: mainnet]                   OK
++ Rewards and penalties - full_attestation_participation_with_leak [Preset: mainnet]         OK
++ Rewards and penalties - full_attestations_default_balances_except_a_validator_with_one_gwe OK
++ Rewards and penalties - full_attestations_misc_balances [Preset: mainnet]                  OK
++ Rewards and penalties - full_participation_pays_flag_share_of_base_reward [Preset: mainnet OK
++ Rewards and penalties - genesis_epoch_full_attestations_no_rewards [Preset: mainnet]       OK
++ Rewards and penalties - genesis_epoch_no_attestations_no_penalties [Preset: mainnet]       OK
++ Rewards and penalties - no_attestations_all_penalties [Preset: mainnet]                    OK
++ Rewards and penalties - orbit_inactivity_penalty_not_scaled_in_leak [Preset: mainnet]      OK
++ Rewards and penalties - random_fill_attestations [Preset: mainnet]                         OK
++ Rewards and penalties - random_fill_attestations_with_leak [Preset: mainnet]               OK
++ Rewards and penalties - slashed_orbit_validator_flag_penalty_not_multiplied [Preset: mainn OK
+```
+## EF - izar - Epoch Processing - Slashings [Preset: mainnet]
+```diff
++ Slashings - low_penalty [Preset: mainnet]                                                  OK
++ Slashings - max_penalties [Preset: mainnet]                                                OK
++ Slashings - minimal_penalty [Preset: mainnet]                                              OK
++ Slashings - scaled_penalties [Preset: mainnet]                                             OK
+```
+## EF - izar - Epoch Processing - Slashings reset [Preset: mainnet]
+```diff
++ Slashings reset - flush_slashings [Preset: mainnet]                                        OK
+```
+## EF - izar - Rewards  [Preset: mainnet]
+```diff
++ EF - izar - Rewards - all_balances_too_low_for_reward [Preset: mainnet]                    OK
++ EF - izar - Rewards - empty [Preset: mainnet]                                              OK
++ EF - izar - Rewards - empty_leak [Preset: mainnet]                                         OK
++ EF - izar - Rewards - full_all_correct [Preset: mainnet]                                   OK
++ EF - izar - Rewards - full_but_partial_participation [Preset: mainnet]                     OK
++ EF - izar - Rewards - full_but_partial_participation_leak [Preset: mainnet]                OK
++ EF - izar - Rewards - full_leak [Preset: mainnet]                                          OK
++ EF - izar - Rewards - full_random_0 [Preset: mainnet]                                      OK
++ EF - izar - Rewards - full_random_1 [Preset: mainnet]                                      OK
++ EF - izar - Rewards - full_random_2 [Preset: mainnet]                                      OK
++ EF - izar - Rewards - full_random_3 [Preset: mainnet]                                      OK
++ EF - izar - Rewards - full_random_4 [Preset: mainnet]                                      OK
++ EF - izar - Rewards - full_random_leak [Preset: mainnet]                                   OK
++ EF - izar - Rewards - full_random_low_balances_0 [Preset: mainnet]                         OK
++ EF - izar - Rewards - full_random_low_balances_1 [Preset: mainnet]                         OK
++ EF - izar - Rewards - full_random_misc_balances [Preset: mainnet]                          OK
++ EF - izar - Rewards - full_random_seven_epoch_leak [Preset: mainnet]                       OK
++ EF - izar - Rewards - full_random_ten_epoch_leak [Preset: mainnet]                         OK
++ EF - izar - Rewards - full_random_without_leak_0 [Preset: mainnet]                         OK
++ EF - izar - Rewards - full_random_without_leak_and_current_exit_0 [Preset: mainnet]        OK
++ EF - izar - Rewards - half_full [Preset: mainnet]                                          OK
++ EF - izar - Rewards - half_full_leak [Preset: mainnet]                                     OK
++ EF - izar - Rewards - quarter_full [Preset: mainnet]                                       OK
++ EF - izar - Rewards - quarter_full_leak [Preset: mainnet]                                  OK
++ EF - izar - Rewards - some_very_low_effective_balances_that_attested [Preset: mainnet]     OK
++ EF - izar - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: mainnet OK
++ EF - izar - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: mainne OK
++ EF - izar - Rewards - some_very_low_effective_balances_that_did_not_attest_leak [Preset: m OK
++ EF - izar - Rewards - with_exited_validators [Preset: mainnet]                             OK
++ EF - izar - Rewards - with_exited_validators_leak [Preset: mainnet]                        OK
++ EF - izar - Rewards - with_not_yet_activated_validators [Preset: mainnet]                  OK
++ EF - izar - Rewards - with_not_yet_activated_validators_leak [Preset: mainnet]             OK
++ EF - izar - Rewards - with_slashed_validators [Preset: mainnet]                            OK
++ EF - izar - Rewards - with_slashed_validators_leak [Preset: mainnet]                       OK
 ```
 ## EF - phase0 - Epoch Processing - Effective balance updates [Preset: mainnet]
 ```diff

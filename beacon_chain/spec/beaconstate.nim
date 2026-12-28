@@ -721,7 +721,7 @@ template get_total_balance(
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/beacon-chain.md#is_eligible_for_activation_queue
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.3/specs/electra/beacon-chain.md#updated-is_eligible_for_activation_queue
 func is_eligible_for_activation_queue*(
-    fork: static ConsensusFork, validator: Validator): bool =
+    fork: static ConsensusFork, validator: Validator | izar.Validator): bool =
   ## Check if ``validator`` is eligible to be placed into the activation queue.
   when fork <= ConsensusFork.Deneb:
     validator.activation_eligibility_epoch == FAR_FUTURE_EPOCH and
@@ -733,7 +733,7 @@ func is_eligible_for_activation_queue*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/beacon-chain.md#is_eligible_for_activation
 func is_eligible_for_activation*(
-    state: ForkyBeaconState, validator: Validator): bool =
+    state: ForkyBeaconState, validator: Validator | izar.Validator): bool =
   ## Check if ``validator`` is eligible for activation.
 
   # Placement in queue is finalized
@@ -1671,6 +1671,7 @@ template effective_balance_might_update*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/beacon-chain.md#effective-balances-updates
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.1/specs/electra/beacon-chain.md#updated-process_effective_balance_updates
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_effective_balance_updates
 template get_effective_balance_update*(
     consensusFork: static ConsensusFork, balance: Gwei,
     effective_balance: Gwei, vidx: uint64): Gwei =
@@ -1678,6 +1679,10 @@ template get_effective_balance_update*(
     min(
       balance - balance mod EFFECTIVE_BALANCE_INCREMENT.Gwei,
       MAX_EFFECTIVE_BALANCE.Gwei)
+  elif consensusFork >= ConsensusFork.Izar:
+    min(
+      balance - balance mod EFFECTIVE_BALANCE_INCREMENT.Gwei,
+      state.validators.item(vidx).max_effective_balance)
   else:
     let effective_balance_limit =
       if has_compounding_withdrawal_credential(consensusFork, state.validators.item(vidx)):
@@ -3220,7 +3225,6 @@ func upgrade_to_next*(
     historical_roots: pre.historical_roots,
 
     # Registry
-    validators: pre.validators,
     balances: pre.balances,
 
     # Randomness
@@ -3257,7 +3261,6 @@ func upgrade_to_next*(
     proposer_lookahead: pre.proposer_lookahead,
 
     # Gloas (ePBS)
-    builders: pre.builders,
     next_withdrawal_builder_index: pre.next_withdrawal_builder_index,
     execution_payload_availability: pre.execution_payload_availability,
     builder_pending_payments: pre.builder_pending_payments,
