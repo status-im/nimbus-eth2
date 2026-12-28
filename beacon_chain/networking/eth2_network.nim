@@ -1017,9 +1017,11 @@ proc readResponseChunk(
     if responseCodeByte <= ResponseCode.high.byte:
       ResponseCode responseCodeByte
     else:
-      # Other codes are reserved (4-127) or request-specific (128-255) errors,
-      # such as 139 for a rate limit in Lighthouse and Grandine
       # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/phase0/p2p-interface.md#responding-side
+      # "Clients MAY use response codes of `128` or more to indicate alternative,
+      # erroneous request-specific responses."
+      # "The range `[4, 127]` is RESERVED for future usages, and should be
+      # treated as error if not recognized expressly."
       ServerError
   case responseCode:
   of InvalidRequest, ServerError, ResourceUnavailable:
