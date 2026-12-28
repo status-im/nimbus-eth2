@@ -456,7 +456,7 @@ proc createLightClientUpdate(
         Opt.none(BlockSlotId)
     has_finality =
       finalized_bsi.isSome and
-      finalized_bsi.get.bid.slot >= dag.lcDataStore.cache.tailSlot
+      finalized_bsi.get.bid.slot >= max(dag.tail.slot, dag.backfill.slot)
     meta = LightClientUpdateMetadata(
       attested_slot: attested_slot,
       finalized_slot: finalized_bsi.valueOr(default(BlockSlotId)).bid.slot,

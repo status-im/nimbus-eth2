@@ -454,6 +454,19 @@ suite "Light client" & preset():
         serve: true, importMode: LightClientDataImportMode.Full,
         importBackfill: true)).lcBackfillDataMatchesFinalized()
 
+    # Better update shortly after a restart
+    let onlyNewDag = ChainDAGRef.init(
+      cfg, dag.db, validatorMonitor, {},
+      lcDataConfig = LightClientDataConfig(
+        serve: true, importMode: LightClientDataImportMode.OnlyNew))
+    for syncCommitteeRatio in [defaultSyncCommitteeRatio, 1.0]:
+      onlyNewDag.advanceToSlot(
+        onlyNewDag.head.slot + 1, verifier, quarantine[],
+        syncCommitteeRatio = syncCommitteeRatio)
+    let update = onlyNewDag.getLightClientUpdateForPeriod(
+      onlyNewDag.head.slot.sync_committee_period)
+    check update.toMeta().num_active_participants == SYNC_COMMITTEE_SIZE
+
   test "Init from checkpoint":
     let genesisState = assignClone dag.headState
 
