@@ -99,6 +99,13 @@ const
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#xmss
   XMSS_SIGNATURE_SIZE* = 2264
 
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#deposits
+  XMSS_DEPOSIT_PREFIX* = default(array[8, byte])
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#legacy-domains
+  LEGACY_VRF_ROOT_DOMAIN* = 0x01'u8
+  LEGACY_DEPOSIT_PUBKEY_DOMAIN* = 0x02'u8
+
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#misc
   BUILDER_INDEX_SELF_BUILD* = high(uint64)
   BUILDER_PAYMENT_THRESHOLD_NUMERATOR* = 6'u64
