@@ -1537,10 +1537,6 @@ AllTests-mainnet
 + Save [REMOTE] keystore after [REMOTE] keystore with different id                           OK
 + Save [REMOTE] keystore after [REMOTE] keystore with same id                                OK
 ```
-## state diff tests [Preset: mainnet]
-```diff
-+ random slot differences [Preset: mainnet]                                                  OK
-```
 ## subnet tracker
 ```diff
 + should register and prune PTC duties                                                       OK
