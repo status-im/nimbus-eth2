@@ -20,13 +20,15 @@ import
   ../../helpers/debug_state
 
 from ../../../beacon_chain/spec/beaconstate import get_state_exit_queue_info
+from ../../../beacon_chain/validator_bucket_sort import sortValidatorBuckets
 
 const
-  OpDir                 = SszTestsDir/const_preset/"izar"/"operations"
-  OpAttSlashingDir      = OpDir/"attester_slashing"
-  OpDepositRequestDir   = OpDir/"deposit_request"
-  OpProposerSlashingDir = OpDir/"proposer_slashing"
-  OpWithdrawalsDir      = OpDir/"withdrawals"
+  OpDir                  = SszTestsDir/const_preset/"izar"/"operations"
+  OpAttSlashingDir       = OpDir/"attester_slashing"
+  OpDepositRequestDir    = OpDir/"deposit_request"
+  OpProposerSlashingDir  = OpDir/"proposer_slashing"
+  OpWithdrawalRequestDir = OpDir/"withdrawal_request"
+  OpWithdrawalsDir       = OpDir/"withdrawals"
 
   baseDescription = "EF - Izar - Operations - "
 
@@ -111,6 +113,22 @@ suite baseDescription & "Proposer Slashing " & preset():
     runTest[izar.ProposerSlashing, typeof applyProposerSlashing](
       OpProposerSlashingDir, "Proposer Slashing", "proposer_slashing",
       applyProposerSlashing, path)
+
+suite baseDescription & "Withdrawal Request " & preset():
+  func applyWithdrawalRequest(
+      preState: var izar.BeaconState, withdrawalRequest: WithdrawalRequest):
+      Result[void, cstring] =
+    var cache: StateCache
+    process_withdrawal_request(
+      defaultRuntimeConfig, preState,
+      sortValidatorBuckets(preState.validators.asSeq)[], withdrawalRequest,
+      cache)
+    ok()
+
+  for path in walkTests(OpWithdrawalRequestDir):
+    runTest[WithdrawalRequest, typeof applyWithdrawalRequest](
+      OpWithdrawalRequestDir, "Withdrawal Request", "withdrawal_request",
+      applyWithdrawalRequest, path)
 
 suite baseDescription & "Withdrawals " & preset():
   for path in walkTests(OpWithdrawalsDir):
