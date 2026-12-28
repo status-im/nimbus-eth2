@@ -159,8 +159,7 @@ func is_eligible_validator*(validator: RewardStatus): bool =
     (validator.flags.contains(RewardFlags.isSlashed) and not
       (validator.flags.contains RewardFlags.canWithdrawInCurrentEpoch))
 
-func is_eligible_validator*(
-    validator: Validator | izar.Validator, previous_epoch: Epoch): bool =
+func is_eligible_validator*(validator: Validator, previous_epoch: Epoch): bool =
   is_active_validator(validator, previous_epoch) or
     (validator.slashed and previous_epoch + 1 < validator.withdrawable_epoch)
 
@@ -176,7 +175,7 @@ from ./datatypes/deneb import BeaconState
 func get_unslashed_participating_balances*(
     state: altair.BeaconState | bellatrix.BeaconState | capella.BeaconState |
            deneb.BeaconState | electra.BeaconState | fulu.BeaconState |
-           gloas.BeaconState | heze.BeaconState | izar.BeaconState):
+           gloas.BeaconState | heze.BeaconState):
     ParticipatingBalances =
   let
     previous_epoch = get_previous_epoch(state)
@@ -226,6 +225,42 @@ func get_unslashed_participating_balances*(
 
   res
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_active_validator_indices
+func get_unslashed_participating_balances*(
+    state: izar.BeaconState): ParticipatingBalances =
+  ## Only the attesting sets of the previous and current epochs participate
+  var res: ParticipatingBalances
+
+  for vidx in get_attesting_set_indices(state, get_current_epoch(state)):
+    let validator_effective_balance = state.validators[vidx].effective_balance
+
+    # Active balance counted also for slashed validators
+    res.current_epoch += validator_effective_balance
+
+    if  not state.validators[vidx].slashed and has_flag(
+        state.current_epoch_participation[vidx], TIMELY_TARGET_FLAG_INDEX):
+      res.current_epoch_TIMELY_TARGET += validator_effective_balance
+
+  for vidx in get_attesting_set_indices(state, get_previous_epoch(state)):
+    if state.validators[vidx].slashed:
+      continue
+
+    for flag_index in TimelyFlag:
+      if has_flag(state.previous_epoch_participation[vidx], flag_index):
+        res.previous_epoch[flag_index] +=
+          state.validators[vidx].effective_balance
+
+  for flag_index in TimelyFlag:
+    res.previous_epoch[flag_index] =
+      max(EFFECTIVE_BALANCE_INCREMENT.Gwei, res.previous_epoch[flag_index])
+
+  res.current_epoch_TIMELY_TARGET =
+    max(EFFECTIVE_BALANCE_INCREMENT.Gwei, res.current_epoch_TIMELY_TARGET)
+
+  res.current_epoch = max(EFFECTIVE_BALANCE_INCREMENT.Gwei, res.current_epoch)
+
+  res
+
 func is_unslashed_participating_index(
     state: altair.BeaconState | bellatrix.BeaconState | capella.BeaconState |
            deneb.BeaconState | electra.BeaconState | fulu.BeaconState |
@@ -239,7 +274,13 @@ func is_unslashed_participating_index(
     else:
       addr state.previous_epoch_participation
 
-  is_active_validator(state.validators[validator_index], epoch) and
+  let is_attesting =
+    when typeof(state).kind >= ConsensusFork.Izar:
+      true
+    else:
+      is_active_validator(state.validators[validator_index], epoch)
+
+  is_attesting and
     has_flag(epoch_participation[][validator_index], flag_index) and
     not state.validators[validator_index].slashed
 
@@ -419,8 +460,7 @@ proc compute_unrealized_finality*(
 proc process_justification_and_finalization*(
     state: var (altair.BeaconState | bellatrix.BeaconState |
                 capella.BeaconState | deneb.BeaconState | electra.BeaconState |
-                fulu.BeaconState | gloas.BeaconState | heze.BeaconState |
-                izar.BeaconState),
+                fulu.BeaconState | gloas.BeaconState | heze.BeaconState),
     balances: ParticipatingBalances,
     flags: UpdateFlags = {}) =
   # Initial FFG checkpoint values have a `0x00` stub for `root`.
@@ -440,6 +480,47 @@ proc process_justification_and_finalization*(
   assign(state.finalized_checkpoint, jfRes.finalized_checkpoint)
   assign(state.justification_bits, jfRes.justification_bits)
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_total_core_balance
+func get_total_core_balance(state: izar.BeaconState): Gwei =
+  ## Return the combined effective balance of the core of the current epoch.
+  var res: Gwei
+  for vidx in get_attesting_set(state, get_current_epoch(state)).core:
+    res += state.validators[vidx].effective_balance
+  max(EFFECTIVE_BALANCE_INCREMENT.Gwei, res)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_core_target_balance
+func get_core_target_balance(state: izar.BeaconState, epoch: Epoch): Gwei =
+  ## Return the combined effective balance of the core of ``epoch`` that voted
+  ## for the target.
+  let epoch_participation =
+    if epoch == get_current_epoch(state):
+      addr state.current_epoch_participation
+    else:
+      addr state.previous_epoch_participation
+  var res: Gwei
+  for vidx in get_attesting_set(state, epoch).core:
+    if  not state.validators[vidx].slashed and
+        has_flag(epoch_participation[][vidx], TIMELY_TARGET_FLAG_INDEX):
+      res += state.validators[vidx].effective_balance
+  max(EFFECTIVE_BALANCE_INCREMENT.Gwei, res)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_justification_and_finalization
+proc process_justification_and_finalization*(
+    state: var izar.BeaconState, flags: UpdateFlags = {}) =
+  if get_current_epoch(state) <= GENESIS_EPOCH + 1:
+    return
+
+  let jfRes = weigh_justification_and_finalization(
+    state, get_total_core_balance(state),
+    get_core_target_balance(state, get_previous_epoch(state)),
+    get_core_target_balance(state, get_current_epoch(state)), flags)
+  assign(
+    state.previous_justified_checkpoint, jfRes.previous_justified_checkpoint)
+  assign(
+    state.current_justified_checkpoint, jfRes.current_justified_checkpoint)
+  assign(state.finalized_checkpoint, jfRes.finalized_checkpoint)
+  assign(state.justification_bits, jfRes.justification_bits)
+
 proc compute_unrealized_finality*(
     state: altair.BeaconState | bellatrix.BeaconState | capella.BeaconState |
            deneb.BeaconState | electra.BeaconState | fulu.BeaconState |
@@ -452,10 +533,17 @@ proc compute_unrealized_finality*(
       justified: state.current_justified_checkpoint,
       finalized: state.finalized_checkpoint), balances)
 
-  let jfRes = weigh_justification_and_finalization(
-    state.toFinalityState(), balances.current_epoch,
-    balances.previous_epoch[TIMELY_TARGET_FLAG_INDEX],
-    balances.current_epoch_TIMELY_TARGET)
+  let jfRes =
+    when typeof(state).kind >= ConsensusFork.Izar:
+      weigh_justification_and_finalization(
+        state.toFinalityState(), get_total_core_balance(state),
+        get_core_target_balance(state, get_previous_epoch(state)),
+        get_core_target_balance(state, get_current_epoch(state)))
+    else:
+      weigh_justification_and_finalization(
+        state.toFinalityState(), balances.current_epoch,
+        balances.previous_epoch[TIMELY_TARGET_FLAG_INDEX],
+        balances.current_epoch_TIMELY_TARGET)
   (FinalityCheckpoints(
     justified: jfRes.current_justified_checkpoint,
     finalized: jfRes.finalized_checkpoint), balances)
@@ -676,7 +764,16 @@ func get_active_increments*(
     info: altair.EpochInfo): uint64 =
   info.balances.current_epoch div EFFECTIVE_BALANCE_INCREMENT.Gwei
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_flag_index_deltas
+func get_previous_attesting_increments(state: izar.BeaconState): uint64 =
+  var previous_attesting_balance: Gwei
+  for vidx in get_attesting_set_indices(state, get_previous_epoch(state)):
+    previous_attesting_balance += state.validators[vidx].effective_balance
+  max(EFFECTIVE_BALANCE_INCREMENT.Gwei, previous_attesting_balance) div
+    EFFECTIVE_BALANCE_INCREMENT.Gwei
+
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/altair/beacon-chain.md#get_flag_index_deltas
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_flag_index_deltas
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.9/specs/altair/beacon-chain.md#modified-get_inactivity_penalty_deltas
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/bellatrix/beacon-chain.md#modified-get_inactivity_penalty_deltas
 # Combines get_flag_index_deltas() and get_inactivity_penalty_deltas()
@@ -694,9 +791,13 @@ template get_flag_and_inactivity_delta(
 ): (ValidatorIndex, Gwei, Gwei, Gwei, Gwei, Gwei, Gwei) =
   let
     base_reward = get_base_reward_increment(state, vidx, base_reward_per_increment)
+    is_attesting =
+      when typeof(state).kind >= ConsensusFork.Izar:
+        true
+      else:
+        is_active_validator(state.validators[vidx], previous_epoch)
     pflags =
-      if  is_active_validator(state.validators[vidx], previous_epoch) and
-          not state.validators[vidx].slashed:
+      if is_attesting and not state.validators[vidx].slashed:
         epoch_participation[][vidx]
       else:
         0
@@ -708,18 +809,23 @@ template get_flag_and_inactivity_delta(
   if has_flag(pflags, TIMELY_HEAD_FLAG_INDEX):
     info.validators[vidx].flags.incl ParticipationFlag.timelyHeadAttester
 
+  const weights =
+    when typeof(state).kind >= ConsensusFork.Izar:
+      PARTICIPATION_FLAG_WEIGHTS_IZAR  # [Modified in Izar:EIP8390]
+    else:
+      PARTICIPATION_FLAG_WEIGHTS
+
   template reward(flag: untyped): untyped =
     if has_flag(pflags, flag):
       get_flag_index_reward(
         state, base_reward, active_increments,
-        participating_increments[ord(flag)],
-        PARTICIPATION_FLAG_WEIGHTS[flag], finality_delay)
+        participating_increments[ord(flag)], weights[flag], finality_delay)
     else:
       0.Gwei
 
   template penalty(flag: untyped): untyped =
     if not has_flag(pflags, flag):
-      base_reward * PARTICIPATION_FLAG_WEIGHTS[flag] div WEIGHT_DENOMINATOR
+      base_reward * weights[flag] div WEIGHT_DENOMINATOR
     else:
       0.Gwei
 
@@ -760,7 +866,12 @@ iterator get_flag_and_inactivity_deltas*(
 
   let
     previous_epoch = get_previous_epoch(state)
-    active_increments = get_active_increments(info)
+    active_increments =
+      when typeof(state).kind >= ConsensusFork.Izar:
+        # [Modified in Izar:EIP8558]
+        get_previous_attesting_increments(state)
+      else:
+        get_active_increments(info)
     penalty_denominator =
       cfg.INACTIVITY_SCORE_BIAS * INACTIVITY_PENALTY_QUOTIENT
     epoch_participation =
@@ -773,16 +884,35 @@ iterator get_flag_and_inactivity_deltas*(
       get_unslashed_participating_increment(info, TIMELY_TARGET_FLAG_INDEX),
       get_unslashed_participating_increment(info, TIMELY_HEAD_FLAG_INDEX)]
 
+  when typeof(state).kind >= ConsensusFork.Izar:
+    # [New in Izar:EIP8558]
+    let orbit = toHashSet(get_attesting_set(state, previous_epoch).orbit)
+    template orbit_candidate_count: untyped =
+      get_attesting_set(state, previous_epoch).orbit_candidate_count
+
   for vidx in state.validators.vindices:
     if not is_eligible_validator(info.validators[vidx]):
       continue
 
-    # Yielding these as a structure with identifiable names rather than
-    # multiple-return-value style creates spurious nimZeroMem calls.
-    yield get_flag_and_inactivity_delta(
-      state, base_reward_per_increment, finality_delay, previous_epoch,
-      active_increments, penalty_denominator, epoch_participation,
-      participating_increments, info, vidx, state.inactivity_scores[vidx])
+    template delta: untyped =
+      get_flag_and_inactivity_delta(
+        state, base_reward_per_increment, finality_delay, previous_epoch,
+        active_increments, penalty_denominator, epoch_participation,
+        participating_increments, info, vidx, state.inactivity_scores[vidx])
+
+    when typeof(state).kind >= ConsensusFork.Izar:
+      var orbit_delta = delta
+      if vidx.uint64 in orbit and not state.validators[vidx].slashed:
+        # Flag rewards and penalties of an unslashed orbit validator are
+        # multiplied, its inactivity penalty is not
+        staticFor i, 1 .. 5:
+          orbit_delta[i] =
+            orbit_delta[i] * orbit_candidate_count div orbit.lenu64
+      yield orbit_delta
+    else:
+      # Yielding these as a structure with identifiable names rather than
+      # multiple-return-value style creates spurious nimZeroMem calls.
+      yield delta
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/beacon-chain.md#rewards-and-penalties-1
 func process_rewards_and_penalties*(
@@ -819,7 +949,12 @@ func process_rewards_and_penalties*(
     return
 
   let
-    total_active_balance = info.balances.current_epoch
+    total_active_balance =
+      when typeof(state).kind >= ConsensusFork.Izar:
+        # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_base_reward_per_increment
+        get_total_active_stake(state)
+      else:
+        info.balances.current_epoch
     base_reward_per_increment = get_base_reward_per_increment(
       total_active_balance)
     finality_delay = get_finality_delay(state)
@@ -1493,12 +1628,24 @@ proc init*(
   info.validators.setLen(state.validators.len())
 
   let previous_epoch = get_previous_epoch(state)
-  for index in 0..<state.validators.len():
-    var flags: set[ParticipationFlag]
-    if is_eligible_validator(state.validators[index], previous_epoch):
-      flags.incl ParticipationFlag.eligible
+  when typeof(state).kind >= ConsensusFork.Izar:
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_eligible_validator_indices
+    for index in 0..<state.validators.len():
+      var flags: set[ParticipationFlag]
+      if  state.validators[index].slashed and
+          previous_epoch + 1 < state.validators[index].withdrawable_epoch:
+        flags.incl ParticipationFlag.eligible
 
-    info.validators[index] = ParticipationInfo(flags: flags)
+      info.validators[index] = ParticipationInfo(flags: flags)
+    for vidx in get_attesting_set_indices(state, previous_epoch):
+      info.validators[vidx].flags.incl ParticipationFlag.eligible
+  else:
+    for index in 0..<state.validators.len():
+      var flags: set[ParticipationFlag]
+      if is_eligible_validator(state.validators[index], previous_epoch):
+        flags.incl ParticipationFlag.eligible
+
+      info.validators[index] = ParticipationInfo(flags: flags)
 
 proc init*(
     T: type altair.EpochInfo,
@@ -1740,12 +1887,19 @@ proc get_attestation_rewards*(
   ## balances present in `total_rewards`.
   var info: altair.EpochInfo
   info.init(state, cache)
-  process_justification_and_finalization(state, info.balances, flags)
+  when typeof(state).kind >= ConsensusFork.Izar:
+    debugIzarComment "ideal rewards need Izar weights and orbit scaling"
+    process_justification_and_finalization(state, flags)
+  else:
+    process_justification_and_finalization(state, info.balances, flags)
   process_inactivity_updates(cfg, state, info)
 
   let
-    base_reward_per_increment =
-      get_base_reward_per_increment(info.balances.current_epoch)
+    base_reward_per_increment = get_base_reward_per_increment(
+      when typeof(state).kind >= ConsensusFork.Izar:
+        get_total_active_stake(state)
+      else:
+        info.balances.current_epoch)
     finality_delay = get_finality_delay(state)
     active_increments = get_active_increments(info)
     participating_increments = [
