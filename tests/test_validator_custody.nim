@@ -11,7 +11,7 @@
 import
   unittest2,
   taskpools,
-  libp2p/[peerinfo, switch],
+  libp2p/[local_peer_info, switch],
   ../beacon_chain/[beacon_chain_db, conf],
   ../beacon_chain/spec/[
     beaconstate, column_map, forks, helpers, peerdas_helpers,
@@ -87,16 +87,13 @@ suite "Validator custody":
       dag: ChainDAGRef, config = BeaconNodeConf()): ValidatorCustodyRef =
     let
       key = getRandomNetKeys(rng).seckey
-      peerInfo =
-        try:
-          PeerInfo.new(key)
-        except LPError as exc:
-          raiseAssert exc.msg
+      peerInfo = PeerInfo.newSignedPeerInfo(key).expect("create peer info")
+      localPeerInfo = LocalPeerInfo.new(key, peerInfo).expect("create local peer info")
     ValidatorCustodyRef.init(
       config,
       Eth2Node(
         cfg: cfg,
-        switch: Switch(peerInfo: peerInfo),
+        switch: Switch(localPeerInfo: localPeerInfo),
         discovery: newProtocol(
           key.asEthKey, Opt.none(IpAddress), Opt.none(Port),
           Opt.none(Port), bindPort = Port(0), rng = rng)),

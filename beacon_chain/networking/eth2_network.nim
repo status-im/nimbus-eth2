@@ -440,11 +440,11 @@ template networkState*(connection: Peer, Protocol: type): untyped =
   protocolState(connection.network, Protocol)
 
 func peerId*(node: Eth2Node): PeerId =
-  node.switch.peerInfo.peerId
+  node.switch.peerInfo().peerId
 
 func nodeId*(node: Eth2Node): NodeId =
   # `secp256k1` keys are always stored inside PeerId.
-  toNodeId(keys.PublicKey(node.switch.peerInfo.publicKey.skkey))
+  toNodeId(keys.PublicKey(node.switch.peerInfo().publicKey.skkey))
 
 func enrRecord*(node: Eth2Node): Record =
   node.discovery.localNode.record
