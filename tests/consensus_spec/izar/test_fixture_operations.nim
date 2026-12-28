@@ -23,6 +23,7 @@ from ../../../beacon_chain/spec/beaconstate import get_state_exit_queue_info
 
 const
   OpDir                 = SszTestsDir/const_preset/"izar"/"operations"
+  OpAttSlashingDir      = OpDir/"attester_slashing"
   OpDepositRequestDir   = OpDir/"deposit_request"
   OpProposerSlashingDir = OpDir/"proposer_slashing"
   OpWithdrawalsDir      = OpDir/"withdrawals"
@@ -55,6 +56,28 @@ proc runTest[T, U](
     else:
       check: done.isErr() # No post state = processing should fail
 
+suite baseDescription & "Attester Slashing " & preset():
+  proc applyAttesterSlashing(
+      preState: var izar.BeaconState, attesterSlashing: izar.AttesterSlashing):
+      Result[void, cstring] =
+    var cache: StateCache
+    check (? process_attester_slashing(
+      defaultRuntimeConfig, preState, attesterSlashing, {skipBlsValidation},
+      get_state_exit_queue_info(preState), cache))[0] > 0.Gwei
+    ok()
+
+  for path in walkTests(OpAttSlashingDir):
+    debugIzarComment "needs xmss_verify"
+    if path in ["invalid_att1_bad_replaced_index",
+                "invalid_att2_bad_replaced_index",
+                "invalid_incorrect_sig_1",
+                "invalid_incorrect_sig_1_and_2",
+                "invalid_incorrect_sig_2"]:
+      continue
+    runTest[izar.AttesterSlashing, typeof applyAttesterSlashing](
+      OpAttSlashingDir, "Attester Slashing", "attester_slashing",
+      applyAttesterSlashing, path)
+
 suite baseDescription & "Deposit Request " & preset():
   func applyDepositRequest(
       preState: var izar.BeaconState, depositRequest: DepositRequest):
@@ -72,7 +95,7 @@ suite baseDescription & "Proposer Slashing " & preset():
       preState: var izar.BeaconState, proposerSlashing: izar.ProposerSlashing):
       Result[void, cstring] =
     var cache: StateCache
-    doAssert (? process_proposer_slashing(
+    check (? process_proposer_slashing(
       defaultRuntimeConfig, preState, proposerSlashing, {skipBlsValidation},
       get_state_exit_queue_info(preState), cache))[0] > 0.Gwei
     ok()

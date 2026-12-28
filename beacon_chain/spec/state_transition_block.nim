@@ -227,7 +227,8 @@ proc check_attester_slashing*(
     attester_slashing:
       phase0.AttesterSlashing | phase0.TrustedAttesterSlashing |
       electra.AttesterSlashing | electra.TrustedAttesterSlashing |
-      gloas.AttesterSlashing | gloas.TrustedAttesterSlashing,
+      gloas.AttesterSlashing | gloas.TrustedAttesterSlashing |
+      izar.AttesterSlashing,
     flags: UpdateFlags): Result[seq[ValidatorIndex], cstring] =
   let
     attestation_1 = attester_slashing.attestation_1
@@ -284,7 +285,8 @@ proc process_attester_slashing*(
     attester_slashing:
       phase0.AttesterSlashing | phase0.TrustedAttesterSlashing |
       electra.AttesterSlashing | electra.TrustedAttesterSlashing |
-      gloas.AttesterSlashing | gloas.TrustedAttesterSlashing,
+      gloas.AttesterSlashing | gloas.TrustedAttesterSlashing |
+      izar.AttesterSlashing,
     flags: UpdateFlags,
     exit_queue_info: ExitQueueInfo, cache: var StateCache
     ): Result[(Gwei, ExitQueueInfo), cstring] =
