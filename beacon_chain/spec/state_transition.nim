@@ -532,15 +532,18 @@ func upgrade_to_izar*(
   post[]
 
 func hasIzarAttestingCandidates(pre: heze.BeaconState): bool =
-  ## Whether `upgrade_to_izar` leaves validators to propose and attest in the
-  ## epoch of the upgrade and in the next. Those without a finalized
-  ## registration are exited, which are all of them on a branch that has not
-  ## finalized any, e.g., when advancing an old head while syncing. The spec
-  ## has no state after the upgrade then.
+  ## Whether `upgrade_to_izar` leaves validators to propose and attest in each
+  ## slot of the epoch of the upgrade and of the next. Those without a finalized
+  ## registration are exited, which can be most or all of them on a branch that
+  ## has finalized few or none, e.g., when advancing an old head while syncing.
+  ## The spec has no state after the upgrade then: `compute_ptc` fails for a
+  ## slot without attesters.
   let
     epoch = get_current_epoch(pre)
     finalized_slot = pre.finalized_checkpoint.epoch.start_slot()
-  var current, next: bool
+  var
+    current, next: uint64
+    seen = newSeq[bool](pre.validators.len)
   for registration in pre.validator_pq_registrations:
     let index = registration.validator_index
     if registration.slot > finalized_slot or index != registration.target_index:
@@ -550,9 +553,15 @@ func hasIzarAttestingCandidates(pre: heze.BeaconState): bool =
         xmssPubkeyOf(registration.pq_data) ==
           compute_legacy_xmss_pubkey(validator.pubkey):
       continue
-    current = current or is_active_validator(validator, epoch)
-    next = next or is_active_validator(validator, epoch + 1)
-    if current and next:
+    if seen[index]:
+      continue
+    seen[index] = true
+    if is_active_validator(validator, epoch):
+      inc current
+    if is_active_validator(validator, epoch + 1):
+      inc next
+    # Each slot has an attester from this many on
+    if current >= SLOTS_PER_EPOCH and next >= SLOTS_PER_EPOCH:
       return true
   false
 
@@ -570,7 +579,7 @@ func maybeUpgradeState*(
       withState(state):
         when consensusFork == ConsensusFork.Heze:
           if not state.hezeData.data.hasIzarAttestingCandidates():
-            return err("upgrade_to_izar: no registered validator is active")
+            return err("upgrade_to_izar: too few registered validators are active")
           let newState =
             (ref ForkedHashedBeaconState)(kind: ConsensusFork.Izar)
           newState[].izarData.data =

@@ -665,6 +665,13 @@ func findParticipatingBalances*(
     dag: ChainDAGRef, bid: BlockId): Opt[ParticipatingBalances] =
   ok (? dag.participatingBalances.findIt(it.bid == bid)).balances
 
+func isIzarUpgradeEpoch(dag: ChainDAGRef, epoch: Epoch): bool =
+  ## Whether the upgrade to Izar sets the duties of ``epoch``. It draws the
+  ## attesting set, the proposers and the PTCs from the state that it upgrades,
+  ## so they depend on all blocks before ``epoch``, and not only on those up to
+  ## `attester_dependent_slot`. Look them up by `EpochKey`.
+  epoch == dag.cfg.IZAR_FORK_EPOCH and epoch > GENESIS_EPOCH
+
 func putShufflingRef*(dag: ChainDAGRef, shufflingRef: ShufflingRef) =
   ## Store shuffling in the cache
   if shufflingRef.epoch < dag.finalizedHead.slot.epoch():
@@ -672,10 +679,9 @@ func putShufflingRef*(dag: ChainDAGRef, shufflingRef: ShufflingRef) =
     # are seldomly used (ie RPC), so no need to cache
     return
 
-  if shufflingRef.isPq != (shufflingRef.epoch >= dag.cfg.IZAR_FORK_EPOCH):
-    # The Izar upgrade replaces the shuffling of its epoch with that of the
-    # attesting set. One that a state before the upgrade gives for that epoch
-    # has the same dependent root, and would be found in its place
+  if dag.isIzarUpgradeEpoch(shufflingRef.epoch):
+    # Branches with the same dependent root can have different shufflings here,
+    # as can a state before the upgrade: only the `EpochRef` tells them apart
     return
 
   dag.shufflingRefs.put shufflingRef
@@ -684,6 +690,10 @@ func findShufflingRef*(
     dag: ChainDAGRef, bid: BlockId, epoch: Epoch): Opt[ShufflingRef] =
   ## Lookup a shuffling in the cache, returning `none` if it's not present - see
   ## `getShufflingRef` for a version that creates a new instance if it's missing
+  if dag.isIzarUpgradeEpoch(epoch):
+    let key = ? dag.epochKey(bid, epoch)
+    return ok (? dag.epochRefs.peekIt(it.key == key)).shufflingRef
+
   let
     dependent_slot = epoch.attester_dependent_slot()
     dependent_bsi = ? dag.atSlot(bid, dependent_slot)
@@ -2000,6 +2010,8 @@ proc computeShufflingRef*(
     blck: BlockRef, epoch: Epoch): Opt[ShufflingRef] =
   ## Compute `ShufflingRef` for `blck@epoch` based on `state`.
   ## If `state` has unviable `get_active_validator_indices`, return `none`.
+  if dag.isIzarUpgradeEpoch(epoch):
+    return Opt.none(ShufflingRef)
 
   when typeof(state).kind == ConsensusFork.Izar:
     # The attesting set of `epoch` is in the state only from two epochs
@@ -3247,8 +3259,10 @@ template withLookaheadState(
       when consensusFork >= ConsensusFork.Fulu:
         let stateEpoch {.inject.} = forkyState.data.get_current_epoch()
         # The Izar upgrade draws the lookahead and the PTCs anew: a state before
-        # it does not hold those of the epochs after it
-        if (consensusFork >= ConsensusFork.Izar or
+        # it does not hold those of the epochs after it, and those of its epoch
+        # are not determined by `dependent_root`
+        if not dag.isIzarUpgradeEpoch(epoch) and
+            (consensusFork >= ConsensusFork.Izar or
               dag.cfg.consensusForkAtEpoch(epoch) < ConsensusFork.Izar) and
             epoch >= stateEpoch and epoch <= stateEpoch + MIN_SEED_LOOKAHEAD and
             forkyState.get_proposer_dependent_root(epoch) == dependent_root:

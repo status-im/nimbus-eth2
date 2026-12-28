@@ -1424,7 +1424,13 @@ proc doppelgangerChecked(node: BeaconNode, epoch: Epoch) =
 proc maybeUpdateActionTrackerNextEpoch(
     node: BeaconNode, forkyState: ForkyHashedBeaconState, currentSlot: Slot) =
   let nextEpoch = currentSlot.epoch + 1
-  if node.consensusManager[].actionTracker.needsUpdate(
+  if nextEpoch == node.dag.cfg.IZAR_FORK_EPOCH:
+    # The duties of the first Izar epoch follow the head until the upgrade
+    let epochRef = node.dag.getEpochRef(node.dag.head, nextEpoch, false).valueOr:
+      return
+    node.consensusManager[].actionTracker.updateActions(
+      epochRef.shufflingRef, epochRef.beacon_proposers)
+  elif node.consensusManager[].actionTracker.needsUpdate(
       forkyState, nextEpoch):
     when typeof(forkyState).kind < ConsensusFork.Fulu:
       let epochRef =

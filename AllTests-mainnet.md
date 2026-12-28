@@ -677,7 +677,8 @@ AllTests-mainnet
 ## Izar fork shuffling
 ```diff
 + A Heze state gives no shuffling for the first epoch of Izar                                OK
-+ A head that no validator registered on has no Izar state                                   OK
++ A head that too few validators registered on has no Izar state                             OK
++ The duties of the first Izar epoch follow the blocks before it                             OK
 + The keys of the first Izar proposers are known before its first block                      OK
 ```
 ## Izar fork transition
