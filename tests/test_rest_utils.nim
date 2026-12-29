@@ -134,7 +134,9 @@ suite "REST API utilities - state RANDAO":
 
     let node = BeaconNode(
       dag: ChainDAGRef.init(
-        cfg, db, newClone(ValidatorMonitor.init(cfg)), {}))
+        cfg, db, newClone(ValidatorMonitor.init(cfg)), {}),
+      beaconClock: BeaconClock.init(
+        cfg.timeParams, state[].genesis_time).get)
     var router = RestRouter.init(proc(p: string, v: string): int = 0)
     router.installBeaconApiHandlers(node)
     let
