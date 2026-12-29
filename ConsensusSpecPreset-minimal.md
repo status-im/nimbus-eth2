@@ -3307,6 +3307,14 @@ ConsensusSpecPreset-minimal
 + EF - Heze - Fork - fork_random_low_balances [Preset: minimal]                              OK
 + EF - Heze - Fork - fork_random_misc_balances [Preset: minimal]                             OK
 + EF - Heze - Fork - fork_unset_deposit_requests_start_index [Preset: minimal]               OK
++ EF - Heze - Fork - fork_with_builder_payment_state [Preset: minimal]                       OK
++ EF - Heze - Fork - heze_fork_random_0 [Preset: minimal]                                    OK
++ EF - Heze - Fork - heze_fork_random_1 [Preset: minimal]                                    OK
++ EF - Heze - Fork - heze_fork_random_2 [Preset: minimal]                                    OK
++ EF - Heze - Fork - heze_fork_random_3 [Preset: minimal]                                    OK
++ EF - Heze - Fork - heze_fork_random_large_validator_set [Preset: minimal]                  OK
++ EF - Heze - Fork - heze_fork_random_low_balances [Preset: minimal]                         OK
++ EF - Heze - Fork - heze_fork_random_misc_balances [Preset: minimal]                        OK
 ```
 ## EF - Heze - Operations - Attestation  [Preset: minimal]
 ```diff
@@ -3408,6 +3416,7 @@ ConsensusSpecPreset-minimal
 + [Valid]   EF - Heze - Operations - Attester Slashing - basic_surround                      OK
 + [Valid]   EF - Heze - Operations - Attester Slashing - low_balances                        OK
 + [Valid]   EF - Heze - Operations - Attester Slashing - misc_balances                       OK
++ [Valid]   EF - Heze - Operations - Attester Slashing - process_attester_slashing__keeps_pq OK
 + [Valid]   EF - Heze - Operations - Attester Slashing - proposer_index_slashed              OK
 + [Valid]   EF - Heze - Operations - Attester Slashing - with_effective_balance_disparity    OK
 ```
@@ -3472,17 +3481,23 @@ ConsensusSpecPreset-minimal
 ```diff
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__al OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__in OK
++ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__ke OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__no OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__pe OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__pe OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__re OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__su OK
-+ [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__sw OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__un OK
 + [Valid]   EF - Heze - Operations - Builder Exit Request - process_builder_exit_request__wr OK
 ```
 ## EF - Heze - Operations - Builder PQ Registration Request  [Preset: minimal]
 ```diff
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
++ [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
 + [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
 + [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
 + [Valid]   EF - Heze - Operations - Builder PQ Registration Request - process_builder_pq_re OK
@@ -3524,6 +3539,9 @@ ConsensusSpecPreset-minimal
 + [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_target_with_eth1_cred OK
 + [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_unknown_source_pubkey OK
 + [Valid]   EF - Heze - Operations - Consolidation Request - incorrect_unknown_target_pubkey OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - process_consolidation_request__ OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - process_consolidation_request__ OK
++ [Valid]   EF - Heze - Operations - Consolidation Request - process_consolidation_request__ OK
 + [Valid]   EF - Heze - Operations - Consolidation Request - process_consolidation_request__ OK
 + [Valid]   EF - Heze - Operations - Consolidation Request - process_consolidation_request__ OK
 + [Valid]   EF - Heze - Operations - Consolidation Request - switch_to_compounding_exited_so OK
@@ -3579,11 +3597,27 @@ ConsensusSpecPreset-minimal
 ## EF - Heze - Operations - Parent Execution Payload  [Preset: minimal]
 ```diff
 + [Invalid] EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Invalid] EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Invalid] EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Invalid] EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Invalid] EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - deposit_requests_greater_tha OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - max_builder_deposit_requests OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - max_builder_exit_requests    OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - max_builder_pq_registration_ OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - max_consolidation_requests   OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - max_validator_pq_registratio OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - max_withdrawal_requests      OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Heze - Operations - Parent Execution Payload - process_parent_execution_pay OK
@@ -3712,6 +3746,45 @@ ConsensusSpecPreset-minimal
 + [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
 + [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
 + [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
++ [Valid]   EF - Heze - Operations - Validator PQ Registration Request - process_validator_p OK
 ```
 ## EF - Heze - Operations - Voluntary Exit  [Preset: minimal]
 ```diff
@@ -3773,7 +3846,7 @@ ConsensusSpecPreset-minimal
 + [Valid]   EF - Heze - Operations - Withdrawal Request - pending_withdrawals_consume_all_ex OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
-+ [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__full_e OK
++ [Valid]   EF - Heze - Operations - Withdrawal Request - process_withdrawal_request__partia OK
 + [Valid]   EF - Heze - Operations - Withdrawal Request - unknown_pubkey                     OK
 ```
 ## EF - Heze - Operations - Withdrawals  [Preset: minimal]
@@ -3896,13 +3969,9 @@ ConsensusSpecPreset-minimal
 +   Testing    DataColumn                                                                    OK
 +   Testing    DataColumnSidecar                                                             OK
 +   Testing    DataColumnsByRootIdentifier                                                   OK
-+   Testing    Deposit                                                                       OK
 +   Testing    DepositData                                                                   OK
 +   Testing    DepositMessage                                                                OK
 +   Testing    DepositRequest                                                                OK
-+   Testing    Deposits                                                                      OK
-+   Testing    Eth1Block                                                                     OK
-+   Testing    Eth1Data                                                                      OK
 +   Testing    ExecutionPayload                                                              OK
 +   Testing    ExecutionPayloadBid                                                           OK
 +   Testing    ExecutionPayloadEnvelope                                                      OK
@@ -3989,11 +4058,16 @@ ConsensusSpecPreset-minimal
 + EF - Heze - Transition - normal_transition [Preset: minimal]                               OK
 + EF - Heze - Transition - simple_transition [Preset: minimal]                               OK
 + EF - Heze - Transition - transition_attestation_from_previous_fork_with_new_range [Preset: OK
++ EF - Heze - Transition - transition_bls_deposit_queued_before_fork_is_skipped [Preset: min OK
++ EF - Heze - Transition - transition_builder_bid_signed_from_pre_fork_head [Preset: minimal OK
++ EF - Heze - Transition - transition_builder_bid_signed_with_pre_fork_version [Preset: mini OK
 + EF - Heze - Transition - transition_full_last_pre_fork_payload [Preset: minimal]           OK
 + EF - Heze - Transition - transition_full_last_pre_fork_payload_with_pq_registration [Prese OK
 + EF - Heze - Transition - transition_missing_first_post_block [Preset: minimal]             OK
 + EF - Heze - Transition - transition_missing_last_pre_fork_block [Preset: minimal]          OK
 + EF - Heze - Transition - transition_only_blocks_post_fork [Preset: minimal]                OK
++ EF - Heze - Transition - transition_payload_attestation_for_last_gloas_slot [Preset: minim OK
++ EF - Heze - Transition - transition_payload_attestation_for_last_gloas_slot_signed_with_he OK
 + EF - Heze - Transition - transition_randomized_state [Preset: minimal]                     OK
 + EF - Heze - Transition - transition_with_activation_at_fork_epoch [Preset: minimal]        OK
 + EF - Heze - Transition - transition_with_attester_slashing_right_after_fork [Preset: minim OK
@@ -4017,6 +4091,381 @@ ConsensusSpecPreset-minimal
 + EF - Heze - Transition - transition_with_random_three_quarters_participation [Preset: mini OK
 + EF - Heze - Transition - transition_with_voluntary_exit_right_after_fork [Preset: minimal] OK
 + EF - Heze - Transition - transition_with_voluntary_exit_right_before_fork [Preset: minimal OK
+```
+## EF - Izar - Operations - Attester Slashing  [Preset: minimal]
+```diff
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_all_empty_indices           OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att1_bad_extra_index        OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att1_duplicate_index_double OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att1_duplicate_index_normal OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att1_empty_indices          OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att1_high_index             OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att2_bad_extra_index        OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att2_duplicate_index_double OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att2_duplicate_index_normal OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att2_empty_indices          OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att2_high_index             OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_no_double_or_surround       OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_participants_already_slashe OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_same_data                   OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_unsorted_att_1              OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_unsorted_att_2              OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - already_exited_long_ago             OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - already_exited_recent               OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - attestation_from_future             OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - basic_double                        OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - basic_surround                      OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - low_balances                        OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - misc_balances                       OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - proposer_index_slashed              OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - target_epoch_2_pow_29               OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - target_epoch_2_pow_53               OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - target_epoch_max                    OK
++ [Valid]   EF - Izar - Operations - Attester Slashing - with_effective_balance_disparity    OK
+```
+## EF - Izar - Operations - Builder Deposit Request  [Preset: minimal]
+```diff
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - bls_named_deposit_creates_exi OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - bls_named_deposit_for_key_tak OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - bls_named_deposit_tops_up_its OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - bls_named_deposit_with_other_ OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - new_builder_deposit_ignores_s OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - new_builder_gets_the_key_its_ OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - new_builder_with_all_zero_key OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - returning_builder_keeps_its_k OK
+```
+## EF - Izar - Operations - Builder Exit Request  [Preset: minimal]
+```diff
++ [Valid]   EF - Izar - Operations - Builder Exit Request - builder_exit_request_bls_pubkey_ OK
++ [Valid]   EF - Izar - Operations - Builder Exit Request - builder_exit_request_xmss_pubkey OK
++ [Valid]   EF - Izar - Operations - Builder Exit Request - process_builder_exit_request__al OK
++ [Valid]   EF - Izar - Operations - Builder Exit Request - process_builder_exit_request__in OK
++ [Valid]   EF - Izar - Operations - Builder Exit Request - process_builder_exit_request__pe OK
++ [Valid]   EF - Izar - Operations - Builder Exit Request - process_builder_exit_request__pe OK
++ [Valid]   EF - Izar - Operations - Builder Exit Request - process_builder_exit_request__su OK
++ [Valid]   EF - Izar - Operations - Builder Exit Request - process_builder_exit_request__un OK
++ [Valid]   EF - Izar - Operations - Builder Exit Request - process_builder_exit_request__wr OK
+```
+## EF - Izar - Operations - Consolidation Request  [Preset: minimal]
+```diff
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation                   OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_bls_source_pubkey OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_bls_target_pubkey OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_from_target_addre OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_over_target_sweep OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_to_target_at_min_ OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_to_target_sweep_t OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_xmss_pubkey_with_ OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_exceed_pending_consol OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_exited_source         OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_exited_target         OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_inactive_source       OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_inactive_target       OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_not_enough_consolidat OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_same_source_target    OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_source_has_pending_wi OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_source_not_active_lon OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_source_pubkey_is_targ OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_target_with_eth1_cred OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_unknown_source_pubkey OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_unknown_target_pubkey OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - self_consolidation_is_ignored   OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - switch_to_compounding_exited_so OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - switch_to_compounding_inactive_ OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - switch_to_compounding_unknown_s OK
+```
+## EF - Izar - Operations - Deposit Request  [Preset: minimal]
+```diff
++ [Valid]   EF - Izar - Operations - Deposit Request - bls_deposit_request_is_ignored        OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request__builder_cred OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request__builder_pubk OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request__builder_pubk OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_eth1_credenti OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_extra_gwei    OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_greater_than_ OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_invalid_sig   OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_max_effective OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_min_activatio OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_pending_depos OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_top_up_invali OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_top_up_min_ac OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_top_up_still_ OK
++ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_undefined_cre OK
++ [Valid]   EF - Izar - Operations - Deposit Request - xmss_deposit_request                  OK
+```
+## EF - Izar - Operations - Proposer Slashing  [Preset: minimal]
+```diff
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_different_proposer_indices  OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_headers_are_same_sigs_are_d OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_headers_are_same_sigs_are_s OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_incorrect_proposer_index    OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_proposer_is_not_activated   OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_proposer_is_slashed         OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_proposer_is_withdrawn       OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_proposer_withdrawable_curre OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_slots_of_different_epochs   OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_slots_same_epoch_different_ OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - basic                               OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - block_header_from_future            OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - block_header_from_past              OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_deletion_current_ep OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_deletion_current_ep OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_deletion_current_ep OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_deletion_previous_e OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_deletion_previous_e OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_deletion_previous_e OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_deletion_too_late   OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_empty_current_epoch OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_empty_old_epoch     OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_empty_previous_epoc OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - builder_payment_not_deleted_foreign OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - header_slot_at_epoch_end            OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - header_slot_at_epoch_start          OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - headers_differ_multiple_roots       OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - headers_differ_only_body_root       OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - headers_differ_only_state_root      OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - proposer_activated_current_epoch    OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - proposer_index_last                 OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - proposer_index_zero                 OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - proposer_withdrawable_next_epoch    OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - self_slashing_future_slot           OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - slash_proposer_outside_attesting_se OK
++ [Valid]   EF - Izar - Operations - Proposer Slashing - slashed_and_proposer_index_the_same OK
+```
+## EF - Izar - Operations - Withdrawal Request  [Preset: minimal]
+```diff
++ [Valid]   EF - Izar - Operations - Withdrawal Request - activation_epoch_less_than_shard_c OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - basic_partial_withdrawal_request   OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - basic_partial_withdrawal_request_h OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - basic_partial_withdrawal_request_l OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - basic_withdrawal_request           OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - basic_withdrawal_request_with_comp OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - basic_withdrawal_request_with_firs OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - basic_withdrawal_request_with_full OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - full_exit_request                  OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - full_exit_request_bls_pubkey_ignor OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - full_exit_request_has_partial_with OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - full_exit_request_unknown_pubkey   OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - incorrect_inactive_validator       OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - incorrect_source_address           OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - insufficient_balance               OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - insufficient_effective_balance     OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - no_compounding_credentials         OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - no_excess_balance                  OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - on_withdrawal_request_initiated_ex OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - outside_attesting_set_full_exit_fr OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - outside_attesting_set_full_exit_wi OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - outside_attesting_set_partial_with OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_activation_epoc OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_incorrect_sourc OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_on_exit_initiat OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_queue_full      OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_request         OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_request_with_hi OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_request_with_hi OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_request_with_lo OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_request_with_pe OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - partial_withdrawal_request_with_pe OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - pending_withdrawals_consume_all_ex OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - unknown_pubkey                     OK
+```
+## EF - Izar - Operations - Withdrawals  [Preset: minimal]
+```diff
++ [Valid]   EF - Izar - Operations - Withdrawals - all_builder_withdrawals_zero_balance      OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_and_pending_leave_room_for_sweep  OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_max_minus_one_plus_one_regular    OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_after_pending_withdrawal    OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_index_wrap_around           OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_not_withdrawable_skipped    OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_withdrawals_limit           OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_zero_balance_skipped        OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_uses_fee_recipient_address        OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_withdrawal_insufficient_balance   OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_withdrawal_insufficient_balance_r OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_withdrawals_processed_order       OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_zero_withdrawal_amount            OK
++ [Valid]   EF - Izar - Operations - Withdrawals - compounding_validator_partial_withdrawal  OK
++ [Valid]   EF - Izar - Operations - Withdrawals - duplicate_builder_index_in_pending_withdr OK
++ [Valid]   EF - Izar - Operations - Withdrawals - early_return_empty_parent_block           OK
++ [Valid]   EF - Izar - Operations - Withdrawals - empty_parent_preserves_populated_expected OK
++ [Valid]   EF - Izar - Operations - Withdrawals - full_pending_withdrawals_but_first_skippe OK
++ [Valid]   EF - Izar - Operations - Withdrawals - full_pending_withdrawals_but_first_skippe OK
++ [Valid]   EF - Izar - Operations - Withdrawals - full_pending_withdrawals_but_first_skippe OK
++ [Valid]   EF - Izar - Operations - Withdrawals - maximum_withdrawals_per_payload_limit     OK
++ [Valid]   EF - Izar - Operations - Withdrawals - multiple_builder_sweep_withdrawals        OK
++ [Valid]   EF - Izar - Operations - Withdrawals - multiple_builder_withdrawals              OK
++ [Valid]   EF - Izar - Operations - Withdrawals - no_builders_max_pending_with_sweep_spillo OK
++ [Valid]   EF - Izar - Operations - Withdrawals - no_builders_no_pending_max_sweep_withdraw OK
++ [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_compound OK
++ [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_compound OK
++ [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_compound OK
++ [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_compound OK
++ [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_compound OK
++ [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_compound OK
++ [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_legacy_e OK
++ [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_legacy_m OK
++ [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_legacy_m OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_at_max                OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_at_max_mixed_with_swe OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_exiting_validator     OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_low_effective_balance OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_mixed_with_sweep_and_ OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_next_epoch            OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_no_excess_balance     OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_one_skipped_one_effec OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_processing            OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_processing_exceeds_li OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_two_partial_withdrawa OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_two_partial_withdrawa OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_with_effective_sweep_ OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_with_ineffective_swee OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_with_ineffective_swee OK
++ [Valid]   EF - Izar - Operations - Withdrawals - pending_withdrawals_with_sweep_different_ OK
++ [Valid]   EF - Izar - Operations - Withdrawals - random_0                                  OK
++ [Valid]   EF - Izar - Operations - Withdrawals - random_partial_withdrawals_1              OK
++ [Valid]   EF - Izar - Operations - Withdrawals - random_partial_withdrawals_2              OK
++ [Valid]   EF - Izar - Operations - Withdrawals - random_partial_withdrawals_3              OK
++ [Valid]   EF - Izar - Operations - Withdrawals - random_partial_withdrawals_4              OK
++ [Valid]   EF - Izar - Operations - Withdrawals - random_partial_withdrawals_5              OK
++ [Valid]   EF - Izar - Operations - Withdrawals - single_builder_sweep_withdrawal           OK
++ [Valid]   EF - Izar - Operations - Withdrawals - single_builder_withdrawal                 OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_excess_balance_but_no_max_effecti OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_excess_balance_but_no_max_effecti OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_max_partial_withdrawable          OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_max_plus_one_withdrawable         OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_mixed_fully_and_partial_withdrawa OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_mixed_fully_and_partial_withdrawa OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_no_excess_balance                 OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_no_excess_balance_compounding     OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_no_max_effective_balance          OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_no_max_effective_balance_compound OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_one_full_withdrawal               OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_one_partial_withdrawable_active_a OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_one_partial_withdrawable_exited   OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_one_partial_withdrawable_exited_a OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_one_partial_withdrawable_in_exit_ OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_one_partial_withdrawable_not_yet_ OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_one_partial_withdrawal            OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_two_partial_withdrawable          OK
++ [Valid]   EF - Izar - Operations - Withdrawals - success_zero_expected_withdrawals         OK
++ [Valid]   EF - Izar - Operations - Withdrawals - withdrawable_epoch_but_0_balance          OK
++ [Valid]   EF - Izar - Operations - Withdrawals - withdrawable_epoch_but_0_effective_balanc OK
++ [Valid]   EF - Izar - Operations - Withdrawals - zero_hash_genesis_skips_withdrawals       OK
+```
+## EF - Izar - SSZ consensus objects  [Preset: minimal]
+```diff
++   Testing    AggregationBits                                                               OK
++   Testing    Attestation                                                                   OK
++   Testing    AttestationData                                                               OK
++   Testing    Attestations                                                                  OK
++   Testing    AttesterSlashing                                                              OK
++   Testing    AttesterSlashings                                                             OK
++   Testing    AttestingIndices                                                              OK
++   Testing    AttestingSet                                                                  OK
++   Testing    AttestingSetIndices                                                           OK
++   Testing    BeaconBlock                                                                   OK
++   Testing    BeaconBlockBody                                                               OK
++   Testing    BeaconBlockHeader                                                             OK
++   Testing    BeaconState                                                                   OK
++   Testing    BlobKZGCommitments                                                            OK
++   Testing    Builder                                                                       OK
++   Testing    BuilderDepositRequest                                                         OK
++   Testing    BuilderDepositRequests                                                        OK
++   Testing    BuilderExitRequest                                                            OK
++   Testing    BuilderExitRequests                                                           OK
++   Testing    BuilderPQRegistrationRequest                                                  OK
++   Testing    BuilderPQRegistrationRequests                                                 OK
++   Testing    BuilderPendingPayment                                                         OK
++   Testing    BuilderPendingWithdrawal                                                      OK
++   Testing    CellsBitList                                                                  OK
++   Testing    Checkpoint                                                                    OK
++   Testing    ConsolidationRequest                                                          OK
++   Testing    ConsolidationRequests                                                         OK
++   Testing    DataColumn                                                                    OK
++   Testing    DataColumnSidecar                                                             OK
++   Testing    DataColumnsByRootIdentifier                                                   OK
++   Testing    DepositData                                                                   OK
++   Testing    DepositMessage                                                                OK
++   Testing    DepositRequest                                                                OK
++   Testing    ExecutionPayload                                                              OK
++   Testing    ExecutionPayloadBid                                                           OK
++   Testing    ExecutionPayloadEnvelope                                                      OK
++   Testing    ExecutionRequests                                                             OK
++   Testing    Fork                                                                          OK
++   Testing    ForkData                                                                      OK
++   Testing    HistoricalSummary                                                             OK
++   Testing    IndexedAttestation                                                            OK
++   Testing    KZGProofs                                                                     OK
++   Testing    MatrixEntry                                                                   OK
++   Testing    NewPayloadRequest                                                             OK
++   Testing    PartialDataColumnGroupID                                                      OK
++   Testing    PartialDataColumnPartsMetadata                                                OK
++   Testing    PartialDataColumnSidecar                                                      OK
++   Testing    PayloadAttestationData                                                        OK
++   Testing    PayloadAttestationMessage                                                     OK
++   Testing    PendingConsolidation                                                          OK
++   Testing    PendingDeposit                                                                OK
++   Testing    PendingPartialWithdrawal                                                      OK
++   Testing    PowBlock                                                                      OK
++   Testing    ProposerPreferences                                                           OK
++   Testing    ProposerSlashing                                                              OK
++   Testing    ProposerSlashings                                                             OK
++   Testing    SignedBeaconBlock                                                             OK
++   Testing    SignedBeaconBlockHeader                                                       OK
++   Testing    SignedExecutionPayloadBid                                                     OK
++   Testing    SignedExecutionPayloadEnvelope                                                OK
++   Testing    SignedProposerPreferences                                                     OK
++   Testing    SigningData                                                                   OK
++   Testing    SingleAttestation                                                             OK
++   Testing    Transactions                                                                  OK
++   Testing    Validator                                                                     OK
++   Testing    ValidatorPQRegistrationRequest                                                OK
++   Testing    ValidatorPQRegistrationRequests                                               OK
++   Testing    Withdrawal                                                                    OK
++   Testing    WithdrawalRequest                                                             OK
++   Testing    WithdrawalRequests                                                            OK
++   Testing    Withdrawals                                                                   OK
+```
+## EF - Izar - Sanity - Slots  [Preset: minimal]
+```diff
++ EF - Izar - Slots - balance_change_affects_proposer [Preset: minimal]                      OK
++ EF - Izar - Slots - double_empty_epoch [Preset: minimal]                                   OK
++ EF - Izar - Slots - effective_decrease_balance_updates_lookahead [Preset: minimal]         OK
++ EF - Izar - Slots - empty_epoch [Preset: minimal]                                          OK
++ EF - Izar - Slots - execution_payload_availability_reset_from_set [Preset: minimal]        OK
++ EF - Izar - Slots - execution_payload_availability_reset_from_unset [Preset: minimal]      OK
++ EF - Izar - Slots - historical_accumulator [Preset: minimal]                               OK
++ EF - Izar - Slots - multiple_pending_deposits_same_pubkey_above_upward_threshold [Preset:  OK
++ EF - Izar - Slots - multiple_pending_deposits_same_pubkey_below_upward_threshold [Preset:  OK
++ EF - Izar - Slots - multiple_pending_deposits_same_pubkey_compounding [Preset: minimal]    OK
++ EF - Izar - Slots - multiple_pending_deposits_same_pubkey_different_signature [Preset: min OK
++ EF - Izar - Slots - over_epoch_boundary [Preset: minimal]                                  OK
++ EF - Izar - Slots - pending_deposit_extra_gwei [Preset: minimal]                           OK
++ EF - Izar - Slots - slots_1 [Preset: minimal]                                              OK
++ EF - Izar - Slots - slots_2 [Preset: minimal]                                              OK
++ EF - Izar - Slots - top_up_at_epoch_end_ranks_candidate_into_core [Preset: minimal]        OK
 ```
 ## EF - Light client - Data collection [Preset: minimal]
 ```diff
@@ -4161,6 +4610,8 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_attester_slashing__ignore_already_seen                                       OK
 + fulu - gossip_attester_slashing__ignore_empty_attesting_indices_1                          OK
 + fulu - gossip_attester_slashing__ignore_empty_attesting_indices_2                          OK
++ fulu - gossip_attester_slashing__ignore_not_slashable_data                                 OK
++ fulu - gossip_attester_slashing__ignore_valid                                              OK
 + fulu - gossip_attester_slashing__reject_attesting_index_out_of_range_1                     OK
 + fulu - gossip_attester_slashing__reject_attesting_index_out_of_range_2                     OK
 + fulu - gossip_attester_slashing__reject_invalid_attestation_1                              OK
@@ -4173,6 +4624,8 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_attester_slashing__ignore_already_seen                                      OK
 + gloas - gossip_attester_slashing__ignore_empty_attesting_indices_1                         OK
 + gloas - gossip_attester_slashing__ignore_empty_attesting_indices_2                         OK
++ gloas - gossip_attester_slashing__ignore_not_slashable_data                                OK
++ gloas - gossip_attester_slashing__ignore_valid                                             OK
 + gloas - gossip_attester_slashing__reject_attesting_index_out_of_range_1                    OK
 + gloas - gossip_attester_slashing__reject_attesting_index_out_of_range_2                    OK
 + gloas - gossip_attester_slashing__reject_invalid_attestation_1                             OK
@@ -4185,6 +4638,8 @@ ConsensusSpecPreset-minimal
 + heze - gossip_attester_slashing__ignore_already_seen                                       OK
 + heze - gossip_attester_slashing__ignore_empty_attesting_indices_1                          OK
 + heze - gossip_attester_slashing__ignore_empty_attesting_indices_2                          OK
++ heze - gossip_attester_slashing__ignore_not_slashable_data                                 OK
++ heze - gossip_attester_slashing__ignore_valid                                              OK
 + heze - gossip_attester_slashing__reject_attesting_index_out_of_range_1                     OK
 + heze - gossip_attester_slashing__reject_attesting_index_out_of_range_2                     OK
 + heze - gossip_attester_slashing__reject_invalid_attestation_1                              OK
@@ -4431,6 +4886,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_beacon_block__ignore_parent_execution_verified_invalid                       OK
 + fulu - gossip_beacon_block__ignore_parent_not_seen                                         OK
 + fulu - gossip_beacon_block__ignore_slot_not_greater_than_finalized                         OK
++ fulu - gossip_beacon_block__reject_attester_slashing                                       OK
   fulu - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                       Skip
 + fulu - gossip_beacon_block__reject_incorrect_execution_payload_timestamp                   OK
 + fulu - gossip_beacon_block__reject_invalid_proposer_index                                  OK
@@ -4454,6 +4910,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_block__ignore_parent_not_seen                                        OK
 + gloas - gossip_beacon_block__ignore_parent_payload_not_verified                            OK
 + gloas - gossip_beacon_block__ignore_slot_not_greater_than_finalized                        OK
++ gloas - gossip_beacon_block__reject_attester_slashing                                      OK
 + gloas - gossip_beacon_block__reject_bid_not_on_parent_execution_head                       OK
 + gloas - gossip_beacon_block__reject_bid_parent_root_mismatch                               OK
   gloas - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                      Skip
@@ -4469,7 +4926,6 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_block__valid_block                                                   OK
 + gloas - gossip_beacon_block__valid_execution_enabled                                       OK
 + gloas - gossip_beacon_block__valid_max_attestations                                        OK
-+ gloas - gossip_beacon_block__valid_max_attester_slashings                                  OK
 + gloas - gossip_beacon_block__valid_max_bls_to_execution_changes                            OK
 + gloas - gossip_beacon_block__valid_max_parent_builder_deposit_requests                     OK
 + gloas - gossip_beacon_block__valid_max_parent_builder_exit_requests                        OK
@@ -4490,6 +4946,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_beacon_block__ignore_parent_not_seen                                         OK
 + heze - gossip_beacon_block__ignore_parent_payload_not_verified                             OK
 + heze - gossip_beacon_block__ignore_slot_not_greater_than_finalized                         OK
++ heze - gossip_beacon_block__reject_attester_slashing                                       OK
 + heze - gossip_beacon_block__reject_bid_not_on_parent_execution_head                        OK
 + heze - gossip_beacon_block__reject_bid_parent_root_mismatch                                OK
   heze - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                       Skip
@@ -4505,11 +4962,12 @@ ConsensusSpecPreset-minimal
 + heze - gossip_beacon_block__valid_block                                                    OK
 + heze - gossip_beacon_block__valid_execution_enabled                                        OK
 + heze - gossip_beacon_block__valid_max_attestations                                         OK
-+ heze - gossip_beacon_block__valid_max_attester_slashings                                   OK
 + heze - gossip_beacon_block__valid_max_bls_to_execution_changes                             OK
 + heze - gossip_beacon_block__valid_max_parent_builder_deposit_requests                      OK
 + heze - gossip_beacon_block__valid_max_parent_builder_exit_requests                         OK
++ heze - gossip_beacon_block__valid_max_parent_builder_pq_registration_requests              OK
 + heze - gossip_beacon_block__valid_max_parent_consolidation_requests                        OK
++ heze - gossip_beacon_block__valid_max_parent_validator_pq_registration_requests            OK
 + heze - gossip_beacon_block__valid_max_parent_withdrawal_requests                           OK
 + heze - gossip_beacon_block__valid_max_payload_attestations                                 OK
 + heze - gossip_beacon_block__valid_max_proposer_slashings                                   OK
@@ -4721,12 +5179,15 @@ ConsensusSpecPreset-minimal
 + heze - gossip_execution_payload_envelope__valid                                            OK
 + heze - gossip_execution_payload_envelope__valid_max_builder_deposit_requests               OK
 + heze - gossip_execution_payload_envelope__valid_max_builder_exit_requests                  OK
++ heze - gossip_execution_payload_envelope__valid_max_builder_pq_registration_requests       OK
 + heze - gossip_execution_payload_envelope__valid_max_consolidation_requests                 OK
 + heze - gossip_execution_payload_envelope__valid_max_transactions                           OK
 + heze - gossip_execution_payload_envelope__valid_max_transactions_parent_gas_limit          OK
 + heze - gossip_execution_payload_envelope__valid_max_transactions_withheld_parent           OK
++ heze - gossip_execution_payload_envelope__valid_max_validator_pq_registration_requests     OK
 + heze - gossip_execution_payload_envelope__valid_max_withdrawal_requests                    OK
 + heze - gossip_execution_payload_envelope__valid_max_withdrawals                            OK
++ heze - gossip_execution_payload_envelope__valid_pq_registration_requests                   OK
 ```
 ## EF - Networking - Gossip - Payload Attestation Message [Preset: minimal]
 ```diff
@@ -5337,8 +5798,19 @@ ConsensusSpecPreset-minimal
 + EF - altair - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]      OK
 + EF - altair - Rewards - half_full [Preset: minimal]                                        OK
 + EF - altair - Rewards - half_full_leak [Preset: minimal]                                   OK
++ EF - altair - Rewards - half_zero_half_random_inactivity_scores [Preset: minimal]          OK
++ EF - altair - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: minimal]  OK
 + EF - altair - Rewards - quarter_full [Preset: minimal]                                     OK
 + EF - altair - Rewards - quarter_full_leak [Preset: minimal]                                OK
++ EF - altair - Rewards - random_high_inactivity_scores [Preset: minimal]                    OK
++ EF - altair - Rewards - random_high_inactivity_scores_leaking [Preset: minimal]            OK
++ EF - altair - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: minimal]   OK
++ EF - altair - Rewards - random_inactivity_scores_0 [Preset: minimal]                       OK
++ EF - altair - Rewards - random_inactivity_scores_1 [Preset: minimal]                       OK
++ EF - altair - Rewards - random_inactivity_scores_leaking_0 [Preset: minimal]               OK
++ EF - altair - Rewards - random_inactivity_scores_leaking_1 [Preset: minimal]               OK
++ EF - altair - Rewards - random_inactivity_scores_low_balances_0 [Preset: minimal]          OK
++ EF - altair - Rewards - random_inactivity_scores_low_balances_1 [Preset: minimal]          OK
 + EF - altair - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal]   OK
 + EF - altair - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: minim OK
 + EF - altair - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: mini OK
@@ -5583,8 +6055,19 @@ ConsensusSpecPreset-minimal
 + EF - bellatrix - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]   OK
 + EF - bellatrix - Rewards - half_full [Preset: minimal]                                     OK
 + EF - bellatrix - Rewards - half_full_leak [Preset: minimal]                                OK
++ EF - bellatrix - Rewards - half_zero_half_random_inactivity_scores [Preset: minimal]       OK
++ EF - bellatrix - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: minima OK
 + EF - bellatrix - Rewards - quarter_full [Preset: minimal]                                  OK
 + EF - bellatrix - Rewards - quarter_full_leak [Preset: minimal]                             OK
++ EF - bellatrix - Rewards - random_high_inactivity_scores [Preset: minimal]                 OK
++ EF - bellatrix - Rewards - random_high_inactivity_scores_leaking [Preset: minimal]         OK
++ EF - bellatrix - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: minimal OK
++ EF - bellatrix - Rewards - random_inactivity_scores_0 [Preset: minimal]                    OK
++ EF - bellatrix - Rewards - random_inactivity_scores_1 [Preset: minimal]                    OK
++ EF - bellatrix - Rewards - random_inactivity_scores_leaking_0 [Preset: minimal]            OK
++ EF - bellatrix - Rewards - random_inactivity_scores_leaking_1 [Preset: minimal]            OK
++ EF - bellatrix - Rewards - random_inactivity_scores_low_balances_0 [Preset: minimal]       OK
++ EF - bellatrix - Rewards - random_inactivity_scores_low_balances_1 [Preset: minimal]       OK
 + EF - bellatrix - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal OK
 + EF - bellatrix - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: mi OK
 + EF - bellatrix - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: m OK
@@ -5832,8 +6315,19 @@ ConsensusSpecPreset-minimal
 + EF - capella - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]     OK
 + EF - capella - Rewards - half_full [Preset: minimal]                                       OK
 + EF - capella - Rewards - half_full_leak [Preset: minimal]                                  OK
++ EF - capella - Rewards - half_zero_half_random_inactivity_scores [Preset: minimal]         OK
++ EF - capella - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: minimal] OK
 + EF - capella - Rewards - quarter_full [Preset: minimal]                                    OK
 + EF - capella - Rewards - quarter_full_leak [Preset: minimal]                               OK
++ EF - capella - Rewards - random_high_inactivity_scores [Preset: minimal]                   OK
++ EF - capella - Rewards - random_high_inactivity_scores_leaking [Preset: minimal]           OK
++ EF - capella - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: minimal]  OK
++ EF - capella - Rewards - random_inactivity_scores_0 [Preset: minimal]                      OK
++ EF - capella - Rewards - random_inactivity_scores_1 [Preset: minimal]                      OK
++ EF - capella - Rewards - random_inactivity_scores_leaking_0 [Preset: minimal]              OK
++ EF - capella - Rewards - random_inactivity_scores_leaking_1 [Preset: minimal]              OK
++ EF - capella - Rewards - random_inactivity_scores_low_balances_0 [Preset: minimal]         OK
++ EF - capella - Rewards - random_inactivity_scores_low_balances_1 [Preset: minimal]         OK
 + EF - capella - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal]  OK
 + EF - capella - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: mini OK
 + EF - capella - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: min OK
@@ -6098,8 +6592,19 @@ ConsensusSpecPreset-minimal
 + EF - deneb - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]       OK
 + EF - deneb - Rewards - half_full [Preset: minimal]                                         OK
 + EF - deneb - Rewards - half_full_leak [Preset: minimal]                                    OK
++ EF - deneb - Rewards - half_zero_half_random_inactivity_scores [Preset: minimal]           OK
++ EF - deneb - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: minimal]   OK
 + EF - deneb - Rewards - quarter_full [Preset: minimal]                                      OK
 + EF - deneb - Rewards - quarter_full_leak [Preset: minimal]                                 OK
++ EF - deneb - Rewards - random_high_inactivity_scores [Preset: minimal]                     OK
++ EF - deneb - Rewards - random_high_inactivity_scores_leaking [Preset: minimal]             OK
++ EF - deneb - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: minimal]    OK
++ EF - deneb - Rewards - random_inactivity_scores_0 [Preset: minimal]                        OK
++ EF - deneb - Rewards - random_inactivity_scores_1 [Preset: minimal]                        OK
++ EF - deneb - Rewards - random_inactivity_scores_leaking_0 [Preset: minimal]                OK
++ EF - deneb - Rewards - random_inactivity_scores_leaking_1 [Preset: minimal]                OK
++ EF - deneb - Rewards - random_inactivity_scores_low_balances_0 [Preset: minimal]           OK
++ EF - deneb - Rewards - random_inactivity_scores_low_balances_1 [Preset: minimal]           OK
 + EF - deneb - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal]    OK
 + EF - deneb - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: minima OK
 + EF - deneb - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: minim OK
@@ -6311,6 +6816,7 @@ ConsensusSpecPreset-minimal
 + Pending deposits - process_pending_deposits_eth1_bridge_transition_complete [Preset: minim OK
 + Pending deposits - process_pending_deposits_eth1_bridge_transition_not_applied [Preset: mi OK
 + Pending deposits - process_pending_deposits_eth1_bridge_transition_pending [Preset: minima OK
++ Pending deposits - process_pending_deposits_invalid_signature_consumes_churn [Preset: mini OK
 + Pending deposits - process_pending_deposits_limit_is_reached [Preset: minimal]             OK
 + Pending deposits - process_pending_deposits_mixture_of_skipped_and_above_churn [Preset: mi OK
 + Pending deposits - process_pending_deposits_multiple_for_new_validator [Preset: minimal]   OK
@@ -6444,8 +6950,19 @@ ConsensusSpecPreset-minimal
 + EF - electra - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]     OK
 + EF - electra - Rewards - half_full [Preset: minimal]                                       OK
 + EF - electra - Rewards - half_full_leak [Preset: minimal]                                  OK
++ EF - electra - Rewards - half_zero_half_random_inactivity_scores [Preset: minimal]         OK
++ EF - electra - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: minimal] OK
 + EF - electra - Rewards - quarter_full [Preset: minimal]                                    OK
 + EF - electra - Rewards - quarter_full_leak [Preset: minimal]                               OK
++ EF - electra - Rewards - random_high_inactivity_scores [Preset: minimal]                   OK
++ EF - electra - Rewards - random_high_inactivity_scores_leaking [Preset: minimal]           OK
++ EF - electra - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: minimal]  OK
++ EF - electra - Rewards - random_inactivity_scores_0 [Preset: minimal]                      OK
++ EF - electra - Rewards - random_inactivity_scores_1 [Preset: minimal]                      OK
++ EF - electra - Rewards - random_inactivity_scores_leaking_0 [Preset: minimal]              OK
++ EF - electra - Rewards - random_inactivity_scores_leaking_1 [Preset: minimal]              OK
++ EF - electra - Rewards - random_inactivity_scores_low_balances_0 [Preset: minimal]         OK
++ EF - electra - Rewards - random_inactivity_scores_low_balances_1 [Preset: minimal]         OK
 + EF - electra - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal]  OK
 + EF - electra - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: mini OK
 + EF - electra - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: min OK
@@ -6678,6 +7195,7 @@ ConsensusSpecPreset-minimal
 + Pending deposits - process_pending_deposits_balance_above_churn [Preset: minimal]          OK
 + Pending deposits - process_pending_deposits_balance_equal_churn [Preset: minimal]          OK
 + Pending deposits - process_pending_deposits_eth1_bridge_transition_complete [Preset: minim OK
++ Pending deposits - process_pending_deposits_invalid_signature_consumes_churn [Preset: mini OK
 + Pending deposits - process_pending_deposits_limit_is_reached [Preset: minimal]             OK
 + Pending deposits - process_pending_deposits_mixture_of_skipped_and_above_churn [Preset: mi OK
 + Pending deposits - process_pending_deposits_multiple_for_new_validator [Preset: minimal]   OK
@@ -6816,8 +7334,19 @@ ConsensusSpecPreset-minimal
 + EF - fulu - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]        OK
 + EF - fulu - Rewards - half_full [Preset: minimal]                                          OK
 + EF - fulu - Rewards - half_full_leak [Preset: minimal]                                     OK
++ EF - fulu - Rewards - half_zero_half_random_inactivity_scores [Preset: minimal]            OK
++ EF - fulu - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: minimal]    OK
 + EF - fulu - Rewards - quarter_full [Preset: minimal]                                       OK
 + EF - fulu - Rewards - quarter_full_leak [Preset: minimal]                                  OK
++ EF - fulu - Rewards - random_high_inactivity_scores [Preset: minimal]                      OK
++ EF - fulu - Rewards - random_high_inactivity_scores_leaking [Preset: minimal]              OK
++ EF - fulu - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: minimal]     OK
++ EF - fulu - Rewards - random_inactivity_scores_0 [Preset: minimal]                         OK
++ EF - fulu - Rewards - random_inactivity_scores_1 [Preset: minimal]                         OK
++ EF - fulu - Rewards - random_inactivity_scores_leaking_0 [Preset: minimal]                 OK
++ EF - fulu - Rewards - random_inactivity_scores_leaking_1 [Preset: minimal]                 OK
++ EF - fulu - Rewards - random_inactivity_scores_low_balances_0 [Preset: minimal]            OK
++ EF - fulu - Rewards - random_inactivity_scores_low_balances_1 [Preset: minimal]            OK
 + EF - fulu - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal]     OK
 + EF - fulu - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: minimal OK
 + EF - fulu - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: minima OK
@@ -7053,6 +7582,7 @@ ConsensusSpecPreset-minimal
 + Pending deposits - process_pending_deposits_balance_above_churn [Preset: minimal]          OK
 + Pending deposits - process_pending_deposits_balance_equal_churn [Preset: minimal]          OK
 + Pending deposits - process_pending_deposits_eth1_bridge_transition_complete [Preset: minim OK
++ Pending deposits - process_pending_deposits_invalid_signature_consumes_churn [Preset: mini OK
 + Pending deposits - process_pending_deposits_limit_is_reached [Preset: minimal]             OK
 + Pending deposits - process_pending_deposits_mixture_of_skipped_and_above_churn [Preset: mi OK
 + Pending deposits - process_pending_deposits_multiple_for_new_validator [Preset: minimal]   OK
@@ -7200,8 +7730,19 @@ ConsensusSpecPreset-minimal
 + EF - gloas - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]       OK
 + EF - gloas - Rewards - half_full [Preset: minimal]                                         OK
 + EF - gloas - Rewards - half_full_leak [Preset: minimal]                                    OK
++ EF - gloas - Rewards - half_zero_half_random_inactivity_scores [Preset: minimal]           OK
++ EF - gloas - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: minimal]   OK
 + EF - gloas - Rewards - quarter_full [Preset: minimal]                                      OK
 + EF - gloas - Rewards - quarter_full_leak [Preset: minimal]                                 OK
++ EF - gloas - Rewards - random_high_inactivity_scores [Preset: minimal]                     OK
++ EF - gloas - Rewards - random_high_inactivity_scores_leaking [Preset: minimal]             OK
++ EF - gloas - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: minimal]    OK
++ EF - gloas - Rewards - random_inactivity_scores_0 [Preset: minimal]                        OK
++ EF - gloas - Rewards - random_inactivity_scores_1 [Preset: minimal]                        OK
++ EF - gloas - Rewards - random_inactivity_scores_leaking_0 [Preset: minimal]                OK
++ EF - gloas - Rewards - random_inactivity_scores_leaking_1 [Preset: minimal]                OK
++ EF - gloas - Rewards - random_inactivity_scores_low_balances_0 [Preset: minimal]           OK
++ EF - gloas - Rewards - random_inactivity_scores_low_balances_1 [Preset: minimal]           OK
 + EF - gloas - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal]    OK
 + EF - gloas - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: minima OK
 + EF - gloas - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: minim OK
@@ -7425,10 +7966,12 @@ ConsensusSpecPreset-minimal
 + Pending deposits - apply_pending_deposit_under_min_activation [Preset: minimal]            OK
 + Pending deposits - apply_pending_deposit_with_previous_fork_version [Preset: minimal]      OK
 + Pending deposits - bls_withdrawal_credentials_followed_by_eth1_deposit [Preset: minimal]   OK
-+ Pending deposits - bls_withdrawal_credentials_queued_before_heze [Preset: minimal]         OK
++ Pending deposits - bls_withdrawal_credentials_top_up_after_new_validator_same_epoch [Prese OK
 + Pending deposits - bls_withdrawal_credentials_top_up_invalid_signature [Preset: minimal]   OK
 + Pending deposits - bls_withdrawal_credentials_top_up_valid_signature [Preset: minimal]     OK
 + Pending deposits - ineffective_deposit_with_current_fork_version [Preset: minimal]         OK
++ Pending deposits - new_bls_withdrawal_credentials_consumes_churn [Preset: minimal]         OK
++ Pending deposits - new_bls_withdrawal_credentials_count_toward_deposit_limit [Preset: mini OK
 + Pending deposits - new_bls_withdrawal_credentials_invalid_signature [Preset: minimal]      OK
 + Pending deposits - new_bls_withdrawal_credentials_valid_signature [Preset: minimal]        OK
 + Pending deposits - process_pending_deposits__builder_deposit_domain [Preset: minimal]      OK
@@ -7437,6 +7980,7 @@ ConsensusSpecPreset-minimal
 + Pending deposits - process_pending_deposits__pending_validator_invalid_non_builder_topup [ OK
 + Pending deposits - process_pending_deposits_balance_above_churn [Preset: minimal]          OK
 + Pending deposits - process_pending_deposits_balance_equal_churn [Preset: minimal]          OK
++ Pending deposits - process_pending_deposits_invalid_signature_consumes_churn [Preset: mini OK
 + Pending deposits - process_pending_deposits_limit_is_reached [Preset: minimal]             OK
 + Pending deposits - process_pending_deposits_mixture_of_skipped_and_above_churn [Preset: mi OK
 + Pending deposits - process_pending_deposits_multiple_for_new_validator [Preset: minimal]   OK
@@ -7494,6 +8038,7 @@ ConsensusSpecPreset-minimal
 + Registry updates - ejection_past_churn_limit_min [Preset: minimal]                         OK
 + Registry updates - ejection_past_churn_limit_scaled [Preset: minimal]                      OK
 + Registry updates - invalid_large_withdrawable_epoch [Preset: minimal]                      OK
++ Registry updates - process_registry_updates__ejections_keep_pq_registrations [Preset: mini OK
 ```
 ## EF - heze - Epoch Processing - Rewards and penalties [Preset: minimal]
 ```diff
@@ -7584,8 +8129,19 @@ ConsensusSpecPreset-minimal
 + EF - heze - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]        OK
 + EF - heze - Rewards - half_full [Preset: minimal]                                          OK
 + EF - heze - Rewards - half_full_leak [Preset: minimal]                                     OK
++ EF - heze - Rewards - half_zero_half_random_inactivity_scores [Preset: minimal]            OK
++ EF - heze - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: minimal]    OK
 + EF - heze - Rewards - quarter_full [Preset: minimal]                                       OK
 + EF - heze - Rewards - quarter_full_leak [Preset: minimal]                                  OK
++ EF - heze - Rewards - random_high_inactivity_scores [Preset: minimal]                      OK
++ EF - heze - Rewards - random_high_inactivity_scores_leaking [Preset: minimal]              OK
++ EF - heze - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: minimal]     OK
++ EF - heze - Rewards - random_inactivity_scores_0 [Preset: minimal]                         OK
++ EF - heze - Rewards - random_inactivity_scores_1 [Preset: minimal]                         OK
++ EF - heze - Rewards - random_inactivity_scores_leaking_0 [Preset: minimal]                 OK
++ EF - heze - Rewards - random_inactivity_scores_leaking_1 [Preset: minimal]                 OK
++ EF - heze - Rewards - random_inactivity_scores_low_balances_0 [Preset: minimal]            OK
++ EF - heze - Rewards - random_inactivity_scores_low_balances_1 [Preset: minimal]            OK
 + EF - heze - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal]     OK
 + EF - heze - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: minimal OK
 + EF - heze - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: minima OK
@@ -7673,7 +8229,7 @@ ConsensusSpecPreset-minimal
 + [Valid]   EF - heze - Sanity - Blocks - proposer_and_attester_slashings_partial_overlap [P OK
 + [Valid]   EF - heze - Sanity - Blocks - proposer_self_slashing [Preset: minimal]           OK
 + [Valid]   EF - heze - Sanity - Blocks - proposer_slashing [Preset: minimal]                OK
-+ [Valid]   EF - heze - Sanity - Blocks - proposer_slashing_and_voluntary_exits_remove_pq_re OK
++ [Valid]   EF - heze - Sanity - Blocks - proposer_slashing_and_voluntary_exits_keep_pq_regi OK
 + [Valid]   EF - heze - Sanity - Blocks - skipped_slots [Preset: minimal]                    OK
 + [Valid]   EF - heze - Sanity - Blocks - slash_and_exit_diff_index [Preset: minimal]        OK
 + [Valid]   EF - heze - Sanity - Blocks - switch_to_compounding_across_epoch_boundary [Prese OK
@@ -7686,6 +8242,261 @@ ConsensusSpecPreset-minimal
 + [Valid]   EF - heze - Sanity - Blocks - voluntary_exit [Preset: minimal]                   OK
 + [Valid]   EF - heze - Sanity - Blocks - voluntary_exit_after_parent_payload_pq_registratio OK
 + [Valid]   EF - heze - Sanity - Blocks - withdrawal_success_two_blocks [Preset: minimal]    OK
+```
+## EF - izar - Epoch Processing - Attesting set update [Preset: minimal]
+```diff
++ Attesting set update - budget_resets_once_every_entrant_enters [Preset: minimal]           OK
++ Attesting set update - displacement_short_of_twice_displaced_balance_waits [Preset: minima OK
++ Attesting set update - entry_budget_accumulates_while_entrant_waits [Preset: minimal]      OK
++ Attesting set update - exiting_candidate_does_not_enter_core [Preset: minimal]             OK
++ Attesting set update - larger_candidate_replaces_smallest_core_validator [Preset: minimal] OK
++ Attesting set update - larger_entrant_waits_for_churn_over_freed_seat [Preset: minimal]    OK
++ Attesting set update - leak_refills_emptied_core [Preset: minimal]                         OK
++ Attesting set update - no_core_entry_during_inactivity_leak [Preset: minimal]              OK
++ Attesting set update - orbit_drawn_uniformly_from_candidates_outside_core [Preset: minimal OK
++ Attesting set update - seat_freed_by_exit_adds_no_entry_budget [Preset: minimal]           OK
++ Attesting set update - seat_freed_during_leak_refills_after_it [Preset: minimal]           OK
++ Attesting set update - slashed_core_validator_stays_until_exit_epoch [Preset: minimal]     OK
++ Attesting set update - tie_rotates_by_seed_within_budget [Preset: minimal]                 OK
++ Attesting set update - tie_without_budget_keeps_core [Preset: minimal]                     OK
+```
+## EF - izar - Epoch Processing - Builder pending payments [Preset: minimal]
+```diff
++ Builder pending payments - process_builder_pending_payments_above_quorum [Preset: minimal] OK
++ Builder pending payments - process_builder_pending_payments_below_quorum [Preset: minimal] OK
++ Builder pending payments - process_builder_pending_payments_empty_queue [Preset: minimal]  OK
++ Builder pending payments - process_builder_pending_payments_equal_quorum [Preset: minimal] OK
++ Builder pending payments - process_builder_pending_payments_mixed_weights [Preset: minimal OK
++ Builder pending payments - process_builder_pending_payments_multiple_above_quorum [Preset: OK
++ Builder pending payments - process_builder_pending_payments_queue_rotation [Preset: minima OK
+```
+## EF - izar - Epoch Processing - Effective balance updates [Preset: minimal]
+```diff
++ Effective balance updates - effective_balance_hysteresis [Preset: minimal]                 OK
++ Effective balance updates - effective_balance_hysteresis_with_compounding_credentials [Pre OK
+```
+## EF - izar - Epoch Processing - Historical summaries update [Preset: minimal]
+```diff
++ Historical summaries update - historical_summaries_accumulator [Preset: minimal]           OK
+```
+## EF - izar - Epoch Processing - Inactivity [Preset: minimal]
+```diff
++ Inactivity - all_zero_inactivity_scores_empty_participation [Preset: minimal]              OK
++ Inactivity - all_zero_inactivity_scores_empty_participation_leaking [Preset: minimal]      OK
++ Inactivity - all_zero_inactivity_scores_full_participation [Preset: minimal]               OK
++ Inactivity - all_zero_inactivity_scores_full_participation_leaking [Preset: minimal]       OK
++ Inactivity - all_zero_inactivity_scores_random_participation [Preset: minimal]             OK
++ Inactivity - all_zero_inactivity_scores_random_participation_leaking [Preset: minimal]     OK
++ Inactivity - genesis [Preset: minimal]                                                     OK
++ Inactivity - genesis_random_scores [Preset: minimal]                                       OK
++ Inactivity - random_inactivity_scores_empty_participation [Preset: minimal]                OK
++ Inactivity - random_inactivity_scores_empty_participation_leaking [Preset: minimal]        OK
++ Inactivity - random_inactivity_scores_full_participation [Preset: minimal]                 OK
++ Inactivity - random_inactivity_scores_full_participation_leaking [Preset: minimal]         OK
++ Inactivity - random_inactivity_scores_random_participation [Preset: minimal]               OK
++ Inactivity - random_inactivity_scores_random_participation_leaking [Preset: minimal]       OK
++ Inactivity - some_exited_full_random_leaking [Preset: minimal]                             OK
++ Inactivity - some_slashed_full_random [Preset: minimal]                                    OK
++ Inactivity - some_slashed_full_random_leaking [Preset: minimal]                            OK
++ Inactivity - some_slashed_zero_scores_full_participation [Preset: minimal]                 OK
++ Inactivity - some_slashed_zero_scores_full_participation_leaking [Preset: minimal]         OK
+```
+## EF - izar - Epoch Processing - Justification & Finalization [Preset: minimal]
+```diff
++ Justification & Finalization - 12_ok_support [Preset: minimal]                             OK
++ Justification & Finalization - 12_ok_support_messed_target [Preset: minimal]               OK
++ Justification & Finalization - 12_poor_support [Preset: minimal]                           OK
++ Justification & Finalization - 234_ok_support [Preset: minimal]                            OK
++ Justification & Finalization - 234_poor_support [Preset: minimal]                          OK
++ Justification & Finalization - 23_ok_support [Preset: minimal]                             OK
++ Justification & Finalization - 23_poor_support [Preset: minimal]                           OK
++ Justification & Finalization - balance_threshold_with_exited_validators [Preset: minimal]  OK
++ Justification & Finalization - core_justifies_without_orbit [Preset: minimal]              OK
++ Justification & Finalization - orbit_target_votes_do_not_justify [Preset: minimal]         OK
+```
+## EF - izar - Epoch Processing - PTC window [Preset: minimal]
+```diff
++ PTC window - process_ptc_window__shifts_all_epochs [Preset: minimal]                       OK
+```
+## EF - izar - Epoch Processing - Participation flag updates [Preset: minimal]
+```diff
++ Participation flag updates - all_zeroed [Preset: minimal]                                  OK
++ Participation flag updates - current_epoch_zeroed [Preset: minimal]                        OK
++ Participation flag updates - current_filled [Preset: minimal]                              OK
++ Participation flag updates - filled [Preset: minimal]                                      OK
++ Participation flag updates - large_random [Preset: minimal]                                OK
++ Participation flag updates - previous_epoch_zeroed [Preset: minimal]                       OK
++ Participation flag updates - previous_filled [Preset: minimal]                             OK
++ Participation flag updates - random_0 [Preset: minimal]                                    OK
++ Participation flag updates - random_1 [Preset: minimal]                                    OK
++ Participation flag updates - random_2 [Preset: minimal]                                    OK
++ Participation flag updates - random_genesis [Preset: minimal]                              OK
++ Participation flag updates - slightly_larger_random [Preset: minimal]                      OK
+```
+## EF - izar - Epoch Processing - Pending deposits [Preset: minimal]
+```diff
++ Pending deposits - apply_pending_deposit_compounding_withdrawal_credentials_max [Preset: m OK
++ Pending deposits - apply_pending_deposit_compounding_withdrawal_credentials_over_max [Pres OK
++ Pending deposits - apply_pending_deposit_compounding_withdrawal_credentials_under_max [Pre OK
++ Pending deposits - apply_pending_deposit_correct_sig_but_forked_state [Preset: minimal]    OK
++ Pending deposits - apply_pending_deposit_effective_deposit_with_genesis_fork_version [Pres OK
++ Pending deposits - apply_pending_deposit_eth1_withdrawal_credentials [Preset: minimal]     OK
++ Pending deposits - apply_pending_deposit_incorrect_withdrawal_credentials_top_up [Preset:  OK
++ Pending deposits - apply_pending_deposit_min_activation [Preset: minimal]                  OK
++ Pending deposits - apply_pending_deposit_non_versioned_withdrawal_credentials [Preset: min OK
++ Pending deposits - apply_pending_deposit_non_versioned_withdrawal_credentials_over_min_act OK
++ Pending deposits - apply_pending_deposit_over_min_activation [Preset: minimal]             OK
++ Pending deposits - apply_pending_deposit_success_top_up_to_withdrawn_validator [Preset: mi OK
++ Pending deposits - apply_pending_deposit_top_up__less_effective_balance [Preset: minimal]  OK
++ Pending deposits - apply_pending_deposit_top_up__min_activation_balance [Preset: minimal]  OK
++ Pending deposits - apply_pending_deposit_under_min_activation [Preset: minimal]            OK
++ Pending deposits - new_bls_withdrawal_credentials_consumes_churn [Preset: minimal]         OK
++ Pending deposits - new_bls_withdrawal_credentials_count_toward_deposit_limit [Preset: mini OK
++ Pending deposits - new_bls_withdrawal_credentials_invalid_signature [Preset: minimal]      OK
++ Pending deposits - new_bls_withdrawal_credentials_valid_signature [Preset: minimal]        OK
++ Pending deposits - new_validator_bls_named_deposit_gets_legacy_key [Preset: minimal]       OK
++ Pending deposits - new_validator_bls_named_deposits_other_credentials [Preset: minimal]    OK
++ Pending deposits - new_validator_deposit_consumes_churn [Preset: minimal]                  OK
++ Pending deposits - process_pending_deposits_balance_above_churn [Preset: minimal]          OK
++ Pending deposits - process_pending_deposits_balance_equal_churn [Preset: minimal]          OK
++ Pending deposits - process_pending_deposits_mixture_of_skipped_and_above_churn [Preset: mi OK
++ Pending deposits - process_pending_deposits_multiple_pending_deposits_above_churn [Preset: OK
++ Pending deposits - process_pending_deposits_multiple_pending_deposits_below_churn [Preset: OK
++ Pending deposits - process_pending_deposits_multiple_pending_one_skipped [Preset: minimal] OK
++ Pending deposits - process_pending_deposits_multiple_skipped_deposits_exiting_validators [ OK
++ Pending deposits - process_pending_deposits_preexisting_churn [Preset: minimal]            OK
++ Pending deposits - process_pending_deposits_scaled_churn [Preset: minimal]                 OK
++ Pending deposits - process_pending_deposits_skipped_deposit_exiting_validator [Preset: min OK
++ Pending deposits - process_pending_deposits_withdrawable_validator_not_churned [Preset: mi OK
++ Pending deposits - repeat_deposit_to_new_legacy_validator_is_postponed [Preset: minimal]   OK
++ Pending deposits - top_up_deposit_names_xmss_pubkey [Preset: minimal]                      OK
++ Pending deposits - top_up_exited_validator_postponed [Preset: minimal]                     OK
++ Pending deposits - top_up_withdrawable_validator_applied_without_churn [Preset: minimal]   OK
++ Pending deposits - xmss_deposit_below_activation_balance [Preset: minimal]                 OK
++ Pending deposits - xmss_deposit_creates_entrant [Preset: minimal]                          OK
++ Pending deposits - xmss_deposit_existing_key_tops_up [Preset: minimal]                     OK
+```
+## EF - izar - Epoch Processing - Pending deposits churn [Preset: minimal]
+```diff
++ Pending deposits churn - activation_churn__equal_to_cap [Preset: minimal]                  OK
++ Pending deposits churn - activation_churn__greater_than_cap [Preset: minimal]              OK
++ Pending deposits churn - activation_churn__less_than_cap [Preset: minimal]                 OK
++ Pending deposits churn - deposit_above_activation_churn_not_processed [Preset: minimal]    OK
+```
+## EF - izar - Epoch Processing - Proposer lookahead [Preset: minimal]
+```diff
++ Proposer lookahead - proposer_lookahead_does_not_contain_exited_validators [Preset: minima OK
++ Proposer lookahead - proposer_lookahead_does_not_contain_slashed_validators [Preset: minim OK
++ Proposer lookahead - proposer_lookahead_full_with_many_slashed_validators [Preset: minimal OK
++ Proposer lookahead - proposer_lookahead_in_state_matches_computed_lookahead [Preset: minim OK
++ Proposer lookahead - proposers_exclude_slashed [Preset: minimal]                           OK
+```
+## EF - izar - Epoch Processing - RANDAO mixes reset [Preset: minimal]
+```diff
++ RANDAO mixes reset - updated_randao_mixes [Preset: minimal]                                OK
+```
+## EF - izar - Epoch Processing - Registry updates [Preset: minimal]
+```diff
++ Registry updates - activation_queue_activation_and_ejection__1 [Preset: minimal]           OK
++ Registry updates - activation_queue_activation_and_ejection__churn_limit [Preset: minimal] OK
++ Registry updates - activation_queue_activation_and_ejection__exceed_churn_limit [Preset: m OK
++ Registry updates - activation_queue_activation_and_ejection__exceed_scaled_churn_limit [Pr OK
++ Registry updates - activation_queue_activation_and_ejection__scaled_churn_limit [Preset: m OK
++ Registry updates - activation_queue_efficiency_min [Preset: minimal]                       OK
++ Registry updates - activation_queue_efficiency_scaled [Preset: minimal]                    OK
++ Registry updates - activation_queue_eligibility__greater_than_min_activation_balance [Pres OK
++ Registry updates - activation_queue_eligibility__less_than_min_activation_balance [Preset: OK
++ Registry updates - activation_queue_eligibility__min_activation_balance [Preset: minimal]  OK
++ Registry updates - activation_queue_eligibility__min_activation_balance_compounding_creds  OK
++ Registry updates - activation_queue_eligibility__min_activation_balance_eth1_creds [Preset OK
++ Registry updates - activation_queue_no_activation_no_finality [Preset: minimal]            OK
++ Registry updates - activation_queue_sorting [Preset: minimal]                              OK
++ Registry updates - activation_queue_to_activated_if_finalized [Preset: minimal]            OK
++ Registry updates - ejection [Preset: minimal]                                              OK
++ Registry updates - ejection_past_churn_limit_min [Preset: minimal]                         OK
++ Registry updates - ejection_past_churn_limit_scaled [Preset: minimal]                      OK
++ Registry updates - invalid_large_withdrawable_epoch [Preset: minimal]                      OK
+```
+## EF - izar - Epoch Processing - Rewards and penalties [Preset: minimal]
+```diff
++ Rewards and penalties - almost_empty_attestations [Preset: minimal]                        OK
++ Rewards and penalties - almost_empty_attestations_with_leak [Preset: minimal]              OK
++ Rewards and penalties - almost_full_attestations [Preset: minimal]                         OK
++ Rewards and penalties - almost_full_attestations_with_leak [Preset: minimal]               OK
++ Rewards and penalties - attestations_some_slashed [Preset: minimal]                        OK
++ Rewards and penalties - duplicate_attestation [Preset: minimal]                            OK
++ Rewards and penalties - flag_rewards_weigh_previous_attesting_set [Preset: minimal]        OK
++ Rewards and penalties - full_attestation_participation [Preset: minimal]                   OK
++ Rewards and penalties - full_attestation_participation_with_leak [Preset: minimal]         OK
++ Rewards and penalties - full_attestations_default_balances_except_a_validator_with_one_gwe OK
++ Rewards and penalties - full_attestations_misc_balances [Preset: minimal]                  OK
++ Rewards and penalties - full_participation_pays_flag_share_of_base_reward [Preset: minimal OK
++ Rewards and penalties - genesis_epoch_full_attestations_no_rewards [Preset: minimal]       OK
++ Rewards and penalties - genesis_epoch_no_attestations_no_penalties [Preset: minimal]       OK
++ Rewards and penalties - no_attestations_all_penalties [Preset: minimal]                    OK
++ Rewards and penalties - orbit_inactivity_penalty_not_scaled_in_leak [Preset: minimal]      OK
++ Rewards and penalties - random_fill_attestations [Preset: minimal]                         OK
++ Rewards and penalties - random_fill_attestations_with_leak [Preset: minimal]               OK
++ Rewards and penalties - slashed_orbit_validator_flag_penalty_not_multiplied [Preset: minim OK
+```
+## EF - izar - Epoch Processing - Slashings [Preset: minimal]
+```diff
++ Slashings - low_penalty [Preset: minimal]                                                  OK
++ Slashings - max_penalties [Preset: minimal]                                                OK
++ Slashings - minimal_penalty [Preset: minimal]                                              OK
++ Slashings - scaled_penalties [Preset: minimal]                                             OK
+```
+## EF - izar - Epoch Processing - Slashings reset [Preset: minimal]
+```diff
++ Slashings reset - flush_slashings [Preset: minimal]                                        OK
+```
+## EF - izar - Rewards  [Preset: minimal]
+```diff
++ EF - izar - Rewards - all_balances_too_low_for_reward [Preset: minimal]                    OK
++ EF - izar - Rewards - empty [Preset: minimal]                                              OK
++ EF - izar - Rewards - empty_leak [Preset: minimal]                                         OK
++ EF - izar - Rewards - full_all_correct [Preset: minimal]                                   OK
++ EF - izar - Rewards - full_but_partial_participation [Preset: minimal]                     OK
++ EF - izar - Rewards - full_but_partial_participation_leak [Preset: minimal]                OK
++ EF - izar - Rewards - full_leak [Preset: minimal]                                          OK
++ EF - izar - Rewards - full_random_0 [Preset: minimal]                                      OK
++ EF - izar - Rewards - full_random_1 [Preset: minimal]                                      OK
++ EF - izar - Rewards - full_random_2 [Preset: minimal]                                      OK
++ EF - izar - Rewards - full_random_3 [Preset: minimal]                                      OK
++ EF - izar - Rewards - full_random_4 [Preset: minimal]                                      OK
++ EF - izar - Rewards - full_random_leak [Preset: minimal]                                   OK
++ EF - izar - Rewards - full_random_low_balances_0 [Preset: minimal]                         OK
++ EF - izar - Rewards - full_random_low_balances_1 [Preset: minimal]                         OK
++ EF - izar - Rewards - full_random_misc_balances [Preset: minimal]                          OK
++ EF - izar - Rewards - full_random_seven_epoch_leak [Preset: minimal]                       OK
++ EF - izar - Rewards - full_random_ten_epoch_leak [Preset: minimal]                         OK
++ EF - izar - Rewards - full_random_without_leak_0 [Preset: minimal]                         OK
++ EF - izar - Rewards - full_random_without_leak_and_current_exit_0 [Preset: minimal]        OK
++ EF - izar - Rewards - half_full [Preset: minimal]                                          OK
++ EF - izar - Rewards - half_full_leak [Preset: minimal]                                     OK
++ EF - izar - Rewards - half_zero_half_random_inactivity_scores [Preset: minimal]            OK
++ EF - izar - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: minimal]    OK
++ EF - izar - Rewards - quarter_full [Preset: minimal]                                       OK
++ EF - izar - Rewards - quarter_full_leak [Preset: minimal]                                  OK
++ EF - izar - Rewards - random_high_inactivity_scores [Preset: minimal]                      OK
++ EF - izar - Rewards - random_high_inactivity_scores_leaking [Preset: minimal]              OK
++ EF - izar - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: minimal]     OK
++ EF - izar - Rewards - random_inactivity_scores_0 [Preset: minimal]                         OK
++ EF - izar - Rewards - random_inactivity_scores_1 [Preset: minimal]                         OK
++ EF - izar - Rewards - random_inactivity_scores_leaking_0 [Preset: minimal]                 OK
++ EF - izar - Rewards - random_inactivity_scores_leaking_1 [Preset: minimal]                 OK
++ EF - izar - Rewards - random_inactivity_scores_low_balances_0 [Preset: minimal]            OK
++ EF - izar - Rewards - random_inactivity_scores_low_balances_1 [Preset: minimal]            OK
++ EF - izar - Rewards - some_very_low_effective_balances_that_attested [Preset: minimal]     OK
++ EF - izar - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: minimal OK
++ EF - izar - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: minima OK
++ EF - izar - Rewards - some_very_low_effective_balances_that_did_not_attest_leak [Preset: m OK
++ EF - izar - Rewards - with_exited_validators [Preset: minimal]                             OK
++ EF - izar - Rewards - with_exited_validators_leak [Preset: minimal]                        OK
++ EF - izar - Rewards - with_not_yet_activated_validators [Preset: minimal]                  OK
++ EF - izar - Rewards - with_not_yet_activated_validators_leak [Preset: minimal]             OK
++ EF - izar - Rewards - with_slashed_validators [Preset: minimal]                            OK
++ EF - izar - Rewards - with_slashed_validators_leak [Preset: minimal]                       OK
 ```
 ## EF - phase0 - Epoch Processing - Effective balance updates [Preset: minimal]
 ```diff
@@ -9432,6 +10243,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/altair/fork_choice/on_block/pyspec_tests/on_block_finalized_skip_slot OK
 + ForkChoice - minimal/altair/fork_choice/on_block/pyspec_tests/on_block_finalized_skip_slot OK
   ForkChoice - minimal/altair/fork_choice/on_block/pyspec_tests/on_block_future_block        Skip
++ ForkChoice - minimal/altair/fork_choice/on_block/pyspec_tests/on_block_with_attester_slash OK
 + ForkChoice - minimal/altair/fork_choice/on_block/pyspec_tests/proposer_boost               OK
 + ForkChoice - minimal/altair/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_bloc OK
 + ForkChoice - minimal/altair/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_slo OK
@@ -9482,6 +10294,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/bellatrix/fork_choice/on_block/pyspec_tests/on_block_finalized_skip_s OK
 + ForkChoice - minimal/bellatrix/fork_choice/on_block/pyspec_tests/on_block_finalized_skip_s OK
   ForkChoice - minimal/bellatrix/fork_choice/on_block/pyspec_tests/on_block_future_block     Skip
++ ForkChoice - minimal/bellatrix/fork_choice/on_block/pyspec_tests/on_block_with_attester_sl OK
 + ForkChoice - minimal/bellatrix/fork_choice/on_block/pyspec_tests/proposer_boost            OK
 + ForkChoice - minimal/bellatrix/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_b OK
 + ForkChoice - minimal/bellatrix/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_ OK
@@ -9536,6 +10349,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/capella/fork_choice/on_block/pyspec_tests/on_block_finalized_skip_slo OK
 + ForkChoice - minimal/capella/fork_choice/on_block/pyspec_tests/on_block_finalized_skip_slo OK
   ForkChoice - minimal/capella/fork_choice/on_block/pyspec_tests/on_block_future_block       Skip
++ ForkChoice - minimal/capella/fork_choice/on_block/pyspec_tests/on_block_with_attester_slas OK
 + ForkChoice - minimal/capella/fork_choice/on_block/pyspec_tests/proposer_boost              OK
 + ForkChoice - minimal/capella/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_blo OK
 + ForkChoice - minimal/capella/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_sl OK
@@ -9590,6 +10404,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/deneb/fork_choice/on_block/pyspec_tests/on_block_finalized_skip_slots OK
 + ForkChoice - minimal/deneb/fork_choice/on_block/pyspec_tests/on_block_finalized_skip_slots OK
   ForkChoice - minimal/deneb/fork_choice/on_block/pyspec_tests/on_block_future_block         Skip
++ ForkChoice - minimal/deneb/fork_choice/on_block/pyspec_tests/on_block_with_attester_slashi OK
 + ForkChoice - minimal/deneb/fork_choice/on_block/pyspec_tests/proposer_boost                OK
 + ForkChoice - minimal/deneb/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_block OK
 + ForkChoice - minimal/deneb/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_slot OK
@@ -9646,6 +10461,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/electra/fork_choice/on_block/pyspec_tests/on_block_finalized_skip_slo OK
 + ForkChoice - minimal/electra/fork_choice/on_block/pyspec_tests/on_block_finalized_skip_slo OK
   ForkChoice - minimal/electra/fork_choice/on_block/pyspec_tests/on_block_future_block       Skip
++ ForkChoice - minimal/electra/fork_choice/on_block/pyspec_tests/on_block_with_attester_slas OK
 + ForkChoice - minimal/electra/fork_choice/on_block/pyspec_tests/proposer_boost              OK
 + ForkChoice - minimal/electra/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_blo OK
 + ForkChoice - minimal/electra/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_sl OK
@@ -9692,6 +10508,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/justified_update_not_realized_ OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/new_finalized_slot_is_justifie OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/not_pull_up_current_epoch_bloc OK
++ ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_act OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root       OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_before_finalized      OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_checkpoints           OK
@@ -9717,6 +10534,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__invalid_zero OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__not_availabl OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_peerdas__ok           OK
++ ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_with_attester_slashin OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/proposer_boost                 OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_block  OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_slot_ OK
@@ -9769,6 +10587,8 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/justified_update_not_realized OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/new_finalized_slot_is_justifi OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/not_pull_up_current_epoch_blo OK
++ ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_accepts_proposer_sla OK
++ ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_ac OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root      OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_before_finalized     OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_checkpoints          OK
@@ -9777,6 +10597,8 @@ ConsensusSpecPreset-minimal
   ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_future_block         Skip
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_parent_full_accepts_ OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_parent_full_rejects_ OK
++ ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_rejects_attester_sla OK
++ ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_with_attester_slashi OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/proposer_boost                OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_block OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_slot OK
@@ -9861,6 +10683,8 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/justified_update_not_realized_ OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/new_finalized_slot_is_justifie OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/not_pull_up_current_epoch_bloc OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_accepts_proposer_slas OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_act OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root       OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_before_finalized      OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_checkpoints           OK
@@ -9869,6 +10693,8 @@ ConsensusSpecPreset-minimal
   ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_future_block          Skip
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_parent_full_accepts_v OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_parent_full_rejects_u OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_rejects_attester_slas OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_with_attester_slashin OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/proposer_boost                 OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_block  OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_slot_ OK

@@ -669,7 +669,7 @@ type
 
       builderMaxExecutionPayment* {.
         desc: "Maximum execution payment value in Gwei"
-        defaultValue: high(uint64)
+        defaultValue: 0
         name: "builder-max-execution-payment" .}: uint64
 
       builderBoostFactor* {.
@@ -1123,7 +1123,7 @@ type
 
     builderMaxExecutionPayment* {.
       desc: "Maximum execution payment value in Gwei"
-      defaultValue: high(uint64)
+      defaultValue: 0
       name: "builder-max-execution-payment" .}: uint64
 
     beaconNodes* {.

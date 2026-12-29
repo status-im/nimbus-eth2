@@ -10,7 +10,7 @@
 import
   std/[strformat, strutils],
   results,
-  stew/[assign2, base10, byteutils],
+  stew/[assign2, base10],
   faststreams/textio,
   json_serialization,
   json_serialization/pkg/results,
@@ -133,6 +133,7 @@ RestJson.useDefaultSerializationFor(
   ImportDistributedKeystoresBody,
   ImportRemoteKeystoresBody,
   IndexedPayloadAttestation,
+  IzarProducedBlockContents,
   KeymanagerGenericError,
   KeystoreInfo,
   ListFeeRecipientResponse,
@@ -359,6 +360,22 @@ RestJson.useDefaultSerializationFor(
   heze.SignedExecutionPayloadEnvelope,
   heze.ValidatorPQRegistration,
   heze.ValidatorPQRegistrationRequest,
+  izar.Attestation,
+  izar.AttesterSlashing,
+  izar.AttestingSet,
+  izar.BeaconBlock,
+  izar.BeaconBlockBody,
+  izar.BeaconState,
+  izar.BlockContents,
+  izar.Builder,
+  izar.ExecutionPayloadEnvelope,
+  izar.IndexedAttestation,
+  izar.ProposerSlashing,
+  izar.SignedBeaconBlockHeader,
+  izar.SignedExecutionPayloadBid,
+  izar.SignedExecutionPayloadEnvelope,
+  izar.TrustedAttestation,
+  izar.Validator,
   phase0.AggregateAndProof,
   phase0.Attestation,
   phase0.AttesterSlashing,
@@ -378,13 +395,6 @@ type
 {.pragma: reader, raises: [IOError, SerializationError].}
 {.pragma: writer, raises: [IOError].}
 
-## https://github.com/ethereum/beacon-APIs/blob/v3.1.0/types/primitive.yaml#L57
-proc write0xHex*(w: var RestJsonWriter, value: openArray[byte]) {.writer.} =
-  w.streamElement(s):
-    s.write("\"0x")
-    s.writeHex(value)
-    s.write('"')
-
 # TODO
 # Tuples are widely used in the responses of the REST server
 # If we switch to concrete types there, it would be possible
@@ -401,12 +411,16 @@ proc writeValue*(
     s.writeText(value)
     s.write('"')
 
+func decodeQuoted[T](
+    r: var RestJsonReader, svalue: openArray[char], value: var T
+) {.raises: [SerializationError].} =
+  value = Base10.decode(T, svalue).valueOr:
+    r.raiseUnexpectedValue($error & ": " & svalue.substr())
+
 proc readValue*[T: uint64 | uint32 | uint16 | uint8](
     r: var RestJsonReader, value: var T
 ) {.reader.} =
-  let svalue = r.readValue(string)
-  value = Base10.decode(T, svalue).valueOr:
-    r.raiseUnexpectedValue($error & ": " & svalue)
+  r.decodeQuoted(r.parseStringView(), value)
 
 proc writeValue*(w: var RestJsonWriter, value: ConsensusFork) {.writer.} =
   w.writeValue(value.toString())
@@ -586,19 +600,10 @@ proc writeValue*(
 ) {.writer.} =
   w.write0xHex(toRaw(value))
 
-proc readValue*[T: ValidatorSig | ValidatorPubKey](
-    r: var RestJsonReader, value: var T
+proc readValue*(
+    r: var RestJsonReader, value: var (ValidatorSig | TrustedSig | ValidatorPubKey)
 ) {.reader.} =
-  let hexValue = r.readValue(string)
-  value = T.fromHex(hexValue).valueOr:
-    r.raiseUnexpectedValue($error)
-
-proc readValue*(r: var RestJsonReader, value: var TrustedSig) {.reader.} =
-  let hexValue = r.readValue(string)
-  let sig = ValidatorSig.fromHex(hexValue).valueOr:
-    r.raiseUnexpectedValue($error)
-
-  value = TrustedSig(blob: sig.blob)
+  r.read0xHex(value.blob)
 
 proc readValue*(r: var RestJsonReader, value: var HashedValidatorPubKey) {.reader.} =
   let key = r.readValue(ValidatorPubKey)
@@ -610,24 +615,21 @@ proc writeValue*(w: var RestJsonWriter, value: HashedValidatorPubKey) {.writer.}
 
 proc readValue*(
     r: var RestJsonReader,
-    value: var (Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes36 | heze.Bytes72)
+    value: var (Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes40 |
+                heze.Bytes80 | XMSSSignature | XMSSPubkey | VRFRoot)
 ) {.reader.} =
-  try:
-    hexToByteArray(r.readValue(string), value.data)
-  except ValueError:
-    r.raiseUnexpectedValue(&"{$type(value)} should be a valid hex string")
+  r.read0xHex(value.data)
 
 proc writeValue*(
     w: var RestJsonWriter,
-    value: Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes36 | heze.Bytes72
+    value: Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes40 |
+           heze.Bytes80 | XMSSSignature | TrustedXMSSSignature | XMSSPubkey |
+           VRFRoot
 ) {.writer.} =
   w.write0xHex(value.data)
 
 proc readValue*(r: var RestJsonReader, value: var Blob) {.reader.} =
-  try:
-    hexToByteArray(r.readValue(string), value)
-  except ValueError:
-    r.raiseUnexpectedValue(&"{$type(value)} should be a valid hex string")
+  r.read0xHex(value)
 
 proc writeValue*(w: var RestJsonWriter, value: Blob) {.writer.} =
   w.write0xHex(value)
@@ -643,10 +645,7 @@ proc writeValue*(w: var RestJsonWriter, value: HashArray | HashList) {.writer.} 
 proc readValue*(
     r: var RestJsonReader, value: var (KzgCommitment | KzgProof | KzgCell)
 ) {.reader.} =
-  try:
-    hexToByteArray(r.readValue(string), distinctBase(value.bytes))
-  except ValueError:
-    r.raiseUnexpectedValue(&"{$typeof(value)} should be a valid hex string")
+  r.read0xHex(distinctBase(value.bytes))
 
 proc writeValue*(
     w: var RestJsonWriter, value: KzgCommitment | KzgProof | KzgCell
@@ -661,22 +660,12 @@ proc writeValue*(w: var RestJsonWriter, value: Blobs) {.writer.} =
 proc writeValue*(w: var RestJsonWriter, value: GraffitiBytes) {.writer.} =
   w.write0xHex(distinctBase(value))
 
-proc readValue*(r: var RestJsonReader, value: var GraffitiBytes) {.reader.} =
-  try:
-    value = init(GraffitiBytes, r.readValue(string))
-  except ValueError as err:
-    r.raiseUnexpectedValue err.msg
-
 proc readValue*(
     r: var RestJsonReader,
-    value: var (Version | ForkDigest | DomainType | RestWithdrawalPrefix),
+    value: var (
+      Version | ForkDigest | DomainType | GraffitiBytes | RestWithdrawalPrefix),
 ) {.reader.} =
-  try:
-    hexToByteArray(r.readValue(string), distinctBase(value))
-  except ValueError:
-    r.raiseUnexpectedValue(
-      &"Expected a valid hex string with {distinctBase(value).len()} bytes"
-    )
+  r.read0xHex(distinctBase(value))
 
 template unrecognizedFieldWarning(fieldNameParam, typeNameParam: string) =
   # TODO: There should be a different notification mechanism for informing the
@@ -793,6 +782,8 @@ proc readValue*(r: var RestJsonReader, value: var ForkedHashedBeaconState) {.rea
       toValue(gloasData)
     of ConsensusFork.Heze:
       toValue(hezeData)
+    of ConsensusFork.Izar:
+      toValue(izarData)
   except SerializationError:
     r.raiseUnexpectedValue(&"Incorrect {v.version} beacon state format")
 

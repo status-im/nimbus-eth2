@@ -130,9 +130,11 @@ let
   testStates = block:
     var res: array[ConsensusFork, seq[ref ForkedHashedBeaconState]]
     for consensusFork in ConsensusFork:
+      if consensusFork >= ConsensusFork.Izar:
+        debugIzarComment "needs the Izar state transition"
+        continue
       res[consensusFork] = cfg.getTestStates(consensusFork)
     res
-debugHezeComment "..."
 doAssert testStates.toOpenArray(0, testStates.len - 2).allIt(it.len > 8)
 
 suite "Beacon chain DB" & preset():
@@ -795,6 +797,13 @@ suite "Beacon chain DB" & preset():
     # panicking on the nil kvstore.
     check db.delDataColumnSidecars(ConsensusFork.Deneb, blockRoot0) == 0
 
+    db.close()
+
+  test "data column prune slot" & preset():
+    let db = BeaconChainDB.new("", cfg, inMemory = true)
+    check db.getDataColumnPruneSlot().isNone
+    db.putDataColumnPruneSlot(Slot(1234))
+    check db.getDataColumnPruneSlot() == Opt.some(Slot(1234))
     db.close()
 
   test "batch put data columns" & preset():

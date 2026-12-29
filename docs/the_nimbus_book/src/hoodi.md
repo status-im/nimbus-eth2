@@ -51,14 +51,12 @@ If you come across any issues, please [report them here](https://github.com/stat
           --rpc-http-enabled=true        \
           --rpc-http-host="0.0.0.0"      \
           --rpc-http-cors-origins="*"    \
-          --sync-mode="X_SNAP"           \
+          --sync-mode="SNAP"             \
           --data-storage-format="BONSAI" \
-          --Xmerge-support=true          \
           --rpc-ws-host="0.0.0.0"        \
           --host-allowlist="*"           \
-          --engine-rpc-enabled=true      \
           --engine-host-allowlist="*"    \
-          --engine-jwt-enabled=true      \
+          --engine-rpc-enabled=true      \
           --engine-jwt-secret=/opt/jwtsecret
         ```
 

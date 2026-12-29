@@ -32,7 +32,7 @@ from ../beacon_chain/consensus_object_pools/attestation_pool import
   AttestationPool, init
 from ../beacon_chain/spec/column_map import supernodeMap
 from ../beacon_chain/spec/eth2_apis/dynamic_fee_recipients import
-  DynamicFeeRecipientsStore, init
+  DynamicFeeRecipientsStore, addMapping, init
 from ../beacon_chain/validators/action_tracker import ActionTracker
 from ../beacon_chain/validators/keystore_management import KeymanagerHost
 
@@ -84,13 +84,14 @@ suite "Block processor" & preset():
       attestationPool = newClone(AttestationPool.init(dag, quarantine))
       elManager = new ELManager # TODO: initialise this properly
       actionTracker = default(ActionTracker)
+      dynamicFeeRecipientsStore = newClone(DynamicFeeRecipientsStore.init())
       consensusManager = ConsensusManager.new(
         dag,
         attestationPool,
         quarantine,
         elManager,
         actionTracker,
-        newClone(DynamicFeeRecipientsStore.init()),
+        dynamicFeeRecipientsStore,
         "",
         Opt.some default(Eth1Address),
         defaultGasLimit,
@@ -701,7 +702,8 @@ suite "Block processor" & preset():
 
     let
       b1 = addTestBlock(state[], cache, cfg = cfg).gloasData
-      b2 = addTestBlock(state[], cache, cfg = cfg).gloasData
+      b2 = addTestBlock(
+        state[], cache, cfg = cfg, should_extend_payload = false).gloasData
 
     # Process blocks in order, both without envelopes
     let res1 = await processor.addBlock(
@@ -737,7 +739,8 @@ suite "Block processor" & preset():
 
     let
       b1 = addTestBlock(state[], cache, cfg = cfg).gloasData
-      b2 = addTestBlock(state[], cache, cfg = cfg).gloasData
+      b2 = addTestBlock(
+        state[], cache, cfg = cfg, should_extend_payload = false).gloasData
 
     # Block N+1 arrives first, missing parent
     let res2 = await processor.addBlock(
@@ -777,9 +780,12 @@ suite "Block processor" & preset():
 
     let
       b1 = addTestBlock(state[], cache, cfg = cfg).gloasData
-      b2 = addTestBlock(state[], cache, cfg = cfg).gloasData
-      b3 = addTestBlock(state[], cache, cfg = cfg).gloasData
-      b4 = addTestBlock(state[], cache, cfg = cfg).gloasData
+      b2 = addTestBlock(
+        state[], cache, cfg = cfg, should_extend_payload = false).gloasData
+      b3 = addTestBlock(
+        state[], cache, cfg = cfg, should_extend_payload = false).gloasData
+      b4 = addTestBlock(
+        state[], cache, cfg = cfg, should_extend_payload = false).gloasData
 
     # Process b1-b3, none with envelopes.
     # Only update head to b1 so the DAG persists state at b1.
@@ -832,6 +838,104 @@ suite "Block processor" & preset():
     let res4 = await processor2.addBlock(
       MsgSource.gossip, b4, noSidecars)
     check res4.isOk
+
+  asyncTest "Gloas block on a full parent waits for the parent payload" & preset():
+    process_slots(
+      cfg, state[], start_slot(cfg.GLOAS_FORK_EPOCH),
+      cache, info, {}
+    ).expect("OK")
+
+    let processor = BlockProcessor.new(
+      false, "", "", batchVerifier, consensusManager, validatorMonitor,
+      dataColumnQuarantine, gloasColumnQuarantine, envelopeQuarantine,
+      getTimeFn
+    )
+
+    withState(state[]):
+      when consensusFork == ConsensusFork.Gloas:
+        let b1 = addTestEngineBlock(
+          cfg, ConsensusFork.Gloas, forkyState, cache)
+        check (await processor.addBlock(
+          MsgSource.gossip, b1.blck, noSidecars)).isOk
+
+        process_slots(
+          cfg, state[], state[].slot + 1, cache, info, {}).expect("OK")
+        let b2 = addTestEngineBlock(
+          cfg, ConsensusFork.Gloas, forkyState, cache)
+
+        # The parent payload is not verified yet, so the block is quarantined
+        check:
+          (await processor.addBlock(MsgSource.sync, b2.blck, noSidecars)) ==
+            Result[void, VerifierError].err(VerifierError.MissingParent)
+          not dag.containsForkBlock(b2.blck.root)
+
+        check (await processor.addPayload(
+          b1.blck, b1.envelope, Opt.none(gloas.DataColumnSidecars))).isOk
+
+        # Let async quarantine processing run
+        while processor[].hasBlocks():
+          await sleepAsync(0.milliseconds)
+
+        check dag.containsForkBlock(b2.blck.root)
+
+  asyncTest "Gloas proposal fcU follows the signed proposer preferences" & preset():
+    process_slots(
+      cfg, state[], start_slot(cfg.GLOAS_FORK_EPOCH),
+      cache, info, {}
+    ).expect("OK")
+
+    let processor = BlockProcessor.new(
+      false, "", "", batchVerifier, consensusManager, validatorMonitor,
+      dataColumnQuarantine, gloasColumnQuarantine, envelopeQuarantine,
+      getTimeFn
+    )
+
+    withState(state[]):
+      when consensusFork == ConsensusFork.Gloas:
+        let b1 = addTestEngineBlock(
+          cfg, ConsensusFork.Gloas, forkyState, cache)
+        check:
+          (await processor.addBlock(
+            MsgSource.gossip, b1.blck, noSidecars)).isOk
+          (await processor.addPayload(
+            b1.blck, b1.envelope, Opt.none(gloas.DataColumnSidecars))).isOk
+          dag.head.root == b1.blck.root
+
+    dag.head.markExecutionValid(true)
+    dag.updateHeadExecutionPayload(true, true)
+
+    let
+      proposalSlot = dag.head.slot + 1
+      proposer = dag.getProposer(dag.head, proposalSlot).expect("proposer")
+      prepared = Eth1Address.fromHex(
+        "0x00000000000000000000000000000000000000aa")
+      preferences = ProposerPreferences(
+        validator_index: proposer.uint64,
+        proposal_slot: proposalSlot,
+        fee_recipient: Eth1Address.fromHex(
+          "0x00000000000000000000000000000000000000bb"),
+        target_gas_limit: defaultGasLimit + 1)
+      attributes = new seq[RestPayloadAttributes]
+      deadline = sleepAsync(chronos.seconds(10))
+
+    debugHezeComment "rm prepare_beacon_proposer fallback case"
+    check dynamicFeeRecipientsStore[].addMapping(
+      proposer, prepared, proposalSlot.epoch)
+    dag.setPayloadAttributesCb(proc(data: EventPayloadAttributesObject) =
+      attributes[].add data.data.payload_attributes)
+
+    await consensusManager.prepareNextSlot(
+      proposalSlot, Opt.none(ProposerPreferences), deadline)
+    await consensusManager.prepareNextSlot(
+      proposalSlot, Opt.some(preferences), deadline)
+    await deadline.cancelAndWait()
+
+    check:
+      attributes[].len == 2
+      attributes[0].suggested_fee_recipient == prepared
+      attributes[0].target_gas_limit == defaultGasLimit
+      attributes[1].suggested_fee_recipient == preferences.fee_recipient
+      attributes[1].target_gas_limit == preferences.target_gas_limit
 
 # Clean up KZG trusted setup at the end of all tests
 doAssert kzg.freeTrustedSetup().isOk

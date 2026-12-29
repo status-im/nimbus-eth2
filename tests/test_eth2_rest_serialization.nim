@@ -425,6 +425,47 @@ suite "REST encoding and decoding":
     checkPrefix(ValidatorPubKey, 48)
     checkPrefix(ValidatorSig, 96)
 
+  test "JSON hex prefix and length":
+    template checkHex(T: type, size: int) =
+      let digits = "ab".repeat(size)
+      check RestJson.encode(
+        RestJson.decode("\"0x" & digits & "\"", T)) == "\"0x" & digits & "\""
+      for value in ["", digits, "0X" & digits, "0x" & digits[0 .. ^2],
+                    "0x" & digits & "a", "0x" & digits & "ab"]:
+        expect SerializationError:
+          discard RestJson.decode("\"" & value & "\"", T)
+
+    checkHex(Eth1Address, 20)
+    checkHex(Eth2Digest, 32)
+    checkHex(BloomLogs, 256)
+    checkHex(Blob, sizeof(Blob))
+    checkHex(KzgCommitment, 48)
+    checkHex(KzgProof, 48)
+    checkHex(Version, 4)
+    checkHex(ForkDigest, 4)
+    checkHex(DomainType, 4)
+    checkHex(GraffitiBytes, 32)
+    checkHex(ValidatorPubKey, 48)
+    checkHex(ValidatorSig, 96)
+    checkHex(TrustedSig, 96)
+
+    # One digit twice must not set another fee recipient
+    expect SerializationError:
+      discard RestJson.decode(
+        """{"ethaddress":"0xabcdeef0123456789abcdef0123456789abcdef01"}""",
+        SetFeeRecipientRequest)
+
+    # Graffiti is hex in blocks, and plain text only in the keymanager API
+    # https://github.com/ethereum/beacon-APIs/blob/v5.0.0/types/primitive.yaml#L87-L91
+    # https://github.com/ethereum/keymanager-APIs/blob/v1.1.0/types/graffiti.yaml
+    let body = RestJson.encode(default(phase0.BeaconBlockBody))
+    check RestJson.encode(
+      RestJson.decode(body, phase0.BeaconBlockBody)) == body
+    expect SerializationError:
+      discard RestJson.decode(
+        body.replace("\"graffiti\":\"0x" & "00".repeat(32), "\"graffiti\":\"text"),
+        phase0.BeaconBlockBody)
+
   test "strictParse(Stuint) tests":
     const
       GoodVectors16 = [

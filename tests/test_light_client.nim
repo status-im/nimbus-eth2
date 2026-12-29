@@ -25,7 +25,6 @@ suite "Light client" & preset():
     headPeriod = 4.SyncCommitteePeriod
   let
     cfg = block:  # Fork schedule that covers each `LightClientDataFork`
-      static: doAssert ConsensusFork.high == ConsensusFork.Heze
       var res = defaultRuntimeConfig
       res.ALTAIR_FORK_EPOCH = 0.SyncCommitteePeriod.start_epoch + 1
       res.BELLATRIX_FORK_EPOCH = 0.SyncCommitteePeriod.start_epoch + 2
@@ -35,6 +34,7 @@ suite "Light client" & preset():
       res.FULU_FORK_EPOCH = 2.SyncCommitteePeriod.start_epoch + 1
       res.GLOAS_FORK_EPOCH = 3.SyncCommitteePeriod.start_epoch + 0
       res.HEZE_FORK_EPOCH = 3.SyncCommitteePeriod.start_epoch + 1
+      debugIzarComment "..."
       res
     altairStartSlot = cfg.ALTAIR_FORK_EPOCH.start_slot
 
@@ -187,6 +187,20 @@ suite "Light client" & preset():
     dag.advanceToSlot(gloasStartSlot, verifier, quarantine[])
     dag.lcDataStore.cache.recentBlockData.del(dag.head.parent.bid)
 
+    # Empty period start slot after a block at the start of the last epoch
+    block:
+      var
+        cache: StateCache
+        info: ForkedEpochInfo
+      check process_slots(
+        dag.cfg, dag.headState, (periodEpoch - 4).start_slot,
+        cache, info, flags = {}).isOk()
+      dag.advanceToSlot((periodEpoch - 3).start_slot, verifier, quarantine[])
+      dag.advanceToSlot((periodEpoch - 1).start_slot, verifier, quarantine[])
+      check process_slots(
+        dag.cfg, dag.headState, periodEpoch.start_slot,
+        cache, info, flags = {}).isOk()
+
     dag.advanceToSlot(headSlot, verifier, quarantine[])
     let currentSlot = dag.headState.slot
 
@@ -273,11 +287,14 @@ suite "Light client" & preset():
           forkyStore.optimistic_header == forkyUpdate.attested_header
 
     # Prune old periods, then widen retention and compute data on demand
-    let prunedDag = ChainDAGRef.init(
-      cfg, dag.db, validatorMonitor, {},
-      lcDataConfig = LightClientDataConfig(
-        serve: true, importMode: LightClientDataImportMode.OnDemand,
-        maxPeriods: some(1'u64)))
+    let
+      altairPeriod = altairStartSlot.sync_committee_period
+      altairUpdate = dag.getLightClientUpdateForPeriod(altairPeriod)
+      prunedDag = ChainDAGRef.init(
+        cfg, dag.db, validatorMonitor, {},
+        lcDataConfig = LightClientDataConfig(
+          serve: true, importMode: LightClientDataImportMode.OnDemand,
+          maxPeriods: some(1'u64)))
     prunedDag.advanceToSlot(
       prunedDag.head.slot + SLOTS_PER_EPOCH, verifier, quarantine[])
     let
@@ -293,6 +310,9 @@ suite "Light client" & preset():
         let storeRes = newClone(initialize_light_client_store(
           trusted_block_root, forkyBootstrap, cfg))
         check storeRes[].isOk
+    let onDemandAltairUpdate =
+      onDemandDag.getLightClientUpdateForPeriod(altairPeriod)
+    check onDemandAltairUpdate.toMeta() == altairUpdate.toMeta()
 
   test "Empty epochs after genesis":
     # Set up finalized checkpoint as genesis block root @ non-0 epoch
@@ -434,6 +454,19 @@ suite "Light client" & preset():
         serve: true, importMode: LightClientDataImportMode.Full,
         importBackfill: true)).lcBackfillDataMatchesFinalized()
 
+    # Better update shortly after a restart
+    let onlyNewDag = ChainDAGRef.init(
+      cfg, dag.db, validatorMonitor, {},
+      lcDataConfig = LightClientDataConfig(
+        serve: true, importMode: LightClientDataImportMode.OnlyNew))
+    for syncCommitteeRatio in [defaultSyncCommitteeRatio, 1.0]:
+      onlyNewDag.advanceToSlot(
+        onlyNewDag.head.slot + 1, verifier, quarantine[],
+        syncCommitteeRatio = syncCommitteeRatio)
+    let update = onlyNewDag.getLightClientUpdateForPeriod(
+      onlyNewDag.head.slot.sync_committee_period)
+    check update.toMeta().num_active_participants == SYNC_COMMITTEE_SIZE
+
   test "Init from checkpoint":
     let genesisState = assignClone dag.headState
 
@@ -458,6 +491,27 @@ suite "Light client" & preset():
           else:
             dag.advanceToSlot(finalizedSlot, verifier, quarantine[])
             assignClone dag.headState
+
+        # Start with the checkpoint block already backfilled
+        block:
+          let
+            backfilledDb = BeaconChainDB.new("", cfg, inMemory = true)
+            bdata = dag.getForkedBlock(dag.head.bid).get
+          ChainDAGRef.preInit(backfilledDb, genesisState[])
+          ChainDAGRef.preInit(backfilledDb, cpState[])
+          let syncDag = ChainDAGRef.init(
+            cfg, backfilledDb, validatorMonitor, {})
+          withBlck(bdata):
+            check syncDag.addBackfillBlock(forkyBlck.asSigned()).isOk()
+          let backfilledDag = ChainDAGRef.init(
+            cfg, backfilledDb, validatorMonitor, {strictVerification},
+            lcDataConfig = LightClientDataConfig(
+              serve: true, importMode: importMode))
+          check:
+            backfilledDag.lcDataStore.cache.tailSlot == finalizedSlot
+            backfilledDag.currentSyncCommitteeForPeriod(
+              assignClone(backfilledDag.headState)[],
+              finalizedSlot.sync_committee_period).isSome
 
         let cpDb = BeaconChainDB.new(
           "", cfg, inMemory = true, lightClientDataImportBackfill = true)
@@ -532,7 +586,7 @@ suite "Light client block data" & preset():
     blck
 
   withAll(ConsensusFork):
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       let blck = consensusFork.createBlock()
       template body: untyped = blck.message.body
       let bodyRoot = body.hash_tree_root()

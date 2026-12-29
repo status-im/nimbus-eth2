@@ -14,15 +14,24 @@ SCRIPTS_DIR="$(dirname "${BASH_SOURCE[0]}")"
 . "${SCRIPTS_DIR}/nimbus_el_vars.sh"
 
 NIMBUS_ETH1_ENODES=()
-NIMBUS_ETH1_DATA_DIRS=()
 
 wait_for_port() {
-  for EXPONENTIAL_BACKOFF in {1..10}; do
-    nc -w 1 -z $1 $2 > /dev/null && break;
-    DELAY=$((2**$EXPONENTIAL_BACKOFF))
-    echo "Port ${2} not yet available. Waiting ${DELAY} seconds"
-    sleep $DELAY
+  local attempt delay
+  local max_attempts=10
+
+  for (( attempt = 1; attempt <= max_attempts; attempt++ )); do
+    nc -w 1 -z "$1" "$2" > /dev/null && return 0
+    if (( attempt == max_attempts )); then
+      break
+    fi
+
+    delay=$((2 ** attempt))
+    echo "Port ${2} not yet available. Waiting ${delay} seconds"
+    sleep "$delay"
   done
+
+  echo "Timed out waiting for Nimbus EL RPC at ${1}:${2} after ${max_attempts} attempts" >&2
+  return 1
 }
 
 if uname | grep -qi darwin; then
@@ -39,7 +48,7 @@ fi
 
 for NIMBUS_ETH1_NODE_IDX in $(seq 0 $NIMBUS_ETH1_LAST_NODE_IDX); do
   NIMBUS_ETH1_DATA_DIR=$(mktemp -d "${DATA_DIR}/nimbus-eth1-data-XXXXXX")
-  NIMBUS_ETH1_DATA_DIRS+=("${NIMBUS_ETH1_DATA_DIR}")
+  CLEANUP_DIRS+=("${NIMBUS_ETH1_DATA_DIR}")
 
   ${NIMBUS_ETH1_BINARY} \
     --data-dir="${NIMBUS_ETH1_DATA_DIR}" \

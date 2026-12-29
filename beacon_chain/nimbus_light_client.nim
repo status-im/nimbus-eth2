@@ -139,6 +139,8 @@ proc runLightClient*(
                 lightBlockProcessor.processSignedBeaconBlock(signedBlock)))
 
         when consensusFork >= ConsensusFork.Gloas:
+          debugHezeComment "heze envelopes are decoded as gloas envelopes"
+          debugIzarComment "izar envelopes are decoded as gloas envelopes"
           network.addValidator(
             getExecutionPayloadTopic(forkDigest), proc (
                 signedEnvelope: gloas.SignedExecutionPayloadEnvelope,

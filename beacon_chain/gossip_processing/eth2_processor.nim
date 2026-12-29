@@ -327,7 +327,8 @@ proc processSignedBeaconBlock*(
 proc processExecutionPayloadEnvelope*(
     self: var Eth2Processor, src: MsgSource,
     signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope): ValidationRes =
+                    heze.SignedExecutionPayloadEnvelope |
+                    izar.SignedExecutionPayloadEnvelope): ValidationRes =
   let
     wallTime = self.getCurrentBeaconTime()
     (afterGenesis, wallSlot) = wallTime.toSlot(self.dag.timeParams)
@@ -697,7 +698,8 @@ proc processAttesterSlashing*(
 
   debug "Attester slashing received"
 
-  let v = self.validatorChangePool[].validateAttesterSlashing(attesterSlashing)
+  let v = self.validatorChangePool[].validateAttesterSlashing(
+    attesterSlashing, self.getCurrentBeaconTime())
 
   if v.isOk():
     trace "Attester slashing validated"

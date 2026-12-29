@@ -215,7 +215,6 @@ type
     ReadResponseTimeout
 
     # Errors for which we descore heavily (protocol violations)
-    InvalidResponseCode
     InvalidSnappyBytes
     InvalidSszBytes
     InvalidSizePrefix
@@ -277,7 +276,7 @@ const
   SeenTableTimeReconnect = 1.minutes
     ## Minimal time between disconnection and reconnection attempt
 
-  ProtocolViolations = {InvalidResponseCode..Eth2NetworkingErrorKind.high()}
+  ProtocolViolations = {InvalidSnappyBytes..Eth2NetworkingErrorKind.high()}
 
 template neterr*(kindParam: Eth2NetworkingErrorKind): auto =
   err(type(result), Eth2NetworkingError(kind: kindParam))
@@ -905,13 +904,15 @@ template gossipMaxSize(cfg: RuntimeConfig, T: untyped): uint32 =
        T is deneb.SignedBeaconBlock or T is electra.SignedBeaconBlock or
        T is fulu.SignedBeaconBlock or T is fulu.DataColumnSidecar or
        T is gloas.SignedExecutionPayloadEnvelope or
-       T is heze.SignedExecutionPayloadEnvelope:
+       T is heze.SignedExecutionPayloadEnvelope or
+       T is izar.SignedExecutionPayloadEnvelope:
     MAX_PAYLOAD_SIZE.uint32
   # TODO https://github.com/status-im/nim-ssz-serialization/issues/20 for
   # Attestation, AttesterSlashing, and SignedAggregateAndProof, which all
   # have lists bounded at MAX_VALIDATORS_PER_COMMITTEE (2048) items, thus
   # having max sizes significantly smaller than MAX_PAYLOAD_SIZE.
   elif T is gloas.SignedBeaconBlock or T is heze.SignedBeaconBlock or
+       T is izar.SignedBeaconBlock or
        T is phase0.Attestation or T is phase0.AttesterSlashing or
        T is phase0.SignedAggregateAndProof or T is phase0.SignedBeaconBlock or
        T is electra.SignedAggregateAndProof or T is electra.Attestation or
@@ -1012,16 +1013,23 @@ proc readResponseChunk(
     return neterr UnknownError
 
   static: assert ResponseCode.low.ord == 0
-  if responseCodeByte > ResponseCode.high.byte:
-    return neterr InvalidResponseCode
-
-  let responseCode = ResponseCode responseCodeByte
+  let responseCode =
+    if responseCodeByte <= ResponseCode.high.byte:
+      ResponseCode responseCodeByte
+    else:
+      # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/phase0/p2p-interface.md#responding-side
+      # "Clients MAY use response codes of `128` or more to indicate alternative,
+      # erroneous request-specific responses."
+      # "The range `[4, 127]` is RESERVED for future usages, and should be
+      # treated as error if not recognized expressly."
+      ServerError
   case responseCode:
   of InvalidRequest, ServerError, ResourceUnavailable:
     let
       errorMsg = ? await readChunkPayload(conn, peer, ErrorMsg)
       errorMsgStr = toPrettyString(errorMsg.asSeq)
-    debug "Error response from peer", responseCode, errMsg = errorMsgStr
+    debug "Error response from peer",
+      responseCode = responseCodeByte, errMsg = errorMsgStr
     return err Eth2NetworkingError(kind: ReceivedErrorResponse,
                                     responseCode: responseCode,
                                     errorMsg: errorMsgStr)
@@ -1362,8 +1370,7 @@ proc handleIncomingStream(network: Eth2Node,
         of SizePrefixOverflow:
           (InvalidRequest, errorMsgLit "The chunk size exceed the maximum allowed")
 
-        of InvalidResponseCode, ReceivedErrorResponse,
-           StreamOpenTimeout, ReadResponseTimeout:
+        of ReceivedErrorResponse, StreamOpenTimeout, ReadResponseTimeout:
           # These shouldn't be possible in a request, because
           # there are no response codes being read, no stream
           # openings and no reading of responses:

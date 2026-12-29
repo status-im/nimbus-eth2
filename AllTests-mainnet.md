@@ -22,6 +22,7 @@ AllTests-mainnet
 + Fork choice returns block with attestation                                                 OK
 + Fork choice returns latest block with no attestations                                      OK
 + Invalid block weight does not propagate to ancestors                                       OK
++ Pruning retains unrealized checkpoints of remaining blocks                                 OK
 + Simple add and get with electra nonzero committee [Preset: mainnet]                        OK
 + Trying to add a block twice tags the second as an error                                    OK
 + Trying to add a duplicate block from an old pruned epoch is tagged as an error             OK
@@ -44,6 +45,7 @@ AllTests-mainnet
 ```diff
 + batch delete data columns [Preset: mainnet]                                                OK
 + batch put data columns [Preset: mainnet]                                                   OK
++ data column prune slot [Preset: mainnet]                                                   OK
 + empty database [Preset: mainnet]                                                           OK
 + find ancestors [Preset: mainnet]                                                           OK
 + head blocks roundtrip [Preset: mainnet]                                                    OK
@@ -120,6 +122,7 @@ AllTests-mainnet
 ```diff
 + builderBetterBid(builderBoostFactor) test                                                  OK
 + builderBetterBid(localBlockValueBoost) with Gwei-to-Wei conversion                         OK
++ checkProposerPreferences                                                                   OK
 ```
 ## Blinded block conversions
 ```diff
@@ -147,6 +150,7 @@ AllTests-mainnet
 + Execution deadline bounds a distant future block [Preset: mainnet]                         OK
 + Execution deadline follows an early block's slot [Preset: mainnet]                         OK
 + Execution deadline preserves current and late block budgets [Preset: mainnet]              OK
++ Gloas block on a full parent waits for the parent payload [Preset: mainnet]                OK
 + Gloas block pops pre-arrived envelope from quarantine [Preset: mainnet]                    OK
 + Gloas block without envelope marks missing [Preset: mainnet]                               OK
 + Gloas chain with no envelopes delivered [Preset: mainnet]                                  OK
@@ -154,6 +158,7 @@ AllTests-mainnet
 + Gloas columns arriving during payload import are persisted [Preset: mainnet]               OK
 + Gloas consecutive blocks accumulate missing envelopes [Preset: mainnet]                    OK
 + Gloas envelope added twice is a duplicate [Preset: mainnet]                                OK
++ Gloas proposal fcU follows the signed proposer preferences [Preset: mainnet]               OK
 + Gloas reverse order blocks with missing parent [Preset: mainnet]                           OK
 + Invalidate block root [Preset: mainnet]                                                    OK
 + Invalidate existing block root [Preset: mainnet]                                           OK
@@ -167,6 +172,7 @@ AllTests-mainnet
 ```diff
 + Don't re-download unviable blocks                                                          OK
 + Keep downloading parent chain even if we hit missing limit                                 OK
++ Keep new orphans after a reorg                                                             OK
 + No new missing/orphans while processing                                                    OK
 + Recursive missing parent                                                                   OK
 + Unviable smoke test                                                                        OK
@@ -297,6 +303,11 @@ AllTests-mainnet
 + Gossip aggregates verify against the sums                                                  OK
 + Sums only apply to the shuffling they belong to                                            OK
 ```
+## Data column pruning [Preset: mainnet]
+```diff
++ catches up on missed slots in bounded steps [Preset: mainnet]                              OK
++ columns of orphaned blocks are pruned on finalization [Preset: mainnet]                    OK
+```
 ## DeleteKeys requests [Beacon Node] [Preset: mainnet]
 ```diff
 + Deleting not existing key [Beacon Node] [Preset: mainnet]                                  OK
@@ -342,6 +353,21 @@ AllTests-mainnet
 + Networking - Compute Columns for Custody Group - mainnet/fulu/networking/compute_columns_f OK
 + Networking - Compute Columns for Custody Group - mainnet/fulu/networking/compute_columns_f OK
 + Networking - Compute Columns for Custody Group - mainnet/fulu/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/gloas/networking/compute_columns_ OK
++ Networking - Compute Columns for Custody Group - mainnet/gloas/networking/compute_columns_ OK
++ Networking - Compute Columns for Custody Group - mainnet/gloas/networking/compute_columns_ OK
++ Networking - Compute Columns for Custody Group - mainnet/gloas/networking/compute_columns_ OK
++ Networking - Compute Columns for Custody Group - mainnet/gloas/networking/compute_columns_ OK
++ Networking - Compute Columns for Custody Group - mainnet/heze/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/heze/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/heze/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/heze/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/heze/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/izar/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/izar/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/izar/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/izar/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/izar/networking/compute_columns_f OK
 + Networking - Get Custody Groups - mainnet/fulu/networking/get_custody_groups/pyspec_tests/ OK
 + Networking - Get Custody Groups - mainnet/fulu/networking/get_custody_groups/pyspec_tests/ OK
 + Networking - Get Custody Groups - mainnet/fulu/networking/get_custody_groups/pyspec_tests/ OK
@@ -353,11 +379,45 @@ AllTests-mainnet
 + Networking - Get Custody Groups - mainnet/fulu/networking/get_custody_groups/pyspec_tests/ OK
 + Networking - Get Custody Groups - mainnet/fulu/networking/get_custody_groups/pyspec_tests/ OK
 + Networking - Get Custody Groups - mainnet/fulu/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
 ```
 ## EIP-7594 Unit Tests
 ```diff
 + EIP-7594: Batch Verify DataColumnSidecar KZG Proofs (fulu)                                 OK
 + EIP-7594: Batch Verify DataColumnSidecar KZG Proofs (gloas)                                OK
++ EIP-7594: Validators custody requirement                                                   OK
 + EIP-7594: Verify DataColumnSidecar KZG Proofs (fulu, single)                               OK
 + EIP-7594: Verify DataColumnSidecar KZG Proofs (gloas, single)                              OK
 + KZG: Recover Cells And Kzg Proofs Parallel - invalid                                       OK
@@ -457,6 +517,10 @@ AllTests-mainnet
 + Malformed era file names are rejected                                                      OK
 + eraFileName round-trips through fromEraFile                                                OK
 ```
+## Error responses
+```diff
++ Response codes that are not in the specification                                           OK
+```
 ## Eth2 specific discovery tests
 ```diff
 + Attestation subnet query                                                                   OK
@@ -552,6 +616,7 @@ AllTests-mainnet
 ```diff
 + Execution valid                                                                            OK
 + Execution valid after checkpoint sync                                                      OK
++ Proposers and PTCs from memory                                                             OK
 ```
 ## Gloas builder deposit requests within a block
 ```diff
@@ -1004,6 +1069,17 @@ AllTests-mainnet
 + selectBlobs orders blobs by first occurrence in the block                                  OK
 + selectBlobs returns one blob per requested versioned hash                                  OK
 ```
+## REST API utilities - sync committee rewards
+```diff
++ sumByValidator adds rewards and penalties of the same validator                            OK
++ sumByValidator orders validators by their first position                                   OK
++ sumByValidator sums the rewards of a validator with several positions                      OK
+```
+## REST API utilities - validator status
+```diff
++ Balance does not matter before the withdrawable epoch                                      OK
++ Withdrawal status follows the balance, not the effective balance                           OK
+```
 ## REST encoding and decoding
 ```diff
 + Blob                                                                                       OK
@@ -1014,6 +1090,7 @@ AllTests-mainnet
 + BuilderConfig round-trip                                                                   OK
 + DenebSignedBlockContents decoding                                                          OK
 + GloasProducedBlockContents round-trip                                                      OK
++ JSON hex prefix and length                                                                 OK
 + JustificationBits                                                                          OK
 + KzgCommitment                                                                              OK
 + KzgProof                                                                                   OK
@@ -1168,7 +1245,9 @@ AllTests-mainnet
 ```
 ## Starting states
 ```diff
++ Checkpoint with missed epoch                                                               OK
 + Checkpoint with missed epoch start slot                                                    OK
++ Checkpoint with multiple missed epochs                                                     OK
 + Starting state without block                                                               OK
 ```
 ## State history
@@ -1283,6 +1362,17 @@ AllTests-mainnet
 + addValidatorChangeMessage/getVoluntaryExitMessage                                          OK
 + pre-pre-fork voluntary exit                                                                OK
 ```
+## Validator custody
+```diff
++ Custody does not decrease                                                                  OK
++ Custody follows deposits as they are processed                                             OK
++ Custody follows the head state of its validators                                           OK
++ Custody is restored after a restart                                                        OK
++ Custody of a node that is not in sync                                                      OK
++ Custody without validators                                                                 OK
++ Restored custody without validators follows the sync state                                 OK
++ Supernode custody ignores validators                                                       OK
+```
 ## Validator pool
 ```diff
 + Doppelganger for genesis validator                                                         OK
@@ -1294,6 +1384,14 @@ AllTests-mainnet
 ```diff
 + incremental construction                                                                   OK
 + one-shot construction                                                                      OK
+```
+## Validators that differ between branches
+```diff
++ Blocks, side branch first                                                                  OK
++ Blocks, side branch last                                                                   OK
++ Only between the fork and its finalization                                                 OK
++ Same index, different validators                                                           OK
++ States with validators of another branch are not loaded                                    OK
 ```
 ## Zero signature sanity checks
 ```diff
@@ -1438,10 +1536,6 @@ AllTests-mainnet
 + Save [REMOTE] keystore after [LOCAL] keystore with same id                                 OK
 + Save [REMOTE] keystore after [REMOTE] keystore with different id                           OK
 + Save [REMOTE] keystore after [REMOTE] keystore with same id                                OK
-```
-## state diff tests [Preset: mainnet]
-```diff
-+ random slot differences [Preset: mainnet]                                                  OK
 ```
 ## subnet tracker
 ```diff

@@ -9,9 +9,12 @@
 {.used.}
 
 import
+  std/sequtils,
   unittest2,
   ../beacon_chain/spec/datatypes/deneb,
   ../beacon_chain/rpc/rest_utils
+
+from ../beacon_chain/rpc/rest_beacon_api import getStatus
 
 func makeBlobs(tags: openArray[byte]): seq[deneb.Blob] =
   # A `Blob` is 128 KiB: fill the blobs in place on the heap and compare them
@@ -47,3 +50,61 @@ suite "REST API utilities":
     let res = selectBlobs(
       blobs, blobHashes, [makeHash(2), makeHash(3), makeHash(1)]).asSeq
     check res == blobs[0 .. 1]
+
+func makeRewards(rewards: openArray[(int, int)]): seq[RestSyncCommitteeReward] =
+  rewards.mapIt(RestSyncCommitteeReward(
+    validator_index: RestValidatorIndex(uint64(it[0])),
+    reward: RestReward(int64(it[1]))))
+
+func toPairs(rewards: openArray[RestSyncCommitteeReward]): seq[(int, int)] =
+  rewards.mapIt((int(uint64(it.validator_index)), int(int64(it.reward))))
+
+suite "REST API utilities - sync committee rewards":
+  test "sumByValidator sums the rewards of a validator with several positions":
+    # Validator 2 missed each of its 8 positions
+    check sumByValidator(makeRewards(newSeqWith(8, (2, -177)))).toPairs ==
+      @[(2, -1416)]
+
+  test "sumByValidator adds rewards and penalties of the same validator":
+    check sumByValidator(makeRewards(
+      [(5, 100), (5, -100), (5, 100), (6, 100), (6, -100)])).toPairs ==
+        @[(5, 100), (6, 0)]
+
+  test "sumByValidator orders validators by their first position":
+    check sumByValidator(makeRewards(
+      [(7, 100), (3, -100), (7, 100), (9, 100), (3, -100)])).toPairs ==
+        @[(7, 200), (3, -200), (9, 100)]
+
+suite "REST API utilities - validator status":
+  setup:
+    let validator = Validator(
+      activation_eligibility_epoch: Epoch(0),
+      activation_epoch: Epoch(1),
+      exit_epoch: Epoch(5),
+      withdrawable_epoch: Epoch(10),
+      effective_balance: 32_000_000_000.Gwei)
+
+  test "Withdrawal status follows the balance, not the effective balance":
+    var emptied = validator
+    emptied.effective_balance = 0.Gwei
+    check:
+      validator.getStatus(1.Gwei, Epoch(10)).get() ==
+        ValidatorFilterKind.WithdrawalPossible
+      # Withdrawn, but the effective balance is only updated at the epoch end
+      validator.getStatus(0.Gwei, Epoch(10)).get() ==
+        ValidatorFilterKind.WithdrawalDone
+      # Topped up after the withdrawal, by less than an effective balance step
+      emptied.getStatus(1.Gwei, Epoch(10)).get() ==
+        ValidatorFilterKind.WithdrawalPossible
+      emptied.getStatus(0.Gwei, Epoch(10)).get() ==
+        ValidatorFilterKind.WithdrawalDone
+
+  test "Balance does not matter before the withdrawable epoch":
+    for balance in [0.Gwei, 1.Gwei]:
+      check:
+        validator.getStatus(balance, Epoch(0)).get() ==
+          ValidatorFilterKind.PendingQueued
+        validator.getStatus(balance, Epoch(4)).get() ==
+          ValidatorFilterKind.ActiveExiting
+        validator.getStatus(balance, Epoch(9)).get() ==
+          ValidatorFilterKind.ExitedUnslashed

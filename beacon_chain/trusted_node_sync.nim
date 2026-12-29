@@ -22,7 +22,6 @@ from presto import RestDecodingError
 from ./beacon_clock import BeaconClock, fromFloatSeconds, currentSlot, init
 
 const
-  largeRequestsTimeout = 6.minutes  # Downloading large items such as states.
   smallRequestsTimeout = 30.seconds # Downloading smaller items such as blocks and deposit snapshots.
 
 type
@@ -95,7 +94,10 @@ proc fetchCheckpointState(
             )
           )
 
-      doAssert genesisState != nil, "Already checked for `TrustedBlockRoot`"
+      if genesisState == nil:
+        error "Genesis state is required when using `trustedBlockRoot`",
+          missingNetworkMetadataFile = "genesis.ssz"
+        return nil
       let
         genesisTime = genesisState[].genesis_time
         beaconClock = BeaconClock.init(cfg.timeParams, genesisTime).valueOr:
@@ -195,7 +197,7 @@ proc fetchCheckpointState(
         except CatchableError as exc:
           error "Unable to download LC finality update", err = exc.msg
           return nil
-      if bootstrap.kind == LightClientDataFork.None:
+      if finalityUpdate.kind == LightClientDataFork.None:
         error "LC finality update unavailable on server"
         return nil
 

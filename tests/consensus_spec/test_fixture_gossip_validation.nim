@@ -190,6 +190,13 @@ template gossipTest(
     var
       verifier = BatchVerifier.init(rng, taskpool)
       headRef {.inject.} = dag.head
+    template putPayload(blck: untyped) =
+      when consensusFork >= ConsensusFork.Gloas:
+        if blck.payload.len > 0:
+          dag.db.putExecutionPayloadEnvelope(parseTest(
+            path/blck.payload & ".ssz_snappy", SSZ,
+            consensusFork.SignedExecutionPayloadEnvelope))
+    putPayload(meta.blocks[0])
     for blck in meta.blocks.toOpenArray(1, meta.blocks.high):
       let signedBlock = loadBlock(path/blck.name & ".ssz_snappy", consensusFork)
       if blck.failed:
@@ -206,12 +213,7 @@ template gossipTest(
           envQuarantine[].addUnviable(signedBlock.root)
         else:
           dag.updateHead(headRef, quarantine[], @[])
-    when consensusFork >= ConsensusFork.Gloas:
-      for blck in meta.blocks:
-        if blck.payload.len > 0:
-          dag.db.putExecutionPayloadEnvelope(parseTest(
-            path/blck.payload & ".ssz_snappy", SSZ,
-            consensusFork.SignedExecutionPayloadEnvelope))
+      putPayload(blck)
     when MsgType is SingleAttestation | electra.SignedAggregateAndProof |
         gloas.SignedAggregateAndProof:
       let attPool {.inject.} = newClone(AttestationPool.init(dag, quarantine))
@@ -312,7 +314,7 @@ proc runGossipAttesterSlashing(
     type AttesterSlashing = electra.AttesterSlashing
   gossipTest(
       suiteName, path, consensusFork, AttesterSlashing,
-      pool[].validateAttesterSlashing(message)):
+      pool[].validateAttesterSlashing(message, wallTime)):
     pool[].addMessage(message)
 
 proc runGossipSyncCommitteeMessage(
@@ -435,8 +437,12 @@ proc runGossipProposerPreferences(
       ( dag.updateHead(headRef, quarantine[], []);
         var seenPrefs: SeenProposerPreferences),
       dag.validateProposerPreferences(seenPrefs, message, wallTime)):
-    check dag.validateProposerPreferences(
-      seenPrefs, message, wallTime).error[0] == ValidationResult.Ignore
+    check:
+      seenPrefs.getProposerPreferences(
+        message.message.dependent_root, message.message.proposal_slot) ==
+          Opt.some(message.message)
+      dag.validateProposerPreferences(
+        seenPrefs, message, wallTime).error[0] == ValidationResult.Ignore
 
 template bidAttestationPool(
     dag: ChainDAGRef, meta: GossipTestMeta, path: string, headRef: BlockRef,
@@ -484,7 +490,7 @@ template gossipSuite(
       let fork = forkForPathComponent(path).valueOr:
         raiseAssert "Unknown test fork: " & testsPath
       withConsensusFork(fork):
-        when consensusFork >= ConsensusFork.Fulu:
+        when consensusFork in ConsensusFork.Fulu .. ConsensusFork.Heze:
           for kind, path in walkDir(
               testsPath, relative = true, checkDir = true):
             if kind != pcDir:

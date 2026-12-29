@@ -668,7 +668,8 @@ func init*(
 func init*(
     T: typedesc[EventExecutionPayloadGossipObject],
     v: gloas.SignedExecutionPayloadEnvelope |
-       heze.SignedExecutionPayloadEnvelope,
+       heze.SignedExecutionPayloadEnvelope |
+       izar.SignedExecutionPayloadEnvelope,
 ): EventExecutionPayloadGossipObject =
   EventExecutionPayloadGossipObject(
     slot: v.message.slot,

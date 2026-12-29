@@ -221,6 +221,8 @@ proc publishBlockV3(
         notice "Blinded block published", delay = delay
       else:
         warn "Blinded block was not accepted by beacon node"
+    elif consensusFork >= ConsensusFork.Izar:
+      warn "Block proposals not implemented for fork", consensusFork
     else:
       let
         blockRoot = hash_tree_root(
@@ -546,7 +548,9 @@ proc publishBlockV4(
   case response.data.includePayload
   of true:
     withForkyProducedBlockContents(response.data.contents):
-      when consensusFork >= ConsensusFork.Gloas:
+      when consensusFork >= ConsensusFork.Izar:
+        warn "Block proposals not implemented for fork", consensusFork
+      elif consensusFork >= ConsensusFork.Gloas:
         let blockRoot = (await vc.signAndPublishBlock(
           slot, fork, genesisRoot, vindex, validator,
           forkyContents.`block`, response.builderUrl)).valueOr:
@@ -563,7 +567,9 @@ proc publishBlockV4(
         warn "produceBlockV4 returned a pre-Gloas block"
   of false:
     withBlck(response.data.blck):
-      when consensusFork >= ConsensusFork.Gloas:
+      when consensusFork >= ConsensusFork.Izar:
+        warn "Block proposals not implemented for fork", consensusFork
+      elif consensusFork >= ConsensusFork.Gloas:
         let blockRoot = (await vc.signAndPublishBlock(
           slot, fork, genesisRoot, vindex, validator, forkyBlck,
           response.builderUrl)).valueOr:

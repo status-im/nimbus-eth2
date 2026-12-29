@@ -36,7 +36,7 @@ import
   chronicles,
   results,
   ../consensus_object_pools/
-    [attestation_pool, consensus_manager, execution_payload_pool,
+    [attestation_pool, common_tools, consensus_manager, execution_payload_pool,
      payload_attestation_pool],
   ../spec/[forks, state_transition, state_transition_block],
   ../spec/mev/rest_mev_calls,
@@ -392,6 +392,23 @@ proc makeEngineBlock*(
     blobsBundle: eps.blobsBundle,
   )
 
+proc getSeenProposerPreferences*(
+    node: BeaconNode, parent: BlockId,
+    proposalSlot: Slot): Opt[ProposerPreferences] =
+  node.processor.seenProposerPreferences.getProposerPreferences(
+    node.dag.get_dependent_root(parent, proposalSlot), proposalSlot)
+
+proc getProposerPreferences(
+    node: BeaconNode, parent: BlockId, proposalSlot: Slot,
+    proposerPubkey: ValidatorPubKey,
+    proposerIndex: Opt[ValidatorIndex]): ProposerPreferences =
+  node.getSeenProposerPreferences(parent, proposalSlot).valueOr:
+    debugHezeComment "rm fee and gas fallback"
+    ProposerPreferences(
+      fee_recipient: node.consensusManager[].getFeeRecipient(
+        proposerPubkey, proposerIndex, proposalSlot.epoch),
+      target_gas_limit: node.consensusManager[].getGasLimit(proposerPubkey))
+
 proc getExecutionPayload*(
     node: BeaconNode,
     consensusFork: static ConsensusFork,
@@ -406,11 +423,18 @@ proc getExecutionPayload*(
   template forkyState(): untyped =
     proposalState[].forky(consensusFork)
 
-  let
-    slot = forkyState.data.slot
-    feeRecipient = node.consensusManager[].getFeeRecipient(
+  let slot = forkyState.data.slot
+  when consensusFork >= ConsensusFork.Gloas:
+    let
+      preferences = node.getProposerPreferences(
+        head.bid, slot, validator_pubkey, Opt.some(validator_index))
+      feeRecipient = preferences.fee_recipient
+  else:
+    debugHezeComment "rm pre-Gloas fee recipient"
+    let feeRecipient = node.consensusManager[].getFeeRecipient(
       validator_pubkey, Opt.some(validator_index), slot.epoch
     )
+  let
     beaconHead = node.attestationPool[].getBeaconHead(head)
     executionHead =
       when consensusFork >= ConsensusFork.Gloas:
@@ -458,8 +482,7 @@ proc getExecutionPayload*(
       when consensusFork >= ConsensusFork.Gloas:
         PayloadAttributesV4.init(
           timestamp, prevRandao, feeRecipient, withdrawals,
-          beaconHead.blck.bid.root, slot,
-          node.consensusManager[].getGasLimit(validator_pubkey),
+          beaconHead.blck.bid.root, slot, preferences.target_gas_limit,
         )
       else:
         PayloadAttributesV3.init(
@@ -563,6 +586,7 @@ proc getExecutionPayloadBidFromBuilder(
     return err("getExecutionPayloadBid: HTTP error " & $response.status)
 
   debugHezeComment("")
+  debugIzarComment("")
   let res = decodeBytesJsonOrSsz(
     GetExecutionPayloadBidResponseGloas,
     response.data,
@@ -576,6 +600,45 @@ proc getExecutionPayloadBidFromBuilder(
     )
   ok(res.data)
 
+func checkProposerPreferences*(
+    bid: gloas.ExecutionPayloadBid,
+    preferences: ProposerPreferences,
+    parent_gas_limit: Opt[uint64]): Result[void, cstring] =
+  if not (bid.fee_recipient == preferences.fee_recipient):
+    return err("bid's fee recipient does not match the proposer's preference")
+
+  if parent_gas_limit.isSome and not is_gas_limit_target_compatible(
+      parent_gas_limit.get(), bid.gas_limit, preferences.target_gas_limit):
+    return err("bid's gas limit is not compatible with the proposer's target")
+
+  ok()
+
+proc checkProposerPreferences(
+    node: BeaconNode, bid: gloas.ExecutionPayloadBid,
+    proposerPubkey: ValidatorPubKey,
+    proposerIndex: Opt[ValidatorIndex]): Result[void, cstring] =
+  let
+    parentBlck = node.dag.getBlockRef(bid.parent_block_root).valueOr:
+      return err("bid's parent block root is not a known beacon block")
+    executionParent =
+      node.dag.executionParent(parentBlck, bid.parent_block_hash).valueOr:
+        return err("bid's parent block hash is not a known execution payload")
+
+  var parent_gas_limit = Opt.none(uint64)
+  withConsensusFork(
+      node.dag.cfg.consensusForkAtEpoch(executionParent.slot.epoch())):
+    when consensusFork >= ConsensusFork.Gloas:
+      let parentPayload = node.dag.db.getExecutionPayloadEnvelope(
+          consensusFork, executionParent.root).valueOr:
+        return err("bid's parent block hash is not a known execution payload")
+      parent_gas_limit = Opt.some(parentPayload.message.payload.gas_limit)
+
+  checkProposerPreferences(
+    bid,
+    node.getProposerPreferences(
+      parentBlck.bid, bid.slot, proposerPubkey, proposerIndex),
+    parent_gas_limit)
+
 proc getBuilderExecutionPayloadBid(
     node: BeaconNode,
     consensusFork: static ConsensusFork,
@@ -586,6 +649,7 @@ proc getBuilderExecutionPayloadBid(
     parent_block_hash: Eth2Digest,
     parent_block_root: Eth2Digest,
     proposerPubkey: ValidatorPubKey,
+    proposerIndex: Opt[ValidatorIndex],
 ): Future[Opt[gloas.SignedExecutionPayloadBid]] {.async: (raises: [CancelledError]).} =
   template scopedDebug(msg: untyped, args: varargs[untyped]) =
     debug msg, url = url, slot = slot, args
@@ -613,6 +677,12 @@ proc getBuilderExecutionPayloadBid(
     scopedDebug "Builder getBid API: invalid bid", err = error()
     return Opt.none(gloas.SignedExecutionPayloadBid)
 
+  node.checkProposerPreferences(
+      signedBid.message, proposerPubkey, proposerIndex).isOkOr:
+    scopedDebug "Builder getBid API: bid does not match proposer preferences",
+      err = error()
+    return Opt.none(gloas.SignedExecutionPayloadBid)
+
   scopedDebug "Builder getBid API: success", bid = shortLog(signedBid.message)
   Opt.some(signedBid)
 
@@ -633,7 +703,7 @@ proc getBuilderExecutionPayloadBid*(
     return Opt.none(gloas.SignedExecutionPayloadBid)
   await node.getBuilderExecutionPayloadBid(
     consensusFork, proposalState, url, requestAuth, slot,
-    parent_block_hash, parent_block_root, proposer.pubkey())
+    parent_block_hash, parent_block_root, proposer.pubkey(), proposer.index)
 
 proc getBuilderBid(
     node: BeaconNode,
@@ -799,12 +869,10 @@ proc collectBids*(
       else:
         nil
 
-    enginePayloadFut = block:
-      debugGloasComment("should_extend_payload")
-      node.getExecutionPayload(
-        consensusFork, head, proposalState, validator_index, validator_pubkey,
-        false,
-      )
+    enginePayloadFut = node.getExecutionPayload(
+      consensusFork, head, proposalState, validator_index, validator_pubkey,
+      false,
+    )
 
   # getBuilderBid times out after BUILDER_PROPOSAL_DELAY_TOLERANCE, with 1 more
   # second for remote validators. getExecutionPayload times out after
@@ -981,7 +1049,7 @@ proc selectBestBid*(
 
 proc selectBestBidFromRequests*(
     node: BeaconNode,
-    stateBuilders: HashSeq[Builder],
+    stateBuilders: HashSeq[gloas.Builder] | HashSeq[izar.Builder],
     builderConfig: gloas_mev.BuilderConfig | ResolvedBuilderConfig,
     engineBlockValue: Wei,
     poolBid: Opt[gloas.SignedExecutionPayloadBid],
@@ -1006,9 +1074,13 @@ proc selectBestBidFromRequests*(
     if len(builderConfig.builders[i].builder_pubkeys) > 0:
       if bid.message.builder_index >= stateBuilders.lenu64:
         continue
-      if stateBuilders.item(bid.message.builder_index).pubkey notin
-          builderConfig.builders[i].builder_pubkeys:
+      when stateBuilders is HashSeq[izar.Builder]:
+        debugIzarComment "`builder_pubkeys` allowlist needs XMSS pubkeys"
         continue
+      else:
+        if stateBuilders.item(bid.message.builder_index).pubkey notin
+            builderConfig.builders[i].builder_pubkeys:
+          continue
 
     bid.toBidCandidate(
       builderConfig.builders[i].max_execution_payment,
@@ -1033,6 +1105,7 @@ proc getParentExecutionRequests*(
     return ok(default(consensusFork.ExecutionRequests))
 
   when consensusFork >= ConsensusFork.Heze:
+    debugIzarComment "Izar parent envelopes"
     if parentEpoch >= node.dag.cfg.HEZE_FORK_EPOCH:
       let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
         ConsensusFork.Heze, parentId.root)
@@ -1125,7 +1198,7 @@ proc makeBlockAndMaybeEnvelopeForHeadAndSlot*(
   let builderFuts = builderConfig.builders.mapIt:
     node.getBuilderExecutionPayloadBid(
       consensusFork, state, string.fromBytes(it.url.asSeq()), it.auth, slot,
-      parentBlockHash, parentBlockRoot, proposerKey)
+      parentBlockHash, parentBlockRoot, proposerKey, Opt.some(validator_index))
 
   let engineBidOpt = await node.getExecutionPayload(
     consensusFork, head, state, validator_index, proposerKey,

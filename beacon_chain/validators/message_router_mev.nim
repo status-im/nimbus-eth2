@@ -58,7 +58,7 @@ proc unblindAndRouteBlockMEV*(
 
 proc submitBlockToBuilder*(
     payloadBuilderRestClient: RestClientRef,
-    signedBlock: gloas.SignedBeaconBlock):
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock):
     Future[Result[void, string]] {.async: (raises: [CancelledError]).} =
   let response =
     try:

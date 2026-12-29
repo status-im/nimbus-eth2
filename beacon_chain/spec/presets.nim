@@ -123,6 +123,8 @@ type
     GLOAS_FORK_EPOCH*: Epoch
     HEZE_FORK_VERSION*: Version
     HEZE_FORK_EPOCH*: Epoch
+    IZAR_FORK_VERSION*: Version
+    IZAR_FORK_EPOCH*: Epoch
 
     # Time parameters
     timeParams*: TimeParams
@@ -145,6 +147,7 @@ type
     REORG_HEAD_WEIGHT_THRESHOLD*: uint64
     # TODO REORG_PARENT_WEIGHT_THRESHOLD*: uint64
     REORG_MAX_EPOCHS_SINCE_FINALIZATION*: uint64
+    ATTESTER_SLASHINGS_DISABLED_EPOCH*: Epoch
 
     # Deposit contract
     DEPOSIT_CHAIN_ID*: uint64
@@ -195,6 +198,10 @@ type
     CONSOLIDATION_CHURN_LIMIT_QUOTIENT*: uint64
     MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS*: uint64
     MIN_TRANSACTION_GAS*: uint64 # todo: expose in API
+
+    # Izar
+    CORE_SIZE*: uint64 # todo: expose in API
+    ORBIT_SIZE*: uint64 # todo: expose in API
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD*: uint64
@@ -297,6 +304,9 @@ when const_preset == "mainnet":
     # Heze
     HEZE_FORK_VERSION: Version [byte 0x08, 0x00, 0x00, 0x00],
     HEZE_FORK_EPOCH: FAR_FUTURE_EPOCH,
+    # Izar
+    IZAR_FORK_VERSION: Version [byte 0x09, 0x00, 0x00, 0x00],
+    IZAR_FORK_EPOCH: FAR_FUTURE_EPOCH,
 
     # Time parameters
     # ---------------------------------------------------------------
@@ -361,6 +371,7 @@ when const_preset == "mainnet":
     # ---------------------------------------------------------------
     REORG_HEAD_WEIGHT_THRESHOLD: 20,
     REORG_MAX_EPOCHS_SINCE_FINALIZATION: 2,
+    ATTESTER_SLASHINGS_DISABLED_EPOCH: FAR_FUTURE_EPOCH,
 
     # Deposit contract
     # ---------------------------------------------------------------
@@ -436,6 +447,12 @@ when const_preset == "mainnet":
     BALANCE_PER_ADDITIONAL_CUSTODY_GROUP: 32000000000'u64,
     MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS: 4096,
 
+    # Izar
+    # 7 * 2**10 (= 7,168) validators
+    CORE_SIZE: 7168'u64,
+    # 1 * 2**10 (= 1,024) validators
+    ORBIT_SIZE: 1024'u64,
+
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
   )
@@ -510,6 +527,9 @@ elif const_preset == "gnosis":
     # Heze
     HEZE_FORK_VERSION: Version [byte 0x08, 0x00, 0x00, 0x64],
     HEZE_FORK_EPOCH: FAR_FUTURE_EPOCH,
+    # Izar
+    IZAR_FORK_VERSION: Version [byte 0x09, 0x00, 0x00, 0x64],
+    IZAR_FORK_EPOCH: FAR_FUTURE_EPOCH,
 
     # Time parameters
     # ---------------------------------------------------------------
@@ -575,6 +595,7 @@ elif const_preset == "gnosis":
     # ---------------------------------------------------------------
     REORG_HEAD_WEIGHT_THRESHOLD: 20,
     REORG_MAX_EPOCHS_SINCE_FINALIZATION: 2,
+    ATTESTER_SLASHINGS_DISABLED_EPOCH: FAR_FUTURE_EPOCH,
 
     # Deposit contract
     # ---------------------------------------------------------------
@@ -647,6 +668,12 @@ elif const_preset == "gnosis":
     # 2**12 (=4096)
     MIN_TRANSACTION_GAS: 4096'u64,
 
+    # Izar
+    # 7 * 2**10 (= 7,168) validators
+    CORE_SIZE: 7168'u64,
+    # 1 * 2**10 (= 1,024) validators
+    ORBIT_SIZE: 1024'u64,
+
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
   )
@@ -717,6 +744,9 @@ elif const_preset == "minimal":
     # Heze
     HEZE_FORK_VERSION: Version [byte 0x08, 0x00, 0x00, 0x01],
     HEZE_FORK_EPOCH: Epoch(uint64.high),
+    # Izar
+    IZAR_FORK_VERSION: Version [byte 0x09, 0x00, 0x00, 0x01],
+    IZAR_FORK_EPOCH: Epoch(uint64.high),
 
     # Time parameters
     # ---------------------------------------------------------------
@@ -781,6 +811,7 @@ elif const_preset == "minimal":
     # ---------------------------------------------------------------
     REORG_HEAD_WEIGHT_THRESHOLD: 20,
     REORG_MAX_EPOCHS_SINCE_FINALIZATION: 2,
+    ATTESTER_SLASHINGS_DISABLED_EPOCH: Epoch(uint64.high),
 
     # Deposit contract
     # ---------------------------------------------------------------
@@ -856,6 +887,12 @@ elif const_preset == "minimal":
     MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS: 128000000000'u64,
     # 2**12 (=4096)
     MIN_TRANSACTION_GAS: 4096'u64,
+
+    # Izar
+    # 7 * 2**10 (= 7,168) validators
+    CORE_SIZE: 7168'u64,
+    # 1 * 2**10 (= 1,024) validators
+    ORBIT_SIZE: 1024'u64,
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,

@@ -15,8 +15,9 @@ from std/sequtils import mapIt
 from ../beacon_chain/validator_bucket_sort import
   BucketSortedValidators, add, findValidatorIndex, sortValidatorBuckets
 from ../beacon_chain/spec/datatypes/base import
-  HashedValidatorPubKey, HashedValidatorPubKeyItem, Validator, ValidatorIndex,
-  fromHex, pubkey, `==`
+  HashedValidatorPubKey, HashedValidatorPubKeyItem, ValidatorIndex, fromHex,
+  `==`
+from ../beacon_chain/spec/datatypes/phase0 import Validator, pubkey
 from ../beacon_chain/spec/eth2_merkleization import hash_tree_root
 
 let pubkeys = [

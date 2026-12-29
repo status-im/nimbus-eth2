@@ -27,13 +27,15 @@ const
     ## Limit space and cpu usage on signature verification
 
 type
-  OrphanCacheKey = (Eth2Digest, uint64, ValidatorSig)
+  OrphanCacheKey = (Eth2Digest, uint64, Eth2Digest)
   OrphanRecord = object
     trusted: bool
       ## It is set to true when there is source from gossip validated, by root
       ## and by range requests. When it is true, the queue from not-validated
       ## gossip source will be ignored.
     case kind: ConsensusFork
+    of ConsensusFork.Izar:
+      izarEnvelope: izar.SignedExecutionPayloadEnvelope
     of ConsensusFork.Heze:
       hezeEnvelope: heze.SignedExecutionPayloadEnvelope
     else:
@@ -65,11 +67,14 @@ template toOrphanCacheKey(
     envelope: ForkySignedExecutionPayloadEnvelope): OrphanCacheKey =
   (
     envelope.message.beacon_block_root,
-    envelope.message.builder_index, envelope.signature,
+    envelope.message.builder_index, eth2digest(envelope.signature.toRaw()),
   )
 
 template withEnvelope(record: OrphanRecord, body: untyped): untyped =
   case record.kind
+  of ConsensusFork.Izar:
+    template forkyEnvelope: untyped {.inject, used.} = record.izarEnvelope
+    body
   of ConsensusFork.Heze:
     template forkyEnvelope: untyped {.inject, used.} = record.hezeEnvelope
     body
@@ -80,7 +85,9 @@ template withEnvelope(record: OrphanRecord, body: untyped): untyped =
 func init(
     T: typedesc[OrphanRecord], envelope: ForkySignedExecutionPayloadEnvelope,
     trusted: bool): T =
-  when typeof(envelope).kind >= ConsensusFork.Heze:
+  when typeof(envelope).kind >= ConsensusFork.Izar:
+    T(trusted: trusted, kind: ConsensusFork.Izar, izarEnvelope: envelope)
+  elif typeof(envelope).kind >= ConsensusFork.Heze:
     T(trusted: trusted, kind: ConsensusFork.Heze, hezeEnvelope: envelope)
   else:
     T(trusted: trusted, kind: ConsensusFork.Gloas, gloasEnvelope: envelope)
@@ -89,7 +96,10 @@ func get(
     record: OrphanRecord, consensusFork: static ConsensusFork
 ): Opt[consensusFork.SignedExecutionPayloadEnvelope] =
   ## The envelope when it is of `consensusFork`, i.e. of its block's fork.
-  when consensusFork >= ConsensusFork.Heze:
+  when consensusFork >= ConsensusFork.Izar:
+    if record.kind == ConsensusFork.Izar:
+      return ok(record.izarEnvelope)
+  elif consensusFork >= ConsensusFork.Heze:
     if record.kind == ConsensusFork.Heze:
       return ok(record.hezeEnvelope)
   else:
@@ -204,7 +214,8 @@ func addUntrustedOrphan*(
 
 func popOrphan*(
     self: var EnvelopeQuarantine,
-    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+          izar.SignedBeaconBlock,
 ): auto =
   ## Pop orphaned envelope from trusted source
   const consensusFork = typeof(blck).kind
@@ -220,7 +231,8 @@ func popOrphan*(
 
 func popUntrustedOrphans*(
     self: var EnvelopeQuarantine,
-    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+          izar.SignedBeaconBlock,
 ): auto =
   ## Pop orphaned envelope from untrusted source
   const consensusFork = typeof(blck).kind

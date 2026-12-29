@@ -118,7 +118,11 @@ proc addValidatorsFromWeb3Signer(
     let
       data =
         withState(node.dag.headState):
-          getValidator(forkyState.data.validators.asSeq(), keystore.pubkey)
+          when consensusFork < ConsensusFork.Izar:
+            getValidator(forkyState.data.validators.asSeq(), keystore.pubkey)
+          else:
+            debugIzarComment "validator lookup needs XMSS pubkeys"
+            Opt.none ValidatorAndIndex
       index =
         if data.isSome():
           Opt.some(data.get().index)
@@ -138,7 +142,11 @@ proc addValidators*(node: BeaconNode) {.async: (raises: [CancelledError]).} =
   for keystore in listLoadableKeystores(node.config, node.keystoreCache):
     let
       data = withState(node.dag.headState):
-        getValidator(forkyState.data.validators.asSeq(), keystore.pubkey)
+        when consensusFork < ConsensusFork.Izar:
+          getValidator(forkyState.data.validators.asSeq(), keystore.pubkey)
+        else:
+          debugIzarComment "validator lookup needs XMSS pubkeys"
+          Opt.none ValidatorAndIndex
       index =
         if data.isSome():
           Opt.some(data.get().index)
@@ -480,7 +488,7 @@ proc proposeBlockAux(
 
   let
     engineBid =
-      when fork == ConsensusFork.Heze:
+      when fork in [ConsensusFork.Heze, ConsensusFork.Izar]:
         await node.getExecutionPayload(
           fork, head, state, validator_index, validator.pubkey,
           shouldExtendPayload,
@@ -789,7 +797,10 @@ proc proposeBlock(
       return head
 
   withConsensusFork(node.dag.cfg.consensusForkAtEpoch(slot.epoch)):
-    when consensusFork >= ConsensusFork.Fulu:
+    when consensusFork >= ConsensusFork.Izar:
+      warn "Block proposals not implemented for fork", consensusFork
+      head
+    elif consensusFork >= ConsensusFork.Fulu:
       await node.proposeBlockAux(
         consensusFork, validator, head, shouldExtendPayload,
         slot, randao_reveal)
@@ -1417,12 +1428,15 @@ proc registerValidatorsPerBuilder(
         # be sent to the builder network. Registrations for unknown or exited
         # validators must be filtered out and not sent to the builder
         # network."
-        if forkyState.data.validators.item(i).exit_epoch > currentEpoch:
-          let pubkey = forkyState.data.validators.item(i).pubkey
-          node.externalBuilderRegistrations.withValue(
-              pubkey, signedValidatorRegistration):
-            nonExitedVcPubkeys.incl signedValidatorRegistration[].message.pubkey
-            addValidatorRegistration signedValidatorRegistration[]
+        when consensusFork >= ConsensusFork.Izar:
+          debugIzarComment "builder registrations are keyed by BLS pubkey"
+        else:
+          if forkyState.data.validators.item(i).exit_epoch > currentEpoch:
+            let pubkey = forkyState.data.validators.item(i).pubkey
+            node.externalBuilderRegistrations.withValue(
+                pubkey, signedValidatorRegistration):
+              nonExitedVcPubkeys.incl signedValidatorRegistration[].message.pubkey
+              addValidatorRegistration signedValidatorRegistration[]
 
   for key in attachedValidatorPubkeys:
     # Already included from VC
@@ -1585,7 +1599,10 @@ proc handleValidatorDuties*(node: BeaconNode, lastSlot, slot: Slot) {.async: (ra
   node.lastValidAttestedBlock = Opt.some head.atSlot()
 
   withState(node.dag.headState):
-    node.updateValidators(forkyState.data.validators.asSeq())
+    when consensusFork < ConsensusFork.Izar:
+      node.updateValidators(forkyState.data.validators.asSeq())
+    else:
+      debugIzarComment "attached validator indices need XMSS pubkeys"
 
   let newHead = await handleProposal(
     node, head,

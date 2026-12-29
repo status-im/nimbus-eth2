@@ -116,6 +116,18 @@ proc verify_block_signature*(
 
     blsVerify(pubkey, signing_root.data, signature)
 
+func verify_block_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest, slot: Slot,
+    blck: Eth2Digest | izar.SomeBeaconBlock | BeaconBlockHeader,
+    pubkey: XMSSPubkey,
+    signature: SomeSig | XMSSSignature | TrustedXMSSSignature): bool =
+  false
+
+func verify_block_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest, slot: Slot,
+    blck: Eth2Digest, pubkey: CookedPubKey, signature: XMSSSignature): bool =
+  false
+
 func compute_aggregate_and_proof_signing_root*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     aggregate_and_proof:
@@ -178,6 +190,12 @@ proc verify_attestation_signature*(
       fork, genesis_validators_root, attestation_data)
 
     blsFastAggregateVerify(pubkeys, signing_root.data, signature)
+
+func verify_attestation_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest,
+    attestation_data: AttestationData,
+    pubkeys: seq[XMSSPubkey], signature: SomeSig | seq[XMSSSignature]): bool =
+  false
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/electra/beacon-chain.md#new-is_valid_deposit_signature
 func compute_deposit_signing_root(
@@ -303,6 +321,12 @@ proc verify_voluntary_exit_signature*(
       fork, genesis_validators_root, voluntary_exit)
 
     blsVerify(pubkey, signing_root.data, signature)
+
+func verify_voluntary_exit_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest,
+    voluntary_exit: VoluntaryExit,
+    pubkey: XMSSPubkey, signature: SomeSig): bool =
+  false
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.10/specs/altair/validator.md#prepare-sync-committee-message
 func compute_sync_committee_message_signing_root*(
@@ -479,6 +503,12 @@ proc verify_execution_payload_bid_signature*(
     fork, genesis_validators_root, epoch, msg)
   blsVerify(pubkey, signing_root.data, signature)
 
+func verify_execution_payload_bid_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest,
+    epoch: Epoch, msg: gloas.ExecutionPayloadBid,
+    pubkey: XMSSPubkey, signature: SomeSig): bool =
+  false
+
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-verify_execution_payload_envelope_signature
 func compute_execution_payload_envelope_signing_root(
     fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
@@ -506,6 +536,15 @@ proc verify_execution_payload_envelope_signature*(
     let signing_root = compute_execution_payload_envelope_signing_root(
       fork, genesis_validators_root, epoch, msg)
     blsVerify(pubkey, signing_root.data, signature)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-verify_execution_payload_envelope_signature
+func verify_execution_payload_envelope_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
+    msg: izar.ExecutionPayloadEnvelope | izar.TrustedExecutionPayloadEnvelope,
+    pubkey: XMSSPubkey,
+    signature: XMSSSignature): bool =
+  debugIzarComment "needs xmss_verify; rejects every signature until then"
+  false
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.1/specs/gloas/validator.md#constructing-a-payload-attestation
 func compute_payload_attestation_message_signing_root*(

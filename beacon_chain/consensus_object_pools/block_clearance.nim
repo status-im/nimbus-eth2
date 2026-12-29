@@ -17,6 +17,8 @@ import
   ./[block_pools_types, block_dag, blockchain_dag,
        blockchain_dag_light_client, block_quarantine]
 
+from stew/objects import isZeroMemory
+
 export results, signatures_batch, block_dag, blockchain_dag
 
 # Clearance
@@ -35,7 +37,7 @@ proc verifyBlockProposer*(
     slot: Slot,
     proposer_index: uint64,
     blockRoot: Eth2Digest,
-    signature: ValidatorSig,
+    signature: ValidatorSig | XMSSSignature,
     recentSignatures: RecentSidecarSignatureLru
 ): Result[void, tuple[msg: cstring, invalid: bool]] =
   ## Verify block proposer and signature, making sure to check that the proposer
@@ -54,7 +56,7 @@ proc verifyBlockProposer*(
     return err(("verifyBlockProposer: unexpected proposer", true))
 
   # Fast path: If this (block_root, signature) pair was recently verified, skip verification
-  if (blockRoot, signature) in recentSignatures:
+  if (blockRoot, eth2digest(signature.toRaw())) in recentSignatures:
     return ok()
 
   let
@@ -99,12 +101,7 @@ proc addResolvedHeadBlock(
   dag.putBlock(trustedBlock)
   dag.registerHead(blockRef)
   let putBlockTick = Moment.now()
-
-  # Regardless of the chain we're on, the deposits come in the same order so
-  # as soon as we import a block, we'll also update the shared public key
-  # cache
-  dag.updateValidatorKeys(
-    state.validators, consensusFork >= ConsensusFork.Capella)
+  dag.updateValidatorKeys(state.forky(consensusFork).data)
 
   # Getting epochRef with the state will potentially create a new EpochRef
   let
@@ -251,12 +248,21 @@ proc checkHeadBlock*(
   when typeof(signedBlock).kind >= ConsensusFork.Gloas:
     template bid(): auto =
       blck.body.signed_execution_payload_bid
-    dag.executionParent(parent, bid.message.parent_block_hash).isOkOr:
-      if dag.hasExecutionCheckpoint(parent, bid.message.parent_block_hash):
-        debugGloasComment("may need to backfill the missing envelope")
-      else:
-        debug "Execution parent unknown due to initialized from checkpoint"
-        return err(VerifierError.MissingParent)
+    let executionParent =
+      dag.executionParent(parent, bid.message.parent_block_hash).valueOr:
+        if dag.hasExecutionCheckpoint(parent, bid.message.parent_block_hash):
+          debugGloasComment("may need to backfill the missing envelope")
+          return ok(parent)
+        else:
+          debug "Execution parent unknown due to initialized from checkpoint"
+          return err(VerifierError.MissingParent)
+
+    if executionParent == parent and
+        parent.slot.epoch() >= dag.cfg.GLOAS_FORK_EPOCH and
+        parent.slot != GENESIS_SLOT and
+        not dag.db.containsExecutionPayloadEnvelope(parent.root):
+      debug "Parent payload not verified", parent = shortLog(parent)
+      return err(VerifierError.MissingParent)
 
   ok(parent)
 
@@ -280,6 +286,18 @@ proc addHeadBlockWithParent*(
   when typeof(signedBlock).kind >= ConsensusFork.Gloas:
     verify_block_body_operation_limits(signedBlock.message.body).isOkOr:
       info "Block operation counts exceed limits", reason = error
+      return err(VerifierError.Invalid)
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/fork-choice.md#modified-on_block
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/gloas/fork-choice.md#modified-on_block
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork-choice.md#modified-on_block
+  when typeof(signedBlock).kind in ConsensusFork.Fulu .. ConsensusFork.Heze:
+    # [New in Fulu:EIP8560]
+    # Attester slashings are disabled
+    if signedBlock.message.slot.epoch >=
+          dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH and
+        signedBlock.message.body.attester_slashings.len > 0:
+      info "Block contains attester slashings"
       return err(VerifierError.Invalid)
 
   block:
@@ -325,17 +343,39 @@ proc addHeadBlockWithParent*(
   if skipBlsValidation notin dag.updateFlags:
     # TODO: remove skipBlsValidation
     var sigs: seq[SignatureSet]
-    sigs.collectSignatureSets(
-      signedBlock, dag.db.immutableValidators, dag.clearanceState,
-      dag.cfg.GENESIS_FORK_VERSION, dag.cfg.CAPELLA_FORK_VERSION, cache,
-    ).isOkOr:
-      # A PublicKey or Signature isn't on the BLS12-381 curve
-      info "Unable to load signature sets", err = error
-      return err(VerifierError.Invalid)
+    template validatorKeys: untyped = dag.db.immutableValidators
+    template blockState: untyped =
+      dag.clearanceState.forky(typeof(signedBlock).kind).data
+    # The keys that are not those of every branch may not be the ones of this
+    # block's either: those are for the state to provide
+    let numShared = min(
+      dag.db.sharedValidatorCount(blockState).get(validatorKeys.len),
+      validatorKeys.len)
+    if numShared < blockState.validators.len:
+      template valid(attestation: untyped): bool =
+        is_valid_indexed_attestation(
+          blockState, attestation, {skipBlsValidation}).isOk
+      for slashing in signedBlock.message.body.attester_slashings:
+        if not valid(slashing.attestation_1) or
+            not valid(slashing.attestation_2):
+          info "Attester slashing not valid"
+          return err(VerifierError.Invalid)
+    when typeof(signedBlock).kind < ConsensusFork.Izar:
+      sigs.collectSignatureSets(
+        signedBlock, validatorKeys.toOpenArray(0, numShared - 1),
+        dag.clearanceState,
+        dag.cfg.GENESIS_FORK_VERSION, dag.cfg.CAPELLA_FORK_VERSION, cache,
+      ).isOkOr:
+        # A PublicKey or Signature isn't on the BLS12-381 curve
+        info "Unable to load signature sets", err = error
+        return err(VerifierError.Invalid)
 
-    if not verifier.batchVerify(sigs):
-      info "Block batch signature verification failed",
-        signature = shortLog(signedBlock.signature)
+      if not verifier.batchVerify(sigs):
+        info "Block batch signature verification failed",
+          signature = shortLog(signedBlock.signature)
+        return err(VerifierError.Invalid)
+    else:
+      debugIzarComment "needs xmss_verify"
       return err(VerifierError.Invalid)
 
   let sigVerifyTick = Moment.now()
@@ -380,10 +420,10 @@ proc addBackfillBlock*(
   template checkSignature =
     # If the hash is correct, the block itself must be correct, but the root does
     # not cover the signature, which we check next
-    when signedBlock.signature isnot TrustedSig:
+    when signedBlock.signature isnot (TrustedSig | TrustedXMSSSignature):
       if blck.slot == GENESIS_SLOT:
         # The genesis block must have an empty signature (since there's no proposer)
-        if signedBlock.signature != ValidatorSig():
+        if not signedBlock.signature.isZeroMemory:
           info "Invalid genesis block signature"
           return err(VerifierError.Invalid)
       else:
@@ -500,9 +540,11 @@ proc addBackfillBlock*(
 
 proc addHeadExecutionPayload*(
     dag: ChainDAGRef,
-    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                 izar.SignedBeaconBlock,
     signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope,
+                    heze.SignedExecutionPayloadEnvelope |
+                    izar.SignedExecutionPayloadEnvelope,
     optimisticStatus: OptimisticStatus,
 ): Result[BlockRef, PayloadVerifierError] =
   ## Try adding the execution payload envelope to the head block, which should
@@ -586,7 +628,8 @@ proc addHeadExecutionPayload*(
 proc addBackfillExecutionPayload*(
     dag: ChainDAGRef,
     signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope,
+                    heze.SignedExecutionPayloadEnvelope |
+                    izar.SignedExecutionPayloadEnvelope,
 ): Result[void, PayloadVerifierError] =
   template blockRoot(): auto = signedEnvelope.message.beacon_block_root
   template envelope(): auto = signedEnvelope.message
@@ -633,24 +676,31 @@ proc addBackfillExecutionPayload*(
     return err(PayloadVerifierError.Invalid)
 
   # Verify signature
-  let builderKey =
-    withState(dag.headState):
-      when consensusFork >= ConsensusFork.Gloas:
-        if bidBuilderIdx == BUILDER_INDEX_SELF_BUILD:
-          forkyState.data.validators.item(builderIdx).pubkey
-        else:
-          if bidBuilderIdx >= forkyState.data.builders.lenu64:
-            return err(PayloadVerifierError.Invalid)
-          forkyState.data.builders.item(bidBuilderIdx).pubkey
-      else:
-        return err(PayloadVerifierError.UnviableFork)
-  if not verify_execution_payload_envelope_signature(
-      dag.forkAtEpoch(envelope.slot.epoch),
-      dag.genesis_validators_root,
-      envelope.slot.epoch,
-      envelope,
-      builderKey,
-      signedEnvelope.signature):
+  let validSignature =
+    when typeof(signedEnvelope).kind >= ConsensusFork.Izar:
+      debugIzarComment "Izar envelopes need XMSS proposer/builder keys"
+      false
+    else:
+      let builderKey =
+        withState(dag.headState):
+          when consensusFork in ConsensusFork.Gloas .. ConsensusFork.Heze:
+            if bidBuilderIdx == BUILDER_INDEX_SELF_BUILD:
+              forkyState.data.validators.item(builderIdx).pubkey
+            else:
+              if bidBuilderIdx >= forkyState.data.builders.lenu64:
+                return err(PayloadVerifierError.Invalid)
+              forkyState.data.builders.item(bidBuilderIdx).pubkey
+          else:
+            debugIzarComment "pre-Izar envelope backfill needs BLS keys"
+            return err(PayloadVerifierError.UnviableFork)
+      verify_execution_payload_envelope_signature(
+        dag.forkAtEpoch(envelope.slot.epoch),
+        dag.genesis_validators_root,
+        envelope.slot.epoch,
+        envelope,
+        builderKey,
+        signedEnvelope.signature)
+  if not validSignature:
     return err(PayloadVerifierError.Invalid)
   let sigVerifyTick = Moment.now
 

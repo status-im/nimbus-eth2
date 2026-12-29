@@ -22,6 +22,8 @@ template checkRoot(name, eroot) =
 
   check:
     $state[].root == eroot
+    metadata.bakedGenesisValidatorsRoot() ==
+      Opt.some state[].genesis_validators_root
 
 suite "Network metadata":
   test "mainnet":

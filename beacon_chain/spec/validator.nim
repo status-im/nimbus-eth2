@@ -395,7 +395,7 @@ template compute_proposer_index(
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/electra/beacon-chain.md#modified-compute_proposer_index
 template compute_proposer_index(
     state: electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
-           heze.BeaconState,
+           heze.BeaconState | izar.BeaconState,
     indices: openArray[ValidatorIndex], seed: Eth2Digest,
     unshuffleTransform: untyped): Opt[ValidatorIndex] =
   ## Return from ``indices`` a random index sampled by effective balance.
@@ -463,8 +463,9 @@ func compute_proposer_indices*(
   proposerIndices
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-compute_balance_weighted_selection
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-compute_balance_weighted_selection
 iterator compute_balance_weighted_selection*(
-    state: gloas.BeaconState | heze.BeaconState,
+    state: gloas.BeaconState | heze.BeaconState | izar.BeaconState,
     indices: seq[ValidatorIndex], seed: Eth2Digest, size: uint64,
     shuffle_indices: bool): ValidatorIndex =
   ## Return ``size`` indices sampled by effective balance, using ``indices``
@@ -497,7 +498,12 @@ iterator compute_balance_weighted_selection*(
     let
       weight = effective_balances(next_index) * MAX_RANDOM_VALUE
       random_value = bytes_to_uint64(rv_buf)
-      threshold = MAX_EFFECTIVE_BALANCE_ELECTRA * random_value
+      threshold =
+        when typeof(state).kind >= ConsensusFork.Izar:
+          # [Modified in Izar:EIP8561]
+          MAX_EFFECTIVE_BALANCE_IZAR * random_value
+        else:
+          MAX_EFFECTIVE_BALANCE_ELECTRA * random_value
 
     if weight >= threshold:
       yield indices[next_index]
@@ -506,7 +512,7 @@ iterator compute_balance_weighted_selection*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.6/specs/gloas/beacon-chain.md#modified-compute_proposer_indices
 func compute_proposer_indices*(
-    state: gloas.BeaconState | heze.BeaconState,
+    state: gloas.BeaconState | heze.BeaconState | izar.BeaconState,
     epoch: Epoch, seed: Eth2Digest,
     indices: seq[ValidatorIndex]
 ): seq[ValidatorIndex] =
@@ -562,14 +568,19 @@ func get_beacon_proposer_index*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.2/specs/fulu/beacon-chain.md#new-get_beacon_proposer_indices
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#modified-get_beacon_proposer_indices
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_beacon_proposer_indices
 func get_beacon_proposer_indices*(
     state: electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
-           heze.BeaconState, epoch: Epoch): seq[Opt[ValidatorIndex]] =
+           heze.BeaconState |
+           izar.BeaconState, epoch: Epoch): seq[Opt[ValidatorIndex]] =
   ## Return the proposer indices for the given `epoch`.
   let seed = get_seed(state, epoch, DOMAIN_BEACON_PROPOSER)
 
-  debugGloasComment "temporary workaround for Gloas"
-  when typeof(state).kind >= ConsensusFork.Gloas:
+  when typeof(state).kind >= ConsensusFork.Izar:
+    # [Modified in Izar:EIP8558]
+    let indices = get_attesting_candidates(state, epoch)
+    compute_proposer_indices(state, epoch, seed, indices).mapIt(Opt.some(it))
+  elif typeof(state).kind >= ConsensusFork.Gloas:
     # [Modified in Gloas:EIP8045] Build the active-and-unslashed candidate
     # set in a single pass, avoiding a second copy of the active indices.
     var indices = newSeqOfCap[ValidatorIndex](state.validators.len)

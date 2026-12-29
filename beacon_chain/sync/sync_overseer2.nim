@@ -7,7 +7,7 @@
 {.push raises: [].}
 
 import std/[sequtils, strutils, sets]
-import chronos, chronicles, results, eth/p2p/discoveryv5/random2
+import chronos, chronicles, results
 import
   ../spec/eth2_apis/rest_types,
   ../spec/[helpers, forks, network, column_map],
@@ -1336,8 +1336,6 @@ proc getMissingBlocksRequest(
     duplicates: HashSet[Eth2Digest]
     res: seq[Eth2Digest]
 
-  let dag = overseer.consensusManager.dag
-
   while len(res) < peerEntry.maxBlocksPerRequest:
     if len(peerEntry.pendingRoots) == 0:
       break
@@ -1348,15 +1346,6 @@ proc getMissingBlocksRequest(
           overseer.sdag.useDownload(blockRoot, DagEntity.Blocks)
           duplicates.incl(blockRoot)
           res.add(blockRoot)
-        else:
-          debug "Block root filtered", block_root = shortLog(blockRoot),
-            reason = "download_limit"
-      else:
-        debug "Block root filtered", block_root = shortLog(blockRoot),
-          reason = "known"
-    else:
-      debug "Block root filtered", block_root = shortLog(blockRoot),
-        reason = "duplicate"
 
   let delim = len(res)
 
@@ -1369,15 +1358,6 @@ proc getMissingBlocksRequest(
           overseer.sdag.useDownload(item, DagEntity.Blocks)
           duplicates.incl(item)
           res.add(item)
-        else:
-          debug "Block root filtered", block_root = shortLog(item),
-            reason = "download_limit"
-      else:
-        debug "Block root filtered", block_root = shortLog(item),
-          reason = "known"
-    else:
-      debug "Block root filtered", block_root = shortLog(item),
-        reason = "duplicate"
 
   if len(res) > 0:
     debug "Missing block roots request prepared",
@@ -1552,8 +1532,8 @@ proc doPeerPause(
     loopTime: chronos.Moment
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   let
-    rng = overseer.network.rng
     dag = overseer.consensusManager.dag
+    timeParams = dag.cfg.timeParams
     peerHead = peer.getHeadBlockId()
 
   logScope:
@@ -1570,40 +1550,39 @@ proc doPeerPause(
 
   if not(peerEntry.isWorking()):
     let
-      slotDuration = dag.cfg.timeParams.SLOT_DURATION.seconds
-      timeToSleep =
+      currentTime = overseer.beaconClock.now()
+      currentSlot = overseer.beaconClock.currentSlot()
+      timeToSlot =
         if overseer.syncDistance(peer) == 0:
-          let randomSeconds = rng[].rand(slotDuration)
-          if randomSeconds == 0:
-            1.seconds
+          let
+            next = currentSlot + 1
+            nanos =
+              (next.start_beacon_time(timeParams) - currentTime).nanoseconds
+          if nanos <= 0:
+            ZeroDuration
           else:
-            randomSeconds.seconds
+            nanoseconds(nanos)
         else:
           1.seconds
 
-    debug "Peer is entering sleeping state", sleep_time = timeToSleep
+    debug "Peer is entering sleeping state", sleep_time = timeToSlot
     # Without this check peer.getFuture() could return absolutely new Future,
     # which will never be finished, because peer is already disconnected.
     if peer.connectionState != ConnectionState.Connected:
-      await sleepAsync(timeToSleep)
+      await sleepAsync(timeToSlot)
       return false
     else:
-      overseer.wakeupEvent.clear()
       let
         peerFut = peer.getFuture().join()
-        timeFut = sleepAsync(timeToSleep)
-        wakeFut = overseer.wakeupEvent.wait()
+        timeFut = sleepAsync(timeToSlot)
       try:
-        discard await race(timeFut, peerFut, wakeFut)
+        discard await race(timeFut, peerFut)
         if peerFut.finished():
-          await cancelAndWait(timeFut, wakeFut)
+          await cancelAndWait(timeFut)
           return false
-        elif timeFut.finished():
-          await cancelAndWait(peerFut, wakeFut)
-        elif wakeFut.finished():
-          await cancelAndWait(peerFut, timeFut)
+        await cancelAndWait(peerFut)
       except CancelledError as exc:
-        await cancelAndWait(timeFut, peerFut, wakeFut)
+        await cancelAndWait(timeFut, peerFut)
         raise exc
   true
 
@@ -1753,7 +1732,8 @@ proc doRootSyncStep(
   let
     blocks =
       try:
-        (await beaconBlocksByRoot_v2(peer, BlockRootsList roots)).valueOr:
+        (await beaconBlocksByRoot_v2(peer, BlockRootsList roots,
+            maxResponseItems = len(roots))).valueOr:
           debug "Blocks by root request failed", reason = error, version = 2
           if roots.countIt(it in peerKnownRoots) > 0:
             peer.updateScore(PeerScoreNoValues)
@@ -1936,7 +1916,8 @@ proc doFuluRootSidecarsRequest(
   let
     columnSidecars =
       (await dataColumnSidecarsByRoot(peer,
-        DataColumnsByRootIdentifierList request)).valueOr:
+        DataColumnsByRootIdentifierList request,
+        maxResponseItems = columnsCount)).valueOr:
           debug "Data columns by root request failed", reason = error
           if request.countIt(it.block_root in peerKnownRoots) > 0:
             # Apply a penalty to a peer only when the `block_root` is known.
@@ -2350,7 +2331,8 @@ proc doRootEnvelopeSyncStep(
   let
     envelopes =
       (await executionPayloadEnvelopesByRoot(peer,
-        BlockRootsList request.roots)).valueOr:
+        BlockRootsList request.roots,
+        maxResponseItems = len(request.roots))).valueOr:
           debug "Envelopes by root request failed", reason = error
           peer.updateScore(PeerScoreNoValues)
           for root in request.roots:
@@ -2480,7 +2462,8 @@ proc doRangeSyncStep(
     let
       blocks =
         (await beaconBlocksByRange_v2(
-          peer, request.data.slot, request.data.count, 1'u64)).valueOr:
+          peer, request.data.slot, request.data.count, 1'u64,
+          maxResponseItems = int(request.data.count))).valueOr:
             debug "Failed to get block range from peer", reason = error
             overseer.tbsqueue(direction).push(request)
             if direction.isBackward() and rsrcUnavailable(error):
@@ -2516,7 +2499,8 @@ proc doRangeSyncStep(
           let
             payloads =
               (await executionPayloadEnvelopesByRange(
-                peer, request.data.slot, request.data.count)).valueOr:
+                peer, request.data.slot, request.data.count,
+                maxResponseItems = int(request.data.count))).valueOr:
                   debug "Failed to get payloads range from peer", reason = error
                   overseer.tbsqueue(direction).push(request)
                   if direction.isBackward() and rsrcUnavailable(error):
@@ -2838,7 +2822,9 @@ proc doFuluRangeSidecarsRequest(
       (await dataColumnSidecarsByRange(
         peer, request.data.slot, request.data.count,
         List[ColumnIndex, NUMBER_OF_COLUMNS](
-          pdata.intersectMap.items().toSeq()))).valueOr:
+          pdata.intersectMap.items().toSeq()),
+        maxResponseItems =
+          int(request.data.count) * len(pdata.intersectMap))).valueOr:
         debug "Failed to get data column sidecars range from peer",
           reason = $error
         overseer.tssqueue(direction).push(request)
@@ -3814,26 +3800,17 @@ proc finalMonitoringLoop(
   debug "Finalization monitoring stopped"
 
 proc addMissingBlocksRoot(overseer: SyncOverseerRef2, root: Eth2Digest) =
-  proc update(entry: SyncDagEntryRef) =
-    entry.flags.incl(DagEntryFlag.Pending)
-    entry.restoreDownload(DagEntity.Blocks)
   let bid = BlockId(root: root, slot: GENESIS_SLOT)
-  overseer.sdag.mgetOrPut(bid).update()
+  overseer.sdag.mgetOrPut(bid).flags.incl(DagEntryFlag.Pending)
   overseer.missingRoots.incl(bid.root)
 
 proc addMissingSidecarsRoot(overseer: SyncOverseerRef2, bid: BlockId) =
-  proc update(entry: SyncDagEntryRef) =
-    entry.flags.incl(DagEntryFlag.MissingSidecars)
-    entry.restoreDownload(DagEntity.Sidecars)
-  overseer.sdag.mgetOrPut(bid).update()
+  overseer.sdag.mgetOrPut(bid).flags.incl(DagEntryFlag.MissingSidecars)
   overseer.missingSidecars.incl(bid.root)
 
 proc addMissingEnvelopeRoot(overseer: SyncOverseerRef2, root: Eth2Digest) =
-  proc update(entry: SyncDagEntryRef) =
-    entry.flags.incl(DagEntryFlag.MissingEnvelope)
-    entry.restoreDownload(DagEntity.Envelopes)
   let bid = BlockId(root: root, slot: GENESIS_SLOT)
-  overseer.sdag.mgetOrPut(bid).update()
+  overseer.sdag.mgetOrPut(bid).flags.incl(DagEntryFlag.MissingEnvelope)
   overseer.missingEnvelopes.incl(bid.root)
 
 proc missingBlocksMonitoringLoop(
@@ -3852,9 +3829,8 @@ proc missingBlocksMonitoringLoop(
         overseer.addMissingBlocksRoot(record.root)
         roots.add(record.root)
       if len(roots) > 0:
-        debug "Missing block roots added to the queue",
+        debug "Missing block roots inserted into queue",
           block_roots = shortLog(roots), block_roots_length = len(roots)
-        overseer.wakeupEvent.fire()
       overseer.blockQuarantine[].missingEvent.clear()
   except CancelledError:
     discard
@@ -3877,9 +3853,8 @@ proc missingSidecarsMonitoringLoop(
         overseer.addMissingSidecarsRoot(bid)
         roots.add(bid.root)
       if len(roots) > 0:
-        debug "Missing sidecar block roots added to the queue",
+        debug "Missing sidecar block roots inserted into queue",
           block_roots = shortLog(roots), block_roots_length = len(roots)
-        overseer.wakeupEvent.fire()
       overseer.blockQuarantine[].sidecarlessEvent.clear()
   except CancelledError:
     discard
@@ -3903,9 +3878,8 @@ proc missingEnvelopesMonitoringLoop(
         overseer.addMissingEnvelopeRoot(record.root)
         roots.add(record.root)
       if len(roots) > 0:
-        debug "Missing envelope block roots added to the queue",
+        debug "Missing envelope block roots inserted into queue",
           block_roots = shortLog(roots), block_roots_length = len(roots)
-        overseer.wakeupEvent.fire()
       overseer.gloasEnvelopeQuarantine[].missingEvent.clear()
   except CancelledError:
     discard
@@ -4119,7 +4093,7 @@ proc doLateBlockProcessing(
 
 proc doLateBlockProcessing(
     overseer: SyncOverseerRef2,
-    gloasBlock: heze.SignedBeaconBlock,
+    gloasBlock: heze.SignedBeaconBlock | izar.SignedBeaconBlock,
     src: BlocksSource
 ): Future[bool] {.async: (raises: [CancelledError]).} =
   raiseAssert("TODO: Unsupported fork")

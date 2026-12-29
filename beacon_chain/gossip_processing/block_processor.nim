@@ -244,7 +244,8 @@ from ../consensus_object_pools/block_clearance import
   addHeadExecutionPayload, checkHeadBlock, verifyBlockProposer
 
 proc verifySidecars(
-    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                 izar.SignedBeaconBlock,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
 ): Result[void, PayloadVerifierError] =
   sidecarsOpt.isErrOr:
@@ -300,7 +301,8 @@ proc storeSidecars(
 
 proc enqueuePayload*(
     self: ref BlockProcessor,
-    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock)
+    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+          izar.SignedBeaconBlock)
 
 proc storeBackfillBlock(
     self: ref BlockProcessor,
@@ -360,7 +362,7 @@ proc newExecutionPayload*(
     elManager: ELManager,
     blck: SomeForkyBeaconBlock,
     envelope: NoEnvelope | gloas.ExecutionPayloadEnvelope |
-              heze.ExecutionPayloadEnvelope,
+              heze.ExecutionPayloadEnvelope | izar.ExecutionPayloadEnvelope,
     deadline: DeadlineFuture,
     retry: bool,
 ): Future[Opt[PayloadExecutionStatus]] {.async: (raises: [CancelledError]).} =
@@ -396,9 +398,10 @@ proc getExecutionValidity(
     blck: bellatrix.SignedBeaconBlock | capella.SignedBeaconBlock |
           deneb.SignedBeaconBlock | electra.SignedBeaconBlock |
           fulu.SignedBeaconBlock | gloas.SignedBeaconBlock |
-          heze.SignedBeaconBlock,
+          heze.SignedBeaconBlock | izar.SignedBeaconBlock,
     envelope: NoEnvelope | gloas.SignedExecutionPayloadEnvelope |
-              heze.SignedExecutionPayloadEnvelope,
+              heze.SignedExecutionPayloadEnvelope |
+              izar.SignedExecutionPayloadEnvelope,
     deadline: DeadlineFuture,
     retry: bool,
 ): Future[Opt[OptimisticStatus]] {.async: (raises: [CancelledError]).} =
@@ -574,7 +577,7 @@ proc onBlockAdded*(
           attestation.data, vidx, blck.message.slot
         )
 
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       for i in blck.message.body.sync_aggregate.sync_committee_bits.oneIndices():
         validatorMonitor[].registerSyncAggregateInBlock(
           blck.message.slot, blck.root, state.current_sync_committee.pubkeys.data[i]
@@ -584,9 +587,10 @@ proc verifyPayloadOnCL(
     signedBlock: bellatrix.SignedBeaconBlock | capella.SignedBeaconBlock |
                  deneb.SignedBeaconBlock | electra.SignedBeaconBlock |
                  fulu.SignedBeaconBlock | gloas.SignedBeaconBlock |
-                 heze.SignedBeaconBlock,
+                 heze.SignedBeaconBlock | izar.SignedBeaconBlock,
     signedEnvelope: NoEnvelope | gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope):
+                    heze.SignedExecutionPayloadEnvelope |
+                    izar.SignedExecutionPayloadEnvelope):
     Result[void, string] =
   const consensusFork = typeof(signedBlock).kind
   # When the execution layer is not available to verify the payload, we do the
@@ -651,9 +655,11 @@ proc verifyPayload(
 
 proc verifyPayload(
     self: ref BlockProcessor,
-    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                 izar.SignedBeaconBlock,
     signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope,
+                    heze.SignedExecutionPayloadEnvelope |
+                    izar.SignedExecutionPayloadEnvelope,
 ): Result[OptimisticStatus, PayloadVerifierError] =
   verifyPayloadOnCL(signedBlock, signedEnvelope).isOkOr:
     debug "Execution payload validation failed",
@@ -664,9 +670,11 @@ proc verifyPayload(
 
 proc verifyEnvelope(
     dag: ChainDAGRef,
-    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                 izar.SignedBeaconBlock,
     signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope,
+                    heze.SignedExecutionPayloadEnvelope |
+                    izar.SignedExecutionPayloadEnvelope,
 ): bool =
   template bid: auto =
     signedBlock.message.body.signed_execution_payload_bid.message
@@ -697,31 +705,35 @@ proc verifyEnvelope(
       envelope.payload.transactions.anyIt(it.len == 0):
     return false
 
-  let state =
-    if dag.clearanceState.matches_block_slot(
-        signedBlock.root, signedBlock.message.slot):
-      addr dag.clearanceState
-    else:
-      addr dag.headState
-  let builderKey =
-    withState(state[]):
-      when consensusFork >= ConsensusFork.Gloas:
-        if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
-          forkyState.data.validators.item(
-            signedBlock.message.proposer_index).pubkey
-        else:
-          if bid.builder_index >= forkyState.data.builders.lenu64:
-            return false
-          forkyState.data.builders.item(bid.builder_index).pubkey
+  when typeof(signedEnvelope).kind >= ConsensusFork.Izar:
+    debugIzarComment "Izar envelopes need XMSS proposer/builder keys"
+    false
+  else:
+    let state =
+      if dag.clearanceState.matches_block_slot(
+          signedBlock.root, signedBlock.message.slot):
+        addr dag.clearanceState
       else:
-        return false
-  verify_execution_payload_envelope_signature(
-    dag.forkAtEpoch(envelope.slot.epoch),
-    dag.genesis_validators_root,
-    envelope.slot.epoch,
-    envelope,
-    builderKey,
-    signedEnvelope.signature)
+        addr dag.headState
+    let builderKey =
+      withState(state[]):
+        when consensusFork in ConsensusFork.Gloas .. ConsensusFork.Heze:
+          if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
+            forkyState.data.validators.item(
+              signedBlock.message.proposer_index).pubkey
+          else:
+            if bid.builder_index >= forkyState.data.builders.lenu64:
+              return false
+            forkyState.data.builders.item(bid.builder_index).pubkey
+        else:
+          return false
+    verify_execution_payload_envelope_signature(
+      dag.forkAtEpoch(envelope.slot.epoch),
+      dag.genesis_validators_root,
+      envelope.slot.epoch,
+      envelope,
+      builderKey,
+      signedEnvelope.signature)
 
 func slotMaybeFinalized(currentSlot, lastPayload, wallSlot: Slot): bool =
   (lastPayload + SLOTS_PER_PAYLOAD) > currentSlot and
@@ -1064,6 +1076,15 @@ proc addBlock*(
       # becomes canonical, it is vital to import it as quickly as possible.
       self.enqueueFromDb(blck.message.parent_root)
 
+      when typeof(blck).kind >= ConsensusFork.Gloas:
+        # The parent block is known, so its payload is what is missing
+        let parent = dag.getBlockRef(blck.message.parent_root)
+        if parent.isSome and parent.get.slot != GENESIS_SLOT and
+            parent.get.slot.epoch >= dag.cfg.GLOAS_FORK_EPOCH and
+            parent.get.root notin self.envelopeQuarantine[].missing and
+            not dag.db.containsExecutionPayloadEnvelope(parent.get.root):
+          self.envelopeQuarantine[].addMissing(parent.get.root)
+
       when sidecarsOpt is Opt[fulu.DataColumnSidecarsForImport]:
         if sidecarsOpt.isSome:
           # Put them back as they came out, so trusted ones stay trusted.
@@ -1109,9 +1130,11 @@ proc addBlock*(
 
 proc storeBackfillPayload(
     self: var BlockProcessor,
-    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                 izar.SignedBeaconBlock,
     signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope,
+                    heze.SignedExecutionPayloadEnvelope |
+                    izar.SignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
 ): Result[void, PayloadVerifierError] =
   self.envelopeQuarantine[].remove(signedEnvelope.message.beacon_block_root)
@@ -1124,9 +1147,11 @@ proc storeBackfillPayload(
 
 proc storePayload(
     self: ref BlockProcessor,
-    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                 izar.SignedBeaconBlock,
     signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope,
+                    heze.SignedExecutionPayloadEnvelope |
+                    izar.SignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
     maybeFinalized: bool,
 ): Future[Result[BlockRef, PayloadVerifierError]] {.async: (raises: [CancelledError]).} =
@@ -1220,9 +1245,11 @@ proc storePayload(
 
 proc addPayload*(
     self: ref BlockProcessor,
-    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                 izar.SignedBeaconBlock,
     signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope,
+                    heze.SignedExecutionPayloadEnvelope |
+                    izar.SignedExecutionPayloadEnvelope,
     sidecarsOpt: Opt[gloas.DataColumnSidecars],
     maybeFinalized = false,
 ): Future[Result[void, PayloadVerifierError]] {.async: (raises: [CancelledError]).} =
@@ -1290,7 +1317,8 @@ proc addPayload*(
 
 proc enqueuePayload*(
     self: ref BlockProcessor,
-    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock) =
+    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+          izar.SignedBeaconBlock) =
   ## Enqueue payload processing by block that is a valid block.
 
   template bid(): auto = blck.message.body.signed_execution_payload_bid

@@ -39,6 +39,7 @@ from std/sequtils import toSeq
 from libp2p/protocols/pubsub/gossipsub import
   TopicParams, validateParameters, init
 from ./spec/datatypes/deneb import SignedBeaconBlock
+from ./validators/block_payloads import getSeenProposerPreferences
 
 logScope: topics = "beacnde"
 
@@ -239,7 +240,8 @@ proc setupDatabase(
 
   if genesisState.isNil and checkpointState.isNil:
     fatal "No database and no genesis snapshot found. " &
-      "Please supply a genesis.ssz with the network configuration"
+      "Please supply a genesis.ssz with the network configuration",
+      network = config.eth2Network
     return Opt.none(BeaconChainDB)
 
   if not genesisState.isNil and config.longRangeSync == LongRangeSyncMode.Light:
@@ -346,7 +348,10 @@ func getVanityLogs(stdoutKind: StdoutLogKind): VanityLogs =
 
 func getVanityMascot(consensusFork: ConsensusFork): string =
   debugHezeComment "don't know vanity mascot yet"
+  debugIzarComment "don't know vanity mascot yet"
   case consensusFork
+  of ConsensusFork.Izar:
+    "?"
   of ConsensusFork.Heze:
     "?"
   of ConsensusFork.Gloas:
@@ -590,7 +595,7 @@ proc initFullNode(
     executionPayloadBidPool = newClone(ExecutionPayloadBidPool.init(dag))
     payloadAttestationPool = newClone(PayloadAttestationPool.init(dag))
     validatorCustody = ValidatorCustodyRef.init(
-      node.config, node.network, dag, node.attachedValidatorBalanceTotal)
+      node.config, node.network, dag)
 
   let
     fuluColumnQuarantine = newClone(FuluColumnQuarantine.init(
@@ -727,6 +732,12 @@ proc initFullNode(
     blockProcessor.onDataColumnsStored =
       proc(slot: Slot) {.gcsafe, raises: [].} =
         backfiller.onColumnsStored(slot)
+        # Catching up after an outage, sync writes columns far faster than
+        # pruning once per slot removes expired ones - keep pace so that the
+        # database doesn't grow. Once synced, pruning stays at slot end.
+        if config.historyMode != HistoryMode.ColumnArchive and
+            not node.isSynced(node.dag.head):
+          node.dag.pruneDataColumns(node.currentSlot)
 
   node.router = router
 
@@ -927,6 +938,7 @@ proc init*(
         config.suggestedGasLimit,
         config.defaultGraffitiBytes,
         config.getDefaultBuilderConfig,
+        config.builderMaxExecutionPayment.Gwei,
         getValidatorAndIdx,
         getBeaconTime,
         getCapellaForkVersion,
@@ -1139,7 +1151,7 @@ func hasSyncPubKey(node: BeaconNode, epoch: Epoch): auto =
 func getCurrentSyncCommiteeSubnets(
     node: BeaconNode, epoch: Epoch): SyncnetBits =
   let syncCommittee = withState(node.dag.headState):
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       forkyState.data.current_sync_committee
     else:
       return static(default(SyncnetBits))
@@ -1149,7 +1161,7 @@ func getCurrentSyncCommiteeSubnets(
 func getNextSyncCommitteeSubnets(
     node: BeaconNode, epoch: Epoch): SyncnetBits =
   let syncCommittee = withState(node.dag.headState):
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       forkyState.data.next_sync_committee
     else:
       return static(default(SyncnetBits))
@@ -1378,7 +1390,7 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     TOPIC_SUBSCRIBE_THRESHOLD_SLOTS = 64
     HYSTERESIS_BUFFER = 16
 
-  static: doAssert high(ConsensusFork) == ConsensusFork.Heze
+  static: doAssert high(ConsensusFork) == ConsensusFork.Izar
 
   let
     head = node.dag.head
@@ -1452,7 +1464,8 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     removeCapellaMessageHandlers,  # electra (capella handlers, different forkDigest)
     removeFuluMessageHandlers,
     removeGloasMessageHandlers,
-    removeGloasMessageHandlers     # heze (gloas handlers, different forkDigest)
+    removeGloasMessageHandlers,    # heze (gloas handlers, different forkDigest)
+    removeGloasMessageHandlers     # izar (gloas handlers, different forkDigest)
   ]
 
   for gossipEpoch in oldGossipEpochs:
@@ -1469,7 +1482,8 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     addCapellaMessageHandlers,  # electra (capella handlers, different forkDigest)
     addFuluMessageHandlers,
     addGloasMessageHandlers,
-    addGloasMessageHandlers     # heze (gloas handlers, different forkDigest)
+    addGloasMessageHandlers,    # heze (gloas handlers, different forkDigest)
+    addGloasMessageHandlers     # izar (gloas handlers, different forkDigest)
   ]
 
   for gossipEpoch in newGossipEpochs:
@@ -1491,30 +1505,6 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
   if slot.epoch >= node.dag.cfg.GLOAS_FORK_EPOCH:
     node.updateEnvelopeGossipStatus(slot, isBehind)
   node.updateLightClientGossipStatus(slot, isBehind)
-
-proc pruneDataColumnsAtSlot(node: BeaconNode, targetSlot: Slot) =
-  if targetSlot.epoch < node.dag.cfg.FULU_FORK_EPOCH:
-    return
-  let consensusFork = node.dag.cfg.consensusForkAtEpoch(targetSlot.epoch)
-  var blocks: array[1, BlockId]
-  if node.dag.getBlockRange(targetSlot, blocks) == 0:
-    # Iterate the full column space rather than just the local custody
-    # set so late-arriving or reconstructed columns outside of this
-    # node's custody groups are also cleaned up.
-    let count = node.db.delDataColumnSidecars(consensusFork, blocks[0].root)
-    debug "pruned data columns", count, dataColumnPruneSlot = targetSlot
-
-proc pruneDataColumns(node: BeaconNode, slot: Slot) =
-  let horizon =
-    (node.dag.cfg.MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS + 1) * SLOTS_PER_EPOCH
-  if slot.uint64 < horizon:
-    return
-  let targetSlot = Slot(slot.uint64 - horizon)
-  if slot.is_epoch() and targetSlot > GENESIS_SLOT:
-    # The caller skips pruning on the last slot of each epoch (epoch
-    # processing makes it heavy already) - catch up on its horizon slot here.
-    node.pruneDataColumnsAtSlot(targetSlot - 1)
-  node.pruneDataColumnsAtSlot(targetSlot)
 
 proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
   # Things we do when slot processing has ended and we're about to wait for the
@@ -1567,7 +1557,7 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
 
   if node.config.historyMode != HistoryMode.ColumnArchive:
     if not (slot + 1).is_epoch():
-      node.pruneDataColumns(slot)
+      node.dag.pruneDataColumns(slot)
 
   # The slots in the beacon node work as frames in a game: we want to make
   # sure that we're ready for the next one and don't get stuck in lengthy
@@ -1726,7 +1716,8 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
         # but this risk should be small - this function also prepares the
         # clearance state for the most likely block to be arriving next
         node.consensusManager.prepareNextSlot(
-          nextSlot, sleepAsync(nextSlotCutoff.offset)
+          nextSlot, node.getSeenProposerPreferences(head.bid, nextSlot),
+          sleepAsync(nextSlotCutoff.offset)
         )
       else:
         nil
@@ -1741,9 +1732,10 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
   # above, this will be done just before the next slot starts
   node.updateSyncCommitteeTopics(slot + 1)
 
-  # TODO (cheatfate): This does not include VC provided validators balances.
   node.validatorCustody.updateValidatorCustody(
-    slot, node.attachedValidatorBalanceTotal)
+    slot,
+    toSeq(node.attachedValidators[].indices) &
+      toSeq(node.consensusManager[].actionTracker.knownValidators.keys))
 
   # Update nfd field for BPOs
   node.network.updateNextForkDigest(
@@ -2011,6 +2003,7 @@ proc installMessageValidators(node: BeaconNode) =
                 if node.shouldSyncViaLightClient(node.currentSlot):
                   when consensusFork >= ConsensusFork.Heze:
                     debugHezeComment "stub: heze envelopes while syncing via light client"
+                    debugIzarComment "stub: izar envelopes while syncing via light client"
                     ValidationResult.Ignore
                   else:
                     toValidationResult(

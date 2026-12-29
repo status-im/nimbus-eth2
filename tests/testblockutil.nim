@@ -43,7 +43,9 @@ template graffiti*(input: string): GraffitiBytes =
   GraffitiBytes.init(input)
 
 template SignedEnvelopeFor(BB: typedesc): typedesc =
-  when BB.kind >= ConsensusFork.Heze:
+  when BB.kind >= ConsensusFork.Izar:
+    izar.SignedExecutionPayloadEnvelope
+  elif BB.kind >= ConsensusFork.Heze:
     heze.SignedExecutionPayloadEnvelope
   else:
     gloas.SignedExecutionPayloadEnvelope
@@ -113,6 +115,16 @@ proc makeDepositData*(
       version == defaultRuntimeConfig.GENESIS_FORK_VERSION:
     cache[i] = result
 
+func attachMerkleProofs*(deposits: var openArray[Deposit]): Eth2Digest =
+  let depositData =
+    HashList[DepositData, Limit(1'i64 shl DEPOSIT_CONTRACT_TREE_DEPTH)].init(
+      deposits.mapIt(it.data))
+  for i, deposit in deposits.mpairs:
+    depositData.build_proof(
+      GeneralizedIndex((2'u64 shl DEPOSIT_CONTRACT_TREE_DEPTH) + i.uint64),
+      deposit.proof).expect("Valid index")
+  hash_tree_root(depositData)
+
 func makeFakeHash*(i: int): Eth2Digest =
   var bytes = uint64(i).toBytesLE()
   static: doAssert sizeof(bytes) <= sizeof(result.data)
@@ -137,11 +149,14 @@ func signBlock(
     slot = blck.slot
     root = hash_tree_root(blck)
     signature =
-      if skipBlsValidation notin flags:
-        get_block_signature(fork, genesis_validators_root, slot, root, privKey)
-        .toValidatorSig()
+      when ForkyBeaconBlock.kind >= ConsensusFork.Izar:
+        default(XMSSSignature)
       else:
-        ValidatorSig()
+        if skipBlsValidation notin flags:
+          get_block_signature(fork, genesis_validators_root, slot, root, privKey)
+          .toValidatorSig()
+        else:
+          ValidatorSig()
   ForkyBeaconBlock.kind.SignedBeaconBlock(message: blck, signature: signature, root: root)
 
 from eth/eip1559 import EIP1559_INITIAL_BASE_FEE, calcEip1599BaseFee
@@ -175,7 +190,7 @@ func makeExecutionPayloadForSigning*(
       if shouldExtendPayload:
         state.latest_execution_payload_bid.block_hash
       else:
-        state.latest_execution_payload_bid.parent_block_hash
+        state.latest_block_hash
     payload.state_root = ZERO_HASH
     payload.block_number = uint64(state.slot) + 1
     payload.gas_limit = state.latest_execution_payload_bid.gas_limit
@@ -216,10 +231,10 @@ func makeExecutionPayloadForSigning*(
 
       # Encode and add to payload
       when consensusFork >= ConsensusFork.Gloas:
-        payload.transactions.add(gloas.Transaction.init(rlp.encode(tx)))
+        payload.transactions.add(gloas.Transaction.init(RlpBuf.encode(tx)))
       else:
         doAssert payload.transactions.add(
-          bellatrix.Transaction.init(rlp.encode(tx)))
+          bellatrix.Transaction.init(RlpBuf.encode(tx)))
       # Update gas used (simple estimate: 21000 per transaction)
       payload.gas_used = 21000
 
@@ -381,13 +396,18 @@ proc addTestEngineBlock*(
         )
         consensusFork.SignedExecutionPayloadEnvelope(
           message: msg,
-          signature: get_execution_payload_envelope_signature(
-            state.data.fork,
-            state.data.genesis_validators_root,
-            state.data.slot.epoch,
-            msg,
-            privKey,
-          ).toValidatorSig(),
+          signature:
+            when consensusFork >= ConsensusFork.Izar:
+              debugIzarComment "needs xmss_sign"
+              default(XMSSSignature)
+            else:
+              get_execution_payload_envelope_signature(
+                state.data.fork,
+                state.data.genesis_validators_root,
+                state.data.slot.epoch,
+                msg,
+                privKey,
+              ).toValidatorSig(),
         )
       else:
         default(gloas.SignedExecutionPayloadEnvelope)
@@ -703,7 +723,7 @@ proc makeSyncAggregate(
   let
     syncCommittee =
       withState(state):
-        when consensusFork >= ConsensusFork.Altair:
+        when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
           if (forkyState.data.slot + 1).is_sync_committee_period():
             forkyState.data.next_sync_committee
           else:
@@ -862,4 +882,5 @@ iterator makeTestBlocks*(
       deposits = deposits,
       sync_aggregate = sync_aggregate,
       graffiti = graffiti,
-      cfg = cfg)
+      cfg = cfg,
+      should_extend_payload = false)

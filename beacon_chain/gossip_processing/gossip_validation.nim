@@ -59,6 +59,15 @@ type
     array[MIN_SEED_LOOKAHEAD + 2,
       array[SLOTS_PER_EPOCH, Table[Eth2Digest, SignedProposerPreferences]]]
 
+func getProposerPreferences*(
+    seen: SeenProposerPreferences, dependent_root: Eth2Digest,
+    proposal_slot: Slot): Opt[ProposerPreferences] =
+  seen[proposal_slot.epoch.uint64 mod (MIN_SEED_LOOKAHEAD + 2)][
+      proposal_slot.uint64 mod SLOTS_PER_EPOCH].withValue(
+      dependent_root, signed_preferences):
+    return Opt.some(signed_preferences.message)
+  Opt.none(ProposerPreferences)
+
 template errIgnore*(msg: cstring): untyped =
   err((ValidationResult.Ignore, msg))
 template errReject*(msg: cstring): untyped =
@@ -375,7 +384,9 @@ proc validateDataColumnSidecar*(
 
   # Cache the verified (block_root, signature) pair for future fast-path checks
   quarantine.latest_sidecar_signatures.put(
-    (block_root, data_column_sidecar[].signed_block_header.signature), ())
+    (block_root,
+     eth2digest(data_column_sidecar[].signed_block_header.signature.toRaw())),
+    ())
 
   # [REJECT] The sidecar is valid as verified by
   # verify_data_column_sidecar_kzg_proofs
@@ -565,7 +576,8 @@ template validateBeaconBlockPerFork(
     dag: ChainDAGRef,
     quarantine: ref Quarantine,
     envelopeQuarantine: ref EnvelopeQuarantine,
-    signed_beacon_block: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
+    signed_beacon_block: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                         izar.SignedBeaconBlock,
     parent: BlockRef): untyped =
   template blck: untyped = signed_beacon_block.message
   template bid: untyped = blck.body.signed_execution_payload_bid.message
@@ -637,19 +649,6 @@ proc validateBeaconBlock*(
   # verification could be quite a bit more expensive than the rest. This is an
   # externally easy-to-invoke function by tossing network packets at the node.
 
-  # [IGNORE] The block is not from a future slot (with a
-  # MAXIMUM_GOSSIP_CLOCK_DISPARITY allowance) -- i.e. validate that
-  # signed_beacon_block.message.slot <= current_slot (a client MAY queue future
-  # blocks for processing at the appropriate slot).
-  if dag.cfg.is_future_slot(signed_beacon_block.message.slot, wallTime):
-    return errIgnore("BeaconBlock: block is from a future slot")
-
-  # [IGNORE] The block is from a slot greater than the latest finalized slot --
-  # i.e. validate that signed_beacon_block.message.slot >
-  # compute_start_slot_at_epoch(state.finalized_checkpoint.epoch)
-  if not (signed_beacon_block.message.slot > dag.finalizedHead.slot):
-    return errIgnore("BeaconBlock: block is not from a slot greater than the latest finalized slot")
-
   # [IGNORE] The block is the first block with valid signature received for the
   # proposer for the slot, signed_beacon_block.message.slot.
   #
@@ -684,6 +683,30 @@ proc validateBeaconBlock*(
   if proposerSlotKey in quarantine.seenProposerSlots:
     return errIgnore("BeaconBlock: " &
       "block is not the first valid block for this slot and proposer")
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/p2p-interface.md#modified-beacon_block
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/gloas/p2p-interface.md#modified-beacon_block
+  when typeof(signed_beacon_block).kind in
+      ConsensusFork.Fulu .. ConsensusFork.Heze:
+    # [New in Fulu:EIP8560]
+    # [REJECT] The block contains no attester slashings
+    if signed_beacon_block.message.slot.epoch >=
+          dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH and
+        signed_beacon_block.message.body.attester_slashings.len > 0:
+      return dag.checkedReject("BeaconBlock: block contains attester slashings")
+
+  # [IGNORE] The block is not from a future slot (with a
+  # MAXIMUM_GOSSIP_CLOCK_DISPARITY allowance) -- i.e. validate that
+  # signed_beacon_block.message.slot <= current_slot (a client MAY queue future
+  # blocks for processing at the appropriate slot).
+  if dag.cfg.is_future_slot(signed_beacon_block.message.slot, wallTime):
+    return errIgnore("BeaconBlock: block is from a future slot")
+
+  # [IGNORE] The block is from a slot greater than the latest finalized slot --
+  # i.e. validate that signed_beacon_block.message.slot >
+  # compute_start_slot_at_epoch(state.finalized_checkpoint.epoch)
+  if not (signed_beacon_block.message.slot > dag.finalizedHead.slot):
+    return errIgnore("BeaconBlock: block is not from a slot greater than the latest finalized slot")
 
   # [IGNORE] The block's parent (defined by block.parent_root) has been seen
   # (via both gossip and non-gossip sources) (a client MAY queue blocks for
@@ -798,7 +821,8 @@ proc validateBeaconBlock*(
   # Cache the verified (block_root, signature) pair for future fast-path checks
   quarantine.seenProposerSlots.put(proposerSlotKey, ())
   quarantine.latest_sidecar_signatures.put(
-    (signed_beacon_block.root, signed_beacon_block.signature), ())
+    (signed_beacon_block.root,
+     eth2digest(signed_beacon_block.signature.toRaw())), ())
 
   ok()
 
@@ -974,23 +998,29 @@ proc validateExecutionPayload*(
         return dag.checkedReject(
           "ExecutionPayload: payload's withdrawals do not match the expected withdrawals")
 
-      let builderKey =
-        if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
-          forkyState.data.validators.item(proposerIndex).pubkey
-        else:
-          if bid.builder_index >= forkyState.data.builders.lenu64:
-            return dag.checkedReject("ExecutionPayload: unknown builder")
-          forkyState.data.builders.item(bid.builder_index).pubkey
-
       # [REJECT] The envelope signature is valid
-      if not verify_execution_payload_envelope_signature(
-          dag.forkAtEpoch(envelope.slot.epoch),
-          dag.genesis_validators_root,
-          envelope.slot.epoch,
-          signed_execution_payload_envelope.message,
-          builderKey,
-          signed_execution_payload_envelope.signature):
+      when typeof(signed_execution_payload_envelope).kind >= ConsensusFork.Izar:
+        debugIzarComment "Izar envelopes need XMSS proposer/builder keys"
         return dag.checkedReject("ExecutionPayload: invalid envelope signature")
+      elif consensusFork <= ConsensusFork.Heze:
+        let builderKey =
+          if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
+            forkyState.data.validators.item(proposerIndex).pubkey
+          else:
+            if bid.builder_index >= forkyState.data.builders.lenu64:
+              return dag.checkedReject("ExecutionPayload: unknown builder")
+            forkyState.data.builders.item(bid.builder_index).pubkey
+
+        if not verify_execution_payload_envelope_signature(
+            dag.forkAtEpoch(envelope.slot.epoch),
+            dag.genesis_validators_root,
+            envelope.slot.epoch,
+            signed_execution_payload_envelope.message,
+            builderKey,
+            signed_execution_payload_envelope.signature):
+          return dag.checkedReject("ExecutionPayload: invalid envelope signature")
+      else:
+        return dag.checkedReject("ExecutionPayload: invalid fork")
     else:
       return dag.checkedReject("ExecutionPayload: invalid fork")
 
@@ -1425,6 +1455,8 @@ proc validateBlsToExecutionChange*(
     when consensusFork < ConsensusFork.Capella:
       return errIgnore(
         "SignedBLSToExecutionChange: can't validate against pre-Capella state")
+    elif consensusFork >= ConsensusFork.Izar:
+      return errIgnore("SignedBLSToExecutionChange: removed in Izar")
     else:
       let res = check_bls_to_execution_change(
         pool.dag.cfg.GENESIS_FORK_VERSION, forkyState.data, signed_address_change,
@@ -1456,10 +1488,22 @@ proc validateBlsToExecutionChange*(
   return ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#attester_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/p2p-interface.md#modified-attester_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-attester_slashing
 proc validateAttesterSlashing*(
     pool: ValidatorChangePool,
-    attester_slashing: electra.AttesterSlashing | gloas.AttesterSlashing
-): Result[void, ValidationError] =
+    attester_slashing: electra.AttesterSlashing | gloas.AttesterSlashing,
+    wallTime: BeaconTime): Result[void, ValidationError] =
+  # [New in Fulu:EIP8560]
+  # [IGNORE] The current epoch is before ATTESTER_SLASHINGS_DISABLED_EPOCH
+  # [Modified in Izar:EIP8560]
+  # [IGNORE] Attester slashings are not disabled in the current epoch
+  template cfg: untyped = pool.dag.cfg
+  if not cfg.is_future_epoch(
+        cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH, wallTime) and
+      cfg.is_future_epoch(cfg.IZAR_FORK_EPOCH, wallTime):
+    return errIgnore("AttesterSlashing: attester slashings are disabled")
+
   # [IGNORE] At least one index in the intersection has not yet been seen
   if pool.isSeen(attester_slashing):
     return errIgnore(
@@ -1992,15 +2036,8 @@ proc validateExecutionPayloadBid*(
           "ExecutionPayloadBid: builder cannot cover bid value")
 
       # [IGNORE] The matching proposer preferences have been seen
-      let bidDependentRoot = dag.get_dependent_root(parentBlck.bid, bid.slot)
-      let
-        seenBucket = uint64(bid.slot.epoch()) mod (MIN_SEED_LOOKAHEAD + 2)
-        seenKey = uint64(bid.slot) mod SLOTS_PER_EPOCH
-      var seenPref: ProposerPreferences
-      seenProposerPreferences[seenBucket][seenKey].withValue(
-          bidDependentRoot, pref):
-        seenPref = pref[].message
-      do:
+      let seenPref = seenProposerPreferences.getProposerPreferences(
+          dag.get_dependent_root(parentBlck.bid, bid.slot), bid.slot).valueOr:
         return errIgnore("ExecutionPayloadBid: matching proposer preferences have not been seen")
 
       # [IGNORE] The bid's fee recipient matches the proposer's preference
@@ -2025,9 +2062,11 @@ proc validateExecutionPayloadBid*(
             return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
         builder = addr forkyState.data.builders.item(bid.builder_index)
 
+      debugIzarComment "builder exit check is skipped for XMSS builder pubkeys"
       withConsensusFork(
           dag.cfg.consensusForkAtEpoch(executionParent.slot.epoch())):
-        when consensusFork >= ConsensusFork.Gloas:
+        when consensusFork >= ConsensusFork.Gloas and
+            builder[] isnot izar.Builder:
           let parentPayload = dag.db.getExecutionPayloadEnvelope(
               consensusFork, executionParent.root).valueOr:
             return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
@@ -2200,9 +2239,10 @@ proc validateProposerPreferences*(
       "ProposerPreferences: dependent block is not a possible dependent block")
 
   # [REJECT] The validator is the proposer for the given slot in the proposer lookahead
-  let proposer = dag.getProposer(
-      dependentRef, preferences.proposal_slot).valueOr:
-    return errIgnore("ProposerPreferences: unable to compute proposer")
+  let proposer = dag.computeProposerFromMemory(
+      preferences.dependent_root, preferences.proposal_slot).valueOr:
+    dag.getProposer(dependentRef, preferences.proposal_slot).valueOr:
+      return errIgnore("ProposerPreferences: unable to compute proposer")
   if proposer.uint64 != preferences.validator_index:
     return dag.checkedReject(
       "ProposerPreferences: validator is not the proposer for the given slot")

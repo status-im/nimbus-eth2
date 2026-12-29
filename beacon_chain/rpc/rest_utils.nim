@@ -200,11 +200,18 @@ template strData*(body: ContentBody): string =
   bind fromBytes
   string.fromBytes(body.data)
 
+proc decodeOptionalValidatorIds*(
+    body: Option[ContentBody]): Result[seq[ValidatorIdent], cstring] =
+  if body.isSome():
+    decodeBody(seq[ValidatorIdent], body.get())
+  else:
+    ok(default(seq[ValidatorIdent]))
+
 func syncCommitteeParticipants*(forkedState: ForkedHashedBeaconState,
                                 epoch: Epoch
                                ): Result[seq[ValidatorPubKey], cstring] =
   withState(forkedState):
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       let
         epochPeriod = sync_committee_period(epoch)
         curPeriod = sync_committee_period(forkyState.data.slot)
@@ -258,6 +265,21 @@ func selectBlobs*(
     # Removing a hash once it matches skips later blobs with the same hash
     if not pending.missingOrExcl(blobHash):
       discard res.add blobs[i]
+  res
+
+func sumByValidator*(
+    rewards: openArray[RestSyncCommitteeReward]): seq[RestSyncCommitteeReward] =
+  ## https://github.com/ethereum/beacon-APIs/blob/v5.0.0/types/rewards.yaml#L12
+  ## "one entry for every validator participating in the sync committee"
+  var
+    res: seq[RestSyncCommitteeReward]
+    indices: Table[uint64, int]
+  for reward in rewards:
+    let i = indices.mgetOrPut(uint64(reward.validator_index), res.len)
+    if i < res.len:
+      res[i].reward = RestReward(int64(res[i].reward) + int64(reward.reward))
+    else:
+      res.add reward
   res
 
 proc getBidOptimistic*(node: BeaconNode, bid: BlockId): Opt[bool] =

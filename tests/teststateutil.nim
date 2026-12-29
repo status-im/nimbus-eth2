@@ -9,7 +9,7 @@
 
 import
   chronicles,
-  ../beacon_chain/el/merkle_minimal,
+  stew/assign2,
   ../beacon_chain/spec/[beaconstate, forks, state_transition],
   ./testblockutil
 
@@ -45,9 +45,11 @@ proc initGenesisState*(
   withState(result[]):
     forkyState.data.latest_block_header.body_root =
       when consensusFork >= ConsensusFork.Gloas:
-        hash_tree_root(consensusFork.BeaconBlockBody(
-          signed_execution_payload_bid: gloas.SignedExecutionPayloadBid(
-            message: forkyState.data.latest_execution_payload_bid)))
+        var body: consensusFork.BeaconBlockBody
+        assign(
+          body.signed_execution_payload_bid.message,
+          forkyState.data.latest_execution_payload_bid)
+        hash_tree_root(body)
       else:
         hash_tree_root(default(consensusFork.BeaconBlockBody))
     forkyState.root = hash_tree_root(forkyState.data)
@@ -142,7 +144,7 @@ proc getTestStates*(
     info: ForkedEpochInfo
     cfg = defaultRuntimeConfig
 
-  static: doAssert high(ConsensusFork) == ConsensusFork.Heze
+  static: doAssert high(ConsensusFork) == ConsensusFork.Izar
   if consensusFork >= ConsensusFork.Altair:
     cfg.ALTAIR_FORK_EPOCH = 1.Epoch
   if consensusFork >= ConsensusFork.Bellatrix:
@@ -159,6 +161,8 @@ proc getTestStates*(
     cfg.GLOAS_FORK_EPOCH = 7.Epoch
   if consensusFork >= ConsensusFork.Heze:
     cfg.HEZE_FORK_EPOCH = 8.Epoch
+  if consensusFork >= ConsensusFork.Izar:
+    cfg.IZAR_FORK_EPOCH = 9.Epoch
 
   for i, epoch in stateEpochs:
     let slot = epoch.Epoch.start_slot

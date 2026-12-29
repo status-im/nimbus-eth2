@@ -545,7 +545,9 @@ proc forkIndex(
   elif fork == ConsensusFork.Gloas:
     prop.gloasIndex
   elif fork == ConsensusFork.Heze:
-    debugHezeComment "add hezeIndex to ProvenProperty"
+    prop.hezeIndex
+  elif fork == ConsensusFork.Izar:
+    debugIzarComment "add izarIndex to ProvenProperty"
     prop.gloasIndex
   else:
     static: raiseAssert "Unknown fork " & $fork
@@ -841,6 +843,14 @@ proc getExecutionPayloadEnvelopeSignature*(v: AttachedValidator, fork: Fork,
     else:
       await v.signData(
         Web3SignerRequest.init(fork, genesis_validators_root, envelope))
+
+proc getExecutionPayloadEnvelopeSignature*(
+    v: AttachedValidator, fork: Fork, genesis_validators_root: Eth2Digest,
+    slot: Slot, envelope: izar.ExecutionPayloadEnvelope
+): Future[Result[XMSSSignature, string]]
+    {.async: (raises: [CancelledError]).} =
+  debugIzarComment "needs xmss_sign"
+  err("Signing of Izar execution payload envelopes not supported")
 
 proc getProposerPreferencesSignature*(v: AttachedValidator, fork: Fork,
                               genesis_validators_root: Eth2Digest,

@@ -121,14 +121,9 @@ proc installRewardsApiHandlers*(router: var RestRouter, node: BeaconNode) =
       block_id: BlockIdent,
       contentBody: Option[ContentBody]) -> RestApiResponse:
     let
-      idents =
-        block:
-          if contentBody.isNone():
-            return RestApiResponse.jsonError(Http400, EmptyRequestBodyError)
-          let res = decodeBody(seq[ValidatorIdent], contentBody.get()).valueOr:
-            return RestApiResponse.jsonError(
-              Http400, InvalidRequestBodyError, $error)
-          res
+      idents = decodeOptionalValidatorIds(contentBody).valueOr:
+        return RestApiResponse.jsonError(
+          Http400, InvalidRequestBodyError, $error)
 
       bident = block_id.valueOr:
         return RestApiResponse.jsonError(Http400, InvalidBlockIdValueError,
@@ -140,7 +135,7 @@ proc installRewardsApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
       sync_aggregate =
         withBlck(bdata):
-          when consensusFork > ConsensusFork.Phase0:
+          when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
             forkyBlck.message.body.sync_aggregate
           else:
             default(TrustedSyncAggregate)
@@ -170,7 +165,7 @@ proc installRewardsApiHandlers*(router: var RestRouter, node: BeaconNode) =
     let response =
       withState(tmpState[]):
         var resp: seq[RestSyncCommitteeReward]
-        when consensusFork > ConsensusFork.Phase0:
+        when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
           let
             total_active_balance =
               get_total_active_balance(forkyState.data, cache)
@@ -236,7 +231,7 @@ proc installRewardsApiHandlers*(router: var RestRouter, node: BeaconNode) =
                 validator_index: RestValidatorIndex(vindex),
                 reward: RestReward(vreward)))
 
-        resp
+        sumByValidator(resp)
 
     RestApiResponse.jsonResponseFinalized(
       response,
@@ -253,13 +248,9 @@ proc installRewardsApiHandlers*(router: var RestRouter, node: BeaconNode) =
         return RestApiResponse.jsonError(Http400, InvalidEpochValueError,
                                          $error)
 
-      idents =
-        if contentBody.isSome():
-          decodeBody(seq[ValidatorIdent], contentBody.get()).valueOr:
-            return RestApiResponse.jsonError(
-              Http400, InvalidRequestBodyError, $error)
-        else:
-          default(seq[ValidatorIdent])
+      idents = decodeOptionalValidatorIds(contentBody).valueOr:
+        return RestApiResponse.jsonError(
+          Http400, InvalidRequestBodyError, $error)
 
     # `qepoch + 2` must not overflow when computing the state slot below
     if qepoch >= MaxEpoch - 2:
