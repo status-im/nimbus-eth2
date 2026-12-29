@@ -3872,6 +3872,54 @@ ConsensusSpecPreset-mainnet
 + EF - Heze - Transition - transition_with_random_half_participation [Preset: mainnet]       OK
 + EF - Heze - Transition - transition_with_random_three_quarters_participation [Preset: main OK
 ```
+## EF - Izar - Fork  [Preset: mainnet]
+```diff
++ EF - Izar - Fork - after_fork_deactivate_validators_from_heze_to_izar [Preset: mainnet]    OK
++ EF - Izar - Fork - after_fork_deactivate_validators_wo_block_from_heze_to_izar [Preset: ma OK
++ EF - Izar - Fork - fork_all_registered [Preset: mainnet]                                   OK
++ EF - Izar - Fork - fork_branches_agreeing_on_finality_share_keys [Preset: mainnet]         OK
++ EF - Izar - Fork - fork_builder_shares_validator_pubkey [Preset: mainnet]                  OK
++ EF - Izar - Fork - fork_builders_not_registered [Preset: mainnet]                          OK
++ EF - Izar - Fork - fork_consolidations_fill_target_to_max_effective_balance [Preset: mainn OK
++ EF - Izar - Fork - fork_drops_unfinalized_registrations [Preset: mainnet]                  OK
++ EF - Izar - Fork - fork_epoch_before_not_rewarded_for_attesting [Preset: mainnet]          OK
++ EF - Izar - Fork - fork_exiting_validator_not_registered [Preset: mainnet]                 OK
++ EF - Izar - Fork - fork_keeps_unfinalized_builder_registrations [Preset: mainnet]          OK
++ EF - Izar - Fork - fork_many_next_epoch [Preset: mainnet]                                  OK
++ EF - Izar - Fork - fork_next_epoch [Preset: mainnet]                                       OK
++ EF - Izar - Fork - fork_next_epoch_keeps_core_against_larger_activation [Preset: mainnet]  OK
++ EF - Izar - Fork - fork_next_epoch_with_block [Preset: mainnet]                            OK
++ EF - Izar - Fork - fork_no_builders [Preset: mainnet]                                      OK
++ EF - Izar - Fork - fork_no_consolidations [Preset: mainnet]                                OK
++ EF - Izar - Fork - fork_no_registrations [Preset: mainnet]                                 OK
++ EF - Izar - Fork - fork_partially_registered [Preset: mainnet]                             OK
++ EF - Izar - Fork - fork_pending_consolidation_ignores_slashed_source [Preset: mainnet]     OK
++ EF - Izar - Fork - fork_pending_consolidation_not_registered [Preset: mainnet]             OK
++ EF - Izar - Fork - fork_pending_consolidation_without_pq_consolidations [Preset: mainnet]  OK
++ EF - Izar - Fork - fork_pending_new_validator_deposit [Preset: mainnet]                    OK
++ EF - Izar - Fork - fork_pending_new_validator_deposit_xmss_pubkey [Preset: mainnet]        OK
++ EF - Izar - Fork - fork_pending_top_up_deposit [Preset: mainnet]                           OK
++ EF - Izar - Fork - fork_pending_top_up_deposit_not_registered [Preset: mainnet]            OK
++ EF - Izar - Fork - fork_pq_consolidation_ignores_consolidating_target [Preset: mainnet]    OK
++ EF - Izar - Fork - fork_pq_consolidation_ignores_exiting_source [Preset: mainnet]          OK
++ EF - Izar - Fork - fork_pq_consolidation_ignores_exiting_target [Preset: mainnet]          OK
++ EF - Izar - Fork - fork_pq_consolidation_ignores_target_reregistered_after_finality [Prese OK
++ EF - Izar - Fork - fork_pq_consolidation_ignores_unfinalized_registration [Preset: mainnet OK
++ EF - Izar - Fork - fork_pq_consolidation_requires_activated_source [Preset: mainnet]       OK
++ EF - Izar - Fork - fork_pq_consolidation_without_pending_consolidations [Preset: mainnet]  OK
++ EF - Izar - Fork - fork_pq_consolidations_fill_target_in_registration_order [Preset: mainn OK
++ EF - Izar - Fork - fork_proposers_are_registered [Preset: mainnet]                         OK
++ EF - Izar - Fork - fork_ptc_window_matches_smaller_selection [Preset: mainnet]             OK
++ EF - Izar - Fork - fork_random_low_balances [Preset: mainnet]                              OK
++ EF - Izar - Fork - fork_random_misc_balances [Preset: mainnet]                             OK
++ EF - Izar - Fork - fork_registrations_out_of_index_order [Preset: mainnet]                 OK
++ EF - Izar - Fork - fork_slashed_validator_not_registered [Preset: mainnet]                 OK
++ EF - Izar - Fork - fork_slashed_validator_not_registered_late_withdrawable [Preset: mainne OK
++ EF - Izar - Fork - fork_unregistered_builder_payment_paid [Preset: mainnet]                OK
++ EF - Izar - Fork - fork_unregistered_exited_validator_keeps_exit [Preset: mainnet]         OK
++ EF - Izar - Fork - fork_unregistered_scheduled_validator_not_in_core [Preset: mainnet]     OK
++ EF - Izar - Fork - fork_waiting_registered_validator_keeps_waiting [Preset: mainnet]       OK
+```
 ## EF - Izar - Operations - Attestation  [Preset: mainnet]
 ```diff
 + [Invalid] EF - Izar - Operations - Attestation - invalid_after_max_inclusion_slot          OK
@@ -4340,6 +4388,36 @@ ConsensusSpecPreset-mainnet
 + EF - Izar - Slots - slots_1 [Preset: mainnet]                                              OK
 + EF - Izar - Slots - slots_2 [Preset: mainnet]                                              OK
 + EF - Izar - Slots - top_up_at_epoch_end_ranks_candidate_into_core [Preset: mainnet]        OK
+```
+## EF - Izar - Transition  [Preset: mainnet]
+```diff
++ EF - Izar - Transition - non_empty_historical_roots [Preset: mainnet]                      OK
++ EF - Izar - Transition - normal_transition [Preset: mainnet]                               OK
++ EF - Izar - Transition - simple_transition [Preset: mainnet]                               OK
++ EF - Izar - Transition - transition_earlier_forks_at_genesis [Preset: mainnet]             OK
++ EF - Izar - Transition - transition_full_last_pre_fork_payload [Preset: mainnet]           OK
++ EF - Izar - Transition - transition_full_last_pre_fork_payload_registration_ignored [Prese OK
++ EF - Izar - Transition - transition_full_last_pre_fork_payload_with_pq_key_change [Preset: OK
++ EF - Izar - Transition - transition_invalid_attestation_targeting_epoch_before_upgrade [Pr OK
++ EF - Izar - Transition - transition_missing_first_post_block [Preset: mainnet]             OK
++ EF - Izar - Transition - transition_missing_last_pre_fork_block [Preset: mainnet]          OK
++ EF - Izar - Transition - transition_only_blocks_post_fork [Preset: mainnet]                OK
++ EF - Izar - Transition - transition_randomized_state [Preset: mainnet]                     OK
++ EF - Izar - Transition - transition_with_activation_at_fork_epoch [Preset: mainnet]        OK
++ EF - Izar - Transition - transition_with_attester_slashing_right_after_fork [Preset: mainn OK
++ EF - Izar - Transition - transition_with_attester_slashing_right_before_fork [Preset: main OK
++ EF - Izar - Transition - transition_with_btec_right_before_fork [Preset: mainnet]          OK
++ EF - Izar - Transition - transition_with_deposit_request_right_after_fork [Preset: mainnet OK
++ EF - Izar - Transition - transition_with_finality [Preset: mainnet]                        OK
++ EF - Izar - Transition - transition_with_leaking_at_fork [Preset: mainnet]                 OK
++ EF - Izar - Transition - transition_with_leaking_pre_fork [Preset: mainnet]                OK
++ EF - Izar - Transition - transition_with_no_attestations_until_after_fork [Preset: mainnet OK
++ EF - Izar - Transition - transition_with_non_empty_activation_queue [Preset: mainnet]      OK
++ EF - Izar - Transition - transition_with_proposer_slashing_right_after_fork [Preset: mainn OK
++ EF - Izar - Transition - transition_with_proposer_slashing_right_before_fork [Preset: main OK
++ EF - Izar - Transition - transition_with_random_half_participation [Preset: mainnet]       OK
++ EF - Izar - Transition - transition_with_random_three_quarters_participation [Preset: main OK
++ EF - Izar - Transition - transition_with_unregistered [Preset: mainnet]                    OK
 ```
 ## EF - Light client - Single merkle proof [Preset: mainnet]
 ```diff

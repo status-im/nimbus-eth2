@@ -17,6 +17,8 @@ import
 
 from std/sequtils import mapIt, toSeq
 from std/strutils import rsplit
+from ../../beacon_chain/spec/beaconstate import
+  process_effective_balance_updates
 
 template runSuiteImpl(
     consensusFork: static ConsensusFork,

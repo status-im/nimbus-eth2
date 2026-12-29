@@ -4092,6 +4092,56 @@ ConsensusSpecPreset-minimal
 + EF - Heze - Transition - transition_with_voluntary_exit_right_after_fork [Preset: minimal] OK
 + EF - Heze - Transition - transition_with_voluntary_exit_right_before_fork [Preset: minimal OK
 ```
+## EF - Izar - Fork  [Preset: minimal]
+```diff
++ EF - Izar - Fork - after_fork_deactivate_validators_from_heze_to_izar [Preset: minimal]    OK
++ EF - Izar - Fork - after_fork_deactivate_validators_wo_block_from_heze_to_izar [Preset: mi OK
++ EF - Izar - Fork - fork_all_registered [Preset: minimal]                                   OK
++ EF - Izar - Fork - fork_branches_agreeing_on_finality_share_keys [Preset: minimal]         OK
++ EF - Izar - Fork - fork_builder_shares_validator_pubkey [Preset: minimal]                  OK
++ EF - Izar - Fork - fork_builders_not_registered [Preset: minimal]                          OK
++ EF - Izar - Fork - fork_carries_exit_and_consolidation_queues [Preset: minimal]            OK
++ EF - Izar - Fork - fork_consolidations_fill_target_to_max_effective_balance [Preset: minim OK
++ EF - Izar - Fork - fork_drops_unfinalized_registrations [Preset: minimal]                  OK
++ EF - Izar - Fork - fork_epoch_before_not_rewarded_for_attesting [Preset: minimal]          OK
++ EF - Izar - Fork - fork_exiting_validator_not_registered [Preset: minimal]                 OK
++ EF - Izar - Fork - fork_keeps_unfinalized_builder_registrations [Preset: minimal]          OK
++ EF - Izar - Fork - fork_many_next_epoch [Preset: minimal]                                  OK
++ EF - Izar - Fork - fork_next_epoch [Preset: minimal]                                       OK
++ EF - Izar - Fork - fork_next_epoch_keeps_core_against_larger_activation [Preset: minimal]  OK
++ EF - Izar - Fork - fork_next_epoch_with_block [Preset: minimal]                            OK
++ EF - Izar - Fork - fork_no_builders [Preset: minimal]                                      OK
++ EF - Izar - Fork - fork_no_consolidations [Preset: minimal]                                OK
++ EF - Izar - Fork - fork_no_registrations [Preset: minimal]                                 OK
++ EF - Izar - Fork - fork_partially_registered [Preset: minimal]                             OK
++ EF - Izar - Fork - fork_pending_consolidation_ignores_slashed_source [Preset: minimal]     OK
++ EF - Izar - Fork - fork_pending_consolidation_not_registered [Preset: minimal]             OK
++ EF - Izar - Fork - fork_pending_consolidation_without_pq_consolidations [Preset: minimal]  OK
++ EF - Izar - Fork - fork_pending_new_validator_deposit [Preset: minimal]                    OK
++ EF - Izar - Fork - fork_pending_new_validator_deposit_xmss_pubkey [Preset: minimal]        OK
++ EF - Izar - Fork - fork_pending_top_up_deposit [Preset: minimal]                           OK
++ EF - Izar - Fork - fork_pending_top_up_deposit_not_registered [Preset: minimal]            OK
++ EF - Izar - Fork - fork_pq_consolidation_ignores_consolidating_target [Preset: minimal]    OK
++ EF - Izar - Fork - fork_pq_consolidation_ignores_exiting_source [Preset: minimal]          OK
++ EF - Izar - Fork - fork_pq_consolidation_ignores_exiting_target [Preset: minimal]          OK
++ EF - Izar - Fork - fork_pq_consolidation_ignores_target_reregistered_after_finality [Prese OK
++ EF - Izar - Fork - fork_pq_consolidation_ignores_unfinalized_registration [Preset: minimal OK
++ EF - Izar - Fork - fork_pq_consolidation_requires_activated_source [Preset: minimal]       OK
++ EF - Izar - Fork - fork_pq_consolidation_without_pending_consolidations [Preset: minimal]  OK
++ EF - Izar - Fork - fork_pq_consolidations_fill_target_in_registration_order [Preset: minim OK
++ EF - Izar - Fork - fork_proposers_are_registered [Preset: minimal]                         OK
++ EF - Izar - Fork - fork_ptc_window_matches_smaller_selection [Preset: minimal]             OK
++ EF - Izar - Fork - fork_random_large_validator_set [Preset: minimal]                       OK
++ EF - Izar - Fork - fork_random_low_balances [Preset: minimal]                              OK
++ EF - Izar - Fork - fork_random_misc_balances [Preset: minimal]                             OK
++ EF - Izar - Fork - fork_registrations_out_of_index_order [Preset: minimal]                 OK
++ EF - Izar - Fork - fork_slashed_validator_not_registered [Preset: minimal]                 OK
++ EF - Izar - Fork - fork_slashed_validator_not_registered_late_withdrawable [Preset: minima OK
++ EF - Izar - Fork - fork_unregistered_builder_payment_paid [Preset: minimal]                OK
++ EF - Izar - Fork - fork_unregistered_exited_validator_keeps_exit [Preset: minimal]         OK
++ EF - Izar - Fork - fork_unregistered_scheduled_validator_not_in_core [Preset: minimal]     OK
++ EF - Izar - Fork - fork_waiting_registered_validator_keeps_waiting [Preset: minimal]       OK
+```
 ## EF - Izar - Operations - Attestation  [Preset: minimal]
 ```diff
 + [Invalid] EF - Izar - Operations - Attestation - invalid_after_max_inclusion_slot          OK
@@ -4598,6 +4648,39 @@ ConsensusSpecPreset-minimal
 + EF - Izar - Slots - slots_1 [Preset: minimal]                                              OK
 + EF - Izar - Slots - slots_2 [Preset: minimal]                                              OK
 + EF - Izar - Slots - top_up_at_epoch_end_ranks_candidate_into_core [Preset: minimal]        OK
+```
+## EF - Izar - Transition  [Preset: minimal]
+```diff
++ EF - Izar - Transition - higher_churn_limit_to_lower [Preset: minimal]                     OK
++ EF - Izar - Transition - non_empty_historical_roots [Preset: minimal]                      OK
++ EF - Izar - Transition - normal_transition [Preset: minimal]                               OK
++ EF - Izar - Transition - simple_transition [Preset: minimal]                               OK
++ EF - Izar - Transition - transition_earlier_forks_at_genesis [Preset: minimal]             OK
++ EF - Izar - Transition - transition_full_last_pre_fork_payload [Preset: minimal]           OK
++ EF - Izar - Transition - transition_full_last_pre_fork_payload_registration_ignored [Prese OK
++ EF - Izar - Transition - transition_full_last_pre_fork_payload_with_pq_key_change [Preset: OK
++ EF - Izar - Transition - transition_invalid_attestation_targeting_epoch_before_upgrade [Pr OK
++ EF - Izar - Transition - transition_missing_first_post_block [Preset: minimal]             OK
++ EF - Izar - Transition - transition_missing_last_pre_fork_block [Preset: minimal]          OK
++ EF - Izar - Transition - transition_only_blocks_post_fork [Preset: minimal]                OK
++ EF - Izar - Transition - transition_randomized_state [Preset: minimal]                     OK
++ EF - Izar - Transition - transition_with_activation_at_fork_epoch [Preset: minimal]        OK
++ EF - Izar - Transition - transition_with_attester_slashing_right_after_fork [Preset: minim OK
++ EF - Izar - Transition - transition_with_attester_slashing_right_before_fork [Preset: mini OK
++ EF - Izar - Transition - transition_with_btec_right_before_fork [Preset: minimal]          OK
++ EF - Izar - Transition - transition_with_deposit_request_right_after_fork [Preset: minimal OK
++ EF - Izar - Transition - transition_with_finality [Preset: minimal]                        OK
++ EF - Izar - Transition - transition_with_full_withdrawal_request_right_after_fork [Preset: OK
++ EF - Izar - Transition - transition_with_leaking_at_fork [Preset: minimal]                 OK
++ EF - Izar - Transition - transition_with_leaking_pre_fork [Preset: minimal]                OK
++ EF - Izar - Transition - transition_with_no_attestations_until_after_fork [Preset: minimal OK
++ EF - Izar - Transition - transition_with_non_empty_activation_queue [Preset: minimal]      OK
++ EF - Izar - Transition - transition_with_proposer_slashing_right_after_fork [Preset: minim OK
++ EF - Izar - Transition - transition_with_proposer_slashing_right_before_fork [Preset: mini OK
++ EF - Izar - Transition - transition_with_random_half_participation [Preset: minimal]       OK
++ EF - Izar - Transition - transition_with_random_three_quarters_participation [Preset: mini OK
++ EF - Izar - Transition - transition_with_unregistered [Preset: minimal]                    OK
++ EF - Izar - Transition - transition_with_voluntary_exit_right_before_fork [Preset: minimal OK
 ```
 ## EF - Light client - Data collection [Preset: minimal]
 ```diff

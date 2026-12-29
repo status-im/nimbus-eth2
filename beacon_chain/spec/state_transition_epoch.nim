@@ -28,8 +28,7 @@ import
   ../extras,
   ./[beaconstate, eth2_merkleization, validator]
 
-from nimcrypto/sha2 import update
-from std/algorithm import SortOrder, sort
+from std/algorithm import SortOrder, sort, sorted
 from std/math import sum, `^`
 from stew/bitops2 import setBit
 from stew/staticfor import staticFor
@@ -1157,23 +1156,7 @@ func process_eth1_data_reset*(state: var ForkyBeaconState) =
 
   # Reset eth1 data votes
   if next_epoch mod EPOCHS_PER_ETH1_VOTING_PERIOD == 0:
-    state.eth1_data_votes = default(type state.eth1_data_votes)
-
-# https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/phase0/beacon-chain.md#effective-balances-updates
-# https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.1/specs/electra/beacon-chain.md#updated-process_effective_balance_updates
-func process_effective_balance_updates*(state: var ForkyBeaconState) =
-  # Update effective balances with hysteresis
-  for vidx in state.validators.vindices:
-    let
-      balance = state.balances.item(vidx)
-      effective_balance = state.validators.item(vidx).effective_balance
-
-    if effective_balance_might_update(balance, effective_balance):
-      let new_effective_balance = get_effective_balance_update(
-        typeof(state).kind, balance, effective_balance, vidx.distinctBase)
-      # Protect against unnecessary cache invalidation
-      if new_effective_balance != effective_balance:
-        state.validators.mitem(vidx).effective_balance = new_effective_balance
+    state.eth1_data_votes.reset()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#slashings-balances-updates
 func process_slashings_reset*(state: var ForkyBeaconState) =
@@ -1544,15 +1527,6 @@ func process_proposer_lookahead*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.6/specs/gloas/beacon-chain.md#new-get_builder_payment_quorum_threshold
-func get_builder_payment_quorum_threshold(
-    state: gloas.BeaconState | heze.BeaconState | izar.BeaconState,
-    cache: var StateCache): uint64 =
-  ## Calculate the quorum threshold for builder payments.
-  let quorum = (
-    get_total_active_balance(state, cache) div SLOTS_PER_EPOCH * BUILDER_PAYMENT_THRESHOLD_NUMERATOR)
-  uint64(quorum div BUILDER_PAYMENT_THRESHOLD_DENOMINATOR)
-
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-process_builder_pending_payments
 func process_builder_pending_payments*(
     cfg: RuntimeConfig,
@@ -1612,26 +1586,6 @@ func get_core_entry_churn_limit(
   cache.total_active_balance.del epoch
   churn_limit
 
-type CoreRank = tuple
-  effective_balance: Gwei
-  tie_breaker: uint64
-  index_complement: uint32
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_core_rank
-func get_core_rank(
-    state: izar.BeaconState, seed: Eth2Digest, index: ValidatorIndex):
-    CoreRank =
-  ## Return the rank of validator ``index`` for the core of the epoch with the
-  ## ``DOMAIN_ORBIT`` seed ``seed``, highest first. The spec has the same order,
-  ## but lowest first.
-  let digest = withEth2Hash:
-    h.update seed.data
-    h.update uint_to_bytes(index.uint64)
-  (
-    state.validators.item(index).effective_balance,
-    high(uint64) - bytes_to_uint64(digest.data.toOpenArray(0, 7)),
-    high(distinctBase(ValidatorIndex)) - distinctBase(index))
-
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-compute_core_indices_and_update_churn
 func compute_core_indices_and_update_churn(
     cfg: RuntimeConfig, state: var izar.BeaconState, epoch: Epoch,
@@ -1651,22 +1605,21 @@ func compute_core_indices_and_update_churn(
     state.core_entry_balance + get_core_entry_churn_limit(cfg, state, cache)
 
   let seed = get_seed(state, epoch, DOMAIN_ORBIT)
-  var
-    core_indices = initHashSet[ValidatorIndex](core.len)
-    staying = newSeqOfCap[CoreRank](core.len)
+  var staying = newSeqOfCap[CoreRank](core.len)
   for index in core:
-    core_indices.incl index.ValidatorIndex
     staying.add get_core_rank(state, seed, index.ValidatorIndex)
   staying.sort(SortOrder.Descending)
 
   # Unlike the spec, which sorts all eligible validators to get the target core,
   # only queue the top `CORE_SIZE` ones from outside the core, so that the space
   # needed doesn't grow with the validator set
-  let is_core_full = staying.lenu64 >= cfg.CORE_SIZE
+  let
+    is_core_full = staying.lenu64 >= cfg.CORE_SIZE
+    core_indices = sorted(core)
   var entrant_queue: HeapQueue[CoreRank]
-  for index in get_attesting_candidates(state, epoch):
+  for index in get_non_core_candidates(state, epoch, core_indices):
     template validator: untyped = state.validators.item(index)
-    if validator.exit_epoch != FAR_FUTURE_EPOCH or index in core_indices:
+    if validator.exit_epoch != FAR_FUTURE_EPOCH:
       continue
 
     # Avoid hashing for validators that can't displace anyone
@@ -1715,47 +1668,16 @@ func compute_core_indices_and_update_churn(
       high(distinctBase(ValidatorIndex)) - rank.index_complement)
   core
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-compute_orbit_indices
-func compute_orbit_indices(
-    cfg: RuntimeConfig, state: izar.BeaconState, epoch: Epoch,
-    core_indices: HashSet[ValidatorIndex], total: uint64): AttestingSetIndices =
-  ## Return ``ORBIT_SIZE`` validators of the ``total`` candidates outside the
-  ## core, drawn uniformly without replacement, in the order of their indices.
-  let
-    seed = get_seed(state, epoch, DOMAIN_ORBIT)
-    orbit_size = min(cfg.ORBIT_SIZE, total)
-  var orbit = newSeqOfCap[uint64](orbit_size)
-  for i in 0'u64 ..< orbit_size:
-    orbit.add compute_shuffled_index(i, total, seed)
-  sort(orbit)
-
-  var
-    position = 0'u64
-    replaced = 0
-  for index in get_attesting_candidates(state, epoch):
-    if replaced == orbit.len:
-      break
-    if index notin core_indices:
-      if orbit[replaced] == position:
-        orbit[replaced] = index.uint64
-        inc replaced
-      inc position
-  orbit
-
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-process_attesting_set_update
 func process_attesting_set_update*(
     cfg: RuntimeConfig, state: var izar.BeaconState, cache: var StateCache) =
   ## Fix the attesting set of the epoch after next.
   let epoch = get_current_epoch(state) + MIN_SEED_LOOKAHEAD + 1
-  var
-    core = compute_core_indices_and_update_churn(cfg, state, epoch, cache)
-    core_indices = initHashSet[ValidatorIndex](core.len)
-    orbit_candidate_count = 0'u64
-  for index in core:
-    core_indices.incl index.ValidatorIndex
-  for index in get_attesting_candidates(state, epoch):
-    if index notin core_indices:
-      inc orbit_candidate_count
+  var core = compute_core_indices_and_update_churn(cfg, state, epoch, cache)
+  let core_indices = sorted(core)
+  var orbit_candidate_count = 0'u64
+  for _ in get_non_core_candidates(state, epoch, core_indices):
+    inc orbit_candidate_count
   state.attesting_sets[int(epoch mod ATTESTING_SET_EPOCHS)] = AttestingSet(
     epoch: epoch,
     core: move(core),

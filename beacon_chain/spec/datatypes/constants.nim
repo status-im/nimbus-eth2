@@ -110,6 +110,7 @@ const
   XMSS_DEPOSIT_PREFIX* = default(array[8, byte])
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#legacy-domains
+  LEGACY_XMSS_PUBKEY_DOMAIN* = 0x00'u8
   LEGACY_VRF_ROOT_DOMAIN* = 0x01'u8
   LEGACY_DEPOSIT_PUBKEY_DOMAIN* = 0x02'u8
 

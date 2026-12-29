@@ -162,6 +162,18 @@ func get_attesting_candidates*(
     candidates.add vidx
   candidates
 
+iterator get_non_core_candidates*(
+    state: izar.BeaconState, epoch: Epoch, core_indices: openArray[uint64]):
+    ValidatorIndex =
+  ## Non-spec: the validators in `get_attesting_candidates` that are not in
+  ## `core_indices`, which must be sorted by index.
+  var position = 0
+  for vidx in get_attesting_candidates(state, epoch):
+    while position < core_indices.len and core_indices[position] < vidx.uint64:
+      inc position
+    if position == core_indices.len or core_indices[position] != vidx.uint64:
+      yield vidx
+
 func get_active_validator_indices_len*(state: izar.BeaconState, epoch: Epoch):
     uint64 =
   get_attesting_set(state, epoch).core.lenu64 +
