@@ -444,7 +444,7 @@ func peerId*(node: Eth2Node): PeerId =
 
 func nodeId*(node: Eth2Node): NodeId =
   # `secp256k1` keys are always stored inside PeerId.
-  toNodeId(keys.PublicKey(node.switch.peerInfo().publicKey.skkey))
+  toNodeId(keys.PublicKey(node.switch.publicKey().skkey))
 
 func enrRecord*(node: Eth2Node): Record =
   node.discovery.localNode.record
