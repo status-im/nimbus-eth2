@@ -33,8 +33,10 @@ from ./datatypes/capella import BLSToExecutionChange, SignedBLSToExecutionChange
 
 export phase0, altair
 
-template withTrust(sig: SomeSig, body: untyped): bool =
-  when sig is TrustedSig:
+template withTrust(
+    sig: SomeSig | SomeXMSSSignature | seq[SomeXMSSSignature],
+    body: untyped): bool =
+  when sig is TrustedSig | TrustedXMSSSignature | seq[TrustedXMSSSignature]:
     true
   else:
     body
@@ -119,9 +121,9 @@ proc verify_block_signature*(
 func verify_block_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest, slot: Slot,
     blck: Eth2Digest | izar.SomeBeaconBlock | BeaconBlockHeader,
-    pubkey: XMSSPubkey,
-    signature: SomeSig | XMSSSignature | TrustedXMSSSignature): bool =
-  false
+    pubkey: XMSSPubkey, signature: SomeSig | SomeXMSSSignature): bool =
+  withTrust(signature):
+    false
 
 func verify_block_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest, slot: Slot,
@@ -194,8 +196,10 @@ proc verify_attestation_signature*(
 func verify_attestation_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     attestation_data: AttestationData,
-    pubkeys: seq[XMSSPubkey], signature: SomeSig | seq[XMSSSignature]): bool =
-  false
+    pubkeys: seq[XMSSPubkey],
+    signature: SomeSig | seq[SomeXMSSSignature]): bool =
+  withTrust(signature):
+    false
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/electra/beacon-chain.md#new-is_valid_deposit_signature
 func compute_deposit_signing_root(
@@ -506,7 +510,7 @@ proc verify_execution_payload_bid_signature*(
 func verify_execution_payload_bid_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     epoch: Epoch, msg: gloas.ExecutionPayloadBid,
-    pubkey: XMSSPubkey, signature: SomeSig): bool =
+    pubkey: XMSSPubkey, signature: SomeSig | XMSSSignature): bool =
   false
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-verify_execution_payload_envelope_signature

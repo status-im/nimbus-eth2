@@ -66,6 +66,8 @@ type
   TrustedXMSSSignature* = object
     data*: array[XMSS_SIGNATURE_SIZE, byte]
 
+  SomeXMSSSignature* = XMSSSignature | TrustedXMSSSignature
+
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-xmsssignatures
   XMSSSignatures = seq[XMSSSignature]
 
@@ -468,6 +470,9 @@ type
 
     root* {.dontSerialize.}: Eth2Digest # cached root of signed beacon block
 
+  SomeProposerSlashing* = ProposerSlashing | TrustedProposerSlashing
+  SomeIndexedAttestation* = IndexedAttestation | TrustedIndexedAttestation
+  SomeAttesterSlashing* = AttesterSlashing | TrustedAttesterSlashing
   SomeSignedBeaconBlock* =
     SignedBeaconBlock |
     SigVerifiedSignedBeaconBlock |
@@ -486,7 +491,7 @@ type
     kzg_proofs*: fulu.KzgProofs
     blobs*: Blobs
 
-template toRaw*(v: XMSSPubkey | XMSSSignature | TrustedXMSSSignature): auto =
+template toRaw*(v: XMSSPubkey | SomeXMSSSignature): auto =
   v.data
 
 iterator getValidatorIndices*(
@@ -504,7 +509,7 @@ iterator vindices*(a: HashSeq[Validator]): ValidatorIndex =
 func shortLog*(v: XMSSPubkey): string =
   toHex(v.data.toOpenArray(0, 3))
 
-func shortLog*(v: XMSSSignature | TrustedXMSSSignature): string =
+func shortLog*(v: SomeXMSSSignature): string =
   toHex(v.data.toOpenArray(0, 3))
 
 func shortLog*(v: Attestation | TrustedAttestation): auto =

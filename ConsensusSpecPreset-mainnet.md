@@ -3872,6 +3872,69 @@ ConsensusSpecPreset-mainnet
 + EF - Heze - Transition - transition_with_random_half_participation [Preset: mainnet]       OK
 + EF - Heze - Transition - transition_with_random_three_quarters_participation [Preset: main OK
 ```
+## EF - Izar - Operations - Attestation  [Preset: mainnet]
+```diff
++ [Invalid] EF - Izar - Operations - Attestation - invalid_after_max_inclusion_slot          OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_attestation_data_index_not_zero   OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_attestation_data_index_too_high   OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_bad_source_root                   OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_before_inclusion_delay            OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_committee_index                   OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_correct_attestation_included_afte OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_current_source_root               OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_future_target_epoch               OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_index                             OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_mismatched_target_and_slot        OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_new_source_epoch                  OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_nonset_committee_bits             OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_old_target_epoch                  OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_previous_source_root              OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_same_slot_attestation_index_one   OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_same_slot_attestation_index_one_h OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_same_slot_attestation_index_one_t OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_signatures_one_extra_within_commi OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_signatures_one_short_within_commi OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_source_root_is_target_root        OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_too_few_aggregation_bits          OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_too_many_aggregation_bits         OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_too_many_committee_bits           OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_wrong_index_for_committee_signatu OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_wrong_index_for_slot_0            OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_wrong_index_for_slot_1            OK
++ [Valid]   EF - Izar - Operations - Attestation - at_max_inclusion_slot                     OK
++ [Valid]   EF - Izar - Operations - Attestation - builder_payment_weight_accumulates        OK
++ [Valid]   EF - Izar - Operations - Attestation - builder_payment_weight_no_double_counting OK
++ [Valid]   EF - Izar - Operations - Attestation - builder_payment_weight_no_increment_for_z OK
++ [Valid]   EF - Izar - Operations - Attestation - builder_payment_weight_tracking           OK
++ [Valid]   EF - Izar - Operations - Attestation - builder_payment_weight_tracking_previous_ OK
++ [Valid]   EF - Izar - Operations - Attestation - correct_attestation_included_at_max_inclu OK
++ [Valid]   EF - Izar - Operations - Attestation - correct_attestation_included_at_min_inclu OK
++ [Valid]   EF - Izar - Operations - Attestation - correct_attestation_included_at_one_epoch OK
++ [Valid]   EF - Izar - Operations - Attestation - correct_attestation_included_at_sqrt_epoc OK
++ [Valid]   EF - Izar - Operations - Attestation - incorrect_head_and_target_included_at_epo OK
++ [Valid]   EF - Izar - Operations - Attestation - incorrect_head_and_target_included_at_sqr OK
++ [Valid]   EF - Izar - Operations - Attestation - incorrect_head_and_target_min_inclusion_d OK
++ [Valid]   EF - Izar - Operations - Attestation - incorrect_head_included_at_max_inclusion_ OK
++ [Valid]   EF - Izar - Operations - Attestation - incorrect_head_included_at_min_inclusion_ OK
++ [Valid]   EF - Izar - Operations - Attestation - incorrect_head_included_at_sqrt_epoch_del OK
++ [Valid]   EF - Izar - Operations - Attestation - incorrect_target_included_at_epoch_delay  OK
++ [Valid]   EF - Izar - Operations - Attestation - incorrect_target_included_at_min_inclusio OK
++ [Valid]   EF - Izar - Operations - Attestation - incorrect_target_included_at_sqrt_epoch_d OK
++ [Valid]   EF - Izar - Operations - Attestation - matching_payload_gets_head_flag           OK
++ [Valid]   EF - Izar - Operations - Attestation - mismatched_payload_no_head_flag           OK
++ [Valid]   EF - Izar - Operations - Attestation - multi_proposer_index_iterations           OK
++ [Valid]   EF - Izar - Operations - Attestation - one_basic_attestation                     OK
++ [Valid]   EF - Izar - Operations - Attestation - previous_epoch                            OK
++ [Valid]   EF - Izar - Operations - Attestation - proposer_reward_is_eighth_of_attesters_ba OK
++ [Valid]   EF - Izar - Operations - Attestation - proposer_reward_scales_orbit_attester     OK
++ [Valid]   EF - Izar - Operations - Attestation - proposer_reward_scales_previous_epoch_orb OK
++ [Valid]   EF - Izar - Operations - Attestation - same_slot_attestation_ignores_payload_ava OK
++ [Valid]   EF - Izar - Operations - Attestation - signatures_in_index_order_within_committe OK
++ [Valid]   EF - Izar - Operations - Attestation - valid_attestation_data_index_one_previous OK
++ [Valid]   EF - Izar - Operations - Attestation - valid_attestation_data_index_one_previous OK
++ [Valid]   EF - Izar - Operations - Attestation - valid_attestation_data_index_zero_previou OK
++ [Valid]   EF - Izar - Operations - Attestation - valid_same_slot_attestation_index_zero    OK
+```
 ## EF - Izar - Operations - Attester Slashing  [Preset: mainnet]
 ```diff
 + [Invalid] EF - Izar - Operations - Attester Slashing - invalid_all_empty_indices           OK
@@ -3902,6 +3965,15 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Izar - Operations - Attester Slashing - target_epoch_2_pow_53               OK
 + [Valid]   EF - Izar - Operations - Attester Slashing - target_epoch_max                    OK
 + [Valid]   EF - Izar - Operations - Attester Slashing - with_effective_balance_disparity    OK
+```
+## EF - Izar - Operations - Block Header  [Preset: mainnet]
+```diff
++ [Invalid] EF - Izar - Operations - Block Header - invalid_multiple_blocks_single_slot      OK
++ [Invalid] EF - Izar - Operations - Block Header - invalid_parent_root                      OK
++ [Invalid] EF - Izar - Operations - Block Header - invalid_proposer_index                   OK
++ [Invalid] EF - Izar - Operations - Block Header - invalid_proposer_slashed                 OK
++ [Invalid] EF - Izar - Operations - Block Header - invalid_slot_block_header                OK
++ [Valid]   EF - Izar - Operations - Block Header - basic_block_header                       OK
 ```
 ## EF - Izar - Operations - Builder Deposit Request  [Preset: mainnet]
 ```diff
@@ -3975,6 +4047,54 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_undefined_cre OK
 + [Valid]   EF - Izar - Operations - Deposit Request - xmss_deposit_request                  OK
 ```
+## EF - Izar - Operations - Execution Payload Bid  [Preset: mainnet]
+```diff
++ [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_b OK
++ [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_b OK
++ [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_i OK
++ [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_i OK
++ [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_i OK
++ [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_i OK
++ [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_i OK
++ [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_n OK
++ [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_s OK
++ [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_w OK
++ [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_w OK
++ [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_w OK
++ [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_w OK
++ [Valid]   EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_b OK
++ [Valid]   EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_s OK
++ [Valid]   EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_s OK
++ [Valid]   EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_v OK
++ [Valid]   EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_v OK
+```
+## EF - Izar - Operations - Parent Execution Payload  [Preset: mainnet]
+```diff
++ [Invalid] EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - deposit_requests_greater_tha OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - max_builder_deposit_requests OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - max_builder_exit_requests    OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - max_consolidation_requests   OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - max_withdrawal_requests      OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_builder_pq_re OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_deposit_proce OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_late_registra OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_registered_va OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - pre_fork_parent_requests     OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
+```
 ## EF - Izar - Operations - Proposer Slashing  [Preset: mainnet]
 ```diff
 + [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_different_proposer_indices  OK
@@ -4013,6 +4133,11 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Izar - Operations - Proposer Slashing - self_slashing_future_slot           OK
 + [Valid]   EF - Izar - Operations - Proposer Slashing - slash_proposer_outside_attesting_se OK
 + [Valid]   EF - Izar - Operations - Proposer Slashing - slashed_and_proposer_index_the_same OK
+```
+## EF - Izar - Operations - Randao  [Preset: mainnet]
+```diff
++ [Invalid] EF - Izar - Operations - Randao - invalid_randao_reveal_of_other_validator       OK
++ [Valid]   EF - Izar - Operations - Randao - randao_reveal_hashes_vrf_secret_into_mix       OK
 ```
 ## EF - Izar - Operations - Withdrawal Request  [Preset: mainnet]
 ```diff
@@ -7878,6 +8003,33 @@ ConsensusSpecPreset-mainnet
 ```diff
 + Slashings reset - flush_slashings [Preset: mainnet]                                        OK
 ```
+## EF - izar - Finality  [Preset: mainnet]
+```diff
++ [Valid]   EF - izar - Finality - finality_no_updates_at_genesis [Preset: mainnet]          OK
++ [Valid]   EF - izar - Finality - finality_rule_1 [Preset: mainnet]                         OK
++ [Valid]   EF - izar - Finality - finality_rule_2 [Preset: mainnet]                         OK
++ [Valid]   EF - izar - Finality - finality_rule_3 [Preset: mainnet]                         OK
++ [Valid]   EF - izar - Finality - finality_rule_4 [Preset: mainnet]                         OK
+```
+## EF - izar - Random  [Preset: mainnet]
+```diff
++ [Valid]   EF - izar - Random - randomized_0 [Preset: mainnet]                              OK
++ [Valid]   EF - izar - Random - randomized_1 [Preset: mainnet]                              OK
++ [Valid]   EF - izar - Random - randomized_10 [Preset: mainnet]                             OK
++ [Valid]   EF - izar - Random - randomized_11 [Preset: mainnet]                             OK
++ [Valid]   EF - izar - Random - randomized_12 [Preset: mainnet]                             OK
++ [Valid]   EF - izar - Random - randomized_13 [Preset: mainnet]                             OK
++ [Valid]   EF - izar - Random - randomized_14 [Preset: mainnet]                             OK
++ [Valid]   EF - izar - Random - randomized_15 [Preset: mainnet]                             OK
++ [Valid]   EF - izar - Random - randomized_2 [Preset: mainnet]                              OK
++ [Valid]   EF - izar - Random - randomized_3 [Preset: mainnet]                              OK
++ [Valid]   EF - izar - Random - randomized_4 [Preset: mainnet]                              OK
++ [Valid]   EF - izar - Random - randomized_5 [Preset: mainnet]                              OK
++ [Valid]   EF - izar - Random - randomized_6 [Preset: mainnet]                              OK
++ [Valid]   EF - izar - Random - randomized_7 [Preset: mainnet]                              OK
++ [Valid]   EF - izar - Random - randomized_8 [Preset: mainnet]                              OK
++ [Valid]   EF - izar - Random - randomized_9 [Preset: mainnet]                              OK
+```
 ## EF - izar - Rewards  [Preset: mainnet]
 ```diff
 + EF - izar - Rewards - all_balances_too_low_for_reward [Preset: mainnet]                    OK
@@ -7925,6 +8077,63 @@ ConsensusSpecPreset-mainnet
 + EF - izar - Rewards - with_not_yet_activated_validators_leak [Preset: mainnet]             OK
 + EF - izar - Rewards - with_slashed_validators [Preset: mainnet]                            OK
 + EF - izar - Rewards - with_slashed_validators_leak [Preset: mainnet]                       OK
+```
+## EF - izar - Sanity - Blocks  [Preset: mainnet]
+```diff
++ [Invalid] EF - izar - Sanity - Blocks - invalid_attester_slashing_signatures_one_over_limi OK
++ [Invalid] EF - izar - Sanity - Blocks - invalid_attester_slashing_signatures_over_limit [P OK
++ [Invalid] EF - izar - Sanity - Blocks - invalid_duplicate_attester_slashing_same_block [Pr OK
++ [Invalid] EF - izar - Sanity - Blocks - invalid_duplicate_proposer_slashings_same_block [P OK
++ [Invalid] EF - izar - Sanity - Blocks - invalid_incorrect_proposer_index_sig_from_expected OK
++ [Invalid] EF - izar - Sanity - Blocks - invalid_incorrect_proposer_index_sig_from_proposer OK
++ [Invalid] EF - izar - Sanity - Blocks - invalid_incorrect_state_root [Preset: mainnet]     OK
++ [Invalid] EF - izar - Sanity - Blocks - invalid_parent_from_same_slot [Preset: mainnet]    OK
++ [Invalid] EF - izar - Sanity - Blocks - invalid_prev_slot_block_transition [Preset: mainne OK
++ [Invalid] EF - izar - Sanity - Blocks - invalid_proposer_and_attester_slashings_same_valid OK
++ [Invalid] EF - izar - Sanity - Blocks - invalid_same_slot_block_transition [Preset: mainne OK
++ [Invalid] EF - izar - Sanity - Blocks - invalid_similar_proposer_slashings_same_block [Pre OK
++ [Invalid] EF - izar - Sanity - Blocks - invalid_withdrawal_fail_second_block_payload_isnt_ OK
++ [Invalid] EF - izar - Sanity - Blocks - process_parent_execution_payload__wrong_execution_ OK
++ [Valid]   EF - izar - Sanity - Blocks - attestation [Preset: mainnet]                      OK
++ [Valid]   EF - izar - Sanity - Blocks - attestations_after_missed_slot_use_applied_parent_ OK
++ [Valid]   EF - izar - Sanity - Blocks - attester_slashing [Preset: mainnet]                OK
++ [Valid]   EF - izar - Sanity - Blocks - attester_slashings_of_one_validator_at_count_limit OK
++ [Valid]   EF - izar - Sanity - Blocks - balance_driven_status_transitions [Preset: mainnet OK
++ [Valid]   EF - izar - Sanity - Blocks - builder_payment_after_missed_epochs [Preset: mainn OK
++ [Valid]   EF - izar - Sanity - Blocks - builder_payment_removed_when_proposer_slashes_itse OK
++ [Valid]   EF - izar - Sanity - Blocks - builder_payment_weight_no_double_counting_target_e OK
++ [Valid]   EF - izar - Sanity - Blocks - duplicate_attestation_same_block [Preset: mainnet] OK
++ [Valid]   EF - izar - Sanity - Blocks - empty_block_transition [Preset: mainnet]           OK
++ [Valid]   EF - izar - Sanity - Blocks - empty_epoch_transition [Preset: mainnet]           OK
++ [Valid]   EF - izar - Sanity - Blocks - full_random_operations_0 [Preset: mainnet]         OK
++ [Valid]   EF - izar - Sanity - Blocks - full_random_operations_1 [Preset: mainnet]         OK
++ [Valid]   EF - izar - Sanity - Blocks - full_random_operations_2 [Preset: mainnet]         OK
++ [Valid]   EF - izar - Sanity - Blocks - full_random_operations_3 [Preset: mainnet]         OK
++ [Valid]   EF - izar - Sanity - Blocks - historical_batch [Preset: mainnet]                 OK
++ [Valid]   EF - izar - Sanity - Blocks - inactivity_scores_full_participation_leaking [Pres OK
++ [Valid]   EF - izar - Sanity - Blocks - inactivity_scores_leaking [Preset: mainnet]        OK
++ [Valid]   EF - izar - Sanity - Blocks - many_partial_withdrawals_in_epoch_transition [Pres OK
++ [Valid]   EF - izar - Sanity - Blocks - max_attestations [Preset: mainnet]                 OK
++ [Valid]   EF - izar - Sanity - Blocks - max_attester_slashings [Preset: mainnet]           OK
++ [Valid]   EF - izar - Sanity - Blocks - max_proposer_slashings [Preset: mainnet]           OK
++ [Valid]   EF - izar - Sanity - Blocks - missed_payload_next_block_with_withdrawals_satisfy OK
++ [Valid]   EF - izar - Sanity - Blocks - missed_payload_next_block_with_withdrawals_unsatis OK
++ [Valid]   EF - izar - Sanity - Blocks - missed_payload_next_block_without_withdrawals_sati OK
++ [Valid]   EF - izar - Sanity - Blocks - missed_payload_next_block_without_withdrawals_unsa OK
++ [Valid]   EF - izar - Sanity - Blocks - missed_payload_recovery_resumes_with_remaining_wit OK
++ [Valid]   EF - izar - Sanity - Blocks - missed_payload_recovery_resumes_without_remaining_ OK
++ [Valid]   EF - izar - Sanity - Blocks - multiple_attester_slashings_no_overlap [Preset: ma OK
++ [Valid]   EF - izar - Sanity - Blocks - multiple_attester_slashings_partial_overlap [Prese OK
++ [Valid]   EF - izar - Sanity - Blocks - multiple_different_proposer_slashings_same_block [ OK
++ [Valid]   EF - izar - Sanity - Blocks - outside_attesting_set_proposes_blocks [Preset: mai OK
++ [Valid]   EF - izar - Sanity - Blocks - partial_withdrawal_in_epoch_transition [Preset: ma OK
++ [Valid]   EF - izar - Sanity - Blocks - proposer_after_inactive_index [Preset: mainnet]    OK
++ [Valid]   EF - izar - Sanity - Blocks - proposer_and_attester_slashings_partial_overlap [P OK
++ [Valid]   EF - izar - Sanity - Blocks - proposer_self_slashing [Preset: mainnet]           OK
++ [Valid]   EF - izar - Sanity - Blocks - proposer_slashing [Preset: mainnet]                OK
++ [Valid]   EF - izar - Sanity - Blocks - skipped_slots [Preset: mainnet]                    OK
++ [Valid]   EF - izar - Sanity - Blocks - withdrawal_success_two_blocks [Preset: mainnet]    OK
++ [Valid]   EF - izar - Sanity - Blocks - xmss_named_deposit_then_blocks [Preset: mainnet]   OK
 ```
 ## EF - phase0 - Epoch Processing - Effective balance updates [Preset: mainnet]
 ```diff

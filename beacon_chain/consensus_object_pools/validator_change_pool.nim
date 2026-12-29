@@ -199,7 +199,10 @@ proc validateValidatorChangeMessage(
 proc validateValidatorChangeMessage(
     _: RuntimeConfig, state: ForkyBeaconState,
     msg: electra.AttesterSlashing | gloas.AttesterSlashing): bool =
-  check_attester_slashing(state, msg, {}).isOk
+  when typeof(state).kind >= ConsensusFork.Izar:
+    false
+  else:
+    check_attester_slashing(state, msg, {}).isOk
 proc validateValidatorChangeMessage(
     cfg: RuntimeConfig, state: ForkyBeaconState,
     msg: SignedVoluntaryExit): bool =

@@ -75,7 +75,7 @@ proc getElectraAttestationsForBlock(
     pool: var AttestationPool, state: ForkedHashedBeaconState,
     cache: var StateCache): seq[electra.Attestation] =
   withState(state):
-    when consensusFork >= ConsensusFork.Electra:
+    when consensusFork in ConsensusFork.Electra ..< ConsensusFork.Izar:
       pool.getAttestationsForBlock(forkyState, cache)
     else:
       raiseAssert "invalid fork"
@@ -202,12 +202,12 @@ suite "Attestation pool electra processing" & preset():
 
     # They should remain valid only within a compatible state
     withState(state[]):
-      when consensusFork >= ConsensusFork.Electra:
+      when consensusFork in ConsensusFork.Electra ..< ConsensusFork.Izar:
         check:
           check_attestation(forkyState.data, att1, {}, cache).isOk
           check_attestation(forkyState.data, att2, {}, cache).isErr
     withState(state2[]):
-      when consensusFork >= ConsensusFork.Electra:
+      when consensusFork in ConsensusFork.Electra ..< ConsensusFork.Izar:
         check:
           check_attestation(forkyState.data, att1, {}, cache2).isErr
           check_attestation(forkyState.data, att2, {}, cache2).isOk
@@ -215,12 +215,12 @@ suite "Attestation pool electra processing" & preset():
     # If signature checks are skipped, state incompatibility is not detected
     const flags = {skipBlsValidation}
     withState(state[]):
-      when consensusFork >= ConsensusFork.Electra:
+      when consensusFork in ConsensusFork.Electra ..< ConsensusFork.Izar:
         check:
           check_attestation(forkyState.data, att1, flags, cache).isOk
           check_attestation(forkyState.data, att2, flags, cache).isOk
     withState(state2[]):
-      when consensusFork >= ConsensusFork.Electra:
+      when consensusFork in ConsensusFork.Electra ..< ConsensusFork.Izar:
         check:
           check_attestation(forkyState.data, att1, flags, cache2).isOk
           check_attestation(forkyState.data, att2, flags, cache2).isOk
