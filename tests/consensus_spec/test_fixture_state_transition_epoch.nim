@@ -251,4 +251,3 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
 
 withAll(ConsensusFork):
   epochProcessingSuite(consensusFork)
-epochProcessingSuite(ConsensusFork.Izar)

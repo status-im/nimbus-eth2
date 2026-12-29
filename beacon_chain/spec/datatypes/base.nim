@@ -385,6 +385,7 @@ type
   # linear chunks of the chain.
   StateCache* = object
     total_active_balance*: Table[Epoch, Gwei]
+    total_active_stake*: Table[Epoch, Gwei]
     shuffled_active_validator_indices*: Table[Epoch, seq[ValidatorIndex]]
     shufflings*: Table[Epoch, ShufflingRef]
       ## Shufflings shared with other states, with their committee sums - the
@@ -956,6 +957,14 @@ func prune*(cache: var StateCache, epoch: Epoch) =
     drops.setLen(0)
 
   block:
+    for k in cache.total_active_stake.keys:
+      if k < pruneEpoch:
+        drops.add k.start_slot
+    for drop in drops:
+      cache.total_active_stake.del drop.epoch
+    drops.setLen(0)
+
+  block:
     for k in cache.shuffled_active_validator_indices.keys:
       if k < pruneEpoch:
         drops.add pruneEpoch.start_slot
@@ -985,6 +994,7 @@ func prune*(cache: var StateCache, epoch: Epoch) =
 
 func clear*(cache: var StateCache) =
   cache.total_active_balance.clear
+  cache.total_active_stake.clear
   cache.shuffled_active_validator_indices.clear
   cache.beacon_proposer_indices.clear
   cache.sync_committees.clear

@@ -87,6 +87,10 @@ AllTests-mainnet
   sanity check heze blocks [Preset: mainnet]                                                 Skip
   sanity check heze states [Preset: mainnet]                                                 Skip
   sanity check heze states, reusing buffers [Preset: mainnet]                                Skip
+  sanity check izar and cross-fork getState rollback [Preset: mainnet]                       Skip
+  sanity check izar blocks [Preset: mainnet]                                                 Skip
+  sanity check izar states [Preset: mainnet]                                                 Skip
+  sanity check izar states, reusing buffers [Preset: mainnet]                                Skip
 + sanity check phase0 blocks [Preset: mainnet]                                               OK
 + sanity check phase0 getState rollback [Preset: mainnet]                                    OK
 + sanity check phase0 states [Preset: mainnet]                                               OK

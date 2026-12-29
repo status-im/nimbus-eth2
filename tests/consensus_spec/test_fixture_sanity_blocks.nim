@@ -42,6 +42,13 @@ proc runTest(
       cache = StateCache()
       info = ForkedEpochInfo()
 
+    const flags: UpdateFlags =
+      when consensusFork >= ConsensusFork.Izar:
+        debugIzarComment "needs xmss_verify"
+        {skipBlsValidation}
+      else:
+        {}
+
     # In test cases with more than 10 blocks the first 10 aren't 0-prefixed,
     # so purely lexicographic sorting wouldn't sort properly.
     let numBlocks = walkPattern(testPath/"blocks_*.ssz_snappy").countIt(true)
@@ -54,11 +61,11 @@ proc runTest(
         # The return value is the block rewards, which aren't tested here;
         # the .expect() already handles the validaty check.
         discard state_transition(
-          cfg, fhPreState[], blck, cache, info, flags = {},
+          cfg, fhPreState[], blck, cache, info, flags,
           noRollback).expect("should apply block")
       else:
         let res = state_transition(
-          cfg, fhPreState[], blck, cache, info, flags = {},
+          cfg, fhPreState[], blck, cache, info, flags,
           noRollback)
         doAssert (i + 1 < numBlocks) or not res.isOk(),
           "We didn't expect these invalid blocks to be processed"
@@ -82,6 +89,10 @@ template runForkBlockTests(consensusFork: static ConsensusFork) =
 
   suite "EF - " & forkName & " - Sanity - Blocks " & preset():
     for kind, path in walkDir(SanityBlocksDir, relative = true, checkDir = true):
+      when consensusFork >= ConsensusFork.Izar:
+        debugIzarComment "needs xmss_verify"
+        if path in ["invalid_all_zeroed_sig", "invalid_incorrect_block_sig"]:
+          continue
       consensusFork.runTest(
         "EF - " & forkName & " - Sanity - Blocks",
         SanityBlocksDir, suiteName, path)
