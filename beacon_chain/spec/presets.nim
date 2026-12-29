@@ -197,11 +197,12 @@ type
     CHURN_LIMIT_QUOTIENT_GLOAS*: uint64
     CONSOLIDATION_CHURN_LIMIT_QUOTIENT*: uint64
     MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS*: uint64
-    MIN_TRANSACTION_GAS*: uint64 # todo: expose in API
+    MIN_TRANSACTION_GAS*: uint64
 
     # Izar
-    CORE_SIZE*: uint64 # todo: expose in API
-    ORBIT_SIZE*: uint64 # todo: expose in API
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY*: uint64
+    CORE_SIZE*: uint64
+    ORBIT_SIZE*: uint64
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD*: uint64
@@ -448,6 +449,8 @@ when const_preset == "mainnet":
     MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS: 4096,
 
     # Izar
+    # 2**14 (= 16,384) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
     # 7 * 2**10 (= 7,168) validators
     CORE_SIZE: 7168'u64,
     # 1 * 2**10 (= 1,024) validators
@@ -669,6 +672,8 @@ elif const_preset == "gnosis":
     MIN_TRANSACTION_GAS: 4096'u64,
 
     # Izar
+    # 2**14 (= 16,384) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
     # 7 * 2**10 (= 7,168) validators
     CORE_SIZE: 7168'u64,
     # 1 * 2**10 (= 1,024) validators
@@ -889,6 +894,8 @@ elif const_preset == "minimal":
     MIN_TRANSACTION_GAS: 4096'u64,
 
     # Izar
+    # 2**14 (= 16,384) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
     # 7 * 2**10 (= 7,168) validators
     CORE_SIZE: 7168'u64,
     # 1 * 2**10 (= 1,024) validators
