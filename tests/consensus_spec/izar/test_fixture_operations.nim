@@ -20,15 +20,20 @@ import
   ../../helpers/debug_state
 
 from ../../../beacon_chain/spec/beaconstate import get_state_exit_queue_info
+from ../../../beacon_chain/spec/datatypes/gloas import
+  BuilderDepositRequest, BuilderExitRequest, BuilderIndex
 from ../../../beacon_chain/validator_bucket_sort import sortValidatorBuckets
 
 const
-  OpDir                  = SszTestsDir/const_preset/"izar"/"operations"
-  OpAttSlashingDir       = OpDir/"attester_slashing"
-  OpDepositRequestDir    = OpDir/"deposit_request"
-  OpProposerSlashingDir  = OpDir/"proposer_slashing"
-  OpWithdrawalRequestDir = OpDir/"withdrawal_request"
-  OpWithdrawalsDir       = OpDir/"withdrawals"
+  OpDir                      = SszTestsDir/const_preset/"izar"/"operations"
+  OpAttSlashingDir           = OpDir/"attester_slashing"
+  OpBuilderDepositRequestDir = OpDir/"builder_deposit_request"
+  OpBuilderExitRequestDir    = OpDir/"builder_exit_request"
+  OpConsolidationRequestDir  = OpDir/"consolidation_request"
+  OpDepositRequestDir        = OpDir/"deposit_request"
+  OpProposerSlashingDir      = OpDir/"proposer_slashing"
+  OpWithdrawalRequestDir     = OpDir/"withdrawal_request"
+  OpWithdrawalsDir           = OpDir/"withdrawals"
 
   baseDescription = "EF - Izar - Operations - "
 
@@ -79,6 +84,52 @@ suite baseDescription & "Attester Slashing " & preset():
     runTest[izar.AttesterSlashing, typeof applyAttesterSlashing](
       OpAttSlashingDir, "Attester Slashing", "attester_slashing",
       applyAttesterSlashing, path)
+
+suite baseDescription & "Builder Deposit Request " & preset():
+  func applyBuilderDepositRequest(
+      preState: var izar.BeaconState,
+      builderDepositRequest: BuilderDepositRequest): Result[void, cstring] =
+    var next_builder_index: BuilderIndex
+    process_builder_deposit_request(
+      defaultRuntimeConfig, preState,
+      sortValidatorBuckets(preState.builders.asSeq)[], builderDepositRequest,
+      next_builder_index)
+    ok()
+
+  for path in walkTests(OpBuilderDepositRequestDir):
+    runTest[BuilderDepositRequest, typeof applyBuilderDepositRequest](
+      OpBuilderDepositRequestDir, "Builder Deposit Request",
+      "builder_deposit_request", applyBuilderDepositRequest, path)
+
+suite baseDescription & "Builder Exit Request " & preset():
+  func applyBuilderExitRequest(
+      preState: var izar.BeaconState, builderExitRequest: BuilderExitRequest):
+      Result[void, cstring] =
+    process_builder_exit_request(
+      defaultRuntimeConfig, preState,
+      sortValidatorBuckets(preState.builders.asSeq)[], builderExitRequest)
+    ok()
+
+  for path in walkTests(OpBuilderExitRequestDir):
+    runTest[BuilderExitRequest, typeof applyBuilderExitRequest](
+      OpBuilderExitRequestDir, "Builder Exit Request", "builder_exit_request",
+      applyBuilderExitRequest, path)
+
+suite baseDescription & "Consolidation Request " & preset():
+  func applyConsolidationRequest(
+      preState: var izar.BeaconState,
+      consolidationRequest: ConsolidationRequest): Result[void, cstring] =
+    var cache: StateCache
+    process_consolidation_request(
+      defaultRuntimeConfig, preState,
+      sortValidatorBuckets(preState.validators.asSeq)[], consolidationRequest,
+      cache)
+    ok()
+
+  for path in walkTests(OpConsolidationRequestDir):
+    runTest[ConsolidationRequest, typeof applyConsolidationRequest](
+      OpConsolidationRequestDir, "Consolidation Request",
+      "consolidation_request", applyConsolidationRequest, path)
 
 suite baseDescription & "Deposit Request " & preset():
   func applyDepositRequest(

@@ -3903,6 +3903,59 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Izar - Operations - Attester Slashing - target_epoch_max                    OK
 + [Valid]   EF - Izar - Operations - Attester Slashing - with_effective_balance_disparity    OK
 ```
+## EF - Izar - Operations - Builder Deposit Request  [Preset: mainnet]
+```diff
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - bls_named_deposit_creates_exi OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - bls_named_deposit_for_key_tak OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - bls_named_deposit_tops_up_its OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - bls_named_deposit_with_other_ OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - new_builder_deposit_ignores_s OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - new_builder_gets_the_key_its_ OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - new_builder_with_all_zero_key OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
++ [Valid]   EF - Izar - Operations - Builder Deposit Request - returning_builder_keeps_its_k OK
+```
+## EF - Izar - Operations - Builder Exit Request  [Preset: mainnet]
+```diff
++ [Valid]   EF - Izar - Operations - Builder Exit Request - builder_exit_request_bls_pubkey_ OK
++ [Valid]   EF - Izar - Operations - Builder Exit Request - builder_exit_request_xmss_pubkey OK
++ [Valid]   EF - Izar - Operations - Builder Exit Request - process_builder_exit_request__al OK
++ [Valid]   EF - Izar - Operations - Builder Exit Request - process_builder_exit_request__in OK
++ [Valid]   EF - Izar - Operations - Builder Exit Request - process_builder_exit_request__pe OK
++ [Valid]   EF - Izar - Operations - Builder Exit Request - process_builder_exit_request__pe OK
++ [Valid]   EF - Izar - Operations - Builder Exit Request - process_builder_exit_request__su OK
++ [Valid]   EF - Izar - Operations - Builder Exit Request - process_builder_exit_request__un OK
++ [Valid]   EF - Izar - Operations - Builder Exit Request - process_builder_exit_request__wr OK
+```
+## EF - Izar - Operations - Consolidation Request  [Preset: mainnet]
+```diff
++ [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_not_enough_consolidat OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - self_consolidation_is_ignored   OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - switch_to_compounding_exited_so OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - switch_to_compounding_inactive_ OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - switch_to_compounding_unknown_s OK
+```
 ## EF - Izar - Operations - Deposit Request  [Preset: mainnet]
 ```diff
 + [Valid]   EF - Izar - Operations - Deposit Request - bls_deposit_request_is_ignored        OK
@@ -7664,6 +7717,10 @@ ConsensusSpecPreset-mainnet
 + Justification & Finalization - core_justifies_without_orbit [Preset: mainnet]              OK
 + Justification & Finalization - orbit_target_votes_do_not_justify [Preset: mainnet]         OK
 ```
+## EF - izar - Epoch Processing - PTC window [Preset: mainnet]
+```diff
++ PTC window - process_ptc_window__shifts_all_epochs [Preset: mainnet]                       OK
+```
 ## EF - izar - Epoch Processing - Participation flag updates [Preset: mainnet]
 ```diff
 + Participation flag updates - all_zeroed [Preset: mainnet]                                  OK
@@ -7722,6 +7779,14 @@ ConsensusSpecPreset-mainnet
 ## EF - izar - Epoch Processing - Pending deposits churn [Preset: mainnet]
 ```diff
 + Pending deposits churn - activation_churn__less_than_cap [Preset: mainnet]                 OK
+```
+## EF - izar - Epoch Processing - Proposer lookahead [Preset: mainnet]
+```diff
++ Proposer lookahead - proposer_lookahead_does_not_contain_exited_validators [Preset: mainne OK
++ Proposer lookahead - proposer_lookahead_does_not_contain_slashed_validators [Preset: mainn OK
++ Proposer lookahead - proposer_lookahead_full_with_many_slashed_validators [Preset: mainnet OK
++ Proposer lookahead - proposer_lookahead_in_state_matches_computed_lookahead [Preset: mainn OK
++ Proposer lookahead - proposers_exclude_slashed [Preset: mainnet]                           OK
 ```
 ## EF - izar - Epoch Processing - RANDAO mixes reset [Preset: mainnet]
 ```diff

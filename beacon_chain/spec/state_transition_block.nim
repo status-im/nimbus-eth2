@@ -648,6 +648,7 @@ func is_valid_switch_to_compounding_request(
   true
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/electra/beacon-chain.md#new-process_consolidation_request
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_consolidation_request
 func process_consolidation_request*(
     cfg: RuntimeConfig,
     state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
@@ -655,17 +656,31 @@ func process_consolidation_request*(
     bucketSortedValidators: BucketSortedValidators,
     consolidation_request: ConsolidationRequest,
     cache: var StateCache) =
+  when typeof(state).kind >= ConsensusFork.Izar:
+    # [New in Izar:EIP8530]
+    if is_legacy_pubkey(consolidation_request.source_pubkey):
+      return
+    if is_legacy_pubkey(consolidation_request.target_pubkey):
+      return
+
   let
-    request_source_pubkey = consolidation_request.source_pubkey
+    request_source_pubkey =
+      when typeof(state).kind >= ConsensusFork.Izar:
+        # [Modified in Izar:EIP8530]
+        XMSSPubkey(data: toArray(
+          40, consolidation_request.source_pubkey.blob.toOpenArray(8, 47)))
+      else:
+        consolidation_request.source_pubkey
     source_index = findValidatorIndex(
         state.validators.asSeq, bucketSortedValidators,
         request_source_pubkey).valueOr:
       return
 
-  if is_valid_switch_to_compounding_request(
-      state, consolidation_request, state.validators.item(source_index)):
-    switch_to_compounding_validator(state, source_index)
-    return
+  when typeof(state).kind < ConsensusFork.Izar:
+    if is_valid_switch_to_compounding_request(
+        state, consolidation_request, state.validators.item(source_index)):
+      switch_to_compounding_validator(state, source_index)
+      return
 
   # Verify that source != target, so a consolidation cannot be used as an exit.
   if  consolidation_request.source_pubkey ==
@@ -685,28 +700,50 @@ func process_consolidation_request*(
     return
 
   # Verify pubkeys exists (source already verified)
-  let target_index = findValidatorIndex(
-      state.validators.asSeq, bucketSortedValidators,
-      consolidation_request.target_pubkey).valueOr:
-    return
+  let
+    request_target_pubkey =
+      when typeof(state).kind >= ConsensusFork.Izar:
+        # [Modified in Izar:EIP8530]
+        XMSSPubkey(data: toArray(
+          40, consolidation_request.target_pubkey.blob.toOpenArray(8, 47)))
+      else:
+        consolidation_request.target_pubkey
+    target_index = findValidatorIndex(
+        state.validators.asSeq, bucketSortedValidators,
+        request_target_pubkey).valueOr:
+      return
 
   let
     source_validator = addr state.validators.mitem(source_index)
     target_validator = state.validators.item(target_index)
 
-  # Verify source withdrawal credentials
-  let
-    has_correct_credential =
-      has_execution_withdrawal_credential(source_validator[])
-    is_correct_source_address =
-      source_validator.withdrawal_credentials.data.toOpenArray(12, 31) ==
-        consolidation_request.source_address.data
-  if not (has_correct_credential and is_correct_source_address):
-    return
+  when typeof(state).kind >= ConsensusFork.Izar:
+    # Verify the source execution address
+    # [Modified in Izar]
+    if source_validator.execution_address !=
+        consolidation_request.source_address:
+      return
 
-  # Verify that target has compounding withdrawal credentials
-  if not has_compounding_withdrawal_credential(target_validator):
-    return
+    # [New in Izar]
+    let consolidated_balance =
+      state.balances.item(source_index) + state.balances.item(target_index)
+    if consolidated_balance > target_validator.max_effective_balance +
+        static(EFFECTIVE_BALANCE_INCREMENT.Gwei):
+      return
+  else:
+    # Verify source withdrawal credentials
+    let
+      has_correct_credential =
+        has_execution_withdrawal_credential(source_validator[])
+      is_correct_source_address =
+        source_validator.withdrawal_credentials.data.toOpenArray(12, 31) ==
+          consolidation_request.source_address.data
+    if not (has_correct_credential and is_correct_source_address):
+      return
+
+    # Verify that target has compounding withdrawal credentials
+    if not has_compounding_withdrawal_credential(target_validator):
+      return
 
   # Verify the source and the target are active
   let current_epoch = get_current_epoch(state)
@@ -1146,6 +1183,7 @@ proc process_execution_payload*(
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-process_builder_deposit_request
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_builder_deposit_request
 func process_builder_deposit_request*(
     cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState |
                                     izar.BeaconState),
@@ -1155,24 +1193,50 @@ func process_builder_deposit_request*(
   if not is_builder_withdrawal_credential(request.withdrawal_credentials):
     return
 
+  let pubkey =
+    when typeof(state).kind >= ConsensusFork.Izar:
+      # [New in Izar:EIP8530]
+      compute_deposit_pubkey(request.pubkey, request.withdrawal_credentials)
+    else:
+      request.pubkey
+
   ## Builder indices are reusable: a deposit for a new pubkey registers a
   ## builder; a deposit for an existing builder's pubkey tops up its balance.
   let builder_index = findValidatorIndex(
-      state.builders.asSeq, bucket_sorted_builders, request.pubkey).valueOr:
-    # Verify the deposit signature (proof of possession), which is not checked
-    # by the builder deposit contract
-    if verify_builder_deposit_signature(
-        cfg.GENESIS_FORK_VERSION, request.pubkey,
-        request.withdrawal_credentials, request.amount, request.signature):
+      state.builders.asSeq, bucket_sorted_builders, pubkey).valueOr:
+    when typeof(state).kind >= ConsensusFork.Izar:
+      # [New in Izar:EIP8530]
+      let builder_index = get_index_for_new_builder(state, next_index)
       add_builder_to_registry(
-        state, bucket_sorted_builders, request.pubkey,
-        PAYLOAD_BUILDER_VERSION,
+        state, bucket_sorted_builders, pubkey, PAYLOAD_BUILDER_VERSION,
         builder_execution_address(request.withdrawal_credentials),
         request.amount, state.slot, next_index)
+      # [New in Izar:EIP8530]
+      if is_legacy_pubkey(request.pubkey):
+        initiate_builder_exit(cfg, state, builder_index)
+    else:
+      # Verify the deposit signature (proof of possession), which is not checked
+      # by the builder deposit contract
+      if verify_builder_deposit_signature(
+          cfg.GENESIS_FORK_VERSION, request.pubkey,
+          request.withdrawal_credentials, request.amount, request.signature):
+        add_builder_to_registry(
+          state, bucket_sorted_builders, request.pubkey,
+          PAYLOAD_BUILDER_VERSION,
+          builder_execution_address(request.withdrawal_credentials),
+          request.amount, state.slot, next_index)
     return
 
-  # If exited and swept, reset the withdrawable epoch
   let builder = state.builders.item(builder_index)
+  when typeof(state).kind >= ConsensusFork.Izar:
+    # [New in Izar:EIP8530]
+    # A legacy deposit tops up only a builder with its own address
+    let address = builder_execution_address(request.withdrawal_credentials)
+    if is_legacy_pubkey(request.pubkey) and
+        builder.execution_address != address:
+      return
+
+  # If exited and swept, reset the withdrawable epoch
   if builder.withdrawable_epoch != FAR_FUTURE_EPOCH and
       builder.balance == 0.Gwei:
     state.builders.mitem(builder_index).withdrawable_epoch =
@@ -1182,13 +1246,25 @@ func process_builder_deposit_request*(
   state.builders.mitem(builder_index).balance += request.amount
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-process_builder_exit_request
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_builder_exit_request
 func process_builder_exit_request*(
     cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState |
                                     izar.BeaconState),
     bucket_sorted_builders: BucketSortedValidators,
     request: gloas.BuilderExitRequest) =
+  when typeof(state).kind >= ConsensusFork.Izar:
+    # [New in Izar:EIP8530]
+    if is_legacy_pubkey(request.pubkey):
+      return
+
+  let pubkey =
+    when typeof(state).kind >= ConsensusFork.Izar:
+      # [New in Izar:EIP8530]
+      XMSSPubkey(data: toArray(40, request.pubkey.blob.toOpenArray(8, 47)))
+    else:
+      request.pubkey
   let index = findValidatorIndex(
-    state.builders.asSeq, bucket_sorted_builders, request.pubkey).valueOr:
+    state.builders.asSeq, bucket_sorted_builders, pubkey).valueOr:
       return
   let builder_index = BuilderIndex(distinctBase(index))
 
