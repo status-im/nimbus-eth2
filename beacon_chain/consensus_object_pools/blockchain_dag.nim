@@ -1819,7 +1819,7 @@ proc computeRandaoMix(
     bdata: ForkedTrustedSignedBeaconBlock): Opt[Eth2Digest] =
   ## Compute the requested RANDAO mix for `bdata` without `state`, if possible.
   withBlck(bdata):
-    when consensusFork >= ConsensusFork.Bellatrix:
+    when consensusFork in ConsensusFork.Bellatrix ..< ConsensusFork.Izar:
       template bdata: auto = forkyBlck.message
       if bdata.slot > GENESIS_SLOT and bdata.is_execution_block:
         var mix = eth2digest(bdata.body.randao_reveal.toRaw())
@@ -1856,15 +1856,21 @@ proc computeRandaoMix*(
     while bid.slot > ancestorSlot:
       let bdata = ? dag.getForkedBlock(bid)
       withBlck(bdata):  # See `process_randao` / `process_randao_mixes_reset`
-        mix.data.mxor eth2digest(
-          forkyBlck.message.body.randao_reveal.toRaw()).data
+        when consensusFork >= ConsensusFork.Izar:
+          return Opt.none(void)
+        else:
+          mix.data.mxor eth2digest(
+            forkyBlck.message.body.randao_reveal.toRaw()).data
       bid = ? dag.parent(bid)
     ok()
 
   # Mix in RANDAO from `bid`
   if ancestorSlot < bid.slot:
     withBlck(bdata):
-      mix = eth2digest(forkyBlck.message.body.randao_reveal.toRaw())
+      when consensusFork >= ConsensusFork.Izar:
+        return Opt.none(Eth2Digest)
+      else:
+        mix = eth2digest(forkyBlck.message.body.randao_reveal.toRaw())
     ? mixToAncestor(? dag.parent(bid))
   else:
     mix.reset()

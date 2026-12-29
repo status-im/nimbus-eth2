@@ -149,11 +149,14 @@ func signBlock(
     slot = blck.slot
     root = hash_tree_root(blck)
     signature =
-      if skipBlsValidation notin flags:
-        get_block_signature(fork, genesis_validators_root, slot, root, privKey)
-        .toValidatorSig()
+      when ForkyBeaconBlock.kind >= ConsensusFork.Izar:
+        default(XMSSSignature)
       else:
-        ValidatorSig()
+        if skipBlsValidation notin flags:
+          get_block_signature(fork, genesis_validators_root, slot, root, privKey)
+          .toValidatorSig()
+        else:
+          ValidatorSig()
   ForkyBeaconBlock.kind.SignedBeaconBlock(message: blck, signature: signature, root: root)
 
 from eth/eip1559 import EIP1559_INITIAL_BASE_FEE, calcEip1599BaseFee

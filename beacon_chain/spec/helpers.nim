@@ -439,12 +439,13 @@ func verify_block_body_operation_limits*(
     return err("too many attester slashings")
   if body.attestations.lenu64 > MAX_ATTESTATIONS_ELECTRA:
     return err("too many attestations")
-  if body.voluntary_exits.lenu64 > MAX_VOLUNTARY_EXITS:
-    return err("too many voluntary exits")
-  if body.bls_to_execution_changes.lenu64 > MAX_BLS_TO_EXECUTION_CHANGES:
-    return err("too many bls to execution changes")
-  if body.payload_attestations.lenu64 > MAX_PAYLOAD_ATTESTATIONS:
-    return err("too many payload attestations")
+  when typeof(body).kind < ConsensusFork.Izar:
+    if body.voluntary_exits.lenu64 > MAX_VOLUNTARY_EXITS:
+      return err("too many voluntary exits")
+    if body.bls_to_execution_changes.lenu64 > MAX_BLS_TO_EXECUTION_CHANGES:
+      return err("too many bls to execution changes")
+    if body.payload_attestations.lenu64 > MAX_PAYLOAD_ATTESTATIONS:
+      return err("too many payload attestations")
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-verify_execution_requests_limits

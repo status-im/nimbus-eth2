@@ -351,7 +351,7 @@ func collectFromProposerSlashings(
     forkedState: ForkedHashedBeaconState,
     forkedBlock: ForkedTrustedSignedBeaconBlock) =
   withStateAndBlck(forkedState, forkedBlock):
-    when consensusFork != ConsensusFork.Gloas:
+    when consensusFork notin [ConsensusFork.Gloas, ConsensusFork.Izar]:
       for proposer_slashing in forkyBlck.message.body.proposer_slashings:
         doAssert check_proposer_slashing(
           forkyState.data, proposer_slashing, {}).isOk
@@ -366,14 +366,15 @@ func collectFromAttesterSlashings(
     forkedState: ForkedHashedBeaconState,
     forkedBlock: ForkedTrustedSignedBeaconBlock) =
   withStateAndBlck(forkedState, forkedBlock):
-    for attester_slashing in forkyBlck.message.body.attester_slashings:
-      let attester_slashing_validity = check_attester_slashing(
-        forkyState.data, attester_slashing, {})
-      doAssert attester_slashing_validity.isOk
-      for slashedIndex in attester_slashing_validity.value:
-        rewardsAndPenalties.collectFromSlashedValidator(
-          forkyState.data, slashedIndex,
-          forkyBlck.message.proposer_index.ValidatorIndex)
+    when consensusFork < ConsensusFork.Izar:
+      for attester_slashing in forkyBlck.message.body.attester_slashings:
+        let attester_slashing_validity = check_attester_slashing(
+          forkyState.data, attester_slashing, {})
+        doAssert attester_slashing_validity.isOk
+        for slashedIndex in attester_slashing_validity.value:
+          rewardsAndPenalties.collectFromSlashedValidator(
+            forkyState.data, slashedIndex,
+            forkyBlck.message.proposer_index.ValidatorIndex)
 
 func collectFromAttestations(
     rewardsAndPenalties: var seq[RewardsAndPenalties],
@@ -382,7 +383,7 @@ func collectFromAttestations(
     epochParticipationFlags: var ParticipationFlags,
     cache: var StateCache) =
   withStateAndBlck(forkedState, forkedBlock):
-    when consensusFork > ConsensusFork.Phase0:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       let base_reward_per_increment = get_base_reward_per_increment(
         get_total_active_balance(forkyState.data, cache))
       doAssert base_reward_per_increment > 0.Gwei

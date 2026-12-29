@@ -125,7 +125,7 @@ proc getLightClientBlockData(
     output: var lcDataFork.LightClientBlockData): Opt[void] =
   dag.getForkedBlock(bid).isErrOr:
     withBlck(value):
-      when consensusFork >= ConsensusFork.Altair and
+      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar and
           lcDataForkAtConsensusFork(consensusFork) <= lcDataFork:
         output = forkyBlck.toLightClientBlockData(lcDataFork)
         return ok()

@@ -102,6 +102,9 @@ const
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#xmss
   XMSS_SIGNATURE_SIZE* = 2264
 
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#vrf
+  VRF_TREE_DEPTH* = 32
+
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#deposits
   XMSS_DEPOSIT_PREFIX* = default(array[8, byte])
 

@@ -750,7 +750,7 @@ func get_initial_beacon_block*(state: izar.HashedBeaconState):
     slot: state.data.slot,
     state_root: state.root,
     body: izar.TrustedBeaconBlockBody(
-      signed_execution_payload_bid: gloas.SignedExecutionPayloadBid(
+      signed_execution_payload_bid: izar.SignedExecutionPayloadBid(
         message: state.data.latest_execution_payload_bid)))
   izar.TrustedSignedBeaconBlock(
     message: message, root: hash_tree_root(message))

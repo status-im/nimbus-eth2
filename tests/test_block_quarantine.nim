@@ -57,14 +57,14 @@ suite "Block quarantine":
       quarantine.addSidecarless(Slot 0, b5)
       quarantine.addSidecarless(Slot 0, b6)
 
-      (b4.root, ValidatorSig()) in quarantine.orphans
+      (b4.root, eth2digest(ValidatorSig().toRaw())) in quarantine.orphans
       b5.root in quarantine.sidecarless
       b6.root in quarantine.sidecarless
 
     discard quarantine.addUnviable(b4.root, UnviableKind.UnviableFork)
 
     check:
-      (b4.root, ValidatorSig()) notin quarantine.orphans
+      (b4.root, eth2digest(ValidatorSig().toRaw())) notin quarantine.orphans
 
       b5.root in quarantine.sidecarless
       b6.root notin quarantine.sidecarless
@@ -72,9 +72,9 @@ suite "Block quarantine":
     discard quarantine.addUnviable(b1.root, UnviableKind.UnviableFork)
 
     check:
-      (b1.root, ValidatorSig()) notin quarantine.orphans
-      (b2.root, ValidatorSig()) notin quarantine.orphans
-      (b3.root, ValidatorSig()) notin quarantine.orphans
+      (b1.root, eth2digest(ValidatorSig().toRaw())) notin quarantine.orphans
+      (b2.root, eth2digest(ValidatorSig().toRaw())) notin quarantine.orphans
+      (b3.root, eth2digest(ValidatorSig().toRaw())) notin quarantine.orphans
 
       b5.root notin quarantine.sidecarless
       b6.root notin quarantine.sidecarless
@@ -173,15 +173,15 @@ suite "Block quarantine":
 
     check:
       quarantine.addOrphan(Slot 0, b1).isOk
-      (b1.root, ValidatorSig()) in quarantine.orphans
+      (b1.root, eth2digest(ValidatorSig().toRaw())) in quarantine.orphans
 
     quarantine.startProcessing(b1)
 
     check:
-      (b1.root, ValidatorSig()) notin quarantine.orphans
+      (b1.root, eth2digest(ValidatorSig().toRaw())) notin quarantine.orphans
 
       quarantine.addOrphan(Slot 0, b1).isOk
-      (b1.root, ValidatorSig()) notin quarantine.orphans
+      (b1.root, eth2digest(ValidatorSig().toRaw())) notin quarantine.orphans
 
       quarantine.addMissing(b1.root).isOk()
       b1.root notin quarantine.missing

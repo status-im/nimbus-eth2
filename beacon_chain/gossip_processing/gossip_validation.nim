@@ -384,7 +384,9 @@ proc validateDataColumnSidecar*(
 
   # Cache the verified (block_root, signature) pair for future fast-path checks
   quarantine.latest_sidecar_signatures.put(
-    (block_root, data_column_sidecar[].signed_block_header.signature), ())
+    (block_root,
+     eth2digest(data_column_sidecar[].signed_block_header.signature.toRaw())),
+    ())
 
   # [REJECT] The sidecar is valid as verified by
   # verify_data_column_sidecar_kzg_proofs
@@ -819,7 +821,8 @@ proc validateBeaconBlock*(
   # Cache the verified (block_root, signature) pair for future fast-path checks
   quarantine.seenProposerSlots.put(proposerSlotKey, ())
   quarantine.latest_sidecar_signatures.put(
-    (signed_beacon_block.root, signed_beacon_block.signature), ())
+    (signed_beacon_block.root,
+     eth2digest(signed_beacon_block.signature.toRaw())), ())
 
   ok()
 

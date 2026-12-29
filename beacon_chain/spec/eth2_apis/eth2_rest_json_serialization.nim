@@ -360,6 +360,8 @@ RestJson.useDefaultSerializationFor(
   heze.SignedExecutionPayloadEnvelope,
   heze.ValidatorPQRegistration,
   heze.ValidatorPQRegistrationRequest,
+  izar.Attestation,
+  izar.AttesterSlashing,
   izar.AttestingSet,
   izar.BeaconBlock,
   izar.BeaconBlockBody,
@@ -367,7 +369,12 @@ RestJson.useDefaultSerializationFor(
   izar.BlockContents,
   izar.Builder,
   izar.ExecutionPayloadEnvelope,
+  izar.IndexedAttestation,
+  izar.ProposerSlashing,
+  izar.SignedBeaconBlockHeader,
+  izar.SignedExecutionPayloadBid,
   izar.SignedExecutionPayloadEnvelope,
+  izar.TrustedAttestation,
   izar.Validator,
   phase0.AggregateAndProof,
   phase0.Attestation,
@@ -616,7 +623,8 @@ proc readValue*(
 proc writeValue*(
     w: var RestJsonWriter,
     value: Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes40 |
-           heze.Bytes80 | XMSSSignature | XMSSPubkey | VRFRoot
+           heze.Bytes80 | XMSSSignature | TrustedXMSSSignature | XMSSPubkey |
+           VRFRoot
 ) {.writer.} =
   w.write0xHex(value.data)
 
