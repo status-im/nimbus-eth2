@@ -9,6 +9,7 @@
 {.used.}
 
 import
+  std/json,
   # Status libraries
   chronicles,
   taskpools,
@@ -24,9 +25,6 @@ import
   ../testutil, ../testdbutil,
   ./fixtures_utils, ./os_ops
 
-from std/json import
-  JsonNode, JsonNodeKind, getBool, getInt, getStr, hasKey, items, len, pairs,
-  `$`, `[]`
 from std/sequtils import mapIt, toSeq
 from std/strutils import contains, rsplit
 from stew/byteutils import fromHex
@@ -430,7 +428,7 @@ proc stepChecks(
     elif check == "viable_for_head_roots_and_weights":
       var expected: seq[tuple[root: Eth2Digest, full: bool, weight: int64]]
       for entry in val.items:
-        let payload_status = entry["payload_status"].getInt()
+        let payload_status = entry{"payload_status"}.getInt()
         doAssert payload_status in [0, 1]  # EMPTY or FULL
         expected.add((
           root: Eth2Digest.fromHex(entry["root"].getStr()),
@@ -456,8 +454,9 @@ proc stepChecks(
               if node.bid.slot + 1 == currentSlot: 0'i64
               elif node.bid.root == pa.previousProposerBoostRoot and
                   not pa.isFullNode(node.bid.root, pa.nodes.offset + i):
-                node.weight - pa.previousProposerBoostScore.int64
-              else: node.weight)
+                node.weight - node.pendingWeight -
+                  pa.previousProposerBoostScore.int64
+              else: node.weight - node.pendingWeight)
           doAssert leaf in expected
           inc leaves
         if node.parent.isSome:

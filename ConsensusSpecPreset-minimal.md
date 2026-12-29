@@ -4058,7 +4058,7 @@ ConsensusSpecPreset-minimal
 + EF - Heze - Transition - normal_transition [Preset: minimal]                               OK
 + EF - Heze - Transition - simple_transition [Preset: minimal]                               OK
 + EF - Heze - Transition - transition_attestation_from_previous_fork_with_new_range [Preset: OK
-+ EF - Heze - Transition - transition_bls_deposit_queued_before_fork_is_skipped [Preset: min OK
++ EF - Heze - Transition - transition_bls_deposit_queued_before_fork_is_applied [Preset: min OK
 + EF - Heze - Transition - transition_builder_bid_signed_from_pre_fork_head [Preset: minimal OK
 + EF - Heze - Transition - transition_builder_bid_signed_with_pre_fork_version [Preset: mini OK
 + EF - Heze - Transition - transition_full_last_pre_fork_payload [Preset: minimal]           OK
@@ -4102,10 +4102,12 @@ ConsensusSpecPreset-minimal
 + EF - Izar - Fork - fork_builders_not_registered [Preset: minimal]                          OK
 + EF - Izar - Fork - fork_carries_exit_and_consolidation_queues [Preset: minimal]            OK
 + EF - Izar - Fork - fork_consolidations_fill_target_to_max_effective_balance [Preset: minim OK
++ EF - Izar - Fork - fork_core_sorted_by_validator_index [Preset: minimal]                   OK
 + EF - Izar - Fork - fork_drops_unfinalized_registrations [Preset: minimal]                  OK
 + EF - Izar - Fork - fork_epoch_before_not_rewarded_for_attesting [Preset: minimal]          OK
 + EF - Izar - Fork - fork_exiting_validator_not_registered [Preset: minimal]                 OK
 + EF - Izar - Fork - fork_keeps_unfinalized_builder_registrations [Preset: minimal]          OK
++ EF - Izar - Fork - fork_legacy_vrf_root_zero [Preset: minimal]                             OK
 + EF - Izar - Fork - fork_many_next_epoch [Preset: minimal]                                  OK
 + EF - Izar - Fork - fork_next_epoch [Preset: minimal]                                       OK
 + EF - Izar - Fork - fork_next_epoch_keeps_core_against_larger_activation [Preset: minimal]  OK
@@ -4134,6 +4136,7 @@ ConsensusSpecPreset-minimal
 + EF - Izar - Fork - fork_random_large_validator_set [Preset: minimal]                       OK
 + EF - Izar - Fork - fork_random_low_balances [Preset: minimal]                              OK
 + EF - Izar - Fork - fork_random_misc_balances [Preset: minimal]                             OK
++ EF - Izar - Fork - fork_registered_builder_payments_kept [Preset: minimal]                 OK
 + EF - Izar - Fork - fork_registrations_out_of_index_order [Preset: minimal]                 OK
 + EF - Izar - Fork - fork_slashed_validator_not_registered [Preset: minimal]                 OK
 + EF - Izar - Fork - fork_slashed_validator_not_registered_late_withdrawable [Preset: minima OK
@@ -4299,10 +4302,22 @@ ConsensusSpecPreset-minimal
 ```
 ## EF - Izar - Operations - Consolidation Request  [Preset: minimal]
 ```diff
++ [Valid]   EF - Izar - Operations - Consolidation Request - basic_consolidation_in_current_ OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - basic_consolidation_in_new_cons OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - basic_consolidation_source_has_ OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - basic_consolidation_target_has_ OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - basic_consolidation_with_compou OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - basic_consolidation_with_excess OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - basic_consolidation_with_insuff OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - basic_consolidation_with_preexi OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - consolidation                   OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_balance_larger_th OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_balance_through_t OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_bls_source_pubkey OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_bls_target_pubkey OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_churn_limit_balan OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_from_target_addre OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_outside_attesting OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_over_target_sweep OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_to_target_at_min_ OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_to_target_sweep_t OK
@@ -4633,6 +4648,8 @@ ConsensusSpecPreset-minimal
 ## EF - Izar - Sanity - Slots  [Preset: minimal]
 ```diff
 + EF - Izar - Slots - balance_change_affects_proposer [Preset: minimal]                      OK
++ EF - Izar - Slots - consolidation_from_core_ranks_target_into_core [Preset: minimal]       OK
++ EF - Izar - Slots - consolidation_into_core_validator_without_entry_budget [Preset: minima OK
 + EF - Izar - Slots - double_empty_epoch [Preset: minimal]                                   OK
 + EF - Izar - Slots - effective_decrease_balance_updates_lookahead [Preset: minimal]         OK
 + EF - Izar - Slots - empty_epoch [Preset: minimal]                                          OK
@@ -4644,6 +4661,7 @@ ConsensusSpecPreset-minimal
 + EF - Izar - Slots - multiple_pending_deposits_same_pubkey_compounding [Preset: minimal]    OK
 + EF - Izar - Slots - multiple_pending_deposits_same_pubkey_different_signature [Preset: min OK
 + EF - Izar - Slots - over_epoch_boundary [Preset: minimal]                                  OK
++ EF - Izar - Slots - pending_consolidation [Preset: minimal]                                OK
 + EF - Izar - Slots - pending_deposit_extra_gwei [Preset: minimal]                           OK
 + EF - Izar - Slots - slots_1 [Preset: minimal]                                              OK
 + EF - Izar - Slots - slots_2 [Preset: minimal]                                              OK
@@ -4663,7 +4681,9 @@ ConsensusSpecPreset-minimal
 + EF - Izar - Transition - transition_missing_first_post_block [Preset: minimal]             OK
 + EF - Izar - Transition - transition_missing_last_pre_fork_block [Preset: minimal]          OK
 + EF - Izar - Transition - transition_only_blocks_post_fork [Preset: minimal]                OK
++ EF - Izar - Transition - transition_partial_withdrawal_of_pre_fork_voter [Preset: minimal] OK
 + EF - Izar - Transition - transition_randomized_state [Preset: minimal]                     OK
++ EF - Izar - Transition - transition_slashing_of_pre_fork_voter [Preset: minimal]           OK
 + EF - Izar - Transition - transition_with_activation_at_fork_epoch [Preset: minimal]        OK
 + EF - Izar - Transition - transition_with_attester_slashing_right_after_fork [Preset: minim OK
 + EF - Izar - Transition - transition_with_attester_slashing_right_before_fork [Preset: mini OK
@@ -4823,6 +4843,7 @@ ConsensusSpecPreset-minimal
 ## EF - Networking - Gossip - Attester Slashing [Preset: minimal]
 ```diff
 + fulu - gossip_attester_slashing__ignore_already_seen                                       OK
++ fulu - gossip_attester_slashing__ignore_at_activation_epoch                                OK
 + fulu - gossip_attester_slashing__ignore_empty_attesting_indices_1                          OK
 + fulu - gossip_attester_slashing__ignore_empty_attesting_indices_2                          OK
 + fulu - gossip_attester_slashing__ignore_not_slashable_data                                 OK
@@ -4836,7 +4857,9 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_attester_slashing__reject_unsorted_indices_1                                 OK
 + fulu - gossip_attester_slashing__reject_unsorted_indices_2                                 OK
 + fulu - gossip_attester_slashing__valid                                                     OK
++ fulu - gossip_attester_slashing__valid_before_activation_epoch                             OK
 + gloas - gossip_attester_slashing__ignore_already_seen                                      OK
++ gloas - gossip_attester_slashing__ignore_at_activation_epoch                               OK
 + gloas - gossip_attester_slashing__ignore_empty_attesting_indices_1                         OK
 + gloas - gossip_attester_slashing__ignore_empty_attesting_indices_2                         OK
 + gloas - gossip_attester_slashing__ignore_not_slashable_data                                OK
@@ -4850,7 +4873,9 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_attester_slashing__reject_unsorted_indices_1                                OK
 + gloas - gossip_attester_slashing__reject_unsorted_indices_2                                OK
 + gloas - gossip_attester_slashing__valid                                                    OK
++ gloas - gossip_attester_slashing__valid_before_activation_epoch                            OK
 + heze - gossip_attester_slashing__ignore_already_seen                                       OK
++ heze - gossip_attester_slashing__ignore_at_activation_epoch                                OK
 + heze - gossip_attester_slashing__ignore_empty_attesting_indices_1                          OK
 + heze - gossip_attester_slashing__ignore_empty_attesting_indices_2                          OK
 + heze - gossip_attester_slashing__ignore_not_slashable_data                                 OK
@@ -4864,6 +4889,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_attester_slashing__reject_unsorted_indices_1                                 OK
 + heze - gossip_attester_slashing__reject_unsorted_indices_2                                 OK
 + heze - gossip_attester_slashing__valid                                                     OK
++ heze - gossip_attester_slashing__valid_before_activation_epoch                             OK
 ```
 ## EF - Networking - Gossip - BLS To Execution Change [Preset: minimal]
 ```diff
@@ -4896,6 +4922,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_beacon_aggregate_and_proof__accepts_last_slot_one_millisecond_before_slot_st OK
 + fulu - gossip_beacon_aggregate_and_proof__accepts_last_slot_when_epoch_window_closes       OK
 + fulu - gossip_beacon_aggregate_and_proof__accepts_one_millisecond_before_slot_start        OK
++ fulu - gossip_beacon_aggregate_and_proof__committee_from_attested_block_branch             OK
 + fulu - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregate                    OK
 + fulu - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregator                   OK
 + fulu - gossip_beacon_aggregate_and_proof__ignore_block_not_seen                            OK
@@ -4921,6 +4948,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_beacon_aggregate_and_proof__reject_target_not_ancestor                       OK
 + fulu - gossip_beacon_aggregate_and_proof__reject_zero_committees                           OK
 + fulu - gossip_beacon_aggregate_and_proof__valid                                            OK
++ fulu - gossip_beacon_aggregate_and_proof__valid_target_epoch_after_empty_epochs            OK
 + fulu - gossip_beacon_aggregate_and_proof__valid_two_aggregators_same_data                  OK
 + fulu - gossip_beacon_aggregate_and_proof__valid_within_clock_disparity                     OK
 + gloas - gossip_beacon_aggregate_and_proof__accept_same_data_for_disjoint_committees        OK
@@ -4931,6 +4959,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_aggregate_and_proof__accepts_last_slot_one_millisecond_before_slot_s OK
 + gloas - gossip_beacon_aggregate_and_proof__accepts_last_slot_when_epoch_window_closes      OK
 + gloas - gossip_beacon_aggregate_and_proof__accepts_one_millisecond_before_slot_start       OK
++ gloas - gossip_beacon_aggregate_and_proof__committee_from_attested_block_branch            OK
 + gloas - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregate                   OK
 + gloas - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregator                  OK
 + gloas - gossip_beacon_aggregate_and_proof__ignore_block_not_seen                           OK
@@ -4962,6 +4991,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_aggregate_and_proof__reject_zero_committees                          OK
 + gloas - gossip_beacon_aggregate_and_proof__valid                                           OK
 + gloas - gossip_beacon_aggregate_and_proof__valid_payload_validated                         OK
++ gloas - gossip_beacon_aggregate_and_proof__valid_target_epoch_after_empty_epochs           OK
 + gloas - gossip_beacon_aggregate_and_proof__valid_two_aggregators_same_data                 OK
 + gloas - gossip_beacon_aggregate_and_proof__valid_within_clock_disparity                    OK
 + heze - gossip_beacon_aggregate_and_proof__accept_same_data_for_disjoint_committees         OK
@@ -4972,6 +5002,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_beacon_aggregate_and_proof__accepts_last_slot_one_millisecond_before_slot_st OK
 + heze - gossip_beacon_aggregate_and_proof__accepts_last_slot_when_epoch_window_closes       OK
 + heze - gossip_beacon_aggregate_and_proof__accepts_one_millisecond_before_slot_start        OK
++ heze - gossip_beacon_aggregate_and_proof__committee_from_attested_block_branch             OK
 + heze - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregate                    OK
 + heze - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregator                   OK
 + heze - gossip_beacon_aggregate_and_proof__ignore_block_not_seen                            OK
@@ -5003,6 +5034,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_beacon_aggregate_and_proof__reject_zero_committees                           OK
 + heze - gossip_beacon_aggregate_and_proof__valid                                            OK
 + heze - gossip_beacon_aggregate_and_proof__valid_payload_validated                          OK
++ heze - gossip_beacon_aggregate_and_proof__valid_target_epoch_after_empty_epochs            OK
 + heze - gossip_beacon_aggregate_and_proof__valid_two_aggregators_same_data                  OK
 + heze - gossip_beacon_aggregate_and_proof__valid_within_clock_disparity                     OK
 ```
@@ -5015,6 +5047,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_beacon_attestation__accepts_last_slot_one_millisecond_before_slot_start      OK
 + fulu - gossip_beacon_attestation__accepts_last_slot_when_epoch_window_closes               OK
 + fulu - gossip_beacon_attestation__accepts_one_millisecond_before_slot_start                OK
++ fulu - gossip_beacon_attestation__committee_from_attested_block_branch                     OK
 + fulu - gossip_beacon_attestation__ignore_already_seen                                      OK
 + fulu - gossip_beacon_attestation__ignore_block_not_seen                                    OK
   fulu - gossip_beacon_attestation__ignore_finalized_not_ancestor                            Skip
@@ -5030,6 +5063,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_beacon_attestation__reject_target_not_ancestor                               OK
 + fulu - gossip_beacon_attestation__reject_wrong_subnet                                      OK
 + fulu - gossip_beacon_attestation__valid                                                    OK
++ fulu - gossip_beacon_attestation__valid_target_epoch_after_empty_epochs                    OK
 + fulu - gossip_beacon_attestation__valid_within_clock_disparity                             OK
 + gloas - gossip_beacon_attestation__accepts_at_slot_start                                   OK
 + gloas - gossip_beacon_attestation__accepts_first_slot_when_epoch_window_closes             OK
@@ -5038,6 +5072,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_attestation__accepts_last_slot_one_millisecond_before_slot_start     OK
 + gloas - gossip_beacon_attestation__accepts_last_slot_when_epoch_window_closes              OK
 + gloas - gossip_beacon_attestation__accepts_one_millisecond_before_slot_start               OK
++ gloas - gossip_beacon_attestation__committee_from_attested_block_branch                    OK
 + gloas - gossip_beacon_attestation__ignore_already_seen                                     OK
 + gloas - gossip_beacon_attestation__ignore_block_not_seen                                   OK
   gloas - gossip_beacon_attestation__ignore_finalized_not_ancestor                           Skip
@@ -5060,6 +5095,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_attestation__valid                                                   OK
 + gloas - gossip_beacon_attestation__valid_payload_validated                                 OK
 + gloas - gossip_beacon_attestation__valid_same_slot_index_zero                              OK
++ gloas - gossip_beacon_attestation__valid_target_epoch_after_empty_epochs                   OK
 + gloas - gossip_beacon_attestation__valid_within_clock_disparity                            OK
 + heze - gossip_beacon_attestation__accepts_at_slot_start                                    OK
 + heze - gossip_beacon_attestation__accepts_first_slot_when_epoch_window_closes              OK
@@ -5068,6 +5104,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_beacon_attestation__accepts_last_slot_one_millisecond_before_slot_start      OK
 + heze - gossip_beacon_attestation__accepts_last_slot_when_epoch_window_closes               OK
 + heze - gossip_beacon_attestation__accepts_one_millisecond_before_slot_start                OK
++ heze - gossip_beacon_attestation__committee_from_attested_block_branch                     OK
 + heze - gossip_beacon_attestation__ignore_already_seen                                      OK
 + heze - gossip_beacon_attestation__ignore_block_not_seen                                    OK
   heze - gossip_beacon_attestation__ignore_finalized_not_ancestor                            Skip
@@ -5090,6 +5127,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_beacon_attestation__valid                                                    OK
 + heze - gossip_beacon_attestation__valid_payload_validated                                  OK
 + heze - gossip_beacon_attestation__valid_same_slot_index_zero                               OK
++ heze - gossip_beacon_attestation__valid_target_epoch_after_empty_epochs                    OK
 + heze - gossip_beacon_attestation__valid_within_clock_disparity                             OK
 ```
 ## EF - Networking - Gossip - Beacon Block [Preset: minimal]
@@ -5102,6 +5140,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_beacon_block__ignore_parent_not_seen                                         OK
 + fulu - gossip_beacon_block__ignore_slot_not_greater_than_finalized                         OK
 + fulu - gossip_beacon_block__reject_attester_slashing                                       OK
++ fulu - gossip_beacon_block__reject_attester_slashing_at_activation_epoch                   OK
   fulu - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                       Skip
 + fulu - gossip_beacon_block__reject_incorrect_execution_payload_timestamp                   OK
 + fulu - gossip_beacon_block__reject_invalid_proposer_index                                  OK
@@ -5112,6 +5151,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_beacon_block__reject_too_many_kzg_commitments                                OK
 + fulu - gossip_beacon_block__reject_wrong_proposer_index                                    OK
 + fulu - gossip_beacon_block__valid_at_blob_parameters_limit                                 OK
++ fulu - gossip_beacon_block__valid_attester_slashing_before_activation_epoch                OK
 + fulu - gossip_beacon_block__valid_block                                                    OK
 + fulu - gossip_beacon_block__valid_execution_enabled                                        OK
 + fulu - gossip_beacon_block__valid_parent_execution_verified_valid                          OK
@@ -5126,6 +5166,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_block__ignore_parent_payload_not_verified                            OK
 + gloas - gossip_beacon_block__ignore_slot_not_greater_than_finalized                        OK
 + gloas - gossip_beacon_block__reject_attester_slashing                                      OK
++ gloas - gossip_beacon_block__reject_attester_slashing_at_activation_epoch                  OK
 + gloas - gossip_beacon_block__reject_bid_not_on_parent_execution_head                       OK
 + gloas - gossip_beacon_block__reject_bid_parent_root_mismatch                               OK
   gloas - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                      Skip
@@ -5138,6 +5179,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_block__reject_too_many_kzg_commitments                               OK
 + gloas - gossip_beacon_block__reject_wrong_proposer_index                                   OK
 + gloas - gossip_beacon_block__valid_at_blob_parameters_limit                                OK
++ gloas - gossip_beacon_block__valid_attester_slashing_before_activation_epoch               OK
 + gloas - gossip_beacon_block__valid_block                                                   OK
 + gloas - gossip_beacon_block__valid_execution_enabled                                       OK
 + gloas - gossip_beacon_block__valid_max_attestations                                        OK
@@ -5162,6 +5204,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_beacon_block__ignore_parent_payload_not_verified                             OK
 + heze - gossip_beacon_block__ignore_slot_not_greater_than_finalized                         OK
 + heze - gossip_beacon_block__reject_attester_slashing                                       OK
++ heze - gossip_beacon_block__reject_attester_slashing_at_activation_epoch                   OK
 + heze - gossip_beacon_block__reject_bid_not_on_parent_execution_head                        OK
 + heze - gossip_beacon_block__reject_bid_parent_root_mismatch                                OK
   heze - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                       Skip
@@ -5174,6 +5217,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_beacon_block__reject_too_many_kzg_commitments                                OK
 + heze - gossip_beacon_block__reject_wrong_proposer_index                                    OK
 + heze - gossip_beacon_block__valid_at_blob_parameters_limit                                 OK
++ heze - gossip_beacon_block__valid_attester_slashing_before_activation_epoch                OK
 + heze - gossip_beacon_block__valid_block                                                    OK
 + heze - gossip_beacon_block__valid_execution_enabled                                        OK
 + heze - gossip_beacon_block__valid_max_attestations                                         OK
@@ -5412,6 +5456,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_payload_attestation_message__ignore_not_current_slot                        OK
 + gloas - gossip_payload_attestation_message__ignore_slot_outside_lower_disparity            OK
 + gloas - gossip_payload_attestation_message__ignore_slot_outside_upper_disparity            OK
++ gloas - gossip_payload_attestation_message__ptc_from_attested_block_branch                 OK
 + gloas - gossip_payload_attestation_message__reject_block_failed_validation                 OK
 + gloas - gossip_payload_attestation_message__reject_invalid_signature                       OK
 + gloas - gossip_payload_attestation_message__reject_validator_index_out_of_range            OK
@@ -5425,6 +5470,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_payload_attestation_message__ignore_not_current_slot                         OK
 + heze - gossip_payload_attestation_message__ignore_slot_outside_lower_disparity             OK
 + heze - gossip_payload_attestation_message__ignore_slot_outside_upper_disparity             OK
++ heze - gossip_payload_attestation_message__ptc_from_attested_block_branch                  OK
 + heze - gossip_payload_attestation_message__reject_block_failed_validation                  OK
 + heze - gossip_payload_attestation_message__reject_invalid_signature                        OK
 + heze - gossip_payload_attestation_message__reject_validator_index_out_of_range             OK
@@ -8185,6 +8231,7 @@ ConsensusSpecPreset-minimal
 + Pending deposits - bls_withdrawal_credentials_top_up_invalid_signature [Preset: minimal]   OK
 + Pending deposits - bls_withdrawal_credentials_top_up_valid_signature [Preset: minimal]     OK
 + Pending deposits - ineffective_deposit_with_current_fork_version [Preset: minimal]         OK
++ Pending deposits - new_bls_withdrawal_credentials_by_deposit_slot [Preset: minimal]        OK
 + Pending deposits - new_bls_withdrawal_credentials_consumes_churn [Preset: minimal]         OK
 + Pending deposits - new_bls_withdrawal_credentials_count_toward_deposit_limit [Preset: mini OK
 + Pending deposits - new_bls_withdrawal_credentials_invalid_signature [Preset: minimal]      OK
@@ -8461,11 +8508,13 @@ ConsensusSpecPreset-minimal
 ## EF - izar - Epoch Processing - Attesting set update [Preset: minimal]
 ```diff
 + Attesting set update - budget_resets_once_every_entrant_enters [Preset: minimal]           OK
++ Attesting set update - core_sorted_by_validator_index [Preset: minimal]                    OK
 + Attesting set update - displacement_short_of_twice_displaced_balance_waits [Preset: minima OK
 + Attesting set update - entry_budget_accumulates_while_entrant_waits [Preset: minimal]      OK
 + Attesting set update - exiting_candidate_does_not_enter_core [Preset: minimal]             OK
 + Attesting set update - larger_candidate_replaces_smallest_core_validator [Preset: minimal] OK
 + Attesting set update - larger_entrant_waits_for_churn_over_freed_seat [Preset: minimal]    OK
++ Attesting set update - leak_keeps_core_sorted_by_validator_index [Preset: minimal]         OK
 + Attesting set update - leak_refills_emptied_core [Preset: minimal]                         OK
 + Attesting set update - no_core_entry_during_inactivity_leak [Preset: minimal]              OK
 + Attesting set update - orbit_drawn_uniformly_from_candidates_outside_core [Preset: minimal OK
@@ -10524,6 +10573,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/altair/fork_choice/get_head/pyspec_tests/discard_equivocations_slashe OK
 + ForkChoice - minimal/altair/fork_choice/get_head/pyspec_tests/filtered_block_tree          OK
 + ForkChoice - minimal/altair/fork_choice/get_head/pyspec_tests/genesis                      OK
++ ForkChoice - minimal/altair/fork_choice/get_head/pyspec_tests/justified_checkpoint_state_e OK
 + ForkChoice - minimal/altair/fork_choice/get_head/pyspec_tests/proposer_boost_correct_head  OK
 + ForkChoice - minimal/altair/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_slas OK
 + ForkChoice - minimal/altair/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier_we OK
@@ -10575,6 +10625,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/bellatrix/fork_choice/get_head/pyspec_tests/discard_equivocations_sla OK
 + ForkChoice - minimal/bellatrix/fork_choice/get_head/pyspec_tests/filtered_block_tree       OK
 + ForkChoice - minimal/bellatrix/fork_choice/get_head/pyspec_tests/genesis                   OK
++ ForkChoice - minimal/bellatrix/fork_choice/get_head/pyspec_tests/justified_checkpoint_stat OK
 + ForkChoice - minimal/bellatrix/fork_choice/get_head/pyspec_tests/proposer_boost_correct_he OK
 + ForkChoice - minimal/bellatrix/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_s OK
 + ForkChoice - minimal/bellatrix/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier OK
@@ -10630,6 +10681,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/capella/fork_choice/get_head/pyspec_tests/discard_equivocations_slash OK
 + ForkChoice - minimal/capella/fork_choice/get_head/pyspec_tests/filtered_block_tree         OK
 + ForkChoice - minimal/capella/fork_choice/get_head/pyspec_tests/genesis                     OK
++ ForkChoice - minimal/capella/fork_choice/get_head/pyspec_tests/justified_checkpoint_state_ OK
 + ForkChoice - minimal/capella/fork_choice/get_head/pyspec_tests/proposer_boost_correct_head OK
 + ForkChoice - minimal/capella/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_sla OK
 + ForkChoice - minimal/capella/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier_w OK
@@ -10681,6 +10733,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/deneb/fork_choice/get_head/pyspec_tests/discard_equivocations_slashed OK
 + ForkChoice - minimal/deneb/fork_choice/get_head/pyspec_tests/filtered_block_tree           OK
 + ForkChoice - minimal/deneb/fork_choice/get_head/pyspec_tests/genesis                       OK
++ ForkChoice - minimal/deneb/fork_choice/get_head/pyspec_tests/justified_checkpoint_state_ef OK
 + ForkChoice - minimal/deneb/fork_choice/get_head/pyspec_tests/proposer_boost_correct_head   OK
 + ForkChoice - minimal/deneb/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_slash OK
 + ForkChoice - minimal/deneb/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier_wei OK
@@ -10738,6 +10791,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/electra/fork_choice/get_head/pyspec_tests/discard_equivocations_slash OK
 + ForkChoice - minimal/electra/fork_choice/get_head/pyspec_tests/filtered_block_tree         OK
 + ForkChoice - minimal/electra/fork_choice/get_head/pyspec_tests/genesis                     OK
++ ForkChoice - minimal/electra/fork_choice/get_head/pyspec_tests/justified_checkpoint_state_ OK
 + ForkChoice - minimal/electra/fork_choice/get_head/pyspec_tests/proposer_boost_correct_head OK
 + ForkChoice - minimal/electra/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_sla OK
 + ForkChoice - minimal/electra/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier_w OK
@@ -10795,6 +10849,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/fulu/fork_choice/get_head/pyspec_tests/discard_equivocations_slashed_ OK
 + ForkChoice - minimal/fulu/fork_choice/get_head/pyspec_tests/filtered_block_tree            OK
 + ForkChoice - minimal/fulu/fork_choice/get_head/pyspec_tests/genesis                        OK
++ ForkChoice - minimal/fulu/fork_choice/get_head/pyspec_tests/justified_checkpoint_state_eff OK
 + ForkChoice - minimal/fulu/fork_choice/get_head/pyspec_tests/proposer_boost_correct_head    OK
 + ForkChoice - minimal/fulu/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_slashe OK
 + ForkChoice - minimal/fulu/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier_weig OK
@@ -10817,6 +10872,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/new_finalized_slot_is_justifie OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/not_pull_up_current_epoch_bloc OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_act OK
++ ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_bef OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root       OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_before_finalized      OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_checkpoints           OK
@@ -10872,6 +10928,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/gloas/fork_choice/get_head/pyspec_tests/genesis                       OK
 + ForkChoice - minimal/gloas/fork_choice/get_head/pyspec_tests/get_head_empty_payload_tiebre OK
 + ForkChoice - minimal/gloas/fork_choice/get_head/pyspec_tests/get_head_full_payload_tiebrea OK
++ ForkChoice - minimal/gloas/fork_choice/get_head/pyspec_tests/justified_checkpoint_state_ef OK
 + ForkChoice - minimal/gloas/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_slash OK
 + ForkChoice - minimal/gloas/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier_wei OK
 + ForkChoice - minimal/gloas/fork_choice/get_head/pyspec_tests/split_tie_breaker_no_attestat OK
@@ -10897,6 +10954,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/not_pull_up_current_epoch_blo OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_accepts_proposer_sla OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_ac OK
++ ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_be OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root      OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_before_finalized     OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_checkpoints          OK
@@ -10968,6 +11026,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/genesis                        OK
 + ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/get_head_empty_payload_tiebrea OK
 + ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/get_head_full_payload_tiebreak OK
++ ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/justified_checkpoint_state_eff OK
 + ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_slashe OK
 + ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier_weig OK
 + ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/split_tie_breaker_no_attestati OK
@@ -10993,6 +11052,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/not_pull_up_current_epoch_bloc OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_accepts_proposer_slas OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_act OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_bef OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root       OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_before_finalized      OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_checkpoints           OK

@@ -228,7 +228,6 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
       s.add(HistoricalSummariesUpdateDir)
     when consensusFork >= ConsensusFork.Electra:
       s.add(PendingDepositsDir)
-    when consensusFork in ConsensusFork.Electra ..< ConsensusFork.Izar:
       s.add(PendingConsolidationsDir)
     when consensusFork >= ConsensusFork.Fulu:
       s.add(ProposerLookaheadDir)
