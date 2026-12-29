@@ -18,8 +18,8 @@ import
   ../consensus_object_pools/[
     attestation_pool, block_clearance, block_quarantine, blockchain_dag,
     column_quarantine, envelope_quarantine, execution_payload_pool,
-    payload_attestation_pool, pq_attestation_pool, light_client_pool,
-    sync_committee_msg_pool, validator_change_pool],
+    payload_attestation_pool, pq_attestation_pool, pq_vote_quarantine,
+    light_client_pool, sync_committee_msg_pool, validator_change_pool],
   ../validators/validator_pool,
   ../telemetry/cl_events,
   ../beacon_clock,
@@ -41,6 +41,9 @@ declareCounter beacon_attestations_received,
   "Number of valid unaggregated attestations processed by this node"
 declareCounter beacon_attestations_dropped,
   "Number of invalid unaggregated attestations dropped by this node", labels = ["reason"]
+declareCounter beacon_pq_votes_held,
+  "Number of PQ votes held until the block that they are for is imported",
+  labels = ["type"]
 declareCounter beacon_aggregates_received,
   "Number of valid aggregated attestations processed by this node"
 declareCounter beacon_aggregates_dropped,
@@ -181,6 +184,7 @@ type
     fuluColumnQuarantine*: ref FuluColumnQuarantine
     gloasColumnQuarantine*: ref GloasColumnQuarantine
     envelopeQuarantine*: ref EnvelopeQuarantine
+    pqVoteQuarantine: PqVoteQuarantine
 
     # Application-provided current time provider (to facilitate testing)
     getCurrentBeaconTime*: GetBeaconTimeFn
@@ -189,6 +193,10 @@ type
 
 func toValidationResult*(res: ValidationRes): ValidationResult =
   if res.isOk(): ValidationResult.Accept else: res.error()[0]
+
+proc replayHeldPqVotes(
+    self: ref Eth2Processor,
+    blockRoot: Eth2Digest) {.async: (raises: [CancelledError]).}
 
 # Initialization
 # ------------------------------------------------------------------------------
@@ -213,7 +221,7 @@ proc new*(T: type Eth2Processor,
           getBeaconTime: GetBeaconTimeFn,
           taskpool: Taskpool
          ): ref Eth2Processor =
-  (ref Eth2Processor)(
+  let self = (ref Eth2Processor)(
     doppelgangerDetectionEnabled: doppelgangerDetectionEnabled,
     doppelgangerDetection: DoppelgangerProtection(
       broadcastStartEpoch: FAR_FUTURE_EPOCH),
@@ -240,6 +248,11 @@ proc new*(T: type Eth2Processor,
       genesis_validators_root = dag.genesis_validators_root, taskpool).expect(
         "working batcher")
   )
+
+  blockProcessor.onBlockStored = proc(blockRoot: Eth2Digest) =
+    asyncSpawn noCancel self.replayHeldPqVotes(blockRoot)
+
+  self
 
 # Each validator logs, validates then passes valid data to its destination
 # further down the line - in particular, validation should generally not have
@@ -1032,6 +1045,16 @@ proc processProposerPreferences*(
 # PQ
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md
 
+func isAheadOfBlock(
+    self: ref Eth2Processor, blockRoot: Eth2Digest,
+    error: ValidationError): bool =
+  ## Whether a vote was ignored because the block that it is for is not imported
+  ## yet. [IGNORE] The block has been seen (a client MAY queue votes for
+  ## processing once the block is retrieved)
+  error[0] == ValidationResult.Ignore and
+    self.dag.getBlockRef(blockRoot).isNone and
+    blockRoot notin self.quarantine[].unviable
+
 proc processPqAttestation*(
     self: ref Eth2Processor, src: MsgSource,
     attestation: PqSingleAttestation, subnet_id: SubnetId,
@@ -1044,6 +1067,14 @@ proc processPqAttestation*(
   let v = self.attestationPool.validatePqAttestation(
       self.envelopeQuarantine, attestation, wallTime, subnet_id,
       checkSignature).valueOr:
+    if src == MsgSource.gossip and
+        self.isAheadOfBlock(attestation.data.beacon_block_root, error) and
+        self.pqVoteQuarantine.add(
+          attestation, subnet_id, wallTime.slotOrZero(self.dag.timeParams)):
+      debug "Attestation held until its block is imported"
+      beacon_pq_votes_held.inc(1, ["attestation"])
+      return err(error)
+
     debug "Dropping attestation", reason = $error
     beacon_attestations_dropped.inc(1, [$error[0]])
     return err(error)
@@ -1072,6 +1103,13 @@ proc processPqPayloadAttestationMessage*(
   validatePqPayloadAttestationMessage(
       self.dag, self.quarantine, self.payloadAttestationPool, message,
       wallTime).isOkOr:
+    if self.isAheadOfBlock(message.data.beacon_block_root, error) and
+        self.pqVoteQuarantine.add(
+          message, wallTime.slotOrZero(self.dag.timeParams)):
+      debug "Payload attestation held until its block is imported"
+      beacon_pq_votes_held.inc(1, ["payload_attestation"])
+      return err(error)
+
     debug "Dropping payload attestation", reason = $error
     beacon_payload_attestations_dropped.inc(1, [$error[0]])
     return err(error)
@@ -1090,6 +1128,42 @@ proc processPqPayloadAttestationMessage*(
 
   beacon_payload_attestations_received.inc()
   ok()
+
+proc replayHeldPqVotes(
+    self: ref Eth2Processor,
+    blockRoot: Eth2Digest) {.async: (raises: [CancelledError]).} =
+  ## Process the votes that arrived before the block that they are for. They are
+  ## not sent on to peers: gossip was already told to ignore them.
+  const
+    # Signatures are verified on the main thread: let other work in between
+    batchSize = 8
+    idleTimeout = chronos.milliseconds(10)
+
+  let
+    payloadAttestations =
+      self.pqVoteQuarantine.popPayloadAttestations(blockRoot)
+    attestations = self.pqVoteQuarantine.popAttestations(blockRoot)
+  if payloadAttestations.len == 0 and attestations.len == 0:
+    return
+
+  var accepted = 0
+  template process(votes, it, body: untyped) =
+    for i, it in votes:
+      if i mod batchSize == 0:
+        discard await idleAsync().withTimeout(idleTimeout)
+      if body.isOk:
+        inc accepted
+
+  process(payloadAttestations, message):
+    self.processPqPayloadAttestationMessage(message)
+  process(attestations, held):
+    self.processPqAttestation(
+      MsgSource.gossip, held.attestation, held.subnet_id,
+      checkSignature = true, checkValidator = false)
+
+  debug "Processed votes that arrived before their block",
+    blockRoot = shortLog(blockRoot), attestations = attestations.len,
+    payloadAttestations = payloadAttestations.len, accepted
 
 proc processPqProposerPreferences*(
     self: ref Eth2Processor, src: MsgSource,

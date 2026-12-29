@@ -1044,6 +1044,12 @@ AllTests-mainnet
 + Ranges of PQ keys                                                                          OK
 + Runs of PQ key cache records                                                               OK
 ```
+## PQ vote quarantine
+```diff
++ Old votes are removed                                                                      OK
++ The number of votes is limited                                                             OK
++ Votes are held by block and handed out once                                                OK
+```
 ## Partial Column Quarantine
 ```diff
 + Assemble multiple columns for the same block independently                                 OK

@@ -109,6 +109,9 @@ type
     validatorMonitor: ref ValidatorMonitor
     getBeaconTime: GetBeaconTimeFn
 
+    onBlockStored*: proc(blockRoot: Eth2Digest) {.gcsafe, raises: [].}
+      ## Optional hook fired after a block was added to the DAG, from any source
+
     onDataColumnsStored*: proc(slot: Slot) {.gcsafe, raises: [].}
       ## Optional hook fired with the slot whose data columns were just
       ## persisted (from gossip for the current slot, or sync for history).
@@ -1094,6 +1097,9 @@ proc addBlock*(
     # Covers blocks that skipped gossip validation, e.g., resolved orphans
     quarantine[].seenProposerSlots.put(
       (blck.message.slot, blck.message.proposer_index), ())
+
+    if not self.onBlockStored.isNil:
+      self.onBlockStored(blockRoot)
 
     # Once a block is successfully stored, enqueue the direct descendants
     self.enqueueQuarantine(res[])
