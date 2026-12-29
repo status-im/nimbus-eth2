@@ -896,10 +896,10 @@ elif const_preset == "minimal":
     # Izar
     # 2**14 (= 16,384) epochs
     UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
-    # 7 * 2**10 (= 7,168) validators
-    CORE_SIZE: 7168'u64,
-    # 1 * 2**10 (= 1,024) validators
-    ORBIT_SIZE: 1024'u64,
+    # [customized] 7 * 2**5 (= 224) validators
+    CORE_SIZE: 224'u64,
+    # [customized] 1 * 2**5 (= 32) validators
+    ORBIT_SIZE: 32'u64,
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,

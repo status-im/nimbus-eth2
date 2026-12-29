@@ -14,9 +14,9 @@ import
   ./[eth2_merkleization, forks, signatures, validator],
   ../validator_bucket_sort
 
-from std/algorithm import binarySearch, fill, isSorted, sort, sorted
-from std/heapqueue import HeapQueue, len, pop, push, pushpop
-from std/sequtils import anyIt, mapIt
+from std/algorithm import binarySearch, fill, isSorted, sort
+from std/heapqueue import HeapQueue, `[]`, len, push, pushpop
+from std/sequtils import anyIt, countIt, mapIt
 from eth/common/hashes import keccak256
 from nimcrypto/sha2 import update
 from stew/arrayops import `&`
@@ -170,28 +170,17 @@ func compute_deposit_pubkey*(
     assign(res.data, pubkey.blob.toOpenArray(8, 47))
   res
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-compute_legacy_xmss_pubkey
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/beacon-chain.md#new-compute_legacy_xmss_pubkey
 func compute_legacy_xmss_pubkey(pubkey: ValidatorPubKey): XMSSPubkey =
   ## Return the XMSS public key derived from the BLS public key ``pubkey``.
   var res: XMSSPubkey
-  assign(
-    res.data.toOpenArray(0, 31),
-    keccak256(pubkey.blob & [LEGACY_XMSS_PUBKEY_DOMAIN]).data)
+  assign(res.data, pubkey.blob.toOpenArray(0, 39))
   res
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-compute_legacy_vrf_root
-func compute_legacy_vrf_root(pubkey: ValidatorPubKey): VRFRoot =
-  ## Return the VRF root derived from the BLS public key ``pubkey``.
-  var res: VRFRoot
-  assign(
-    res.data.toOpenArray(0, 31),
-    keccak256(pubkey.blob & [LEGACY_VRF_ROOT_DOMAIN]).data)
-  res
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-compute_deposit_vrf_root
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/beacon-chain.md#new-compute_deposit_vrf_root
 func compute_deposit_vrf_root(deposit_data: DepositData): VRFRoot =
   if is_legacy_pubkey(deposit_data.pubkey):
-    compute_legacy_vrf_root(deposit_data.pubkey)
+    default(VRFRoot)
   else:
     var res: VRFRoot
     assign(res.data, deposit_data.signature.blob.toOpenArray(0, 39))
@@ -3449,10 +3438,11 @@ func get_upgrade_sweep_threshold(
     sweep_threshold = get_max_effective_balance(validator)
   max(sweep_threshold, validator.effective_balance)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-upgrade_validators_to_izar
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/fork.md#new-upgrade_validators_to_izar
 func upgrade_validators_to_izar(pre: heze.BeaconState): seq[izar.Validator] =
   ## Return the validators with their XMSS public keys and VRF roots. An
-  ## unregistered validator gets keys derived from its BLS public key.
+  ## unregistered validator gets an XMSS public key derived from its BLS public
+  ## key and a zero VRF root.
   var validators = newSeqOfCap[izar.Validator](pre.validators.len)
   for vidx in pre.validators.vindices:
     template validator: untyped = pre.validators.item(vidx)
@@ -3460,7 +3450,7 @@ func upgrade_validators_to_izar(pre: heze.BeaconState): seq[izar.Validator] =
     validators.add izar.Validator(
       version: 0,
       pubkey: compute_legacy_xmss_pubkey(pubkey),
-      vrf_root: compute_legacy_vrf_root(pubkey),
+      vrf_root: default(VRFRoot),
       execution_address:
         if has_execution_withdrawal_credential(validator):
           execution_address(validator)
@@ -3616,7 +3606,7 @@ func process_legacy_partial_withdrawals(
         pre, post, withdrawal.validator_index.ValidatorIndex):
       post.pending_partial_withdrawals.add withdrawal
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-initialize_attesting_sets
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/fork.md#new-initialize_attesting_sets
 func initialize_attesting_sets(
     cfg: RuntimeConfig, state: var izar.BeaconState) =
   ## Initialize ``state.attesting_sets`` for a state that has none yet.
@@ -3637,23 +3627,20 @@ func initialize_attesting_sets(
     else:
       discard ranked_core_candidates.pushpop rank
 
-  var core = newSeqUninit[uint64](ranked_core_candidates.len)
-  for i in countdown(core.high, 0):
-    core[i] = uint64(
-      high(distinctBase(ValidatorIndex)) -
-        ranked_core_candidates.pop().index_complement)
-  let core_indices = sorted(core)
+  var core = (0 ..< ranked_core_candidates.len).mapIt(uint64(
+    high(distinctBase(ValidatorIndex)) -
+      ranked_core_candidates[it].index_complement))
+  sort(core)
 
   for next_epoch in [epoch, epoch + 1]:
-    var orbit_candidate_count = 0'u64
-    for _ in get_non_core_candidates(state, next_epoch, core_indices):
-      inc orbit_candidate_count
+    let orbit_candidate_count =
+      get_non_core_candidates(state, next_epoch, core).countIt(true).uint64
     state.attesting_sets[int(next_epoch mod ATTESTING_SET_EPOCHS)] =
       AttestingSet(
         epoch: next_epoch,
         core: core,
         orbit: compute_orbit_indices(
-          cfg, state, next_epoch, core_indices, orbit_candidate_count),
+          cfg, state, next_epoch, core, orbit_candidate_count),
         orbit_candidate_count: orbit_candidate_count)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-get_eligible_builder_pq_registrations

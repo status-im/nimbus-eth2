@@ -28,8 +28,9 @@ import
   ../extras,
   ./[beaconstate, eth2_merkleization, validator]
 
-from std/algorithm import SortOrder, sort, sorted
+from std/algorithm import SortOrder, sort
 from std/math import sum, `^`
+from std/sequtils import countIt
 from stew/bitops2 import setBit
 from stew/staticfor import staticFor
 from ./datatypes/capella import
@@ -1313,8 +1314,8 @@ from ../validator_bucket_sort import
   BucketSortedValidators, add, findValidatorIndex, sortValidatorBuckets
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.7/specs/electra/beacon-chain.md#new-apply_pending_deposit
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/beacon-chain.md#modified-apply_pending_deposit
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-apply_pending_deposit
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/heze/beacon-chain.md#modified-apply_pending_deposit
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/beacon-chain.md#modified-apply_pending_deposit
 func apply_pending_deposit(
     cfg: RuntimeConfig,
     state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
@@ -1327,7 +1328,8 @@ func apply_pending_deposit(
       # [New in Heze:EIP8365]
       # Do not create validators with BLS withdrawal credentials
       if deposit.withdrawal_credentials.data[0] == BLS_WITHDRAWAL_PREFIX:
-        return ok()
+        if deposit.slot.epoch >= cfg.HEZE_FORK_EPOCH:
+          return ok()
     let deposit_data = DepositData(
       pubkey: deposit.pubkey,
       withdrawal_credentials: deposit.withdrawal_credentials,
@@ -1586,7 +1588,7 @@ func get_core_entry_churn_limit(
   cache.total_active_balance.del epoch
   churn_limit
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-compute_core_indices_and_update_churn
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/beacon-chain.md#new-compute_core_indices_and_update_churn
 func compute_core_indices_and_update_churn(
     cfg: RuntimeConfig, state: var izar.BeaconState, epoch: Epoch,
     cache: var StateCache): AttestingSetIndices =
@@ -1597,6 +1599,7 @@ func compute_core_indices_and_update_churn(
   for index in previous_core:
     if is_active_validator(state.validators.item(index), epoch):
       core.add index
+  sort(core)
 
   # During an inactivity leak no validator enters a non-empty core
   if is_in_inactivity_leak(get_finality_delay(state)) and core.len > 0:
@@ -1613,11 +1616,9 @@ func compute_core_indices_and_update_churn(
   # Unlike the spec, which sorts all eligible validators to get the target core,
   # only queue the top `CORE_SIZE` ones from outside the core, so that the space
   # needed doesn't grow with the validator set
-  let
-    is_core_full = staying.lenu64 >= cfg.CORE_SIZE
-    core_indices = sorted(core)
+  let is_core_full = staying.lenu64 >= cfg.CORE_SIZE
   var entrant_queue: HeapQueue[CoreRank]
-  for index in get_non_core_candidates(state, epoch, core_indices):
+  for index in get_non_core_candidates(state, epoch, core):
     template validator: untyped = state.validators.item(index)
     if validator.exit_epoch != FAR_FUTURE_EPOCH:
       continue
@@ -1661,28 +1662,27 @@ func compute_core_indices_and_update_churn(
   state.core_entry_balance = if is_entrant_waiting: budget else: 0.Gwei
 
   staying.add admitted
-  staying.sort(SortOrder.Descending)
   core.setLen(0)
   for rank in staying:
     core.add uint64(
       high(distinctBase(ValidatorIndex)) - rank.index_complement)
+  sort(core)
   core
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-process_attesting_set_update
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/beacon-chain.md#new-process_attesting_set_update
 func process_attesting_set_update*(
     cfg: RuntimeConfig, state: var izar.BeaconState, cache: var StateCache) =
   ## Fix the attesting set of the epoch after next.
   let epoch = get_current_epoch(state) + MIN_SEED_LOOKAHEAD + 1
   var core = compute_core_indices_and_update_churn(cfg, state, epoch, cache)
-  let core_indices = sorted(core)
-  var orbit_candidate_count = 0'u64
-  for _ in get_non_core_candidates(state, epoch, core_indices):
-    inc orbit_candidate_count
+  let orbit_candidate_count =
+    get_non_core_candidates(state, epoch, core).countIt(true).uint64
+  var orbit =
+    compute_orbit_indices(cfg, state, epoch, core, orbit_candidate_count)
   state.attesting_sets[int(epoch mod ATTESTING_SET_EPOCHS)] = AttestingSet(
     epoch: epoch,
     core: move(core),
-    orbit: compute_orbit_indices(
-      cfg, state, epoch, core_indices, orbit_candidate_count),
+    orbit: move(orbit),
     orbit_candidate_count: orbit_candidate_count)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/phase0/beacon-chain.md#epoch-processing
