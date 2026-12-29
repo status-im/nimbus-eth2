@@ -14,7 +14,7 @@ import
   ./[eth2_merkleization, forks, signatures, validator],
   ../validator_bucket_sort
 
-from std/algorithm import fill, isSorted, sort
+from std/algorithm import binarySearch, fill, isSorted, sort
 from std/sequtils import anyIt, mapIt
 from eth/common/hashes import keccak256
 from stew/arrayops import `&`
@@ -830,14 +830,9 @@ func finalizedValidatorCount*(state: ForkyBeaconState): int =
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-is_valid_indexed_attestation
 proc is_valid_indexed_attestation*(
     state: ForkyBeaconState,
-    # phase0.SomeIndexedAttestation | electra.SomeIndexedAttestation |
-    # gloas.SomeIndexedAttestation:
-    # https://github.com/nim-lang/Nim/issues/18095
     indexed_attestation:
-      phase0.IndexedAttestation | phase0.TrustedIndexedAttestation |
-      electra.IndexedAttestation | electra.TrustedIndexedAttestation |
-      gloas.IndexedAttestation | gloas.TrustedIndexedAttestation |
-      izar.IndexedAttestation,
+      phase0.SomeIndexedAttestation | electra.SomeIndexedAttestation |
+      gloas.SomeIndexedAttestation | izar.SomeIndexedAttestation,
     flags: UpdateFlags): Result[void, cstring] =
   ## Check if ``indexed_attestation`` is not empty, has sorted and unique
   ## indices and has a valid aggregate signature.
@@ -857,8 +852,7 @@ proc is_valid_indexed_attestation*(
   if not isSortedAndUnique(indexed_attestation.attesting_indices.asSeq):
     return err("indexed attestation: indices not sorted and unique")
 
-  debugIzarComment "once izar.BeaconBlockBody is updated, mask pre-Izar slashings in callers, check typeof(state).kind here, and rm the IndexedAttestation types from `kind`"
-  when typeof(indexed_attestation).kind >= ConsensusFork.Izar:
+  when typeof(state).kind >= ConsensusFork.Izar:
     # [Modified in Izar:EIP8530:EIP8558]
     # Verify one signature for each index
     if len(indexed_attestation.signature) !=
@@ -866,7 +860,8 @@ proc is_valid_indexed_attestation*(
       return err("indexed attestation: signature count mismatch")
 
   # Verify aggregate signature
-  if not (skipBlsValidation in flags or indexed_attestation.signature is TrustedSig):
+  if not (skipBlsValidation in flags or indexed_attestation.signature is
+      (TrustedSig | seq[TrustedXMSSSignature])):
     let pubkeys = mapIt(
       indexed_attestation.attesting_indices, state.validators[it].pubkey)
     if not verify_attestation_signature(
@@ -981,7 +976,8 @@ iterator get_attesting_indices*(
     state: ForkyBeaconState,
     attestation:
       electra.Attestation | electra.TrustedAttestation |
-      gloas.Attestation | gloas.TrustedAttestation,
+      gloas.Attestation | gloas.TrustedAttestation |
+      izar.Attestation | izar.TrustedAttestation,
     cache: var StateCache,
 ): ValidatorIndex =
   block iter:
@@ -998,8 +994,10 @@ iterator get_attesting_indices*(
 func get_attesting_indices*(
     state: ForkyBeaconState,
     attestation:
-      phase0.Attestation | phase0.TrustedAttestation | electra.Attestation |
-      electra.TrustedAttestation | gloas.Attestation | gloas.TrustedAttestation,
+      phase0.Attestation | phase0.TrustedAttestation |
+      electra.Attestation | electra.TrustedAttestation |
+      gloas.Attestation | gloas.TrustedAttestation |
+      izar.Attestation | izar.TrustedAttestation,
     cache: var StateCache,
 ): seq[ValidatorIndex] =
   ## Return the set of attesting indices corresponding to ``attestation``
@@ -1012,7 +1010,8 @@ proc is_valid_indexed_attestation(
     attestation:
       phase0.Attestation | phase0.TrustedAttestation |
       electra.Attestation | electra.TrustedAttestation |
-      gloas.Attestation | gloas.TrustedAttestation,
+      gloas.Attestation | gloas.TrustedAttestation |
+      izar.Attestation | izar.TrustedAttestation,
     flags: UpdateFlags, cache: var StateCache): Result[void, cstring] =
   # This is a variation on `is_valid_indexed_attestation` that works directly
   # with an attestation instead of first constructing an `IndexedAttestation`
@@ -1024,12 +1023,25 @@ proc is_valid_indexed_attestation(
   if sigs == 0:
     return err("is_valid_indexed_attestation: no attesting indices")
 
+  when typeof(state).kind >= ConsensusFork.Izar:
+    # [Modified in Izar:EIP8530:EIP8558]
+    # Verify one signature for each index
+    if len(attestation.signature) != sigs:
+      return err("is_valid_indexed_attestation: signature count mismatch")
+
   # Verify aggregate signature
-  if not (skipBlsValidation in flags or attestation.signature is TrustedSig):
+  if not (skipBlsValidation in flags or attestation.signature is
+      (TrustedSig | seq[TrustedXMSSSignature])):
     var
       pubkeys = newSeqOfCap[typeof(state.validators[0].pubkey)](sigs)
-    for vidx in state.get_attesting_indices(attestation, cache):
-      pubkeys.add(state.validators[vidx].pubkey)
+    when typeof(state).kind >= ConsensusFork.Izar:
+      var indices = get_attesting_indices(state, attestation, cache)
+      sort(indices)
+      for vidx in indices:
+        pubkeys.add(state.validators.item(vidx).pubkey)
+    else:
+      for vidx in state.get_attesting_indices(attestation, cache):
+        pubkeys.add(state.validators[vidx].pubkey)
 
     if not verify_attestation_signature(
         state.fork, state.genesis_validators_root, attestation.data,
@@ -1223,6 +1235,16 @@ func get_total_active_stake*(state: izar.BeaconState): Gwei =
       res += state.validators.item(vidx).effective_balance
   max(EFFECTIVE_BALANCE_INCREMENT.Gwei, res)
 
+func get_total_active_stake*(
+    state: izar.BeaconState, cache: var StateCache): Gwei =
+  let epoch = get_current_epoch(state)
+  cache.total_active_stake.withValue(epoch, stake) do:
+    return stake[]
+  do:
+    let stake = get_total_active_stake(state)
+    cache.total_active_stake[epoch] = stake
+    return stake
+
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.9/specs/altair/beacon-chain.md#get_base_reward_per_increment
 func get_base_reward_per_increment_sqrt(
     total_active_balance_sqrt: uint64): Gwei =
@@ -1246,6 +1268,19 @@ func get_base_reward(
     state.validators[index].effective_balance div
     EFFECTIVE_BALANCE_INCREMENT.Gwei
   increments * base_reward_per_increment
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_attester_base_reward
+func get_attester_base_reward(
+    state: izar.BeaconState, index: ValidatorIndex, epoch: Epoch,
+    base_reward_per_increment: Gwei): Gwei =
+  ## Return the base reward of the validator at ``index`` for attesting at
+  ## ``epoch``, multiplied for a validator of the orbit as its flag rewards are.
+  let base_reward = get_base_reward(state, index, base_reward_per_increment)
+  template attesting_set: untyped = get_attesting_set(state, epoch)
+  if attesting_set.orbit.binarySearch(index.uint64) < 0:
+    return base_reward
+  base_reward * attesting_set.orbit_candidate_count div
+    attesting_set.orbit.lenu64
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/phase0/beacon-chain.md#attestations
 proc check_attestation*(
@@ -1290,7 +1325,8 @@ proc check_attestation*(
            heze.BeaconState | izar.BeaconState,
     attestation:
       electra.Attestation | electra.TrustedAttestation |
-      gloas.Attestation | gloas.TrustedAttestation,
+      gloas.Attestation | gloas.TrustedAttestation |
+      izar.Attestation | izar.TrustedAttestation,
     flags: UpdateFlags, cache: var StateCache):
     Result[void, cstring] =
   ## Check that an attestation follows the rules of being included in the state
@@ -1504,9 +1540,11 @@ proc process_attestation*(
   ok(proposer_reward)
 
 # https://github.com/ethereum/consensus-specs/blob/8df397ab123d6c2ba04828c17f3762755bcd897b/specs/gloas/beacon-chain.md#modified-process_attestation
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_attestation
 proc process_attestation*(
     state: var (gloas.BeaconState | heze.BeaconState | izar.BeaconState),
-    attestation: gloas.Attestation | gloas.TrustedAttestation,
+    attestation: gloas.Attestation | gloas.TrustedAttestation |
+                 izar.Attestation | izar.TrustedAttestation,
     flags: UpdateFlags, base_reward_per_increment: Gwei,
     parent_slot: Slot, cache: var StateCache): Result[Gwei, cstring] =
   ? check_attestation(state, attestation, flags, cache)
@@ -1528,6 +1566,12 @@ proc process_attestation*(
 
   var payment = state.builder_pending_payments.item(payment_index.int)
 
+  const weights =
+    when typeof(state).kind >= ConsensusFork.Izar:
+      PARTICIPATION_FLAG_WEIGHTS_IZAR  # [Modified in Izar:EIP8390]
+    else:
+      PARTICIPATION_FLAG_WEIGHTS
+
   template updateParticipationFlags(epoch_participation: untyped): Gwei =
     var proposer_reward_numerator = 0.Gwei
     for vidx in state.get_attesting_indices(attestation, cache):
@@ -1535,14 +1579,21 @@ proc process_attestation*(
       let had_no_participation =
         epoch_participation[vidx] == ParticipationFlags(0b0000_0000)
       var will_set_new_flag = false
-      for flag_index, weight in PARTICIPATION_FLAG_WEIGHTS:
+      for flag_index, weight in weights:
         if flag_index in participation_flag_indices and
            not has_flag(epoch_participation[vidx], flag_index):
           epoch_participation[vidx] =
             add_flag(epoch_participation[vidx], flag_index)
-          proposer_reward_numerator +=
-            get_base_reward(
-              state, vidx, base_reward_per_increment) * weight.uint64
+          when typeof(state).kind >= ConsensusFork.Izar:
+            # [Modified in Izar:EIP8558]
+            proposer_reward_numerator +=
+              get_attester_base_reward(
+                state, vidx, attestation.data.target.epoch,
+                base_reward_per_increment) * weight
+          else:
+            proposer_reward_numerator +=
+              get_base_reward(
+                state, vidx, base_reward_per_increment) * weight.uint64
           will_set_new_flag = true
 
       # [New in Gloas:EIP7732]

@@ -104,6 +104,7 @@ const
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#vrf
   VRF_TREE_DEPTH* = 32
+  VRF_LEAF_DOMAIN* = "VRF_LEAF"
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#deposits
   XMSS_DEPOSIT_PREFIX* = default(array[8, byte])

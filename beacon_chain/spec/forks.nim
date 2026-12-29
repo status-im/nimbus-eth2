@@ -31,7 +31,7 @@ export
 export izar except
   Builder, PayloadAttestationMessage, ProposerSlashing, SignedBeaconBlockHeader,
   SignedExecutionPayloadBid, SignedProposerPreferences, SingleAttestation,
-  Validator
+  SomeProposerSlashing, Validator
 
 # This file contains helpers for dealing with forks - we have two ways we can
 # deal with forks:
@@ -241,6 +241,16 @@ type
     phase0.SignedAggregateAndProof |
     electra.SignedAggregateAndProof |
     gloas.SignedAggregateAndProof
+
+  SomeForkyProposerSlashing* =
+    phase0.SomeProposerSlashing |
+    izar.SomeProposerSlashing
+
+  SomeForkyAttesterSlashing* =
+    phase0.SomeAttesterSlashing |
+    electra.SomeAttesterSlashing |
+    gloas.SomeAttesterSlashing |
+    izar.SomeAttesterSlashing
 
   ForkyAttestation* =
     phase0.Attestation |
@@ -452,9 +462,7 @@ template kind*(
       phase0.SigVerifiedSignedBeaconBlock |
       phase0.TrustedSignedBeaconBlock |
       phase0.AggregateAndProof |
-      phase0.SignedAggregateAndProof |
-      phase0.IndexedAttestation |
-      phase0.TrustedIndexedAttestation]): ConsensusFork =
+      phase0.SignedAggregateAndProof]): ConsensusFork =
   ConsensusFork.Phase0
 
 template kind*(
@@ -534,8 +542,6 @@ template kind*(
       electra.TrustedSignedBeaconBlock |
       electra.AggregateAndProof |
       electra.SignedAggregateAndProof |
-      electra.IndexedAttestation |
-      electra.TrustedIndexedAttestation |
       electra_mev.SignedBlindedBeaconBlock]): ConsensusFork =
   ConsensusFork.Electra
 
@@ -572,8 +578,6 @@ template kind*(
       gloas.TrustedSignedBeaconBlock |
       gloas.SignedExecutionPayloadBid |
       gloas.AggregateAndProof |
-      gloas.IndexedAttestation |
-      gloas.TrustedIndexedAttestation |
       gloas.SignedExecutionPayloadEnvelope |
       gloas.TrustedSignedExecutionPayloadEnvelope |
       gloas.ExecutionPayloadEnvelope |
@@ -612,7 +616,6 @@ template kind*(
       izar.TrustedBeaconBlockBody |
       izar.SigVerifiedSignedBeaconBlock |
       izar.TrustedSignedBeaconBlock |
-      izar.IndexedAttestation |
       izar.SignedExecutionPayloadEnvelope |
       izar.TrustedSignedExecutionPayloadEnvelope |
       izar.ExecutionPayloadEnvelope |
@@ -861,7 +864,9 @@ template Forky*(
 template withAll*(
     x: typedesc[ConsensusFork], body: untyped): untyped =
   static: doAssert ConsensusFork.high == ConsensusFork.Izar
-  debugIzarComment "add Izar to withAll (currently only used by tests)"
+  block:
+    const consensusFork {.inject, used.} = ConsensusFork.Izar
+    body
   block:
     const consensusFork {.inject, used.} = ConsensusFork.Heze
     body

@@ -433,11 +433,21 @@ func verify_block_body_operation_limits*(
     body: gloas.SomeBeaconBlockBody | heze.SomeBeaconBlockBody |
           izar.SomeBeaconBlockBody
 ): Result[void, cstring] =
+  when typeof(body).kind >= ConsensusFork.Izar:
+    # [Modified in Izar:EIP8558]
+    const
+      max_attester_slashings = MAX_ATTESTER_SLASHINGS_IZAR
+      max_attestations = MAX_ATTESTATIONS_IZAR
+  else:
+    const
+      max_attester_slashings = MAX_ATTESTER_SLASHINGS_ELECTRA
+      max_attestations = MAX_ATTESTATIONS_ELECTRA
+
   if body.proposer_slashings.lenu64 > MAX_PROPOSER_SLASHINGS:
     return err("too many proposer slashings")
-  if body.attester_slashings.lenu64 > MAX_ATTESTER_SLASHINGS_ELECTRA:
+  if body.attester_slashings.lenu64 > max_attester_slashings:
     return err("too many attester slashings")
-  if body.attestations.lenu64 > MAX_ATTESTATIONS_ELECTRA:
+  if body.attestations.lenu64 > max_attestations:
     return err("too many attestations")
   when typeof(body).kind < ConsensusFork.Izar:
     if body.voluntary_exits.lenu64 > MAX_VOLUNTARY_EXITS:
