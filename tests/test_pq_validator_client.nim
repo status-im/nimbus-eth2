@@ -187,11 +187,11 @@ proc validatorClientTests() =
 
       # Without the ranges of the keys of the network, none is derived
       check pool.pqPublicParams().len == 0
-      pool.initPqKeys(default(XmssTreeCaches))
+      pool.initPqKeys(default(XmssTreeCaches), GENESIS_SLOT)
       check validator.xmssPubkey.isNone
       pool.pqKeyRanges = Opt.some testRanges
       check pool.pqPublicParams().len == 2
-      pool.initPqKeys(default(XmssTreeCaches))
+      pool.initPqKeys(default(XmssTreeCaches), GENESIS_SLOT)
       let
         xmssKey = validator.xmssPubkey.expect("derived")
         otherKey = other.xmssPubkey.expect("derived")
@@ -379,7 +379,7 @@ proc treeCacheTests() =
       # The first run hashes the trees and writes their caches
       var first = newPool(path)
       check first.loadPqTreeCache().len == 0
-      first.initPqKeys(default(XmssTreeCaches))
+      first.initPqKeys(default(XmssTreeCaches), GENESIS_SLOT)
       check not fileExists(path)
       first.savePqTreeCache()
       let written = readPqTreeCache(path)
@@ -393,7 +393,7 @@ proc treeCacheTests() =
       var second = newPool(path)
       let caches = second.loadPqTreeCache()
       check caches.len == 2
-      second.initPqKeys(caches)
+      second.initPqKeys(caches, GENESIS_SLOT)
       for i in 0 ..< 2:
         let
           loaded = second.validator(i)
@@ -413,7 +413,7 @@ proc treeCacheTests() =
 
     test "Caches of other keys are not used: the trees are hashed":
       var first = newPool(path)
-      first.initPqKeys(default(XmssTreeCaches))
+      first.initPqKeys(default(XmssTreeCaches), GENESIS_SLOT)
       first.savePqTreeCache()
 
       # The XMSS cache of the first validator is that of another key, and its
@@ -427,7 +427,7 @@ proc treeCacheTests() =
       writeRecords(path, records)
 
       var second = newPool(path)
-      second.initPqKeys(second.loadPqTreeCache())
+      second.initPqKeys(second.loadPqTreeCache(), GENESIS_SLOT)
       for i in 0 ..< 2:
         check:
           second.validator(i).xmssPubkey == first.validator(i).xmssPubkey
@@ -444,8 +444,8 @@ proc treeCacheTests() =
         second = newPool(path & ".other")
       second.pqKeyRanges = Opt.some PqKeyRanges(
         xmss: (0'u32, 1023'u32), vrf: (0'u32, 2047'u32))
-      first.initPqKeys(default(XmssTreeCaches))
-      second.initPqKeys(default(XmssTreeCaches))
+      first.initPqKeys(default(XmssTreeCaches), GENESIS_SLOT)
+      second.initPqKeys(default(XmssTreeCaches), GENESIS_SLOT)
       check:
         first.validator(0).xmssPubkey != second.validator(0).xmssPubkey
         first.validator(0).vrfRoot != second.validator(0).vrfRoot
@@ -453,8 +453,61 @@ proc treeCacheTests() =
         second.validator(0).getVrfProof(Slot(2047)).isOk
         second.validator(0).getVrfProof(Slot(2048)).isErr
 
+proc leafRecordTests() =
+  suite "PQ leaf record of the validator pool":
+    let dir =
+      getTempDir() / "nimbus-test-pq-pool-leaves-" & $getCurrentProcessId()
+
+    proc removeRecord() =
+      try:
+        os.removeDir(dir)
+      except OSError:
+        raiseAssert "temporary directory"
+
+    setup:
+      removeRecord()
+    teardown:
+      removeRecord()
+
+    proc signedLeaves(currentSlot: Slot, targets: Slice[int]): seq[uint64] =
+      ## The leaves that a node started at ``currentSlot`` signs at
+      var pool = ValidatorPool.init(nil, false)
+      pool.pqKeyRanges = Opt.some testRanges
+      pool.xmssLeafRecord = XmssLeafRecord.init(dir).expect("record")
+      let validator = pool.addValidator(
+        KeystoreData(
+          kind: KeystoreKind.Local,
+          pubkey: MockPubKeys[ValidatorIndex(0)],
+          privateKey: MockPrivKeys[ValidatorIndex(0)]),
+        default(Eth1Address), 0'u64)
+      pool.initPqKeys(default(XmssTreeCaches), currentSlot)
+      var res: seq[uint64]
+      for target in targets:
+        let signature =
+          try:
+            waitFor validator.getPqAttestationSignature(
+              Fork(), default(Eth2Digest),
+              AttestationData(slot: Slot(target)))
+          except CancelledError:
+            raiseAssert "not cancelled"
+        res.add signature.expect("signed").getLeafIndex()
+      pool.xmssLeafRecord.close()
+      res
+
+    test "No leaf is used again after a restart or without the record":
+      check:
+        signedLeaves(Slot(0), 0 .. 2) == @[0'u64, 1, 2]
+        # A restart continues from the record, whatever the slot
+        signedLeaves(Slot(100), 3 .. 4) == @[3'u64, 4]
+      # The record is lost, or the key has moved to another node
+      removeRecord()
+      check:
+        signedLeaves(Slot(100), 5 .. 6) == @[100'u64, 101]
+        signedLeaves(Slot(200), 7 .. 7) == @[102'u64]
+
 # In procedures: the garbage collector takes a limited number of global
 # variables, which those of the suites of `all_tests` would exceed
 validatorClientTests()
 attestationTimingTests()
 treeCacheTests()
+leafRecordTests()

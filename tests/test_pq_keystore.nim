@@ -444,7 +444,7 @@ proc directoryTests() =
       pool.assignPqAccountSeeds()
       check validator.pqAccountSeed == Opt.some(seed)
 
-      pool.initPqKeys(default(XmssTreeCaches))
+      pool.initPqKeys(default(XmssTreeCaches), GENESIS_SLOT)
       check:
         validator.xmssPubkey == validator.pqKeystorePubkey
         # The VRF tree is that of the seed as well
@@ -475,7 +475,7 @@ proc directoryTests() =
           xmss: ranges, vrf: (0'u32, 4095'u32))
         let validator = pool.addValidator(
           keystore, default(Eth1Address), 0'u64)
-        pool.initPqKeys(default(XmssTreeCaches))
+        pool.initPqKeys(default(XmssTreeCaches), GENESIS_SLOT)
         check:
           validator.xmssPubkey.isNone
           # Its keys are not asked for again
@@ -489,7 +489,7 @@ proc directoryTests() =
           validatorsDir, secretsDir, keyName, true, nil).expect("loaded")
       var pool = ValidatorPool.init(nil, false)
       let validator = pool.addValidator(keystore, default(Eth1Address), 0'u64)
-      pool.initPqKeys(default(XmssTreeCaches))
+      pool.initPqKeys(default(XmssTreeCaches), GENESIS_SLOT)
       check:
         validator.xmssPubkey.isNone
         keystore.handle.closeLockedFile().isOk

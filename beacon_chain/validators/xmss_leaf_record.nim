@@ -15,6 +15,11 @@
 ## (`get_next_xmss_leaf_index`), and the counter is written past it before the
 ## signature is made, so that no leaf is used twice across restarts.
 ##
+## A key without a counter may have signed elsewhere: it was moved here from
+## another node or client, or the record was lost. It starts past the leaves
+## that it can be expected to have used, see `unrecordedCounter`. A record that
+## was restored from an old backup cannot be told from a current one.
+##
 ## https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#protection-best-practices
 
 import
@@ -53,15 +58,31 @@ proc close*(record: XmssLeafRecord) =
 
 proc counter*(
     record: XmssLeafRecord, pubkey: XMSSPubkey): Result[Opt[XMSSLeafCounter], string] =
-  ## The counter of ``pubkey``, none if it has not signed yet.
+  ## The counter of ``pubkey``, none if it has not signed with this record.
   var res = Opt.none(XMSSLeafCounter)
-  discard record.counters.get(pubkey.blob, proc(data: openArray[byte]) =
+  let found = record.counters.get(pubkey.blob, proc(data: openArray[byte]) =
     if data.len == sizeof(uint64):
       res = Opt.some XMSSLeafCounter(
         next_leaf_index: uint64.fromBytesBE(data))
   ).valueOr:
     return err("cannot read XMSS leaf record: " & error)
+  if found and res.isNone:
+    # The key has signed, at leaves that are not known
+    return err("damaged counter in XMSS leaf record")
   ok res
+
+func unrecordedCounter*(
+    leaves: XMSSLeafRange, currentSlot: Slot): XMSSLeafCounter =
+  ## The counter to start a key over ``leaves`` with that has none recorded: a
+  ## leaf further for each slot since genesis. A validator attests once per
+  ## epoch and has few other duties, so that it uses far fewer leaves than that,
+  ## except on networks of a few validators.
+  ##
+  ## At most half of the leaves are skipped, so that a key over a small range
+  ## can still sign.
+  let count = leaves.last.uint64 - leaves.first.uint64 + 1
+  XMSSLeafCounter(next_leaf_index:
+    leaves.first.uint64 + min(distinctBase(currentSlot), count div 2))
 
 func nextLeaf*(
     counter: var XMSSLeafCounter, leaves: XMSSLeafRange): Result[uint64, string] =

@@ -944,6 +944,8 @@ AllTests-mainnet
 ```
 ## PQ XMSS leaf counter
 ```diff
++ A damaged counter is not taken for that of an unused key                                   OK
++ A key without a recorded counter skips leaves by slot                                      OK
 + Leaves within the range of the key, each once                                              OK
 + Messages are verified at the leaf their signature carries                                  OK
 + The record keeps the counter across restarts                                               OK
@@ -997,6 +999,10 @@ AllTests-mainnet
 + Keystore without its password is not loaded                                                OK
 + Validator signs with the keys of the seed in its keystore                                  OK
 + Validators with a BLS key are told apart                                                   OK
+```
+## PQ leaf record of the validator pool
+```diff
++ No leaf is used again after a restart or without the record                                OK
 ```
 ## PQ leanXMSS
 ```diff

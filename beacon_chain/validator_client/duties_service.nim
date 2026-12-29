@@ -199,7 +199,7 @@ proc derivePqKeys(
 
   let xmssCaches =
     await vc.fetchPqXmssCaches(files, pool[].pqKeyRanges.get)
-  pool[].initPqKeys(xmssCaches)
+  pool[].initPqKeys(xmssCaches, vc.currentSlot())
   pool[].savePqTreeCache()
 
 proc pollForPqValidatorIndices(

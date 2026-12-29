@@ -184,7 +184,7 @@ proc attachPqValidators*(node: BeaconNode, xmssCaches: XmssTreeCaches) =
   ## trees, see `fetchXmssTreeCaches`.
   if node.dag.cfg.IZAR_FORK_EPOCH == FAR_FUTURE_EPOCH:
     return
-  node.attachedValidators[].initPqKeys(xmssCaches)
+  node.attachedValidators[].initPqKeys(xmssCaches, node.currentSlot)
   node.attachedValidators[].savePqTreeCache()
 
   withState(node.dag.headState):

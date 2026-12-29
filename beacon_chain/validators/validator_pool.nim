@@ -1159,11 +1159,15 @@ func vrfRecordRoot(record: openArray[byte]): Opt[VRFRoot] =
   root.blob[0 ..< VRF_VALUE_SIZE] = record.toOpenArray(0, VRF_VALUE_SIZE - 1)
   Opt.some root
 
-proc initPqKeys*(pool: var ValidatorPool, caches: XmssTreeCaches) =
+proc initPqKeys*(
+    pool: var ValidatorPool, caches: XmssTreeCaches, currentSlot: Slot) =
   ## Derive the PQ keys of local validators that do not have them yet. A key
   ## with a cache in ``caches`` loads in about a millisecond; hashing the
   ## trees of the others takes about a second per key for the ranges of a
   ## devnet. Both run on all cores.
+  ##
+  ## A key whose leaves used are not recorded skips some, by ``currentSlot``,
+  ## see `unrecordedCounter`.
   let ranges = pool.pqKeyRanges.valueOr:
     var pending = 0
     for validator in pool.validators.values:
@@ -1262,6 +1266,7 @@ proc initPqKeys*(pool: var ValidatorPool, caches: XmssTreeCaches) =
     for i, at in vrfToDerive:
       vrfKeys[at] = derived[i]
 
+  var unrecorded = 0
   for i, validator in pending:
     let
       key = xmssKeys[i].valueOr:
@@ -1282,14 +1287,35 @@ proc initPqKeys*(pool: var ValidatorPool, caches: XmssTreeCaches) =
         derived_xmss_pubkey = key.pubkey.toHex(), leaves = $ranges.xmss
       validator.pqKeystoreRefused = true
       continue
+    let recorded =
+      if pool.xmssLeafRecord.isNil:
+        Opt.none(XMSSLeafCounter)
+      else:
+        pool.xmssLeafRecord.counter(key.pubkey).valueOr:
+          # Signing reads the record again, and fails as long as this does
+          error "Unable to read the leaf counter of an XMSS key",
+            validator = shortLog(validator), xmss_pubkey = shortLog(key.pubkey),
+            err = error
+          Opt.none(XMSSLeafCounter)
+    if recorded.isNone:
+      inc unrecorded
     validator.pqKeys = PqValidatorKeys(
       xmss: key,
       vrf: vrf,
+      leafCounter: recorded.get(unrecordedCounter(key.leaves, currentSlot)),
       leafRecord: pool.xmssLeafRecord,
       taskpool: pool.pqTaskpool)
     debug "Derived PQ validator keys",
       validator = shortLog(validator), xmss_pubkey = shortLog(key.pubkey),
       vrf_root = shortLog(vrf.root)
+
+  if unrecorded > 0 and currentSlot > GENESIS_SLOT:
+    warn "No leaf counter is recorded for XMSS keys, skipping leaves that " &
+      "they may have signed at. This is expected for new validators. If the " &
+      "keys were used before, restore the latest " & XmssLeafRecordName &
+      " database of the validators directory instead",
+      validators = unrecorded, slot = currentSlot,
+      first_leaf = unrecordedCounter(ranges.xmss, currentSlot).next_leaf_index
 
 func xmssPubkey*(v: AttachedValidator): Opt[XMSSPubkey] =
   if v.pqKeys.isNil:

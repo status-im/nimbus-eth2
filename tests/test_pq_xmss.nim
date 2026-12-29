@@ -363,6 +363,7 @@ proc keySeedsTests() =
 
 import
   std/os,
+  eth/db/kvstore_sqlite3,
   ../beacon_chain/spec/[signatures, forks],
   ../beacon_chain/validators/xmss_leaf_record
 
@@ -412,6 +413,46 @@ proc xmssLeafCounterTests() =
         let record = XmssLeafRecord.init(dir).expect("record")
         var ca: XMSSLeafCounter
         check record.reserve(a, leaves, ca).get() == 1002
+        record.close()
+      try:
+        os.removeDir(dir)
+      except OSError:
+        discard
+
+    test "A key without a recorded counter skips leaves by slot":
+      check:
+        # At genesis, no leaf has been used
+        unrecordedCounter((5'u32, 104'u32), Slot(0)).next_leaf_index == 5
+        unrecordedCounter((5'u32, 104'u32), Slot(30)).next_leaf_index == 35
+        # Half of the leaves are left to sign with
+        unrecordedCounter((5'u32, 104'u32), Slot(50)).next_leaf_index == 55
+        unrecordedCounter((5'u32, 104'u32), Slot(51)).next_leaf_index == 55
+        unrecordedCounter((5'u32, 5'u32), Slot(51)).next_leaf_index == 5
+        unrecordedCounter(
+          (0'u32, high(uint32)), FAR_FUTURE_SLOT).next_leaf_index == 1'u64 shl 31
+
+    test "A damaged counter is not taken for that of an unused key":
+      let dir =
+        getTempDir() / "nimbus-test-xmss-leaf-damaged-" & $getCurrentProcessId()
+      try:
+        os.removeDir(dir)
+        os.createDir(dir)
+      except OSError:
+        raiseAssert "temporary directory"
+      block:
+        let
+          db = SqStoreRef.init(dir, XmssLeafRecordName).expect("database")
+          table = db.openKvStore("leaf_counters", withoutRowid = true).expect(
+            "table")
+        table.put(default(XMSSPubkey).blob, [byte 1, 2, 3]).expect("written")
+        table.close()
+        db.close()
+      block:
+        let record = XmssLeafRecord.init(dir).expect("record")
+        var counter: XMSSLeafCounter
+        check:
+          record.counter(default(XMSSPubkey)).isErr()
+          record.reserve(default(XMSSPubkey), leaves, counter).isErr()
         record.close()
       try:
         os.removeDir(dir)
