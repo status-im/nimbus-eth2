@@ -1126,6 +1126,16 @@ AllTests-mainnet
 + Votes that cancel out are skipped [Preset: mainnet]                                        OK
 + get_ptc with ShufflingRef or EpochRef matches StateCache [Preset: mainnet]                 OK
 ```
+## Peer metadata
+```diff
++ Fallback to v3 without announced protocols, Izar                                           OK
++ Izar metadata has no syncnets                                                              OK
++ Metadata versions by fork and announced protocols                                          OK
++ Peer with both versions, Izar                                                              OK
++ Peer with both versions, before Izar                                                       OK
++ Peer with v3 only, Izar                                                                    OK
++ Peer with v4 only, Izar                                                                    OK
+```
 ## PeerPool testing suite
 ```diff
 + Access peers by key test                                                                   OK

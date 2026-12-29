@@ -120,6 +120,13 @@ type
     deposit_epoch*: Epoch
     withdrawable_epoch*: Epoch
 
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#metadata
+  MetaData* = object
+    seq_number*: uint64
+    attnets*: AttnetBits
+    # [Modified in Izar:EIP8390] Removed `syncnets`
+    custody_group_count*: uint64
+
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#attestation
   Attestation* {.sszActiveFields: [1, 1, 1, 1].} = object
     aggregation_bits*: gloas.AggregationBits

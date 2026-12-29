@@ -2332,7 +2332,7 @@ proc updatePeerMetadata(node: Eth2Node, peerId: PeerId) {.async: (raises: [Cance
   trace "updating peer metadata", peerId
   let
     peer = node.getPeer(peerId)
-    newMetadataRes = await getMetadata_v3(peer)
+    newMetadataRes = await peer.requestMetadata()
     newMetadata = newMetadataRes.valueOr:
       debug "Failed to retrieve metadata from peer!", peerId, error = newMetadataRes.error
       peer.failedMetadataRequests.inc()
