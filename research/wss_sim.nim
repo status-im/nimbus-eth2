@@ -350,9 +350,13 @@ cli do(validatorsDir: string, secretsDir: string,
             signedBlock = consensusFork.SignedBeaconBlock(
               message: message,
               root: blockRoot,
-              signature: get_block_signature(
-                fork, genesis_validators_root, slot, blockRoot,
-                proposerPrivkey).toValidatorSig())
+              signature:
+                when consensusFork >= ConsensusFork.Izar:
+                  default(XMSSSignature)
+                else:
+                  get_block_signature(
+                    fork, genesis_validators_root, slot, blockRoot,
+                    proposerPrivkey).toValidatorSig())
 
           dump(".", signedBlock)
 

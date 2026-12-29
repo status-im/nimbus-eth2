@@ -247,7 +247,7 @@ proc getExistingSyncAggregate(
 
   dag.getExistingForkedBlock(bid).isErrOr:
     let res = withBlck(value):
-      when consensusFork >= ConsensusFork.Altair:
+      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
         forkyBlck.sync_aggregate()
       else:
         return Opt.none(SyncAggregate)
@@ -264,7 +264,7 @@ proc getExistingLightClientBlockData(
 
   dag.getExistingForkedBlock(bid).isErrOr:
     withBlck(value):
-      when consensusFork >= ConsensusFork.Altair and
+      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar and
           lcDataForkAtConsensusFork(consensusFork) <= lcDataFork:
         return Opt.some forkyBlck.toLightClientBlockData(lcDataFork)
       else: raiseAssert "Unreachable"
@@ -580,7 +580,7 @@ proc createLightClientBootstrap(
           tmpState[], period)
       dag.lcDataStore.db.putSyncCommittee(period, syncCommittee)
   withBlck(bdata):
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       const lcDataFork = lcDataForkAtConsensusFork(consensusFork)
       var header = ForkedLightClientHeader(kind: lcDataFork)
       let blockData =
@@ -712,7 +712,7 @@ proc initLightClientUpdateForPeriod(
           break
         numParticipants =
           withBlck(bdata):
-            when consensusFork >= ConsensusFork.Altair:
+            when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
               forkyBlck.message.body.sync_aggregate.num_active_participants
             else: raiseAssert "Unreachable"
       if numParticipants >= maxParticipants:
@@ -839,7 +839,7 @@ proc initLightClientUpdateForPeriod(
     dag.handleUnexpectedLightClientError(signatureBid.slot)
     return err()
   withBlck(bdata):
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       withForkyUpdate(update):
         when lcDataFork > LightClientDataFork.None:
           forkyUpdate.sync_aggregate =
@@ -886,7 +886,7 @@ proc loadHead(dag: ChainDAGRef, head: BlockRef): Opt[void] =
     let bdata = dag.getForkedBlock(bid).valueOr:
       return false
     withBlck(bdata):
-      when consensusFork >= ConsensusFork.Altair:
+      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
         forkyBlck.message.body.sync_aggregate == sync_aggregate
       else:
         false

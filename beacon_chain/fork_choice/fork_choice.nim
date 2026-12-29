@@ -527,7 +527,7 @@ proc process_block*(
 
   let slot = self.checkpoints.time.slotOrZero(dag.timeParams)
 
-  when typeof(blck).kind >= ConsensusFork.Gloas:
+  when typeof(blck).kind in ConsensusFork.Gloas ..< ConsensusFork.Izar:
     for pa in blck.body.payload_attestations:
       if pa.data.slot + 1 < slot:
         continue

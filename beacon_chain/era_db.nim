@@ -15,6 +15,8 @@ import
   ./spec/[beaconstate, forks, signatures_batch],
   ./consensus_object_pools/block_dag # TODO move to somewhere else to avoid circular deps
 
+from stew/objects import isZeroMemory
+
 export results, forks, era
 
 const hasThreadSupport = compileOption("threads")
@@ -254,14 +256,19 @@ proc verify*(f: EraFile, cfg: RuntimeConfig): Result[Eth2Digest, string] =
                 if proposer >= forkyState.data.validators.lenu64:
                   return err("Invalid proposer in block")
                 forkyState.data.validators.item(proposer).pubkey
+            signature = withBlck(blck[]):
+              when consensusFork >= ConsensusFork.Izar:
+                return err("Izar block signatures can't be verified yet")
+              else:
+                forkyBlck.signature
             cooked = key.load()
-            sig = blck[].signature.load()
+            sig = signature.load()
 
           if cooked.isNone():
             return err("Cannot load proposer key")
           if sig.isNone():
             warn "Signature invalid",
-              sig = blck[].signature, blck = shortLog(blck[])
+              sig = signature, blck = shortLog(blck[])
             return err("Cannot load block signature")
 
           # Batch-verification more than doubles total verification speed
@@ -271,8 +278,9 @@ proc verify*(f: EraFile, cfg: RuntimeConfig): Result[Eth2Digest, string] =
               blck[].root, cooked.get(), sig.get())
 
         else: # slot == GENESIS_SLOT:
-          if blck[].signature != default(type(blck[].signature)):
-            return err("Genesis slot signature not empty")
+          withBlck(blck[]):
+            if not forkyBlck.signature.isZeroMemory:
+              return err("Genesis slot signature not empty")
 
     if sigs.len > 0 and not batchVerify(verifier, sigs):
       return err("Invalid block signature")

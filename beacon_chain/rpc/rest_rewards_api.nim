@@ -135,7 +135,7 @@ proc installRewardsApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
       sync_aggregate =
         withBlck(bdata):
-          when consensusFork > ConsensusFork.Phase0:
+          when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
             forkyBlck.message.body.sync_aggregate
           else:
             default(TrustedSyncAggregate)

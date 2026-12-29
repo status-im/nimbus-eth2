@@ -410,23 +410,26 @@ proc collectProposerSignatureSet*(
   for forkedBlock in blocks:
     let item =
       withBlck(forkedBlock):
-        let
-          proposerKey =
-            validatorKeys.load(forkyBlck.message.proposer_index).valueOr:
-              let msg = "collectProposerSignatureSet: " &
-                        "invalid proposer index (" &
-                        $forkyBlck.message.proposer_index & ")"
-              return err(msg)
-          signature =
-            forkyBlck.signature.load().valueOr:
-              let msg = "collectProposerSignatureSet: " &
-                        "cannot load signature (" &
-                        $ forkyBlck.signature & ")"
-              return err(msg)
-        block_signature_set(
-          fork, genesis_validators_root,
-          forkyBlck.message.slot, forkyBlck.root,
-          proposerKey, signature)
+        when consensusFork >= ConsensusFork.Izar:
+          return err("collectProposerSignatureSet: Izar unsupported")
+        else:
+          let
+            proposerKey =
+              validatorKeys.load(forkyBlck.message.proposer_index).valueOr:
+                let msg = "collectProposerSignatureSet: " &
+                          "invalid proposer index (" &
+                          $forkyBlck.message.proposer_index & ")"
+                return err(msg)
+            signature =
+              forkyBlck.signature.load().valueOr:
+                let msg = "collectProposerSignatureSet: " &
+                          "cannot load signature (" &
+                          $ forkyBlck.signature & ")"
+                return err(msg)
+          block_signature_set(
+            fork, genesis_validators_root,
+            forkyBlck.message.slot, forkyBlck.root,
+            proposerKey, signature)
     sigs.add(item)
   ok()
 

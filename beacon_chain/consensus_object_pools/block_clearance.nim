@@ -17,6 +17,8 @@ import
   ./[block_pools_types, block_dag, blockchain_dag,
        blockchain_dag_light_client, block_quarantine]
 
+from stew/objects import isZeroMemory
+
 export results, signatures_batch, block_dag, blockchain_dag
 
 # Clearance
@@ -35,7 +37,7 @@ proc verifyBlockProposer*(
     slot: Slot,
     proposer_index: uint64,
     blockRoot: Eth2Digest,
-    signature: ValidatorSig,
+    signature: ValidatorSig | XMSSSignature,
     recentSignatures: RecentSidecarSignatureLru
 ): Result[void, tuple[msg: cstring, invalid: bool]] =
   ## Verify block proposer and signature, making sure to check that the proposer
@@ -54,7 +56,7 @@ proc verifyBlockProposer*(
     return err(("verifyBlockProposer: unexpected proposer", true))
 
   # Fast path: If this (block_root, signature) pair was recently verified, skip verification
-  if (blockRoot, signature) in recentSignatures:
+  if (blockRoot, eth2digest(signature.toRaw())) in recentSignatures:
     return ok()
 
   let
@@ -418,10 +420,10 @@ proc addBackfillBlock*(
   template checkSignature =
     # If the hash is correct, the block itself must be correct, but the root does
     # not cover the signature, which we check next
-    when signedBlock.signature isnot TrustedSig:
+    when signedBlock.signature isnot (TrustedSig | TrustedXMSSSignature):
       if blck.slot == GENESIS_SLOT:
         # The genesis block must have an empty signature (since there's no proposer)
-        if signedBlock.signature != ValidatorSig():
+        if not signedBlock.signature.isZeroMemory:
           info "Invalid genesis block signature"
           return err(VerifierError.Invalid)
       else:

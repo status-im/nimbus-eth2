@@ -4385,8 +4385,8 @@ ConsensusSpecPreset-minimal
 +   Testing    AttestingIndices                                                              OK
 +   Testing    AttestingSet                                                                  OK
 +   Testing    AttestingSetIndices                                                           OK
-    Testing    BeaconBlock                                                                   Skip
-    Testing    BeaconBlockBody                                                               Skip
++   Testing    BeaconBlock                                                                   OK
++   Testing    BeaconBlockBody                                                               OK
 +   Testing    BeaconBlockHeader                                                             OK
 +   Testing    BeaconState                                                                   OK
 +   Testing    BlobKZGCommitments                                                            OK
@@ -4432,7 +4432,7 @@ ConsensusSpecPreset-minimal
 +   Testing    ProposerPreferences                                                           OK
 +   Testing    ProposerSlashing                                                              OK
 +   Testing    ProposerSlashings                                                             OK
-    Testing    SignedBeaconBlock                                                             Skip
++   Testing    SignedBeaconBlock                                                             OK
 +   Testing    SignedBeaconBlockHeader                                                       OK
 +   Testing    SignedExecutionPayloadBid                                                     OK
 +   Testing    SignedExecutionPayloadEnvelope                                                OK
