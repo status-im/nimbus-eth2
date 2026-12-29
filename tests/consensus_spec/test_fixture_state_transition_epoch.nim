@@ -31,7 +31,11 @@ template runSuiteImpl(
           testDir/"pre.ssz_snappy", SSZ, ref consensusFork.BeaconState)
         var cache {.inject, used.}: StateCache
         template state: untyped {.inject, used.} = preState[]
-        template cfg: untyped {.inject, used.} = defaultRuntimeConfig
+        let cfg {.inject, used.} =
+          if fileExists(testDir/"config.yaml"):
+            readRuntimeConfig(testDir/"config.yaml")[0]
+          else:
+            defaultRuntimeConfig
         template initEpochInfo: untyped {.inject, used.} =
           when consensusFork == ConsensusFork.Phase0:
             var info: phase0.EpochInfo
@@ -197,6 +201,13 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
       process_ptc_window(state, cache)
       Result[void, cstring].ok()
 
+  when consensusFork >= ConsensusFork.Izar:
+    const AttestingSetUpdateDir = RootDir/"attesting_set_update"
+
+    runSuite(consensusFork, AttestingSetUpdateDir, "Attesting set update"):
+      process_attesting_set_update(cfg, state, cache)
+      Result[void, cstring].ok()
+
   const expectedDirs = block:
     var s = @[
       JustificationFinalizationDir, RegistryUpdatesDir, SlashingsDir,
@@ -225,8 +236,7 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
     when consensusFork >= ConsensusFork.Gloas:
       s.add(PtcWindowDir)
     when consensusFork >= ConsensusFork.Izar:
-      debugIzarComment "needs `process_attesting_set_update`"
-      s.add(RootDir/"attesting_set_update")
+      s.add(AttestingSetUpdateDir)
     s
 
   when consensusFork == ConsensusFork.Phase0:

@@ -4448,6 +4448,25 @@ ConsensusSpecPreset-minimal
 +   Testing    WithdrawalRequests                                                            OK
 +   Testing    Withdrawals                                                                   OK
 ```
+## EF - Izar - Sanity - Slots  [Preset: minimal]
+```diff
++ EF - Izar - Slots - balance_change_affects_proposer [Preset: minimal]                      OK
++ EF - Izar - Slots - double_empty_epoch [Preset: minimal]                                   OK
++ EF - Izar - Slots - effective_decrease_balance_updates_lookahead [Preset: minimal]         OK
++ EF - Izar - Slots - empty_epoch [Preset: minimal]                                          OK
++ EF - Izar - Slots - execution_payload_availability_reset_from_set [Preset: minimal]        OK
++ EF - Izar - Slots - execution_payload_availability_reset_from_unset [Preset: minimal]      OK
++ EF - Izar - Slots - historical_accumulator [Preset: minimal]                               OK
++ EF - Izar - Slots - multiple_pending_deposits_same_pubkey_above_upward_threshold [Preset:  OK
++ EF - Izar - Slots - multiple_pending_deposits_same_pubkey_below_upward_threshold [Preset:  OK
++ EF - Izar - Slots - multiple_pending_deposits_same_pubkey_compounding [Preset: minimal]    OK
++ EF - Izar - Slots - multiple_pending_deposits_same_pubkey_different_signature [Preset: min OK
++ EF - Izar - Slots - over_epoch_boundary [Preset: minimal]                                  OK
++ EF - Izar - Slots - pending_deposit_extra_gwei [Preset: minimal]                           OK
++ EF - Izar - Slots - slots_1 [Preset: minimal]                                              OK
++ EF - Izar - Slots - slots_2 [Preset: minimal]                                              OK
++ EF - Izar - Slots - top_up_at_epoch_end_ranks_candidate_into_core [Preset: minimal]        OK
+```
 ## EF - Light client - Data collection [Preset: minimal]
 ```diff
 + Light client - Data collection - minimal/altair/light_client/data_collection/pyspec_tests/ OK
@@ -8223,6 +8242,23 @@ ConsensusSpecPreset-minimal
 + [Valid]   EF - heze - Sanity - Blocks - voluntary_exit [Preset: minimal]                   OK
 + [Valid]   EF - heze - Sanity - Blocks - voluntary_exit_after_parent_payload_pq_registratio OK
 + [Valid]   EF - heze - Sanity - Blocks - withdrawal_success_two_blocks [Preset: minimal]    OK
+```
+## EF - izar - Epoch Processing - Attesting set update [Preset: minimal]
+```diff
++ Attesting set update - budget_resets_once_every_entrant_enters [Preset: minimal]           OK
++ Attesting set update - displacement_short_of_twice_displaced_balance_waits [Preset: minima OK
++ Attesting set update - entry_budget_accumulates_while_entrant_waits [Preset: minimal]      OK
++ Attesting set update - exiting_candidate_does_not_enter_core [Preset: minimal]             OK
++ Attesting set update - larger_candidate_replaces_smallest_core_validator [Preset: minimal] OK
++ Attesting set update - larger_entrant_waits_for_churn_over_freed_seat [Preset: minimal]    OK
++ Attesting set update - leak_refills_emptied_core [Preset: minimal]                         OK
++ Attesting set update - no_core_entry_during_inactivity_leak [Preset: minimal]              OK
++ Attesting set update - orbit_drawn_uniformly_from_candidates_outside_core [Preset: minimal OK
++ Attesting set update - seat_freed_by_exit_adds_no_entry_budget [Preset: minimal]           OK
++ Attesting set update - seat_freed_during_leak_refills_after_it [Preset: minimal]           OK
++ Attesting set update - slashed_core_validator_stays_until_exit_epoch [Preset: minimal]     OK
++ Attesting set update - tie_rotates_by_seed_within_budget [Preset: minimal]                 OK
++ Attesting set update - tie_without_budget_keeps_core [Preset: minimal]                     OK
 ```
 ## EF - izar - Epoch Processing - Builder pending payments [Preset: minimal]
 ```diff

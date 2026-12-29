@@ -147,14 +147,19 @@ func get_attesting_set*(
   state.attesting_sets[int(epoch mod ATTESTING_SET_EPOCHS)]
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_attesting_candidates
+iterator get_attesting_candidates*(
+    state: izar.BeaconState, epoch: Epoch): ValidatorIndex =
+  for vidx in state.validators.vindices:
+    template validator: untyped = state.validators.item(vidx)
+    if is_active_validator(validator, epoch) and not validator.slashed:
+      yield vidx
+
 func get_attesting_candidates*(
     state: izar.BeaconState, epoch: Epoch): seq[ValidatorIndex] =
   ## Return the validators that can be in the attesting set at ``epoch``.
   var candidates = newSeqOfCap[ValidatorIndex](state.validators.len)
-  for vidx in state.validators.vindices:
-    template validator: untyped = state.validators.item(vidx)
-    if is_active_validator(validator, epoch) and not validator.slashed:
-      candidates.add vidx
+  for vidx in get_attesting_candidates(state, epoch):
+    candidates.add vidx
   candidates
 
 func get_active_validator_indices_len*(state: izar.BeaconState, epoch: Epoch):
