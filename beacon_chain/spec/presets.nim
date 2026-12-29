@@ -199,6 +199,10 @@ type
     MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS*: uint64
     MIN_TRANSACTION_GAS*: uint64 # todo: expose in API
 
+    # Izar
+    CORE_SIZE*: uint64 # todo: expose in API
+    ORBIT_SIZE*: uint64 # todo: expose in API
+
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD*: uint64
 
@@ -443,6 +447,12 @@ when const_preset == "mainnet":
     BALANCE_PER_ADDITIONAL_CUSTODY_GROUP: 32000000000'u64,
     MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS: 4096,
 
+    # Izar
+    # 7 * 2**10 (= 7,168) validators
+    CORE_SIZE: 7168'u64,
+    # 1 * 2**10 (= 1,024) validators
+    ORBIT_SIZE: 1024'u64,
+
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
   )
@@ -658,6 +668,12 @@ elif const_preset == "gnosis":
     # 2**12 (=4096)
     MIN_TRANSACTION_GAS: 4096'u64,
 
+    # Izar
+    # 7 * 2**10 (= 7,168) validators
+    CORE_SIZE: 7168'u64,
+    # 1 * 2**10 (= 1,024) validators
+    ORBIT_SIZE: 1024'u64,
+
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
   )
@@ -871,6 +887,12 @@ elif const_preset == "minimal":
     MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS: 128000000000'u64,
     # 2**12 (=4096)
     MIN_TRANSACTION_GAS: 4096'u64,
+
+    # Izar
+    # 7 * 2**10 (= 7,168) validators
+    CORE_SIZE: 7168'u64,
+    # 1 * 2**10 (= 1,024) validators
+    ORBIT_SIZE: 1024'u64,
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,

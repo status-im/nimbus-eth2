@@ -60,6 +60,9 @@ const
   DOMAIN_PROPOSER_PREFERENCES* = DomainType([byte 0x0d, 0x00, 0x00, 0x00])
   DOMAIN_BUILDER_DEPOSIT* = DomainType([byte 0x0e, 0x00, 0x00, 0x00])
 
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#domains
+  DOMAIN_ORBIT* = DomainType([byte 0x12, 0x00, 0x00, 0x00])
+
   # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.5/specs/phase0/fork-choice.md#configuration
   PROPOSER_SCORE_BOOST*: uint64 = 40
   REORG_PARENT_WEIGHT_THRESHOLD*: uint64 = 160

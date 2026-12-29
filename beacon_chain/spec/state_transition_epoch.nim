@@ -28,6 +28,8 @@ import
   ../extras,
   ./[beaconstate, eth2_merkleization, validator]
 
+from nimcrypto/sha2 import update
+from std/algorithm import SortOrder, sort
 from std/math import sum, `^`
 from stew/bitops2 import setBit
 from stew/staticfor import staticFor
@@ -978,7 +980,8 @@ func process_rewards_and_penalties*(
     decrease_balance(balance, info.validators[vidx].delta.penalties)
     state.balances.asSeq()[vidx] = balance
 
-from std/heapqueue import HeapQueue, `[]`, len, push, replace
+from std/heapqueue import
+  HeapQueue, `[]`, len, pop, push, pushpop, replace
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/beacon-chain.md#registry-updates
 func process_registry_updates*(
@@ -1596,6 +1599,170 @@ proc process_ptc_window*(
       state.ptc_window.data[base_index + slot_offset][i] = uint64(idx)
       inc i
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_core_entry_churn_limit
+func get_core_entry_churn_limit(
+    cfg: RuntimeConfig, state: izar.BeaconState, cache: var StateCache): Gwei =
+  ## Return the per-epoch churn limit for core entry.
+  # `process_effective_balance_updates` has already run, so the total active
+  # balance differs from what the rest of the epoch uses: don't read a cached
+  # value from before the update, and don't leave the new one behind
+  let epoch = get_current_epoch(state)
+  cache.total_active_balance.del epoch
+  let churn_limit = get_exit_churn_limit(cfg, state, cache)
+  cache.total_active_balance.del epoch
+  churn_limit
+
+type CoreRank = tuple
+  effective_balance: Gwei
+  tie_breaker: uint64
+  index_complement: uint32
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_core_rank
+func get_core_rank(
+    state: izar.BeaconState, seed: Eth2Digest, index: ValidatorIndex):
+    CoreRank =
+  ## Return the rank of validator ``index`` for the core of the epoch with the
+  ## ``DOMAIN_ORBIT`` seed ``seed``, highest first. The spec has the same order,
+  ## but lowest first.
+  let digest = withEth2Hash:
+    h.update seed.data
+    h.update uint_to_bytes(index.uint64)
+  (
+    state.validators.item(index).effective_balance,
+    high(uint64) - bytes_to_uint64(digest.data.toOpenArray(0, 7)),
+    high(distinctBase(ValidatorIndex)) - distinctBase(index))
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-compute_core_indices_and_update_churn
+func compute_core_indices_and_update_churn(
+    cfg: RuntimeConfig, state: var izar.BeaconState, epoch: Epoch,
+    cache: var StateCache): AttestingSetIndices =
+  ## Update ``state.core_entry_balance`` and return the core of ``epoch``.
+  template previous_core: untyped = get_attesting_set(state, epoch - 1).core
+  # Core validators stay while active, slashed ones until their exit epoch
+  var core = newSeqOfCap[uint64](previous_core.len)
+  for index in previous_core:
+    if is_active_validator(state.validators.item(index), epoch):
+      core.add index
+
+  # During an inactivity leak no validator enters a non-empty core
+  if is_in_inactivity_leak(get_finality_delay(state)) and core.len > 0:
+    return core
+  var budget =
+    state.core_entry_balance + get_core_entry_churn_limit(cfg, state, cache)
+
+  let seed = get_seed(state, epoch, DOMAIN_ORBIT)
+  var
+    core_indices = initHashSet[ValidatorIndex](core.len)
+    staying = newSeqOfCap[CoreRank](core.len)
+  for index in core:
+    core_indices.incl index.ValidatorIndex
+    staying.add get_core_rank(state, seed, index.ValidatorIndex)
+  staying.sort(SortOrder.Descending)
+
+  # Unlike the spec, which sorts all eligible validators to get the target core,
+  # only queue the top `CORE_SIZE` ones from outside the core, so that the space
+  # needed doesn't grow with the validator set
+  let is_core_full = staying.lenu64 >= cfg.CORE_SIZE
+  var entrant_queue: HeapQueue[CoreRank]
+  for index in get_attesting_candidates(state, epoch):
+    template validator: untyped = state.validators.item(index)
+    if validator.exit_epoch != FAR_FUTURE_EPOCH or index in core_indices:
+      continue
+
+    # Avoid hashing for validators that can't displace anyone
+    if  is_core_full and staying.len > 0 and
+        validator.effective_balance < staying[^1].effective_balance:
+      continue
+    let rank = get_core_rank(state, seed, index)
+    if entrant_queue.len.uint64 < cfg.CORE_SIZE:
+      entrant_queue.push rank
+    else:
+      discard entrant_queue.pushpop rank
+  var entrants = newSeqOfCap[CoreRank](entrant_queue.len)
+  while entrant_queue.len > 0:
+    entrants.add entrant_queue.pop()
+
+  # Target validators outside the core enter in rank order while the budget
+  # lasts
+  var
+    admitted: seq[CoreRank]
+    is_entrant_waiting = false
+  for i in countdown(entrants.high, 0):
+    # Each entrant takes a free seat or displaces the lowest-ranked core
+    # validator, which counts twice
+    let displaces = staying.lenu64 + admitted.lenu64 >= cfg.CORE_SIZE
+    if displaces and entrants[i] < staying[^1]:
+      break  # Not in the target core, and neither are the remaining ones
+    var cost = entrants[i].effective_balance
+    if displaces:
+      cost += 2'u64 * staying[^1].effective_balance
+    if cost > budget:
+      is_entrant_waiting = true
+      break
+    if displaces:
+      discard staying.pop()
+    admitted.add entrants[i]
+    budget -= cost
+
+  # The leftover budget is kept only while an entrant waits
+  state.core_entry_balance = if is_entrant_waiting: budget else: 0.Gwei
+
+  staying.add admitted
+  staying.sort(SortOrder.Descending)
+  core.setLen(0)
+  for rank in staying:
+    core.add uint64(
+      high(distinctBase(ValidatorIndex)) - rank.index_complement)
+  core
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-compute_orbit_indices
+func compute_orbit_indices(
+    cfg: RuntimeConfig, state: izar.BeaconState, epoch: Epoch,
+    core_indices: HashSet[ValidatorIndex], total: uint64): AttestingSetIndices =
+  ## Return ``ORBIT_SIZE`` validators of the ``total`` candidates outside the
+  ## core, drawn uniformly without replacement, in the order of their indices.
+  let
+    seed = get_seed(state, epoch, DOMAIN_ORBIT)
+    orbit_size = min(cfg.ORBIT_SIZE, total)
+  var orbit = newSeqOfCap[uint64](orbit_size)
+  for i in 0'u64 ..< orbit_size:
+    orbit.add compute_shuffled_index(i, total, seed)
+  sort(orbit)
+
+  var
+    position = 0'u64
+    replaced = 0
+  for index in get_attesting_candidates(state, epoch):
+    if replaced == orbit.len:
+      break
+    if index notin core_indices:
+      if orbit[replaced] == position:
+        orbit[replaced] = index.uint64
+        inc replaced
+      inc position
+  orbit
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-process_attesting_set_update
+func process_attesting_set_update*(
+    cfg: RuntimeConfig, state: var izar.BeaconState, cache: var StateCache) =
+  ## Fix the attesting set of the epoch after next.
+  let epoch = get_current_epoch(state) + MIN_SEED_LOOKAHEAD + 1
+  var
+    core = compute_core_indices_and_update_churn(cfg, state, epoch, cache)
+    core_indices = initHashSet[ValidatorIndex](core.len)
+    orbit_candidate_count = 0'u64
+  for index in core:
+    core_indices.incl index.ValidatorIndex
+  for index in get_attesting_candidates(state, epoch):
+    if index notin core_indices:
+      inc orbit_candidate_count
+  state.attesting_sets[int(epoch mod ATTESTING_SET_EPOCHS)] = AttestingSet(
+    epoch: epoch,
+    core: move(core),
+    orbit: compute_orbit_indices(
+      cfg, state, epoch, core_indices, orbit_candidate_count),
+    orbit_candidate_count: orbit_candidate_count)
+
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/phase0/beacon-chain.md#epoch-processing
 proc process_epoch*(
     cfg: RuntimeConfig, state: var phase0.BeaconState, flags: UpdateFlags,
@@ -1866,7 +2033,40 @@ proc process_epoch*(
     cfg: RuntimeConfig, state: var izar.BeaconState,
     flags: UpdateFlags, cache: var StateCache, info: var altair.EpochInfo):
     Result[void, cstring] =
-  err("process_epoch: not implemented for Izar")
+  let epoch = get_current_epoch(state)
+  info.init(state, cache)
+
+  process_justification_and_finalization(state, flags)
+
+  # state.slot hasn't been incremented yet.
+  if strictVerification in flags:
+    # Rule 2/3/4 finalization results in the most pessimal case. The other
+    # three finalization rules finalize more quickly as long as the any of
+    # the finalization rules triggered.
+    if (epoch >= 2 and state.current_justified_checkpoint.epoch + 2 < epoch) or
+       (epoch >= 3 and state.finalized_checkpoint.epoch + 3 < epoch):
+      fatal "The network did not finalize",
+             epoch, finalizedEpoch = state.finalized_checkpoint.epoch
+      quit 1
+
+  process_inactivity_updates(cfg, state, info)
+  process_rewards_and_penalties(cfg, state, info)
+  ? process_registry_updates(cfg, state, cache)
+  process_slashings(state, info.balances.current_epoch)
+  ? process_pending_deposits(cfg, state, cache)
+  ? process_pending_consolidations(cfg, state)
+  ? process_builder_pending_payments(cfg, state, cache)
+  process_effective_balance_updates(state)
+  process_slashings_reset(state)
+  process_randao_mixes_reset(state)
+  ? process_historical_summaries_update(state)
+  process_participation_flag_updates(state)
+  # [Modified in Izar:EIP8390]
+  # Removed `process_sync_committee_updates`
+  ? process_proposer_lookahead(state, cache)
+  process_attesting_set_update(cfg, state, cache)  # [New in Izar:EIP8558]
+  process_ptc_window(state, cache)
+  ok()
 
 type
   # https://ethereum.github.io/beacon-APIs/#/Rewards/getAttestationsRewards
