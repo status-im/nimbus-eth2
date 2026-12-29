@@ -466,6 +466,9 @@ proc createLightClientUpdate(
       num_active_participants: num_active_participants)
     is_better = is_better_data(
       meta, attested_data.current_period_best_update[].toMeta())
+  if not has_finality and
+      signature_slot >= dag.lcDataStore.cache.sealTailSlot:
+    dag.lcDataStore.cache.sealTailSlot = signature_slot + 1
   if not is_better:
     dag.cacheLightClientData(state, blck,
       finalized_checkpoint = finalized_checkpoint,
@@ -858,13 +861,22 @@ proc initLightClientDataForPeriod(
   if dag.lcDataStore.db.isPeriodSealed(period):
     return ok()
   let
-    fullPeriodCovered = (dag.finalizedHead.slot >= (period + 1).start_slot)
     res1 = dag.initLightClientBootstrapForPeriod(period)
     res2 = dag.initLightClientUpdateForPeriod(period)
   if res1.isErr or res2.isErr:
     return err()
+  let
+    lowSlot = max(period.start_slot, dag.cfg.ALTAIR_FORK_EPOCH.start_slot)
+    fullPeriodCovered =
+      max(dag.tailStateSlot, dag.backfill.slot) <= lowSlot and
+      dag.finalizedHead.slot >= (period + 1).start_slot
   if fullPeriodCovered:
-    dag.lcDataStore.db.sealPeriod(period)
+    let
+      update = dag.lcDataStore.db.getBestUpdate(period)
+      meta = update.toMeta()
+    if meta.has_finality and
+        hasSupermajoritySyncParticipation(meta.num_active_participants):
+      dag.lcDataStore.db.sealPeriod(period)
   ok()
 
 proc loadHead(dag: ChainDAGRef, head: BlockRef): Opt[void] =
@@ -949,6 +961,14 @@ proc loadHead(dag: ChainDAGRef, head: BlockRef): Opt[void] =
                 best[].reset()  # Cached data is too recent or from other branch
               else:
                 discard  # Cached data is ancestor of `bid`
+          if best[].kind > LightClientDataFork.None and
+              bid.slot >= dag.lcDataStore.cache.sealTailSlot:
+            let
+              meta = best[].toMeta()
+              has_supermajority =
+                hasSupermajoritySyncParticipation(meta.num_active_participants)
+            if not meta.has_finality or not has_supermajority:
+              dag.lcDataStore.cache.sealTailSlot = bid.slot + 1
           dag.cacheLightClientData(forkyState, forkyBlck,
             finalized_checkpoint = finalized_checkpoint,
             current_period_best_update = best,
@@ -1073,22 +1093,27 @@ proc processHeadChangeForLightClient*(dag: ChainDAGRef) =
   ## Note that `dag.finalizedHead` is not yet updated when this is called.
   if not dag.shouldImportLcData:
     return
-  if dag.head.slot < dag.lcDataStore.cache.tailSlot:
+  let tailSlot = dag.lcDataStore.cache.tailSlot
+  if dag.head.slot < tailSlot:
     return
 
   # Commit best light client data for non-finalized periods
   let
     headPeriod = dag.head.slot.sync_committee_period
-    lowSlot = max(dag.lcDataStore.cache.tailSlot, dag.finalizedHead.slot)
+    lowSlot = max(tailSlot, dag.finalizedHead.slot)
     lowPeriod = lowSlot.sync_committee_period
+    lowBlockSlot = max(tailSlot, dag.finalizedHead.blck.slot)
   var blck = dag.head
   for period in countdown(headPeriod, lowPeriod):
     blck = blck.get_ancestor((period + 1).start_slot - 1)
-    if blck == nil or blck.slot < lowSlot:
+    if blck == nil or blck.slot < lowBlockSlot:
       break
-    dag.lcDataStore.db.putBestUpdate(
-      blck.slot.sync_committee_period,
-      dag.getLightClientData(blck.bid).current_period_best_update[])
+    if blck.slot < period.start_slot:
+      const update = default(ForkedLightClientUpdate)
+      dag.lcDataStore.db.putBestUpdate(period, update)
+    else:
+      dag.lcDataStore.db.putBestUpdate(
+        period, dag.getLightClientData(blck.bid).current_period_best_update[])
 
   # Update latest light client data
   template latest(): untyped = dag.lcDataStore.cache.latest
@@ -1175,7 +1200,9 @@ proc processFinalizationForLightClient*(
     newFinalizedPeriod = dag.finalizedHead.slot.sync_committee_period
   if newFinalizedPeriod > oldFinalizedPeriod:
     for period in countdown(newFinalizedPeriod - 1, oldFinalizedPeriod):
-      if dag.lcDataStore.cache.tailSlot > period.start_slot:
+      let tailSlot = max(
+        dag.lcDataStore.cache.tailSlot, dag.lcDataStore.cache.sealTailSlot)
+      if tailSlot > period.start_slot:
         break
       debug "Best LC update sealed",
         period, update = dag.lcDataStore.db.getBestUpdate(period)

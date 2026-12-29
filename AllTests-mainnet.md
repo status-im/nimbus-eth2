@@ -756,9 +756,12 @@ AllTests-mainnet
 + Altair at genesis                                                                          OK
 + Empty epochs after genesis                                                                 OK
 + Init from checkpoint                                                                       OK
++ Init from checkpoint - Incomplete periods                                                  OK
 + Light client sync                                                                          OK
 + Pre-Altair                                                                                 OK
++ Reorg into later period                                                                    OK
 + Restart with backfill import                                                               OK
++ Restart with low sync committee participation                                              OK
 ```
 ## Light client block data [Preset: mainnet]
 ```diff
