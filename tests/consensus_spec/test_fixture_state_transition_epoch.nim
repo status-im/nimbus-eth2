@@ -32,12 +32,14 @@ template runSuiteImpl(
         var cache {.inject, used.}: StateCache
         template state: untyped {.inject, used.} = preState[]
         template cfg: untyped {.inject, used.} = defaultRuntimeConfig
-        when consensusFork == ConsensusFork.Phase0:
-          var epochInfo {.inject.}: phase0.EpochInfo
-          init(epochInfo, preState[])
-          epochInfo.process_attestations(state, cache)
-        else:
-          var epochInfo {.inject.} = altair.EpochInfo.init(preState[])
+        template initEpochInfo: untyped {.inject, used.} =
+          when consensusFork == ConsensusFork.Phase0:
+            var info: phase0.EpochInfo
+            info.init(state)
+            info.process_attestations(state, cache)
+            info
+          else:
+            altair.EpochInfo.init(state)
 
         if transitionProc.isOk:
           let postState = parseTest(
@@ -48,8 +50,6 @@ template runSuiteImpl(
           check: not fileExists(testDir/"post.ssz_snappy")
 
 const izarSkippedSuites = [
-  # Not implemented
-  "Proposer lookahead", "PTC window",
   # No test vectors
   "Pending consolidations"]
 
@@ -79,13 +79,14 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
     when consensusFork >= ConsensusFork.Izar:
       process_justification_and_finalization(state)
     else:
-      process_justification_and_finalization(state, epochInfo.balances)
+      process_justification_and_finalization(state, initEpochInfo().balances)
     Result[void, cstring].ok()
 
   runSuite(consensusFork, RegistryUpdatesDir, "Registry updates"):
     process_registry_updates(cfg, state, cache)
 
   runSuite(consensusFork, RewardsAndPenaltiesDir, "Rewards and penalties"):
+    var epochInfo = initEpochInfo()
     when consensusFork == ConsensusFork.Phase0:
       process_rewards_and_penalties(state, epochInfo)
     else:
@@ -93,7 +94,7 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
     Result[void, cstring].ok()
 
   runSuite(consensusFork, SlashingsDir, "Slashings"):
-    process_slashings(state, epochInfo.balances.current_epoch)
+    process_slashings(state, initEpochInfo().balances.current_epoch)
     Result[void, cstring].ok()
 
   when consensusFork < ConsensusFork.Heze:
@@ -130,7 +131,7 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
       SyncCommitteeDir     = RootDir/"sync_committee_updates"
 
     runSuite(consensusFork, InactivityDir, "Inactivity"):
-      process_inactivity_updates(cfg, state, epochInfo)
+      process_inactivity_updates(cfg, state, initEpochInfo())
       Result[void, cstring].ok()
 
     runSuite(consensusFork, ParticipationFlagDir,

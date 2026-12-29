@@ -2391,7 +2391,7 @@ func translate_participation(
           add_flag(state.previous_epoch_participation[vidx], flag_index)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-get_index_for_new_builder
-func get_index_for_new_builder(
+func get_index_for_new_builder*(
     state: gloas.BeaconState | heze.BeaconState | izar.BeaconState,
     index: var BuilderIndex): BuilderIndex =
   while index < state.builders.lenu64:
@@ -2413,15 +2413,16 @@ func builder_execution_address*(
   execution_address
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-add_builder_to_registry
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-add_builder_to_registry
 func add_builder_to_registry*(
     state: var (gloas.BeaconState | heze.BeaconState | izar.BeaconState),
     bucket_sorted_builders: var BucketSortedValidators,
-    pubkey: ValidatorPubKey, version: uint8,
+    pubkey: ValidatorPubKey | XMSSPubkey, version: uint8,
     execution_address: ExecutionAddress, amount: Gwei, slot: Slot,
     next_index: var BuilderIndex) =
   let
     index = get_index_for_new_builder(state, next_index)
-    builder = Builder(
+    builder = typeof(state.builders.item(0))(
       pubkey: pubkey,
       version: version,
       execution_address: execution_address,
@@ -2531,6 +2532,7 @@ func onboard_builders_from_pending_deposits*(
 # {.closure.} prevents stack overflow from inline expansion.
 # See: https://github.com/nim-lang/Nim/issues/25287
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-compute_ptc
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-compute_ptc
 iterator compute_ptc*(
     state: gloas.BeaconState | heze.BeaconState | izar.BeaconState, slot: Slot,
     cache: var StateCache): ValidatorIndex {.closure.} =
@@ -2550,7 +2552,11 @@ iterator compute_ptc*(
     indices.add(committee)
 
   for candidate_index in compute_balance_weighted_selection(
-      state, indices, seed, size=PTC_SIZE, shuffle_indices=false):
+      state, indices, seed,
+      # [Modified in Izar]
+      size=(when typeof(state).kind >= ConsensusFork.Izar: PTC_SIZE_IZAR
+            else: PTC_SIZE),
+      shuffle_indices=false):
     yield candidate_index
 
 # {.closure.} prevents stack overflow from inline expansion.

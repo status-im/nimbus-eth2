@@ -37,7 +37,8 @@ template getBucketNumber(h: ValidatorPubKey | XMSSPubkey): uint =
   ((h.toRaw[0] * 256 + h.toRaw[1]) and BUCKET_MASK)
 
 func sortValidatorBuckets*(
-    validators: seq[Builder] | seq[Validator] | seq[izar.Validator]):
+    validators: seq[Builder] | seq[izar.Builder] | seq[Validator] |
+                seq[izar.Validator]):
     ref BucketSortedValidators {.noinline.} =
   var bucketSizes: array[NUM_BUCKETS, uint]
   for validator in validators:
@@ -72,7 +73,8 @@ func add*(
   bucketSortedValidators.extraItems.add validatorIndex
 
 func findValidatorIndex*(
-    validators: seq[Builder] | seq[Validator] | seq[izar.Validator],
+    validators: seq[Builder] | seq[izar.Builder] | seq[Validator] |
+                seq[izar.Validator],
     bsv: BucketSortedValidators, pubkey: ValidatorPubKey | XMSSPubkey):
     Opt[ValidatorIndex] =
   for validatorIndex in bsv.extraItems:
