@@ -246,19 +246,32 @@ proc verify*(f: EraFile, cfg: RuntimeConfig): Result[Eth2Digest, string] =
         if blck[].root != state[].get_block_root_at_slot(blck[].slot):
           return err("Block does not match state")
         if slot > GENESIS_SLOT:
+          let proposer = blck[].proposer_index
+          if state[].kind >= ConsensusFork.Izar and
+              blck[].kind >= ConsensusFork.Izar:
+            template izarState: untyped = state[].izarData.data
+            template izarBlck: untyped = blck[].izarData
+            if proposer >= izarState.validators.lenu64:
+              return err("Invalid proposer in block")
+            if not verify_block_signature(
+                cfg.forkAtEpoch(slot.epoch), izarState.genesis_validators_root,
+                slot, izarBlck.root, izarState.validators.item(proposer).pubkey,
+                izarBlck.signature):
+              return err("Invalid block signature")
+            continue
+
           let
-            proposer = blck[].proposer_index
             key = withState(state[]):
               when consensusFork >= ConsensusFork.Izar:
-                debugIzarComment "needs xmss_verify"
-                return err("Izar block signatures can't be verified yet")
+                debugIzarComment "pre-Izar blocks need BLS keys"
+                return err("Pre-Izar block signatures can't be verified")
               else:
                 if proposer >= forkyState.data.validators.lenu64:
                   return err("Invalid proposer in block")
                 forkyState.data.validators.item(proposer).pubkey
             signature = withBlck(blck[]):
               when consensusFork >= ConsensusFork.Izar:
-                return err("Izar block signatures can't be verified yet")
+                return err("Izar block in pre-Izar era")
               else:
                 forkyBlck.signature
             cooked = key.load()

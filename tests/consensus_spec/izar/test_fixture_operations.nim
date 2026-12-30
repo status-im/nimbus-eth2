@@ -92,17 +92,11 @@ suite baseDescription & "Attestation " & preset():
     # This returns the proposer reward for including the attestation, which
     # isn't tested here.
     discard ? process_attestation(
-      preState, attestation, {strictVerification, skipBlsValidation},
+      preState, attestation, {strictVerification},
       base_reward_per_increment, parent_slot, cache)
     ok()
 
   for path in walkTests(OpAttestationsDir):
-    debugIzarComment "needs xmss_verify"
-    if path in ["invalid_attestation_signature",
-                "invalid_signature_of_legacy_key_attester",
-                "invalid_signatures_in_committee_order"] or
-        (const_preset == "minimal" and path == "invalid_committee_index"):
-      continue
     runTest[izar.Attestation, typeof applyAttestation](
       OpAttestationsDir, "Attestation", "attestation", applyAttestation, path)
 
@@ -112,18 +106,11 @@ suite baseDescription & "Attester Slashing " & preset():
       Result[void, cstring] =
     var cache: StateCache
     check (? process_attester_slashing(
-      defaultRuntimeConfig, preState, attesterSlashing, {skipBlsValidation},
+      defaultRuntimeConfig, preState, attesterSlashing, {},
       get_state_exit_queue_info(preState), cache))[0] > 0.Gwei
     ok()
 
   for path in walkTests(OpAttSlashingDir):
-    debugIzarComment "needs xmss_verify"
-    if path in ["invalid_att1_bad_replaced_index",
-                "invalid_att2_bad_replaced_index",
-                "invalid_incorrect_sig_1",
-                "invalid_incorrect_sig_1_and_2",
-                "invalid_incorrect_sig_2"]:
-      continue
     runTest[izar.AttesterSlashing, typeof applyAttesterSlashing](
       OpAttSlashingDir, "Attester Slashing", "attester_slashing",
       applyAttesterSlashing, path)
@@ -204,15 +191,10 @@ suite baseDescription & "Execution Payload Bid " & preset():
     var cache: StateCache
     let parent_slot = preState.latest_execution_payload_bid.slot
     check (? process_execution_payload_bid(
-      defaultRuntimeConfig, preState, signedBid, {skipBlsValidation},
-      cache)) == parent_slot
+      defaultRuntimeConfig, preState, signedBid, cache)) == parent_slot
     ok()
 
   for path in walkTests(OpExecutionPayloadBidDir):
-    debugIzarComment "needs xmss_verify"
-    if path ==
-        "process_execution_payload_bid_invalid_signature_regular_builder":
-      continue
     runTest[izar.SignedExecutionPayloadBid, typeof applyExecutionPayloadBid](
       OpExecutionPayloadBidDir, "Execution Payload Bid",
       "execution_payload_bid", applyExecutionPayloadBid, path)
@@ -236,18 +218,11 @@ suite baseDescription & "Proposer Slashing " & preset():
       Result[void, cstring] =
     var cache: StateCache
     check (? process_proposer_slashing(
-      defaultRuntimeConfig, preState, proposerSlashing, {skipBlsValidation},
+      defaultRuntimeConfig, preState, proposerSlashing, {},
       get_state_exit_queue_info(preState), cache))[0] > 0.Gwei
     ok()
 
   for path in walkTests(OpProposerSlashingDir):
-    debugIzarComment "needs xmss_verify"
-    if path in ["invalid_incorrect_sig_1",
-                "invalid_incorrect_sig_1_and_2",
-                "invalid_incorrect_sig_1_and_2_swap",
-                "invalid_incorrect_sig_2",
-                "invalid_proposer_outside_attesting_set_unsigned_header"]:
-      continue
     runTest[izar.ProposerSlashing, typeof applyProposerSlashing](
       OpProposerSlashingDir, "Proposer Slashing", "proposer_slashing",
       applyProposerSlashing, path)

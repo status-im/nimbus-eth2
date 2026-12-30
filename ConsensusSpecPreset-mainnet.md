@@ -3928,6 +3928,7 @@ ConsensusSpecPreset-mainnet
 + [Invalid] EF - Izar - Operations - Attestation - invalid_after_max_inclusion_slot          OK
 + [Invalid] EF - Izar - Operations - Attestation - invalid_attestation_data_index_not_zero   OK
 + [Invalid] EF - Izar - Operations - Attestation - invalid_attestation_data_index_too_high   OK
++ [Invalid] EF - Izar - Operations - Attestation - invalid_attestation_signature             OK
 + [Invalid] EF - Izar - Operations - Attestation - invalid_bad_source_root                   OK
 + [Invalid] EF - Izar - Operations - Attestation - invalid_before_inclusion_delay            OK
 + [Invalid] EF - Izar - Operations - Attestation - invalid_committee_index                   OK
@@ -3990,15 +3991,20 @@ ConsensusSpecPreset-mainnet
 ```diff
 + [Invalid] EF - Izar - Operations - Attester Slashing - invalid_all_empty_indices           OK
 + [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att1_bad_extra_index        OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att1_bad_replaced_index     OK
 + [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att1_duplicate_index_double OK
 + [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att1_duplicate_index_normal OK
 + [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att1_empty_indices          OK
 + [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att1_high_index             OK
 + [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att2_bad_extra_index        OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att2_bad_replaced_index     OK
 + [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att2_duplicate_index_double OK
 + [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att2_duplicate_index_normal OK
 + [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att2_empty_indices          OK
 + [Invalid] EF - Izar - Operations - Attester Slashing - invalid_att2_high_index             OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_incorrect_sig_1             OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_incorrect_sig_1_and_2       OK
++ [Invalid] EF - Izar - Operations - Attester Slashing - invalid_incorrect_sig_2             OK
 + [Invalid] EF - Izar - Operations - Attester Slashing - invalid_no_double_or_surround       OK
 + [Invalid] EF - Izar - Operations - Attester Slashing - invalid_participants_already_slashe OK
 + [Invalid] EF - Izar - Operations - Attester Slashing - invalid_same_data                   OK
@@ -4107,6 +4113,7 @@ ConsensusSpecPreset-mainnet
 + [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_i OK
 + [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_i OK
 + [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_i OK
++ [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_i OK
 + [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_n OK
 + [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_s OK
 + [Invalid] EF - Izar - Operations - Execution Payload Bid - process_execution_payload_bid_w OK
@@ -4152,9 +4159,14 @@ ConsensusSpecPreset-mainnet
 + [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_headers_are_same_sigs_are_d OK
 + [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_headers_are_same_sigs_are_s OK
 + [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_incorrect_proposer_index    OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_incorrect_sig_1             OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_incorrect_sig_1_and_2       OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_incorrect_sig_1_and_2_swap  OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_incorrect_sig_2             OK
 + [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_proposer_is_not_activated   OK
 + [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_proposer_is_slashed         OK
 + [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_proposer_is_withdrawn       OK
++ [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_proposer_outside_attesting_ OK
 + [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_proposer_withdrawable_curre OK
 + [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_slots_of_different_epochs   OK
 + [Invalid] EF - Izar - Operations - Proposer Slashing - invalid_slots_same_epoch_different_ OK
@@ -5091,6 +5103,37 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_execution_payload_envelope__valid_max_withdrawal_requests                    OK
 + heze - gossip_execution_payload_envelope__valid_max_withdrawals                            OK
 + heze - gossip_execution_payload_envelope__valid_pq_registration_requests                   OK
++ izar - gossip_execution_payload_envelope__ignore_block_unseen                              OK
++ izar - gossip_execution_payload_envelope__ignore_duplicate                                 OK
++ izar - gossip_execution_payload_envelope__ignore_pre_finalized                             OK
++ izar - gossip_execution_payload_envelope__reject_block_failed_validation                   OK
++ izar - gossip_execution_payload_envelope__reject_block_hash_mismatch                       OK
++ izar - gossip_execution_payload_envelope__reject_builder_index_mismatch                    OK
++ izar - gossip_execution_payload_envelope__reject_empty_transaction                         OK
++ izar - gossip_execution_payload_envelope__reject_execution_requests_root_mismatch          OK
++ izar - gossip_execution_payload_envelope__reject_gas_limit_mismatch                        OK
++ izar - gossip_execution_payload_envelope__reject_incorrect_timestamp                       OK
++ izar - gossip_execution_payload_envelope__reject_invalid_block_hash                        OK
++ izar - gossip_execution_payload_envelope__reject_invalid_signature                         OK
++ izar - gossip_execution_payload_envelope__reject_parent_beacon_block_root_mismatch         OK
++ izar - gossip_execution_payload_envelope__reject_parent_hash_mismatch                      OK
++ izar - gossip_execution_payload_envelope__reject_prev_randao_mismatch                      OK
++ izar - gossip_execution_payload_envelope__reject_slot_mismatch                             OK
++ izar - gossip_execution_payload_envelope__reject_too_many_transactions                     OK
++ izar - gossip_execution_payload_envelope__reject_too_many_transactions_parent_gas_limit    OK
++ izar - gossip_execution_payload_envelope__reject_too_many_transactions_withheld_parent     OK
++ izar - gossip_execution_payload_envelope__reject_withdrawals_mismatch                      OK
++ izar - gossip_execution_payload_envelope__valid                                            OK
++ izar - gossip_execution_payload_envelope__valid_max_builder_deposit_requests               OK
++ izar - gossip_execution_payload_envelope__valid_max_builder_exit_requests                  OK
++ izar - gossip_execution_payload_envelope__valid_max_builder_pq_registration_requests       OK
++ izar - gossip_execution_payload_envelope__valid_max_consolidation_requests                 OK
++ izar - gossip_execution_payload_envelope__valid_max_transactions                           OK
++ izar - gossip_execution_payload_envelope__valid_max_transactions_parent_gas_limit          OK
++ izar - gossip_execution_payload_envelope__valid_max_transactions_withheld_parent           OK
++ izar - gossip_execution_payload_envelope__valid_max_validator_pq_registration_requests     OK
++ izar - gossip_execution_payload_envelope__valid_max_withdrawal_requests                    OK
++ izar - gossip_execution_payload_envelope__valid_max_withdrawals                            OK
 ```
 ## EF - Networking - Gossip - Payload Attestation Message [Preset: mainnet]
 ```diff
@@ -8207,10 +8250,12 @@ ConsensusSpecPreset-mainnet
 ```
 ## EF - izar - Sanity - Blocks  [Preset: mainnet]
 ```diff
++ [Invalid] EF - izar - Sanity - Blocks - invalid_all_zeroed_sig [Preset: mainnet]           OK
 + [Invalid] EF - izar - Sanity - Blocks - invalid_attester_slashing_signatures_one_over_limi OK
 + [Invalid] EF - izar - Sanity - Blocks - invalid_attester_slashing_signatures_over_limit [P OK
 + [Invalid] EF - izar - Sanity - Blocks - invalid_duplicate_attester_slashing_same_block [Pr OK
 + [Invalid] EF - izar - Sanity - Blocks - invalid_duplicate_proposer_slashings_same_block [P OK
++ [Invalid] EF - izar - Sanity - Blocks - invalid_incorrect_block_sig [Preset: mainnet]      OK
 + [Invalid] EF - izar - Sanity - Blocks - invalid_incorrect_proposer_index_sig_from_expected OK
 + [Invalid] EF - izar - Sanity - Blocks - invalid_incorrect_proposer_index_sig_from_proposer OK
 + [Invalid] EF - izar - Sanity - Blocks - invalid_incorrect_state_root [Preset: mainnet]     OK
@@ -8790,22 +8835,22 @@ ConsensusSpecPreset-mainnet
 + ForkChoice - mainnet/izar/fork_choice/on_block/pyspec_tests/proposer_boost                 OK
 + ForkChoice - mainnet/izar/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_block  OK
 + ForkChoice - mainnet/izar/fork_choice/on_block/pyspec_tests/proposer_boost_root_same_slot_ OK
-  ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut Skip
-  ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut Skip
 + ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
 + ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
 + ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
 + ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
-  ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut Skip
-  ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut Skip
-  ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut Skip
-  ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut Skip
-  ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut Skip
-  ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut Skip
 + ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
-  ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut Skip
-  ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut Skip
-  ForkChoice - mainnet/izar/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo Skip
++ ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/izar/fork_choice/on_execution_payload_envelope/pyspec_tests/on_execut OK
++ ForkChoice - mainnet/izar/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo OK
 + ForkChoice - mainnet/izar/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo OK
 + ForkChoice - mainnet/izar/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo OK
 + ForkChoice - mainnet/izar/fork_choice/on_payload_attestation_message/pyspec_tests/on_paylo OK

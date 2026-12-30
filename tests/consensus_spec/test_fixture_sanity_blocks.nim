@@ -5,21 +5,35 @@
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
 # at your option. This file may not be copied, modified, or distributed except according to those terms.
 
-{.push raises: [], gcsafe.}
+{.push raises: [].}
 {.used.}
 
 import
   chronicles,
+  yaml,
   ../../beacon_chain/spec/[helpers, state_transition, state_transition_epoch],
   ./os_ops,
   ../testutil
 
-from std/sequtils import countIt
+from std/streams import close, openFileStream
 from ../../beacon_chain/spec/presets import
   const_preset, defaultRuntimeConfig, readRuntimeConfig
 from ./fixtures_utils import
   SSZ, SszTestsDir, hash_tree_root, loadBlock,
   loadForkedState, parseTest, readSszBytes, toSszType
+
+type
+  BlocksInfo = object
+    blocks_count: int
+    bls_setting {.defaultVal: 1.}: int
+
+proc getBlocksInfo(testPath: string): BlocksInfo
+    {.raises: [IOError, OSError, YamlConstructionError, YamlParserError].} =
+  var blocksInfo: BlocksInfo
+  let s = openFileStream(testPath/"meta.yaml")
+  defer: close(s)
+  yaml.load(s, blocksInfo)
+  blocksInfo
 
 proc runTest(
     consensusFork: static ConsensusFork,
@@ -37,22 +51,15 @@ proc runTest(
           readRuntimeConfig(testPath/"config.yaml")[0]
         else:
           defaultRuntimeConfig
+      blocksInfo = getBlocksInfo(testPath)
+      flags: UpdateFlags =
+        if blocksInfo.bls_setting == 2: {skipBlsValidation} else: {}
     var
       fhPreState = loadForkedState(testPath/"pre.ssz_snappy", consensusFork)
       cache = StateCache()
       info = ForkedEpochInfo()
 
-    const flags: UpdateFlags =
-      when consensusFork >= ConsensusFork.Izar:
-        debugIzarComment "needs xmss_verify"
-        {skipBlsValidation}
-      else:
-        {}
-
-    # In test cases with more than 10 blocks the first 10 aren't 0-prefixed,
-    # so purely lexicographic sorting wouldn't sort properly.
-    let numBlocks = walkPattern(testPath/"blocks_*.ssz_snappy").countIt(true)
-    for i in 0 ..< numBlocks:
+    for i in 0 ..< blocksInfo.blocks_count:
       let blck = loadBlock(
         testPath/"blocks_" & $i & ".ssz_snappy", consensusFork,
         validateBlockHash = hasPostState)
@@ -67,7 +74,7 @@ proc runTest(
         let res = state_transition(
           cfg, fhPreState[], blck, cache, info, flags,
           noRollback)
-        doAssert (i + 1 < numBlocks) or not res.isOk(),
+        doAssert (i + 1 < blocksInfo.blocks_count) or not res.isOk(),
           "We didn't expect these invalid blocks to be processed"
 
     if hasPostState:
@@ -89,10 +96,6 @@ template runForkBlockTests(consensusFork: static ConsensusFork) =
 
   suite "EF - " & forkName & " - Sanity - Blocks " & preset():
     for kind, path in walkDir(SanityBlocksDir, relative = true, checkDir = true):
-      when consensusFork >= ConsensusFork.Izar:
-        debugIzarComment "needs xmss_verify"
-        if path in ["invalid_all_zeroed_sig", "invalid_incorrect_block_sig"]:
-          continue
       consensusFork.runTest(
         "EF - " & forkName & " - Sanity - Blocks",
         SanityBlocksDir, suiteName, path)

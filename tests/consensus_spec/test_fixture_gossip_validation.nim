@@ -182,9 +182,6 @@ template gossipTest(
       pool {.inject, used.} = newClone(ValidatorChangePool.init(dag))
       syncCommitteePool {.inject, used.} =
         newClone(SyncCommitteeMsgPool.init(rng, dag.cfg))
-    when consensusFork >= ConsensusFork.Izar:
-      debugIzarComment "needs xmss_verify"
-      dag.updateFlags.incl skipBlsValidation
     defer:
       dag.db.close()
       batchCrypto.close()
@@ -527,7 +524,7 @@ gossipSuite(
   runGossipPayloadAttestationMessage)
 gossipSuite(
   "Execution Payload Envelope",
-  "gossip_execution_payload_envelope", ConsensusFork.Heze,
+  "gossip_execution_payload_envelope", ConsensusFork.Izar,
   runGossipExecutionPayloadEnvelope)
 gossipSuite(
   "Proposer Preferences", "gossip_proposer_preferences", ConsensusFork.Heze,

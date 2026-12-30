@@ -260,7 +260,10 @@ proc check_proposer_slashing*(
     state: var ForkedHashedBeaconState, proposer_slashing: SomeProposerSlashing,
     flags: UpdateFlags): Result[ValidatorIndex, cstring] =
   withState(state):
-    check_proposer_slashing(forkyState.data, proposer_slashing, flags)
+    when consensusFork >= ConsensusFork.Izar:
+      err("check_proposer_slashing: pre-Izar slashing on Izar state")
+    else:
+      check_proposer_slashing(forkyState.data, proposer_slashing, flags)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.6/specs/phase0/beacon-chain.md#proposer-slashings
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_proposer_slashing
@@ -1689,22 +1692,20 @@ proc can_process_execution_payload_bid*(
 type SomeGloasBeaconBlock =
   gloas.BeaconBlock | gloas.SigVerifiedBeaconBlock | gloas.TrustedBeaconBlock
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.13/specs/gloas/beacon-chain.md#new-process_execution_payload_bid
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_execution_payload_bid
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/beacon-chain.md#new-process_execution_payload_bid
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/beacon-chain.md#modified-process_execution_payload_bid
 proc process_execution_payload_bid*(
     cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState |
                                     izar.BeaconState),
     signed_bid: gloas.SignedExecutionPayloadBid |
                 izar.SignedExecutionPayloadBid,
-    flags: UpdateFlags, cache: var StateCache): Result[Slot, cstring] =
-  debugIzarComment "needs xmss_verify; rm `flags` here and in callers after"
+    cache: var StateCache): Result[Slot, cstring] =
   template bid: untyped = signed_bid.message
   let
     builder_index = bid.builder_index
     amount = bid.value
 
-  ? cfg.can_process_execution_payload_bid(
-    state, signed_bid, state.slot, flags)
+  ? cfg.can_process_execution_payload_bid(state, signed_bid, state.slot)
 
   # Record the pending payment if there is some payment
   if amount > 0.Gwei:
@@ -2256,7 +2257,7 @@ proc verify_execution_payload_envelope*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#block-processing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/beacon-chain.md#block-processing
 proc process_block*(
     cfg: RuntimeConfig,
     state: var gloas.BeaconState, blck: gloas.SomeBeaconBlock,
@@ -2269,7 +2270,7 @@ proc process_block*(
   ? process_block_header(state, blck, flags, cache)
   ? process_withdrawals(state)
   let parent_slot = ? process_execution_payload_bid(
-    cfg, state, blck.body.signed_execution_payload_bid, flags, cache)
+    cfg, state, blck.body.signed_execution_payload_bid, cache)
   ? process_randao(state, blck.body, flags, cache)
   ? process_eth1_data(state, blck.body)
 
@@ -2288,7 +2289,7 @@ proc process_block*(
 
   ok(operations_rewards)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/beacon-chain.md#modified-process_block
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/heze/beacon-chain.md#modified-process_block
 proc process_block*(
     cfg: RuntimeConfig,
     state: var heze.BeaconState, blck: heze.SomeBeaconBlock,
@@ -2301,7 +2302,7 @@ proc process_block*(
   ? process_block_header(state, blck, flags, cache)
   ? process_withdrawals(state)
   let parent_slot = ? process_execution_payload_bid(
-    cfg, state, blck.body.signed_execution_payload_bid, flags, cache)
+    cfg, state, blck.body.signed_execution_payload_bid, cache)
   ? process_randao(state, blck.body, flags, cache)
 
   let
@@ -2316,7 +2317,7 @@ proc process_block*(
 
   ok(operations_rewards)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_block
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/beacon-chain.md#modified-process_block
 proc process_block*(
     cfg: RuntimeConfig,
     state: var izar.BeaconState, blck: izar.SomeBeaconBlock,
@@ -2329,7 +2330,7 @@ proc process_block*(
   ? process_block_header(state, blck, flags, cache)
   ? process_withdrawals(state)
   let parent_slot = ? process_execution_payload_bid(
-    cfg, state, blck.body.signed_execution_payload_bid, flags, cache)
+    cfg, state, blck.body.signed_execution_payload_bid, cache)
   ? process_randao(state, blck.body, cache)
 
   let base_reward_per_increment =

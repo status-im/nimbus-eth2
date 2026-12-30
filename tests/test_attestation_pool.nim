@@ -418,14 +418,17 @@ suite "Attestation pool electra processing" & preset():
   test "Aggregated attestations with disjoint committee bits into a single on-chain aggregate" & preset():
     proc verifyAttestationSignature(attestation: electra.Attestation): bool =
       withState(state[]):
-        let
-          fork = pool.dag.cfg.forkAtEpoch(forkyState.data.slot.epoch)
-          attesting_indices =
-            forkyState.data.get_attesting_indices(attestation, cache)
-        verify_attestation_signature(
-          fork, pool.dag.genesis_validators_root, attestation.data,
-          attesting_indices.mapIt(forkyState.data.validators.item(it).pubkey),
-          attestation.signature)
+        when consensusFork >= ConsensusFork.Izar:
+          raiseAssert "Electra attestation on Izar state"
+        else:
+          let
+            fork = pool.dag.cfg.forkAtEpoch(forkyState.data.slot.epoch)
+            attesting_indices =
+              forkyState.data.get_attesting_indices(attestation, cache)
+          verify_attestation_signature(
+            fork, pool.dag.genesis_validators_root, attestation.data,
+            attesting_indices.mapIt(forkyState.data.validators.item(it).pubkey),
+            attestation.signature)
 
     let
       bc0 = get_beacon_committee(
@@ -983,14 +986,17 @@ suite "Attestation pool electra processing" & preset():
 
     proc verifyAttestationSignature(attestation: electra.Attestation): bool =
       withState(state[]):
-        let
-          fork = pool.dag.cfg.forkAtEpoch(forkyState.data.slot.epoch)
-          attesting_indices =
-            forkyState.data.get_attesting_indices(attestation, cache)
-        verify_attestation_signature(
-          fork, pool.dag.genesis_validators_root, attestation.data,
-          attesting_indices.mapIt(forkyState.data.validators.item(it).pubkey),
-          attestation.signature)
+        when consensusFork >= ConsensusFork.Izar:
+          raiseAssert "Electra attestation on Izar state"
+        else:
+          let
+            fork = pool.dag.cfg.forkAtEpoch(forkyState.data.slot.epoch)
+            attesting_indices =
+              forkyState.data.get_attesting_indices(attestation, cache)
+          verify_attestation_signature(
+            fork, pool.dag.genesis_validators_root, attestation.data,
+            attesting_indices.mapIt(forkyState.data.validators.item(it).pubkey),
+            attestation.signature)
 
     check:
       verifyAttestationSignature(att0)
@@ -1088,14 +1094,17 @@ suite "Attestation pool electra processing" & preset():
       cache: var StateCache,
       attestation: electra.Attestation): bool =
     withState(state[]):
-      let
-        fork = pool.dag.cfg.forkAtEpoch(forkyState.data.slot.epoch)
-        attesting_indices =
-          forkyState.data.get_attesting_indices(attestation, cache)
-      verify_attestation_signature(
-        fork, pool.dag.genesis_validators_root, attestation.data,
-        attesting_indices.mapIt(forkyState.data.validators.item(it).pubkey),
-        attestation.signature)
+      when consensusFork >= ConsensusFork.Izar:
+        raiseAssert "Electra attestation on Izar state"
+      else:
+        let
+          fork = pool.dag.cfg.forkAtEpoch(forkyState.data.slot.epoch)
+          attesting_indices =
+            forkyState.data.get_attesting_indices(attestation, cache)
+        verify_attestation_signature(
+          fork, pool.dag.genesis_validators_root, attestation.data,
+          attesting_indices.mapIt(forkyState.data.validators.item(it).pubkey),
+          attestation.signature)
 
   test "Aggregating across committees" & preset():
     # Add attestation from different committee

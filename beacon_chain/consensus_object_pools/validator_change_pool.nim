@@ -195,7 +195,10 @@ func addMessage*(
 
 proc validateValidatorChangeMessage(
     _: RuntimeConfig, state: ForkyBeaconState, msg: ProposerSlashing): bool =
-  check_proposer_slashing(state, msg, {}).isOk
+  when typeof(state).kind >= ConsensusFork.Izar:
+    false
+  else:
+    check_proposer_slashing(state, msg, {}).isOk
 proc validateValidatorChangeMessage(
     _: RuntimeConfig, state: ForkyBeaconState,
     msg: electra.AttesterSlashing | gloas.AttesterSlashing): bool =
@@ -206,7 +209,10 @@ proc validateValidatorChangeMessage(
 proc validateValidatorChangeMessage(
     cfg: RuntimeConfig, state: ForkyBeaconState,
     msg: SignedVoluntaryExit): bool =
-  check_voluntary_exit(cfg, state, msg, {}).isOk
+  when typeof(state).kind >= ConsensusFork.Izar:
+    false
+  else:
+    check_voluntary_exit(cfg, state, msg, {}).isOk
 proc validateValidatorChangeMessage(
     cfg: RuntimeConfig, state: ForkyBeaconState,
     msg: SignedBLSToExecutionChange): bool =

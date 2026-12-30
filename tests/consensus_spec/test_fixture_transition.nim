@@ -61,15 +61,8 @@ proc runTest(
         doAssert res.isErr(),
           "We didn't expect this invalid block to be processed"
 
-    let
-      anteFlags: UpdateFlags =
-        if transitionInfo.bls_setting == 2: {skipBlsValidation} else: {}
-      postFlags: UpdateFlags =
-        when PostBeaconState.kind >= ConsensusFork.Izar:
-          debugIzarComment "needs xmss_verify"
-          {skipBlsValidation}
-        else:
-          anteFlags
+    let flags: UpdateFlags =
+      if transitionInfo.bls_setting == 2: {skipBlsValidation} else: {}
 
     for i in 0 ..< numBlocks:
       if i <= transitionInfo.fork_block:
@@ -77,14 +70,14 @@ proc runTest(
           blck = loadBlock(
             testPath/"blocks_" & $i & ".ssz_snappy", AnteBeaconBlock.kind)
           res = state_transition(
-            cfg, fhPreState[], blck, cache, info, anteFlags, noRollback)
+            cfg, fhPreState[], blck, cache, info, flags, noRollback)
         checkResult(res, i)
       else:
         let
           blck = loadBlock(
             testPath/"blocks_" & $i & ".ssz_snappy", PostBeaconBlock.kind)
           res = state_transition(
-            cfg, fhPreState[], blck, cache, info, postFlags, noRollback)
+            cfg, fhPreState[], blck, cache, info, flags, noRollback)
         checkResult(res, i)
 
     if hasPostState:
