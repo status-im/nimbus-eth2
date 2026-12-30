@@ -128,7 +128,7 @@ func nextLcSyncTaskDelay*(
           return chronos.seconds(0)
         # Soon
         chronos.seconds(0)
-      elif finalized != optimistic:
+      elif finalized != optimistic or not isNextSyncCommitteeKnown:
         # Current sync committee period
         let
           wallPeriod = wallTime.slotOrZero(timeParams).sync_committee_period
