@@ -2339,7 +2339,7 @@ proc pruneBlocksDAG(dag: ChainDAGRef) =
   for i in 0..<hlen:
     let n = hlen - i - 1
     let head = dag.heads[n]
-    if dag.finalizedHead.blck.isAncestorOf(head):
+    if head.atSlot(dag.finalizedHead.slot).blck == dag.finalizedHead.blck:
       continue
 
     var cur = head.atSlot()
