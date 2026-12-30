@@ -127,6 +127,14 @@ func get_unslashed_active_balance*(
     res += balance.unslashed_balance
   max(EFFECTIVE_BALANCE_INCREMENT.Gwei, res)
 
+func toForkChoiceBalance(
+    validator: phase0.Validator | izar.Validator): ForkChoiceBalance =
+  ForkChoiceBalance(
+    if validator.slashed:
+      distinctBase(validator.effective_balance) or SlashedBit
+    else:
+      distinctBase(validator.effective_balance))
+
 func get_fork_choice_balances*(
     validators: openArray[Validator], epoch: Epoch): seq[ForkChoiceBalance] =
   ## Get the balances from a state as counted for fork choice
@@ -136,11 +144,22 @@ func get_fork_choice_balances*(
     # All non-active validators have a 0 balance
     let validator = addr validators[i]
     if validator[].is_active_validator(epoch):
-      result[i] = ForkChoiceBalance(
-        if validator[].slashed:
-          distinctBase(validator[].effective_balance) or SlashedBit
-        else:
-          distinctBase(validator[].effective_balance))
+      result[i] = validator[].toForkChoiceBalance()
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/fork-choice.md#new-get_fork_choice_indices
+func get_fork_choice_indices(
+    state: izar.BeaconState): lent AttestingSetIndices =
+  ## Return the validators whose latest messages fork choice counts: the core of
+  ## the epoch of ``state``.
+  get_attesting_set(state, get_current_epoch(state)).core
+
+func get_fork_choice_balances*(
+    state: izar.BeaconState): seq[ForkChoiceBalance] =
+  var balances = newSeq[ForkChoiceBalance](state.validators.len)
+  for index in get_fork_choice_indices(state):
+    balances[index] = state.validators.item(index).toForkChoiceBalance()
+
+  balances
 
 proc updateValidatorKeys*(
     dag: ChainDAGRef, state: ForkyBeaconState, head = false) =
@@ -762,6 +781,9 @@ func init*(
 
   withState(state):
     when consensusFork >= ConsensusFork.Gloas:
+      epochRef.ptc_size =
+        when consensusFork >= ConsensusFork.Izar: PTC_SIZE_IZAR
+        else: PTC_SIZE
       for slot, ptc in epochRef.ptc.mpairs:
         var i = 0
         for vidx in dag.cfg.get_ptc(forkyState.data, epochStart + slot.uint64):
@@ -778,8 +800,12 @@ func init*(
     except CatchableError as err:
       raiseAssert err.msg
 
-  epochRef.fork_choice_balances_bytes = snappyEncode(
-    SSZ.encode(get_fork_choice_balances(state.validators, epoch)))
+  epochRef.fork_choice_balances_bytes = withState(state):
+    snappyEncode(SSZ.encode(
+      when consensusFork >= ConsensusFork.Izar:
+        get_fork_choice_balances(forkyState.data)
+      else:
+        get_fork_choice_balances(forkyState.data.validators.asSeq, epoch)))
 
   epochRef
 
@@ -3238,16 +3264,17 @@ proc getEpochPtcs*(
   let epochRef = ? dag.getEpochRef(blck, epoch, preFinalized)
   ok((epochRef.shufflingRef.attester_dependent_root, @(epochRef.ptc)))
 
+proc getProposerIndex*(
+    dag: ChainDAGRef, head: BlockRef, slot: Slot): Opt[ValidatorIndex] =
+  let epochRef = dag.getEpochRef(head.bid, slot.epoch(), false).valueOr:
+    notice "Cannot load EpochRef for given head", head, slot, error
+    return Opt.none(ValidatorIndex)
+
+  epochRef.beacon_proposers[slot.since_epoch_start()]
+
 proc getProposer*(
     dag: ChainDAGRef, head: BlockRef, slot: Slot): Opt[ValidatorIndex] =
-  let
-    epochRef = dag.getEpochRef(head.bid, slot.epoch(), false).valueOr:
-      notice "Cannot load EpochRef for given head", head, slot, error
-      return Opt.none(ValidatorIndex)
-
-    slotInEpoch = slot.since_epoch_start()
-
-  let proposer = epochRef.beacon_proposers[slotInEpoch]
+  let proposer = dag.getProposerIndex(head, slot)
   if proposer.isSome():
     if dag.validatorKey(proposer.get()).isNone():
       # Sanity check - it should never happen that the key cache doesn't contain
@@ -3498,14 +3525,14 @@ proc rebuildIndex*(dag: ChainDAGRef, cancel: proc(): bool {.raises: [], gcsafe.}
       dag.db.delStateRoot(i[0][1], i[0][0])
       dag.db.delState(dag.cfg.consensusForkAtEpoch(i[0][0].epoch), i[1])
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fork-choice.md#is_proposer_equivocation
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/phase0/fork-choice.md#is_proposer_equivocation
 proc is_proposer_equivocation*(dag: ChainDAGRef, root: Eth2Digest): bool =
   let
     blck = dag.getBlockRef(root).valueOr: return false
-    proposer = dag.getProposer(blck, blck.slot).valueOr: return false
+    proposer = dag.getProposerIndex(blck, blck.slot).valueOr: return false
   var count = 0
   for other in dag.heads:
     if blck.slot != other.slot: continue
-    if dag.getProposer(other, other.slot) == Opt.some(proposer):
+    if dag.getProposerIndex(other, other.slot) == Opt.some(proposer):
       inc count
   count > 1

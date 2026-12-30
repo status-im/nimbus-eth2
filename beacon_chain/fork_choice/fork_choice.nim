@@ -47,6 +47,7 @@ func compute_deltas(
 
 func find_head(
     self: var ForkChoiceBackend,
+    cfg: RuntimeConfig,
     current_slot: Slot,
     checkpoints: Checkpoints,
     proposerBoostRoot: Eth2Digest): FcResult[tuple[root: Eth2Digest, full: bool]]
@@ -293,8 +294,9 @@ proc reconfirm_fcr(
   self.update_unrealized_justified(dag)
 
   # Restart confirmation chain if necessary
-  fcr.current_slot_head = (? fcr.find_head(current_slot, self.checkpoints,
-                                           self.checkpoints.proposer_boost_root)).root
+  fcr.current_slot_head = (? fcr.find_head(
+    dag.cfg, current_slot, self.checkpoints,
+    self.checkpoints.proposer_boost_root)).root
   if ? fcr.should_restart_confirmation_chain(confirmed, current_slot):
     reason = "restart/e"
     confirmed = fcr.observed_justified_block_id
@@ -553,7 +555,7 @@ proc process_block*(
         continue
 
       let tally = self.backend.mgetPtcTally(
-        pa.data.beacon_block_root, pa.data.slot)
+        pa.data.beacon_block_root, pa.data.slot, paEpochRef.ptc_size)
       for i in 0 ..< seats.len:
         if seats[i] in attesting:
           tally.voted[i] = true
@@ -606,6 +608,7 @@ proc process_block*(
 
 func find_head(
     self: var ForkChoiceBackend,
+    cfg: RuntimeConfig,
     current_slot: Slot,
     checkpoints: Checkpoints,
     proposerBoostRoot: Eth2Digest
@@ -640,7 +643,7 @@ func find_head(
       break maybeEmptyPreferred
     let parentRoot = parentNode.bid.root
     if not self.proto_array.isFullNode(parentRoot, parentIdx) and
-        not self.should_extend_payload(parentRoot):
+        not self.should_extend_payload(cfg, parentRoot):
       emptyPreferredRoot = parentRoot
 
   # `compute_deltas` accumulated the same-slot (PENDING-only) vote weight into
@@ -671,8 +674,8 @@ func find_head(
     fork_choice_head = shortLog(new_head)
   ok((root: new_head, full: new_head_full))
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fork-choice.md#get_head
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#modified-get_head
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/phase0/fork-choice.md#get_head
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/fork-choice.md#modified-get_head
 proc get_head*(
     self: var ForkChoice, dag: ChainDAGRef,
     wallTime: BeaconTime): FcResult[tuple[root: Eth2Digest, full: bool]] =
@@ -680,10 +683,11 @@ proc get_head*(
   let current_slot = self.checkpoints.time.slotOrZero(dag.timeParams)
   var boostRoot = self.checkpoints.proposer_boost_root
   if current_slot.epoch >= dag.cfg.GLOAS_FORK_EPOCH and not boostRoot.isZero:
-    discard ? self.backend.find_head(current_slot, self.checkpoints, ZERO_HASH)
+    discard ? self.backend.find_head(
+      dag.cfg, current_slot, self.checkpoints, ZERO_HASH)
     if not self.should_apply_proposer_boost(dag):
       boostRoot = ZERO_HASH
-  self.backend.find_head(current_slot, self.checkpoints, boostRoot)
+  self.backend.find_head(dag.cfg, current_slot, self.checkpoints, boostRoot)
 
 proc advance_fcr(
     self: var ForkChoice, dag: ChainDAGRef, blckRef: BlockRef,
