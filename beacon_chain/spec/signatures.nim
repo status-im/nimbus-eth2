@@ -220,6 +220,14 @@ func verify_attestation_signature*(
         return false
     true
 
+func verify_attestation_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest,
+    attestation_data: AttestationData,
+    pubkey: XMSSPubkey, signature: XMSSSignature): bool =
+  let signing_root = compute_attestation_signing_root(
+    fork, genesis_validators_root, attestation_data)
+  xmss_verify(pubkey, signing_root, signature)
+
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/electra/beacon-chain.md#new-is_valid_deposit_signature
 func compute_deposit_signing_root(
     genesis_fork_version: Version,

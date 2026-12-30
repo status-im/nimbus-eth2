@@ -1010,6 +1010,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
                                              SlotNotInNextWallSlotEpochError)
 
       let subnet_id = compute_subnet_for_attestation(
+        node.dag.cfg.consensusForkAtEpoch(epoch),
         get_committee_count_per_slot(shufflingRef), request.slot,
         request.committee_index)
 

@@ -520,6 +520,14 @@ func shortLog*(v: Attestation | TrustedAttestation): auto =
     signature_len: v.signature.len
   )
 
+func shortLog*(v: SingleAttestation): auto =
+  (
+    committee_index: v.committee_index,
+    attester_index: v.attester_index,
+    data: shortLog(v.data),
+    signature: shortLog(v.signature)
+  )
+
 func shortLog*(v: SomeBeaconBlock): auto =
   (
     slot: shortLog(v.slot),
