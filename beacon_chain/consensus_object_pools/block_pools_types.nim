@@ -332,6 +332,10 @@ type
     checkpoints*: FinalityCheckpoints
 
     beacon_proposers*: array[SLOTS_PER_EPOCH, Opt[ValidatorIndex]]
+    beacon_proposer_keys*: seq[XMSSPubkey]
+      ## Keys of `beacon_proposers` by slot since epoch start, empty before
+      ## Izar. The keys that the upgrade to Izar assigns depend on what its
+      ## branch has finalized, so they are kept with the proposers of the branch.
     ptc_size*: uint64
     ptc*: array[SLOTS_PER_EPOCH, array[PTC_SIZE, ValidatorIndex]]
     proposer_dependent_root*: Eth2Digest

@@ -29,6 +29,9 @@ from ../beacon_chain/spec/datatypes/capella import
   SignedBLSToExecutionChangeList
 from ./consensus_spec/fixtures_utils import genesisTestRuntimeConfig
 from ./testbcutil import addHeadBlock
+from ../beacon_chain/spec/leanxmss/signing import
+  LeanXmssMessage, LeanXmssSecretKey, LeanXmssSeed, pubkey, xmss_keygen,
+  xmss_sign
 
 const
   nilPhase0Callback = OnBlockAdded[ConsensusFork.Phase0](nil)
@@ -3196,3 +3199,157 @@ suite "Validators that differ between branches":
           tmpState[], canonicalHead.get.bid.atSlot(), false, cache, {})
         tmpState[].gloasData.data.validators.item(numValidators).pubkey == keyB
         hash_tree_root(tmpState[].gloasData.data) == tmpState[].gloasData.root
+
+suite "Izar proposer keys":
+  setup:
+    const
+      numValidators = SLOTS_PER_EPOCH
+      izarEpoch = Epoch(1)
+      izarSlot = izarEpoch.start_slot
+    let
+      rng = HmacDrbgContext.new()
+      cfg = block:
+        var cfg = genesisTestRuntimeConfig(ConsensusFork.Heze)
+        cfg.IZAR_FORK_EPOCH = izarEpoch
+        cfg
+      keys = block:
+        var keys: seq[LeanXmssSecretKey]
+        for i in 0'u64 ..< numValidators:
+          var seed: LeanXmssSeed
+          seed[0] = byte(i + 1)
+          keys.add xmss_keygen(seed, 2).expect("key")
+        keys
+      genesis = initGenesisState(cfg, numValidators)
+    var
+      taskpool = Taskpool.new()
+      verifier = BatchVerifier.init(rng, taskpool)
+      quarantine = Quarantine.init(cfg)
+      cache: StateCache
+      info: ForkedEpochInfo
+
+    block:
+      template state: untyped = genesis[].hezeData
+      # Tell the payload of genesis, that no block extends, from no payload
+      state.data.latest_execution_payload_bid.block_hash.data[0] = 1
+      state.data.latest_block_header.body_root = hash_tree_root(
+        get_initial_beacon_block(state).message.body)
+      for i, key in keys:
+        var registration = heze.ValidatorPQRegistration(
+          validator_index: i.uint64, target_index: i.uint64,
+          slot: GENESIS_SLOT)
+        let pubkey = key.pubkey
+        assign(registration.pq_data.data.toOpenArray(0, 39), pubkey)
+        check state.data.validator_pq_registrations.add registration
+      state.root = hash_tree_root(state.data)
+
+    proc initDag(state: ForkedHashedBeaconState): ChainDAGRef =
+      let db = BeaconChainDB.new("", cfg, inMemory = true)
+      ChainDAGRef.preInit(db, state)
+      init(ChainDAGRef, cfg, db, newClone(ValidatorMonitor.init(cfg)), {})
+
+    func sign(
+        dag: ChainDAGRef, slot: Slot, root: Eth2Digest,
+        signer: uint64): XMSSSignature =
+      let signingRoot = compute_block_signing_root(
+        dag.forkAtEpoch(slot.epoch), dag.genesis_validators_root, slot, root)
+      var message: LeanXmssMessage
+      assign(message.toOpenArray(0, 31), signingRoot.data)
+      XMSSSignature(data: keys[signer].xmss_sign(0, message).expect("signed"))
+
+  teardown:
+    taskpool.shutdown()
+
+  test "First Izar proposers while the head is from before Izar":
+    let
+      dag = initDag(genesis[])
+      state = assignClone(dag.headState)
+    process_slots(
+      cfg, state[], Slot(1), cache, info, {}).expect("next slot")
+    let added = dag.addHeadBlock(
+      verifier, addTestEngineBlock(
+        cfg, ConsensusFork.Heze, state[].hezeData, cache,
+        should_extend_payload = false).blck,
+      OnBlockAdded[ConsensusFork.Heze](nil))
+    check added.isOk
+    dag.updateHead(added[], quarantine, [])
+
+    let upgraded = assignClone(dag.headState)
+    cache.reset()
+    process_slots(
+      cfg, upgraded[], izarSlot, cache, info, {}).expect("Izar fork")
+    check:
+      dag.headState.kind == ConsensusFork.Heze
+      upgraded[].kind == ConsensusFork.Izar
+      dag.xmssValidatorKey(0'u64).isNone
+      dag.getProposerXmssKey(dag.head, izarSlot - 1).isNone
+      # The BLS keys are still those of the blocks before Izar
+      dag.validatorKey(0'u64).get.toPubKey() == MockPubKeys[0.ValidatorIndex]
+
+    for i in 0'u64 ..< SLOTS_PER_EPOCH:
+      let proposer = dag.getProposerXmssKey(dag.head, izarSlot + i)
+      check:
+        proposer.isSome
+        proposer.get.index ==
+          get_beacon_proposer_index(upgraded[], cache, izarSlot + i).get
+        proposer.get.pubkey.data == keys[proposer.get.index.int].pubkey
+
+    # The proposer check of gossip
+    let
+      root = hash_tree_root(1'u64)
+      proposer = dag.getProposerXmssKey(dag.head, izarSlot).get.index.uint64
+      other = (proposer + 1) mod numValidators
+    template verify(
+        slot: Slot, index: uint64, signature: XMSSSignature): untyped =
+      dag.verifyBlockProposer(
+        dag.head, slot, index, root, signature,
+        quarantine.latest_sidecar_signatures)
+    check:
+      verify(izarSlot, proposer, dag.sign(izarSlot, root, proposer)).isOk
+      # Signed by another validator, or for another slot
+      not verify(
+        izarSlot, proposer, dag.sign(izarSlot, root, other)).error.invalid
+      not verify(
+        izarSlot, proposer,
+        dag.sign(izarSlot, hash_tree_root(2'u64), proposer)).error.invalid
+      # Not the proposer
+      verify(izarSlot, other, dag.sign(izarSlot, root, other)).error.invalid
+      # No XMSS signatures before Izar
+      not verify(
+        izarSlot - 1, proposer,
+        dag.sign(izarSlot - 1, root, proposer)).error.invalid
+
+  test "Backfill from an Izar checkpoint":
+    # The latest block of a checkpoint state is the first one to backfill
+    let state = assignClone(genesis[])
+    process_slots(
+      cfg, state[], (izarEpoch + 1).start_slot, cache, info,
+      {}).expect("Izar fork")
+    const
+      proposer = 1'u64
+      other = 2'u64
+    var blck = izar.SignedBeaconBlock(message: izar.BeaconBlock(
+      slot: izarSlot + 1, proposer_index: proposer,
+      state_root: hash_tree_root(1'u64)))
+    blck.root = hash_tree_root(blck.message)
+    template data: untyped = state[].izarData.data
+    data.latest_block_header = blck.message.toBeaconBlockHeader()
+    for slot in blck.message.slot ..< data.slot:
+      data.block_roots.mitem(slot mod SLOTS_PER_HISTORICAL_ROOT) = blck.root
+    state[].izarData.root = hash_tree_root(data)
+
+    let dag = initDag(state[])
+    check:
+      dag.headState.kind == ConsensusFork.Izar
+      dag.backfill.parent_root == blck.root
+      dag.xmssValidatorKey(numValidators).isNone
+    for i, key in keys:
+      check dag.xmssValidatorKey(i.uint64).get.data == key.pubkey
+
+    blck.signature = dag.sign(blck.message.slot, blck.root, other)
+    check:
+      dag.addBackfillBlock(blck) == AddBackRes.err VerifierError.Invalid
+      not dag.containsBlock(BlockId(slot: blck.message.slot, root: blck.root))
+    blck.signature = dag.sign(blck.message.slot, blck.root, proposer)
+    check:
+      dag.addBackfillBlock(blck).isOk
+      dag.containsBlock(BlockId(slot: blck.message.slot, root: blck.root))

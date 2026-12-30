@@ -46,9 +46,16 @@ proc verifyBlockProposer*(
   ## Because the signature only covers the block body (via its root), it's
   ## possible that the block itself is valid while the signature is not: in
   ## this case false is returned for "invalid".
-  let proposer = dag.getProposer(parent, slot).valueOr:
+  template noProposer() =
     warn "cannot compute proposer for block", parent, slot, proposer_index, blockRoot
     return err(("verifyBlockProposer: cannot compute proposer", false)) # internal issue
+
+  when signature is XMSSSignature:
+    let (proposer, proposerKey) = dag.getProposerXmssKey(parent, slot).valueOr:
+      noProposer()
+  else:
+    let proposer = dag.getProposer(parent, slot).valueOr:
+      noProposer()
 
   # `getProposer` returns a trusted proposer index, while `proposer_index` may
   # be invalid -> convert the former to the latter
@@ -59,9 +66,10 @@ proc verifyBlockProposer*(
   if (blockRoot, eth2digest(signature.toRaw())) in recentSignatures:
     return ok()
 
-  let
-    proposerKey = dag.validatorKey(proposer).expect("valid after getProposer")
-    fork = dag.forkAtEpoch(slot.epoch)
+  when signature isnot XMSSSignature:
+    let proposerKey =
+      dag.validatorKey(proposer).expect("valid after getProposer")
+  let fork = dag.forkAtEpoch(slot.epoch)
   if not verify_block_signature(
     fork, dag.genesis_validators_root, slot, blockRoot, proposerKey, signature
   ):
@@ -427,7 +435,12 @@ proc addBackfillBlock*(
           info "Invalid genesis block signature"
           return err(VerifierError.Invalid)
       else:
-        let proposerKey = dag.validatorKey(blck.proposer_index).valueOr:
+        let key =
+          when typeof(signedBlock).kind >= ConsensusFork.Izar:
+            dag.xmssValidatorKey(blck.proposer_index)
+          else:
+            dag.validatorKey(blck.proposer_index)
+        let proposerKey = key.valueOr:
           # We've verified that the block root matches our expectations by following
           # the chain of parents all the way from checkpoint. If all those blocks
           # were valid, the proposer_index in this block must also be valid, and we

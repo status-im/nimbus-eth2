@@ -1148,7 +1148,9 @@ proc updateImmutableValidators*(
 
 func updateImmutableValidators*(
     db: BeaconChainDB, state: izar.BeaconState, head = false): int =
-  debugIzarComment "validator key cache needs XMSS pubkeys"
+  # Izar states are stored with their validators, see
+  # `IzarBeaconStateNoImmutableValidators`. The BLS pubkeys in the cache remain
+  # those of the blocks before Izar.
   0
 
 template BeaconStateNoImmutableValidators(kind: static ConsensusFork): auto =
