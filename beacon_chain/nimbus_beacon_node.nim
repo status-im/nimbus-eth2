@@ -2001,8 +2001,7 @@ proc installMessageValidators(node: BeaconNode) =
                 src: PeerId,
               ): ValidationResult =
                 if node.shouldSyncViaLightClient(node.currentSlot):
-                  when consensusFork >= ConsensusFork.Heze:
-                    debugHezeComment "stub: heze envelopes while syncing via light client"
+                  when consensusFork >= ConsensusFork.Izar:
                     debugIzarComment "stub: izar envelopes while syncing via light client"
                     ValidationResult.Ignore
                   else:
