@@ -70,8 +70,6 @@ type
 
 const SKIP = [
   # Finalized checkpoint root that is not a known block
-  "gossip_beacon_aggregate_and_proof__ignore_finalized_not_ancestor",
-  "gossip_beacon_attestation__ignore_finalized_not_ancestor",
   "gossip_beacon_block__reject_finalized_checkpoint_not_ancestor",
   "gossip_data_column_sidecar__reject_non_ancestor_finalized_checkpoint",
   # Gloas state before Gloas fork epoch
@@ -79,8 +77,6 @@ const SKIP = [
   "gossip_proposer_preferences__valid_at_gloas_fork_epoch",
   # Invalid parent's execution payload status is not tracked
   "gossip_beacon_block__reject_parent_consensus_failed_execution_not_verified",
-  # Block payload envelope is referenced by meta.yaml but not provided
-  "gossip_execution_payload_bid__ignore_parent_block_hash_unknown",
   # Parent state is not advanced to the bid's slot
   "gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch"]
 
@@ -145,6 +141,10 @@ proc initDag(
     "Anchor block state root must match anchor state"
 
   withState(state[]):
+    # Some anchor states don't have the anchor block applied
+    if forkyState.data.latest_block_header.slot != blck.message.slot:
+      forkyState.data.latest_block_header =
+        blck.message.toBeaconBlockHeader()
     db.putBlock(blck.asTrusted())
     db.putState(forkyState.root, forkyState.data)
     db.putStateRoot(blck.root, forkyState.data.slot, forkyState.root)
@@ -214,8 +214,8 @@ template gossipTest(
         else:
           dag.updateHead(headRef, quarantine[], @[])
       putPayload(blck)
-    when MsgType is SingleAttestation | electra.SignedAggregateAndProof |
-        gloas.SignedAggregateAndProof:
+    when MsgType is SingleAttestation | izar.SingleAttestation |
+        electra.SignedAggregateAndProof | gloas.SignedAggregateAndProof:
       let attPool {.inject.} = newClone(AttestationPool.init(dag, quarantine))
     setup
     meta.finalizedEpoch.isErrOr:
@@ -252,7 +252,7 @@ template gossipTest(
         let subcommitteeIdx {.inject.} =
           SyncSubcommitteeIndex.init(msg.subnetId).expect("valid subnet id")
         dag.addBlockRef(message.beacon_block_root, message.slot)
-      elif MsgType is SingleAttestation:
+      elif MsgType is SingleAttestation | izar.SingleAttestation:
         let subnetId {.inject.} = SubnetId(msg.subnetId)
       elif MsgType is fulu.DataColumnSidecar | gloas.DataColumnSidecar:
         let
@@ -379,14 +379,21 @@ proc runGossipExecutionPayloadEnvelope(
 proc runGossipBeaconAttestation(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  gossipTest(
-      suiteName, path, consensusFork, SingleAttestation,
-      await attPool.validateAttestation(
-        batchCrypto, envQuarantine, message, wallTime, subnetId,
-        checkSignature = true)):
-    let (attesterIndex, committeeLen, indexInCommittee, sig) = res.get()
-    attPool[].addAttestation(
-      message, [attesterIndex], committeeLen, indexInCommittee, sig, wallTime)
+  when consensusFork >= ConsensusFork.Izar:
+    gossipTest(
+        suiteName, path, consensusFork, izar.SingleAttestation,
+        attPool.validateAttestation(
+          envQuarantine, message, wallTime, subnetId)):
+      discard
+  else:
+    gossipTest(
+        suiteName, path, consensusFork, SingleAttestation,
+        await attPool.validateAttestation(
+          batchCrypto, envQuarantine, message, wallTime, subnetId,
+          checkSignature = true)):
+      let (attesterIndex, committeeLen, indexInCommittee, sig) = res.get()
+      attPool[].addAttestation(
+        message, [attesterIndex], committeeLen, indexInCommittee, sig, wallTime)
 
 proc runGossipBeaconAggregateAndProof(
     suiteName: static string, path: string,
@@ -544,7 +551,7 @@ gossipSuite(
   "Proposer Preferences", "gossip_proposer_preferences", ConsensusFork.Heze,
   runGossipProposerPreferences)
 gossipSuite(
-  "Beacon Attestation", "gossip_beacon_attestation", ConsensusFork.Heze,
+  "Beacon Attestation", "gossip_beacon_attestation", ConsensusFork.Izar,
   runGossipBeaconAttestation)
 gossipSuite(
   "Beacon Aggregate And Proof",

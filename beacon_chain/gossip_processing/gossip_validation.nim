@@ -204,11 +204,13 @@ func check_aggregation_count(
   ok()
 
 func check_attestation_subnet(
-    shufflingRef: ShufflingRef, slot: Slot, committee_index: CommitteeIndex,
-    subnet_id: SubnetId): Result[void, ValidationError] =
+    consensusFork: ConsensusFork, shufflingRef: ShufflingRef, slot: Slot,
+    committee_index: CommitteeIndex, subnet_id: SubnetId):
+    Result[void, ValidationError] =
   let
     expectedSubnet = compute_subnet_for_attestation(
-      get_committee_count_per_slot(shufflingRef), slot, committee_index)
+      consensusFork, get_committee_count_per_slot(shufflingRef), slot,
+      committee_index)
 
   if expectedSubnet != subnet_id:
     return errReject("Attestation not on the correct subnet")
@@ -1045,7 +1047,195 @@ proc validateExecutionPayload*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/electra/p2p-interface.md#modified-beacon_attestation_subnet_id
+proc check_single_attestation(
+    pool: ref AttestationPool,
+    envelopeQuarantine: ref EnvelopeQuarantine,
+    attestation: SingleAttestation | izar.SingleAttestation,
+    wallTime: BeaconTime):
+    Result[tuple[target: BlockSlot, validator_index: ValidatorIndex],
+      ValidationError] =
+  # Some of the checks below have been reordered compared to the spec, to
+  # perform the cheap checks first - in particular, we want to avoid loading
+  # an `EpochRef` and checking signatures.
+
+  # [REJECT] The attestation's epoch matches its target -- i.e.
+  # attestation.data.target.epoch ==
+  # compute_epoch_at_slot(attestation.data.slot)
+  let
+    slot = check_attestation_slot_target(attestation.data).valueOr:
+      return pool.checkedReject(error)
+    consensusFork = pool.dag.cfg.consensusForkAtEpoch(slot.epoch)
+
+  # [IGNORE]
+  # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.2/specs/deneb/p2p-interface.md#beacon_attestation_subnet_id
+  # modifies this for Deneb and newer forks.
+  ?pool.dag.cfg.check_propagation_slot_range(slot, wallTime)
+
+  when typeof(attestation).kind >= ConsensusFork.Izar:
+    # [New in Izar:EIP8530]
+    # [IGNORE] The attestation is for the upgrade epoch or later
+    if attestation.data.target.epoch < pool.dag.cfg.IZAR_FORK_EPOCH:
+      return errIgnore(
+        "SingleAttestation: attestation epoch is before the izar upgrade")
+
+  # The block being voted for (attestation.data.beacon_block_root) has been seen
+  # (via both gossip and non-gossip sources) (a client MAY queue attestations
+  # for processing once block is retrieved).
+  # [REJECT] The block being voted for (attestation.data.beacon_block_root)
+  # passes validation.
+  # [IGNORE] if block is unseen so far and enqueue it in missing blocks
+  let (blck, target) = check_beacon_and_target_block(
+      pool[], attestation.data).valueOr:
+    return pool.checkedResult(error)
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/p2p-interface.md#modified-beacon_attestation_subnet_id
+  if consensusFork >= ConsensusFork.Gloas:
+    # [REJECT] attestation.data.index < 2
+    if not (attestation.data.index < 2):
+      return pool.checkedReject("SingleAttestation: index must be < 2 in Gloas")
+
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/p2p-interface.md#new-verify_attestation_payload_status
+    # [REJECT] For same-slot attestations, the payload cannot yet be present
+    if blck.bid.slot == attestation.data.slot:
+      if not (attestation.data.index == 0):
+        return pool.checkedReject(
+          "SingleAttestation: same-slot attestation must attest with index 0")
+    if attestation.data.index == 1:
+      # [REJECT] The attested execution payload is processed and invalid
+      if attestation.data.beacon_block_root in envelopeQuarantine[].unviable or
+          blck.optimisticStatus == OptimisticStatus.invalidated:
+        return pool.checkedReject(
+          "SingleAttestation: attested payload is invalid")
+  else:
+    # [REJECT] attestation.data.index == 0
+    if not (attestation.data.index == 0):
+      return pool.checkedReject("SingleAttestation: attestation.data.index != 0")
+
+  let validator_index = ValidatorIndex.init(attestation.attester_index).valueOr:
+    return errReject("SingleAttestation: attester index too high")
+
+  # There has been no other valid attestation seen on an attestation subnet
+  # that has an identical `attestation.data.target.epoch` and participating
+  # validator index.
+  # Slightly modified to allow only newer attestations than were previously
+  # seen (no point in propagating older votes)
+  if (pool.nextAttestationEpoch.lenu64 > validator_index.uint64) and
+      pool.nextAttestationEpoch[validator_index].subnet >
+        attestation.data.target.epoch:
+    return errIgnore("SingleAttestation: Validator has already voted in epoch")
+
+  if consensusFork >= ConsensusFork.Gloas and attestation.data.index == 1:
+    template block_root: untyped = attestation.data.beacon_block_root
+    # [IGNORE] The corresponding execution payload envelope has been seen and verified
+    if not pool.dag.db.containsExecutionPayloadEnvelope(block_root) and
+        not envelopeQuarantine[].hasOrphan(block_root):
+      return errIgnore(
+        "SingleAttestation: execution payload envelope has not been seen")
+    # [IGNORE] The attested execution payload is optimistic
+    if blck.isNotValidated():
+      return errIgnore("SingleAttestation: attested payload is optimistic")
+
+  ok((target, validator_index))
+
+func check_single_attestation_committee(
+    pool: ref AttestationPool, shufflingRef: ShufflingRef,
+    attestation: SingleAttestation | izar.SingleAttestation,
+    validator_index: ValidatorIndex, subnet_id: SubnetId):
+    Result[tuple[beacon_committee_len, index_in_committee: int],
+      ValidationError] =
+  # [REJECT] The committee index is within the expected range -- i.e.
+  # data.index < get_committee_count_per_slot(state, data.target.epoch).
+  let committee_index = shufflingRef.get_committee_index(attestation.committee_index).valueOr:
+    return
+      pool.checkedReject("SingleAttestation: committee index not within expected range")
+
+  # [REJECT] The attester is a member of the committee -- i.e.
+  # attestation.attester_index in
+  # get_beacon_committee(state, attestation.data.slot, index).
+  let
+    beacon_committee =
+      get_beacon_committee(shufflingRef, attestation.data.slot, committee_index)
+    index_in_committee = find(beacon_committee, validator_index)
+  if index_in_committee < 0:
+    return
+      pool.checkedReject("SingleAttestation: attester index not in beacon committee")
+
+  # [REJECT] The attestation is for the correct subnet -- i.e.
+  # compute_subnet_for_attestation(committees_per_slot,
+  # attestation.data.slot, attestation.data.index) == subnet_id, where
+  # committees_per_slot = get_committee_count_per_slot(state,
+  # attestation.data.target.epoch), which may be pre-computed along with the
+  # committee information for the signature check.
+  block:
+    let v = check_attestation_subnet(
+      typeof(attestation).kind, shufflingRef, attestation.data.slot,
+      committee_index, subnet_id
+    )
+    if v.isErr(): # [REJECT]
+      return pool.checkedReject(v.error)
+
+  ok((beacon_committee.len, index_in_committee))
+
+func registerSubnetVote(
+    pool: ref AttestationPool, validator_index: ValidatorIndex, epoch: Epoch) =
+  # Only valid attestations go in the list, which keeps validator_index
+  # in range
+  if not (pool.nextAttestationEpoch.lenu64 > validator_index.uint64):
+    pool.nextAttestationEpoch.setLen(validator_index.int + 1)
+  pool.nextAttestationEpoch[validator_index].subnet = epoch + 1
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/p2p-interface.md#modified-beacon_attestation_subnet_id
+proc validateAttestation*(
+    pool: ref AttestationPool,
+    envelopeQuarantine: ref EnvelopeQuarantine,
+    attestation: izar.SingleAttestation,
+    wallTime: BeaconTime,
+    subnet_id: SubnetId): Result[void, ValidationError] =
+  let (target, validator_index) = ?pool.check_single_attestation(
+    envelopeQuarantine, attestation, wallTime)
+
+  # [Modified in Izar:EIP8530]
+  # [REJECT] The attestation signature is valid
+  var sigchecked = false
+  template doSigCheck(): untyped =
+    let pubkey = withState(pool.dag.headState):
+      when consensusFork >= ConsensusFork.Izar:
+        if validator_index.uint64 >= forkyState.data.validators.lenu64:
+          return errIgnore(
+            "SingleAttestation: validator is not in the head state")
+        forkyState.data.validators.item(validator_index).pubkey
+      else:
+        return errIgnore("SingleAttestation: head state is pre-izar")
+
+    sigchecked = true
+    if not verify_attestation_signature(
+        pool.dag.forkAtEpoch(attestation.data.target.epoch),
+        pool.dag.genesis_validators_root, attestation.data, pubkey,
+        attestation.signature):
+      return pool.checkedReject("SingleAttestation: invalid signature")
+
+  let shufflingRef = pool.dag.findShufflingRef(
+      target.blck.bid, target.slot.epoch).valueOr:
+    # getShufflingRef might be slow here, so first try to eliminate by
+    # signature check
+    doSigCheck()
+    pool.dag.getShufflingRef(target.blck, target.slot.epoch, false).valueOr:
+      # Target is verified - shouldn't happen
+      warn "No shuffling for SingleAttestation - report bug",
+        attestation = shortLog(attestation), target = shortLog(target)
+      return errIgnore("SingleAttestation: no shuffling")
+
+  discard ?pool.check_single_attestation_committee(
+    shufflingRef, attestation, validator_index, subnet_id)
+
+  if not sigchecked:
+    doSigCheck()
+
+  pool.registerSubnetVote(validator_index, attestation.data.target.epoch)
+
+  ok()
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/electra/p2p-interface.md#modified-beacon_attestation_subnet_id
 proc validateAttestation*(
     pool: ref AttestationPool,
     batchCrypto: ref BatchCrypto,
@@ -1064,77 +1254,8 @@ proc validateAttestation*(
       ValidationError,
     ]
 ] {.async: (raises: [CancelledError]).} =
-  # Some of the checks below have been reordered compared to the spec, to
-  # perform the cheap checks first - in particular, we want to avoid loading
-  # an `EpochRef` and checking signatures.
-
-  # [REJECT] The attestation's epoch matches its target -- i.e.
-  # attestation.data.target.epoch ==
-  # compute_epoch_at_slot(attestation.data.slot)
-  let
-    slot = check_attestation_slot_target(attestation.data).valueOr:
-      return pool.checkedReject(error)
-    consensusFork = pool.dag.cfg.consensusForkAtEpoch(slot.epoch)
-
-  # [IGNORE]
-  # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.2/specs/deneb/p2p-interface.md#beacon_attestation_subnet_id
-  # modifies this for Deneb and newer forks.
-  ?pool.dag.cfg.check_propagation_slot_range(slot, wallTime)
-
-  # The block being voted for (attestation.data.beacon_block_root) has been seen
-  # (via both gossip and non-gossip sources) (a client MAY queue attestations
-  # for processing once block is retrieved).
-  # [REJECT] The block being voted for (attestation.data.beacon_block_root)
-  # passes validation.
-  # [IGNORE] if block is unseen so far and enqueue it in missing blocks
-  let (blck, target) = check_beacon_and_target_block(
-      pool[], attestation.data).valueOr:
-    return pool.checkedResult(error)
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#modified-beacon_attestation_subnet_id
-  if consensusFork >= ConsensusFork.Gloas:
-    # [REJECT] attestation.data.index < 2
-    if not (attestation.data.index < 2):
-      return pool.checkedReject("SingleAttestation: index must be < 2 in Gloas")
-
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-verify_attestation_payload_status
-    # [REJECT] For same-slot attestations, the payload cannot yet be present
-    if blck.bid.slot == attestation.data.slot:
-      if not (attestation.data.index == 0):
-        return pool.checkedReject(
-          "SingleAttestation: same-slot attestation must attest with index 0")
-    if attestation.data.index == 1:
-      template block_root: untyped = attestation.data.beacon_block_root
-      # [REJECT] The attested execution payload is processed and invalid
-      if block_root in envelopeQuarantine[].unviable or
-          blck.optimisticStatus == OptimisticStatus.invalidated:
-        return pool.checkedReject(
-          "SingleAttestation: attested payload is invalid")
-      # [IGNORE] The corresponding execution payload envelope has been seen and verified
-      if not pool.dag.db.containsExecutionPayloadEnvelope(block_root) and
-          not envelopeQuarantine[].hasOrphan(block_root):
-        return errIgnore(
-          "SingleAttestation: execution payload envelope has not been seen")
-      # [IGNORE] The attested execution payload is optimistic
-      if blck.isNotValidated():
-        return errIgnore("SingleAttestation: attested payload is optimistic")
-  else:
-    # [REJECT] attestation.data.index == 0
-    if not (attestation.data.index == 0):
-      return pool.checkedReject("SingleAttestation: attestation.data.index != 0")
-
-  let validator_index = ValidatorIndex.init(attestation.attester_index).valueOr:
-    return errReject("SingleAttestation: attester index too high")
-
-  # There has been no other valid attestation seen on an attestation subnet
-  # that has an identical `attestation.data.target.epoch` and participating
-  # validator index.
-  # Slightly modified to allow only newer attestations than were previously
-  # seen (no point in propagating older votes)
-  if (pool.nextAttestationEpoch.lenu64 > validator_index.uint64) and
-      pool.nextAttestationEpoch[validator_index].subnet >
-        attestation.data.target.epoch:
-    return errIgnore("SingleAttestation: Validator has already voted in epoch")
+  let (target, validator_index) = ?pool.check_single_attestation(
+    envelopeQuarantine, attestation, wallTime)
 
   # [REJECT] The signature of `attestation` is valid.
   # In the spec, is_valid_indexed_attestation is used to verify the signature -
@@ -1181,35 +1302,9 @@ proc validateAttestation*(
         attestation = shortLog(attestation), target = shortLog(target)
       return errIgnore("SingleAttestation: no shuffling")
 
-  # [REJECT] The committee index is within the expected range -- i.e.
-  # data.index < get_committee_count_per_slot(state, data.target.epoch).
-  let committee_index = shufflingRef.get_committee_index(attestation.committee_index).valueOr:
-    return
-      pool.checkedReject("SingleAttestation: committee index not within expected range")
-
-  # [REJECT] The attester is a member of the committee -- i.e.
-  # attestation.attester_index in
-  # get_beacon_committee(state, attestation.data.slot, index).
-  let
-    beacon_committee =
-      get_beacon_committee(shufflingRef, attestation.data.slot, committee_index)
-    index_in_committee = find(beacon_committee, validator_index)
-  if index_in_committee < 0:
-    return
-      pool.checkedReject("SingleAttestation: attester index not in beacon committee")
-
-  # [REJECT] The attestation is for the correct subnet -- i.e.
-  # compute_subnet_for_attestation(committees_per_slot,
-  # attestation.data.slot, attestation.data.index) == subnet_id, where
-  # committees_per_slot = get_committee_count_per_slot(state,
-  # attestation.data.target.epoch), which may be pre-computed along with the
-  # committee information for the signature check.
-  block:
-    let v = check_attestation_subnet(
-      shufflingRef, attestation.data.slot, committee_index, subnet_id
-    )
-    if v.isErr(): # [REJECT]
-      return pool.checkedReject(v.error)
+  let (beacon_committee_len, index_in_committee) =
+    ?pool.check_single_attestation_committee(
+      shufflingRef, attestation, validator_index, subnet_id)
 
   # In the spec, is_valid_indexed_attestation is used to verify the signature -
   # here, we do a batch verification instead
@@ -1218,13 +1313,9 @@ proc validateAttestation*(
     # signature check was skipped, so do it now.
     doSigCheck()
 
-  # Only valid attestations go in the list, which keeps validator_index
-  # in range
-  if not (pool.nextAttestationEpoch.lenu64 > validator_index.uint64):
-    pool.nextAttestationEpoch.setLen(validator_index.int + 1)
-  pool.nextAttestationEpoch[validator_index].subnet = attestation.data.target.epoch + 1
+  pool.registerSubnetVote(validator_index, attestation.data.target.epoch)
 
-  ok((validator_index, beacon_committee.len, index_in_committee, sig))
+  ok((validator_index, beacon_committee_len, index_in_committee, sig))
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/electra/p2p-interface.md#modified-beacon_aggregate_and_proof
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#modified-beacon_aggregate_and_proof

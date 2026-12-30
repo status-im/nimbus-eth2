@@ -1986,7 +1986,15 @@ proc computeShufflingRef*(
   let
     dependentBid = (? dag.atSlot(blck.bid, epoch.attester_dependent_slot)).bid
     lowSlot = epoch.lowSlotForAttesterShuffling
-    mix = ? dag.computeRandaoMix(state, dependentBid, lowSlot)
+
+  when typeof(state).kind >= ConsensusFork.Izar:
+    template attesting_set: untyped =
+      state.data.attesting_sets[int(epoch mod ATTESTING_SET_EPOCHS)]
+    if  attesting_set.epoch != epoch or
+        state.dependent_root(epoch.get_previous_epoch) != dependentBid.root:
+      return Opt.none ShufflingRef
+
+  let mix = ? dag.computeRandaoMix(state, dependentBid, lowSlot)
 
   return ok ShufflingRef(
     epoch: epoch,

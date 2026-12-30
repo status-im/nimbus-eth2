@@ -543,6 +543,7 @@ template kind*(
       electra.SigVerifiedSignedBeaconBlock |
       electra.TrustedSignedBeaconBlock |
       electra.SomeAttesterSlashing |
+      electra.SingleAttestation |
       electra.AggregateAndProof |
       electra.SignedAggregateAndProof |
       electra_mev.SignedBlindedBeaconBlock]): ConsensusFork =
@@ -623,6 +624,7 @@ template kind*(
       izar.TrustedSignedBeaconBlock |
       izar.SomeProposerSlashing |
       izar.SomeAttesterSlashing |
+      izar.SingleAttestation |
       izar.PayloadAttestationMessage |
       izar.SignedExecutionPayloadEnvelope |
       izar.TrustedSignedExecutionPayloadEnvelope |

@@ -857,6 +857,7 @@ proc sendAttestations(node: BeaconNode, head: BlockRef, slot: Slot) =
           attestationHead = shortLog(attestationHead), slot, error
         return
     committees_per_slot = get_committee_count_per_slot(epochRef.shufflingRef)
+    consensusFork = node.dag.cfg.consensusForkAtEpoch(slot.epoch)
     fork = node.dag.forkAtEpoch(slot.epoch)
     genesis_validators_root = node.dag.genesis_validators_root
     data = makeAttestationData(
@@ -873,7 +874,7 @@ proc sendAttestations(node: BeaconNode, head: BlockRef, slot: Slot) =
           committee = get_beacon_committee(
             epochRef.shufflingRef, slot, committee_index)
           subnet_id = compute_subnet_for_attestation(
-            committees_per_slot, slot, committee_index)
+            consensusFork, committees_per_slot, slot, committee_index)
 
         for index_in_committee, validator_index in committee:
           let
@@ -1708,6 +1709,7 @@ proc registerDuties*(node: BeaconNode, wallSlot: Slot) {.async: (raises: [Cancel
           head = shortLog(head), slot
         return
     let
+      consensusFork = node.dag.cfg.consensusForkAtEpoch(slot.epoch)
       fork = node.dag.forkAtEpoch(slot.epoch)
       committees_per_slot = get_committee_count_per_slot(shufflingRef)
 
@@ -1720,7 +1722,7 @@ proc registerDuties*(node: BeaconNode, wallSlot: Slot) {.async: (raises: [Cancel
             continue
 
           subnet_id = compute_subnet_for_attestation(
-            committees_per_slot, slot, committee_index)
+            consensusFork, committees_per_slot, slot, committee_index)
           slotSigRes = await validator.getSlotSignature(
             fork, genesis_validators_root, slot)
         if slotSigRes.isErr():
