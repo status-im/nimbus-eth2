@@ -185,7 +185,7 @@ proc advance_slot(
 {.push warning[ProveField]:off.}  # https://github.com/nim-lang/Nim/issues/22060
 func maybeUpgradeState*(
     cfg: RuntimeConfig, state: var ForkedHashedBeaconState, cache: var StateCache
-) =
+): Result[void, cstring] =
   let curFork = cfg.consensusForkAtEpoch(state.slot.epoch)
 
   if state.kind < curFork:
@@ -195,6 +195,9 @@ func maybeUpgradeState*(
     while state.kind < curFork:
       withState(state):
         when consensusFork < high(ConsensusFork):
+          when consensusFork == ConsensusFork.Heze:
+            if not has_izar_attesters(forkyState.data):
+              return err("upgrade_to_izar: too few registered validators")
           const nextFork = succ(consensusFork)
           let newState = (ref ForkedHashedBeaconState)(kind: nextFork)
           newState[].forky(nextFork).data =
@@ -203,6 +206,8 @@ func maybeUpgradeState*(
 
     withState(state):
       forkyState.root = hash_tree_root(forkyState.data)
+
+  ok()
 {.pop.}
 
 {.push warning[ProveField]:off.}  # https://github.com/nim-lang/Nim/issues/22060
@@ -227,7 +232,7 @@ proc process_slots*(
         # block after
         forkyState.root = hash_tree_root(forkyState.data)
 
-    maybeUpgradeState(cfg, state, cache)
+    ? maybeUpgradeState(cfg, state, cache)
 
   ok()
 {.pop.}

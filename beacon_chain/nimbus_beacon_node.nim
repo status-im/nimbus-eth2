@@ -1406,7 +1406,14 @@ proc doppelgangerChecked(node: BeaconNode, epoch: Epoch) =
 proc maybeUpdateActionTrackerNextEpoch(
     node: BeaconNode, forkyState: ForkyHashedBeaconState, currentSlot: Slot) =
   let nextEpoch = currentSlot.epoch + 1
-  if node.consensusManager[].actionTracker.needsUpdate(
+  if node.dag.isIzarUpgradeEpoch(nextEpoch):
+    # These duties depend on every block before the upgrade, and not only on the
+    # dependent root that the tracker checks
+    let epochRef = node.dag.getEpochRef(node.dag.head, nextEpoch, false).valueOr:
+      return
+    node.consensusManager[].actionTracker.updateActions(
+      epochRef.shufflingRef, epochRef.beacon_proposers)
+  elif node.consensusManager[].actionTracker.needsUpdate(
       forkyState, nextEpoch):
     when typeof(forkyState).kind < ConsensusFork.Fulu:
       let epochRef =
@@ -1492,8 +1499,13 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     withState(node.dag.headState):
       if node.consensusManager[].actionTracker.needsUpdate(
           forkyState, slot.epoch):
-        let epochRef = node.dag.getEpochRef(head, slot.epoch, false).expect(
-          "Getting head EpochRef should never fail")
+        let epochRef = node.dag.getEpochRef(head, slot.epoch, false).valueOr:
+          # The head has no state in this epoch if the upgrade to Izar fails on
+          # it: wait for another one
+          debug "Not enabling topic subscriptions yet",
+            wallSlot = slot, head = shortLog(head), error
+          node.processor[].clearDoppelgangerProtection()
+          return
         node.consensusManager[].actionTracker.updateActions(
           epochRef.shufflingRef, epochRef.beacon_proposers)
 
