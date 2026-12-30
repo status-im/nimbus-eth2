@@ -19,7 +19,7 @@ from ../consensus_object_pools/consensus_manager import
   ConsensusManager, to, updateHead, updateExecutionHead, checkExpectedEnvelope
 from ../consensus_object_pools/blockchain_dag import
   genesis_validators_root, getBlockRef, getForkedBlock, getProposer,
-  forkAtEpoch, loadExecutionBlockHash,
+  forkAtEpoch, get_max_payload_gas_limit, loadExecutionBlockHash,
   markExecutionValid, validatorKey, is_optimistic
 from ../beacon_clock import GetBeaconTimeFn, toFloatSeconds
 from ../consensus_object_pools/block_dag import
@@ -695,12 +695,28 @@ proc verifyEnvelope(
   ):
     return false
 
+  let
+    blckRef = dag.getBlockRef(signedBlock.root).valueOr:
+      return false
+    maxGasLimit = dag.get_max_payload_gas_limit(
+      blckRef.parent, bid.parent_block_hash, bid.gas_limit)
+  if envelope.payload.transactions.lenu64 >
+        maxGasLimit div dag.cfg.MIN_TRANSACTION_GAS or
+      envelope.payload.transactions.anyIt(it.len == 0):
+    return false
+
   when typeof(signedEnvelope).kind >= ConsensusFork.Izar:
     debugIzarComment "Izar envelopes need XMSS proposer/builder keys"
     false
   else:
+    let state =
+      if dag.clearanceState.matches_block_slot(
+          signedBlock.root, signedBlock.message.slot):
+        addr dag.clearanceState
+      else:
+        addr dag.headState
     let builderKey =
-      withState(dag.headState):
+      withState(state[]):
         when consensusFork in ConsensusFork.Gloas .. ConsensusFork.Heze:
           if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
             forkyState.data.validators.item(
