@@ -610,7 +610,7 @@ func verify_payload_attestation_message_signature*(
     fork, genesis_validators_root, data)
   xmss_verify(pubkey, signing_root, signature)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/validator.md#broadcasting-signedproposerpreferences
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/validator.md#broadcasting-signedproposerpreferences
 func compute_proposer_preferences_signing_root*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     data: ProposerPreferences): Eth2Digest =
@@ -635,6 +635,14 @@ proc verify_proposer_preferences_signature*(
   let signing_root = compute_proposer_preferences_signing_root(
     fork, genesis_validators_root, data)
   blsVerify(pubkey, signing_root.data, signature)
+
+func verify_proposer_preferences_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest,
+    data: ProposerPreferences,
+    pubkey: XMSSPubkey, signature: XMSSSignature): bool =
+  let signing_root = compute_proposer_preferences_signing_root(
+    fork, genesis_validators_root, data)
+  xmss_verify(pubkey, signing_root, signature)
 
 # https://github.com/ethereum/builder-specs/blob/5aef563dc3532a5009fef02bae97ca563ec28e5b/specs/gloas/builder.md#signing
 func compute_builder_request_auth*(

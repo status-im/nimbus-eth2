@@ -583,6 +583,7 @@ template kind*(
       gloas.SomeAttesterSlashing |
       gloas.PayloadAttestationMessage |
       gloas.SignedExecutionPayloadBid |
+      gloas.SignedProposerPreferences |
       gloas.AggregateAndProof |
       gloas.SignedExecutionPayloadEnvelope |
       gloas.TrustedSignedExecutionPayloadEnvelope |
@@ -626,6 +627,7 @@ template kind*(
       izar.SomeAttesterSlashing |
       izar.SingleAttestation |
       izar.PayloadAttestationMessage |
+      izar.SignedProposerPreferences |
       izar.SignedExecutionPayloadEnvelope |
       izar.TrustedSignedExecutionPayloadEnvelope |
       izar.ExecutionPayloadEnvelope |

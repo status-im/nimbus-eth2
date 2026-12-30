@@ -453,10 +453,14 @@ proc runGossipBeaconBlock(
 proc runGossipProposerPreferences(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
+  when consensusFork >= ConsensusFork.Izar:
+    type SignedProposerPreferences = izar.SignedProposerPreferences
+  else:
+    type SignedProposerPreferences = gloas.SignedProposerPreferences
   gossipTest(
       suiteName, path, consensusFork, SignedProposerPreferences,
       ( dag.updateHead(headRef, quarantine[], []);
-        var seenPrefs: SeenProposerPreferences),
+        var seenPrefs: SeenProposerPreferences[SignedProposerPreferences]),
       dag.validateProposerPreferences(seenPrefs, message, wallTime)):
     check:
       seenPrefs.getProposerPreferences(
@@ -494,7 +498,7 @@ proc runGossipExecutionPayloadBid(
           let
             attPool = dag.bidAttestationPool(meta, path, headRef, quarantine)
             bidPool = newClone(ExecutionPayloadBidPool.init(dag))
-          var seenPrefs: SeenProposerPreferences),
+          var seenPrefs: SeenProposerPreferences[SignedProposerPreferences]),
         dag.validateExecutionPayloadBid(
           attPool.forkChoice, bidPool, seenPrefs, message, wallTime)):
       bidPool[].addBid(message, res.get(), wallTime)
@@ -548,7 +552,7 @@ gossipSuite(
   "gossip_execution_payload_envelope", ConsensusFork.Izar,
   runGossipExecutionPayloadEnvelope)
 gossipSuite(
-  "Proposer Preferences", "gossip_proposer_preferences", ConsensusFork.Heze,
+  "Proposer Preferences", "gossip_proposer_preferences", ConsensusFork.Izar,
   runGossipProposerPreferences)
 gossipSuite(
   "Beacon Attestation", "gossip_beacon_attestation", ConsensusFork.Izar,

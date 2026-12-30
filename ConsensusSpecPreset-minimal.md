@@ -5667,6 +5667,31 @@ ConsensusSpecPreset-minimal
 + heze - gossip_proposer_preferences__valid_dependent_block_on_fork                          OK
 + heze - gossip_proposer_preferences__valid_genesis_dependent_root_at_lookahead_epoch        OK
 + heze - gossip_proposer_preferences__valid_genesis_dependent_root_in_genesis_epoch          OK
++ izar - gossip_proposer_preferences__ignore_dependent_block_not_possible                    OK
++ izar - gossip_proposer_preferences__ignore_dependent_block_state_unavailable               OK
++ izar - gossip_proposer_preferences__ignore_dependent_block_unseen                          OK
++ izar - gossip_proposer_preferences__ignore_duplicate                                       OK
++ izar - gossip_proposer_preferences__ignore_far_future_slot                                 OK
++ izar - gossip_proposer_preferences__ignore_outside_lookahead_disparity                     OK
++ izar - gossip_proposer_preferences__ignore_outside_slot_start_disparity                    OK
++ izar - gossip_proposer_preferences__ignore_slot_after_lookahead                            OK
++ izar - gossip_proposer_preferences__ignore_slot_before_lookahead                           OK
++ izar - gossip_proposer_preferences__ignore_slot_from_past_epoch                            OK
++ izar - gossip_proposer_preferences__reject_dependent_block_at_lookahead_epoch_start        OK
++ izar - gossip_proposer_preferences__reject_invalid_signature                               OK
++ izar - gossip_proposer_preferences__reject_non_genesis_dependent_root_at_lookahead_epoch   OK
++ izar - gossip_proposer_preferences__reject_non_genesis_dependent_root_in_genesis_epoch     OK
++ izar - gossip_proposer_preferences__reject_wrong_proposer                                  OK
++ izar - gossip_proposer_preferences__valid                                                  OK
++ izar - gossip_proposer_preferences__valid_at_first_lookahead_slot                          OK
++ izar - gossip_proposer_preferences__valid_at_last_lookahead_slot                           OK
++ izar - gossip_proposer_preferences__valid_at_lookahead_disparity_edge                      OK
++ izar - gossip_proposer_preferences__valid_at_slot_start_disparity_edge                     OK
++ izar - gossip_proposer_preferences__valid_dependent_block_across_empty_epochs              OK
++ izar - gossip_proposer_preferences__valid_dependent_block_is_head                          OK
++ izar - gossip_proposer_preferences__valid_dependent_block_on_fork                          OK
++ izar - gossip_proposer_preferences__valid_genesis_dependent_root_at_lookahead_epoch        OK
++ izar - gossip_proposer_preferences__valid_genesis_dependent_root_in_genesis_epoch          OK
 ```
 ## EF - Networking - Gossip - Proposer Slashing [Preset: minimal]
 ```diff

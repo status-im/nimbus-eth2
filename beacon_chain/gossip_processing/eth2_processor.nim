@@ -152,7 +152,7 @@ type
     lightClientPool: ref LightClientPool
     executionPayloadBidPool*: ref ExecutionPayloadBidPool
     payloadAttestationPool*: ref PayloadAttestationPool
-    seenProposerPreferences*: SeenProposerPreferences
+    seenProposerPreferences*: SeenProposerPreferences[SignedProposerPreferences]
 
     doppelgangerDetection*: DoppelgangerProtection
 

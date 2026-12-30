@@ -55,9 +55,8 @@ declareCounter beacon_data_column_sidecars_dropped_queue_full,
 type
   ValidationError* = (ValidationResult, cstring)
 
-  SeenProposerPreferences* =
-    array[MIN_SEED_LOOKAHEAD + 2,
-      array[SLOTS_PER_EPOCH, Table[Eth2Digest, SignedProposerPreferences]]]
+  SeenProposerPreferences*[T] =
+    array[MIN_SEED_LOOKAHEAD + 2, array[SLOTS_PER_EPOCH, Table[Eth2Digest, T]]]
 
 func getProposerPreferences*(
     seen: SeenProposerPreferences, dependent_root: Eth2Digest,
@@ -2067,7 +2066,8 @@ proc validateExecutionPayloadBid*(
     dag: ChainDAGRef,
     forkChoice: var ForkChoice,
     executionPayloadBidPool: ref ExecutionPayloadBidPool,
-    seenProposerPreferences: var SeenProposerPreferences,
+    seenProposerPreferences:
+      var SeenProposerPreferences[SignedProposerPreferences],
     signed_execution_payload_bid: gloas.SignedExecutionPayloadBid,
     wallTime: BeaconTime): Result[PayloadAvailability, ValidationError] =
   template bid: untyped = signed_execution_payload_bid.message
@@ -2372,11 +2372,13 @@ proc validatePayloadAttestationMessage*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-proposer_preferences
-proc validateProposerPreferences*(
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/p2p-interface.md#new-proposer_preferences
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/p2p-interface.md#modified-proposer_preferences
+proc validateProposerPreferences*[
+    T: SignedProposerPreferences | izar.SignedProposerPreferences](
     dag: ChainDAGRef,
-    seen: var SeenProposerPreferences,
-    signed_preferences: SignedProposerPreferences,
+    seen: var SeenProposerPreferences[T],
+    signed_preferences: T,
     wallTime: BeaconTime): Result[void, ValidationError] =
   template preferences: untyped = signed_preferences.message
 
@@ -2385,6 +2387,14 @@ proc validateProposerPreferences*(
   # [IGNORE] The proposal epoch is after the Gloas upgrade
   if proposalEpoch < dag.cfg.GLOAS_FORK_EPOCH:
     return errIgnore("ProposerPreferences: proposal epoch is pre-gloas")
+
+  when typeof(signed_preferences).kind >= ConsensusFork.Izar:
+    # [New in Izar:EIP8530]
+    # [IGNORE] The proposal epoch is not the upgrade epoch
+    if proposalEpoch == dag.cfg.IZAR_FORK_EPOCH and
+        dag.cfg.IZAR_FORK_EPOCH != GENESIS_EPOCH:
+      return errIgnore(
+        "ProposerPreferences: proposal epoch is the upgrade epoch")
 
   # [IGNORE] The proposal slot has not started yet
   if preferences.proposal_slot.start_beacon_time(dag.timeParams) +
@@ -2427,15 +2437,27 @@ proc validateProposerPreferences*(
   # [REJECT] The validator is the proposer for the given slot in the proposer lookahead
   let proposer = dag.computeProposerFromMemory(
       preferences.dependent_root, preferences.proposal_slot).valueOr:
-    dag.getProposer(dependentRef, preferences.proposal_slot).valueOr:
+    dag.getProposerIndex(dependentRef, preferences.proposal_slot).valueOr:
       return errIgnore("ProposerPreferences: unable to compute proposer")
   if proposer.uint64 != preferences.validator_index:
     return dag.checkedReject(
       "ProposerPreferences: validator is not the proposer for the given slot")
 
+  # [Modified in Izar:EIP8530]
   # [REJECT] The signature is valid
-  let pubkey = dag.validatorKey(preferences.validator_index).valueOr:
-    return dag.checkedReject("ProposerPreferences: invalid validator index")
+  let pubkey =
+    when typeof(signed_preferences).kind >= ConsensusFork.Izar:
+      withState(dag.headState):
+        when consensusFork >= ConsensusFork.Izar:
+          if proposer.uint64 >= forkyState.data.validators.lenu64:
+            return errIgnore(
+              "ProposerPreferences: validator is not in the head state")
+          forkyState.data.validators.item(proposer).pubkey
+        else:
+          return errIgnore("ProposerPreferences: head state is pre-izar")
+    else:
+      dag.validatorKey(preferences.validator_index).valueOr:
+        return dag.checkedReject("ProposerPreferences: invalid validator index")
   if not verify_proposer_preferences_signature(
       dag.forkAtEpoch(proposalEpoch), dag.genesis_validators_root, preferences,
       pubkey, signed_preferences.signature):
