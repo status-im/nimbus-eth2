@@ -256,5 +256,5 @@ iterator get_ptc*(
 
 iterator get_ptc*(epochRef: EpochRef, slot: Slot): ValidatorIndex =
   doAssert slot.epoch == epochRef.epoch
-  for vidx in epochRef.ptc[slot.since_epoch_start]:
-    yield vidx
+  for i in 0 ..< epochRef.ptc_size:
+    yield epochRef.ptc[slot.since_epoch_start][i]

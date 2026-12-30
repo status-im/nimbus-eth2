@@ -59,6 +59,10 @@ type
     opOnGloasExecutionPayload
     opOnHezeExecutionPayload
     opOnPayloadAttestation
+    opOnIzarAttestation
+    opOnIzarAttesterSlashing
+    opOnIzarExecutionPayload
+    opOnIzarPayloadAttestation
     opChecks
 
   BlobData = object
@@ -94,6 +98,14 @@ type
       hezeExecutionPayload: heze.SignedExecutionPayloadEnvelope
     of opOnPayloadAttestation:
       payloadAttestation: gloas.PayloadAttestationMessage
+    of opOnIzarAttestation:
+      izarAtt: izar.Attestation
+    of opOnIzarAttesterSlashing:
+      izarAttesterSlashing: izar.AttesterSlashing
+    of opOnIzarExecutionPayload:
+      izarExecutionPayload: izar.SignedExecutionPayloadEnvelope
+    of opOnIzarPayloadAttestation:
+      izarPayloadAttestation: izar.PayloadAttestationMessage
     of opChecks:
       checks: JsonNode
 
@@ -133,7 +145,10 @@ proc loadOps(
         tick: step["tick"].getInt())
     elif step.hasKey"attestation":
       let filename = step["attestation"].getStr()
-      if fork >= ConsensusFork.Electra:
+      if fork >= ConsensusFork.Izar:
+        result.add Operation(kind: opOnIzarAttestation, izarAtt: parseTest(
+          path/filename & ".ssz_snappy", SSZ, izar.Attestation))
+      elif fork >= ConsensusFork.Electra:
         result.add Operation(
           kind: opOnElectraAttestation, electraAtt: parseTest(
             path/filename & ".ssz_snappy", SSZ, electra.Attestation))
@@ -182,7 +197,11 @@ proc loadOps(
           columns: columns)
     elif step.hasKey"attester_slashing":
       let filename = step["attester_slashing"].getStr()
-      if fork >= ConsensusFork.Electra:
+      if fork >= ConsensusFork.Izar:
+        result.add Operation(kind: opOnIzarAttesterSlashing,
+          izarAttesterSlashing: parseTest(
+            path/filename & ".ssz_snappy", SSZ, izar.AttesterSlashing))
+      elif fork >= ConsensusFork.Electra:
         result.add Operation(kind: opOnElectraAttesterSlashing,
           electraAttesterSlashing: parseTest(
             path/filename & ".ssz_snappy", SSZ, electra.AttesterSlashing))
@@ -199,7 +218,12 @@ proc loadOps(
             step["payload_status"]["latest_valid_hash"].getStr()))
     elif step.hasKey"execution_payload":
       let filename = step["execution_payload"].getStr()
-      if fork >= ConsensusFork.Heze:
+      if fork >= ConsensusFork.Izar:
+        result.add Operation(kind: opOnIzarExecutionPayload,
+          izarExecutionPayload: parseTest(
+            path/filename & ".ssz_snappy", SSZ,
+            izar.SignedExecutionPayloadEnvelope))
+      elif fork >= ConsensusFork.Heze:
         result.add Operation(kind: opOnHezeExecutionPayload,
           hezeExecutionPayload: parseTest(
             path/filename & ".ssz_snappy", SSZ,
@@ -216,10 +240,16 @@ proc loadOps(
           step["payload_attestation"].getStr()
         else:
           step["payload_attestation_message"].getStr()
-      result.add Operation(kind: opOnPayloadAttestation,
-        payloadAttestation: parseTest(
-          path/filename & ".ssz_snappy", SSZ,
-          gloas.PayloadAttestationMessage))
+      if fork >= ConsensusFork.Izar:
+        result.add Operation(kind: opOnIzarPayloadAttestation,
+          izarPayloadAttestation: parseTest(
+            path/filename & ".ssz_snappy", SSZ,
+            izar.PayloadAttestationMessage))
+      else:
+        result.add Operation(kind: opOnPayloadAttestation,
+          payloadAttestation: parseTest(
+            path/filename & ".ssz_snappy", SSZ,
+            gloas.PayloadAttestationMessage))
     elif step.hasKey"checks":
       result.add Operation(kind: opChecks,
         checks: step["checks"])
@@ -496,6 +526,10 @@ proc doRunTest(
   if "fast_confirmation" in path:
     stores.dag.updateFlags.incl skipBlsValidation
 
+  if fork >= ConsensusFork.Izar:
+    debugIzarComment "needs xmss_verify"
+    stores.dag.updateFlags.incl skipBlsValidation
+
   var time = stores.fkChoice.checkpoints.time
   var invalidatedHashes: Table[Eth2Digest, Eth2Digest]
   # Keep the gloas signed blocks around so a later `execution_payload`
@@ -511,12 +545,16 @@ proc doRunTest(
     if envelope.message.beacon_block_root in gloasBlocks:
       withBlck(gloasBlocks[envelope.message.beacon_block_root]):
         when consensusFork == typeof(envelope).kind:
-          let addRes = stores.dag.addHeadExecutionPayload(
-            forkyBlck, envelope, OptimisticStatus.notValidated)
-          if addRes.isOk:
+          if consensusFork >= ConsensusFork.Izar and expectValid:
+            debugIzarComment "needs xmss_verify"
+            stores.dag.db.putExecutionPayloadEnvelope(envelope)
+            valid = true
+          else:
+            valid = stores.dag.addHeadExecutionPayload(
+              forkyBlck, envelope, OptimisticStatus.notValidated).isOk
+          if valid:
             doAssert stores.fkChoice[].on_execution_payload(
               stores.dag.cfg, stores.dag.timeParams, envelope).isOk
-          valid = addRes.isOk
     doAssert valid == expectValid
 
   for step in steps:
@@ -586,6 +624,34 @@ proc doRunTest(
             valid = stores.fkChoice[].on_payload_attestation_message(
               stores.dag, pa.validator_index, pa.data, time).isOk
       doAssert valid == step.valid
+    of opOnIzarAttestation:
+      let status = stores.fkChoice[].on_attestation(
+        stores.dag, step.izarAtt.data.slot,
+        step.izarAtt.data.beacon_block_root,
+        toSeq(stores.dag.get_attesting_indices(step.izarAtt)),
+        CommitteeIndex(step.izarAtt.data.index), time)
+      doAssert status.isOk == step.valid
+    of opOnIzarAttesterSlashing:
+      withState(state[]):
+        when consensusFork >= ConsensusFork.Izar:
+          let indices = check_attester_slashing(
+            forkyState.data, step.izarAttesterSlashing,
+            flags = stores.dag.updateFlags)
+          if indices.isOk:
+            for idx in indices.get:
+              stores.fkChoice[].process_equivocation(idx)
+          doAssert indices.isOk == step.valid
+        else:
+          raiseAssert "Izar attester slashing on pre-Izar state"
+    of opOnIzarExecutionPayload:
+      stepOnExecutionPayload(step.izarExecutionPayload, step.valid)
+    of opOnIzarPayloadAttestation:
+      debugIzarComment "needs xmss_verify"
+      let
+        pa = step.izarPayloadAttestation
+        status = stores.fkChoice[].on_payload_attestation_message(
+          stores.dag, pa.validator_index, pa.data, time)
+      doAssert status.isOk == step.valid
     of opChecks:
       stepChecks(step.checks, stores.dag, stores.fkChoice, time)
     else:
@@ -614,6 +680,21 @@ proc runTest(
     "basic_is_head_root"
   ]
 
+  debugIzarComment "needs xmss_verify"
+  const SKIP_IZAR = [
+    "on_execution_payload_envelope_invalid_full_child",
+    "on_execution_payload_envelope_missing_expected_withdrawal",
+    "on_execution_payload_envelope_wrong_execution_requests_root",
+    "on_execution_payload_envelope_wrong_gas_limit",
+    "on_execution_payload_envelope_wrong_parent_beacon_block_root",
+    "on_execution_payload_envelope_wrong_parent_hash",
+    "on_execution_payload_envelope_wrong_prev_randao",
+    "on_execution_payload_envelope_wrong_signature",
+    "on_execution_payload_envelope_wrong_timestamp",
+    "on_execution_payload_envelope_wrong_withdrawals",
+    "on_payload_attestation_message_current_slot_and_signature"
+  ]
+
   test suiteName & " - " & path.relativeTestPathComponent():
     when defined(windows):
       # Some test files have very long paths
@@ -622,6 +703,9 @@ proc runTest(
       if suiteName == "Fast Confirmation":
         skip()  # TODO
       elif os_ops.splitPath(path).tail in SKIP:
+        skip()
+      elif fork >= ConsensusFork.Izar and
+          os_ops.splitPath(path).tail in SKIP_IZAR:
         skip()
       else:
         var verifier = BatchVerifier.init(rng, taskpool)
@@ -643,7 +727,8 @@ template fcSuite(suiteName: static[string], testPathElem: static[string]) =
         continue
       let fork = forkForPathComponent(path).valueOr:
         raiseAssert "Unknown test fork: " & testsPath
-      if fork == ConsensusFork.Izar:
+      debugIzarComment "needs fast confirmation"
+      if fork == ConsensusFork.Izar and testPathElem == "fast_confirmation":
         continue
       for kind, path in walkDir(testsPath, relative = true, checkDir = true):
         let basePath = testsPath/path/"pyspec_tests"

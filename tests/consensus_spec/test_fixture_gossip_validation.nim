@@ -182,6 +182,9 @@ template gossipTest(
       pool {.inject, used.} = newClone(ValidatorChangePool.init(dag))
       syncCommitteePool {.inject, used.} =
         newClone(SyncCommitteeMsgPool.init(rng, dag.cfg))
+    when consensusFork >= ConsensusFork.Izar:
+      debugIzarComment "needs xmss_verify"
+      dag.updateFlags.incl skipBlsValidation
     defer:
       dag.db.close()
       batchCrypto.close()
@@ -479,7 +482,8 @@ proc runGossipExecutionPayloadBid(
       bidPool[].addBid(message, res.get(), wallTime)
 
 template gossipSuite(
-    topic: static[string], handler: static[string], runner: untyped) =
+    topic: static[string], handler: static[string],
+    maxFork: static[ConsensusFork], runner: untyped) =
   const name = "EF - Networking - Gossip - " & topic & preset()
   suite name:
     const presetPath = SszTestsDir/const_preset
@@ -490,7 +494,7 @@ template gossipSuite(
       let fork = forkForPathComponent(path).valueOr:
         raiseAssert "Unknown test fork: " & testsPath
       withConsensusFork(fork):
-        when consensusFork in ConsensusFork.Fulu .. ConsensusFork.Heze:
+        when consensusFork in ConsensusFork.Fulu .. maxFork:
           for kind, path in walkDir(
               testsPath, relative = true, checkDir = true):
             if kind != pcDir:
@@ -498,41 +502,49 @@ template gossipSuite(
             runner(name, testsPath/path, consensusFork)
 
 gossipSuite(
-  "Voluntary Exit", "gossip_voluntary_exit", runGossipVoluntaryExit)
+  "Voluntary Exit", "gossip_voluntary_exit", ConsensusFork.Heze,
+  runGossipVoluntaryExit)
 gossipSuite(
-  "Proposer Slashing", "gossip_proposer_slashing", runGossipProposerSlashing)
+  "Proposer Slashing", "gossip_proposer_slashing", ConsensusFork.Heze,
+  runGossipProposerSlashing)
 gossipSuite(
-  "Attester Slashing", "gossip_attester_slashing", runGossipAttesterSlashing)
+  "Attester Slashing", "gossip_attester_slashing", ConsensusFork.Heze,
+  runGossipAttesterSlashing)
 gossipSuite(
-  "BLS To Execution Change", "gossip_bls_to_execution_change",
+  "BLS To Execution Change",
+  "gossip_bls_to_execution_change", ConsensusFork.Heze,
   runGossipBlsToExecutionChange)
 gossipSuite(
-  "Sync Committee Message", "gossip_sync_committee_message",
+  "Sync Committee Message", "gossip_sync_committee_message", ConsensusFork.Heze,
   runGossipSyncCommitteeMessage)
 gossipSuite(
   "Sync Committee Contribution And Proof",
-  "gossip_sync_committee_contribution_and_proof",
+  "gossip_sync_committee_contribution_and_proof", ConsensusFork.Heze,
   runGossipSyncCommitteeContribution)
 gossipSuite(
-  "Payload Attestation Message", "gossip_payload_attestation_message",
+  "Payload Attestation Message",
+  "gossip_payload_attestation_message", ConsensusFork.Heze,
   runGossipPayloadAttestationMessage)
 gossipSuite(
-  "Execution Payload Envelope", "gossip_execution_payload_envelope",
+  "Execution Payload Envelope",
+  "gossip_execution_payload_envelope", ConsensusFork.Heze,
   runGossipExecutionPayloadEnvelope)
 gossipSuite(
-  "Proposer Preferences", "gossip_proposer_preferences",
+  "Proposer Preferences", "gossip_proposer_preferences", ConsensusFork.Heze,
   runGossipProposerPreferences)
 gossipSuite(
-  "Beacon Attestation", "gossip_beacon_attestation",
+  "Beacon Attestation", "gossip_beacon_attestation", ConsensusFork.Heze,
   runGossipBeaconAttestation)
 gossipSuite(
-  "Beacon Aggregate And Proof", "gossip_beacon_aggregate_and_proof",
+  "Beacon Aggregate And Proof",
+  "gossip_beacon_aggregate_and_proof", ConsensusFork.Heze,
   runGossipBeaconAggregateAndProof)
 gossipSuite(
-  "Data Column Sidecar", "gossip_data_column_sidecar",
+  "Data Column Sidecar", "gossip_data_column_sidecar", ConsensusFork.Izar,
   runGossipDataColumnSidecar)
 gossipSuite(
-  "Beacon Block", "gossip_beacon_block", runGossipBeaconBlock)
+  "Beacon Block", "gossip_beacon_block", ConsensusFork.Heze,
+  runGossipBeaconBlock)
 gossipSuite(
-  "Execution Payload Bid", "gossip_execution_payload_bid",
+  "Execution Payload Bid", "gossip_execution_payload_bid", ConsensusFork.Heze,
   runGossipExecutionPayloadBid)
