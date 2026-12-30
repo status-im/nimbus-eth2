@@ -291,6 +291,10 @@ proc runGossipVoluntaryExit(
 proc runGossipProposerSlashing(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
+  when consensusFork >= ConsensusFork.Izar:
+    type ProposerSlashing = izar.ProposerSlashing
+  else:
+    type ProposerSlashing = phase0.ProposerSlashing
   gossipTest(
       suiteName, path, consensusFork, ProposerSlashing,
       pool[].validateProposerSlashing(message)):
@@ -308,7 +312,9 @@ proc runGossipBlsToExecutionChange(
 proc runGossipAttesterSlashing(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  when consensusFork >= ConsensusFork.Gloas:
+  when consensusFork >= ConsensusFork.Izar:
+    type AttesterSlashing = izar.AttesterSlashing
+  elif consensusFork >= ConsensusFork.Gloas:
     type AttesterSlashing = gloas.AttesterSlashing
   else:
     type AttesterSlashing = electra.AttesterSlashing
@@ -344,12 +350,20 @@ proc runGossipSyncCommitteeContribution(
 proc runGossipPayloadAttestationMessage(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  gossipTest(
-      suiteName, path, consensusFork, PayloadAttestationMessage,
-      (let ptcPool = newClone(PayloadAttestationPool.init(dag))),
-      await dag.validatePayloadAttestationMessage(
-        quarantine, ptcPool, batchCrypto, message, wallTime)):
-    check ptcPool[].addPayloadAttestation(message, wallTime)
+  when consensusFork >= ConsensusFork.Izar:
+    gossipTest(
+        suiteName, path, consensusFork, izar.PayloadAttestationMessage,
+        (let ptcPool = newClone(PayloadAttestationPool.init(dag))),
+        dag.validatePayloadAttestationMessage(
+          quarantine, ptcPool, message, wallTime)):
+      check ptcPool[].addPayloadAttestation(message, wallTime)
+  else:
+    gossipTest(
+        suiteName, path, consensusFork, PayloadAttestationMessage,
+        (let ptcPool = newClone(PayloadAttestationPool.init(dag))),
+        await dag.validatePayloadAttestationMessage(
+          quarantine, ptcPool, batchCrypto, message, wallTime)):
+      check ptcPool[].addPayloadAttestation(message, wallTime)
 
 proc runGossipExecutionPayloadEnvelope(
     suiteName: static string, path: string,
@@ -502,10 +516,10 @@ gossipSuite(
   "Voluntary Exit", "gossip_voluntary_exit", ConsensusFork.Heze,
   runGossipVoluntaryExit)
 gossipSuite(
-  "Proposer Slashing", "gossip_proposer_slashing", ConsensusFork.Heze,
+  "Proposer Slashing", "gossip_proposer_slashing", ConsensusFork.Izar,
   runGossipProposerSlashing)
 gossipSuite(
-  "Attester Slashing", "gossip_attester_slashing", ConsensusFork.Heze,
+  "Attester Slashing", "gossip_attester_slashing", ConsensusFork.Izar,
   runGossipAttesterSlashing)
 gossipSuite(
   "BLS To Execution Change",
@@ -520,7 +534,7 @@ gossipSuite(
   runGossipSyncCommitteeContribution)
 gossipSuite(
   "Payload Attestation Message",
-  "gossip_payload_attestation_message", ConsensusFork.Heze,
+  "gossip_payload_attestation_message", ConsensusFork.Izar,
   runGossipPayloadAttestationMessage)
 gossipSuite(
   "Execution Payload Envelope",

@@ -461,6 +461,8 @@ template kind*(
       phase0.TrustedBeaconBlockBody |
       phase0.SigVerifiedSignedBeaconBlock |
       phase0.TrustedSignedBeaconBlock |
+      phase0.SomeProposerSlashing |
+      phase0.SomeAttesterSlashing |
       phase0.AggregateAndProof |
       phase0.SignedAggregateAndProof]): ConsensusFork =
   ConsensusFork.Phase0
@@ -540,6 +542,7 @@ template kind*(
       electra.TrustedBeaconBlockBody |
       electra.SigVerifiedSignedBeaconBlock |
       electra.TrustedSignedBeaconBlock |
+      electra.SomeAttesterSlashing |
       electra.AggregateAndProof |
       electra.SignedAggregateAndProof |
       electra_mev.SignedBlindedBeaconBlock]): ConsensusFork =
@@ -576,6 +579,8 @@ template kind*(
       gloas.TrustedBeaconBlockBody |
       gloas.SigVerifiedSignedBeaconBlock |
       gloas.TrustedSignedBeaconBlock |
+      gloas.SomeAttesterSlashing |
+      gloas.PayloadAttestationMessage |
       gloas.SignedExecutionPayloadBid |
       gloas.AggregateAndProof |
       gloas.SignedExecutionPayloadEnvelope |
@@ -616,6 +621,9 @@ template kind*(
       izar.TrustedBeaconBlockBody |
       izar.SigVerifiedSignedBeaconBlock |
       izar.TrustedSignedBeaconBlock |
+      izar.SomeProposerSlashing |
+      izar.SomeAttesterSlashing |
+      izar.PayloadAttestationMessage |
       izar.SignedExecutionPayloadEnvelope |
       izar.TrustedSignedExecutionPayloadEnvelope |
       izar.ExecutionPayloadEnvelope |
