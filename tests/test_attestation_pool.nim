@@ -27,7 +27,8 @@ from ../beacon_chain/consensus_object_pools/block_quarantine import
   Quarantine, init
 from ../beacon_chain/fork_choice/fork_choice import
   mark_root_invalid, mark_payload_invalid
-from ../beacon_chain/fork_choice/fork_choice_epbs import on_execution_payload
+from ../beacon_chain/fork_choice/fork_choice_epbs import
+  is_bid_compatible_with_head, on_execution_payload, should_build_on_full
 from ../beacon_chain/fork_choice/proto_array import checkpoints
 from ../beacon_chain/spec/eth2_merkleization import hash_tree_root
 from ../beacon_chain/spec/beaconstate import
@@ -37,6 +38,7 @@ from ../beacon_chain/spec/validator import
   get_beacon_committee, get_committee_count_per_slot, get_committee_indices,
   get_committee_index_one
 from ./testbcutil import addHeadBlock, willSelectNewHead
+from ./teststateutil import initGenesisState
 
 func combine(tgt: var electra.Attestation, src: electra.Attestation) =
   ## Combine the signature and participation bitfield, with the assumption that
@@ -1371,3 +1373,66 @@ suite "Attestation pool gloas processing" & preset():
     let restarted = newClone(AttestationPool.init(dag, quarantine))
     check:
       b1.root in restarted[].forkChoice.backend.proto_array.fullBlockIndices
+
+suite "Attestation pool genesis payload status" & preset():
+  proc initDag(cfg: RuntimeConfig, state: ForkedHashedBeaconState): ChainDAGRef =
+    let db = BeaconChainDB.new("", cfg, inMemory = true)
+    ChainDAGRef.preInit(db, state)
+    init(ChainDAGRef, cfg, db, newClone(ValidatorMonitor.init(cfg)), {})
+
+  test "Build on Gloas genesis block as empty":
+    const elGenesisHash = Eth2Digest.fromHex(
+      "0xdadadadadadadadadadadadadadadadadadadadadadadadadadadadadadadada")
+    let
+      cfg = genesisTestRuntimeConfig(ConsensusFork.Gloas)
+      genesis = initGenesisState(cfg, SLOTS_PER_EPOCH)
+
+    # The genesis bid of the consensus-specs `create_genesis_state`
+    block:
+      template data: untyped = genesis[].gloasData.data
+      data.latest_block_hash = elGenesisHash
+      data.latest_execution_payload_bid = gloas.ExecutionPayloadBid(
+        parent_block_hash: elGenesisHash,
+        execution_requests_root:
+          hash_tree_root(default(gloas.ExecutionRequests)))
+      var body: gloas.BeaconBlockBody
+      body.signed_execution_payload_bid.message =
+        data.latest_execution_payload_bid
+      data.latest_block_header.body_root = hash_tree_root(body)
+      genesis[].gloasData.root = hash_tree_root(data)
+
+    let
+      dag = initDag(cfg, genesis[])
+      quarantine = newClone(Quarantine.init(cfg))
+      pool = newClone(AttestationPool.init(dag, quarantine))
+    template forkChoice: untyped = pool[].forkChoice
+    check dag.head.slot == GENESIS_SLOT
+
+    # Also when slots after genesis were missed
+    for slot in [Slot(1), Slot(2)]:
+      for full in [false, true]:
+        check not forkChoice.should_build_on_full(dag, dag.head, full, slot)
+
+      # The first bid builds on the EL genesis block
+      check:
+        forkChoice.is_bid_compatible_with_head(dag, gloas.ExecutionPayloadBid(
+          slot: slot, parent_block_root: dag.head.root,
+          parent_block_hash: elGenesisHash))
+        not forkChoice.is_bid_compatible_with_head(
+          dag, gloas.ExecutionPayloadBid(
+            slot: slot, parent_block_root: dag.head.root,
+            parent_block_hash: ZERO_HASH))
+
+  test "Build on genesis block before Gloas as full":
+    let
+      cfg = block:
+        var cfg = genesisTestRuntimeConfig(ConsensusFork.Fulu)
+        cfg.GLOAS_FORK_EPOCH = Epoch(1)
+        cfg
+      dag = initDag(cfg, initGenesisState(cfg, SLOTS_PER_EPOCH)[])
+      quarantine = newClone(Quarantine.init(cfg))
+      pool = newClone(AttestationPool.init(dag, quarantine))
+    check:
+      dag.head.slot == GENESIS_SLOT
+      pool[].forkChoice.should_build_on_full(
+        dag, dag.head, false, Epoch(1).start_slot)

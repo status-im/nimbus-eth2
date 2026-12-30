@@ -29,6 +29,11 @@ AllTests-mainnet
 + Votes that cancel out are skipped [Preset: mainnet]                                        OK
 + Working with electra aggregates [Preset: mainnet]                                          OK
 ```
+## Attestation pool genesis payload status [Preset: mainnet]
+```diff
++ Build on Gloas genesis block as empty                                                      OK
++ Build on genesis block before Gloas as full                                                OK
+```
 ## Attestation pool gloas processing [Preset: mainnet]
 ```diff
 + EL-invalid payload only invalidates the FULL variant                                       OK
