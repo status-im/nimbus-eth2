@@ -1505,6 +1505,34 @@ AllTests-mainnet
 + Vote for unknown block                                                                     OK
 + Vote in previous epoch                                                                     OK
 ```
+## leanXMSS generated vectors
+```diff
++ Consensus spec keys and signatures                                                         OK
++ Digests                                                                                    OK
++ Keys, caches and signatures                                                                OK
+```
+## leanXMSS hashing
+```diff
++ Batches match nimcrypto                                                                    OK
++ Batches of chains                                                                          OK
++ Digits and their sum                                                                       OK
++ Randomizers wrap around                                                                    OK
+```
+## leanXMSS keys and signatures
+```diff
++ Erased keys                                                                                OK
++ Every byte of a signature matters                                                          OK
++ Invalid caches                                                                             OK
++ Lifetime                                                                                   OK
++ Search for randomizers                                                                     OK
+```
+## leanXMSS reference vectors
+```diff
++ Key with all 2^32 leaves                                                                   OK
++ Reference signer                                                                           OK
++ Rejected signatures                                                                        OK
++ Specification                                                                              OK
+```
 ## lookupCgcFromPeer testing suite
 ```diff
 + Metadata cgc below CUSTODY_REQUIREMENT, valid ENR cgc                                      OK
