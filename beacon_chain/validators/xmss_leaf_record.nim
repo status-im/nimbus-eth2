@@ -78,11 +78,14 @@ func unrecordedCounter*(
   ## epoch and has few other duties, so that it uses far fewer leaves than that,
   ## except on networks of a few validators.
   ##
-  ## At most half of the leaves are skipped, so that a key over a small range
-  ## can still sign.
+  ## The first leaf is always skipped, also at genesis: the proof of possession
+  ## of a registered key (EIP-8483) is signed at it, outside of this node.
+  ##
+  ## Otherwise at most half of the leaves are skipped, so that a key over a
+  ## small range can still sign.
   let count = leaves.last.uint64 - leaves.first.uint64 + 1
   XMSSLeafCounter(next_leaf_index:
-    leaves.first.uint64 + min(distinctBase(currentSlot), count div 2))
+    leaves.first.uint64 + max(min(distinctBase(currentSlot), count div 2), 1))
 
 func nextLeaf*(
     counter: var XMSSLeafCounter, leaves: XMSSLeafRange): Result[uint64, string] =

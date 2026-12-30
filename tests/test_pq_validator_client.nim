@@ -496,9 +496,10 @@ proc leafRecordTests() =
 
     test "No leaf is used again after a restart or without the record":
       check:
-        signedLeaves(Slot(0), 0 .. 2) == @[0'u64, 1, 2]
+        # Leaf 0 is that of the proof of possession of a registered key
+        signedLeaves(Slot(0), 0 .. 2) == @[1'u64, 2, 3]
         # A restart continues from the record, whatever the slot
-        signedLeaves(Slot(100), 3 .. 4) == @[3'u64, 4]
+        signedLeaves(Slot(100), 3 .. 4) == @[4'u64, 5]
       # The record is lost, or the key has moved to another node
       removeRecord()
       check:

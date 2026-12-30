@@ -134,8 +134,9 @@ database of the validators directory before the signature is made. Do not
 load a keystore in two nodes, and keep that database when a keystore moves.
 A key that the database has no counter for starts one leaf further for each
 slot since genesis, over at most half of its range, as it may have signed
-elsewhere; the node warns about it. This does not help when an old copy of the
-database is restored: do not restore one.
+elsewhere; the node warns about it. It always skips at least the first leaf,
+which the proof of possession of a registered key is signed at. None of this
+helps when an old copy of the database is restored: do not restore one.
 A key whose range is used up signs no more, which for the 65536 leaves of a
 devnet key is after about as many messages: an attestation each slot, and
 the few others of its duties. The `pq_xmss_leaves` database of earlier

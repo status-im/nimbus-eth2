@@ -421,15 +421,28 @@ proc xmssLeafCounterTests() =
 
     test "A key without a recorded counter skips leaves by slot":
       check:
-        # At genesis, no leaf has been used
-        unrecordedCounter((5'u32, 104'u32), Slot(0)).next_leaf_index == 5
+        # The first leaf is skipped at genesis as well
+        unrecordedCounter((5'u32, 104'u32), Slot(0)).next_leaf_index == 6
+        unrecordedCounter((5'u32, 104'u32), Slot(1)).next_leaf_index == 6
+        unrecordedCounter((5'u32, 104'u32), Slot(2)).next_leaf_index == 7
         unrecordedCounter((5'u32, 104'u32), Slot(30)).next_leaf_index == 35
         # Half of the leaves are left to sign with
         unrecordedCounter((5'u32, 104'u32), Slot(50)).next_leaf_index == 55
         unrecordedCounter((5'u32, 104'u32), Slot(51)).next_leaf_index == 55
-        unrecordedCounter((5'u32, 5'u32), Slot(51)).next_leaf_index == 5
+        unrecordedCounter((5'u32, 6'u32), Slot(51)).next_leaf_index == 6
         unrecordedCounter(
           (0'u32, high(uint32)), FAR_FUTURE_SLOT).next_leaf_index == 1'u64 shl 31
+
+    test "The first leaf is left to the proof of possession of the key":
+      for first in [0'u32, 5'u32]:
+        var counter = unrecordedCounter((first, first + 2), GENESIS_SLOT)
+        check:
+          counter.nextLeaf((first, first + 2)).get() == first.uint64 + 1
+          counter.nextLeaf((first, first + 2)).get() == first.uint64 + 2
+          counter.nextLeaf((first, first + 2)).isErr()
+        # A key of a single leaf has none left to sign with
+        var single = unrecordedCounter((first, first), GENESIS_SLOT)
+        check single.nextLeaf((first, first)).isErr()
 
     test "A damaged counter is not taken for that of an unused key":
       let dir =

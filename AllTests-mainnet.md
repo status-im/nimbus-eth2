@@ -948,6 +948,7 @@ AllTests-mainnet
 + A key without a recorded counter skips leaves by slot                                      OK
 + Leaves within the range of the key, each once                                              OK
 + Messages are verified at the leaf their signature carries                                  OK
++ The first leaf is left to the proof of possession of the key                               OK
 + The record keeps the counter across restarts                                               OK
 + get_next_xmss_leaf_index stops at XMSS_KEY_LEAVES                                          OK
 ```
