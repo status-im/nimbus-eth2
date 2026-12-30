@@ -94,16 +94,23 @@ proc runLightClient*(
             if elManager != nil and not payload.block_hash.isZero:
               discard await elManager.newExecutionPayload(forkyBlck.message)
 
-    lightEnvelopeHandler = proc(
+    gloasEnvelopeHandler = proc(
         signedEnvelope: gloas.SignedExecutionPayloadEnvelope
     ): Future[void] {.async: (raises: [CancelledError]).} =
       if elManager != nil and
           not signedEnvelope.message.payload.block_hash.isZero:
         discard await elManager.newExecutionPayload(signedEnvelope.message)
 
+    hezeEnvelopeHandler = proc(
+        signedEnvelope: heze.SignedExecutionPayloadEnvelope
+    ): Future[void] {.async: (raises: [CancelledError]).} =
+      if elManager != nil and
+          not signedEnvelope.message.payload.block_hash.isZero:
+        discard await elManager.newExecutionPayload(signedEnvelope.message)
+
     lightBlockProcessor = initLightBlockProcessor(
-      cfg.timeParams, cfg.gossipClockDisparityDuration,
-      getBeaconTime, lightBlockHandler, lightEnvelopeHandler)
+      cfg.timeParams, cfg.gossipClockDisparityDuration, getBeaconTime,
+      lightBlockHandler, gloasEnvelopeHandler, hezeEnvelopeHandler)
 
     lightClient = createLightClient(
       network, rng, config, cfg, forkDigests, getBeaconTime,
@@ -139,15 +146,17 @@ proc runLightClient*(
                 lightBlockProcessor.processSignedBeaconBlock(signedBlock)))
 
         when consensusFork >= ConsensusFork.Gloas:
-          debugHezeComment "heze envelopes are decoded as gloas envelopes"
-          debugIzarComment "izar envelopes are decoded as gloas envelopes"
           network.addValidator(
             getExecutionPayloadTopic(forkDigest), proc (
-                signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
+                signedEnvelope: consensusFork.SignedExecutionPayloadEnvelope,
                 src: PeerId): ValidationResult =
-              toValidationResult(
-                lightBlockProcessor.processExecutionPayloadEnvelope(
-                  signedEnvelope)))
+              when consensusFork >= ConsensusFork.Izar:
+                debugIzarComment "stub: izar envelopes"
+                ValidationResult.Ignore
+              else:
+                toValidationResult(
+                  lightBlockProcessor.processExecutionPayloadEnvelope(
+                    signedEnvelope)))
   lightClient.installMessageValidators()
   waitFor network.startListening()
   waitFor network.start()

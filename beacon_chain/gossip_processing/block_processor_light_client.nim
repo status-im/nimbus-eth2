@@ -27,8 +27,8 @@ type
       signedBlock: ForkedSignedBeaconBlock
     ): Future[void] {.async: (raises: [CancelledError]).}
 
-  LightEnvelopeVerifier* = proc(
-      signedEnvelope: gloas.SignedExecutionPayloadEnvelope
+  LightEnvelopeVerifier*[consensusFork: static ConsensusFork] = proc(
+      signedEnvelope: consensusFork.SignedExecutionPayloadEnvelope
     ): Future[void] {.async: (raises: [CancelledError]).}
 
   LightBlockProcessor* = ref object
@@ -36,7 +36,8 @@ type
     gossipClockDisparity: Duration
     getBeaconTime: GetBeaconTimeFn
     lightBlockVerifier: LightBlockVerifier
-    lightEnvelopeVerifier: LightEnvelopeVerifier
+    gloasEnvelopeVerifier: LightEnvelopeVerifier[ConsensusFork.Gloas]
+    hezeEnvelopeVerifier: LightEnvelopeVerifier[ConsensusFork.Heze]
     processFut: Future[void].Raising([CancelledError])
 
 proc initLightBlockProcessor*(
@@ -44,13 +45,16 @@ proc initLightBlockProcessor*(
     gossipClockDisparity: Duration,
     getBeaconTime: GetBeaconTimeFn,
     lightBlockVerifier: LightBlockVerifier,
-    lightEnvelopeVerifier: LightEnvelopeVerifier): LightBlockProcessor =
+    gloasEnvelopeVerifier: LightEnvelopeVerifier[ConsensusFork.Gloas],
+    hezeEnvelopeVerifier: LightEnvelopeVerifier[ConsensusFork.Heze]
+): LightBlockProcessor =
   LightBlockProcessor(
     timeParams: timeParams,
     gossipClockDisparity: gossipClockDisparity,
     getBeaconTime: getBeaconTime,
     lightBlockVerifier: lightBlockVerifier,
-    lightEnvelopeVerifier: lightEnvelopeVerifier)
+    gloasEnvelopeVerifier: gloasEnvelopeVerifier,
+    hezeEnvelopeVerifier: hezeEnvelopeVerifier)
 
 proc validateBeaconBlock(
     self: LightBlockProcessor,
@@ -118,7 +122,7 @@ proc processSignedBeaconBlock*(
 
 proc newExecutionPayload*(
     elManager: ELManager,
-    envelope: gloas.ExecutionPayloadEnvelope
+    envelope: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope
 ): Future[Opt[PayloadExecutionStatus]] {.async: (raises: [CancelledError]).} =
   debug "newPayload: inserting envelope into execution engine",
     payload = shortLog(envelope.payload)
@@ -136,7 +140,9 @@ proc newExecutionPayload*(
 
 proc validateExecutionPayload(
     self: LightBlockProcessor,
-    signed_execution_payload_envelope: gloas.SignedExecutionPayloadEnvelope,
+    signed_execution_payload_envelope:
+      gloas.SignedExecutionPayloadEnvelope |
+      heze.SignedExecutionPayloadEnvelope,
     wallTime: BeaconTime): Result[void, ValidationError] =
   ## Minimally validate an envelope for potential relevance.
   template envelope: untyped = signed_execution_payload_envelope.message
@@ -151,7 +157,9 @@ proc validateExecutionPayload(
 
 proc processExecutionPayloadEnvelope*(
     self: LightBlockProcessor,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope): ValidationRes =
+    signedEnvelope:
+      gloas.SignedExecutionPayloadEnvelope |
+      heze.SignedExecutionPayloadEnvelope): ValidationRes =
   let
     wallTime = self.getBeaconTime()
     (afterGenesis, wallSlot) = wallTime.toSlot(self.timeParams)
@@ -182,7 +190,11 @@ proc processExecutionPayloadEnvelope*(
   # Only process one envelope at a time (backpressure)
   trace "Light client envelope validated"
   if self.processFut == nil:
-    self.processFut = self.lightEnvelopeVerifier(signedEnvelope)
+    self.processFut =
+      when typeof(signedEnvelope).kind >= ConsensusFork.Heze:
+        self.hezeEnvelopeVerifier(signedEnvelope)
+      else:
+        self.gloasEnvelopeVerifier(signedEnvelope)
 
     proc handleFinishedProcess(future: pointer) =
       self.processFut = nil
