@@ -4534,6 +4534,30 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_attester_slashing__reject_unsorted_indices_2                                 OK
 + heze - gossip_attester_slashing__valid                                                     OK
 + heze - gossip_attester_slashing__valid_before_activation_epoch                             OK
++ izar - gossip_attester_slashing__ignore_already_seen                                       OK
++ izar - gossip_attester_slashing__ignore_before_upgrade                                     OK
++ izar - gossip_attester_slashing__ignore_empty_attesting_indices_1                          OK
++ izar - gossip_attester_slashing__reject_duplicate_index_1                                  OK
++ izar - gossip_attester_slashing__reject_duplicate_index_2                                  OK
++ izar - gossip_attester_slashing__reject_index_out_of_range_1                               OK
++ izar - gossip_attester_slashing__reject_index_out_of_range_2                               OK
++ izar - gossip_attester_slashing__reject_index_out_of_range_2_before_unsorted_indices_1     OK
++ izar - gossip_attester_slashing__reject_invalid_signature_1                                OK
++ izar - gossip_attester_slashing__reject_invalid_signature_1_before_2                       OK
++ izar - gossip_attester_slashing__reject_invalid_signature_2                                OK
++ izar - gossip_attester_slashing__reject_no_slashable_validators                            OK
++ izar - gossip_attester_slashing__reject_no_slashable_validators_before_invalid_signature   OK
++ izar - gossip_attester_slashing__reject_not_slashable_data                                 OK
++ izar - gossip_attester_slashing__reject_one_signature_extra_1                              OK
++ izar - gossip_attester_slashing__reject_one_signature_extra_2                              OK
++ izar - gossip_attester_slashing__reject_one_signature_short_1                              OK
++ izar - gossip_attester_slashing__reject_one_signature_short_2                              OK
++ izar - gossip_attester_slashing__reject_too_many_signatures                                OK
++ izar - gossip_attester_slashing__reject_unsorted_indices_1                                 OK
++ izar - gossip_attester_slashing__reject_unsorted_indices_2                                 OK
++ izar - gossip_attester_slashing__reject_unsorted_indices_2_before_invalid_signature_1      OK
++ izar - gossip_attester_slashing__reject_wrong_signature_count_1_before_unsorted_indices_2  OK
++ izar - gossip_attester_slashing__valid                                                     OK
 ```
 ## EF - Networking - Gossip - BLS To Execution Change [Preset: mainnet]
 ```diff
@@ -5165,6 +5189,20 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_payload_attestation_message__valid                                           OK
 + heze - gossip_payload_attestation_message__valid_slot_at_lower_disparity                   OK
 + heze - gossip_payload_attestation_message__valid_slot_at_upper_disparity                   OK
++ izar - gossip_payload_attestation_message__ignore_block_not_at_assigned_slot               OK
++ izar - gossip_payload_attestation_message__ignore_block_unseen                             OK
++ izar - gossip_payload_attestation_message__ignore_duplicate                                OK
++ izar - gossip_payload_attestation_message__ignore_not_current_slot                         OK
++ izar - gossip_payload_attestation_message__ignore_slot_outside_lower_disparity             OK
++ izar - gossip_payload_attestation_message__ignore_slot_outside_upper_disparity             OK
++ izar - gossip_payload_attestation_message__ptc_from_attested_block_branch                  OK
++ izar - gossip_payload_attestation_message__reject_block_failed_validation                  OK
++ izar - gossip_payload_attestation_message__reject_invalid_signature                        OK
++ izar - gossip_payload_attestation_message__reject_validator_index_out_of_range             OK
++ izar - gossip_payload_attestation_message__reject_validator_not_in_ptc                     OK
++ izar - gossip_payload_attestation_message__valid                                           OK
++ izar - gossip_payload_attestation_message__valid_slot_at_lower_disparity                   OK
++ izar - gossip_payload_attestation_message__valid_slot_at_upper_disparity                   OK
 ```
 ## EF - Networking - Gossip - Proposer Preferences [Preset: mainnet]
 ```diff
@@ -5250,6 +5288,15 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_proposer_slashing__reject_proposer_not_slashable                             OK
 + heze - gossip_proposer_slashing__reject_slots_not_matching                                 OK
 + heze - gossip_proposer_slashing__valid                                                     OK
++ izar - gossip_proposer_slashing__ignore_already_seen                                       OK
++ izar - gossip_proposer_slashing__reject_headers_identical                                  OK
++ izar - gossip_proposer_slashing__reject_invalid_signature_1                                OK
++ izar - gossip_proposer_slashing__reject_invalid_signature_2                                OK
++ izar - gossip_proposer_slashing__reject_proposer_index_out_of_range                        OK
++ izar - gossip_proposer_slashing__reject_proposer_indices_not_matching                      OK
++ izar - gossip_proposer_slashing__reject_proposer_not_slashable                             OK
++ izar - gossip_proposer_slashing__reject_slots_not_matching                                 OK
++ izar - gossip_proposer_slashing__valid                                                     OK
 ```
 ## EF - Networking - Gossip - Sync Committee Contribution And Proof [Preset: mainnet]
 ```diff
@@ -8063,6 +8110,23 @@ ConsensusSpecPreset-mainnet
 + Participation flag updates - random_1 [Preset: mainnet]                                    OK
 + Participation flag updates - random_2 [Preset: mainnet]                                    OK
 + Participation flag updates - random_genesis [Preset: mainnet]                              OK
+```
+## EF - izar - Epoch Processing - Pending consolidations [Preset: mainnet]
+```diff
++ Pending consolidations - all_consolidation_cases_together [Preset: mainnet]                OK
++ Pending consolidations - basic_pending_consolidation [Preset: mainnet]                     OK
++ Pending consolidations - consolidation_not_yet_withdrawable_validator [Preset: mainnet]    OK
++ Pending consolidations - consolidation_outside_attesting_set [Preset: mainnet]             OK
++ Pending consolidations - pending_consolidation_balance_computation_compounding [Preset: ma OK
++ Pending consolidations - pending_consolidation_balance_computation_eth1 [Preset: mainnet]  OK
++ Pending consolidations - pending_consolidation_compounding_creds [Preset: mainnet]         OK
++ Pending consolidations - pending_consolidation_future_epoch [Preset: mainnet]              OK
++ Pending consolidations - pending_consolidation_source_balance_greater_than_max_effective [ OK
++ Pending consolidations - pending_consolidation_source_balance_greater_than_max_effective_c OK
++ Pending consolidations - pending_consolidation_source_balance_less_than_max_effective [Pre OK
++ Pending consolidations - pending_consolidation_source_balance_less_than_max_effective_comp OK
++ Pending consolidations - pending_consolidation_with_pending_deposit [Preset: mainnet]      OK
++ Pending consolidations - skip_consolidation_when_source_slashed [Preset: mainnet]          OK
 ```
 ## EF - izar - Epoch Processing - Pending deposits [Preset: mainnet]
 ```diff

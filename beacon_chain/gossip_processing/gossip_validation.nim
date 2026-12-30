@@ -1506,12 +1506,13 @@ proc validateBlsToExecutionChange*(
 
   return ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#attester_slashing
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/p2p-interface.md#modified-attester_slashing
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-attester_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/phase0/p2p-interface.md#attester_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/fulu/p2p-interface.md#modified-attester_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/p2p-interface.md#modified-attester_slashing
 proc validateAttesterSlashing*(
     pool: ValidatorChangePool,
-    attester_slashing: electra.AttesterSlashing | gloas.AttesterSlashing,
+    attester_slashing: electra.AttesterSlashing | gloas.AttesterSlashing |
+                       izar.AttesterSlashing,
     wallTime: BeaconTime): Result[void, ValidationError] =
   # [New in Fulu:EIP8560]
   # [IGNORE] The current epoch is before ATTESTER_SLASHINGS_DISABLED_EPOCH
@@ -1522,6 +1523,15 @@ proc validateAttesterSlashing*(
         cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH, wallTime) and
       cfg.is_future_epoch(cfg.IZAR_FORK_EPOCH, wallTime):
     return errIgnore("AttesterSlashing: attester slashings are disabled")
+
+  when typeof(attester_slashing).kind >= ConsensusFork.Izar:
+    # [New in Izar:EIP8558]
+    # [REJECT] The attester slashing carries no more signatures than a block can
+    if attester_slashing.attestation_1.attesting_indices.lenu64 +
+        attester_slashing.attestation_2.attesting_indices.lenu64 >
+        MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK:
+      return pool.checkedReject(
+        "AttesterSlashing: too many attester slashing signatures")
 
   # [IGNORE] At least one index in the intersection has not yet been seen
   if pool.isSeen(attester_slashing):
@@ -1541,7 +1551,9 @@ proc validateAttesterSlashing*(
 
   # Send notification about new attester slashing via callback
   if not(isNil(pool.onAttesterSlashingReceived)):
-    when typeof(attester_slashing) is gloas.AttesterSlashing:
+    when typeof(attester_slashing).kind >= ConsensusFork.Izar:
+      debugIzarComment "event stream needs `izar.AttesterSlashing`"
+    elif typeof(attester_slashing).kind >= ConsensusFork.Gloas:
       pool.onAttesterSlashingReceived(attester_slashing)
     else:
       pool.onAttesterSlashingReceived(
@@ -1549,9 +1561,11 @@ proc validateAttesterSlashing*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#proposer_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/phase0/p2p-interface.md#proposer_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/p2p-interface.md#modified-proposer_slashing
 proc validateProposerSlashing*(
-    pool: ValidatorChangePool, proposer_slashing: ProposerSlashing):
+    pool: ValidatorChangePool,
+    proposer_slashing: ProposerSlashing | izar.ProposerSlashing):
     Result[void, ValidationError] =
   # Not from spec; the rest of NBC wouldn't have correctly processed it either.
   if proposer_slashing.signed_header_1.message.proposer_index > int.high.uint64:
@@ -1575,7 +1589,10 @@ proc validateProposerSlashing*(
 
   # Send notification about new proposer slashing via callback
   if not(isNil(pool.onProposerSlashingReceived)):
-    pool.onProposerSlashingReceived(proposer_slashing)
+    when typeof(proposer_slashing).kind >= ConsensusFork.Izar:
+      debugIzarComment "event stream needs `izar.ProposerSlashing`"
+    else:
+      pool.onProposerSlashingReceived(proposer_slashing)
 
   ok()
 
@@ -2124,23 +2141,26 @@ proc validateExecutionPayloadBid*(
       dag.checkedReject(
         "ExecutionPayloadBid: only valid for Gloas fork or later")
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/gloas/p2p-interface.md#new-payload_attestation_message
-proc validatePayloadAttestationMessage*(
+proc check_payload_attestation_message(
     dag: ChainDAGRef,
     quarantine: ref Quarantine,
     payloadAttestationPool: ref PayloadAttestationPool,
-    batchCrypto: ref BatchCrypto,
-    payload_attestation_message: PayloadAttestationMessage,
-    wallTime: BeaconTime,
-    checkSignature: bool = true
-): Future[Result[
-     void, ValidationError]] {.async: (raises: [CancelledError]).} =
+    payload_attestation_message:
+      PayloadAttestationMessage | izar.PayloadAttestationMessage,
+    wallTime: BeaconTime): Result[ValidatorIndex, ValidationError] =
   template data: untyped = payload_attestation_message.data
 
-  # [REJECT] The payload attestation's slot is at or after the Gloas fork
-  if data.slot.epoch < dag.cfg.GLOAS_FORK_EPOCH:
-    return dag.checkedReject($PayloadAttestationMessage &
-      ": payload attestation's slot is pre-gloas")
+  when typeof(payload_attestation_message).kind >= ConsensusFork.Izar:
+    # [Modified in Izar:EIP8530]
+    # [REJECT] The payload attestation's slot is at or after the Izar fork
+    if data.slot.epoch < dag.cfg.IZAR_FORK_EPOCH:
+      return dag.checkedReject($PayloadAttestationMessage &
+        ": payload attestation's slot is pre-izar")
+  else:
+    # [REJECT] The payload attestation's slot is at or after the Gloas fork
+    if data.slot.epoch < dag.cfg.GLOAS_FORK_EPOCH:
+      return dag.checkedReject($PayloadAttestationMessage &
+        ": payload attestation's slot is pre-gloas")
 
   # [IGNORE] The payload attestation's slot is for the current slot
   dag.cfg.check_slot_exact(data.slot, wallTime).isOkOr:
@@ -2182,6 +2202,58 @@ proc validatePayloadAttestationMessage*(
   if not present:
     return dag.checkedReject($PayloadAttestationMessage &
       ": validator is not in the payload timeliness committee")
+
+  ok(vidx)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/p2p-interface.md#modified-payload_attestation_message
+proc validatePayloadAttestationMessage*(
+    dag: ChainDAGRef,
+    quarantine: ref Quarantine,
+    payloadAttestationPool: ref PayloadAttestationPool,
+    payload_attestation_message: izar.PayloadAttestationMessage,
+    wallTime: BeaconTime): Result[void, ValidationError] =
+  template data: untyped = payload_attestation_message.data
+
+  let
+    vidx = ? dag.check_payload_attestation_message(
+      quarantine, payloadAttestationPool, payload_attestation_message, wallTime)
+    pubkey = withState(dag.headState):
+      when consensusFork >= ConsensusFork.Izar:
+        if vidx.uint64 >= forkyState.data.validators.lenu64:
+          return errIgnore($PayloadAttestationMessage &
+            ": validator is not in the head state")
+        forkyState.data.validators.item(vidx).pubkey
+      else:
+        return errIgnore($PayloadAttestationMessage &
+          ": head state is pre-izar")
+
+  # [Modified in Izar:EIP8530]
+  # [REJECT] The signature is valid
+  if not verify_payload_attestation_message_signature(
+      dag.forkAtEpoch(data.slot.epoch), dag.genesis_validators_root, data,
+      pubkey, payload_attestation_message.signature):
+    return dag.checkedReject($PayloadAttestationMessage &
+      ": invalid payload attestation signature")
+
+  ok()
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/p2p-interface.md#new-payload_attestation_message
+proc validatePayloadAttestationMessage*(
+    dag: ChainDAGRef,
+    quarantine: ref Quarantine,
+    payloadAttestationPool: ref PayloadAttestationPool,
+    batchCrypto: ref BatchCrypto,
+    payload_attestation_message: PayloadAttestationMessage,
+    wallTime: BeaconTime,
+    checkSignature: bool = true
+): Future[Result[
+     void, ValidationError]] {.async: (raises: [CancelledError]).} =
+  template data: untyped = payload_attestation_message.data
+
+  let vidx = dag.check_payload_attestation_message(
+      quarantine, payloadAttestationPool, payload_attestation_message,
+      wallTime).valueOr:
+    return err(error)
 
   # [REJECT] The signature is valid
   if checkSignature:

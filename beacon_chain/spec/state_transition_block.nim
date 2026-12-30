@@ -257,13 +257,15 @@ proc check_proposer_slashing*(
   ValidatorIndex.init(header_1.proposer_index)
 
 proc check_proposer_slashing*(
-    state: var ForkedHashedBeaconState, proposer_slashing: SomeProposerSlashing,
-    flags: UpdateFlags): Result[ValidatorIndex, cstring] =
+    state: var ForkedHashedBeaconState,
+    proposer_slashing: SomeForkyProposerSlashing, flags: UpdateFlags):
+    Result[ValidatorIndex, cstring] =
   withState(state):
-    when consensusFork >= ConsensusFork.Izar:
-      err("check_proposer_slashing: pre-Izar slashing on Izar state")
-    else:
+    when (consensusFork >= ConsensusFork.Izar) ==
+        (typeof(proposer_slashing).kind >= ConsensusFork.Izar):
       check_proposer_slashing(forkyState.data, proposer_slashing, flags)
+    else:
+      err("check_proposer_slashing: slashing does not match state fork")
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.6/specs/phase0/beacon-chain.md#proposer-slashings
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_proposer_slashing
@@ -287,22 +289,25 @@ func is_slashable_attestation_data(
     (data_1.source.epoch < data_2.source.epoch and
      data_2.target.epoch < data_1.target.epoch)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#attester-slashings
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/phase0/beacon-chain.md#attester-slashings
 proc check_attester_slashing*(
     state: ForkyBeaconState, attester_slashing: SomeForkyAttesterSlashing,
     flags: UpdateFlags): Result[seq[ValidatorIndex], cstring] =
   let
     attestation_1 = attester_slashing.attestation_1
     attestation_2 = attester_slashing.attestation_2
+    flagsWithoutSignatures = flags + {skipBlsValidation}
 
   if not is_slashable_attestation_data(
       attestation_1.data, attestation_2.data):
     return err("Attester slashing: surround or double vote check failed")
 
-  if not is_valid_indexed_attestation(state, attestation_1, flags).isOk():
+  if not is_valid_indexed_attestation(
+      state, attestation_1, flagsWithoutSignatures).isOk():
     return err("Attester slashing: invalid attestation 1")
 
-  if not is_valid_indexed_attestation(state, attestation_2, flags).isOk():
+  if not is_valid_indexed_attestation(
+      state, attestation_2, flagsWithoutSignatures).isOk():
     return err("Attester slashing: invalid attestation 2")
 
   var slashed_indices: seq[ValidatorIndex]
@@ -321,19 +326,24 @@ proc check_attester_slashing*(
   if slashed_indices.len == 0:
     return err("Attester slashing: Trying to slash participant(s) twice")
 
+  if not is_valid_indexed_attestation(state, attestation_1, flags).isOk():
+    return err("Attester slashing: invalid attestation 1 signature")
+
+  if not is_valid_indexed_attestation(state, attestation_2, flags).isOk():
+    return err("Attester slashing: invalid attestation 2 signature")
+
   ok slashed_indices
 
 proc check_attester_slashing*(
     state: var ForkedHashedBeaconState,
-    attester_slashing:
-      phase0.SomeAttesterSlashing | electra.SomeAttesterSlashing |
-      gloas.SomeAttesterSlashing,
-    flags: UpdateFlags): Result[seq[ValidatorIndex], cstring] =
+    attester_slashing: SomeForkyAttesterSlashing, flags: UpdateFlags):
+    Result[seq[ValidatorIndex], cstring] =
   withState(state):
-    when consensusFork >= ConsensusFork.Izar:
-      err("Attester slashing: pre-Izar slashing on Izar state")
-    else:
+    when (consensusFork >= ConsensusFork.Izar) ==
+        (typeof(attester_slashing).kind >= ConsensusFork.Izar):
       check_attester_slashing(forkyState.data, attester_slashing, flags)
+    else:
+      err("Attester slashing: slashing does not match state fork")
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/beacon-chain.md#attester-slashings
 proc process_attester_slashing*(

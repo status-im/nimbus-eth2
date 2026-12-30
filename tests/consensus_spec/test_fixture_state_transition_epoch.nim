@@ -20,7 +20,7 @@ from std/strutils import rsplit
 from ../../beacon_chain/spec/beaconstate import
   process_effective_balance_updates
 
-template runSuiteImpl(
+template runSuite(
     consensusFork: static ConsensusFork,
     suiteDir, testName: string, transitionProc: untyped): untyped =
   suite "EF - " & $consensusFork & " - Epoch Processing - " & testName &
@@ -54,16 +54,6 @@ template runSuiteImpl(
           reportDiff(preState, postState)
         else:
           check: not fileExists(testDir/"post.ssz_snappy")
-
-const izarSkippedSuites = [
-  # No test vectors
-  "Pending consolidations"]
-
-template runSuite(
-    consensusFork: static ConsensusFork,
-    suiteDir, testName: string, transitionProc: untyped): untyped =
-  when consensusFork < ConsensusFork.Izar or testName notin izarSkippedSuites:
-    runSuiteImpl(consensusFork, suiteDir, testName, transitionProc)
 
 template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
   const
