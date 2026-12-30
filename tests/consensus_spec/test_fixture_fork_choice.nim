@@ -526,10 +526,6 @@ proc doRunTest(
   if "fast_confirmation" in path:
     stores.dag.updateFlags.incl skipBlsValidation
 
-  if fork >= ConsensusFork.Izar:
-    debugIzarComment "needs xmss_verify"
-    stores.dag.updateFlags.incl skipBlsValidation
-
   var time = stores.fkChoice.checkpoints.time
   var invalidatedHashes: Table[Eth2Digest, Eth2Digest]
   # Keep the gloas signed blocks around so a later `execution_payload`
@@ -545,13 +541,8 @@ proc doRunTest(
     if envelope.message.beacon_block_root in gloasBlocks:
       withBlck(gloasBlocks[envelope.message.beacon_block_root]):
         when consensusFork == typeof(envelope).kind:
-          if consensusFork >= ConsensusFork.Izar and expectValid:
-            debugIzarComment "needs xmss_verify"
-            stores.dag.db.putExecutionPayloadEnvelope(envelope)
-            valid = true
-          else:
-            valid = stores.dag.addHeadExecutionPayload(
-              forkyBlck, envelope, OptimisticStatus.notValidated).isOk
+          valid = stores.dag.addHeadExecutionPayload(
+            forkyBlck, envelope, OptimisticStatus.notValidated).isOk
           if valid:
             doAssert stores.fkChoice[].on_execution_payload(
               stores.dag.cfg, stores.dag.timeParams, envelope).isOk
@@ -646,12 +637,19 @@ proc doRunTest(
     of opOnIzarExecutionPayload:
       stepOnExecutionPayload(step.izarExecutionPayload, step.valid)
     of opOnIzarPayloadAttestation:
-      debugIzarComment "needs xmss_verify"
-      let
-        pa = step.izarPayloadAttestation
-        status = stores.fkChoice[].on_payload_attestation_message(
-          stores.dag, pa.validator_index, pa.data, time)
-      doAssert status.isOk == step.valid
+      let pa = step.izarPayloadAttestation
+      var valid = false
+      withState(stores.dag.headState):
+        when consensusFork >= ConsensusFork.Izar:
+          if pa.validator_index < forkyState.data.validators.lenu64 and
+              verify_payload_attestation_message_signature(
+                forkyState.data.fork, forkyState.data.genesis_validators_root,
+                pa.data,
+                forkyState.data.validators.item(pa.validator_index).pubkey,
+                pa.signature):
+            valid = stores.fkChoice[].on_payload_attestation_message(
+              stores.dag, pa.validator_index, pa.data, time).isOk
+      doAssert valid == step.valid
     of opChecks:
       stepChecks(step.checks, stores.dag, stores.fkChoice, time)
     else:
@@ -680,21 +678,6 @@ proc runTest(
     "basic_is_head_root"
   ]
 
-  debugIzarComment "needs xmss_verify"
-  const SKIP_IZAR = [
-    "on_execution_payload_envelope_invalid_full_child",
-    "on_execution_payload_envelope_missing_expected_withdrawal",
-    "on_execution_payload_envelope_wrong_execution_requests_root",
-    "on_execution_payload_envelope_wrong_gas_limit",
-    "on_execution_payload_envelope_wrong_parent_beacon_block_root",
-    "on_execution_payload_envelope_wrong_parent_hash",
-    "on_execution_payload_envelope_wrong_prev_randao",
-    "on_execution_payload_envelope_wrong_signature",
-    "on_execution_payload_envelope_wrong_timestamp",
-    "on_execution_payload_envelope_wrong_withdrawals",
-    "on_payload_attestation_message_current_slot_and_signature"
-  ]
-
   test suiteName & " - " & path.relativeTestPathComponent():
     when defined(windows):
       # Some test files have very long paths
@@ -703,9 +686,6 @@ proc runTest(
       if suiteName == "Fast Confirmation":
         skip()  # TODO
       elif os_ops.splitPath(path).tail in SKIP:
-        skip()
-      elif fork >= ConsensusFork.Izar and
-          os_ops.splitPath(path).tail in SKIP_IZAR:
         skip()
       else:
         var verifier = BatchVerifier.init(rng, taskpool)

@@ -248,7 +248,7 @@ suite baseDescription & "Execution Payload Bid " & preset():
     var cache: StateCache
     let parent_slot = preState.latest_execution_payload_bid.slot
     check (? process_execution_payload_bid(
-      defaultRuntimeConfig, preState, signedBid, {}, cache)) == parent_slot
+      defaultRuntimeConfig, preState, signedBid, cache)) == parent_slot
     ok()
 
   for path in walkTests(OpExecutionPayloadBidDir):

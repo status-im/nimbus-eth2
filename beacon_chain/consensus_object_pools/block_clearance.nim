@@ -154,7 +154,7 @@ proc addResolvedHeadBlock(
 
 proc checkStateTransition(
     dag: ChainDAGRef,
-    signedBlock: ForkySigVerifiedSignedBeaconBlock,
+    signedBlock: ForkySigVerifiedSignedBeaconBlock | izar.SignedBeaconBlock,
     cache: var StateCache,
     updateFlags: UpdateFlags,
 ): Result[void, VerifierError] =
@@ -374,14 +374,14 @@ proc addHeadBlockWithParent*(
         info "Block batch signature verification failed",
           signature = shortLog(signedBlock.signature)
         return err(VerifierError.Invalid)
-    else:
-      debugIzarComment "needs xmss_verify"
-      return err(VerifierError.Invalid)
 
   let sigVerifyTick = Moment.now()
 
-  ? checkStateTransition(dag, signedBlock.asSigVerified(), cache,
-                         dag.updateFlags)
+  when typeof(signedBlock).kind >= ConsensusFork.Izar:
+    ? checkStateTransition(dag, signedBlock, cache, dag.updateFlags)
+  else:
+    ? checkStateTransition(dag, signedBlock.asSigVerified(), cache,
+                           dag.updateFlags)
 
   let stateVerifyTick = Moment.now()
   # Careful, clearanceState.data has been updated but not blck - we need to
@@ -676,31 +676,27 @@ proc addBackfillExecutionPayload*(
     return err(PayloadVerifierError.Invalid)
 
   # Verify signature
-  let validSignature =
-    when typeof(signedEnvelope).kind >= ConsensusFork.Izar:
-      debugIzarComment "Izar envelopes need XMSS proposer/builder keys"
-      false
-    else:
-      let builderKey =
-        withState(dag.headState):
-          when consensusFork in ConsensusFork.Gloas .. ConsensusFork.Heze:
-            if bidBuilderIdx == BUILDER_INDEX_SELF_BUILD:
-              forkyState.data.validators.item(builderIdx).pubkey
-            else:
-              if bidBuilderIdx >= forkyState.data.builders.lenu64:
-                return err(PayloadVerifierError.Invalid)
-              forkyState.data.builders.item(bidBuilderIdx).pubkey
-          else:
-            debugIzarComment "pre-Izar envelope backfill needs BLS keys"
-            return err(PayloadVerifierError.UnviableFork)
-      verify_execution_payload_envelope_signature(
-        dag.forkAtEpoch(envelope.slot.epoch),
-        dag.genesis_validators_root,
-        envelope.slot.epoch,
-        envelope,
-        builderKey,
-        signedEnvelope.signature)
-  if not validSignature:
+  let builderKey =
+    withState(dag.headState):
+      when consensusFork >= ConsensusFork.Gloas and
+          (consensusFork >= ConsensusFork.Izar) ==
+            (typeof(signedEnvelope).kind >= ConsensusFork.Izar):
+        if bidBuilderIdx == BUILDER_INDEX_SELF_BUILD:
+          forkyState.data.validators.item(builderIdx).pubkey
+        else:
+          if bidBuilderIdx >= forkyState.data.builders.lenu64:
+            return err(PayloadVerifierError.Invalid)
+          forkyState.data.builders.item(bidBuilderIdx).pubkey
+      else:
+        debugIzarComment "pre-Izar envelope backfill needs BLS keys"
+        return err(PayloadVerifierError.UnviableFork)
+  if not verify_execution_payload_envelope_signature(
+      dag.forkAtEpoch(envelope.slot.epoch),
+      dag.genesis_validators_root,
+      envelope.slot.epoch,
+      envelope,
+      builderKey,
+      signedEnvelope.signature):
     return err(PayloadVerifierError.Invalid)
   let sigVerifyTick = Moment.now
 
