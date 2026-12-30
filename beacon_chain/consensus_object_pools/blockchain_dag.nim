@@ -3409,7 +3409,7 @@ func aggregateAll*(
     ok(finish(aggregateKey))
 
 func needsBackfill*(dag: ChainDAGRef): bool =
-  dag.backfill.slot > dag.horizon
+  not dag.backfillStopped and dag.backfill.slot > dag.horizon
 
 proc rebuildIndex*(dag: ChainDAGRef, cancel: proc(): bool {.raises: [], gcsafe.}) =
   ## After a checkpoint sync, we lack intermediate states to replay from - this

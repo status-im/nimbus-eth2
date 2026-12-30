@@ -209,6 +209,12 @@ type
       ## - `backfill.parent_root` is the latest block that is not yet synced.
       ## - Once backfill completes, `backfill.slot` refers to `GENESIS_SLOT`.
 
+    backfillStopped*: bool
+      ## Set when the parent of `backfill` cannot be verified: Izar states don't
+      ## have the BLS keys of the validators, so after a checkpoint sync to Izar
+      ## only the proposers that are part of the genesis state are known in the
+      ## blocks before Izar. `backfill` then remains at the last verified block.
+
     frontfillBlocks*: seq[Eth2Digest]
       ## A temporary cache of blocks that we could load from era files, once
       ## backfilling reaches this point - empty when not backfilling.

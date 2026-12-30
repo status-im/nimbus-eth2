@@ -727,6 +727,7 @@ AllTests-mainnet
 ## Izar proposer keys
 ```diff
 + Backfill from an Izar checkpoint                                                           OK
++ Backfill of blocks before Izar stops without BLS keys                                      OK
 + First Izar proposers while the head is from before Izar                                    OK
 ```
 ## Key splitting

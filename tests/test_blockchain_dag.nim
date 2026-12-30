@@ -3353,3 +3353,70 @@ suite "Izar proposer keys":
     check:
       dag.addBackfillBlock(blck).isOk
       dag.containsBlock(BlockId(slot: blck.message.slot, root: blck.root))
+
+  test "Backfill of blocks before Izar stops without BLS keys":
+    # `dropped` <- `heze1` <- `tail`
+    let state = assignClone(genesis[])
+    process_slots(
+      cfg, state[], (izarEpoch + 1).start_slot, cache, info,
+      {}).expect("Izar fork")
+    var
+      dropped = heze.SignedBeaconBlock(message: heze.BeaconBlock(
+        slot: izarSlot - 2, proposer_index: numValidators))
+      heze1 = heze.SignedBeaconBlock(message: heze.BeaconBlock(
+        slot: izarSlot - 1, proposer_index: 1))
+      tail = izar.SignedBeaconBlock(message: izar.BeaconBlock(
+        slot: izarSlot + 1, proposer_index: 1,
+        state_root: hash_tree_root(1'u64)))
+    dropped.root = hash_tree_root(dropped.message)
+    heze1.message.parent_root = dropped.root
+    heze1.root = hash_tree_root(heze1.message)
+    tail.message.parent_root = heze1.root
+    tail.root = hash_tree_root(tail.message)
+    template data: untyped = state[].izarData.data
+    data.latest_block_header = tail.message.toBeaconBlockHeader()
+    for slot in tail.message.slot ..< data.slot:
+      data.block_roots.mitem(slot mod SLOTS_PER_HISTORICAL_ROOT) = tail.root
+    state[].izarData.root = hash_tree_root(data)
+    heze1.signature = get_block_signature(
+      cfg.forkAtEpoch(heze1.message.slot.epoch),
+      data.genesis_validators_root, heze1.message.slot, heze1.root,
+      MockPrivKeys[1.ValidatorIndex]).toValidatorSig()
+
+    for hasGenesis in [false, true]:
+      let db = BeaconChainDB.new("", cfg, inMemory = true)
+      if hasGenesis:
+        ChainDAGRef.preInit(db, genesis[])
+      ChainDAGRef.preInit(db, state[])
+      let dag = init(
+        ChainDAGRef, cfg, db, newClone(ValidatorMonitor.init(cfg)), {})
+      tail.signature = dag.sign(tail.message.slot, tail.root, 1)
+      check:
+        dag.addBackfillBlock(tail).isOk
+        dag.needsBackfill
+        dag.validatorKey(1'u64).isSome == hasGenesis
+
+      if hasGenesis:
+        # The genesis validators are known, others are not
+        check:
+          dag.addBackfillBlock(heze1).isOk
+          dag.needsBackfill
+          dag.addBackfillBlock(dropped) ==
+            AddBackRes.err VerifierError.Duplicate
+          dag.backfill.slot == heze1.message.slot
+      else:
+        check:
+          dag.addBackfillBlock(heze1) == AddBackRes.err VerifierError.Duplicate
+          dag.addBackfillBlock(dropped) ==
+            AddBackRes.err VerifierError.Duplicate
+          dag.backfill.slot == tail.message.slot
+
+      var envelope: heze.SignedExecutionPayloadEnvelope
+      envelope.message.payload.slot_number = dropped.message.slot
+      envelope.message.beacon_block_root = dropped.root
+      check:
+        not dag.needsBackfill
+        dag.containsBlock(heze1.toBlockId()) == hasGenesis
+        not dag.containsBlock(dropped.toBlockId())
+        dag.addBackfillExecutionPayload(envelope).error ==
+          PayloadVerifierError.Duplicate

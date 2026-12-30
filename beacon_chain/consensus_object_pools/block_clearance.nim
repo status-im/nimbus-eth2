@@ -441,6 +441,14 @@ proc addBackfillBlock*(
           else:
             dag.validatorKey(blck.proposer_index)
         let proposerKey = key.valueOr:
+          when typeof(signedBlock).kind < ConsensusFork.Izar:
+            if dag.headState.kind >= ConsensusFork.Izar:
+              # Peers can't help with this, so stop asking them for more blocks
+              notice "Backfill stopped - no key to verify proposer of block before Izar",
+                proposer_index = blck.proposer_index, tail = shortLog(dag.tail)
+              dag.backfillStopped = true
+              return err(VerifierError.Duplicate)
+
           # We've verified that the block root matches our expectations by following
           # the chain of parents all the way from checkpoint. If all those blocks
           # were valid, the proposer_index in this block must also be valid, and we
@@ -519,6 +527,11 @@ proc addBackfillBlock*(
       # it would if we loaded a fully synced database - returning duplicate
       # here is appropriate, though one could also call it ... ok?
       return err(VerifierError.Duplicate)
+
+  if dag.backfillStopped:
+    # Like blocks past the horizon - peers did nothing wrong by sending them
+    debug "Backfill stopped, dropping block"
+    return err(VerifierError.Duplicate)
 
   if dag.backfill.parent_root != blockRoot:
     debug "Block does not match expected backfill root"
@@ -659,6 +672,10 @@ proc addBackfillExecutionPayload*(
   # parent. So we need to check with finalizedHead and database.
   if envelope.slot > dag.finalizedHead.slot:
     return err(PayloadVerifierError.Invalid)
+
+  if dag.backfillStopped and envelope.slot < dag.backfill.slot:
+    # The block of this envelope was dropped
+    return err(PayloadVerifierError.Duplicate)
 
   # Check root and slot of the block
   let bsi = dag.getBlockIdAtSlot(envelope.slot).valueOr:
