@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -836,13 +836,8 @@ proc getExecutionPayloadEnvelopeSignature*(v: AttachedValidator, fork: Fork,
         fork, genesis_validators_root, slot.epoch, envelope,
         v.data.privateKey).toValidatorSig())
   of ValidatorKind.Remote:
-    when typeof(envelope).kind >= ConsensusFork.Heze:
-      debugHezeComment "remote signing of Heze execution payload envelopes"
-      SignatureResult.err(
-        "Remote signing of Heze execution payload envelopes not supported")
-    else:
-      await v.signData(
-        Web3SignerRequest.init(fork, genesis_validators_root, envelope))
+    await v.signData(
+      Web3SignerRequest.init(fork, genesis_validators_root, envelope))
 
 proc getExecutionPayloadEnvelopeSignature*(
     v: AttachedValidator, fork: Fork, genesis_validators_root: Eth2Digest,
