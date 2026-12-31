@@ -21,6 +21,7 @@ from ./spec/datatypes/gloas import
   Builder, BuilderPendingPayment, BuilderPendingWithdrawal, ExecutionPayloadBid
 from ./spec/datatypes/heze import
   BuilderPQRegistrations, ValidatorPQRegistrations
+from ./spec/datatypes/izar import AttestingSet
 
 type
   # https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/phase0/beacon-chain.md#beaconstate
@@ -722,12 +723,15 @@ type
     # [New in Heze:EIP8483]
     builder_pq_registrations*: BuilderPQRegistrations
 
+debugIzarComment "recreate immutable validator structure"
+
+type
   # Memory-representation-equivalent to an Izar BeaconState for in-place SSZ
   # reading and writing
   IzarBeaconStateNoImmutableValidators* {.sszActiveFields: [
       1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 1, 1, 1, 1, 1, 1].} = object
+      1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+      1, 1, 1, 1, 1, 1, 0, 0, 1, 1].} = object
     # Versioning
     genesis_time*: uint64
     genesis_validators_root*: Eth2Digest
@@ -746,7 +750,7 @@ type
       ## Frozen in Capella, replaced by historical_summaries
 
     # Registry
-    validators*: HashSeq[ValidatorStatusCapella]
+    validators*: HashSeq[izar.Validator]
     balances*: HashSeq[Gwei]
 
     # Randomness
@@ -771,10 +775,6 @@ type
     # Inactivity
     inactivity_scores*: gloas.InactivityScores
 
-    # Light client sync committees
-    current_sync_committee*: SyncCommittee
-    next_sync_committee*: SyncCommittee
-
     latest_block_hash*: Eth2Digest
 
     # Withdrawals
@@ -798,7 +798,7 @@ type
     proposer_lookahead*:
       HashArray[Limit ((MIN_SEED_LOOKAHEAD + 1) * SLOTS_PER_EPOCH), uint64]
 
-    builders*: HashSeq[Builder]
+    builders*: HashSeq[izar.Builder]
     next_withdrawal_builder_index*: uint64
     execution_payload_availability*: BitArray[int(SLOTS_PER_HISTORICAL_ROOT)]
     builder_pending_payments*:
@@ -811,7 +811,9 @@ type
     payload_expected_withdrawals*: HashSeq[Withdrawal]
     ptc_window*:
       HashArray[Limit ((2 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH),
-        HashArray[Limit PTC_SIZE, uint64]]
+        HashArray[Limit PTC_SIZE_IZAR, uint64]]
 
-    validator_pq_registrations*: ValidatorPQRegistrations
-    builder_pq_registrations*: BuilderPQRegistrations
+    # [New in Izar:EIP8558]
+    attesting_sets*: array[ATTESTING_SET_EPOCHS, AttestingSet]
+    # [New in Izar:EIP8558]
+    core_entry_balance*: Gwei

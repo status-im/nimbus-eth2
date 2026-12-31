@@ -27,7 +27,8 @@ from ../beacon_chain/consensus_object_pools/block_quarantine import
   Quarantine, init
 from ../beacon_chain/fork_choice/fork_choice import
   mark_root_invalid, mark_payload_invalid
-from ../beacon_chain/fork_choice/fork_choice_epbs import on_execution_payload
+from ../beacon_chain/fork_choice/fork_choice_epbs import
+  is_bid_compatible_with_head, on_execution_payload, should_build_on_full
 from ../beacon_chain/fork_choice/proto_array import checkpoints
 from ../beacon_chain/spec/eth2_merkleization import hash_tree_root
 from ../beacon_chain/spec/beaconstate import
@@ -37,6 +38,7 @@ from ../beacon_chain/spec/validator import
   get_beacon_committee, get_committee_count_per_slot, get_committee_indices,
   get_committee_index_one
 from ./testbcutil import addHeadBlock, willSelectNewHead
+from ./teststateutil import initGenesisState
 
 func combine(tgt: var electra.Attestation, src: electra.Attestation) =
   ## Combine the signature and participation bitfield, with the assumption that
@@ -75,7 +77,7 @@ proc getElectraAttestationsForBlock(
     pool: var AttestationPool, state: ForkedHashedBeaconState,
     cache: var StateCache): seq[electra.Attestation] =
   withState(state):
-    when consensusFork >= ConsensusFork.Electra:
+    when consensusFork in ConsensusFork.Electra ..< ConsensusFork.Izar:
       pool.getAttestationsForBlock(forkyState, cache)
     else:
       raiseAssert "invalid fork"
@@ -202,12 +204,12 @@ suite "Attestation pool electra processing" & preset():
 
     # They should remain valid only within a compatible state
     withState(state[]):
-      when consensusFork >= ConsensusFork.Electra:
+      when consensusFork in ConsensusFork.Electra ..< ConsensusFork.Izar:
         check:
           check_attestation(forkyState.data, att1, {}, cache).isOk
           check_attestation(forkyState.data, att2, {}, cache).isErr
     withState(state2[]):
-      when consensusFork >= ConsensusFork.Electra:
+      when consensusFork in ConsensusFork.Electra ..< ConsensusFork.Izar:
         check:
           check_attestation(forkyState.data, att1, {}, cache2).isErr
           check_attestation(forkyState.data, att2, {}, cache2).isOk
@@ -215,12 +217,12 @@ suite "Attestation pool electra processing" & preset():
     # If signature checks are skipped, state incompatibility is not detected
     const flags = {skipBlsValidation}
     withState(state[]):
-      when consensusFork >= ConsensusFork.Electra:
+      when consensusFork in ConsensusFork.Electra ..< ConsensusFork.Izar:
         check:
           check_attestation(forkyState.data, att1, flags, cache).isOk
           check_attestation(forkyState.data, att2, flags, cache).isOk
     withState(state2[]):
-      when consensusFork >= ConsensusFork.Electra:
+      when consensusFork in ConsensusFork.Electra ..< ConsensusFork.Izar:
         check:
           check_attestation(forkyState.data, att1, flags, cache2).isOk
           check_attestation(forkyState.data, att2, flags, cache2).isOk
@@ -418,14 +420,17 @@ suite "Attestation pool electra processing" & preset():
   test "Aggregated attestations with disjoint committee bits into a single on-chain aggregate" & preset():
     proc verifyAttestationSignature(attestation: electra.Attestation): bool =
       withState(state[]):
-        let
-          fork = pool.dag.cfg.forkAtEpoch(forkyState.data.slot.epoch)
-          attesting_indices =
-            forkyState.data.get_attesting_indices(attestation, cache)
-        verify_attestation_signature(
-          fork, pool.dag.genesis_validators_root, attestation.data,
-          attesting_indices.mapIt(forkyState.data.validators.item(it).pubkey),
-          attestation.signature)
+        when consensusFork >= ConsensusFork.Izar:
+          raiseAssert "Electra attestation on Izar state"
+        else:
+          let
+            fork = pool.dag.cfg.forkAtEpoch(forkyState.data.slot.epoch)
+            attesting_indices =
+              forkyState.data.get_attesting_indices(attestation, cache)
+          verify_attestation_signature(
+            fork, pool.dag.genesis_validators_root, attestation.data,
+            attesting_indices.mapIt(forkyState.data.validators.item(it).pubkey),
+            attestation.signature)
 
     let
       bc0 = get_beacon_committee(
@@ -925,6 +930,45 @@ suite "Attestation pool electra processing" & preset():
 
     check proto_array.checkpoints(root).get().unrealized_justified == unrealized
 
+  test "Pruning retains unrealized checkpoints of remaining blocks":
+    template forkChoice: ForkChoice = pool[].forkChoice
+    template proto_array: ProtoArray = forkChoice.backend.proto_array
+
+    state[].addElectraBlock(dag, pool, verifier, quarantine, cache)
+    let oldRoot = dag.head.root
+
+    # Stop before the last slot of epoch 4: its blocks have justified epoch 4,
+    # but this is only realized when epoch 5 starts
+    while state[].slot < 5.Epoch.start_slot - 2:
+      state[].addElectraBlock(dag, pool, verifier, quarantine, cache)
+
+    var
+      expected: seq[(Eth2Digest, Checkpoint)]
+      blck = dag.head
+    while blck != dag.finalizedHead.blck:
+      expected.add (
+        blck.root,
+        proto_array.checkpoints(blck.root).get().unrealized_justified)
+      blck = blck.parent
+    check:
+      oldRoot in forkChoice.backend
+      expected[0][1].epoch == 4.Epoch
+      forkChoice.checkpoints.justified.checkpoint.epoch == 3.Epoch
+      forkChoice.checkpoints.finalized.epoch == 2.Epoch
+
+    pool[].prune(dag)
+    check oldRoot notin forkChoice.backend
+    for (root, unrealized_justified) in expected:
+      check proto_array.checkpoints(root).get().unrealized_justified ==
+        unrealized_justified
+
+    # No further block arrives in epoch 4. Epoch 5 still realizes its checkpoints
+    check:
+      pool[].selectOptimisticHead(
+        5.Epoch.start_slot.start_beacon_time(cfg.timeParams)).isSome
+      forkChoice.checkpoints.justified.checkpoint == expected[0][1]
+      forkChoice.checkpoints.finalized.epoch == 3.Epoch
+
   test "Working with electra aggregates" & preset():
     # Create an attestation for slot 1!
     let bc0 = get_beacon_committee(
@@ -944,14 +988,17 @@ suite "Attestation pool electra processing" & preset():
 
     proc verifyAttestationSignature(attestation: electra.Attestation): bool =
       withState(state[]):
-        let
-          fork = pool.dag.cfg.forkAtEpoch(forkyState.data.slot.epoch)
-          attesting_indices =
-            forkyState.data.get_attesting_indices(attestation, cache)
-        verify_attestation_signature(
-          fork, pool.dag.genesis_validators_root, attestation.data,
-          attesting_indices.mapIt(forkyState.data.validators.item(it).pubkey),
-          attestation.signature)
+        when consensusFork >= ConsensusFork.Izar:
+          raiseAssert "Electra attestation on Izar state"
+        else:
+          let
+            fork = pool.dag.cfg.forkAtEpoch(forkyState.data.slot.epoch)
+            attesting_indices =
+              forkyState.data.get_attesting_indices(attestation, cache)
+          verify_attestation_signature(
+            fork, pool.dag.genesis_validators_root, attestation.data,
+            attesting_indices.mapIt(forkyState.data.validators.item(it).pubkey),
+            attestation.signature)
 
     check:
       verifyAttestationSignature(att0)
@@ -1049,14 +1096,17 @@ suite "Attestation pool electra processing" & preset():
       cache: var StateCache,
       attestation: electra.Attestation): bool =
     withState(state[]):
-      let
-        fork = pool.dag.cfg.forkAtEpoch(forkyState.data.slot.epoch)
-        attesting_indices =
-          forkyState.data.get_attesting_indices(attestation, cache)
-      verify_attestation_signature(
-        fork, pool.dag.genesis_validators_root, attestation.data,
-        attesting_indices.mapIt(forkyState.data.validators.item(it).pubkey),
-        attestation.signature)
+      when consensusFork >= ConsensusFork.Izar:
+        raiseAssert "Electra attestation on Izar state"
+      else:
+        let
+          fork = pool.dag.cfg.forkAtEpoch(forkyState.data.slot.epoch)
+          attesting_indices =
+            forkyState.data.get_attesting_indices(attestation, cache)
+        verify_attestation_signature(
+          fork, pool.dag.genesis_validators_root, attestation.data,
+          attesting_indices.mapIt(forkyState.data.validators.item(it).pubkey),
+          attestation.signature)
 
   test "Aggregating across committees" & preset():
     # Add attestation from different committee
@@ -1323,3 +1373,66 @@ suite "Attestation pool gloas processing" & preset():
     let restarted = newClone(AttestationPool.init(dag, quarantine))
     check:
       b1.root in restarted[].forkChoice.backend.proto_array.fullBlockIndices
+
+suite "Attestation pool genesis payload status" & preset():
+  proc initDag(cfg: RuntimeConfig, state: ForkedHashedBeaconState): ChainDAGRef =
+    let db = BeaconChainDB.new("", cfg, inMemory = true)
+    ChainDAGRef.preInit(db, state)
+    init(ChainDAGRef, cfg, db, newClone(ValidatorMonitor.init(cfg)), {})
+
+  test "Build on Gloas genesis block as empty":
+    const elGenesisHash = Eth2Digest.fromHex(
+      "0xdadadadadadadadadadadadadadadadadadadadadadadadadadadadadadadada")
+    let
+      cfg = genesisTestRuntimeConfig(ConsensusFork.Gloas)
+      genesis = initGenesisState(cfg, SLOTS_PER_EPOCH)
+
+    # The genesis bid of the consensus-specs `create_genesis_state`
+    block:
+      template data: untyped = genesis[].gloasData.data
+      data.latest_block_hash = elGenesisHash
+      data.latest_execution_payload_bid = gloas.ExecutionPayloadBid(
+        parent_block_hash: elGenesisHash,
+        execution_requests_root:
+          hash_tree_root(default(gloas.ExecutionRequests)))
+      var body: gloas.BeaconBlockBody
+      body.signed_execution_payload_bid.message =
+        data.latest_execution_payload_bid
+      data.latest_block_header.body_root = hash_tree_root(body)
+      genesis[].gloasData.root = hash_tree_root(data)
+
+    let
+      dag = initDag(cfg, genesis[])
+      quarantine = newClone(Quarantine.init(cfg))
+      pool = newClone(AttestationPool.init(dag, quarantine))
+    template forkChoice: untyped = pool[].forkChoice
+    check dag.head.slot == GENESIS_SLOT
+
+    # Also when slots after genesis were missed
+    for slot in [Slot(1), Slot(2)]:
+      for full in [false, true]:
+        check not forkChoice.should_build_on_full(dag, dag.head, full, slot)
+
+      # The first bid builds on the EL genesis block
+      check:
+        forkChoice.is_bid_compatible_with_head(dag, gloas.ExecutionPayloadBid(
+          slot: slot, parent_block_root: dag.head.root,
+          parent_block_hash: elGenesisHash))
+        not forkChoice.is_bid_compatible_with_head(
+          dag, gloas.ExecutionPayloadBid(
+            slot: slot, parent_block_root: dag.head.root,
+            parent_block_hash: ZERO_HASH))
+
+  test "Build on genesis block before Gloas as full":
+    let
+      cfg = block:
+        var cfg = genesisTestRuntimeConfig(ConsensusFork.Fulu)
+        cfg.GLOAS_FORK_EPOCH = Epoch(1)
+        cfg
+      dag = initDag(cfg, initGenesisState(cfg, SLOTS_PER_EPOCH)[])
+      quarantine = newClone(Quarantine.init(cfg))
+      pool = newClone(AttestationPool.init(dag, quarantine))
+    check:
+      dag.head.slot == GENESIS_SLOT
+      pool[].forkChoice.should_build_on_full(
+        dag, dag.head, false, Epoch(1).start_slot)

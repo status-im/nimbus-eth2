@@ -27,7 +27,7 @@ const
     ## Limit space and cpu usage on signature verification
 
 type
-  OrphanCacheKey = (Eth2Digest, uint64, ValidatorSig)
+  OrphanCacheKey = (Eth2Digest, uint64, Eth2Digest)
   OrphanRecord = object
     trusted: bool
       ## It is set to true when there is source from gossip validated, by root
@@ -67,7 +67,7 @@ template toOrphanCacheKey(
     envelope: ForkySignedExecutionPayloadEnvelope): OrphanCacheKey =
   (
     envelope.message.beacon_block_root,
-    envelope.message.builder_index, envelope.signature,
+    envelope.message.builder_index, eth2digest(envelope.signature.toRaw()),
   )
 
 template withEnvelope(record: OrphanRecord, body: untyped): untyped =

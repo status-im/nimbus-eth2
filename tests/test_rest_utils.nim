@@ -14,6 +14,8 @@ import
   ../beacon_chain/spec/datatypes/deneb,
   ../beacon_chain/rpc/rest_utils
 
+from ../beacon_chain/rpc/rest_beacon_api import getStatus
+
 func makeBlobs(tags: openArray[byte]): seq[deneb.Blob] =
   # A `Blob` is 128 KiB: fill the blobs in place on the heap and compare them
   # as seqs, because `Blob` temporaries on the stack exceed the stack usage
@@ -72,3 +74,37 @@ suite "REST API utilities - sync committee rewards":
     check sumByValidator(makeRewards(
       [(7, 100), (3, -100), (7, 100), (9, 100), (3, -100)])).toPairs ==
         @[(7, 200), (3, -200), (9, 100)]
+
+suite "REST API utilities - validator status":
+  setup:
+    let validator = Validator(
+      activation_eligibility_epoch: Epoch(0),
+      activation_epoch: Epoch(1),
+      exit_epoch: Epoch(5),
+      withdrawable_epoch: Epoch(10),
+      effective_balance: 32_000_000_000.Gwei)
+
+  test "Withdrawal status follows the balance, not the effective balance":
+    var emptied = validator
+    emptied.effective_balance = 0.Gwei
+    check:
+      validator.getStatus(1.Gwei, Epoch(10)).get() ==
+        ValidatorFilterKind.WithdrawalPossible
+      # Withdrawn, but the effective balance is only updated at the epoch end
+      validator.getStatus(0.Gwei, Epoch(10)).get() ==
+        ValidatorFilterKind.WithdrawalDone
+      # Topped up after the withdrawal, by less than an effective balance step
+      emptied.getStatus(1.Gwei, Epoch(10)).get() ==
+        ValidatorFilterKind.WithdrawalPossible
+      emptied.getStatus(0.Gwei, Epoch(10)).get() ==
+        ValidatorFilterKind.WithdrawalDone
+
+  test "Balance does not matter before the withdrawable epoch":
+    for balance in [0.Gwei, 1.Gwei]:
+      check:
+        validator.getStatus(balance, Epoch(0)).get() ==
+          ValidatorFilterKind.PendingQueued
+        validator.getStatus(balance, Epoch(4)).get() ==
+          ValidatorFilterKind.ActiveExiting
+        validator.getStatus(balance, Epoch(9)).get() ==
+          ValidatorFilterKind.ExitedUnslashed

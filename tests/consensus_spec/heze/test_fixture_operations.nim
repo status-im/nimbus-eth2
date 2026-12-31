@@ -129,7 +129,7 @@ suite baseDescription & "Attester Slashing " & preset():
       preState: var heze.BeaconState,
       attesterSlashing: gloas.AttesterSlashing): Result[void, cstring] =
     var cache: StateCache
-    doAssert (? process_attester_slashing(
+    check (? process_attester_slashing(
       defaultRuntimeConfig, preState, attesterSlashing, {},
       get_state_exit_queue_info(preState), cache))[0] > 0.Gwei
     ok()
@@ -284,7 +284,7 @@ suite baseDescription & "Execution Payload Bid " & preset():
       signedBid: gloas.SignedExecutionPayloadBid): Result[void, cstring] =
     var cache: StateCache
     let parent_slot = preState.latest_execution_payload_bid.slot
-    doAssert (? process_execution_payload_bid(
+    check (? process_execution_payload_bid(
       defaultRuntimeConfig, preState, signedBid, cache)) == parent_slot
     ok()
 
@@ -325,7 +325,7 @@ suite baseDescription & "Proposer Slashing " & preset():
       preState: var heze.BeaconState, proposerSlashing: ProposerSlashing):
       Result[void, cstring] =
     var cache: StateCache
-    doAssert (? process_proposer_slashing(
+    check (? process_proposer_slashing(
       defaultRuntimeConfig, preState, proposerSlashing, {},
       get_state_exit_queue_info(preState), cache))[0] > 0.Gwei
     ok()

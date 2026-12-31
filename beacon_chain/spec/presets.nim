@@ -197,7 +197,12 @@ type
     CHURN_LIMIT_QUOTIENT_GLOAS*: uint64
     CONSOLIDATION_CHURN_LIMIT_QUOTIENT*: uint64
     MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS*: uint64
-    MIN_TRANSACTION_GAS*: uint64 # todo: expose in API
+    MIN_TRANSACTION_GAS*: uint64
+
+    # Izar
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY*: uint64
+    CORE_SIZE*: uint64
+    ORBIT_SIZE*: uint64
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD*: uint64
@@ -443,6 +448,14 @@ when const_preset == "mainnet":
     BALANCE_PER_ADDITIONAL_CUSTODY_GROUP: 32000000000'u64,
     MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS: 4096,
 
+    # Izar
+    # 2**14 (= 16,384) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
+    # 7 * 2**10 (= 7,168) validators
+    CORE_SIZE: 7168'u64,
+    # 1 * 2**10 (= 1,024) validators
+    ORBIT_SIZE: 1024'u64,
+
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
   )
@@ -658,6 +671,14 @@ elif const_preset == "gnosis":
     # 2**12 (=4096)
     MIN_TRANSACTION_GAS: 4096'u64,
 
+    # Izar
+    # 2**14 (= 16,384) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
+    # 7 * 2**10 (= 7,168) validators
+    CORE_SIZE: 7168'u64,
+    # 1 * 2**10 (= 1,024) validators
+    ORBIT_SIZE: 1024'u64,
+
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
   )
@@ -871,6 +892,14 @@ elif const_preset == "minimal":
     MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS: 128000000000'u64,
     # 2**12 (=4096)
     MIN_TRANSACTION_GAS: 4096'u64,
+
+    # Izar
+    # 2**14 (= 16,384) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
+    # [customized] 7 * 2**5 (= 224) validators
+    CORE_SIZE: 224'u64,
+    # [customized] 1 * 2**5 (= 32) validators
+    ORBIT_SIZE: 32'u64,
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
@@ -1132,6 +1161,7 @@ proc readRuntimeConfig*(
   checkCompatibility MESSAGE_DOMAIN_INVALID_SNAPPY
   checkCompatibility MESSAGE_DOMAIN_VALID_SNAPPY
   checkCompatibility ATTESTATION_SUBNET_COUNT
+  checkCompatibility ATTESTATION_SUBNET_COUNT_IZAR
   checkCompatibility ATTESTATION_SUBNET_EXTRA_BITS
   checkCompatibility ATTESTATION_SUBNET_PREFIX_BITS
 

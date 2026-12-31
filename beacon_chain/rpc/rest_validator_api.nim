@@ -313,7 +313,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
     if qSyncPeriod == headSyncPeriod:
       let res = withState(node.dag.headState):
-        when consensusFork >= ConsensusFork.Altair:
+        when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
           produceResponse(indexList,
                           forkyState.data.current_sync_committee.pubkeys.data,
                           forkyState.data.validators.asSeq)
@@ -322,7 +322,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
       return RestApiResponse.jsonResponseWOpt(res, optimistic)
     elif qSyncPeriod == (headSyncPeriod + 1):
       let res = withState(node.dag.headState):
-        when consensusFork >= ConsensusFork.Altair:
+        when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
           produceResponse(indexList,
                           forkyState.data.next_sync_committee.pubkeys.data,
                           forkyState.data.validators.asSeq)
@@ -353,7 +353,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
       node.withStateForBlockSlotId(bsi):
         let res = withState(state):
-          when consensusFork >= ConsensusFork.Altair:
+          when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
             produceResponse(indexList,
                             forkyState.data.current_sync_committee.pubkeys.data,
                             forkyState.data.validators.asSeq)
@@ -698,7 +698,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
       return RestApiResponse.jsonError(Http400, InvalidRandaoRevealValue)
 
     withConsensusFork(consensusVersion):
-      when consensusFork >= ConsensusFork.Gloas:
+      when consensusFork in ConsensusFork.Gloas ..< ConsensusFork.Izar:
         let contents = (await node.makeBlockAndMaybeEnvelopeForHeadAndSlot(
             consensusFork, proposer, qrandao, qgraffiti, qhead, qslot,
             qbuilderConfig)).valueOr:
@@ -1010,6 +1010,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
                                              SlotNotInNextWallSlotEpochError)
 
       let subnet_id = compute_subnet_for_attestation(
+        node.dag.cfg.consensusForkAtEpoch(epoch),
         get_committee_count_per_slot(shufflingRef), request.slot,
         request.committee_index)
 

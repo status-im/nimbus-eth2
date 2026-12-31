@@ -37,11 +37,11 @@ type
     UnviableFork
     Invalid
 
-  OrphanLru = LruCache[(Eth2Digest, ValidatorSig), ForkedSignedBeaconBlock]
+  OrphanLru = LruCache[(Eth2Digest, Eth2Digest), ForkedSignedBeaconBlock]
   SidecarlessLru = LruCache[Eth2Digest, ForkedSignedBeaconBlock]
   UnviableLru = LruCache[Eth2Digest, UnviableKind]
   SeenProposerSlotsLru = LruCache[(Slot, uint64), tuple[]]
-  RecentSidecarSignatureLru* = LruCache[(Eth2Digest, ValidatorSig), tuple[]]
+  RecentSidecarSignatureLru* = LruCache[(Eth2Digest, Eth2Digest), tuple[]]
     ## Cache of (block_root, signature) pairs that have been verified
     ## The value is an empty tuple since we only care about presence
 
@@ -173,7 +173,8 @@ proc addMissing*(quarantine: var Quarantine, root: Eth2Digest): Result[void, Unv
   ok()
 
 proc remove*(quarantine: var Quarantine, signedBlock: ForkySignedBeaconBlock) =
-  quarantine.orphans.del((signedBlock.root, signedBlock.signature))
+  quarantine.orphans.del(
+    (signedBlock.root, eth2digest(signedBlock.signature.toRaw())))
   quarantine.missing.del(signedBlock.root)
   if quarantine.sidecarless.pop(signedBlock.root).isSome():
     quarantine.sidecarlessEvent.fire()
@@ -199,7 +200,7 @@ func removeUnviableOrphanTree(
   # unviable parents in the DAG and there's no way to tell an orphan from an
   # unviable block without the parent.
   var
-    toRemove: seq[(Eth2Digest, ValidatorSig)] # Can't modify while iterating
+    toRemove: seq[(Eth2Digest, Eth2Digest)] # Can't modify while iterating
     checked: seq[Eth2Digest]
   while toCheck.len > 0:
     let root = toCheck.pop()
@@ -262,7 +263,7 @@ proc addUnviable*(quarantine: var Quarantine, root: Eth2Digest, kind: UnviableKi
   kind
 
 proc cleanupOrphans(quarantine: var Quarantine, finalizedSlot: Slot) =
-  var toDel: seq[(Eth2Digest, ValidatorSig)]
+  var toDel: seq[(Eth2Digest, Eth2Digest)]
 
   for k, v in quarantine.orphans:
     if withBlck(v, forkyBlck.message.isUnviableFork(finalizedSlot)):
@@ -290,7 +291,7 @@ proc clearAfterReorg*(quarantine: var Quarantine) =
   ## Clear missing and orphans to start with a fresh slate in case of a reorg
   ## Unviables remain unviable and are not cleared.
   quarantine.missing.resetItems()
-  quarantine.orphans.reset()
+  quarantine.orphans = OrphanLru.init(MaxOrphans)
 
 proc pruneAfterFinalization*(quarantine: var Quarantine, epoch: Epoch) =
   quarantine.cleanupSidecarless(epoch.start_slot())
@@ -337,7 +338,8 @@ proc addOrphan*(
   discard quarantine.addMissing(parent_root)
 
   for (evicted, key, _) in quarantine.orphans.putWithEvicted(
-    (signedBlock.root, signedBlock.signature), ForkedSignedBeaconBlock.init(signedBlock)
+    (signedBlock.root, eth2digest(signedBlock.signature.toRaw())),
+    ForkedSignedBeaconBlock.init(signedBlock)
   ):
     if evicted:
       # When an orphan gets evicted, also evict the sidecars
@@ -349,7 +351,7 @@ proc addOrphan*(
 iterator pop*(quarantine: var Quarantine, root: Eth2Digest): ForkedSignedBeaconBlock =
   # Pop orphans whose parent is the block identified by `root`
 
-  var toRemove: seq[(Eth2Digest, ValidatorSig)]
+  var toRemove: seq[(Eth2Digest, Eth2Digest)]
   defer: # Run even if iterator is not carried to termination
     for k in toRemove:
       quarantine.orphans.del k

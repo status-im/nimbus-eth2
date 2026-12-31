@@ -112,7 +112,8 @@ suite "Gossip validation " & preset():
           dag.headState, att_1_0.data.slot.epoch, cache)
 
       subnet = compute_subnet_for_attestation(
-        committees_per_slot, att_1_0.data.slot, 0.CommitteeIndex)
+        cfg.consensusForkAtEpoch(att_1_0.data.slot.epoch), committees_per_slot,
+        att_1_0.data.slot, 0.CommitteeIndex)
 
       beaconTime = att_1_0.data.slot.start_beacon_time(cfg.timeParams)
 

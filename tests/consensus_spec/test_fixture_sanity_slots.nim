@@ -27,6 +27,7 @@ proc runTest(
 
   test "EF - " & forkName & " - Slots - " & identifier & " [Preset: " & const_preset & "]":
     let
+      cfg = readRuntimeConfig(testDir/"config.yaml")[0]
       fhPreState = loadForkedState(testDir/"pre.ssz_snappy", T.kind)
       postState = parseTest(testDir/"post.ssz_snappy", SSZ, ref T)
     var
@@ -35,7 +36,7 @@ proc runTest(
 
     check:
       process_slots(
-        defaultRuntimeConfig,
+        cfg,
         fhPreState[], fhPreState[].slot + num_slots, cache,
         info, {}).isOk()
 
@@ -125,3 +126,12 @@ suite "EF - Heze - Sanity - Slots " & preset():
       sanitySlotsDir, relative = true, checkDir = true):
     runTest(
       heze.BeaconState, sanitySlotsDir, "Heze", suiteName, path)
+
+from ../../beacon_chain/spec/datatypes/izar import BeaconState
+
+suite "EF - Izar - Sanity - Slots " & preset():
+  const sanitySlotsDir = sanitySlotsDir("izar")
+  for kind, path in walkDir(
+      sanitySlotsDir, relative = true, checkDir = true):
+    runTest(
+      izar.BeaconState, sanitySlotsDir, "Izar", suiteName, path)

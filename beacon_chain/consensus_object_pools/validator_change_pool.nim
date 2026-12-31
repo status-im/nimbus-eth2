@@ -122,7 +122,8 @@ func addValidatorChangeMessage(
   subpool.addLast(validatorChangeMessage)
   doAssert subpool.lenu64 <= bound
 
-iterator getValidatorIndices*(proposer_slashing: ProposerSlashing): uint64 =
+iterator getValidatorIndices*(
+    proposer_slashing: ProposerSlashing | izar.ProposerSlashing): uint64 =
   yield proposer_slashing.signed_header_1.message.proposer_index
 
 iterator getValidatorIndices(voluntary_exit: SignedVoluntaryExit): uint64 =
@@ -134,14 +135,17 @@ iterator getValidatorIndices(
 
 func isSeen*(
     pool: ValidatorChangePool,
-    msg: electra.AttesterSlashing | gloas.AttesterSlashing): bool =
+    msg: electra.AttesterSlashing | gloas.AttesterSlashing |
+         izar.AttesterSlashing): bool =
   for idx in getValidatorIndices(msg):
     # One index is enough!
     if idx notin pool.prior_seen_attester_slashed_indices:
       return false
   true
 
-func isSeen*(pool: ValidatorChangePool, msg: ProposerSlashing): bool =
+func isSeen*(
+    pool: ValidatorChangePool,
+    msg: ProposerSlashing | izar.ProposerSlashing): bool =
   msg.signed_header_1.message.proposer_index in
     pool.prior_seen_proposer_slashed_indices
 
@@ -154,7 +158,8 @@ func isSeen*(pool: ValidatorChangePool, msg: SignedBLSToExecutionChange): bool =
 
 func addMessage*(
     pool: var ValidatorChangePool,
-    msg: electra.AttesterSlashing | gloas.AttesterSlashing) =
+    msg: electra.AttesterSlashing | gloas.AttesterSlashing |
+         izar.AttesterSlashing) =
   for idx in getValidatorIndices(msg):
     pool.prior_seen_attester_slashed_indices.incl idx
     if not pool.attestationPool.isNil:
@@ -162,18 +167,25 @@ func addMessage*(
         continue
       pool.attestationPool.forkChoice.process_equivocation(i)
 
-  when msg is gloas.AttesterSlashing:
+  when typeof(msg).kind >= ConsensusFork.Izar:
+    debugIzarComment "block production needs `izar.AttesterSlashing`"
+  elif typeof(msg).kind >= ConsensusFork.Gloas:
     pool.attester_slashings.addValidatorChangeMessage(
       msg, ATTESTER_SLASHINGS_BOUND)
   else:
     pool.attester_slashings.addValidatorChangeMessage(
       upgrade_attester_slashing_to_gloas(msg), ATTESTER_SLASHINGS_BOUND)
 
-func addMessage*(pool: var ValidatorChangePool, msg: ProposerSlashing) =
+func addMessage*(
+    pool: var ValidatorChangePool,
+    msg: ProposerSlashing | izar.ProposerSlashing) =
   pool.prior_seen_proposer_slashed_indices.incl(
     msg.signed_header_1.message.proposer_index)
-  pool.proposer_slashings.addValidatorChangeMessage(
-    msg, PROPOSER_SLASHINGS_BOUND)
+  when typeof(msg).kind >= ConsensusFork.Izar:
+    debugIzarComment "block production needs `izar.ProposerSlashing`"
+  else:
+    pool.proposer_slashings.addValidatorChangeMessage(
+      msg, PROPOSER_SLASHINGS_BOUND)
 
 func addMessage*(pool: var ValidatorChangePool, msg: SignedVoluntaryExit) =
   pool.prior_seen_voluntary_exit_indices.incl(
@@ -195,15 +207,24 @@ func addMessage*(
 
 proc validateValidatorChangeMessage(
     _: RuntimeConfig, state: ForkyBeaconState, msg: ProposerSlashing): bool =
-  check_proposer_slashing(state, msg, {}).isOk
+  when typeof(state).kind >= ConsensusFork.Izar:
+    false
+  else:
+    check_proposer_slashing(state, msg, {}).isOk
 proc validateValidatorChangeMessage(
     _: RuntimeConfig, state: ForkyBeaconState,
     msg: electra.AttesterSlashing | gloas.AttesterSlashing): bool =
-  check_attester_slashing(state, msg, {}).isOk
+  when typeof(state).kind >= ConsensusFork.Izar:
+    false
+  else:
+    check_attester_slashing(state, msg, {}).isOk
 proc validateValidatorChangeMessage(
     cfg: RuntimeConfig, state: ForkyBeaconState,
     msg: SignedVoluntaryExit): bool =
-  check_voluntary_exit(cfg, state, msg, {}).isOk
+  when typeof(state).kind >= ConsensusFork.Izar:
+    false
+  else:
+    check_voluntary_exit(cfg, state, msg, {}).isOk
 proc validateValidatorChangeMessage(
     cfg: RuntimeConfig, state: ForkyBeaconState,
     msg: SignedBLSToExecutionChange): bool =
@@ -275,7 +296,7 @@ proc getBeaconBlockValidatorChanges*(
       res.voluntary_exits, MAX_VOLUNTARY_EXITS)
 
   # Credential changes (can be combined with exit)
-  when typeof(state).kind >= ConsensusFork.Capella:
+  when typeof(state).kind in ConsensusFork.Capella .. ConsensusFork.Heze:
     block:
       var indices: HashSet[uint64]
       # Prioritize those from API

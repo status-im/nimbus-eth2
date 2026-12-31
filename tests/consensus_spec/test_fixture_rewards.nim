@@ -12,7 +12,8 @@ import
   ../testutil,
   ./fixtures_utils, ./os_ops
 
-from ../../beacon_chain/spec/beaconstate import get_base_reward_per_increment
+from ../../beacon_chain/spec/beaconstate import
+  get_base_reward_per_increment, get_total_active_stake
 
 export ConsensusFork
 
@@ -97,7 +98,7 @@ proc runRewardsTest*(
 proc runRewardsTest*[T:
     altair.BeaconState | bellatrix.BeaconState | capella.BeaconState |
     deneb.BeaconState | electra.BeaconState | fulu.BeaconState |
-    gloas.BeaconState | heze.BeaconState](
+    gloas.BeaconState | heze.BeaconState | izar.BeaconState](
     rewardsDir, identifier: string, _: typedesc[T]) =
   var info: altair.EpochInfo
 
@@ -113,7 +114,11 @@ proc runRewardsTest*[T:
 
   info.init(state[])
   let
-    total_balance = info.balances.current_epoch
+    total_balance =
+      when T.kind >= ConsensusFork.Izar:
+        get_total_active_stake(state[])
+      else:
+        info.balances.current_epoch
     base_reward_per_increment = get_base_reward_per_increment(total_balance)
 
   var
@@ -154,9 +159,12 @@ template rewardsTestSuite*(consensusFork: static ConsensusFork): untyped =
     RewardsDirBasic = RewardsDirBase/"basic"/"pyspec_tests"
     RewardsDirLeak = RewardsDirBase/"leak"/"pyspec_tests"
     RewardsDirRandom = RewardsDirBase/"random"/"pyspec_tests"
+    RewardsDirs = @[RewardsDirBasic, RewardsDirLeak, RewardsDirRandom] & (
+      when consensusFork == ConsensusFork.Phase0: @[]
+      else: @[RewardsDirBase/"inactivity_scores"/"pyspec_tests"])
 
   suite "EF - " & forkName & " - Rewards " & preset():
-    for rewardsDir in [RewardsDirBasic, RewardsDirLeak, RewardsDirRandom]:
+    for rewardsDir in RewardsDirs:
       for kind, path in walkDir(rewardsDir, relative = true, checkDir = true):
         test "EF - " & forkName & " - Rewards - " & path & preset():
           runRewardsTest(rewardsDir, path, consensusFork.BeaconState)

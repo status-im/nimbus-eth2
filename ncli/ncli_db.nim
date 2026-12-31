@@ -957,10 +957,13 @@ proc insertValidators(db: SqStoreRef, state: ForkedHashedBeaconState,
     (int64, array[48, byte]), void]
   once: insertValidator = db.createInsertValidatorProc
   withState(state):
-    db.inTransaction("DB"):
-      for i in startIndex ..< endIndex:
-        insertValidator.exec(
-          (i, forkyState.data.validators[i].pubkey.toRaw)).expect("DB")
+    when consensusFork < ConsensusFork.Izar:
+      db.inTransaction("DB"):
+        for i in startIndex ..< endIndex:
+          insertValidator.exec(
+            (i, forkyState.data.validators[i].pubkey.toRaw)).expect("DB")
+    else:
+      debugIzarComment "validator DB stores BLS pubkeys"
 
 proc cmdValidatorDb(conf: DbConf, cfg: RuntimeConfig) =
   # Create a database with performance information for every epoch

@@ -17,6 +17,8 @@ import
   ./[block_pools_types, block_dag, blockchain_dag,
        blockchain_dag_light_client, block_quarantine]
 
+from stew/objects import isZeroMemory
+
 export results, signatures_batch, block_dag, blockchain_dag
 
 # Clearance
@@ -35,7 +37,7 @@ proc verifyBlockProposer*(
     slot: Slot,
     proposer_index: uint64,
     blockRoot: Eth2Digest,
-    signature: ValidatorSig,
+    signature: ValidatorSig | XMSSSignature,
     recentSignatures: RecentSidecarSignatureLru
 ): Result[void, tuple[msg: cstring, invalid: bool]] =
   ## Verify block proposer and signature, making sure to check that the proposer
@@ -44,9 +46,16 @@ proc verifyBlockProposer*(
   ## Because the signature only covers the block body (via its root), it's
   ## possible that the block itself is valid while the signature is not: in
   ## this case false is returned for "invalid".
-  let proposer = dag.getProposer(parent, slot).valueOr:
+  template noProposer() =
     warn "cannot compute proposer for block", parent, slot, proposer_index, blockRoot
     return err(("verifyBlockProposer: cannot compute proposer", false)) # internal issue
+
+  when signature is XMSSSignature:
+    let (proposer, proposerKey) = dag.getProposerXmssKey(parent, slot).valueOr:
+      noProposer()
+  else:
+    let proposer = dag.getProposer(parent, slot).valueOr:
+      noProposer()
 
   # `getProposer` returns a trusted proposer index, while `proposer_index` may
   # be invalid -> convert the former to the latter
@@ -54,12 +63,13 @@ proc verifyBlockProposer*(
     return err(("verifyBlockProposer: unexpected proposer", true))
 
   # Fast path: If this (block_root, signature) pair was recently verified, skip verification
-  if (blockRoot, signature) in recentSignatures:
+  if (blockRoot, eth2digest(signature.toRaw())) in recentSignatures:
     return ok()
 
-  let
-    proposerKey = dag.validatorKey(proposer).expect("valid after getProposer")
-    fork = dag.forkAtEpoch(slot.epoch)
+  when signature isnot XMSSSignature:
+    let proposerKey =
+      dag.validatorKey(proposer).expect("valid after getProposer")
+  let fork = dag.forkAtEpoch(slot.epoch)
   if not verify_block_signature(
     fork, dag.genesis_validators_root, slot, blockRoot, proposerKey, signature
   ):
@@ -99,12 +109,7 @@ proc addResolvedHeadBlock(
   dag.putBlock(trustedBlock)
   dag.registerHead(blockRef)
   let putBlockTick = Moment.now()
-
-  # Regardless of the chain we're on, the deposits come in the same order so
-  # as soon as we import a block, we'll also update the shared public key
-  # cache
-  dag.updateValidatorKeys(
-    state.validators, consensusFork >= ConsensusFork.Capella)
+  dag.updateValidatorKeys(state.forky(consensusFork).data)
 
   # Getting epochRef with the state will potentially create a new EpochRef
   let
@@ -157,7 +162,7 @@ proc addResolvedHeadBlock(
 
 proc checkStateTransition(
     dag: ChainDAGRef,
-    signedBlock: ForkySigVerifiedSignedBeaconBlock,
+    signedBlock: ForkySigVerifiedSignedBeaconBlock | izar.SignedBeaconBlock,
     cache: var StateCache,
     updateFlags: UpdateFlags,
 ): Result[void, VerifierError] =
@@ -346,23 +351,45 @@ proc addHeadBlockWithParent*(
   if skipBlsValidation notin dag.updateFlags:
     # TODO: remove skipBlsValidation
     var sigs: seq[SignatureSet]
-    sigs.collectSignatureSets(
-      signedBlock, dag.db.immutableValidators, dag.clearanceState,
-      dag.cfg.GENESIS_FORK_VERSION, dag.cfg.CAPELLA_FORK_VERSION, cache,
-    ).isOkOr:
-      # A PublicKey or Signature isn't on the BLS12-381 curve
-      info "Unable to load signature sets", err = error
-      return err(VerifierError.Invalid)
+    template validatorKeys: untyped = dag.db.immutableValidators
+    template blockState: untyped =
+      dag.clearanceState.forky(typeof(signedBlock).kind).data
+    # The keys that are not those of every branch may not be the ones of this
+    # block's either: those are for the state to provide
+    let numShared = min(
+      dag.db.sharedValidatorCount(blockState).get(validatorKeys.len),
+      validatorKeys.len)
+    if numShared < blockState.validators.len:
+      template valid(attestation: untyped): bool =
+        is_valid_indexed_attestation(
+          blockState, attestation, {skipBlsValidation}).isOk
+      for slashing in signedBlock.message.body.attester_slashings:
+        if not valid(slashing.attestation_1) or
+            not valid(slashing.attestation_2):
+          info "Attester slashing not valid"
+          return err(VerifierError.Invalid)
+    when typeof(signedBlock).kind < ConsensusFork.Izar:
+      sigs.collectSignatureSets(
+        signedBlock, validatorKeys.toOpenArray(0, numShared - 1),
+        dag.clearanceState,
+        dag.cfg.GENESIS_FORK_VERSION, dag.cfg.CAPELLA_FORK_VERSION, cache,
+      ).isOkOr:
+        # A PublicKey or Signature isn't on the BLS12-381 curve
+        info "Unable to load signature sets", err = error
+        return err(VerifierError.Invalid)
 
-    if not verifier.batchVerify(sigs):
-      info "Block batch signature verification failed",
-        signature = shortLog(signedBlock.signature)
-      return err(VerifierError.Invalid)
+      if not verifier.batchVerify(sigs):
+        info "Block batch signature verification failed",
+          signature = shortLog(signedBlock.signature)
+        return err(VerifierError.Invalid)
 
   let sigVerifyTick = Moment.now()
 
-  ? checkStateTransition(dag, signedBlock.asSigVerified(), cache,
-                         dag.updateFlags)
+  when typeof(signedBlock).kind >= ConsensusFork.Izar:
+    ? checkStateTransition(dag, signedBlock, cache, dag.updateFlags)
+  else:
+    ? checkStateTransition(dag, signedBlock.asSigVerified(), cache,
+                           dag.updateFlags)
 
   let stateVerifyTick = Moment.now()
   # Careful, clearanceState.data has been updated but not blck - we need to
@@ -401,14 +428,27 @@ proc addBackfillBlock*(
   template checkSignature =
     # If the hash is correct, the block itself must be correct, but the root does
     # not cover the signature, which we check next
-    when signedBlock.signature isnot TrustedSig:
+    when signedBlock.signature isnot (TrustedSig | TrustedXMSSSignature):
       if blck.slot == GENESIS_SLOT:
         # The genesis block must have an empty signature (since there's no proposer)
-        if signedBlock.signature != ValidatorSig():
+        if not signedBlock.signature.isZeroMemory:
           info "Invalid genesis block signature"
           return err(VerifierError.Invalid)
       else:
-        let proposerKey = dag.validatorKey(blck.proposer_index).valueOr:
+        let key =
+          when typeof(signedBlock).kind >= ConsensusFork.Izar:
+            dag.xmssValidatorKey(blck.proposer_index)
+          else:
+            dag.validatorKey(blck.proposer_index)
+        let proposerKey = key.valueOr:
+          when typeof(signedBlock).kind < ConsensusFork.Izar:
+            if dag.headState.kind >= ConsensusFork.Izar:
+              # Peers can't help with this, so stop asking them for more blocks
+              notice "Backfill stopped - no key to verify proposer of block before Izar",
+                proposer_index = blck.proposer_index, tail = shortLog(dag.tail)
+              dag.backfillStopped = true
+              return err(VerifierError.Duplicate)
+
           # We've verified that the block root matches our expectations by following
           # the chain of parents all the way from checkpoint. If all those blocks
           # were valid, the proposer_index in this block must also be valid, and we
@@ -487,6 +527,11 @@ proc addBackfillBlock*(
       # it would if we loaded a fully synced database - returning duplicate
       # here is appropriate, though one could also call it ... ok?
       return err(VerifierError.Duplicate)
+
+  if dag.backfillStopped:
+    # Like blocks past the horizon - peers did nothing wrong by sending them
+    debug "Backfill stopped, dropping block"
+    return err(VerifierError.Duplicate)
 
   if dag.backfill.parent_root != blockRoot:
     debug "Block does not match expected backfill root"
@@ -628,6 +673,10 @@ proc addBackfillExecutionPayload*(
   if envelope.slot > dag.finalizedHead.slot:
     return err(PayloadVerifierError.Invalid)
 
+  if dag.backfillStopped and envelope.slot < dag.backfill.slot:
+    # The block of this envelope was dropped
+    return err(PayloadVerifierError.Duplicate)
+
   # Check root and slot of the block
   let bsi = dag.getBlockIdAtSlot(envelope.slot).valueOr:
     # This should not be happening as we backfill envelope after the block is
@@ -659,7 +708,9 @@ proc addBackfillExecutionPayload*(
   # Verify signature
   let builderKey =
     withState(dag.headState):
-      when consensusFork >= ConsensusFork.Gloas:
+      when consensusFork >= ConsensusFork.Gloas and
+          (consensusFork >= ConsensusFork.Izar) ==
+            (typeof(signedEnvelope).kind >= ConsensusFork.Izar):
         if bidBuilderIdx == BUILDER_INDEX_SELF_BUILD:
           forkyState.data.validators.item(builderIdx).pubkey
         else:
@@ -667,6 +718,7 @@ proc addBackfillExecutionPayload*(
             return err(PayloadVerifierError.Invalid)
           forkyState.data.builders.item(bidBuilderIdx).pubkey
       else:
+        debugIzarComment "pre-Izar envelope backfill needs BLS keys"
         return err(PayloadVerifierError.UnviableFork)
   if not verify_execution_payload_envelope_signature(
       dag.forkAtEpoch(envelope.slot.epoch),

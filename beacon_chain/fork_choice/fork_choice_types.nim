@@ -156,6 +156,7 @@ type
     next_pending*: bool
 
   PtcVoteTally* = object
+    ptc_size*: uint64
     voted*: BitArray[int PTC_SIZE]
     present*: BitArray[int PTC_SIZE]
     available*: BitArray[int PTC_SIZE]

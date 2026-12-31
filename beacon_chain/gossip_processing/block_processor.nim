@@ -577,7 +577,7 @@ proc onBlockAdded*(
           attestation.data, vidx, blck.message.slot
         )
 
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       for i in blck.message.body.sync_aggregate.sync_committee_bits.oneIndices():
         validatorMonitor[].registerSyncAggregateInBlock(
           blck.message.slot, blck.root, state.current_sync_committee.pubkeys.data[i]
@@ -697,7 +697,9 @@ proc verifyEnvelope(
 
   let builderKey =
     withState(dag.headState):
-      when consensusFork >= ConsensusFork.Gloas:
+      when consensusFork >= ConsensusFork.Gloas and
+          (consensusFork >= ConsensusFork.Izar) ==
+            (typeof(signedEnvelope).kind >= ConsensusFork.Izar):
         if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
           forkyState.data.validators.item(
             signedBlock.message.proposer_index).pubkey

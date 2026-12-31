@@ -149,11 +149,14 @@ func signBlock(
     slot = blck.slot
     root = hash_tree_root(blck)
     signature =
-      if skipBlsValidation notin flags:
-        get_block_signature(fork, genesis_validators_root, slot, root, privKey)
-        .toValidatorSig()
+      when ForkyBeaconBlock.kind >= ConsensusFork.Izar:
+        default(XMSSSignature)
       else:
-        ValidatorSig()
+        if skipBlsValidation notin flags:
+          get_block_signature(fork, genesis_validators_root, slot, root, privKey)
+          .toValidatorSig()
+        else:
+          ValidatorSig()
   ForkyBeaconBlock.kind.SignedBeaconBlock(message: blck, signature: signature, root: root)
 
 from eth/eip1559 import EIP1559_INITIAL_BASE_FEE, calcEip1599BaseFee
@@ -393,13 +396,18 @@ proc addTestEngineBlock*(
         )
         consensusFork.SignedExecutionPayloadEnvelope(
           message: msg,
-          signature: get_execution_payload_envelope_signature(
-            state.data.fork,
-            state.data.genesis_validators_root,
-            state.data.slot.epoch,
-            msg,
-            privKey,
-          ).toValidatorSig(),
+          signature:
+            when consensusFork >= ConsensusFork.Izar:
+              debugIzarComment "needs xmss_sign"
+              default(XMSSSignature)
+            else:
+              get_execution_payload_envelope_signature(
+                state.data.fork,
+                state.data.genesis_validators_root,
+                state.data.slot.epoch,
+                msg,
+                privKey,
+              ).toValidatorSig(),
         )
       else:
         default(gloas.SignedExecutionPayloadEnvelope)
@@ -715,7 +723,7 @@ proc makeSyncAggregate(
   let
     syncCommittee =
       withState(state):
-        when consensusFork >= ConsensusFork.Altair:
+        when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
           if (forkyState.data.slot + 1).is_sync_committee_period():
             forkyState.data.next_sync_committee
           else:

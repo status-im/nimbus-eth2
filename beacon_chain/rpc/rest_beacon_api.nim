@@ -89,8 +89,9 @@ func validateFilter(filters: seq[ValidatorFilter]): Result[ValidatorFilter,
     return ok(AllValidatorFilterKinds)
   ok(res)
 
-func getStatus(validator: Validator,
-               current_epoch: Epoch): Result[ValidatorFilterKind, cstring] =
+func getStatus*(validator: Validator, balance: Gwei,
+                current_epoch: Epoch): Result[ValidatorFilterKind, cstring] =
+  # https://github.com/ethereum/beacon-APIs/blob/v5.0.0/types/api.yaml#L55-L66
   if validator.activation_epoch > current_epoch:
     # pending
     if validator.activation_eligibility_epoch == FAR_FUTURE_EPOCH:
@@ -119,10 +120,10 @@ func getStatus(validator: Validator,
       ok(ValidatorFilterKind.ExitedSlashed)
   elif validator.withdrawable_epoch <= current_epoch:
     # withdrawal
-    if validator.effective_balance != 0.Gwei:
+    if balance != 0.Gwei:
       ok(ValidatorFilterKind.WithdrawalPossible)
     else:
-      # validator.effective_balance == 0.Gwei
+      # balance == 0.Gwei
       ok(ValidatorFilterKind.WithdrawalDone)
   else:
     err("Invalid validator status")
@@ -396,7 +397,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
                 for index, validator in state.validators:
                   let
                     balance = state.balances[index]
-                    status = validator.getStatus(stateEpoch).valueOr:
+                    status = validator.getStatus(balance, stateEpoch).valueOr:
                       return RestApiResponse.jsonError(
                         Http400, ValidatorStatusNotFoundError, $error)
                   if status in validatorsMask:
@@ -407,7 +408,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
                 let
                   validator = state.validators[index]
                   balance = state.balances[index]
-                  status = validator.getStatus(stateEpoch).valueOr:
+                  status = validator.getStatus(balance, stateEpoch).valueOr:
                     return RestApiResponse.jsonError(
                       Http400, ValidatorStatusNotFoundError, $error)
                 if status in validatorsMask:
@@ -605,7 +606,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
         balance = state.balances[vindex]
         status =
           block:
-            let sres = validator.getStatus(current_epoch)
+            let sres = validator.getStatus(balance, current_epoch)
             if sres.isErr():
               return RestApiResponse.jsonError(Http400,
                                                ValidatorStatusNotFoundError,
@@ -648,14 +649,9 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
     {RestServerMetricsType.Status, Response}) do (
     state_id: StateIdent, contentBody: Option[ContentBody]) -> RestApiResponse:
     let
-      validatorIds =
-        block:
-          if contentBody.isNone():
-            return RestApiResponse.jsonError(Http400, EmptyRequestBodyError)
-          let body = contentBody.get()
-          decodeBody(seq[ValidatorIdent], body).valueOr:
-            return RestApiResponse.jsonError(
-              Http400, InvalidValidatorIdValueError, $error)
+      validatorIds = decodeOptionalValidatorIds(contentBody).valueOr:
+        return RestApiResponse.jsonError(
+          Http400, InvalidValidatorIdValueError, $error)
       sid = state_id.valueOr:
         return RestApiResponse.jsonError(Http400, InvalidStateIdValueError,
                                          $error)
@@ -669,14 +665,9 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
     {RestServerMetricsType.Status, Response}) do (
     state_id: StateIdent, contentBody: Option[ContentBody]) -> RestApiResponse:
     let
-      validatorIds =
-        block:
-          if contentBody.isNone():
-            return RestApiResponse.jsonError(Http400, EmptyRequestBodyError)
-          let body = contentBody.get()
-          decodeBody(seq[ValidatorIdent], body).valueOr:
-            return RestApiResponse.jsonError(
-              Http400, InvalidValidatorIdValueError, $error)
+      validatorIds = decodeOptionalValidatorIds(contentBody).valueOr:
+        return RestApiResponse.jsonError(
+          Http400, InvalidValidatorIdValueError, $error)
       sid = state_id.valueOr:
         return RestApiResponse.jsonError(Http400, InvalidStateIdValueError,
                                          $error)
@@ -1118,12 +1109,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
             debugIzarComment("data columns")
             await node.router.routeSignedBeaconBlock(
               forkyBlck, checkValidator = true)
-          elif consensusFork == ConsensusFork.Heze:
-            debugHezeComment "stub: heze block routing"
-            debugHezeComment("data columns")
-            await node.router.routeSignedBeaconBlock(
-              forkyBlck, checkValidator = true)
-          elif consensusFork == ConsensusFork.Gloas:
+          elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Heze:
             let routed = await node.router.routeSignedBeaconBlock(
               forkyBlck, checkValidator = true)
             # If a builder-API bid won, hand the signed block back to the builder
@@ -2278,7 +2264,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
     node.withStateForBlockSlotId(bslot):
       withState(state):
-        when consensusFork >= ConsensusFork.Gloas:
+        when consensusFork in ConsensusFork.Gloas .. ConsensusFork.Heze:
           template builders: untyped = forkyState.data.builders
 
           let indices = getBuilderIndices(builderIds, builders).valueOr:
@@ -2314,6 +2300,7 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
             node.getStateOptimistic(state),
             node.dag.isFinalized(bslot.bid))
         else:
+          debugIzarComment "needs `izar.Builder` in `RestBuilder`"
           return RestApiResponse.jsonError(
             Http400, SlotFromTheIncorrectForkError)
 
