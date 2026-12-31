@@ -138,11 +138,6 @@ func verify_block_signature*(
       fork, genesis_validators_root, slot, blck)
     xmss_verify(pubkey, signing_root, signature)
 
-func verify_block_signature*(
-    fork: Fork, genesis_validators_root: Eth2Digest, slot: Slot,
-    blck: Eth2Digest, pubkey: CookedPubKey, signature: XMSSSignature): bool =
-  false
-
 func compute_aggregate_and_proof_signing_root*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     aggregate_and_proof:

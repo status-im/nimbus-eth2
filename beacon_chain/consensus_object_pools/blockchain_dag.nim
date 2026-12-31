@@ -230,8 +230,22 @@ func validatorKey*(
         else:
           Opt.none(CookedPubKey)
       else:
-        debugIzarComment "validator key lookup needs XMSS pubkeys"
+        # Validators that Izar added don't have a BLS key
         Opt.none(CookedPubKey)
+
+func xmssValidatorKey*(
+    dag: ChainDAGRef, index: ValidatorIndex or uint64): Opt[XMSSPubkey] =
+  ## Returns the XMSS pubkey for the index in the head state, or `none` if the
+  ## head state is from before Izar. To verify a block proposer, which may be on
+  ## another branch or in the first Izar epoch, use `getProposerXmssKey`.
+  withState(dag.headState):
+    when consensusFork >= ConsensusFork.Izar:
+      if index.uint64 < forkyState.data.validators.lenu64:
+        Opt.some(forkyState.data.validators.item(index).pubkey)
+      else:
+        Opt.none(XMSSPubkey)
+    else:
+      Opt.none(XMSSPubkey)
 
 template is_merge_transition_complete*(
     stateParam: ForkedHashedBeaconState): bool =
@@ -780,6 +794,13 @@ func init*(
       get_beacon_proposer_index(state, cache, epochStart + i)
 
   withState(state):
+    when consensusFork >= ConsensusFork.Izar:
+      epochRef.beacon_proposer_keys.setLen(SLOTS_PER_EPOCH.int)
+      for i, proposer in epochRef.beacon_proposers:
+        if proposer.isSome:
+          epochRef.beacon_proposer_keys[i] =
+            forkyState.data.validators.item(proposer.get).pubkey
+
     when consensusFork >= ConsensusFork.Gloas:
       epochRef.ptc_size =
         when consensusFork >= ConsensusFork.Izar: PTC_SIZE_IZAR
@@ -3280,6 +3301,20 @@ proc getProposerIndex*(
 
   epochRef.beacon_proposers[slot.since_epoch_start()]
 
+proc getProposerXmssKey*(
+    dag: ChainDAGRef, head: BlockRef, slot: Slot):
+    Opt[tuple[index: ValidatorIndex, pubkey: XMSSPubkey]] =
+  ## Return the proposer of `slot` on the branch of `head` with its XMSS pubkey,
+  ## or `none` if `slot` is before Izar
+  let epochRef = dag.getEpochRef(head.bid, slot.epoch(), false).valueOr:
+    notice "Cannot load EpochRef for given head", head, slot, error
+    return err()
+  if epochRef.beacon_proposer_keys.len == 0:
+    return err()
+
+  let i = slot.since_epoch_start()
+  ok((? epochRef.beacon_proposers[i], epochRef.beacon_proposer_keys[i]))
+
 proc getProposer*(
     dag: ChainDAGRef, head: BlockRef, slot: Slot): Opt[ValidatorIndex] =
   let proposer = dag.getProposerIndex(head, slot)
@@ -3382,7 +3417,7 @@ func aggregateAll*(
     ok(finish(aggregateKey))
 
 func needsBackfill*(dag: ChainDAGRef): bool =
-  dag.backfill.slot > dag.horizon
+  not dag.backfillStopped and dag.backfill.slot > dag.horizon
 
 proc rebuildIndex*(dag: ChainDAGRef, cancel: proc(): bool {.raises: [], gcsafe.}) =
   ## After a checkpoint sync, we lack intermediate states to replay from - this

@@ -729,6 +729,12 @@ AllTests-mainnet
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
 ```
+## Izar proposer keys
+```diff
++ Backfill from an Izar checkpoint                                                           OK
++ Backfill of blocks before Izar stops without BLS keys                                      OK
++ First Izar proposers while the head is from before Izar                                    OK
+```
 ## Key splitting
 ```diff
 + k < n                                                                                      OK
