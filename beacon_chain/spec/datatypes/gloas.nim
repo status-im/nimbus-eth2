@@ -145,6 +145,9 @@ type
     # [New in Gloas:EIP7843]
     slot_number*: Slot
 
+  BlindedExecutionPayload* = object
+    block_number*: uint64
+
   ExecutionPayloadForSigning* = object
     executionPayload*: ExecutionPayload
     blockValue*: Wei
@@ -189,12 +192,14 @@ type
     parent_beacon_block_root*: Eth2Digest
 
   BlindedExecutionPayloadEnvelope* = object
+    payload*: BlindedExecutionPayload
     execution_requests*: ExecutionRequests
     builder_index*: uint64
     beacon_block_root*: Eth2Digest
     parent_beacon_block_root*: Eth2Digest
 
   TrustedBlindedExecutionPayloadEnvelope* = object
+    payload*: BlindedExecutionPayload
     execution_requests*: ExecutionRequests
     builder_index*: uint64
     beacon_block_root*: Eth2Digest
@@ -925,6 +930,8 @@ func toSignedBlindedExecutionPayloadEnvelope*(
     v: SignedExecutionPayloadEnvelope): SignedBlindedExecutionPayloadEnvelope =
   SignedBlindedExecutionPayloadEnvelope(
     message: BlindedExecutionPayloadEnvelope(
+      payload: BlindedExecutionPayload(
+        block_number: v.message.payload.block_number),
       execution_requests: v.message.execution_requests,
       builder_index: v.message.builder_index,
       beacon_block_root: v.message.beacon_block_root,
@@ -936,6 +943,8 @@ func toTrustedSignedBlindedExecutionPayloadEnvelope*(
     TrustedSignedBlindedExecutionPayloadEnvelope =
   TrustedSignedBlindedExecutionPayloadEnvelope(
     message: TrustedBlindedExecutionPayloadEnvelope(
+      payload: BlindedExecutionPayload(
+        block_number: v.message.payload.block_number),
       execution_requests: v.message.execution_requests,
       builder_index: v.message.builder_index,
       beacon_block_root: v.message.beacon_block_root,
