@@ -783,18 +783,6 @@ proc getRewindPoint*[M, N](
            topics = "sync"
     safeSlot
 
-func reset*[M, N](
-    sq: SyncQueue[M, N],
-    start, final: Slot
-) =
-  sq.startSlot = start
-  sq.finalSlot = final
-  sq.inpSlot = start
-  sq.outSlot = start
-  sq.skipId = 0'u64
-  sq.uniqId = 0'u64
-  sq.requests.reset()
-
 func searchPeer[T](requests: openArray[SyncRequest[T]], source: T): int =
   for index, request in requests.pairs():
     if request.item == source:
@@ -1110,6 +1098,16 @@ proc clearAndWakeup[M, N](sq: SyncQueue[M, N]) =
   # Reset queue and wakeup all the waiters.
   sq.resetQueue()
   sq.wakeupWaiters(true)
+
+proc reset*[M, N](
+    sq: SyncQueue[M, N],
+    start, final: Slot
+) =
+  sq.startSlot = start
+  sq.finalSlot = final
+  sq.inpSlot = start
+  sq.outSlot = start
+  sq.clearAndWakeup()
 
 proc push*[M, N](sq: SyncQueue[M, N], requests: openArray[SyncRequest[M]]) =
   ## Push multiple failed requests back to queue.

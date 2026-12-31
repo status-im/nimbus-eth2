@@ -871,6 +871,11 @@ proc updateQueues(
       old_forward_blocks_queue = shortLog(overseer.fqueue)
       old_forward_sidecars_queue = shortLog(overseer.fsqueue)
 
+    # Finality got past the blocks queue, start again.
+    if overseer.fqueue.inpSlot < dag.finalizedHead.slot:
+      overseer.fqueue.reset(dag.finalizedHead.slot, lastSlot)
+      overseer.fsqueue.reset(overseer.getForwardSidecarStartSlot(), lastSlot)
+
     # Blocks queue
     if overseer.fqueue.running() or overseer.fsqueue.running():
       overseer.fqueue.updateLastSlot(lastSlot)
