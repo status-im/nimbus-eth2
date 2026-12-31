@@ -1764,35 +1764,35 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
         parseBool(request.headers.getString("eth-blob-data-included"))
       except ValueError:
         return RestApiResponse.jsonError(Http400, FailedToObtainHeaderBoolError)
-    let (signedEnvelope, blobs, kzgProofs) =
-      if blobDataIncluded:
-        let dres = decodeBodyJsonOrSsz(
-          gloas.SignedExecutionPayloadEnvelopeContents, contentBody.get())
-        if dres.isErr():
-          return RestApiResponse.jsonError(dres.error())
-        (
-          dres.unsafeGet().signed_execution_payload_envelope,
-          dres.unsafeGet().blobs, dres.unsafeGet().kzg_proofs,
-        )
-      else:
-        let dres = decodeBodyJsonOrSsz(
-          gloas.SignedExecutionPayloadEnvelope, contentBody.get())
-        if dres.isErr():
-          return RestApiResponse.jsonError(dres.error())
-        (dres.unsafeGet(), default(deneb.Blobs), default(fulu.KzgProofs))
-
-    if consensusVersion.get() != node.dag.cfg.consensusForkAtEpoch(
-        signedEnvelope.message.slot.epoch()):
-      return RestApiResponse.jsonError(Http400, SlotFromTheIncorrectForkError)
 
     let res = withConsensusFork(consensusVersion.get()):
-      when consensusFork == ConsensusFork.Izar:
+      when consensusFork >= ConsensusFork.Izar:
         debugIzarComment("")
         return RestApiResponse.jsonError(Http400, SlotFromTheIncorrectForkError)
-      elif consensusFork == ConsensusFork.Heze:
-        debugHezeComment("")
-        return RestApiResponse.jsonError(Http400, SlotFromTheIncorrectForkError)
-      elif consensusFork == ConsensusFork.Gloas:
+      elif consensusFork >= ConsensusFork.Gloas:
+        let (signedEnvelope, blobs, kzgProofs) =
+          if blobDataIncluded:
+            let dres = decodeBodyJsonOrSsz(
+              consensusFork.SignedExecutionPayloadEnvelopeContents,
+              contentBody.get())
+            if dres.isErr():
+              return RestApiResponse.jsonError(dres.error())
+            (
+              dres.unsafeGet().signed_execution_payload_envelope,
+              dres.unsafeGet().blobs, dres.unsafeGet().kzg_proofs,
+            )
+          else:
+            let dres = decodeBodyJsonOrSsz(
+              consensusFork.SignedExecutionPayloadEnvelope, contentBody.get())
+            if dres.isErr():
+              return RestApiResponse.jsonError(dres.error())
+            (dres.unsafeGet(), default(deneb.Blobs), default(fulu.KzgProofs))
+
+        if consensusFork != node.dag.cfg.consensusForkAtEpoch(
+            signedEnvelope.message.slot.epoch()):
+          return RestApiResponse.jsonError(
+            Http400, SlotFromTheIncorrectForkError)
+
         let
           blckId = BlockId(
             root: signedEnvelope.message.beacon_block_root,
@@ -1816,6 +1816,8 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
             trustedBlck.asSigned()
           kzgLen = signedBlck.message.body.signed_execution_payload_bid
             .message.blob_kzg_commitments.len()
+        template produced: untyped = node.producedPayloadContents(consensusFork)
+        let
           sidecarsOpt =
             if blobDataIncluded:
               if blobs.len != kzgLen:
@@ -1831,10 +1833,10 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
             else:
               if kzgLen == 0:
                 Opt.some(default(gloas.DataColumnSidecars))
-              elif node.producedPayloadContents.isSome and
-                   node.producedPayloadContents.get.signed_execution_payload_envelope
+              elif produced.isSome and
+                   produced.get.signed_execution_payload_envelope
                      .message.beacon_block_root == signedBlck.root:
-                let cached = node.producedPayloadContents.get
+                let cached = produced.get
                 Opt.some(signedBlck.assemble_data_column_sidecars(
                   cached.blobs.mapIt(kzg.KzgBlob(bytes: it)),
                   cached.kzg_proofs.mapIt(kzg.KzgProof(it)),

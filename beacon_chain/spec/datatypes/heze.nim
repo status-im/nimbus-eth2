@@ -119,6 +119,12 @@ type
     message*: TrustedExecutionPayloadEnvelope
     signature*: TrustedSig
 
+  # https://github.com/ethereum/beacon-APIs/blob/e20dfabd6230a3e0de8a8964fee7a4f276e480d6/types/gloas/execution_payload_envelope.yaml#L32-L45
+  SignedExecutionPayloadEnvelopeContents* = object
+    signed_execution_payload_envelope*: SignedExecutionPayloadEnvelope
+    kzg_proofs*: fulu.KzgProofs
+    blobs*: deneb.Blobs
+
   # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#beaconstate
   BeaconState* {.sszActiveFields: [
       1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,

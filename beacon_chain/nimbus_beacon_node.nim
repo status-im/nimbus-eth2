@@ -1837,7 +1837,8 @@ proc onSlotStart(node: BeaconNode, wallTime: BeaconTime,
 
   node.processingDelay = Opt.some(nanoseconds(delay.nanoseconds))
 
-  reset(node.producedPayloadContents)
+  reset(node.gloasProducedPayloadContents)
+  reset(node.hezeProducedPayloadContents)
 
   block:
     logScope:

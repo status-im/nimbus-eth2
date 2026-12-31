@@ -814,6 +814,15 @@ template SignedExecutionPayloadEnvelope*(
   else:
     {.error: "SignedExecutionPayloadEnvelope unsupported in " & $kind.}
 
+template SignedExecutionPayloadEnvelopeContents*(
+    kind: static ConsensusFork): typedesc =
+  when kind == ConsensusFork.Heze:
+    heze.SignedExecutionPayloadEnvelopeContents
+  elif kind == ConsensusFork.Gloas:
+    gloas.SignedExecutionPayloadEnvelopeContents
+  else:
+    {.error: "SignedExecutionPayloadEnvelopeContents unsupported in " & $kind.}
+
 template TrustedSignedExecutionPayloadEnvelope*(
     kind: static ConsensusFork): typedesc =
   when kind >= ConsensusFork.Izar:
