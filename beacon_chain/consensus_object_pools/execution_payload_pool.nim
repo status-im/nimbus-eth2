@@ -25,23 +25,23 @@ type
     parentBlockRoot: Eth2Digest
     payloadAvailability: PayloadAvailability
 
-  SlotBids* = object
-    highestBids*: Table[BidKey, gloas.SignedExecutionPayloadBid]
+  SlotBids*[T] = object
+    highestBids*: Table[BidKey, T]
     seenBuilders*: CountTable[(uint64, BidKey)]
 
-  ExecutionPayloadBidPool* = object
+  ExecutionPayloadBidPool*[T] = object
     ## Pool for tracking execution payload bids received from builders.
     ## Only stores the highest-value bid per (slot, parentBlockRoot,
     ## payloadAvailability).
     dag*: ChainDAGRef
-    slotBids*: Table[Slot, SlotBids]
+    slotBids*: Table[Slot, SlotBids[T]]
 
-func init*(
-    T: type ExecutionPayloadBidPool,
-    dag: ChainDAGRef): ExecutionPayloadBidPool =
-  ExecutionPayloadBidPool(
+func init*[T](
+    _: type ExecutionPayloadBidPool[T],
+    dag: ChainDAGRef): ExecutionPayloadBidPool[T] =
+  ExecutionPayloadBidPool[T](
     dag: dag,
-    slotBids: initTable[Slot, SlotBids]())
+    slotBids: initTable[Slot, SlotBids[T]]())
 
 proc payloadAvailability*(
     dag: ChainDAGRef,
@@ -63,9 +63,9 @@ func prune*(pool: var ExecutionPayloadBidPool, beforeSlot: Slot) =
   for slot in slotsToRemove:
     pool.slotBids.del(slot)
 
-proc addBid*(
-    pool: var ExecutionPayloadBidPool,
-    signedBid: gloas.SignedExecutionPayloadBid,
+proc addBid*[T](
+    pool: var ExecutionPayloadBidPool[T],
+    signedBid: T,
     payloadAvailability: PayloadAvailability,
     wallTime: BeaconTime) =
   template bid: untyped = signedBid.message
@@ -79,7 +79,7 @@ proc addBid*(
   pool.prune(beforeSlot =
     (wallTime - pool.dag.cfg.gossipClockDisparityDuration).slotOrZero(pool.dag.timeParams))
 
-  let slotData = addr pool.slotBids.mgetOrPut(bid.slot, default(SlotBids))
+  let slotData = addr pool.slotBids.mgetOrPut(bid.slot, default(SlotBids[T]))
 
   let key = (bid.parent_block_root, payloadAvailability)
 
@@ -98,22 +98,22 @@ proc addBid*(
 
   slotData.highestBids[key] = signedBid
 
-func getHighestBidForSlotAndParent*(
-    pool: var ExecutionPayloadBidPool, slot: Slot,
+func getHighestBidForSlotAndParent*[T](
+    pool: var ExecutionPayloadBidPool[T], slot: Slot,
     parentBlockRoot: Eth2Digest, payloadAvailability: PayloadAvailability
-): Opt[gloas.SignedExecutionPayloadBid] =
+): Opt[T] =
   let key = (parentBlockRoot, payloadAvailability)
   pool.slotBids.withValue(slot, slotData):
     slotData.highestBids.withValue(key, bid):
       return Opt.some(bid[])
-  Opt.none(gloas.SignedExecutionPayloadBid)
+  Opt.none(T)
 
-proc getHighestBidForProposalState*(
-    pool: var ExecutionPayloadBidPool, state: ForkyBeaconState,
+proc getHighestBidForProposalState*[T](
+    pool: var ExecutionPayloadBidPool[T], state: ForkyBeaconState,
     payloadAvailability: PayloadAvailability
-): Opt[gloas.SignedExecutionPayloadBid] =
+): Opt[T] =
   if state.slot <= GENESIS_SLOT:
-    return static(Opt.none gloas.SignedExecutionPayloadBid)
+    return static(Opt.none T)
 
   let res = pool.getHighestBidForSlotAndParent(
     state.slot, state.get_block_root_at_slot(state.slot - 1),
@@ -121,7 +121,7 @@ proc getHighestBidForProposalState*(
   res.isErrOr:
     if pool.dag.cfg.can_process_execution_payload_bid(
         state, value, state.slot, {skipBlsValidation}).isErr:
-      return static(Opt.none gloas.SignedExecutionPayloadBid)
+      return static(Opt.none T)
   res
 
 func getSeenBidCount*(

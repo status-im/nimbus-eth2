@@ -21,6 +21,8 @@ export
   eth2_merkleization, eth2_ssz_serialization,
   block_pools_types, results, beacon_chain_db
 
+from nimcrypto/sha2 import update
+
 logScope: topics = "chaindag"
 
 # https://github.com/ethereum/beacon-metrics/blob/master/metrics.md#interop-metrics
@@ -1875,6 +1877,15 @@ proc computeRandaoMix(
             bdata.body.signed_execution_payload_bid.message.prev_randao.data
           else:
             bdata.body.execution_payload.prev_randao.data)
+        return ok mix
+    elif consensusFork >= ConsensusFork.Izar:
+      template bdata: auto = forkyBlck.message
+      if bdata.slot > GENESIS_SLOT:
+        let mix = withEth2Hash:
+          h.update(
+            bdata.body.signed_execution_payload_bid.message.prev_randao.data)
+          h.update(bdata.body.randao_reveal[0].data)
+          h.update(distinctBase(DOMAIN_RANDAO))
         return ok mix
   Opt.none(Eth2Digest)
 

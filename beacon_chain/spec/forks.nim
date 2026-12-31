@@ -627,6 +627,7 @@ template kind*(
       izar.SomeAttesterSlashing |
       izar.SingleAttestation |
       izar.PayloadAttestationMessage |
+      izar.SignedExecutionPayloadBid |
       izar.SignedProposerPreferences |
       izar.SignedExecutionPayloadEnvelope |
       izar.TrustedSignedExecutionPayloadEnvelope |

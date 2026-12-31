@@ -427,13 +427,12 @@ proc validateDataColumnSidecar*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#modified-data_column_sidecar_subnet_id
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/p2p-interface.md#modified-data_column_sidecar_subnet_id
 proc validateDataColumnSidecar*(
     dag: ChainDAGRef,
     batchCrypto: ref BatchCrypto,
     quarantine: ref Quarantine,
     gloasColumnQuarantine: ref GloasColumnQuarantine,
-    executionPayloadBidPool: ref ExecutionPayloadBidPool,
     data_column_sidecar: ref gloas.DataColumnSidecar,
     wallTime: BeaconTime, subnet_id: uint64
 ): Future[Result[void, ValidationError]] {.async: (raises: [CancelledError]).} =
@@ -2061,14 +2060,20 @@ proc validateLightClientOptimisticUpdate*(
   pool.latestForwardedOptimisticSlot = attested_slot
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-execution_payload_bid
-proc validateExecutionPayloadBid*(
+template PreferencesType(T: type gloas.SignedExecutionPayloadBid): type =
+  gloas.SignedProposerPreferences
+template PreferencesType(T: type izar.SignedExecutionPayloadBid): type =
+  izar.SignedProposerPreferences
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/p2p-interface.md#new-execution_payload_bid
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/p2p-interface.md#modified-execution_payload_bid
+proc validateExecutionPayloadBid*[
+    T: gloas.SignedExecutionPayloadBid | izar.SignedExecutionPayloadBid](
     dag: ChainDAGRef,
     forkChoice: var ForkChoice,
-    executionPayloadBidPool: ref ExecutionPayloadBidPool,
-    seenProposerPreferences:
-      var SeenProposerPreferences[SignedProposerPreferences],
-    signed_execution_payload_bid: gloas.SignedExecutionPayloadBid,
+    executionPayloadBidPool: ref ExecutionPayloadBidPool[T],
+    seenProposerPreferences: var SeenProposerPreferences[PreferencesType(T)],
+    signed_execution_payload_bid: T,
     wallTime: BeaconTime): Result[PayloadAvailability, ValidationError] =
   template bid: untyped = signed_execution_payload_bid.message
 
@@ -2123,9 +2128,9 @@ proc validateExecutionPayloadBid*(
       "bid is not compatible with the current head branch")
 
   withState(dag.headState):
-    when consensusFork >= ConsensusFork.Izar:
-      debugIzarComment "needs `izar.SignedExecutionPayloadBid`"
-      errIgnore("ExecutionPayloadBid: pre-Izar bid on Izar state")
+    when (consensusFork >= ConsensusFork.Izar) !=
+        (T.kind >= ConsensusFork.Izar):
+      errIgnore("ExecutionPayloadBid: bid and head state forks do not match")
     elif consensusFork >= ConsensusFork.Gloas:
       # [REJECT] The builder index is valid
       if bid.builder_index >= forkyState.data.builders.lenu64:
@@ -2205,7 +2210,12 @@ proc validateExecutionPayloadBid*(
           # [IGNORE] The parent's payload does not try to exit the builder
           if executionParent.root == bid.parent_block_root and
               parentPayload.message.execution_requests.builder_exits.anyIt(
-                it.pubkey == builder[].pubkey and
+                (when T.kind >= ConsensusFork.Izar:
+                  # [Modified in Izar:EIP8530]
+                  not is_legacy_pubkey(it.pubkey) and
+                    it.pubkey.blob.toOpenArray(8, 47) == builder[].pubkey.data
+                else:
+                  it.pubkey == builder[].pubkey) and
                 it.source_address == builder[].execution_address):
             return errIgnore("ExecutionPayloadBid: builder may exit")
 

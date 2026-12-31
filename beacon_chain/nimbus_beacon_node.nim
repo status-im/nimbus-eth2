@@ -592,7 +592,8 @@ proc initFullNode(
     validatorChangePool = newClone(ValidatorChangePool.init(
       dag, attestationPool, onVoluntaryExitAdded, onBLSToExecutionChangeAdded,
       onProposerSlashingAdded, onAttesterSlashingAdded))
-    executionPayloadBidPool = newClone(ExecutionPayloadBidPool.init(dag))
+    executionPayloadBidPool = newClone(
+      ExecutionPayloadBidPool[gloas.SignedExecutionPayloadBid].init(dag))
     payloadAttestationPool = newClone(PayloadAttestationPool.init(dag))
     validatorCustody = ValidatorCustodyRef.init(
       node.config, node.network, dag)
