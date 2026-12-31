@@ -133,8 +133,20 @@ type
     lastValidAttestedBlock*: Opt[BlockSlot]
     lastColumnCustodyIndices*: seq[CustodyIndex]
     sentProposerPreferences*: array[2, HashSet[(uint64, Slot)]]
-    producedPayloadContents*: Opt[gloas.SignedExecutionPayloadEnvelopeContents]
+    gloasProducedPayloadContents*:
+      Opt[gloas.SignedExecutionPayloadEnvelopeContents]
+    hezeProducedPayloadContents*:
+      Opt[heze.SignedExecutionPayloadEnvelopeContents]
     shutdownEvent*: AsyncEvent
+
+template producedPayloadContents*(
+    node: BeaconNode, consensusFork: static ConsensusFork): untyped =
+  when consensusFork == ConsensusFork.Heze:
+    node.hezeProducedPayloadContents
+  elif consensusFork == ConsensusFork.Gloas:
+    node.gloasProducedPayloadContents
+  else:
+    {.error: "producedPayloadContents unsupported in " & $consensusFork.}
 
 proc currentSlot*(node: BeaconNode): Slot =
   node.beaconClock.currentSlot

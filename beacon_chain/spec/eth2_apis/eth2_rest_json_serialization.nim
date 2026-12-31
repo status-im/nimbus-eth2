@@ -358,6 +358,7 @@ RestJson.useDefaultSerializationFor(
   heze.ExecutionPayloadEnvelope,
   heze.ExecutionRequests,
   heze.SignedExecutionPayloadEnvelope,
+  heze.SignedExecutionPayloadEnvelopeContents,
   heze.ValidatorPQRegistration,
   heze.ValidatorPQRegistrationRequest,
   izar.Attestation,
