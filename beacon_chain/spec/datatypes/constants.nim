@@ -112,8 +112,16 @@ const
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#deposits
   XMSS_DEPOSIT_PREFIX* = default(array[8, byte])
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/beacon-chain.md#legacy-domains
-  LEGACY_DEPOSIT_PUBKEY_DOMAIN* = 0x02'u8
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#validator-versions
+  BLS_VALIDATOR_VERSION* = 0'u8
+  ETH1_VALIDATOR_VERSION* = 1'u8
+  COMPOUNDING_VALIDATOR_VERSION* = 2'u8
+  PQ_VALIDATOR_VERSION* = 3'u8
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#execution-layer-triggered-requests
+  LEGACY_BUILDER_DEPOSIT_REQUEST_TYPE* = BUILDER_DEPOSIT_REQUEST_TYPE
+  VALIDATOR_DEPOSIT_REQUEST_TYPE* = 0x07'u8
+  BUILDER_DEPOSIT_REQUEST_TYPE_IZAR* = 0x08'u8
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#misc
   BUILDER_INDEX_SELF_BUILD* = high(uint64)
@@ -123,6 +131,9 @@ const
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#index-flags
   BUILDER_INDEX_FLAG* = 1'u64 shl 40
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#protocol-refund-builder
+  BUILDER_INDEX_DEPOSIT_REFUND* = BUILDER_INDEX_FLAG - 1
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/p2p-interface.md#configuration
   MAX_REQUEST_PAYLOADS* = 128'u64

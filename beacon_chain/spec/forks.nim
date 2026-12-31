@@ -786,7 +786,9 @@ template ExecutionPayloadForSigning*(kind: static ConsensusFork): typedesc =
     {.error: "ExecutionPayloadForSigning unsupported in " & $kind.}
 
 template ExecutionRequests*(kind: static ConsensusFork): typedesc =
-  when kind >= ConsensusFork.Heze:
+  when kind >= ConsensusFork.Izar:
+    izar.ExecutionRequests
+  elif kind >= ConsensusFork.Heze:
     heze.ExecutionRequests
   elif kind >= ConsensusFork.Gloas:
     gloas.ExecutionRequests

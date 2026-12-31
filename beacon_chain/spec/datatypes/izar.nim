@@ -30,10 +30,12 @@ from ./bellatrix import ExecutionAddress
 from ./capella import HistoricalSummary, Withdrawal
 from ./deneb import Blobs
 from ./gloas import
-  AttestingIndices, BuilderPendingPayment, BuilderPendingWithdrawal,
+  AttestingIndices, BuilderExitRequests, BuilderPendingPayment,
+  BuilderPendingWithdrawal, ConsolidationRequests, DepositRequests,
   EpochParticipationFlags, InactivityScores, PayloadAttestationData,
-  ProposerPreferences
-from ./heze import ExecutionRequests
+  ProposerPreferences, WithdrawalRequests
+from ./heze import
+  BuilderPQRegistrationRequests, ValidatorPQRegistrationRequests
 
 export json_serialization, base
 
@@ -193,17 +195,75 @@ type
     orbit*: AttestingSetIndices
     orbit_candidate_count*: uint64
 
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#builderdepositrequest
+  BuilderDepositRequest* = object
+    # [Modified in Izar:EIP8394]
+    pubkey*: XMSSPubkey
+    # [New in Izar:EIP8394]
+    execution_address*: ExecutionAddress
+    # [Modified in Izar:EIP8394]
+    # Removed `withdrawal_credentials`
+    amount*: Gwei
+    # [Modified in Izar:EIP8394]
+    # Removed `signature`
+
+  BuilderDepositRequests* = seq[BuilderDepositRequest]
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#legacybuilderdepositrequest
+  # [New in Izar:EIP8394]
+  LegacyBuilderDepositRequest* = gloas.BuilderDepositRequest
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#new-legacybuilderdepositrequests
+  LegacyBuilderDepositRequests* = seq[LegacyBuilderDepositRequest]
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#pendingvalidatordeposit
+  # [New in Izar:EIP8394]
+  PendingValidatorDeposit* = object
+    pubkey*: XMSSPubkey
+    vrf_root*: VRFRoot
+    execution_address*: ExecutionAddress
+    max_effective_balance*: Gwei
+    amount*: Gwei
+    slot*: Slot
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#validatordepositrequest
+  # [New in Izar:EIP8394]
+  ValidatorDepositRequest* = object
+    pubkey*: XMSSPubkey
+    vrf_root*: VRFRoot
+    execution_address*: ExecutionAddress
+    max_effective_balance*: Gwei
+    amount*: Gwei
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#new-validatordepositrequests
+  ValidatorDepositRequests* = seq[ValidatorDepositRequest]
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#executionrequests
+  ExecutionRequests* {.sszActiveFields: [1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
+    deposits*: DepositRequests
+    withdrawals*: WithdrawalRequests
+    consolidations*: ConsolidationRequests
+    # [Modified in Izar:EIP8394]
+    legacy_builder_deposits*: LegacyBuilderDepositRequests
+    builder_exits*: BuilderExitRequests
+    validator_pq_registrations*: ValidatorPQRegistrationRequests
+    builder_pq_registrations*: BuilderPQRegistrationRequests
+    # [New in Izar:EIP8394]
+    validator_deposits*: ValidatorDepositRequests
+    # [New in Izar:EIP8394]
+    builder_deposits*: BuilderDepositRequests
+
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/gloas/beacon-chain.md#executionpayloadenvelope
   ExecutionPayloadEnvelope* {.sszActiveFields: [1, 1, 1, 1, 1].} = object
     payload*: gloas.ExecutionPayload
-    execution_requests*: heze.ExecutionRequests
+    execution_requests*: ExecutionRequests
     builder_index*: uint64
     beacon_block_root*: Eth2Digest
     parent_beacon_block_root*: Eth2Digest
 
   TrustedExecutionPayloadEnvelope* {.sszActiveFields: [1, 1, 1, 1, 1].} = object
     payload*: gloas.ExecutionPayload
-    execution_requests*: heze.ExecutionRequests
+    execution_requests*: ExecutionRequests
     builder_index*: uint64
     beacon_block_root*: Eth2Digest
     parent_beacon_block_root*: Eth2Digest
@@ -218,11 +278,11 @@ type
     message*: TrustedExecutionPayloadEnvelope
     signature*: XMSSSignature
 
-  # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#beaconstate
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#beaconstate
   BeaconState* {.sszActiveFields: [
       1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 1, 1, 1, 1, 0, 0, 1, 1].} = object
+      1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1,
+      1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1].} = object
     # Versioning
     genesis_time*: uint64
     genesis_validators_root*: Eth2Digest
@@ -281,7 +341,8 @@ type
     earliest_exit_epoch*: Epoch
     consolidation_balance_to_consume*: Gwei
     earliest_consolidation_epoch*: Epoch
-    pending_deposits*: HashSeq[PendingDeposit]
+    # [Modified in Izar:EIP8394]
+    # Removed `pending_deposits`
     pending_partial_withdrawals*: HashSeq[PendingPartialWithdrawal]
     pending_consolidations*: HashSeq[PendingConsolidation]
 
@@ -307,6 +368,8 @@ type
     attesting_sets*: array[ATTESTING_SET_EPOCHS, AttestingSet]
     # [New in Izar:EIP8558]
     core_entry_balance*: Gwei
+    # [New in Izar:EIP8394]
+    pending_validator_deposits*: HashSeq[PendingValidatorDeposit]
 
   # TODO Careful, not nil analysis is broken / incomplete and the semantics will
   #      likely change in future versions of the language:
@@ -399,7 +462,7 @@ type
     signed_execution_payload_bid*: SignedExecutionPayloadBid
     # [Modified in Izar:EIP8530]
     # Removed `payload_attestations`
-    parent_execution_requests*: heze.ExecutionRequests
+    parent_execution_requests*: ExecutionRequests
 
   SigVerifiedBeaconBlockBody* {.sszActiveFields: [
       1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1].} = object
@@ -422,7 +485,7 @@ type
 
     # Execution
     signed_execution_payload_bid*: SignedExecutionPayloadBid
-    parent_execution_requests*: heze.ExecutionRequests
+    parent_execution_requests*: ExecutionRequests
 
   TrustedBeaconBlockBody* {.sszActiveFields: [
       1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1].} = object
@@ -438,7 +501,7 @@ type
 
     # Execution
     signed_execution_payload_bid*: SignedExecutionPayloadBid
-    parent_execution_requests*: heze.ExecutionRequests
+    parent_execution_requests*: ExecutionRequests
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#signedbeaconblock
   SignedBeaconBlock* = object

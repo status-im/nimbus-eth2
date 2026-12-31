@@ -9,7 +9,8 @@
 
 import
   kzg4844/[kzg_abi, kzg],
-  ../spec/datatypes/[bellatrix, capella, deneb, electra, fulu, gloas, heze],
+  ../spec/datatypes/[
+    bellatrix, capella, deneb, electra, fulu, gloas, heze, izar],
   ../spec/[eth2_ssz_serialization, state_transition_block],
   web3/engine_api_types
 
@@ -387,3 +388,8 @@ proc asEngineExecutionRequests*(
     if request_data.len > 0:
       requests.add @[request_type.byte] & request_data
   requests
+
+proc asEngineExecutionRequests*(
+    execution_requests: izar.ExecutionRequests): seq[seq[byte]] =
+  debugIzarComment "needs the Izar execution request types"
+  default(seq[seq[byte]])

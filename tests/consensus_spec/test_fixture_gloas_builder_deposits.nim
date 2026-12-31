@@ -32,7 +32,7 @@ func builder(index: uint64, withdrawable_epoch: Epoch, balance: Gwei): Builder =
     balance: balance,
     withdrawable_epoch: withdrawable_epoch)
 
-func depositRequest(index: uint64): BuilderDepositRequest =
+func depositRequest(index: uint64): gloas.BuilderDepositRequest =
   let
     pubkey = mockPubkey(index)
     signing_root = compute_signing_root(
@@ -42,7 +42,7 @@ func depositRequest(index: uint64): BuilderDepositRequest =
         amount: depositAmount),
       compute_domain(
         DOMAIN_BUILDER_DEPOSIT, defaultRuntimeConfig.GENESIS_FORK_VERSION))
-  BuilderDepositRequest(
+  gloas.BuilderDepositRequest(
     pubkey: pubkey,
     withdrawal_credentials: builderCredentials,
     amount: depositAmount,
@@ -50,7 +50,7 @@ func depositRequest(index: uint64): BuilderDepositRequest =
 
 proc applyRequests(
     builders: seq[Builder],
-    requests: seq[BuilderDepositRequest]): ref gloas.BeaconState =
+    requests: seq[gloas.BuilderDepositRequest]): ref gloas.BeaconState =
   let
     state = (ref gloas.BeaconState)(
       slot: currentEpoch.start_slot,

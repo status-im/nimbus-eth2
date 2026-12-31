@@ -427,7 +427,7 @@ proc validateDataColumnSidecar*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/p2p-interface.md#modified-data_column_sidecar_subnet_id
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/p2p-interface.md#modified-data_column_sidecar_subnet_id
 proc validateDataColumnSidecar*(
     dag: ChainDAGRef,
     batchCrypto: ref BatchCrypto,
@@ -453,6 +453,11 @@ proc validateDataColumnSidecar*(
   # (MAY be queued for processing at the appropriate slot)
   if dag.cfg.is_future_slot(data_column_sidecar[].slot, wallTime):
     return errIgnore("DataColumnSidecar: sidecar is from a future slot")
+
+  # [IGNORE] The sidecar is from a slot greater than the latest finalized slot
+  if not (data_column_sidecar[].slot > dag.finalizedHead.slot):
+    return errIgnore(
+      "DataColumnSidecar: sidecar is not from a slot greater than the latest finalized slot")
 
   # [IGNORE] A block for the sidecar has been seen (via gossip or non-gossip
   # sources) (MAY be queued until block is retrieved)
@@ -1076,6 +1081,12 @@ proc check_single_attestation(
       return errIgnore(
         "SingleAttestation: attestation epoch is before the izar upgrade")
 
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/p2p-interface.md#modified-beacon_attestation_subnet_id
+  if consensusFork >= ConsensusFork.Gloas:
+    # [REJECT] The attestation's data index is 0 or 1
+    if not (attestation.data.index < 2):
+      return pool.checkedReject("SingleAttestation: index must be < 2 in Gloas")
+
   # The block being voted for (attestation.data.beacon_block_root) has been seen
   # (via both gossip and non-gossip sources) (a client MAY queue attestations
   # for processing once block is retrieved).
@@ -1086,12 +1097,7 @@ proc check_single_attestation(
       pool[], attestation.data).valueOr:
     return pool.checkedResult(error)
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/p2p-interface.md#modified-beacon_attestation_subnet_id
   if consensusFork >= ConsensusFork.Gloas:
-    # [REJECT] attestation.data.index < 2
-    if not (attestation.data.index < 2):
-      return pool.checkedReject("SingleAttestation: index must be < 2 in Gloas")
-
     # https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/p2p-interface.md#new-verify_attestation_payload_status
     # [REJECT] For same-slot attestations, the payload cannot yet be present
     if blck.bid.slot == attestation.data.slot:
@@ -1595,9 +1601,8 @@ proc validateBlsToExecutionChange*(
 
   return ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/phase0/p2p-interface.md#attester_slashing
-# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/fulu/p2p-interface.md#modified-attester_slashing
-# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/p2p-interface.md#modified-attester_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/phase0/p2p-interface.md#attester_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/fulu/p2p-interface.md#modified-attester_slashing
 proc validateAttesterSlashing*(
     pool: ValidatorChangePool,
     attester_slashing: electra.AttesterSlashing | gloas.AttesterSlashing |
@@ -1605,22 +1610,9 @@ proc validateAttesterSlashing*(
     wallTime: BeaconTime): Result[void, ValidationError] =
   # [New in Fulu:EIP8560]
   # [IGNORE] The current epoch is before ATTESTER_SLASHINGS_DISABLED_EPOCH
-  # [Modified in Izar:EIP8560]
-  # [IGNORE] Attester slashings are not disabled in the current epoch
   template cfg: untyped = pool.dag.cfg
-  if not cfg.is_future_epoch(
-        cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH, wallTime) and
-      cfg.is_future_epoch(cfg.IZAR_FORK_EPOCH, wallTime):
+  if not cfg.is_future_epoch(cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH, wallTime):
     return errIgnore("AttesterSlashing: attester slashings are disabled")
-
-  when typeof(attester_slashing).kind >= ConsensusFork.Izar:
-    # [New in Izar:EIP8558]
-    # [REJECT] The attester slashing carries no more signatures than a block can
-    if attester_slashing.attestation_1.attesting_indices.lenu64 +
-        attester_slashing.attestation_2.attesting_indices.lenu64 >
-        MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK:
-      return pool.checkedReject(
-        "AttesterSlashing: too many attester slashing signatures")
 
   # [IGNORE] At least one index in the intersection has not yet been seen
   if pool.isSeen(attester_slashing):

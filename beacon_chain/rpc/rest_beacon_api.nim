@@ -1984,13 +1984,14 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
     node.withStateForBlockSlotId(bslot):
       return withState(state):
-        when consensusFork >= ConsensusFork.Electra:
+        when consensusFork in ConsensusFork.Electra .. ConsensusFork.Heze:
           RestApiResponse.jsonResponseFinalizedWVersion(
             forkyState.data.pending_deposits,
             node.getStateOptimistic(state),
             node.dag.isFinalized(bslot.bid),
             consensusFork, node.hasRestAllowedOrigin)
         else:
+          debugIzarComment "needs `pending_validator_deposits`"
           RestApiResponse.jsonError(Http400, SlotFromTheIncorrectForkError,
                                     $error)
 

@@ -201,8 +201,10 @@ type
 
     # Izar
     UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY*: uint64
+    ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR*: uint64
     CORE_SIZE*: uint64
     ORBIT_SIZE*: uint64
+    CORE_ENTRY_CHURN_LIMIT_QUOTIENT*: uint64
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD*: uint64
@@ -449,12 +451,16 @@ when const_preset == "mainnet":
     MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS: 4096,
 
     # Izar
-    # 2**14 (= 16,384) epochs
-    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
-    # 7 * 2**10 (= 7,168) validators
-    CORE_SIZE: 7168'u64,
+    # 2**11 (= 2,048) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 2048,
+    # 2**11 (= 2,048)
+    ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR: 2048'u64,
+    # 5 * 2**10 (= 5,120) validators
+    CORE_SIZE: 5120'u64,
     # 1 * 2**10 (= 1,024) validators
     ORBIT_SIZE: 1024'u64,
+    # 2**15 (= 32,768)
+    CORE_ENTRY_CHURN_LIMIT_QUOTIENT: 32768'u64,
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
@@ -672,12 +678,16 @@ elif const_preset == "gnosis":
     MIN_TRANSACTION_GAS: 4096'u64,
 
     # Izar
-    # 2**14 (= 16,384) epochs
-    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
-    # 7 * 2**10 (= 7,168) validators
-    CORE_SIZE: 7168'u64,
+    # 2**11 (= 2,048) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 2048,
+    # 2**11 (= 2,048)
+    ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR: 2048'u64,
+    # 5 * 2**10 (= 5,120) validators
+    CORE_SIZE: 5120'u64,
     # 1 * 2**10 (= 1,024) validators
     ORBIT_SIZE: 1024'u64,
+    # 2**15 (= 32,768)
+    CORE_ENTRY_CHURN_LIMIT_QUOTIENT: 32768'u64,
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
@@ -894,12 +904,16 @@ elif const_preset == "minimal":
     MIN_TRANSACTION_GAS: 4096'u64,
 
     # Izar
-    # 2**14 (= 16,384) epochs
-    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 16384,
+    # 2**11 (= 2,048) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 2048,
+    # [customized] 2**3 (= 8)
+    ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR: 8'u64,
     # [customized] 7 * 2**5 (= 224) validators
     CORE_SIZE: 224'u64,
     # [customized] 1 * 2**5 (= 32) validators
     ORBIT_SIZE: 32'u64,
+    # [customized] 2**4 (= 16)
+    CORE_ENTRY_CHURN_LIMIT_QUOTIENT: 16'u64,
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,

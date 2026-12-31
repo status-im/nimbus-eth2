@@ -87,9 +87,9 @@ suite "EF - Izar - SSZ consensus objects " & preset():
           of "BlobKZGCommitments": checkSSZ(gloas.KzgCommitments, path, hash)
           of "Builder": checkSSZ(izar.Builder, path, hash)
           of "BuilderDepositRequest":
-            checkSSZ(gloas.BuilderDepositRequest, path, hash)
+            checkSSZ(izar.BuilderDepositRequest, path, hash)
           of "BuilderDepositRequests":
-            checkSSZ(gloas.BuilderDepositRequests, path, hash)
+            checkSSZ(izar.BuilderDepositRequests, path, hash)
           of "BuilderExitRequest":
             checkSSZ(gloas.BuilderExitRequest, path, hash)
           of "BuilderExitRequests":
@@ -121,15 +121,19 @@ suite "EF - Izar - SSZ consensus objects " & preset():
             checkSSZ(gloas.ExecutionPayloadBid, path, hash)
           of "ExecutionPayloadEnvelope":
             checkSSZ(izar.ExecutionPayloadEnvelope, path, hash)
-          of "ExecutionRequests": checkSSZ(heze.ExecutionRequests, path, hash)
+          of "ExecutionRequests": checkSSZ(izar.ExecutionRequests, path, hash)
           of "Fork": checkSSZ(Fork, path, hash)
           of "ForkData": checkSSZ(ForkData, path, hash)
           of "HistoricalSummary": checkSSZ(HistoricalSummary, path, hash)
           of "IndexedAttestation":
             checkSSZ(izar.IndexedAttestation, path, hash)
           of "KZGProofs": checkSSZ(gloas.KzgProofs, path, hash)
+          of "LegacyBuilderDepositRequest":
+            checkSSZ(izar.LegacyBuilderDepositRequest, path, hash)
+          of "LegacyBuilderDepositRequests":
+            checkSSZ(izar.LegacyBuilderDepositRequests, path, hash)
           of "MatrixEntry": checkSSZ(MatrixEntry, path, hash)
-          of "NewPayloadRequest": checkSSZ(HezeNewPayloadRequest, path, hash)
+          of "NewPayloadRequest": checkSSZ(IzarNewPayloadRequest, path, hash)
           of "PartialDataColumnGroupID":
             checkSSZ(gloas.PartialDataColumnGroupID, path, hash)
           of "PartialDataColumnPartsMetadata":
@@ -142,9 +146,10 @@ suite "EF - Izar - SSZ consensus objects " & preset():
             checkSSZ(izar.PayloadAttestationMessage, path, hash)
           of "PendingConsolidation":
             checkSSZ(PendingConsolidation, path, hash)
-          of "PendingDeposit": checkSSZ(PendingDeposit, path, hash)
           of "PendingPartialWithdrawal":
             checkSSZ(PendingPartialWithdrawal, path, hash)
+          of "PendingValidatorDeposit":
+            checkSSZ(izar.PendingValidatorDeposit, path, hash)
           of "PowBlock": checkSSZ(PowBlock, path, hash)
           of "ProposerPreferences": checkSSZ(ProposerPreferences, path, hash)
           of "ProposerSlashing": checkSSZ(izar.ProposerSlashing, path, hash)
@@ -164,6 +169,10 @@ suite "EF - Izar - SSZ consensus objects " & preset():
           of "SingleAttestation": checkSSZ(izar.SingleAttestation, path, hash)
           of "Transactions": checkSSZ(seq[gloas.Transaction], path, hash)
           of "Validator": checkSSZ(izar.Validator, path, hash)
+          of "ValidatorDepositRequest":
+            checkSSZ(izar.ValidatorDepositRequest, path, hash)
+          of "ValidatorDepositRequests":
+            checkSSZ(izar.ValidatorDepositRequests, path, hash)
           of "ValidatorPQRegistrationRequest":
             checkSSZ(heze.ValidatorPQRegistrationRequest, path, hash)
           of "ValidatorPQRegistrationRequests":

@@ -78,9 +78,9 @@ type
     slot*: Slot
 
   # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#types
-  ValidatorPQRegistrationRequests = seq[ValidatorPQRegistrationRequest]
+  ValidatorPQRegistrationRequests* = seq[ValidatorPQRegistrationRequest]
   ValidatorPQRegistrations* = HashSeq[ValidatorPQRegistration]
-  BuilderPQRegistrationRequests = seq[BuilderPQRegistrationRequest]
+  BuilderPQRegistrationRequests* = seq[BuilderPQRegistrationRequest]
   BuilderPQRegistrations* = HashSeq[BuilderPQRegistration]
 
   # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#executionrequests
