@@ -514,9 +514,16 @@ proc publishExecutionPayloadEnvelope(
      meth: MethodPost.}
   ## https://ethereum.github.io/beacon-APIs/?urls.primaryName=dev#/Beacon/publishExecutionPayloadEnvelope
 
+proc publishExecutionPayloadEnvelope(
+       body: heze.SignedExecutionPayloadEnvelope
+     ): RestPlainResponse {.
+     rest, endpoint: "/eth/v1/beacon/execution_payload_envelopes",
+     meth: MethodPost.}
+  ## https://ethereum.github.io/beacon-APIs/?urls.primaryName=dev#/Beacon/publishExecutionPayloadEnvelope
+
 proc publishExecutionPayloadEnvelope*(
     client: RestClientRef,
-    envelope: gloas.SignedExecutionPayloadEnvelope,
+    envelope: ForkySignedExecutionPayloadEnvelope,
     consensusFork: ConsensusFork
 ): Future[RestPlainResponse] {.
    async: (raises: [CancelledError, RestEncodingError, RestDnsResolveError,
