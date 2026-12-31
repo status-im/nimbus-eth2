@@ -5147,7 +5147,7 @@ ConsensusSpecPreset-mainnet
 + izar - gossip_execution_payload_bid__valid_on_head_parent_uses_parent_randao               OK
 + izar - gossip_execution_payload_bid__valid_parent_exit_unknown_pubkey                      OK
 + izar - gossip_execution_payload_bid__valid_parent_exit_wrong_source_address                OK
-  izar - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch            Skip
++ izar - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch            OK
 + izar - gossip_execution_payload_bid__valid_slot_at_upper_disparity                         OK
 + izar - gossip_execution_payload_bid__valid_zero_value_first_bid                            OK
 ```
