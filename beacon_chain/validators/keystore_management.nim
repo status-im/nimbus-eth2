@@ -1650,7 +1650,7 @@ proc setGloasBuilderConfig*(
     .mapErr(proc(e: auto): string =
       "Failed to write gloas builder config file: " & $e)
 
-from ../spec/beaconstate import has_eth1_withdrawal_credential
+from ../spec/beaconstate import has_execution_withdrawal_credential
 
 proc getValidatorWithdrawalAddress*(
     host: KeymanagerHost, pubkey: ValidatorPubKey): Opt[Eth1Address] =
@@ -1662,7 +1662,7 @@ proc getValidatorWithdrawalAddress*(
       Opt.none Eth1Address
     else:
       template validator: auto = validatorAndIndex.get.validator
-      if has_eth1_withdrawal_credential(validator):
+      if has_execution_withdrawal_credential(validator):
         var address: distinctBase(Eth1Address)
         address[0..^1] =
           validator.withdrawal_credentials.data[12..^1]
