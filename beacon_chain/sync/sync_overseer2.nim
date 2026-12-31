@@ -2161,6 +2161,7 @@ proc doGloasEnvelopeVerification(
             entry.flags.incl(DagEntryFlag.MissingSidecars)
             entry.flags.excl(DagEntryFlag.MissingEnvelope)
             overseer.missingEnvelopes.excl(bid.root)
+            overseer.missingSidecars.incl(bid.root)
             return
           sres
       else:
@@ -2373,10 +2374,12 @@ proc doRootEnvelopeSyncStep(
           response =
             when consensusFork >= ConsensusFork.Izar:
               await executionPayloadEnvelopesByRootIzar(peer,
-                BlockRootsList request.roots)
+                BlockRootsList request.roots,
+                maxResponseItems = len(request.roots))
             elif consensusFork >= ConsensusFork.Heze:
               await executionPayloadEnvelopesByRootHeze(peer,
-                BlockRootsList request.roots)
+                BlockRootsList request.roots,
+                maxResponseItems = len(request.roots))
             else:
               await executionPayloadEnvelopesByRoot(peer,
                 BlockRootsList request.roots,
@@ -2553,10 +2556,12 @@ proc doRangeSyncStep(
             response =
               when consensusFork >= ConsensusFork.Izar:
                 await executionPayloadEnvelopesByRangeIzar(
-                  peer, request.data.slot, request.data.count)
+                  peer, request.data.slot, request.data.count,
+                  maxResponseItems = int(request.data.count))
               elif consensusFork >= ConsensusFork.Heze:
                 await executionPayloadEnvelopesByRangeHeze(
-                  peer, request.data.slot, request.data.count)
+                  peer, request.data.slot, request.data.count,
+                  maxResponseItems = int(request.data.count))
               else:
                 await executionPayloadEnvelopesByRange(
                   peer, request.data.slot, request.data.count,
@@ -2665,7 +2670,7 @@ proc peekBackfillRange(
 
   for i in startIndex .. endIndex:
     withConsensusFork(dag.cfg.consensusForkAtEpoch(bids[i].slot.epoch())):
-      when consensusFork in [ConsensusFork.Fulu, ConsensusFork.Gloas]:
+      when consensusFork >= ConsensusFork.Fulu:
         let signedBlock = dag.getForkedBlock(bids[i]).valueOr:
           continue
         res.add(SyncResponseItem.init(newClone signedBlock.asSigned(), nil))
@@ -4070,7 +4075,7 @@ proc doLateBlockProcessing(
 
   logScope:
     bid = shortLog(bid)
-    fork = ConsensusFork.Gloas
+    fork = typeof(gloasBlock).kind
 
   if pres.isErr():
     debug "Late block processor response", reason = pres.error

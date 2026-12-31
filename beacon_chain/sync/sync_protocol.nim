@@ -783,42 +783,42 @@ const
     "/eth2/beacon_chain/req/execution_payload_envelopes_by_root/1/ssz_snappy"
 
 proc executionPayloadEnvelopesByRangeHeze*(
-    peer: Peer, startSlot: Slot, reqCount: uint64):
+    peer: Peer, startSlot: Slot, reqCount: uint64, maxResponseItems: int):
     Future[NetRes[List[ref heze.SignedExecutionPayloadEnvelope, Limit MAX_REQUEST_BLOCKS_DENEB]]]
     {.async: (raises: [CancelledError], raw: true).} =
   makeEth2Request(
     peer, executionPayloadEnvelopesByRangeProtocolId,
     SSZ.encode((startSlot, reqCount)),
     List[ref heze.SignedExecutionPayloadEnvelope, Limit MAX_REQUEST_BLOCKS_DENEB],
-    RESP_TIMEOUT_DUR)
+    Limit maxResponseItems, RESP_TIMEOUT_DUR)
 
 proc executionPayloadEnvelopesByRootHeze*(
-    peer: Peer, blockRoots: BlockRootsList):
+    peer: Peer, blockRoots: BlockRootsList, maxResponseItems: int):
     Future[NetRes[List[ref heze.SignedExecutionPayloadEnvelope, Limit MAX_REQUEST_PAYLOADS]]]
     {.async: (raises: [CancelledError], raw: true).} =
   makeEth2Request(
     peer, executionPayloadEnvelopesByRootProtocolId, SSZ.encode(blockRoots),
     List[ref heze.SignedExecutionPayloadEnvelope, Limit MAX_REQUEST_PAYLOADS],
-    RESP_TIMEOUT_DUR)
+    Limit maxResponseItems, RESP_TIMEOUT_DUR)
 
 proc executionPayloadEnvelopesByRangeIzar*(
-    peer: Peer, startSlot: Slot, reqCount: uint64):
+    peer: Peer, startSlot: Slot, reqCount: uint64, maxResponseItems: int):
     Future[NetRes[List[ref izar.SignedExecutionPayloadEnvelope, Limit MAX_REQUEST_BLOCKS_DENEB]]]
     {.async: (raises: [CancelledError], raw: true).} =
   makeEth2Request(
     peer, executionPayloadEnvelopesByRangeProtocolId,
     SSZ.encode((startSlot, reqCount)),
     List[ref izar.SignedExecutionPayloadEnvelope, Limit MAX_REQUEST_BLOCKS_DENEB],
-    RESP_TIMEOUT_DUR)
+    Limit maxResponseItems, RESP_TIMEOUT_DUR)
 
 proc executionPayloadEnvelopesByRootIzar*(
-    peer: Peer, blockRoots: BlockRootsList):
+    peer: Peer, blockRoots: BlockRootsList, maxResponseItems: int):
     Future[NetRes[List[ref izar.SignedExecutionPayloadEnvelope, Limit MAX_REQUEST_PAYLOADS]]]
     {.async: (raises: [CancelledError], raw: true).} =
   makeEth2Request(
     peer, executionPayloadEnvelopesByRootProtocolId, SSZ.encode(blockRoots),
     List[ref izar.SignedExecutionPayloadEnvelope, Limit MAX_REQUEST_PAYLOADS],
-    RESP_TIMEOUT_DUR)
+    Limit maxResponseItems, RESP_TIMEOUT_DUR)
 
 func init*(T: type BeaconSync.NetworkState, dag: ChainDAGRef): T =
   T(
