@@ -206,7 +206,9 @@ iterator shortMapValues[T](
   for slot in srange:
     if index < len(data):
       let dataSlot =
-        when T is (ref gloas.SignedExecutionPayloadEnvelope):
+        when T is (ref gloas.SignedExecutionPayloadEnvelope) or
+             T is (ref heze.SignedExecutionPayloadEnvelope) or
+             T is (ref izar.SignedExecutionPayloadEnvelope):
           data[index][].slot()
         elif T is (ref ForkedSignedBeaconBlock):
           data[index][].slot()
@@ -267,9 +269,9 @@ iterator shortMapValues[T](
     else:
       yield (-1)
 
-func getShortMap*[T](
+func getShortMap*[T; E: ForkySignedExecutionPayloadEnvelope](
     req: SyncRequest[T],
-    data: openArray[ref gloas.SignedExecutionPayloadEnvelope]
+    data: openArray[ref E]
 ): string =
   var res = newStringOfCap(req.data.count)
   for item in req.data.shortMapValues(data):
@@ -307,7 +309,7 @@ func getShortMap*[T](
   var res = newStringOfCap(req.data.count)
   for item in req.data.shortMapValues(data):
     if item >= 0:
-      let ch = if isNil(data[item].signedEnvelope): 'x' else: 'X'
+      let ch = if data[item].envelopeSlot().isNone: 'x' else: 'X'
       res.add(ch)
     elif item == -1:
       res.add('.')
