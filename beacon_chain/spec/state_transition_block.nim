@@ -876,7 +876,7 @@ func get_attestation_signature_count(body: izar.SomeBeaconBlockBody): uint64 =
   count
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#new-has_valid_signature_counts
-func has_valid_signature_counts(body: izar.SomeBeaconBlockBody): bool =
+func has_valid_signature_counts*(body: izar.SomeBeaconBlockBody): bool =
   ## Check that ``body`` carries no more attestation signatures than a block can.
   get_attestation_signature_count(body) <= MAX_ATTESTATION_SIGNATURES_PER_BLOCK
 
