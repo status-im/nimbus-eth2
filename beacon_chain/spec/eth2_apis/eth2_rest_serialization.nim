@@ -82,7 +82,8 @@ type
     heze.SignedBeaconBlock |
     izar.SignedBeaconBlock |
     gloas.SignedExecutionPayloadEnvelope |
-    gloas.SignedExecutionPayloadEnvelopeContents
+    gloas.SignedExecutionPayloadEnvelopeContents |
+    heze.SignedExecutionPayloadEnvelope
 
   EncodeArrays* =
     seq[phase0.Attestation] |
