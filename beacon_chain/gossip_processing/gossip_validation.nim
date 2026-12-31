@@ -642,9 +642,10 @@ template validateBeaconBlockPerFork(
   verify_block_body_operation_limits(blck.body).isOkOr:
     return dag.checkedReject(error)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#beacon_block
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/bellatrix/p2p-interface.md#modified-beacon_block
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#modified-beacon_block
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/phase0/p2p-interface.md#beacon_block
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/bellatrix/p2p-interface.md#modified-beacon_block
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/p2p-interface.md#modified-beacon_block
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/p2p-interface.md#modified-beacon_block
 proc validateBeaconBlock*(
     dag: ChainDAGRef, quarantine: ref Quarantine,
     envelopeQuarantine: ref EnvelopeQuarantine,
@@ -689,10 +690,9 @@ proc validateBeaconBlock*(
     return errIgnore("BeaconBlock: " &
       "block is not the first valid block for this slot and proposer")
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/p2p-interface.md#modified-beacon_block
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/gloas/p2p-interface.md#modified-beacon_block
-  when typeof(signed_beacon_block).kind in
-      ConsensusFork.Fulu .. ConsensusFork.Heze:
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/fulu/p2p-interface.md#modified-beacon_block
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/p2p-interface.md#modified-beacon_block
+  when typeof(signed_beacon_block).kind >= ConsensusFork.Fulu:
     # [New in Fulu:EIP8560]
     # [REJECT] The block contains no attester slashings
     if signed_beacon_block.message.slot.epoch >=
@@ -712,6 +712,19 @@ proc validateBeaconBlock*(
   # compute_start_slot_at_epoch(state.finalized_checkpoint.epoch)
   if not (signed_beacon_block.message.slot > dag.finalizedHead.slot):
     return errIgnore("BeaconBlock: block is not from a slot greater than the latest finalized slot")
+
+  when typeof(signed_beacon_block).kind >= ConsensusFork.Izar:
+    # [New in Izar:EIP8558]
+    # [REJECT] The block's signature counts are within the limits
+    if not has_valid_signature_counts(signed_beacon_block.message.body):
+      return dag.checkedReject("BeaconBlock: too many signatures")
+
+    # [New in Izar:EIP8558]
+    # [REJECT] Each attestation has one signature for each set aggregation bit
+    for attestation in signed_beacon_block.message.body.attestations:
+      if attestation.signature.len != attestation.aggregation_bits.countOnes():
+        return dag.checkedReject(
+          "BeaconBlock: attestation has the wrong number of signatures")
 
   # [IGNORE] The block's parent (defined by block.parent_root) has been seen
   # (via both gossip and non-gossip sources) (a client MAY queue blocks for

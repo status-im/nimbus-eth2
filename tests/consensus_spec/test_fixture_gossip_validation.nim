@@ -8,7 +8,7 @@
 {.push raises: [], gcsafe.}
 {.used.}
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/tests/formats/networking/gossip_validation.md
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/tests/formats/networking/gossip_validation.md
 
 import
   chronicles, chronos, taskpools,
@@ -65,11 +65,11 @@ type
 
   GossipTestMeta = object
     blocks: seq[GossipBlock]
-    finalizedEpoch: Opt[Epoch]
     messages: seq[GossipMessage]
 
 const SKIP = [
-  # Finalized checkpoint root that is not a known block
+  # Prunes conflicting blocks, so doesn't know the fork block after
+  # finalization, so ignores messages for it
   "gossip_beacon_block__reject_finalized_checkpoint_not_ancestor",
   "gossip_data_column_sidecar__reject_non_ancestor_finalized_checkpoint",
   # Gloas state before Gloas fork epoch
@@ -88,11 +88,7 @@ func toValidationResult(expected: string): ValidationResult =
   else: raiseAssert "Unknown expected outcome: " & expected
 
 proc loadMeta(path: string): GossipTestMeta {.raises: [KeyError, ValueError].} =
-  let
-    meta = loadToJson(os_ops.readFile(path/"meta.yaml"))[0]
-    currentTimeMs =
-      if meta.hasKey"current_time_ms": meta["current_time_ms"].getBiggestInt()
-      else: 0
+  let meta = loadToJson(os_ops.readFile(path/"meta.yaml"))[0]
   var res: GossipTestMeta
   if meta.hasKey"blocks":
     for blck in meta["blocks"]:
@@ -106,17 +102,12 @@ proc loadMeta(path: string): GossipTestMeta {.raises: [KeyError, ValueError].} =
           if blck.hasKey"payload_status":
             parseEnum[OptimisticStatus](blck["payload_status"].getStr())
           else: OptimisticStatus.valid)
-  if meta.hasKey"finalized_checkpoint":
-    res.finalizedEpoch =
-      Opt.some(Epoch(meta["finalized_checkpoint"]["epoch"].getBiggestInt()))
   for msg in meta["messages"]:
     res.messages.add GossipMessage(
       name: msg["message"].getStr(),
       time: BeaconTime(ns_since_genesis: (
         if msg.hasKey"current_time_ms": msg["current_time_ms"].getBiggestInt()
-        elif msg.hasKey"offset_ms":
-          currentTimeMs + msg["offset_ms"].getBiggestInt()
-        else: currentTimeMs).milliseconds.nanoseconds),
+        else: 0).milliseconds.nanoseconds),
       subnetId:
         if msg.hasKey"subnet_id": msg["subnet_id"].getBiggestInt().uint64
         else: 0,
@@ -225,14 +216,6 @@ template gossipTest(
         electra.SignedAggregateAndProof | gloas.SignedAggregateAndProof:
       let attPool {.inject.} = newClone(AttestationPool.init(dag, quarantine))
     setup
-    meta.finalizedEpoch.isErrOr:
-      when MsgType is
-          gloas.SignedExecutionPayloadBid | izar.SignedExecutionPayloadBid:
-        withState(dag.headState):
-          when consensusFork >= ConsensusFork.Gloas:
-            forkyState.data.finalized_checkpoint.epoch = value
-      else:
-        dag.finalizedHead.slot = value.start_slot
 
     for msg in meta.messages:
       when MsgType is
@@ -520,8 +503,7 @@ proc runGossipExecutionPayloadBid(
       bidPool[].addBid(message, res.get(), wallTime)
 
 template gossipSuite(
-    topic: static[string], handler: static[string],
-    maxFork: static[ConsensusFork], runner: untyped) =
+    topic: static[string], handler: static[string], runner: untyped) =
   const name = "EF - Networking - Gossip - " & topic & preset()
   suite name:
     const presetPath = SszTestsDir/const_preset
@@ -532,7 +514,7 @@ template gossipSuite(
       let fork = forkForPathComponent(path).valueOr:
         raiseAssert "Unknown test fork: " & testsPath
       withConsensusFork(fork):
-        when consensusFork in ConsensusFork.Fulu .. maxFork:
+        when consensusFork >= ConsensusFork.Fulu:
           for kind, path in walkDir(
               testsPath, relative = true, checkDir = true):
             if kind != pcDir:
@@ -540,49 +522,41 @@ template gossipSuite(
             runner(name, testsPath/path, consensusFork)
 
 gossipSuite(
-  "Voluntary Exit", "gossip_voluntary_exit", ConsensusFork.Heze,
-  runGossipVoluntaryExit)
+  "Voluntary Exit", "gossip_voluntary_exit", runGossipVoluntaryExit)
 gossipSuite(
-  "Proposer Slashing", "gossip_proposer_slashing", ConsensusFork.Izar,
-  runGossipProposerSlashing)
+  "Proposer Slashing", "gossip_proposer_slashing", runGossipProposerSlashing)
 gossipSuite(
-  "Attester Slashing", "gossip_attester_slashing", ConsensusFork.Izar,
-  runGossipAttesterSlashing)
+  "Attester Slashing", "gossip_attester_slashing", runGossipAttesterSlashing)
 gossipSuite(
-  "BLS To Execution Change",
-  "gossip_bls_to_execution_change", ConsensusFork.Heze,
+  "BLS To Execution Change", "gossip_bls_to_execution_change",
   runGossipBlsToExecutionChange)
 gossipSuite(
-  "Sync Committee Message", "gossip_sync_committee_message", ConsensusFork.Heze,
+  "Sync Committee Message", "gossip_sync_committee_message",
   runGossipSyncCommitteeMessage)
 gossipSuite(
   "Sync Committee Contribution And Proof",
-  "gossip_sync_committee_contribution_and_proof", ConsensusFork.Heze,
+  "gossip_sync_committee_contribution_and_proof",
   runGossipSyncCommitteeContribution)
 gossipSuite(
-  "Payload Attestation Message",
-  "gossip_payload_attestation_message", ConsensusFork.Izar,
+  "Payload Attestation Message", "gossip_payload_attestation_message",
   runGossipPayloadAttestationMessage)
 gossipSuite(
-  "Execution Payload Envelope",
-  "gossip_execution_payload_envelope", ConsensusFork.Izar,
+  "Execution Payload Envelope", "gossip_execution_payload_envelope",
   runGossipExecutionPayloadEnvelope)
 gossipSuite(
-  "Proposer Preferences", "gossip_proposer_preferences", ConsensusFork.Izar,
+  "Proposer Preferences", "gossip_proposer_preferences",
   runGossipProposerPreferences)
 gossipSuite(
-  "Beacon Attestation", "gossip_beacon_attestation", ConsensusFork.Izar,
+  "Beacon Attestation", "gossip_beacon_attestation",
   runGossipBeaconAttestation)
 gossipSuite(
-  "Beacon Aggregate And Proof",
-  "gossip_beacon_aggregate_and_proof", ConsensusFork.Heze,
+  "Beacon Aggregate And Proof", "gossip_beacon_aggregate_and_proof",
   runGossipBeaconAggregateAndProof)
 gossipSuite(
-  "Data Column Sidecar", "gossip_data_column_sidecar", ConsensusFork.Izar,
+  "Data Column Sidecar", "gossip_data_column_sidecar",
   runGossipDataColumnSidecar)
 gossipSuite(
-  "Beacon Block", "gossip_beacon_block", ConsensusFork.Heze,
-  runGossipBeaconBlock)
+  "Beacon Block", "gossip_beacon_block", runGossipBeaconBlock)
 gossipSuite(
-  "Execution Payload Bid", "gossip_execution_payload_bid", ConsensusFork.Izar,
+  "Execution Payload Bid", "gossip_execution_payload_bid",
   runGossipExecutionPayloadBid)
