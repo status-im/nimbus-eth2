@@ -1669,6 +1669,7 @@ proc getLowSubnets(node: Eth2Node, epoch: Epoch): (AttnetBits, SyncnetBits) =
   template findLowSubnets(topicNameGenerator: untyped,
                           SubnetIdType: type,
                           totalSubnets: static int,
+                          subnetCount: int,
                           subscribedOnly: static bool): auto =
     var
       lowOutgoingSubnets: BitArray[totalSubnets]
@@ -1676,7 +1677,7 @@ proc getLowSubnets(node: Eth2Node, epoch: Epoch): (AttnetBits, SyncnetBits) =
       belowDSubnets: BitArray[totalSubnets]
       belowDOutSubnets: BitArray[totalSubnets]
 
-    for subNetId in 0 ..< totalSubnets:
+    for subNetId in 0 ..< subnetCount:
       let topic =
         topicNameGenerator(node.forkId.fork_digest, SubnetIdType(subNetId))
 
@@ -1705,7 +1706,7 @@ proc getLowSubnets(node: Eth2Node, epoch: Epoch): (AttnetBits, SyncnetBits) =
       lowOutgoingSubnets.countOnes()
     ))
     nbc_gossipsub_healthy_fanout.inc(int64(
-      totalSubnets - notHighOutgoingSubnets.countOnes()))
+      subnetCount - notHighOutgoingSubnets.countOnes()))
 
     if lowOutgoingSubnets.countOnes() > 0:
       lowOutgoingSubnets
@@ -1716,12 +1717,19 @@ proc getLowSubnets(node: Eth2Node, epoch: Epoch): (AttnetBits, SyncnetBits) =
     else:
       notHighOutgoingSubnets
 
+  let attestationSubnetCount =
+    if epoch >= node.cfg.IZAR_FORK_EPOCH:
+      ATTESTATION_SUBNET_COUNT_IZAR
+    else:
+      ATTESTATION_SUBNET_COUNT
+
   return (
     findLowSubnets(
-      getAttestationTopic, SubnetId, ATTESTATION_SUBNET_COUNT.int, false),
+      getAttestationTopic, SubnetId, ATTESTATION_SUBNET_COUNT.int,
+      attestationSubnetCount.int, false),
     findLowSubnets(
       getSyncCommitteeTopic, SyncSubcommitteeIndex,
-      SYNC_COMMITTEE_SUBNET_COUNT, true)
+      SYNC_COMMITTEE_SUBNET_COUNT, SYNC_COMMITTEE_SUBNET_COUNT, true)
   )
 
 proc getWallEpoch(node: Eth2Node): Epoch =

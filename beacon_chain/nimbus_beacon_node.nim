@@ -765,7 +765,8 @@ proc initFullNode(
                 index = idx,
                 pubkey = shortLog(v.pubkey)
     let stabilitySubnets =
-      node.consensusManager[].actionTracker.stabilitySubnets(wallSlot)
+      node.consensusManager[].actionTracker.stabilitySubnets(
+        node.dag.cfg.consensusForkAtEpoch(wallSlot.epoch), wallSlot)
     # Here, we also set the correct ENR should we be in all subnets mode!
     node.network.updateStabilitySubnetMetadata(stabilitySubnets)
 
@@ -1023,7 +1024,8 @@ proc updateAttestationSubnetHandlers(node: BeaconNode, slot: Slot) =
     aggregateSubnets =
       node.consensusManager[].actionTracker.aggregateSubnets(slot)
     stabilitySubnets =
-      node.consensusManager[].actionTracker.stabilitySubnets(slot)
+      node.consensusManager[].actionTracker.stabilitySubnets(
+        node.dag.cfg.consensusForkAtEpoch(slot.epoch), slot)
     subnets = aggregateSubnets + stabilitySubnets
     validatorsCount = node.dag.headState.validators.lenu64
 
@@ -1039,6 +1041,9 @@ proc updateAttestationSubnetHandlers(node: BeaconNode, slot: Slot) =
   node.consensusManager[].actionTracker.subscribedSubnets = subnets
 
   for gossipEpoch in node.gossipState:
+    if gossipEpoch >= node.dag.cfg.IZAR_FORK_EPOCH:
+      continue
+
     let forkDigest = node.dag.forkDigests[].atEpoch(gossipEpoch, node.dag.cfg)
     node.network.unsubscribeAttestationSubnets(unsubscribeSubnets, forkDigest)
     node.network.subscribeAttestationSubnets(
@@ -1256,7 +1261,38 @@ proc addGloasMessageHandlers(
     getExecutionPayloadBidTopicParams(node.dag.timeParams))
   node.network.subscribe(
     getPayloadAttestationMessageTopic(forkDigest),
-    getPayloadAttestationTopicParams(node.dag.timeParams))
+    getPayloadAttestationTopicParams(node.dag.timeParams, PTC_SIZE))
+  node.network.subscribe(
+    getProposerPreferencesTopic(forkDigest),
+    getProposerPreferencesTopicParams(node.dag.timeParams))
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/p2p-interface.md#topics-and-messages
+proc addIzarMessageHandlers(
+    node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
+  let attestersCount = min(
+    node.dag.headState.validators.lenu64,
+    node.dag.cfg.CORE_SIZE + node.dag.cfg.ORBIT_SIZE)
+
+  node.network.subscribe(
+    getAttesterSlashingsTopic(forkDigest),
+    getAttesterSlashingTopicParams(node.dag.timeParams))
+  node.network.subscribe(
+    getProposerSlashingsTopic(forkDigest),
+    getProposerSlashingTopicParams(node.dag.timeParams))
+  for subnet_id in 0'u64 ..< ATTESTATION_SUBNET_COUNT_IZAR:
+    node.network.subscribe(
+      getAttestationTopic(forkDigest, SubnetId(subnet_id)),
+      getIzarAttestationTopicParams(node.dag.timeParams, attestersCount),
+      enableTopicMetrics = true)
+  for i in node.lastColumnCustodyIndices:
+    node.network.subscribe(
+      getDataColumnSidecarTopic(forkDigest, i), basicParams())
+  node.network.subscribe(
+    getExecutionPayloadBidTopic(forkDigest),
+    getExecutionPayloadBidTopicParams(node.dag.timeParams))
+  node.network.subscribe(
+    getPayloadAttestationMessageTopic(forkDigest),
+    getPayloadAttestationTopicParams(node.dag.timeParams, PTC_SIZE_IZAR))
   node.network.subscribe(
     getProposerPreferencesTopic(forkDigest),
     getProposerPreferencesTopicParams(node.dag.timeParams))
@@ -1290,6 +1326,18 @@ proc removeFuluMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
 
 proc removeGloasMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
   node.removeFuluMessageHandlers(forkDigest)
+  node.network.unsubscribe(getExecutionPayloadBidTopic(forkDigest))
+  node.network.unsubscribe(getPayloadAttestationMessageTopic(forkDigest))
+  node.network.unsubscribe(getProposerPreferencesTopic(forkDigest))
+
+proc removeIzarMessageHandlers(node: BeaconNode, forkDigest: ForkDigest) =
+  node.network.unsubscribe(getAttesterSlashingsTopic(forkDigest))
+  node.network.unsubscribe(getProposerSlashingsTopic(forkDigest))
+  for subnet_id in 0'u64 ..< ATTESTATION_SUBNET_COUNT_IZAR:
+    node.network.unsubscribe(
+      getAttestationTopic(forkDigest, SubnetId(subnet_id)))
+  for i in node.lastColumnCustodyIndices:
+    node.network.unsubscribe(getDataColumnSidecarTopic(forkDigest, i))
   node.network.unsubscribe(getExecutionPayloadBidTopic(forkDigest))
   node.network.unsubscribe(getPayloadAttestationMessageTopic(forkDigest))
   node.network.unsubscribe(getProposerPreferencesTopic(forkDigest))
@@ -1331,6 +1379,9 @@ proc updateSyncCommitteeTopics(node: BeaconNode, slot: Slot) =
     doAssert not (newSyncnets[subcommitteeIdx] and
                   oldSyncnets[subcommitteeIdx])
     for gossipEpoch in node.gossipState:
+      if gossipEpoch >= node.dag.cfg.IZAR_FORK_EPOCH:
+        continue
+
       template topic(): auto = getSyncCommitteeTopic(
         node.dag.forkDigests[].atEpoch(gossipEpoch, node.dag.cfg), subcommitteeIdx)
       if oldSyncnets[subcommitteeIdx]:
@@ -1466,7 +1517,7 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     removeFuluMessageHandlers,
     removeGloasMessageHandlers,
     removeGloasMessageHandlers,    # heze (gloas handlers, different forkDigest)
-    removeGloasMessageHandlers     # izar (gloas handlers, different forkDigest)
+    removeIzarMessageHandlers
   ]
 
   for gossipEpoch in oldGossipEpochs:
@@ -1484,7 +1535,7 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     addFuluMessageHandlers,
     addGloasMessageHandlers,
     addGloasMessageHandlers,    # heze (gloas handlers, different forkDigest)
-    addGloasMessageHandlers     # izar (gloas handlers, different forkDigest)
+    addIzarMessageHandlers
   ]
 
   for gossipEpoch in newGossipEpochs:
@@ -2060,7 +2111,7 @@ proc installMessageValidators(node: BeaconNode) =
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/electra/p2p-interface.md#modified-beacon_aggregate_and_proof
 
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#modified-beacon_attestation_subnet_id
-          when consensusFork >= ConsensusFork.Gloas:
+          when consensusFork in ConsensusFork.Gloas ..< ConsensusFork.Izar:
             node.network.addAsyncValidator(
               getAggregateAndProofsTopic(digest), proc (
                 signedAggregateAndProof: gloas.SignedAggregateAndProof,
@@ -2070,7 +2121,7 @@ proc installMessageValidators(node: BeaconNode) =
                 return toValidationResult(
                   await node.processor.processSignedAggregateAndProof(
                     MsgSource.gossip, signedAggregateAndProof)))
-          else:
+          elif consensusFork < ConsensusFork.Gloas:
             node.network.addAsyncValidator(
               getAggregateAndProofsTopic(digest), proc (
                 signedAggregateAndProof: electra.SignedAggregateAndProof,
@@ -2116,50 +2167,54 @@ proc installMessageValidators(node: BeaconNode) =
 
           # voluntary_exit
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#voluntary_exit
-          node.network.addValidator(
-            getVoluntaryExitsTopic(digest), proc (
-              signedVoluntaryExit: SignedVoluntaryExit,
-              src: PeerId
-            ): ValidationResult =
-              toValidationResult(
-                node.processor[].processSignedVoluntaryExit(
-                  MsgSource.gossip, signedVoluntaryExit)))
+          when consensusFork < ConsensusFork.Izar:
+            node.network.addValidator(
+              getVoluntaryExitsTopic(digest), proc (
+                signedVoluntaryExit: SignedVoluntaryExit,
+                src: PeerId
+              ): ValidationResult =
+                toValidationResult(
+                  node.processor[].processSignedVoluntaryExit(
+                    MsgSource.gossip, signedVoluntaryExit)))
 
           # sync_committee_{subnet_id}
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/altair/p2p-interface.md#new-sync_committee_subnet_id
-          for subcommitteeIdx in SyncSubcommitteeIndex:
-            closureScope:  # Needed for inner `proc`; don't lift it out of loop.
-              let idx = subcommitteeIdx
-              node.network.addAsyncValidator(
-                getSyncCommitteeTopic(digest, idx), proc (
-                  msg: SyncCommitteeMessage,
-                  src: PeerId
-                ): Future[ValidationResult] {.
-                    async: (raises: [CancelledError]).} =
-                  return toValidationResult(
-                    await node.processor.processSyncCommitteeMessage(
-                      MsgSource.gossip, msg, idx)))
+          when consensusFork < ConsensusFork.Izar:
+            for subcommitteeIdx in SyncSubcommitteeIndex:
+              closureScope:  # Needed for inner `proc`; don't lift it out of loop.
+                let idx = subcommitteeIdx
+                node.network.addAsyncValidator(
+                  getSyncCommitteeTopic(digest, idx), proc (
+                    msg: SyncCommitteeMessage,
+                    src: PeerId
+                  ): Future[ValidationResult] {.
+                      async: (raises: [CancelledError]).} =
+                    return toValidationResult(
+                      await node.processor.processSyncCommitteeMessage(
+                        MsgSource.gossip, msg, idx)))
 
           # sync_committee_contribution_and_proof
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/altair/p2p-interface.md#new-sync_committee_contribution_and_proof
-          node.network.addAsyncValidator(
-            getSyncCommitteeContributionAndProofTopic(digest), proc (
-              msg: SignedContributionAndProof,
-              src: PeerId
-            ): Future[ValidationResult] {.async: (raises: [CancelledError]).} =
-              return toValidationResult(
-                await node.processor.processSignedContributionAndProof(
-                  MsgSource.gossip, msg)))
+          when consensusFork < ConsensusFork.Izar:
+            node.network.addAsyncValidator(
+              getSyncCommitteeContributionAndProofTopic(digest), proc (
+                msg: SignedContributionAndProof,
+                src: PeerId
+              ): Future[ValidationResult] {.async: (raises: [CancelledError]).} =
+                return toValidationResult(
+                  await node.processor.processSignedContributionAndProof(
+                    MsgSource.gossip, msg)))
 
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/capella/p2p-interface.md#new-bls_to_execution_change
-          node.network.addAsyncValidator(
-            getBlsToExecutionChangeTopic(digest), proc (
-              msg: SignedBLSToExecutionChange,
-              src: PeerId
-            ): Future[ValidationResult] {.async: (raises: [CancelledError]).} =
-              return toValidationResult(
-                await node.processor.processBlsToExecutionChange(
-                  MsgSource.gossip, msg)))
+          when consensusFork < ConsensusFork.Izar:
+            node.network.addAsyncValidator(
+              getBlsToExecutionChangeTopic(digest), proc (
+                msg: SignedBLSToExecutionChange,
+                src: PeerId
+              ): Future[ValidationResult] {.async: (raises: [CancelledError]).} =
+                return toValidationResult(
+                  await node.processor.processBlsToExecutionChange(
+                    MsgSource.gossip, msg)))
 
           # data_column_sidecar_{subnet_id}
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/fulu/p2p-interface.md#new-data_column_sidecar_subnet_id
