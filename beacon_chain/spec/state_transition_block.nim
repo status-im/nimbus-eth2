@@ -448,11 +448,10 @@ proc process_deposit*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.11/specs/electra/beacon-chain.md#new-process_deposit_request
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.11/specs/fulu/beacon-chain.md#modified-process_deposit_request
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_deposit_request
 func process_deposit_request*(
     cfg: RuntimeConfig,
     state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
-                heze.BeaconState | izar.BeaconState),
+                heze.BeaconState),
     deposit_request: DepositRequest,
     flags: UpdateFlags): Result[void, cstring] =
   when state is electra.BeaconState:
@@ -460,11 +459,6 @@ func process_deposit_request*(
     if state.deposit_requests_start_index ==
         UNSET_DEPOSIT_REQUESTS_START_INDEX:
       state.deposit_requests_start_index = deposit_request.index
-
-  when typeof(state).kind >= ConsensusFork.Izar:
-    # [New in Izar:EIP8530]
-    if is_legacy_pubkey(deposit_request.pubkey):
-      return ok()
 
   # Create pending deposit
   if state.pending_deposits.add(PendingDeposit(
@@ -476,6 +470,17 @@ func process_deposit_request*(
     ok()
   else:
     err("process_deposit_request: couldn't add deposit to pending_deposits")
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#new-process_validator_deposit_request
+func process_validator_deposit_request(
+    state: var izar.BeaconState, request: ValidatorDepositRequest) =
+  state.pending_validator_deposits.add PendingValidatorDeposit(
+    pubkey: request.pubkey,
+    vrf_root: request.vrf_root,
+    execution_address: request.execution_address,
+    max_effective_balance: request.max_effective_balance,
+    amount: request.amount,
+    slot: state.slot)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/phase0/beacon-chain.md#voluntary-exits
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/deneb/beacon-chain.md#modified-process_voluntary_exit
@@ -709,7 +714,7 @@ func is_valid_switch_to_compounding_request(
   true
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/electra/beacon-chain.md#new-process_consolidation_request
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_consolidation_request
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#modified-process_consolidation_request
 func process_consolidation_request*(
     cfg: RuntimeConfig,
     state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
@@ -783,13 +788,6 @@ func process_consolidation_request*(
     # [Modified in Izar]
     if source_validator.execution_address !=
         consolidation_request.source_address:
-      return
-
-    # [New in Izar]
-    let consolidated_balance =
-      state.balances.item(source_index) + state.balances.item(target_index)
-    if consolidated_balance > target_validator.max_effective_balance +
-        static(EFFECTIVE_BALANCE_INCREMENT.Gwei):
       return
   else:
     # Verify source withdrawal credentials
@@ -869,34 +867,18 @@ type
     proposer_slashings*: Gwei
     attester_slashings*: Gwei
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_attester_slashing_signature_count
-func get_attester_slashing_signature_count(
-    body: izar.SomeBeaconBlockBody): uint64 =
-  ## Return the number of signatures that the attester slashings of ``body``
-  ## carry, in both indexed attestations of each.
-  var count = 0'u64
-  for attester_slashing in body.attester_slashings:
-    count += attester_slashing.attestation_1.attesting_indices.lenu64 +
-      attester_slashing.attestation_2.attesting_indices.lenu64
-  count
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_attestation_signature_count
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#new-get_attestation_signature_count
 func get_attestation_signature_count(body: izar.SomeBeaconBlockBody): uint64 =
-  ## Return the number of attestation signatures that ``body`` carries, in its
-  ## attestations and its attester slashings.
-  var count = get_attester_slashing_signature_count(body)
+  ## Return the number of signatures that the attestations of ``body`` carry.
+  var count = 0'u64
   for attestation in body.attestations:
     count += countOnes(attestation.aggregation_bits).uint64
   count
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-has_valid_signature_counts
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#new-has_valid_signature_counts
 func has_valid_signature_counts(body: izar.SomeBeaconBlockBody): bool =
-  ## Check that ``body`` carries no more attestation signatures, and no more
-  ## attester slashing signatures, than a block can.
-  get_attestation_signature_count(body) <=
-      MAX_ATTESTATION_SIGNATURES_PER_BLOCK and
-    get_attester_slashing_signature_count(body) <=
-      MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK
+  ## Check that ``body`` carries no more attestation signatures than a block can.
+  get_attestation_signature_count(body) <= MAX_ATTESTATION_SIGNATURES_PER_BLOCK
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_orbit_attestation_signature_count
 func get_orbit_attestation_signature_count(
@@ -1308,60 +1290,32 @@ proc process_execution_payload*(
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-process_builder_deposit_request
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_builder_deposit_request
 func process_builder_deposit_request*(
-    cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState |
-                                    izar.BeaconState),
+    cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState),
     bucket_sorted_builders: var BucketSortedValidators,
     request: gloas.BuilderDepositRequest, next_index: var BuilderIndex) =
   # Ignore deposits with unexpected withdrawal credential prefixes
   if not is_builder_withdrawal_credential(request.withdrawal_credentials):
     return
 
-  let pubkey =
-    when typeof(state).kind >= ConsensusFork.Izar:
-      # [New in Izar:EIP8530]
-      compute_deposit_pubkey(request.pubkey, request.withdrawal_credentials)
-    else:
-      request.pubkey
-
   ## Builder indices are reusable: a deposit for a new pubkey registers a
   ## builder; a deposit for an existing builder's pubkey tops up its balance.
   let builder_index = findValidatorIndex(
-      state.builders.asSeq, bucket_sorted_builders, pubkey).valueOr:
-    when typeof(state).kind >= ConsensusFork.Izar:
-      # [New in Izar:EIP8530]
-      let builder_index = get_index_for_new_builder(state, next_index)
+      state.builders.asSeq, bucket_sorted_builders, request.pubkey).valueOr:
+    # Verify the deposit signature (proof of possession), which is not checked
+    # by the builder deposit contract
+    if verify_builder_deposit_signature(
+        cfg.GENESIS_FORK_VERSION, request.pubkey,
+        request.withdrawal_credentials, request.amount, request.signature):
       add_builder_to_registry(
-        state, bucket_sorted_builders, pubkey, PAYLOAD_BUILDER_VERSION,
+        state, bucket_sorted_builders, request.pubkey,
+        PAYLOAD_BUILDER_VERSION,
         builder_execution_address(request.withdrawal_credentials),
         request.amount, state.slot, next_index)
-      # [New in Izar:EIP8530]
-      if is_legacy_pubkey(request.pubkey):
-        initiate_builder_exit(cfg, state, builder_index)
-    else:
-      # Verify the deposit signature (proof of possession), which is not checked
-      # by the builder deposit contract
-      if verify_builder_deposit_signature(
-          cfg.GENESIS_FORK_VERSION, request.pubkey,
-          request.withdrawal_credentials, request.amount, request.signature):
-        add_builder_to_registry(
-          state, bucket_sorted_builders, request.pubkey,
-          PAYLOAD_BUILDER_VERSION,
-          builder_execution_address(request.withdrawal_credentials),
-          request.amount, state.slot, next_index)
     return
 
-  let builder = state.builders.item(builder_index)
-  when typeof(state).kind >= ConsensusFork.Izar:
-    # [New in Izar:EIP8530]
-    # A legacy deposit tops up only a builder with its own address
-    let address = builder_execution_address(request.withdrawal_credentials)
-    if is_legacy_pubkey(request.pubkey) and
-        builder.execution_address != address:
-      return
-
   # If exited and swept, reset the withdrawable epoch
+  let builder = state.builders.item(builder_index)
   if builder.withdrawable_epoch != FAR_FUTURE_EPOCH and
       builder.balance == 0.Gwei:
     state.builders.mitem(builder_index).withdrawable_epoch =
@@ -1369,6 +1323,25 @@ func process_builder_deposit_request*(
 
   # Increase balance by deposit amount
   state.builders.mitem(builder_index).balance += request.amount
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#modified-process_builder_deposit_request
+func process_builder_deposit_request*(
+    cfg: RuntimeConfig, state: var izar.BeaconState,
+    bucket_sorted_builders: var BucketSortedValidators,
+    request: izar.BuilderDepositRequest, next_index: var BuilderIndex) =
+  let builder_index = findValidatorIndex(
+      state.builders.asSeq, bucket_sorted_builders, request.pubkey).valueOr:
+    add_builder_to_registry(
+      state, bucket_sorted_builders, request.pubkey, PAYLOAD_BUILDER_VERSION,
+      request.execution_address, request.amount, state.slot, next_index)
+    return
+
+  let builder = addr state.builders.mitem(builder_index)
+  if builder.withdrawable_epoch != FAR_FUTURE_EPOCH and
+      builder.balance == 0.Gwei:
+    builder.withdrawable_epoch =
+      get_current_epoch(state) + cfg.MIN_BUILDER_WITHDRAWABILITY_DELAY
+  builder.balance += request.amount
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-process_builder_exit_request
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_builder_exit_request
@@ -1538,11 +1511,12 @@ func process_builder_pq_registration_request*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.3/specs/gloas/beacon-chain.md#new-apply_parent_execution_payload
 # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-apply_parent_execution_payload
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-apply_parent_execution_payload
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#modified-apply_parent_execution_payload
 proc apply_parent_execution_payload*(
     cfg: RuntimeConfig,
     state: var (gloas.BeaconState | heze.BeaconState | izar.BeaconState),
-    requests: gloas.ExecutionRequests | heze.ExecutionRequests,
+    requests: gloas.ExecutionRequests | heze.ExecutionRequests |
+              izar.ExecutionRequests,
     cache: var StateCache): Result[void, cstring] =
   static: doAssert requests is typeof(state).kind.ExecutionRequests
 
@@ -1598,14 +1572,23 @@ proc apply_parent_execution_payload*(
   # requests are processed at state.slot (child's slot), not the parent's slot.
   var next_builder_index: BuilderIndex
   for op in requests.deposits:
-    ? process_deposit_request(cfg, state, op, {})
+    when typeof(state).kind >= ConsensusFork.Izar:
+      # [Modified in Izar:EIP8394]
+      queue_legacy_deposit_refund(state, op.withdrawal_credentials, op.amount)
+    else:
+      ? process_deposit_request(cfg, state, op, {})
   for op in requests.withdrawals:
     process_withdrawal_request(cfg, state, bsv[], op, cache)
   for op in requests.consolidations:
     process_consolidation_request(cfg, state, bsv[], op, cache)
-  # [New in Gloas:EIP8282]
-  for op in requests.builder_deposits:
-    process_builder_deposit_request(cfg, state, bsb[], op, next_builder_index)
+  when typeof(state).kind >= ConsensusFork.Izar:
+    # [Modified in Izar:EIP8394]
+    for op in requests.legacy_builder_deposits:
+      queue_legacy_deposit_refund(state, op.withdrawal_credentials, op.amount)
+  else:
+    # [New in Gloas:EIP8282]
+    for op in requests.builder_deposits:
+      process_builder_deposit_request(cfg, state, bsb[], op, next_builder_index)
   # [New in Gloas:EIP8282]
   for op in requests.builder_exits:
     process_builder_exit_request(cfg, state, bsb[], op)
@@ -1617,6 +1600,14 @@ proc apply_parent_execution_payload*(
     # [New in Heze:EIP8483]
     for op in requests.builder_pq_registrations:
       process_builder_pq_registration_request(state, bsb[], op)
+
+  when typeof(state).kind >= ConsensusFork.Izar:
+    # [New in Izar:EIP8394]
+    for op in requests.validator_deposits:
+      process_validator_deposit_request(state, op)
+    # [New in Izar:EIP8394]
+    for op in requests.builder_deposits:
+      process_builder_deposit_request(cfg, state, bsb[], op, next_builder_index)
 
   # Update parent payload availability and latest block hash
   state.execution_payload_availability[
@@ -1751,7 +1742,7 @@ type SomeIzarBeaconBlock =
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-process_parent_execution_payload
 # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#modified-process_parent_execution_payload
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_parent_execution_payload
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#modified-process_parent_execution_payload
 proc process_parent_execution_payload*(
     cfg: RuntimeConfig,
     state: var (gloas.BeaconState | heze.BeaconState | izar.BeaconState),
@@ -1784,6 +1775,23 @@ proc process_parent_execution_payload*(
           consolidations: requests.consolidations,
           builder_deposits: requests.builder_deposits,
           builder_exits: requests.builder_exits))
+      else:
+        hash_tree_root(requests)
+  elif typeof(state).kind >= ConsensusFork.Izar:
+    # [Modified in Izar:EIP8394]
+    let requests_root =
+      if parent_bid.slot.epoch < cfg.IZAR_FORK_EPOCH:
+        if requests.validator_deposits.len != 0 or
+            requests.builder_deposits.len != 0:
+          return err("process_parent_execution_payload: validator or builder deposit requests in pre-fork parent payload")
+        hash_tree_root(heze.ExecutionRequests(
+          deposits: requests.deposits,
+          withdrawals: requests.withdrawals,
+          consolidations: requests.consolidations,
+          builder_deposits: requests.legacy_builder_deposits,
+          builder_exits: requests.builder_exits,
+          validator_pq_registrations: requests.validator_pq_registrations,
+          builder_pq_registrations: requests.builder_pq_registrations))
       else:
         hash_tree_root(requests)
   else:
@@ -1859,16 +1867,20 @@ func process_withdrawals*(
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#modified-apply_withdrawals
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#modified-apply_withdrawals
 func apply_withdrawals(
     state: var (gloas.BeaconState | heze.BeaconState | izar.BeaconState),
     withdrawals: seq[Withdrawal]): Result[void, cstring] =
   for withdrawal in withdrawals:
     # [Modified in Gloas:EIP7732]
     if is_builder_index(withdrawal.validator_index):
-      let
-        builder_index =
-          convert_validator_index_to_builder_index(withdrawal.validator_index)
-        builder_balance = addr state.builders.mitem(builder_index).balance
+      let builder_index =
+        convert_validator_index_to_builder_index(withdrawal.validator_index)
+      when typeof(state).kind >= ConsensusFork.Izar:
+        # [New in Izar:EIP8394]
+        if builder_index == BUILDER_INDEX_DEPOSIT_REFUND:
+          continue
+      let builder_balance = addr state.builders.mitem(builder_index).balance
       builder_balance[] =
         builder_balance[] - min(withdrawal.amount, builder_balance[])
     else:

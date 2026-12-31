@@ -786,7 +786,9 @@ template ExecutionPayloadForSigning*(kind: static ConsensusFork): typedesc =
     {.error: "ExecutionPayloadForSigning unsupported in " & $kind.}
 
 template ExecutionRequests*(kind: static ConsensusFork): typedesc =
-  when kind >= ConsensusFork.Heze:
+  when kind >= ConsensusFork.Izar:
+    izar.ExecutionRequests
+  elif kind >= ConsensusFork.Heze:
     heze.ExecutionRequests
   elif kind >= ConsensusFork.Gloas:
     gloas.ExecutionRequests
@@ -813,6 +815,15 @@ template SignedExecutionPayloadEnvelope*(
     gloas.SignedExecutionPayloadEnvelope
   else:
     {.error: "SignedExecutionPayloadEnvelope unsupported in " & $kind.}
+
+template SignedExecutionPayloadEnvelopeContents*(
+    kind: static ConsensusFork): typedesc =
+  when kind == ConsensusFork.Heze:
+    heze.SignedExecutionPayloadEnvelopeContents
+  elif kind == ConsensusFork.Gloas:
+    gloas.SignedExecutionPayloadEnvelopeContents
+  else:
+    {.error: "SignedExecutionPayloadEnvelopeContents unsupported in " & $kind.}
 
 template TrustedSignedExecutionPayloadEnvelope*(
     kind: static ConsensusFork): typedesc =

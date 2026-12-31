@@ -723,18 +723,14 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
                 blck: ForkedBeaconBlock.init(contents.blck))
 
         if contents.payloadAvailable and not payloadIncluded:
-          when consensusFork >= ConsensusFork.Heze:
-            debugHezeComment "stub: cache produced Heze payload envelope"
-            debugIzarComment "stub: cache produced Izar payload envelope"
-          else:
-            node.producedPayloadContents = Opt.some(
-              gloas.SignedExecutionPayloadEnvelopeContents(
-                signed_execution_payload_envelope:
-                  gloas.SignedExecutionPayloadEnvelope(
-                    message: contents.envelope,
-                    signature: ValidatorSig.infinity()),
-                kzg_proofs: contents.kzg_proofs,
-                blobs: contents.blobs))
+          node.producedPayloadContents(consensusFork) = Opt.some(
+            consensusFork.SignedExecutionPayloadEnvelopeContents(
+              signed_execution_payload_envelope:
+                consensusFork.SignedExecutionPayloadEnvelope(
+                  message: contents.envelope,
+                  signature: ValidatorSig.infinity()),
+              kzg_proofs: contents.kzg_proofs,
+              blobs: contents.blobs))
 
         let response = ProduceBlockResponseV4(
           data: data,
@@ -765,25 +761,31 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
           return RestApiResponse.jsonError(Http400, InvalidBlockRootValueError,
                                            $beacon_block_root.error())
         beacon_block_root.get()
-      consensusFork = node.dag.cfg.consensusForkAtEpoch(qslot.epoch)
 
-      envelope =
-        if node.producedPayloadContents.isSome and
-           node.producedPayloadContents.get.signed_execution_payload_envelope
-             .message.beacon_block_root == qroot:
-          node.producedPayloadContents.get.signed_execution_payload_envelope
-            .message
+    withConsensusFork(node.dag.cfg.consensusForkAtEpoch(qslot.epoch)):
+      when consensusFork >= ConsensusFork.Izar:
+        debugIzarComment "stub: serve produced Izar payload envelope"
+        RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
+      elif consensusFork >= ConsensusFork.Gloas:
+        template produced: untyped = node.producedPayloadContents(consensusFork)
+        let envelope =
+          if produced.isSome and
+              produced.get.signed_execution_payload_envelope
+                .message.beacon_block_root == qroot:
+            produced.get.signed_execution_payload_envelope.message
+          else:
+            return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
+
+        if contentType == sszMediaType:
+          RestApiResponse.sszResponse(
+            envelope, consensusFork, node.hasRestAllowedOrigin)
+        elif contentType == jsonMediaType:
+          RestApiResponse.jsonResponseWVersion(
+            envelope, consensusFork, node.hasRestAllowedOrigin)
         else:
-          return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
-
-    if contentType == sszMediaType:
-      RestApiResponse.sszResponse(
-        envelope, consensusFork, node.hasRestAllowedOrigin)
-    elif contentType == jsonMediaType:
-      RestApiResponse.jsonResponseWVersion(
-        envelope, consensusFork, node.hasRestAllowedOrigin)
-    else:
-      RestApiResponse.jsonError(Http500, InvalidAcceptError)
+          RestApiResponse.jsonError(Http500, InvalidAcceptError)
+      else:
+        RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
 
   # https://github.com/ethereum/beacon-APIs/blob/v5.0.0-alpha.2/apis/validator/attestation_data.yaml
   router.api2(MethodGet, "/eth/v1/validator/attestation_data") do (

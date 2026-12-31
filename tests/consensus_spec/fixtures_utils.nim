@@ -26,6 +26,7 @@ from ../../beacon_chain/spec/datatypes/electra import ExecutionRequests
 from ../../beacon_chain/spec/datatypes/gloas import
   ExecutionPayload, ExecutionRequests
 from ../../beacon_chain/spec/datatypes/heze import ExecutionRequests
+from ../../beacon_chain/spec/datatypes/izar import ExecutionRequests
 
 export
   eth2_merkleization, eth2_ssz_serialization, helpers
@@ -56,6 +57,13 @@ type
     versioned_hashes*: VersionedHashes
     parent_beacon_block_root*: Eth2Digest
     execution_requests*: heze.ExecutionRequests
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/beacon-chain.md#newpayloadrequest
+  IzarNewPayloadRequest* {.sszActiveFields: [1, 1, 1, 1].} = object
+    execution_payload*: gloas.ExecutionPayload
+    versioned_hashes*: VersionedHashes
+    parent_beacon_block_root*: Eth2Digest
+    execution_requests*: izar.ExecutionRequests
 
 # Process current EF test format
 # ---------------------------------------------
@@ -91,6 +99,8 @@ func genesisTestRuntimeConfig*(consensusFork: ConsensusFork): RuntimeConfig =
     res.GLOAS_FORK_EPOCH = GENESIS_EPOCH
   if consensusFork >= ConsensusFork.Heze:
     res.HEZE_FORK_EPOCH = GENESIS_EPOCH
+  if consensusFork >= ConsensusFork.Izar:
+    res.IZAR_FORK_EPOCH = GENESIS_EPOCH
 
   res
 

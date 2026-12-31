@@ -241,7 +241,10 @@ func decodePayloadRequests(
           request_payload, typeof(execution_requests_buffer.consolidations))
       # [New in Gloas:EIP8282]
       of BUILDER_DEPOSIT_REQUEST_TYPE:
-        when consensusFork >= ConsensusFork.Gloas:
+        when consensusFork >= ConsensusFork.Izar:
+          debugIzarComment "needs the Izar execution request types"
+          return err("Execution layer invalid request type")
+        elif consensusFork >= ConsensusFork.Gloas:
           execution_requests_buffer.builder_deposits = SSZ.decode(
             request_payload, typeof(execution_requests_buffer.builder_deposits))
         else:
@@ -294,7 +297,8 @@ func makeExecutionPayloadEnvelope*(
 
 func makeSignedExecutionPayloadBid(
     executionPayload: gloas.ExecutionPayload,
-    execution_requests: gloas.ExecutionRequests | heze.ExecutionRequests,
+    execution_requests: gloas.ExecutionRequests | heze.ExecutionRequests |
+                        izar.ExecutionRequests,
     blob_kzg_commitments: gloas.KzgCommitments,
     parentBlockRoot: Eth2Digest,
     slot: Slot,

@@ -1589,6 +1589,7 @@ AllTests-mainnet
 + should register stability subnets on attester duties                                       OK
 + should register sync committee duties                                                      OK
 + should subscribe to all subnets when flag is enabled                                       OK
++ should subscribe to the only attestation subnet in Izar                                    OK
 + should track PTC duties in slot bitmaps                                                    OK
 + should use runtime stability subnet parameters                                             OK
 ```

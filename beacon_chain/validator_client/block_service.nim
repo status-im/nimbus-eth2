@@ -437,39 +437,47 @@ proc revealPayloadEnvelope(
     fork: Fork,
     validator: AttachedValidator
 ) {.async: (raises: [CancelledError]).} =
-  let envelope =
-    try:
-      (await vc.getExecutionPayloadEnvelope(slot, blockRoot)).valueOr:
-        warn "No payload envelope to reveal",
-             block_root = shortLog(blockRoot)
-        return
-    except ValidatorApiError as exc:
-      warn "Unable to fetch envelope to reveal",
-           reason = exc.getFailureReason()
-      return
+  withConsensusFork(vc.getConsensusFork(fork)):
+    when consensusFork >= ConsensusFork.Izar:
+      debugIzarComment "stub: reveal Izar payload envelope"
+    elif consensusFork >= ConsensusFork.Gloas:
+      let envelope =
+        try:
+          (await vc.getExecutionPayloadEnvelope(
+              consensusFork, slot, blockRoot)).valueOr:
+            warn "No payload envelope to reveal",
+                 block_root = shortLog(blockRoot)
+            return
+        except ValidatorApiError as exc:
+          warn "Unable to fetch envelope to reveal",
+               reason = exc.getFailureReason()
+          return
 
-  let signature =
-    (await validator.getExecutionPayloadEnvelopeSignature(
-      fork, vc.beaconGenesis.genesis_validators_root, slot, envelope)).valueOr:
-        warn "Unable to sign execution payload envelope", reason = error
-        return
+      let signature =
+        (await validator.getExecutionPayloadEnvelopeSignature(
+            fork, vc.beaconGenesis.genesis_validators_root,
+            slot, envelope)).valueOr:
+          warn "Unable to sign execution payload envelope", reason = error
+          return
 
-  let
-    signed = gloas.SignedExecutionPayloadEnvelope(
-      message: envelope, signature: signature)
-    accepted =
-      try:
-        await vc.publishExecutionPayloadEnvelope(
-          signed, vc.getConsensusFork(fork), vc.getMode()[FnKind.publishBlock])
-      except ValidatorApiError as exc:
-        warn "Unable to publish execution payload envelope",
-             reason = exc.getFailureReason()
-        return
-  if accepted:
-    notice "Execution payload envelope revealed",
-           block_root = shortLog(blockRoot)
-  else:
-    warn "Execution payload envelope was not accepted by beacon node"
+      let
+        signed = consensusFork.SignedExecutionPayloadEnvelope(
+          message: envelope, signature: signature)
+        accepted =
+          try:
+            await vc.publishExecutionPayloadEnvelope(
+              signed, consensusFork, vc.getMode()[FnKind.publishBlock])
+          except ValidatorApiError as exc:
+            warn "Unable to publish execution payload envelope",
+                 reason = exc.getFailureReason()
+            return
+      if accepted:
+        notice "Execution payload envelope revealed",
+               block_root = shortLog(blockRoot)
+      else:
+        warn "Execution payload envelope was not accepted by beacon node"
+    else:
+      raiseAssert "revealPayloadEnvelope unsupported in " & $consensusFork
 
 proc revealPayloadEnvelopeContents(
     vc: ValidatorClientRef,
@@ -482,7 +490,7 @@ proc revealPayloadEnvelopeContents(
     blobs: deneb.Blobs,
     validator: AttachedValidator
 ) {.async: (raises: [CancelledError]).} =
-  let 
+  let
     signature =
       (await validator.getExecutionPayloadEnvelopeSignature(
         fork, vc.beaconGenesis.genesis_validators_root, slot, envelope)).valueOr:

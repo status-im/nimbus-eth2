@@ -2159,8 +2159,6 @@ proc doGloasEnvelopeVerification(
             entry.restoreDownload(DagEntity.Sidecars)
             entry.restoreDownload(DagEntity.Envelopes)
             entry.flags.incl(DagEntryFlag.MissingSidecars)
-            entry.flags.excl(DagEntryFlag.MissingEnvelope)
-            overseer.missingEnvelopes.excl(bid.root)
             overseer.missingSidecars.incl(bid.root)
             return
           sres

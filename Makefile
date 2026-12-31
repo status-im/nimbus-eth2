@@ -84,6 +84,8 @@ TOOLS_CSV := $(subst $(SPACE),$(COMMA),$(TOOLS))
 	deps \
 	update \
 	test \
+	run_spec_tests \
+	run_all_tests \
 	clean \
 	libbacktrace \
 	book \
@@ -360,6 +362,8 @@ fork_choice: | build deps
 # remains unusable for this Makefile due to requiring GNU Make 4.4.
 ifneq (,$(filter test,$(MAKECMDGOALS)))
 FORCE_BUILD_ALONE_ALL_TESTS_DEPS := $(XML_TEST_BINARIES_CORE) $(TEST_BINARIES)
+else ifneq (,$(filter run_all_tests,$(MAKECMDGOALS)))
+FORCE_BUILD_ALONE_ALL_TESTS_DEPS := $(TEST_BINARIES)
 else
 FORCE_BUILD_ALONE_ALL_TESTS_DEPS :=
 endif
@@ -379,8 +383,15 @@ process_state: | build deps
 		"beacon_chain/$@.nim")
 
 DISABLE_TEST_FIXTURES_SCRIPT := 0
-# This parameter passing scheme is ugly, but short.
 test: | $(XML_TEST_BINARIES) $(TEST_BINARIES)
+run_spec_tests: | $(XML_TEST_BINARIES_CORE)
+run_spec_tests: XML_TEST_BINARIES := $(XML_TEST_BINARIES_CORE)
+run_spec_tests: TEST_BINARIES :=
+run_all_tests: | all_tests $(TEST_BINARIES)
+run_all_tests: XML_TEST_BINARIES := all_tests
+
+# This parameter passing scheme is ugly, but short.
+test run_spec_tests run_all_tests:
 ifeq ($(DISABLE_TEST_FIXTURES_SCRIPT), 0)
 	V=$(V) scripts/setup_scenarios.sh
 endif

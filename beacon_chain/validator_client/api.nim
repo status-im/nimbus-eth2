@@ -3097,13 +3097,15 @@ proc produceBlockV4*(
 
 proc getExecutionPayloadEnvelope*(
     vc: ValidatorClientRef,
+    consensusFork: static ConsensusFork,
     slot: Slot,
     beacon_block_root: Eth2Digest
-): Future[Opt[gloas.ExecutionPayloadEnvelope]] {.
+): Future[Opt[consensusFork.ExecutionPayloadEnvelope]] {.
    async: (raises: [CancelledError, ValidatorApiError]).} =
   const
     RequestName = "getExecutionPayloadEnvelope"
     strategy = ApiStrategyKind.Priority
+  type EnvelopeType = consensusFork.ExecutionPayloadEnvelope
 
   var failures: seq[ApiNodeFailure]
 
@@ -3127,24 +3129,24 @@ proc getExecutionPayloadEnvelope*(
           if response.contentType.isSome() and
              response.contentType.get().mediaType == OctetStreamMediaType:
             try:
-              Result[gloas.ExecutionPayloadEnvelope, string].ok(
-                SSZ.decode(response.data, gloas.ExecutionPayloadEnvelope))
+              Result[EnvelopeType, string].ok(
+                SSZ.decode(response.data, EnvelopeType))
             except CatchableError as exc:
-              Result[gloas.ExecutionPayloadEnvelope, string].err(exc.msg)
+              Result[EnvelopeType, string].err(exc.msg)
           else:
             let jsonRes = decodeBytes(
-              DataVersionEnclosedObject[gloas.ExecutionPayloadEnvelope],
+              DataVersionEnclosedObject[EnvelopeType],
               response.data, response.contentType)
             if jsonRes.isOk():
-              Result[gloas.ExecutionPayloadEnvelope, string].ok(jsonRes.get().data)
+              Result[EnvelopeType, string].ok(jsonRes.get().data)
             else:
-              Result[gloas.ExecutionPayloadEnvelope, string].err($jsonRes.error)
+              Result[EnvelopeType, string].err($jsonRes.error)
         if res.isOk():
           return Opt.some(res.get())
         handleUnexpectedData()
         false
       of 404:
-        return Opt.none(gloas.ExecutionPayloadEnvelope)
+        return Opt.none(EnvelopeType)
       of 400:
         handle400()
         false
@@ -3163,7 +3165,7 @@ proc getExecutionPayloadEnvelope*(
 
 proc publishExecutionPayloadEnvelope*(
     vc: ValidatorClientRef,
-    payload: gloas.SignedExecutionPayloadEnvelope |
+    payload: ForkySignedExecutionPayloadEnvelope |
              gloas.SignedExecutionPayloadEnvelopeContents,
     consensusFork: ConsensusFork,
     strategy: ApiStrategyKind

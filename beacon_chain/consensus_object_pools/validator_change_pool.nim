@@ -168,7 +168,10 @@ func addMessage*(
       pool.attestationPool.forkChoice.process_equivocation(i)
 
   when typeof(msg).kind >= ConsensusFork.Izar:
-    debugIzarComment "block production needs `izar.AttesterSlashing`"
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/validator.md#attester-slashings
+    # Attester slashings are disabled, so proposers MUST NOT include them in
+    # blocks.
+    discard
   elif typeof(msg).kind >= ConsensusFork.Gloas:
     pool.attester_slashings.addValidatorChangeMessage(
       msg, ATTESTER_SLASHINGS_BOUND)
@@ -214,10 +217,7 @@ proc validateValidatorChangeMessage(
 proc validateValidatorChangeMessage(
     _: RuntimeConfig, state: ForkyBeaconState,
     msg: electra.AttesterSlashing | gloas.AttesterSlashing): bool =
-  when typeof(state).kind >= ConsensusFork.Izar:
-    false
-  else:
-    check_attester_slashing(state, msg, {}).isOk
+  check_attester_slashing(state, msg, {}).isOk
 proc validateValidatorChangeMessage(
     cfg: RuntimeConfig, state: ForkyBeaconState,
     msg: SignedVoluntaryExit): bool =
@@ -279,10 +279,9 @@ proc getBeaconBlockValidatorChanges*(
   # Exits (with priority on slashings)
   block:
     var indices: HashSet[uint64]
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.1/specs/gloas/validator.md#attester-slashings
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.1/specs/izar/validator.md#attester-slashings
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/fork-choice.md#modified-on_block
-    when typeof(state).kind notin ConsensusFork.Gloas .. ConsensusFork.Heze:
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/validator.md#attester-slashings
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/fulu/fork-choice.md#modified-on_block
+    when typeof(state).kind < ConsensusFork.Gloas:
       if typeof(state).kind != ConsensusFork.Fulu or
           get_current_epoch(state) < cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH:
         getValidatorChangeMessagesForBlock(

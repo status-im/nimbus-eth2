@@ -298,8 +298,8 @@ proc addHeadBlockWithParent*(
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/fork-choice.md#modified-on_block
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/gloas/fork-choice.md#modified-on_block
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork-choice.md#modified-on_block
-  when typeof(signedBlock).kind in ConsensusFork.Fulu .. ConsensusFork.Heze:
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/fork-choice.md#modified-on_block
+  when typeof(signedBlock).kind >= ConsensusFork.Fulu:
     # [New in Fulu:EIP8560]
     # Attester slashings are disabled
     if signedBlock.message.slot.epoch >=

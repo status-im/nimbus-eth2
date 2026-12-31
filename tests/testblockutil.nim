@@ -741,12 +741,6 @@ proc makeSyncAggregate(
     rng = HmacDrbgContext.new()
     syncCommitteePool = newClone(SyncCommitteeMsgPool.init(rng, cfg))
 
-  type
-    Aggregator = object
-      subcommitteeIdx: SyncSubcommitteeIndex
-      validatorIdx: ValidatorIndex
-      selectionProof: ValidatorSig
-
   let
     minActiveParticipants =
       if syncCommitteeRatio >= 2.0 / 3: # Ensure supermajority is hit
@@ -755,7 +749,7 @@ proc makeSyncAggregate(
         0
     maxActiveParticipants = (syncCommitteeRatio * SYNC_COMMITTEE_SIZE).int
   var
-    aggregators: seq[Aggregator]
+    messageSignatures: Table[ValidatorIndex, CookedSig]
     numActiveParticipants = 0
   for subcommitteeIdx in SyncSubcommitteeIndex:
     let
@@ -775,15 +769,6 @@ proc makeSyncAggregate(
                 res = i
                 break
             res.ValidatorIndex
-        selectionProofSig = get_sync_committee_selection_proof(
-          fork, genesis_validators_root,
-          slot, subcommitteeIdx,
-          MockPrivKeys[validatorIdx])
-      if is_sync_committee_aggregator(selectionProofSig.toValidatorSig):
-        aggregators.add Aggregator(
-          subcommitteeIdx: subcommitteeIdx,
-          validatorIdx: validatorIdx,
-          selectionProof: selectionProofSig.toValidatorSig)
 
       if numActiveParticipants >= minActiveParticipants and
           rand(1.0) > syncCommitteeRatio:
@@ -798,10 +783,15 @@ proc makeSyncAggregate(
       if positions.len == 0:
         continue
 
-      let signature = get_sync_committee_message_signature(
-        fork, genesis_validators_root,
-        slot, latest_block_id.root,
-        MockPrivKeys[validatorIdx])
+      let signature = messageSignatures.withValue(validatorIdx, signature):
+        signature[]
+      do:
+        let signature = get_sync_committee_message_signature(
+          fork, genesis_validators_root,
+          slot, latest_block_id.root,
+          MockPrivKeys[validatorIdx])
+        messageSignatures[validatorIdx] = signature
+        signature
       syncCommitteePool[].addSyncCommitteeMessage(
         slot,
         latest_block_id,
@@ -809,26 +799,6 @@ proc makeSyncAggregate(
         signature,
         subcommitteeIdx,
         positions)
-
-  for aggregator in aggregators:
-    var contribution: SyncCommitteeContribution
-    if syncCommitteePool[].produceContribution(
-        slot, latest_block_id, aggregator.subcommitteeIdx, contribution):
-      let
-        contributionAndProof = ContributionAndProof(
-          aggregator_index: uint64 aggregator.validatorIdx,
-          contribution: contribution,
-          selection_proof: aggregator.selectionProof)
-        contributionSig = get_contribution_and_proof_signature(
-          fork, genesis_validators_root,
-          contributionAndProof,
-          MockPrivKeys[aggregator.validatorIdx])
-        signedContributionAndProof = SignedContributionAndProof(
-          message: contributionAndProof,
-          signature: contributionSig.toValidatorSig)
-      syncCommitteePool[].addContribution(
-        signedContributionAndProof,
-        latest_block_id, contribution.signature.load.get)
 
   syncCommitteePool[].produceSyncAggregate(latest_block_id, slot + 1)
 
