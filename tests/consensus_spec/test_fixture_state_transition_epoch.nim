@@ -182,9 +182,12 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
         "Builder pending payments"):
       process_builder_pending_payments(cfg, state, cache)
 
-    runSuite(consensusFork, PendingDepositsChurnDir,
-        "Pending deposits churn"):
-      process_pending_deposits(cfg, state, cache)
+    when const_preset == "minimal" or consensusFork < ConsensusFork.Izar:
+      runSuite(consensusFork, PendingDepositsChurnDir,
+          "Pending deposits churn"):
+        process_pending_deposits(cfg, state, cache)
+    else:
+      doAssert not dirExists(PendingDepositsChurnDir)
 
   when consensusFork >= ConsensusFork.Gloas:
     const PtcWindowDir = RootDir/"ptc_window"
@@ -223,7 +226,8 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
       s.add(ProposerLookaheadDir)
     when consensusFork >= ConsensusFork.Gloas:
       s.add(BuilderPendingPaymentsDir)
-      s.add(PendingDepositsChurnDir)
+      when const_preset == "minimal" or consensusFork < ConsensusFork.Izar:
+        s.add(PendingDepositsChurnDir)
     when consensusFork >= ConsensusFork.Gloas:
       s.add(PtcWindowDir)
     when consensusFork >= ConsensusFork.Izar:

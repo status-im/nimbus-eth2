@@ -135,6 +135,7 @@ proc initDag(
         consensusFork.genesisTestRuntimeConfig
     db = BeaconChainDB.new("", cfg, inMemory = true)
     state = loadForkedState(path/"state.ssz_snappy", consensusFork)
+    stateFork = state[].fork
 
   let blck = loadBlock(path/meta.blocks[0].name & ".ssz_snappy", consensusFork)
   doAssert blck.message.state_root == state[].root,
@@ -145,6 +146,8 @@ proc initDag(
     if forkyState.data.latest_block_header.slot != blck.message.slot:
       forkyState.data.latest_block_header =
         blck.message.toBeaconBlockHeader()
+    forkyState.data.fork.current_version =
+      cfg.forkVersionAtEpoch(forkyState.data.slot.epoch)
     db.putBlock(blck.asTrusted())
     db.putState(forkyState.root, forkyState.data)
     db.putStateRoot(blck.root, forkyState.data.slot, forkyState.root)
@@ -152,8 +155,12 @@ proc initDag(
   db.putHeadBlocks(@[blck.root])
   db.putTailBlock(blck.root)
 
-  let validatorMonitor = newClone(ValidatorMonitor.init(cfg))
-  ChainDAGRef.init(cfg, db, validatorMonitor, {})
+  let
+    validatorMonitor = newClone(ValidatorMonitor.init(cfg))
+    dag = ChainDAGRef.init(cfg, db, validatorMonitor, {})
+  withState(dag.headState):
+    forkyState.data.fork = stateFork
+  dag
 
 func addBlockRef(dag: ChainDAGRef, root: Eth2Digest, slot: Slot) =
   if dag.getBlockRef(root).isErr():

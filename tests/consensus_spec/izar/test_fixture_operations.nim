@@ -24,7 +24,7 @@ from ../../../beacon_chain/spec/beaconstate import
   get_base_reward_per_increment, get_state_exit_queue_info,
   get_total_active_stake, process_attestation
 from ../../../beacon_chain/spec/datatypes/gloas import
-  BuilderDepositRequest, BuilderExitRequest, BuilderIndex
+  BuilderExitRequest, BuilderIndex
 from ../../../beacon_chain/validator_bucket_sort import sortValidatorBuckets
 
 const
@@ -35,7 +35,6 @@ const
   OpBuilderDepositRequestDir  = OpDir/"builder_deposit_request"
   OpBuilderExitRequestDir     = OpDir/"builder_exit_request"
   OpConsolidationRequestDir   = OpDir/"consolidation_request"
-  OpDepositRequestDir         = OpDir/"deposit_request"
   OpExecutionPayloadBidDir    = OpDir/"execution_payload_bid"
   OpParentExecutionPayloadDir = OpDir/"parent_execution_payload"
   OpProposerSlashingDir       = OpDir/"proposer_slashing"
@@ -48,12 +47,16 @@ const
 const testDirs = toHashSet([
   OpAttestationsDir, OpAttSlashingDir, OpBlockHeaderDir,
   OpBuilderDepositRequestDir, OpBuilderExitRequestDir,
-  OpConsolidationRequestDir, OpDepositRequestDir, OpExecutionPayloadBidDir,
+  OpConsolidationRequestDir, OpExecutionPayloadBidDir,
   OpParentExecutionPayloadDir, OpProposerSlashingDir, OpRandaoDir,
   OpWithdrawalRequestDir, OpWithdrawalsDir])
 
 doAssert toHashSet(
   mapIt(toSeq(walkDir(OpDir, relative = false)), it.path)) == testDirs
+
+type ApplyWithConfig[T] = proc(
+  cfg: RuntimeConfig, preState: var izar.BeaconState, op: T):
+  Result[void, cstring] {.nimcall, raises: [], gcsafe.}
 
 proc runTest[T, U](
     testSuiteDir, opName, applyFile: string, applyProc: U,
@@ -66,8 +69,17 @@ proc runTest[T, U](
   test prefix & baseDescription & opName & " - " & identifier:
     let
       preState = parseTest(testDir/"pre.ssz_snappy", SSZ, ref izar.BeaconState)
-      done = applyProc(
-        preState[], parseTest(testDir/(applyFile & ".ssz_snappy"), SSZ, T))
+      op = parseTest(testDir/(applyFile & ".ssz_snappy"), SSZ, T)
+      done =
+        when U is ApplyWithConfig[T]:
+          let cfg =
+            if fileExists(testDir/"config.yaml"):
+              readRuntimeConfig(testDir/"config.yaml")[0]
+            else:
+              genesisTestRuntimeConfig(ConsensusFork.Izar)
+          applyProc(cfg, preState[], op)
+        else:
+          applyProc(preState[], op)
 
     if isValid:
       let postState =
@@ -129,7 +141,7 @@ suite baseDescription & "Block Header " & preset():
 suite baseDescription & "Builder Deposit Request " & preset():
   func applyBuilderDepositRequest(
       preState: var izar.BeaconState,
-      builderDepositRequest: BuilderDepositRequest): Result[void, cstring] =
+      builderDepositRequest: izar.BuilderDepositRequest): Result[void, cstring] =
     var next_builder_index: BuilderIndex
     process_builder_deposit_request(
       defaultRuntimeConfig, preState,
@@ -138,7 +150,7 @@ suite baseDescription & "Builder Deposit Request " & preset():
     ok()
 
   for path in walkTests(OpBuilderDepositRequestDir):
-    runTest[BuilderDepositRequest, typeof applyBuilderDepositRequest](
+    runTest[izar.BuilderDepositRequest, typeof applyBuilderDepositRequest](
       OpBuilderDepositRequestDir, "Builder Deposit Request",
       "builder_deposit_request", applyBuilderDepositRequest, path)
 
@@ -158,11 +170,11 @@ suite baseDescription & "Builder Exit Request " & preset():
 
 suite baseDescription & "Consolidation Request " & preset():
   func applyConsolidationRequest(
-      preState: var izar.BeaconState,
+      cfg: RuntimeConfig, preState: var izar.BeaconState,
       consolidationRequest: ConsolidationRequest): Result[void, cstring] =
     var cache: StateCache
     process_consolidation_request(
-      defaultRuntimeConfig, preState,
+      cfg, preState,
       sortValidatorBuckets(preState.validators.asSeq)[], consolidationRequest,
       cache)
     ok()
@@ -171,18 +183,6 @@ suite baseDescription & "Consolidation Request " & preset():
     runTest[ConsolidationRequest, typeof applyConsolidationRequest](
       OpConsolidationRequestDir, "Consolidation Request",
       "consolidation_request", applyConsolidationRequest, path)
-
-suite baseDescription & "Deposit Request " & preset():
-  func applyDepositRequest(
-      preState: var izar.BeaconState, depositRequest: DepositRequest):
-      Result[void, cstring] =
-    process_deposit_request(
-      defaultRuntimeConfig, preState, depositRequest, {})
-
-  for path in walkTests(OpDepositRequestDir):
-    runTest[DepositRequest, typeof applyDepositRequest](
-      OpDepositRequestDir, "Deposit Request", "deposit_request",
-      applyDepositRequest, path)
 
 suite baseDescription & "Execution Payload Bid " & preset():
   proc applyExecutionPayloadBid(
@@ -201,11 +201,10 @@ suite baseDescription & "Execution Payload Bid " & preset():
 
 suite baseDescription & "Parent Execution Payload " & preset():
   proc applyParentExecPayload(
-      preState: var izar.BeaconState, blck: izar.BeaconBlock):
-      Result[void, cstring] =
+      cfg: RuntimeConfig, preState: var izar.BeaconState,
+      blck: izar.BeaconBlock): Result[void, cstring] =
     var cache: StateCache
-    process_parent_execution_payload(
-      genesisTestRuntimeConfig(ConsensusFork.Izar), preState, blck, {}, cache)
+    process_parent_execution_payload(cfg, preState, blck, {}, cache)
 
   for path in walkTests(OpParentExecutionPayloadDir):
     runTest[izar.BeaconBlock, typeof applyParentExecPayload](
@@ -240,11 +239,11 @@ suite baseDescription & "Randao " & preset():
 
 suite baseDescription & "Withdrawal Request " & preset():
   func applyWithdrawalRequest(
-      preState: var izar.BeaconState, withdrawalRequest: WithdrawalRequest):
-      Result[void, cstring] =
+      cfg: RuntimeConfig, preState: var izar.BeaconState,
+      withdrawalRequest: WithdrawalRequest): Result[void, cstring] =
     var cache: StateCache
     process_withdrawal_request(
-      defaultRuntimeConfig, preState,
+      cfg, preState,
       sortValidatorBuckets(preState.validators.asSeq)[], withdrawalRequest,
       cache)
     ok()

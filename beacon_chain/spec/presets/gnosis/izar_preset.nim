@@ -8,12 +8,12 @@
 {.push raises: [], gcsafe.}
 
 # Mainnet preset - Izar (Gnosis version not available yet; EF mainnet for now)
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/presets/mainnet/izar.yaml
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/presets/mainnet/izar.yaml
 const
   # Misc
   # ---------------------------------------------------------------
-  # 2**5 (= 32) validators
-  PTC_SIZE_IZAR* = 32
+  # 2**6 (= 64) validators
+  PTC_SIZE_IZAR* = 64
   # 3 epochs
   ATTESTING_SET_EPOCHS* = 3
   # 2**14 (= 16,384) validators
@@ -28,11 +28,19 @@ const
   # ---------------------------------------------------------------
   # 2**4 (= 16)
   MAX_ATTESTATIONS_IZAR* = 16
-  # 2**10 (= 1,024) signatures
-  MAX_ATTESTATION_SIGNATURES_PER_BLOCK* = 1024
-  # 2**7 (= 128) signatures
-  MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK* = 128
-  # 2**7 (= 128) signatures
-  MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK* = 128
-  # 2**6 (= 64) attester slashings
-  MAX_ATTESTER_SLASHINGS_IZAR* = 64
+  # 9 * 2**6 (= 576) signatures
+  MAX_ATTESTATION_SIGNATURES_PER_BLOCK* = 576
+  # 3 * 2**5 (= 96) signatures
+  MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK* = 96
+
+  # Execution requests
+  # ---------------------------------------------------------------
+  # 2**6 (= 64)
+  MAX_LEGACY_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD* = 64
+  # 2**6 (= 64)
+  MAX_VALIDATOR_DEPOSIT_REQUESTS_PER_PAYLOAD* = 64
+
+  # Pending deposits processing
+  # ---------------------------------------------------------------
+  # 2**7 (= 128) pending deposits
+  MAX_PENDING_DEPOSITS_PER_EPOCH_IZAR* = 128

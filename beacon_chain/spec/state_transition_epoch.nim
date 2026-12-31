@@ -482,14 +482,6 @@ proc process_justification_and_finalization*(
   assign(state.finalized_checkpoint, jfRes.finalized_checkpoint)
   assign(state.justification_bits, jfRes.justification_bits)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_total_core_balance
-func get_total_core_balance(state: izar.BeaconState): Gwei =
-  ## Return the combined effective balance of the core of the current epoch.
-  var res: Gwei
-  for vidx in get_attesting_set(state, get_current_epoch(state)).core:
-    res += state.validators[vidx].effective_balance
-  max(EFFECTIVE_BALANCE_INCREMENT.Gwei, res)
-
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_core_target_balance
 func get_core_target_balance(state: izar.BeaconState, epoch: Epoch): Gwei =
   ## Return the combined effective balance of the core of ``epoch`` that voted
@@ -1315,36 +1307,29 @@ from ../validator_bucket_sort import
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.7/specs/electra/beacon-chain.md#new-apply_pending_deposit
 # https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/heze/beacon-chain.md#modified-apply_pending_deposit
-# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/beacon-chain.md#modified-apply_pending_deposit
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#modified-apply_pending_deposit
 func apply_pending_deposit(
     cfg: RuntimeConfig,
     state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
                 heze.BeaconState | izar.BeaconState),
-    deposit: PendingDeposit, validator_index: Opt[ValidatorIndex]):
-    Result[void, cstring] =
+    deposit: PendingDeposit | PendingValidatorDeposit,
+    validator_index: Opt[ValidatorIndex]): Result[void, cstring] =
   ## Applies ``deposit`` to the ``state``.
   if validator_index.isNone:
-    when typeof(state).kind >= ConsensusFork.Heze:
-      # [New in Heze:EIP8365]
-      # Do not create validators with BLS withdrawal credentials
-      if deposit.withdrawal_credentials.data[0] == BLS_WITHDRAWAL_PREFIX:
-        if deposit.slot.epoch >= cfg.HEZE_FORK_EPOCH:
-          return ok()
-    let deposit_data = DepositData(
-      pubkey: deposit.pubkey,
-      withdrawal_credentials: deposit.withdrawal_credentials,
-      amount: deposit.amount, signature: deposit.signature)
     when typeof(state).kind >= ConsensusFork.Izar:
-      # [Modified in Izar:EIP8530]
-      ? add_validator_to_registry(state, deposit_data, deposit_data.amount)
-      if is_legacy_pubkey(deposit.pubkey):
-        let
-          epoch = get_current_epoch(state)
-          validator = addr state.validators.mitem(state.validators.len - 1)
-        validator.exit_epoch = epoch
-        validator.withdrawable_epoch =
-          epoch + cfg.MIN_VALIDATOR_WITHDRAWABILITY_DELAY
+      # [Modified in Izar:EIP8394]
+      add_validator_to_registry(state, deposit)
     else:
+      when typeof(state).kind >= ConsensusFork.Heze:
+        # [New in Heze:EIP8365]
+        # Do not create validators with BLS withdrawal credentials
+        if deposit.withdrawal_credentials.data[0] == BLS_WITHDRAWAL_PREFIX:
+          if deposit.slot.epoch >= cfg.HEZE_FORK_EPOCH:
+            return ok()
+      let deposit_data = DepositData(
+        pubkey: deposit.pubkey,
+        withdrawal_credentials: deposit.withdrawal_credentials,
+        amount: deposit.amount, signature: deposit.signature)
       # Verify the deposit signature (proof of possession) which is not checked
       # by the deposit contract
       if verify_deposit_signature(cfg.GENESIS_FORK_VERSION, deposit_data):
@@ -1358,7 +1343,7 @@ func apply_pending_deposit(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.10/specs/electra/beacon-chain.md#new-process_pending_deposits
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.10/specs/fulu/beacon-chain.md#modified-process_pending_deposits
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#modified-process_pending_deposits
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_pending_deposits
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#modified-process_pending_deposits
 func process_pending_deposits*(
     cfg: RuntimeConfig,
     state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
@@ -1367,19 +1352,27 @@ func process_pending_deposits*(
   let
     next_epoch = get_current_epoch(state) + 1
     available_for_processing = state.deposit_balance_to_consume +
-      (when typeof(state).kind >= ConsensusFork.Gloas:
+      (when typeof(state).kind >= ConsensusFork.Izar:
+        get_activation_churn_limit(cfg, state)
+      elif typeof(state).kind >= ConsensusFork.Gloas:
         get_activation_churn_limit(cfg, state, cache)
       else:
         get_activation_exit_churn_limit(cfg, state, cache))
+  template pending_deposits: untyped =
+    when typeof(state).kind >= ConsensusFork.Izar:
+      # [Modified in Izar:EIP8394]
+      state.pending_validator_deposits
+    else:
+      state.pending_deposits
   var
     processed_amount = 0.Gwei
     next_deposit_index = 0
-    deposits_to_postpone: seq[PendingDeposit]
+    deposits_to_postpone: typeof(pending_deposits.asSeq)
     is_churn_limit_reached = false
     bsv: ref BucketSortedValidators   # initialized when required
   let finalized_slot = start_slot(state.finalized_checkpoint.epoch)
 
-  for deposit in state.pending_deposits:
+  for deposit in pending_deposits:
     when state is electra.BeaconState:
       # Do not process deposit requests if Eth1 bridge deposits are not yet applied.
       if  deposit.slot > GENESIS_SLOT and  # Is deposit request
@@ -1393,8 +1386,13 @@ func process_pending_deposits*(
 
     # Check if number of processed deposits has not reached the limit,
     # otherwise, stop processing.
-    if next_deposit_index >= MAX_PENDING_DEPOSITS_PER_EPOCH:
-      break
+    when typeof(state).kind >= ConsensusFork.Izar:
+      # [Modified in Izar:EIP8558]
+      if next_deposit_index >= MAX_PENDING_DEPOSITS_PER_EPOCH_IZAR:
+        break
+    else:
+      if next_deposit_index >= MAX_PENDING_DEPOSITS_PER_EPOCH:
+        break
 
     # Don't initialize this unless it's going to be used
     if bsv.isNil:
@@ -1404,15 +1402,8 @@ func process_pending_deposits*(
     var
       is_validator_exited = false
       is_validator_withdrawn = false
-    let
-      pubkey =
-        when typeof(state).kind >= ConsensusFork.Izar:
-          # [New in Izar:EIP8530]
-          compute_deposit_pubkey(
-            deposit.pubkey, deposit.withdrawal_credentials)
-        else:
-          deposit.pubkey
-      index = findValidatorIndex(state.validators.asSeq, bsv[], pubkey)
+    let index =
+      findValidatorIndex(state.validators.asSeq, bsv[], deposit.pubkey)
     if index.isOk:
       let validator = state.validators.item(index.get)
       is_validator_exited = validator.exit_epoch < FAR_FUTURE_EPOCH
@@ -1450,9 +1441,9 @@ func process_pending_deposits*(
     # Regardless of how the deposit was handled, we move on in the queue.
     next_deposit_index += 1
 
-  state.pending_deposits =
-    typeof(state.pending_deposits).init(
-      state.pending_deposits.asSeq[next_deposit_index..^1] &
+  pending_deposits =
+    typeof(pending_deposits).init(
+      pending_deposits.asSeq[next_deposit_index..^1] &
       deposits_to_postpone)
 
   # Accumulate churn only if the churn limit has been hit.
@@ -1575,18 +1566,16 @@ proc process_ptc_window*(
       state.ptc_window.data[base_index + slot_offset][i] = uint64(idx)
       inc i
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_core_entry_churn_limit
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#new-get_core_entry_churn_limit
 func get_core_entry_churn_limit(
-    cfg: RuntimeConfig, state: izar.BeaconState, cache: var StateCache): Gwei =
-  ## Return the per-epoch churn limit for core entry.
-  # `process_effective_balance_updates` has already run, so the total active
-  # balance differs from what the rest of the epoch uses: don't read a cached
-  # value from before the update, and don't leave the new one behind
-  let epoch = get_current_epoch(state)
-  cache.total_active_balance.del epoch
-  let churn_limit = get_exit_churn_limit(cfg, state, cache)
-  cache.total_active_balance.del epoch
-  churn_limit
+    cfg: RuntimeConfig, state: izar.BeaconState): Gwei =
+  ## Return the per-epoch churn limit for core entry, rounded to
+  ## ``EFFECTIVE_BALANCE_INCREMENT``.
+  let churn = max(
+    cfg.MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA.Gwei,
+    get_total_core_balance(state) div cfg.CORE_ENTRY_CHURN_LIMIT_QUOTIENT
+  )
+  churn - churn mod EFFECTIVE_BALANCE_INCREMENT.Gwei
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/beacon-chain.md#new-compute_core_indices_and_update_churn
 func compute_core_indices_and_update_churn(
@@ -1605,7 +1594,7 @@ func compute_core_indices_and_update_churn(
   if is_in_inactivity_leak(get_finality_delay(state)) and core.len > 0:
     return core
   var budget =
-    state.core_entry_balance + get_core_entry_churn_limit(cfg, state, cache)
+    state.core_entry_balance + get_core_entry_churn_limit(cfg, state)
 
   let seed = get_seed(state, epoch, DOMAIN_ORBIT)
   var staying = newSeqOfCap[CoreRank](core.len)

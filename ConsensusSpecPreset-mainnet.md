@@ -3895,6 +3895,7 @@ ConsensusSpecPreset-mainnet
 + EF - Izar - Fork - fork_no_consolidations [Preset: mainnet]                                OK
 + EF - Izar - Fork - fork_no_registrations [Preset: mainnet]                                 OK
 + EF - Izar - Fork - fork_partially_registered [Preset: mainnet]                             OK
++ EF - Izar - Fork - fork_pending_bls_withdrawal_credentials [Preset: mainnet]               OK
 + EF - Izar - Fork - fork_pending_consolidation_ignores_slashed_source [Preset: mainnet]     OK
 + EF - Izar - Fork - fork_pending_consolidation_not_registered [Preset: mainnet]             OK
 + EF - Izar - Fork - fork_pending_consolidation_without_pq_consolidations [Preset: mainnet]  OK
@@ -3902,6 +3903,7 @@ ConsensusSpecPreset-mainnet
 + EF - Izar - Fork - fork_pending_new_validator_deposit_xmss_pubkey [Preset: mainnet]        OK
 + EF - Izar - Fork - fork_pending_top_up_deposit [Preset: mainnet]                           OK
 + EF - Izar - Fork - fork_pending_top_up_deposit_not_registered [Preset: mainnet]            OK
++ EF - Izar - Fork - fork_pending_top_up_refunded_to_validator [Preset: mainnet]             OK
 + EF - Izar - Fork - fork_pq_consolidation_ignores_consolidating_target [Preset: mainnet]    OK
 + EF - Izar - Fork - fork_pq_consolidation_ignores_exiting_source [Preset: mainnet]          OK
 + EF - Izar - Fork - fork_pq_consolidation_ignores_exiting_target [Preset: mainnet]          OK
@@ -3918,9 +3920,12 @@ ConsensusSpecPreset-mainnet
 + EF - Izar - Fork - fork_registrations_out_of_index_order [Preset: mainnet]                 OK
 + EF - Izar - Fork - fork_slashed_validator_not_registered [Preset: mainnet]                 OK
 + EF - Izar - Fork - fork_slashed_validator_not_registered_late_withdrawable [Preset: mainne OK
++ EF - Izar - Fork - fork_sweep_threshold_below_effective_balance_raised [Preset: mainnet]   OK
 + EF - Izar - Fork - fork_unregistered_builder_payment_paid [Preset: mainnet]                OK
 + EF - Izar - Fork - fork_unregistered_exited_validator_keeps_exit [Preset: mainnet]         OK
 + EF - Izar - Fork - fork_unregistered_scheduled_validator_not_in_core [Preset: mainnet]     OK
++ EF - Izar - Fork - fork_unregistered_validator_withdrawable_at_fork_epoch [Preset: mainnet OK
++ EF - Izar - Fork - fork_validator_versions [Preset: mainnet]                               OK
 + EF - Izar - Fork - fork_waiting_registered_validator_keeps_waiting [Preset: mainnet]       OK
 ```
 ## EF - Izar - Operations - Attestation  [Preset: mainnet]
@@ -4034,16 +4039,8 @@ ConsensusSpecPreset-mainnet
 ```
 ## EF - Izar - Operations - Builder Deposit Request  [Preset: mainnet]
 ```diff
-+ [Valid]   EF - Izar - Operations - Builder Deposit Request - bls_named_deposit_creates_exi OK
-+ [Valid]   EF - Izar - Operations - Builder Deposit Request - bls_named_deposit_for_key_tak OK
-+ [Valid]   EF - Izar - Operations - Builder Deposit Request - bls_named_deposit_tops_up_its OK
-+ [Valid]   EF - Izar - Operations - Builder Deposit Request - bls_named_deposit_with_other_ OK
-+ [Valid]   EF - Izar - Operations - Builder Deposit Request - new_builder_deposit_ignores_s OK
 + [Valid]   EF - Izar - Operations - Builder Deposit Request - new_builder_gets_the_key_its_ OK
 + [Valid]   EF - Izar - Operations - Builder Deposit Request - new_builder_with_all_zero_key OK
-+ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
-+ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
-+ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
 + [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
 + [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
 + [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
@@ -4079,30 +4076,12 @@ ConsensusSpecPreset-mainnet
 ```
 ## EF - Izar - Operations - Consolidation Request  [Preset: mainnet]
 ```diff
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_churn_is_share_of OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_not_enough_consolidat OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - self_consolidation_is_ignored   OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - switch_to_compounding_exited_so OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - switch_to_compounding_inactive_ OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - switch_to_compounding_unknown_s OK
-```
-## EF - Izar - Operations - Deposit Request  [Preset: mainnet]
-```diff
-+ [Valid]   EF - Izar - Operations - Deposit Request - bls_deposit_request_is_ignored        OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request__builder_cred OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request__builder_pubk OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request__builder_pubk OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_eth1_credenti OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_extra_gwei    OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_greater_than_ OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_invalid_sig   OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_max_effective OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_min_activatio OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_pending_depos OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_top_up_invali OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_top_up_min_ac OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_top_up_still_ OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_undefined_cre OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - xmss_deposit_request                  OK
 ```
 ## EF - Izar - Operations - Execution Payload Bid  [Preset: mainnet]
 ```diff
@@ -4128,6 +4107,7 @@ ConsensusSpecPreset-mainnet
 ```
 ## EF - Izar - Operations - Parent Execution Payload  [Preset: mainnet]
 ```diff
++ [Invalid] EF - Izar - Operations - Parent Execution Payload - pre_fork_parent_cannot_inclu OK
 + [Invalid] EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - deposit_requests_greater_tha OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - max_builder_deposit_requests OK
@@ -4135,11 +4115,12 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - max_consolidation_requests   OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - max_withdrawal_requests      OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_builder_pq_re OK
-+ [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_deposit_proce OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_late_registra OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_legacy_deposi OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_registered_va OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_xmss_deposits OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_xmss_top_ups_ OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - pre_fork_parent_requests     OK
-+ [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
@@ -4208,6 +4189,7 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Izar - Operations - Withdrawal Request - basic_withdrawal_request           OK
 + [Valid]   EF - Izar - Operations - Withdrawal Request - basic_withdrawal_request_with_comp OK
 + [Valid]   EF - Izar - Operations - Withdrawal Request - basic_withdrawal_request_with_firs OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - exit_churn_is_share_of_core_stake  OK
 + [Valid]   EF - Izar - Operations - Withdrawal Request - full_exit_request                  OK
 + [Valid]   EF - Izar - Operations - Withdrawal Request - full_exit_request_bls_pubkey_ignor OK
 + [Valid]   EF - Izar - Operations - Withdrawal Request - full_exit_request_has_partial_with OK
@@ -4232,10 +4214,9 @@ ConsensusSpecPreset-mainnet
 ## EF - Izar - Operations - Withdrawals  [Preset: mainnet]
 ```diff
 + [Valid]   EF - Izar - Operations - Withdrawals - all_builder_withdrawals_zero_balance      OK
-+ [Valid]   EF - Izar - Operations - Withdrawals - builder_and_pending_leave_room_for_sweep  OK
-+ [Valid]   EF - Izar - Operations - Withdrawals - builder_max_minus_one_plus_one_regular    OK
 + [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_after_pending_withdrawal    OK
 + [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_index_wrap_around           OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_leaves_pending_payments     OK
 + [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_not_withdrawable_skipped    OK
 + [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_withdrawals_limit           OK
 + [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_zero_balance_skipped        OK
@@ -4245,15 +4226,15 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - Izar - Operations - Withdrawals - builder_withdrawals_processed_order       OK
 + [Valid]   EF - Izar - Operations - Withdrawals - builder_zero_withdrawal_amount            OK
 + [Valid]   EF - Izar - Operations - Withdrawals - compounding_validator_partial_withdrawal  OK
-+ [Valid]   EF - Izar - Operations - Withdrawals - duplicate_builder_index_in_pending_withdr OK
 + [Valid]   EF - Izar - Operations - Withdrawals - early_return_empty_parent_block           OK
 + [Valid]   EF - Izar - Operations - Withdrawals - empty_parent_preserves_populated_expected OK
 + [Valid]   EF - Izar - Operations - Withdrawals - full_pending_withdrawals_but_first_skippe OK
 + [Valid]   EF - Izar - Operations - Withdrawals - full_pending_withdrawals_but_first_skippe OK
 + [Valid]   EF - Izar - Operations - Withdrawals - full_pending_withdrawals_but_first_skippe OK
++ [Valid]   EF - Izar - Operations - Withdrawals - legacy_refunds_leave_room_for_partial_wit OK
++ [Valid]   EF - Izar - Operations - Withdrawals - legacy_refunds_share_builder_withdrawal_l OK
 + [Valid]   EF - Izar - Operations - Withdrawals - maximum_withdrawals_per_payload_limit     OK
 + [Valid]   EF - Izar - Operations - Withdrawals - multiple_builder_sweep_withdrawals        OK
-+ [Valid]   EF - Izar - Operations - Withdrawals - multiple_builder_withdrawals              OK
 + [Valid]   EF - Izar - Operations - Withdrawals - no_builders_max_pending_with_sweep_spillo OK
 + [Valid]   EF - Izar - Operations - Withdrawals - no_builders_no_pending_max_sweep_withdraw OK
 + [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_compound OK
@@ -4355,6 +4336,8 @@ ConsensusSpecPreset-mainnet
 +   Testing    HistoricalSummary                                                             OK
 +   Testing    IndexedAttestation                                                            OK
 +   Testing    KZGProofs                                                                     OK
++   Testing    LegacyBuilderDepositRequest                                                   OK
++   Testing    LegacyBuilderDepositRequests                                                  OK
 +   Testing    MatrixEntry                                                                   OK
 +   Testing    NewPayloadRequest                                                             OK
 +   Testing    PartialDataColumnGroupID                                                      OK
@@ -4363,8 +4346,8 @@ ConsensusSpecPreset-mainnet
 +   Testing    PayloadAttestationData                                                        OK
 +   Testing    PayloadAttestationMessage                                                     OK
 +   Testing    PendingConsolidation                                                          OK
-+   Testing    PendingDeposit                                                                OK
 +   Testing    PendingPartialWithdrawal                                                      OK
++   Testing    PendingValidatorDeposit                                                       OK
 +   Testing    PowBlock                                                                      OK
 +   Testing    ProposerPreferences                                                           OK
 +   Testing    ProposerSlashing                                                              OK
@@ -4378,6 +4361,8 @@ ConsensusSpecPreset-mainnet
 +   Testing    SingleAttestation                                                             OK
 +   Testing    Transactions                                                                  OK
 +   Testing    Validator                                                                     OK
++   Testing    ValidatorDepositRequest                                                       OK
++   Testing    ValidatorDepositRequests                                                      OK
 +   Testing    ValidatorPQRegistrationRequest                                                OK
 +   Testing    ValidatorPQRegistrationRequests                                               OK
 +   Testing    Withdrawal                                                                    OK
@@ -4413,6 +4398,8 @@ ConsensusSpecPreset-mainnet
 + EF - Izar - Transition - normal_transition [Preset: mainnet]                               OK
 + EF - Izar - Transition - simple_transition [Preset: mainnet]                               OK
 + EF - Izar - Transition - transition_earlier_forks_at_genesis [Preset: mainnet]             OK
++ EF - Izar - Transition - transition_exited_builder_with_more_payments_than_a_payload_pays  OK
++ EF - Izar - Transition - transition_exited_builder_with_payment_behind_refunds [Preset: ma OK
 + EF - Izar - Transition - transition_full_last_pre_fork_payload [Preset: mainnet]           OK
 + EF - Izar - Transition - transition_full_last_pre_fork_payload_registration_ignored [Prese OK
 + EF - Izar - Transition - transition_full_last_pre_fork_payload_with_pq_key_change [Preset: OK
@@ -4427,7 +4414,6 @@ ConsensusSpecPreset-mainnet
 + EF - Izar - Transition - transition_with_attester_slashing_right_after_fork [Preset: mainn OK
 + EF - Izar - Transition - transition_with_attester_slashing_right_before_fork [Preset: main OK
 + EF - Izar - Transition - transition_with_btec_right_before_fork [Preset: mainnet]          OK
-+ EF - Izar - Transition - transition_with_deposit_request_right_after_fork [Preset: mainnet OK
 + EF - Izar - Transition - transition_with_finality [Preset: mainnet]                        OK
 + EF - Izar - Transition - transition_with_leaking_at_fork [Preset: mainnet]                 OK
 + EF - Izar - Transition - transition_with_leaking_pre_fork [Preset: mainnet]                OK
@@ -4468,6 +4454,9 @@ ConsensusSpecPreset-mainnet
 + Light client - Single merkle proof - mainnet/gloas/light_client/single_merkle_proof/Beacon OK
 + Light client - Single merkle proof - mainnet/gloas/light_client/single_merkle_proof/Beacon OK
 + Light client - Single merkle proof - mainnet/heze/light_client/single_merkle_proof/BeaconB OK
++ Light client - Single merkle proof - mainnet/heze/light_client/single_merkle_proof/BeaconS OK
++ Light client - Single merkle proof - mainnet/heze/light_client/single_merkle_proof/BeaconS OK
++ Light client - Single merkle proof - mainnet/heze/light_client/single_merkle_proof/BeaconS OK
 ```
 ## EF - Merkle proof [Preset: mainnet]
 ```diff
@@ -4535,29 +4524,21 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_attester_slashing__valid                                                     OK
 + heze - gossip_attester_slashing__valid_before_activation_epoch                             OK
 + izar - gossip_attester_slashing__ignore_already_seen                                       OK
-+ izar - gossip_attester_slashing__ignore_before_upgrade                                     OK
++ izar - gossip_attester_slashing__ignore_at_activation_epoch                                OK
 + izar - gossip_attester_slashing__ignore_empty_attesting_indices_1                          OK
-+ izar - gossip_attester_slashing__reject_duplicate_index_1                                  OK
-+ izar - gossip_attester_slashing__reject_duplicate_index_2                                  OK
-+ izar - gossip_attester_slashing__reject_index_out_of_range_1                               OK
-+ izar - gossip_attester_slashing__reject_index_out_of_range_2                               OK
-+ izar - gossip_attester_slashing__reject_index_out_of_range_2_before_unsorted_indices_1     OK
-+ izar - gossip_attester_slashing__reject_invalid_signature_1                                OK
-+ izar - gossip_attester_slashing__reject_invalid_signature_1_before_2                       OK
-+ izar - gossip_attester_slashing__reject_invalid_signature_2                                OK
++ izar - gossip_attester_slashing__ignore_empty_attesting_indices_2                          OK
++ izar - gossip_attester_slashing__ignore_not_slashable_data                                 OK
++ izar - gossip_attester_slashing__ignore_valid                                              OK
++ izar - gossip_attester_slashing__reject_attesting_index_out_of_range_1                     OK
++ izar - gossip_attester_slashing__reject_attesting_index_out_of_range_2                     OK
++ izar - gossip_attester_slashing__reject_invalid_attestation_1                              OK
++ izar - gossip_attester_slashing__reject_invalid_attestation_2                              OK
 + izar - gossip_attester_slashing__reject_no_slashable_validators                            OK
-+ izar - gossip_attester_slashing__reject_no_slashable_validators_before_invalid_signature   OK
 + izar - gossip_attester_slashing__reject_not_slashable_data                                 OK
-+ izar - gossip_attester_slashing__reject_one_signature_extra_1                              OK
-+ izar - gossip_attester_slashing__reject_one_signature_extra_2                              OK
-+ izar - gossip_attester_slashing__reject_one_signature_short_1                              OK
-+ izar - gossip_attester_slashing__reject_one_signature_short_2                              OK
-+ izar - gossip_attester_slashing__reject_too_many_signatures                                OK
 + izar - gossip_attester_slashing__reject_unsorted_indices_1                                 OK
 + izar - gossip_attester_slashing__reject_unsorted_indices_2                                 OK
-+ izar - gossip_attester_slashing__reject_unsorted_indices_2_before_invalid_signature_1      OK
-+ izar - gossip_attester_slashing__reject_wrong_signature_count_1_before_unsorted_indices_2  OK
 + izar - gossip_attester_slashing__valid                                                     OK
++ izar - gossip_attester_slashing__valid_before_activation_epoch                             OK
 ```
 ## EF - Networking - Gossip - BLS To Execution Change [Preset: mainnet]
 ```diff
@@ -4754,6 +4735,8 @@ ConsensusSpecPreset-mainnet
 + gloas - gossip_beacon_attestation__reject_block_failed_validation                          OK
 + gloas - gossip_beacon_attestation__reject_committee_index_out_of_range                     OK
 + gloas - gossip_beacon_attestation__reject_data_index_too_high                              OK
++ gloas - gossip_beacon_attestation__reject_data_index_too_high_block_pending                OK
++ gloas - gossip_beacon_attestation__reject_data_index_too_high_block_unseen                 OK
 + gloas - gossip_beacon_attestation__reject_epoch_mismatch                                   OK
 + gloas - gossip_beacon_attestation__reject_invalid_signature                                OK
 + gloas - gossip_beacon_attestation__reject_payload_failed_el_validation                     OK
@@ -4786,6 +4769,8 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_beacon_attestation__reject_block_failed_validation                           OK
 + heze - gossip_beacon_attestation__reject_committee_index_out_of_range                      OK
 + heze - gossip_beacon_attestation__reject_data_index_too_high                               OK
++ heze - gossip_beacon_attestation__reject_data_index_too_high_block_pending                 OK
++ heze - gossip_beacon_attestation__reject_data_index_too_high_block_unseen                  OK
 + heze - gossip_beacon_attestation__reject_epoch_mismatch                                    OK
 + heze - gossip_beacon_attestation__reject_invalid_signature                                 OK
 + heze - gossip_beacon_attestation__reject_payload_failed_el_validation                      OK
@@ -4822,6 +4807,8 @@ ConsensusSpecPreset-mainnet
 + izar - gossip_beacon_attestation__reject_block_failed_validation                           OK
 + izar - gossip_beacon_attestation__reject_committee_index_out_of_range                      OK
 + izar - gossip_beacon_attestation__reject_data_index_too_high                               OK
++ izar - gossip_beacon_attestation__reject_data_index_too_high_block_pending                 OK
++ izar - gossip_beacon_attestation__reject_data_index_too_high_block_unseen                  OK
 + izar - gossip_beacon_attestation__reject_epoch_mismatch                                    OK
 + izar - gossip_beacon_attestation__reject_invalid_signature                                 OK
 + izar - gossip_beacon_attestation__reject_payload_failed_el_validation                      OK
@@ -4967,6 +4954,7 @@ ConsensusSpecPreset-mainnet
 + gloas - gossip_data_column_sidecar__ignore_already_seen                                    OK
 + gloas - gossip_data_column_sidecar__ignore_block_unseen                                    OK
 + gloas - gossip_data_column_sidecar__ignore_future_slot                                     OK
++ gloas - gossip_data_column_sidecar__ignore_not_later_than_finalized_slot                   OK
 + gloas - gossip_data_column_sidecar__reject_block_failed_validation                         OK
 + gloas - gossip_data_column_sidecar__reject_invalid_kzg_proofs                              OK
 + gloas - gossip_data_column_sidecar__reject_invalid_sidecar                                 OK
@@ -4979,6 +4967,7 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_data_column_sidecar__ignore_already_seen                                     OK
 + heze - gossip_data_column_sidecar__ignore_block_unseen                                     OK
 + heze - gossip_data_column_sidecar__ignore_future_slot                                      OK
++ heze - gossip_data_column_sidecar__ignore_not_later_than_finalized_slot                    OK
 + heze - gossip_data_column_sidecar__reject_block_failed_validation                          OK
 + heze - gossip_data_column_sidecar__reject_invalid_kzg_proofs                               OK
 + heze - gossip_data_column_sidecar__reject_invalid_sidecar                                  OK
@@ -4991,6 +4980,7 @@ ConsensusSpecPreset-mainnet
 + izar - gossip_data_column_sidecar__ignore_already_seen                                     OK
 + izar - gossip_data_column_sidecar__ignore_block_unseen                                     OK
 + izar - gossip_data_column_sidecar__ignore_future_slot                                      OK
++ izar - gossip_data_column_sidecar__ignore_not_later_than_finalized_slot                    OK
 + izar - gossip_data_column_sidecar__reject_block_failed_validation                          OK
 + izar - gossip_data_column_sidecar__reject_invalid_kzg_proofs                               OK
 + izar - gossip_data_column_sidecar__reject_invalid_sidecar                                  OK
@@ -5427,6 +5417,7 @@ ConsensusSpecPreset-mainnet
 + fulu - gossip_sync_committee_contribution_and_proof__valid                                 OK
 + fulu - gossip_sync_committee_contribution_and_proof__valid_at_period_boundary              OK
 + fulu - gossip_sync_committee_contribution_and_proof__valid_non_superset_contribution       OK
++ fulu - gossip_sync_committee_contribution_and_proof__valid_pre_fork_head_state             OK
 + gloas - gossip_sync_committee_contribution_and_proof__ignore_duplicate_aggregator          OK
 + gloas - gossip_sync_committee_contribution_and_proof__ignore_future_slot                   OK
 + gloas - gossip_sync_committee_contribution_and_proof__ignore_past_slot                     OK
@@ -5442,6 +5433,7 @@ ConsensusSpecPreset-mainnet
 + gloas - gossip_sync_committee_contribution_and_proof__valid                                OK
 + gloas - gossip_sync_committee_contribution_and_proof__valid_at_period_boundary             OK
 + gloas - gossip_sync_committee_contribution_and_proof__valid_non_superset_contribution      OK
++ gloas - gossip_sync_committee_contribution_and_proof__valid_pre_fork_head_state            OK
 + heze - gossip_sync_committee_contribution_and_proof__ignore_duplicate_aggregator           OK
 + heze - gossip_sync_committee_contribution_and_proof__ignore_future_slot                    OK
 + heze - gossip_sync_committee_contribution_and_proof__ignore_past_slot                      OK
@@ -5457,6 +5449,7 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_sync_committee_contribution_and_proof__valid                                 OK
 + heze - gossip_sync_committee_contribution_and_proof__valid_at_period_boundary              OK
 + heze - gossip_sync_committee_contribution_and_proof__valid_non_superset_contribution       OK
++ heze - gossip_sync_committee_contribution_and_proof__valid_pre_fork_head_state             OK
 ```
 ## EF - Networking - Gossip - Sync Committee Message [Preset: mainnet]
 ```diff
@@ -5468,6 +5461,7 @@ ConsensusSpecPreset-mainnet
 + fulu - gossip_sync_committee_message__reject_validator_index_out_of_range                  OK
 + fulu - gossip_sync_committee_message__reject_wrong_subnet                                  OK
 + fulu - gossip_sync_committee_message__valid                                                OK
++ fulu - gossip_sync_committee_message__valid_pre_fork_head_state                            OK
 + gloas - gossip_sync_committee_message__ignore_duplicate                                    OK
 + gloas - gossip_sync_committee_message__ignore_far_future_slot                              OK
 + gloas - gossip_sync_committee_message__ignore_future_slot                                  OK
@@ -5476,6 +5470,7 @@ ConsensusSpecPreset-mainnet
 + gloas - gossip_sync_committee_message__reject_validator_index_out_of_range                 OK
 + gloas - gossip_sync_committee_message__reject_wrong_subnet                                 OK
 + gloas - gossip_sync_committee_message__valid                                               OK
++ gloas - gossip_sync_committee_message__valid_pre_fork_head_state                           OK
 + heze - gossip_sync_committee_message__ignore_duplicate                                     OK
 + heze - gossip_sync_committee_message__ignore_far_future_slot                               OK
 + heze - gossip_sync_committee_message__ignore_future_slot                                   OK
@@ -5484,6 +5479,7 @@ ConsensusSpecPreset-mainnet
 + heze - gossip_sync_committee_message__reject_validator_index_out_of_range                  OK
 + heze - gossip_sync_committee_message__reject_wrong_subnet                                  OK
 + heze - gossip_sync_committee_message__valid                                                OK
++ heze - gossip_sync_committee_message__valid_pre_fork_head_state                            OK
 ```
 ## EF - Networking - Gossip - Voluntary Exit [Preset: mainnet]
 ```diff
@@ -8257,13 +8253,10 @@ ConsensusSpecPreset-mainnet
 + Pending deposits - apply_pending_deposit_top_up__less_effective_balance [Preset: mainnet]  OK
 + Pending deposits - apply_pending_deposit_top_up__min_activation_balance [Preset: mainnet]  OK
 + Pending deposits - apply_pending_deposit_under_min_activation [Preset: mainnet]            OK
-+ Pending deposits - new_bls_withdrawal_credentials_consumes_churn [Preset: mainnet]         OK
-+ Pending deposits - new_bls_withdrawal_credentials_count_toward_deposit_limit [Preset: main OK
-+ Pending deposits - new_bls_withdrawal_credentials_invalid_signature [Preset: mainnet]      OK
-+ Pending deposits - new_bls_withdrawal_credentials_valid_signature [Preset: mainnet]        OK
-+ Pending deposits - new_validator_bls_named_deposit_gets_legacy_key [Preset: mainnet]       OK
-+ Pending deposits - new_validator_bls_named_deposits_other_credentials [Preset: mainnet]    OK
++ Pending deposits - deposit_churn_is_share_of_core_stake [Preset: mainnet]                  OK
++ Pending deposits - deposit_churn_minimum [Preset: mainnet]                                 OK
 + Pending deposits - new_validator_deposit_consumes_churn [Preset: mainnet]                  OK
++ Pending deposits - pending_deposits_per_epoch_limit [Preset: mainnet]                      OK
 + Pending deposits - process_pending_deposits_balance_above_churn [Preset: mainnet]          OK
 + Pending deposits - process_pending_deposits_balance_equal_churn [Preset: mainnet]          OK
 + Pending deposits - process_pending_deposits_mixture_of_skipped_and_above_churn [Preset: ma OK
@@ -8274,17 +8267,12 @@ ConsensusSpecPreset-mainnet
 + Pending deposits - process_pending_deposits_preexisting_churn [Preset: mainnet]            OK
 + Pending deposits - process_pending_deposits_skipped_deposit_exiting_validator [Preset: mai OK
 + Pending deposits - process_pending_deposits_withdrawable_validator_not_churned [Preset: ma OK
-+ Pending deposits - repeat_deposit_to_new_legacy_validator_is_postponed [Preset: mainnet]   OK
 + Pending deposits - top_up_deposit_names_xmss_pubkey [Preset: mainnet]                      OK
 + Pending deposits - top_up_exited_validator_postponed [Preset: mainnet]                     OK
 + Pending deposits - top_up_withdrawable_validator_applied_without_churn [Preset: mainnet]   OK
 + Pending deposits - xmss_deposit_below_activation_balance [Preset: mainnet]                 OK
 + Pending deposits - xmss_deposit_creates_entrant [Preset: mainnet]                          OK
 + Pending deposits - xmss_deposit_existing_key_tops_up [Preset: mainnet]                     OK
-```
-## EF - izar - Epoch Processing - Pending deposits churn [Preset: mainnet]
-```diff
-+ Pending deposits churn - activation_churn__less_than_cap [Preset: mainnet]                 OK
 ```
 ## EF - izar - Epoch Processing - Proposer lookahead [Preset: mainnet]
 ```diff
@@ -8427,9 +8415,6 @@ ConsensusSpecPreset-mainnet
 ## EF - izar - Sanity - Blocks  [Preset: mainnet]
 ```diff
 + [Invalid] EF - izar - Sanity - Blocks - invalid_all_zeroed_sig [Preset: mainnet]           OK
-+ [Invalid] EF - izar - Sanity - Blocks - invalid_attester_slashing_signatures_one_over_limi OK
-+ [Invalid] EF - izar - Sanity - Blocks - invalid_attester_slashing_signatures_over_limit [P OK
-+ [Invalid] EF - izar - Sanity - Blocks - invalid_duplicate_attester_slashing_same_block [Pr OK
 + [Invalid] EF - izar - Sanity - Blocks - invalid_duplicate_proposer_slashings_same_block [P OK
 + [Invalid] EF - izar - Sanity - Blocks - invalid_incorrect_block_sig [Preset: mainnet]      OK
 + [Invalid] EF - izar - Sanity - Blocks - invalid_incorrect_proposer_index_sig_from_expected OK
@@ -8445,7 +8430,6 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - izar - Sanity - Blocks - attestation [Preset: mainnet]                      OK
 + [Valid]   EF - izar - Sanity - Blocks - attestations_after_missed_slot_use_applied_parent_ OK
 + [Valid]   EF - izar - Sanity - Blocks - attester_slashing [Preset: mainnet]                OK
-+ [Valid]   EF - izar - Sanity - Blocks - attester_slashings_of_one_validator_at_count_limit OK
 + [Valid]   EF - izar - Sanity - Blocks - balance_driven_status_transitions [Preset: mainnet OK
 + [Valid]   EF - izar - Sanity - Blocks - builder_payment_after_missed_epochs [Preset: mainn OK
 + [Valid]   EF - izar - Sanity - Blocks - builder_payment_removed_when_proposer_slashes_itse OK
@@ -8470,8 +8454,6 @@ ConsensusSpecPreset-mainnet
 + [Valid]   EF - izar - Sanity - Blocks - missed_payload_next_block_without_withdrawals_unsa OK
 + [Valid]   EF - izar - Sanity - Blocks - missed_payload_recovery_resumes_with_remaining_wit OK
 + [Valid]   EF - izar - Sanity - Blocks - missed_payload_recovery_resumes_without_remaining_ OK
-+ [Valid]   EF - izar - Sanity - Blocks - multiple_attester_slashings_no_overlap [Preset: ma OK
-+ [Valid]   EF - izar - Sanity - Blocks - multiple_attester_slashings_partial_overlap [Prese OK
 + [Valid]   EF - izar - Sanity - Blocks - multiple_different_proposer_slashings_same_block [ OK
 + [Valid]   EF - izar - Sanity - Blocks - outside_attesting_set_proposes_blocks [Preset: mai OK
 + [Valid]   EF - izar - Sanity - Blocks - partial_withdrawal_in_epoch_transition [Preset: ma OK
@@ -9001,12 +8983,14 @@ ConsensusSpecPreset-mainnet
 + ForkChoice - mainnet/izar/fork_choice/on_attestation/pyspec_tests/validate_on_attestation_ OK
 + ForkChoice - mainnet/izar/fork_choice/on_attestation/pyspec_tests/validate_on_attestation_ OK
 + ForkChoice - mainnet/izar/fork_choice/on_block/pyspec_tests/basic                          OK
-+ ForkChoice - mainnet/izar/fork_choice/on_block/pyspec_tests/on_block_accepts_attester_slas OK
 + ForkChoice - mainnet/izar/fork_choice/on_block/pyspec_tests/on_block_accepts_proposer_slas OK
++ ForkChoice - mainnet/izar/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_act OK
++ ForkChoice - mainnet/izar/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_bef OK
 + ForkChoice - mainnet/izar/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root       OK
   ForkChoice - mainnet/izar/fork_choice/on_block/pyspec_tests/on_block_future_block          Skip
 + ForkChoice - mainnet/izar/fork_choice/on_block/pyspec_tests/on_block_parent_full_accepts_v OK
 + ForkChoice - mainnet/izar/fork_choice/on_block/pyspec_tests/on_block_parent_full_rejects_u OK
++ ForkChoice - mainnet/izar/fork_choice/on_block/pyspec_tests/on_block_rejects_attester_slas OK
 + ForkChoice - mainnet/izar/fork_choice/on_block/pyspec_tests/on_block_with_attester_slashin OK
 + ForkChoice - mainnet/izar/fork_choice/on_block/pyspec_tests/proposer_boost                 OK
 + ForkChoice - mainnet/izar/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_block  OK
