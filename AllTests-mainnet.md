@@ -597,6 +597,16 @@ AllTests-mainnet
 + load capella state                                                                         OK
 + load deneb block                                                                           OK
 + load deneb state                                                                           OK
++ load electra block                                                                         OK
++ load electra state                                                                         OK
++ load fulu block                                                                            OK
++ load fulu state                                                                            OK
++ load gloas block                                                                           OK
++ load gloas state                                                                           OK
++ load heze block                                                                            OK
++ load heze state                                                                            OK
++ load izar block                                                                            OK
++ load izar state                                                                            OK
 + load phase0 block                                                                          OK
 + load phase0 state                                                                          OK
 + should raise on unknown data                                                               OK
