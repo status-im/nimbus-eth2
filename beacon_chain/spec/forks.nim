@@ -1739,26 +1739,24 @@ func readSszForkedHashedBeaconState*(cfg: RuntimeConfig, data: openArray[byte]):
   # TODO https://github.com/nim-lang/Nim/issues/19357
   result = readSszForkedHashedBeaconState(cfg, header.slot, data)
 
-type
-  ForkedBeaconBlockHeader = object
-    message: uint32 # message offset
-    signature: ValidatorSig
-    slot: Slot # start of BeaconBlock
-
 func readSszForkedSignedBeaconBlock*(
     cfg: RuntimeConfig, data: openArray[byte]):
     ForkedSignedBeaconBlock {.raises: [SerializationError].} =
   ## Helper to read a header from bytes when it's not certain what kind of block
   ## it is
-  const numHeaderBytes = fixedPortionSize(ForkedBeaconBlockHeader)
-  if data.len() < numHeaderBytes:
+  if data.len() < offsetSize:
     raise (ref MalformedSszError)(msg: "Incomplete SignedBeaconBlock header")
-  let header = SSZ.decode(
-    data.toOpenArray(0, numHeaderBytes - 1), ForkedBeaconBlockHeader)
+  let messageOffset = SSZ.decode(data.toOpenArray(0, offsetSize - 1), uint32)
+  if messageOffset.uint64 + sizeof(Slot).uint64 > data.lenu64:
+    raise (ref MalformedSszError)(msg: "Incomplete SignedBeaconBlock header")
+  let
+    slotStart = messageOffset.int
+    slot = SSZ.decode(
+      data.toOpenArray(slotStart, slotStart + sizeof(Slot) - 1), Slot)
 
   # TODO https://github.com/nim-lang/Nim/issues/19357
   result = ForkedSignedBeaconBlock(
-    kind: cfg.consensusForkAtEpoch(header.slot.epoch()))
+    kind: cfg.consensusForkAtEpoch(slot.epoch()))
 
   withBlck(result):
     readSszBytes(data, forkyBlck)
