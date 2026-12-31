@@ -278,6 +278,11 @@ suite "Sync committee pool":
         pool.isSeen(outContribution.message)
         pool.covers(contribution, bid1)
 
+      # Adding a contribution with fewer votes (the best one should be kept)
+      contribution.aggregation_bits.clearBit 10
+      contribution.signature = sig1.toValidatorSig
+      pool.addContribution(outContribution, bid1, sig1)
+
     block:
       # Checking a committee with a signle participant:
       var outContribution: SignedContributionAndProof
@@ -367,6 +372,16 @@ suite "Sync committee pool":
       let sig = aggregate [sig1, sig2, sig3]
       check:
         aggregate.sync_committee_bits.countOnes == 3
+        aggregate.sync_committee_signature == sig.toValidatorSig
+
+    block:
+      # Checking for a block that also got votes without a contribution
+      pool.addSyncCommitteeMessage(
+        bid1.slot, bid1, 5, sig1, SyncSubcommitteeIndex(2), @[4'u64])
+      let aggregate = pool.produceSyncAggregate(bid1, bid1.slot + 1)
+      let sig = aggregate [sig1, sig2, sig3, sig1]
+      check:
+        aggregate.sync_committee_bits.countOnes == 4
         aggregate.sync_committee_signature == sig.toValidatorSig
 
     # Pruning the data
