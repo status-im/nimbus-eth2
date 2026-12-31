@@ -26,8 +26,12 @@ from stew/staticfor import staticFor
 export
   extras, block_id, eth2_merkleization, eth2_ssz_serialization, forks_light_client,
   presets,
-  phase0, altair, bellatrix, capella, deneb, electra, fulu, gloas, heze, izar,
+  phase0, altair, bellatrix, capella, deneb, electra, fulu, gloas, heze,
   bellatrix_mev, capella_mev, deneb_mev, electra_mev, fulu_mev, gloas_mev
+export izar except
+  Builder, PayloadAttestationMessage, ProposerSlashing, SignedBeaconBlockHeader,
+  SignedExecutionPayloadBid, SignedProposerPreferences, SingleAttestation,
+  SomeProposerSlashing, Validator
 
 # This file contains helpers for dealing with forks - we have two ways we can
 # deal with forks:
@@ -237,6 +241,16 @@ type
     phase0.SignedAggregateAndProof |
     electra.SignedAggregateAndProof |
     gloas.SignedAggregateAndProof
+
+  SomeForkyProposerSlashing* =
+    phase0.SomeProposerSlashing |
+    izar.SomeProposerSlashing
+
+  SomeForkyAttesterSlashing* =
+    phase0.SomeAttesterSlashing |
+    electra.SomeAttesterSlashing |
+    gloas.SomeAttesterSlashing |
+    izar.SomeAttesterSlashing
 
   ForkyAttestation* =
     phase0.Attestation |
@@ -452,6 +466,8 @@ template kind*(
       phase0.TrustedBeaconBlockBody |
       phase0.SigVerifiedSignedBeaconBlock |
       phase0.TrustedSignedBeaconBlock |
+      phase0.SomeProposerSlashing |
+      phase0.SomeAttesterSlashing |
       phase0.AggregateAndProof |
       phase0.SignedAggregateAndProof]): ConsensusFork =
   ConsensusFork.Phase0
@@ -531,6 +547,8 @@ template kind*(
       electra.TrustedBeaconBlockBody |
       electra.SigVerifiedSignedBeaconBlock |
       electra.TrustedSignedBeaconBlock |
+      electra.SomeAttesterSlashing |
+      electra.SingleAttestation |
       electra.AggregateAndProof |
       electra.SignedAggregateAndProof |
       electra_mev.SignedBlindedBeaconBlock]): ConsensusFork =
@@ -567,7 +585,10 @@ template kind*(
       gloas.TrustedBeaconBlockBody |
       gloas.SigVerifiedSignedBeaconBlock |
       gloas.TrustedSignedBeaconBlock |
+      gloas.SomeAttesterSlashing |
+      gloas.PayloadAttestationMessage |
       gloas.SignedExecutionPayloadBid |
+      gloas.SignedProposerPreferences |
       gloas.AggregateAndProof |
       gloas.SignedExecutionPayloadEnvelope |
       gloas.TrustedSignedExecutionPayloadEnvelope |
@@ -607,6 +628,12 @@ template kind*(
       izar.TrustedBeaconBlockBody |
       izar.SigVerifiedSignedBeaconBlock |
       izar.TrustedSignedBeaconBlock |
+      izar.SomeProposerSlashing |
+      izar.SomeAttesterSlashing |
+      izar.SingleAttestation |
+      izar.PayloadAttestationMessage |
+      izar.SignedExecutionPayloadBid |
+      izar.SignedProposerPreferences |
       izar.SignedExecutionPayloadEnvelope |
       izar.TrustedSignedExecutionPayloadEnvelope |
       izar.ExecutionPayloadEnvelope |
@@ -866,7 +893,9 @@ template Forky*(
 template withAll*(
     x: typedesc[ConsensusFork], body: untyped): untyped =
   static: doAssert ConsensusFork.high == ConsensusFork.Izar
-  debugIzarComment "add Izar to withAll (currently only used by tests)"
+  block:
+    const consensusFork {.inject, used.} = ConsensusFork.Izar
+    body
   block:
     const consensusFork {.inject, used.} = ConsensusFork.Heze
     body
@@ -953,8 +982,6 @@ template PayloadAttributes*(
     {.error: "PayloadAttributes unsupported in " & $kind.}
 
 # `eth2_merkleization` cannot import `forks` (circular), so the check is here
-debugHezeComment "actually verify this"
-debugIzarComment "actually verify this"
 static: doAssert ConsensusFork.high == ConsensusFork.Izar,
   "eth2_merkleization has been checked and `hash_tree_root` is up to date"
 
@@ -1178,8 +1205,13 @@ func state_roots*(state: ForkedHashedBeaconState): lent HashArray[Limit SLOTS_PE
 func historical_roots*(state: ForkedHashedBeaconState): lent HashList[Eth2Digest, Limit HISTORICAL_ROOTS_LIMIT] =
   (block: withState(state): addr forkyState.data.historical_roots)[]
 
-func validators*(state: ForkedHashedBeaconState): lent seq[Validator] =
-  (block: withState(state): addr forkyState.data.validators.asSeq)[]
+func validators*(state: ForkedHashedBeaconState): lent seq[phase0.Validator] =
+  (block: withState(state):
+    when consensusFork >= ConsensusFork.Izar:
+      debugIzarComment "Izar validators are `izar.Validator`"
+      raiseAssert "validators: not available for Izar"
+    else:
+      addr forkyState.data.validators.asSeq)[]
 
 func balances*(state: ForkedHashedBeaconState): lent seq[Gwei] =
   (block: withState(state): addr forkyState.data.balances.asSeq)[]
@@ -1347,12 +1379,6 @@ func hash_tree_root*(x: Web3SignerForkedBeaconBlock): Eth2Digest =
 
 func hash_tree_root*(_: Opt[auto]) {.error.}
 
-func signature*(x: ForkedSignedBeaconBlock | ForkedSignedBlindedBeaconBlock): ValidatorSig =
-  withBlck(x): forkyBlck.signature
-
-func signature*(x: ForkedTrustedSignedBeaconBlock): TrustedSig =
-  withBlck(x): forkyBlck.signature
-
 func root*(x: SomeForkedSignedBeaconBlock): lent Eth2Digest =
   (block: withBlck(x): addr forkyBlck.root)[]
 
@@ -1495,9 +1521,10 @@ template toBeaconBlockHeader*(
 
 func toSignedBeaconBlockHeader*(
     signedBlock: SomeForkySignedBeaconBlock |
-                 deneb_mev.SignedBlindedBeaconBlock): SignedBeaconBlockHeader =
+                 deneb_mev.SignedBlindedBeaconBlock
+): phase0.SignedBeaconBlockHeader =
   ## Reduce a given `SignedBeaconBlock` to its `SignedBeaconBlockHeader`.
-  SignedBeaconBlockHeader(
+  phase0.SignedBeaconBlockHeader(
     message: signedBlock.message.toBeaconBlockHeader(),
     signature: signedBlock.signature)
 
@@ -1640,7 +1667,8 @@ static:
   for consensusFork in ConsensusFork:
     withConsensusFork(consensusFork):
       const lcDataFork = lcDataForkAtConsensusFork(consensusFork)
-      when lcDataFork > LightClientDataFork.None:
+      when lcDataFork > LightClientDataFork.None and
+          consensusFork < ConsensusFork.Izar:
         template check(gindex, T: untyped, path: varargs[untyped]): untyped =
           doAssert gindex == consensusFork.T.get_generalized_index(path)
 
@@ -1670,17 +1698,16 @@ static:
         else:
           discard  # Light client data does not track execution data
 
-func getForkSchedule*(cfg: RuntimeConfig): array[8, Fork] =
+func getForkSchedule*(cfg: RuntimeConfig): array[10, Fork] =
   ## This procedure returns list of known and/or scheduled forks.
   ##
   ## This procedure is used by HTTP REST framework and validator client.
   ##
   ## NOTE: Update this procedure when new fork will be scheduled.
-  debugHezeComment "add hezeFork to getForkSchedule"
-  debugIzarComment "add izarFork to getForkSchedule"
   static: doAssert high(ConsensusFork) == ConsensusFork.Izar
   [cfg.genesisFork(), cfg.altairFork(), cfg.bellatrixFork(), cfg.capellaFork(),
-   cfg.denebFork(), cfg.electraFork(), cfg.fuluFork(), cfg.gloasFork()]
+   cfg.denebFork(), cfg.electraFork(), cfg.fuluFork(), cfg.gloasFork(),
+   cfg.hezeFork(), cfg.izarFork()]
 
 type
   # The first few fields of a state, shared across all forks

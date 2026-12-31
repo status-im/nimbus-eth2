@@ -39,6 +39,7 @@ from std/sequtils import toSeq
 from libp2p/protocols/pubsub/gossipsub import
   TopicParams, validateParameters, init
 from ./spec/datatypes/deneb import SignedBeaconBlock
+from ./validators/block_payloads import getSeenProposerPreferences
 
 logScope: topics = "beacnde"
 
@@ -239,7 +240,8 @@ proc setupDatabase(
 
   if genesisState.isNil and checkpointState.isNil:
     fatal "No database and no genesis snapshot found. " &
-      "Please supply a genesis.ssz with the network configuration"
+      "Please supply a genesis.ssz with the network configuration",
+      network = config.eth2Network
     return Opt.none(BeaconChainDB)
 
   if not genesisState.isNil and config.longRangeSync == LongRangeSyncMode.Light:
@@ -590,10 +592,11 @@ proc initFullNode(
     validatorChangePool = newClone(ValidatorChangePool.init(
       dag, attestationPool, onVoluntaryExitAdded, onBLSToExecutionChangeAdded,
       onProposerSlashingAdded, onAttesterSlashingAdded))
-    executionPayloadBidPool = newClone(ExecutionPayloadBidPool.init(dag))
+    executionPayloadBidPool = newClone(
+      ExecutionPayloadBidPool[gloas.SignedExecutionPayloadBid].init(dag))
     payloadAttestationPool = newClone(PayloadAttestationPool.init(dag))
     validatorCustody = ValidatorCustodyRef.init(
-      node.config, node.network, dag, node.attachedValidatorBalanceTotal)
+      node.config, node.network, dag)
 
   let
     fuluColumnQuarantine = newClone(FuluColumnQuarantine.init(
@@ -1149,7 +1152,7 @@ func hasSyncPubKey(node: BeaconNode, epoch: Epoch): auto =
 func getCurrentSyncCommiteeSubnets(
     node: BeaconNode, epoch: Epoch): SyncnetBits =
   let syncCommittee = withState(node.dag.headState):
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       forkyState.data.current_sync_committee
     else:
       return static(default(SyncnetBits))
@@ -1159,7 +1162,7 @@ func getCurrentSyncCommiteeSubnets(
 func getNextSyncCommitteeSubnets(
     node: BeaconNode, epoch: Epoch): SyncnetBits =
   let syncCommittee = withState(node.dag.headState):
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       forkyState.data.next_sync_committee
     else:
       return static(default(SyncnetBits))
@@ -1714,7 +1717,8 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
         # but this risk should be small - this function also prepares the
         # clearance state for the most likely block to be arriving next
         node.consensusManager.prepareNextSlot(
-          nextSlot, sleepAsync(nextSlotCutoff.offset)
+          nextSlot, node.getSeenProposerPreferences(head.bid, nextSlot),
+          sleepAsync(nextSlotCutoff.offset)
         )
       else:
         nil
@@ -1729,9 +1733,10 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
   # above, this will be done just before the next slot starts
   node.updateSyncCommitteeTopics(slot + 1)
 
-  # TODO (cheatfate): This does not include VC provided validators balances.
   node.validatorCustody.updateValidatorCustody(
-    slot, node.attachedValidatorBalanceTotal)
+    slot,
+    toSeq(node.attachedValidators[].indices) &
+      toSeq(node.consensusManager[].actionTracker.knownValidators.keys))
 
   # Update nfd field for BPOs
   node.network.updateNextForkDigest(
@@ -1997,8 +2002,7 @@ proc installMessageValidators(node: BeaconNode) =
                 src: PeerId,
               ): ValidationResult =
                 if node.shouldSyncViaLightClient(node.currentSlot):
-                  when consensusFork >= ConsensusFork.Heze:
-                    debugHezeComment "stub: heze envelopes while syncing via light client"
+                  when consensusFork >= ConsensusFork.Izar:
                     debugIzarComment "stub: izar envelopes while syncing via light client"
                     ValidationResult.Ignore
                   else:

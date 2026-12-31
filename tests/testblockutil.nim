@@ -115,6 +115,16 @@ proc makeDepositData*(
       version == defaultRuntimeConfig.GENESIS_FORK_VERSION:
     cache[i] = result
 
+func attachMerkleProofs*(deposits: var openArray[Deposit]): Eth2Digest =
+  let depositData =
+    HashList[DepositData, Limit(1'i64 shl DEPOSIT_CONTRACT_TREE_DEPTH)].init(
+      deposits.mapIt(it.data))
+  for i, deposit in deposits.mpairs:
+    depositData.build_proof(
+      GeneralizedIndex((2'u64 shl DEPOSIT_CONTRACT_TREE_DEPTH) + i.uint64),
+      deposit.proof).expect("Valid index")
+  hash_tree_root(depositData)
+
 func makeFakeHash*(i: int): Eth2Digest =
   var bytes = uint64(i).toBytesLE()
   static: doAssert sizeof(bytes) <= sizeof(result.data)
@@ -139,11 +149,14 @@ func signBlock(
     slot = blck.slot
     root = hash_tree_root(blck)
     signature =
-      if skipBlsValidation notin flags:
-        get_block_signature(fork, genesis_validators_root, slot, root, privKey)
-        .toValidatorSig()
+      when ForkyBeaconBlock.kind >= ConsensusFork.Izar:
+        default(XMSSSignature)
       else:
-        ValidatorSig()
+        if skipBlsValidation notin flags:
+          get_block_signature(fork, genesis_validators_root, slot, root, privKey)
+          .toValidatorSig()
+        else:
+          ValidatorSig()
   ForkyBeaconBlock.kind.SignedBeaconBlock(message: blck, signature: signature, root: root)
 
 from eth/eip1559 import EIP1559_INITIAL_BASE_FEE, calcEip1599BaseFee
@@ -218,10 +231,10 @@ func makeExecutionPayloadForSigning*(
 
       # Encode and add to payload
       when consensusFork >= ConsensusFork.Gloas:
-        payload.transactions.add(gloas.Transaction.init(rlp.encode(tx)))
+        payload.transactions.add(gloas.Transaction.init(RlpBuf.encode(tx)))
       else:
         doAssert payload.transactions.add(
-          bellatrix.Transaction.init(rlp.encode(tx)))
+          bellatrix.Transaction.init(RlpBuf.encode(tx)))
       # Update gas used (simple estimate: 21000 per transaction)
       payload.gas_used = 21000
 
@@ -383,13 +396,18 @@ proc addTestEngineBlock*(
         )
         consensusFork.SignedExecutionPayloadEnvelope(
           message: msg,
-          signature: get_execution_payload_envelope_signature(
-            state.data.fork,
-            state.data.genesis_validators_root,
-            state.data.slot.epoch,
-            msg,
-            privKey,
-          ).toValidatorSig(),
+          signature:
+            when consensusFork >= ConsensusFork.Izar:
+              debugIzarComment "needs xmss_sign"
+              default(XMSSSignature)
+            else:
+              get_execution_payload_envelope_signature(
+                state.data.fork,
+                state.data.genesis_validators_root,
+                state.data.slot.epoch,
+                msg,
+                privKey,
+              ).toValidatorSig(),
         )
       else:
         default(gloas.SignedExecutionPayloadEnvelope)
@@ -705,7 +723,7 @@ proc makeSyncAggregate(
   let
     syncCommittee =
       withState(state):
-        when consensusFork >= ConsensusFork.Altair:
+        when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
           if (forkyState.data.slot + 1).is_sync_committee_period():
             forkyState.data.next_sync_committee
           else:
@@ -723,12 +741,6 @@ proc makeSyncAggregate(
     rng = HmacDrbgContext.new()
     syncCommitteePool = newClone(SyncCommitteeMsgPool.init(rng, cfg))
 
-  type
-    Aggregator = object
-      subcommitteeIdx: SyncSubcommitteeIndex
-      validatorIdx: ValidatorIndex
-      selectionProof: ValidatorSig
-
   let
     minActiveParticipants =
       if syncCommitteeRatio >= 2.0 / 3: # Ensure supermajority is hit
@@ -737,7 +749,7 @@ proc makeSyncAggregate(
         0
     maxActiveParticipants = (syncCommitteeRatio * SYNC_COMMITTEE_SIZE).int
   var
-    aggregators: seq[Aggregator]
+    messageSignatures: Table[ValidatorIndex, CookedSig]
     numActiveParticipants = 0
   for subcommitteeIdx in SyncSubcommitteeIndex:
     let
@@ -757,15 +769,6 @@ proc makeSyncAggregate(
                 res = i
                 break
             res.ValidatorIndex
-        selectionProofSig = get_sync_committee_selection_proof(
-          fork, genesis_validators_root,
-          slot, subcommitteeIdx,
-          MockPrivKeys[validatorIdx])
-      if is_sync_committee_aggregator(selectionProofSig.toValidatorSig):
-        aggregators.add Aggregator(
-          subcommitteeIdx: subcommitteeIdx,
-          validatorIdx: validatorIdx,
-          selectionProof: selectionProofSig.toValidatorSig)
 
       if numActiveParticipants >= minActiveParticipants and
           rand(1.0) > syncCommitteeRatio:
@@ -780,10 +783,15 @@ proc makeSyncAggregate(
       if positions.len == 0:
         continue
 
-      let signature = get_sync_committee_message_signature(
-        fork, genesis_validators_root,
-        slot, latest_block_id.root,
-        MockPrivKeys[validatorIdx])
+      let signature = messageSignatures.withValue(validatorIdx, signature):
+        signature[]
+      do:
+        let signature = get_sync_committee_message_signature(
+          fork, genesis_validators_root,
+          slot, latest_block_id.root,
+          MockPrivKeys[validatorIdx])
+        messageSignatures[validatorIdx] = signature
+        signature
       syncCommitteePool[].addSyncCommitteeMessage(
         slot,
         latest_block_id,
@@ -791,26 +799,6 @@ proc makeSyncAggregate(
         signature,
         subcommitteeIdx,
         positions)
-
-  for aggregator in aggregators:
-    var contribution: SyncCommitteeContribution
-    if syncCommitteePool[].produceContribution(
-        slot, latest_block_id, aggregator.subcommitteeIdx, contribution):
-      let
-        contributionAndProof = ContributionAndProof(
-          aggregator_index: uint64 aggregator.validatorIdx,
-          contribution: contribution,
-          selection_proof: aggregator.selectionProof)
-        contributionSig = get_contribution_and_proof_signature(
-          fork, genesis_validators_root,
-          contributionAndProof,
-          MockPrivKeys[aggregator.validatorIdx])
-        signedContributionAndProof = SignedContributionAndProof(
-          message: contributionAndProof,
-          signature: contributionSig.toValidatorSig)
-      syncCommitteePool[].addContribution(
-        signedContributionAndProof,
-        latest_block_id, contribution.signature.load.get)
 
   syncCommitteePool[].produceSyncAggregate(latest_block_id, slot + 1)
 

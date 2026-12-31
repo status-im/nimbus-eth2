@@ -9,8 +9,10 @@
 
 import std/typetraits
 import ./spec/crypto
-from ./spec/datatypes/base import Validator, ValidatorIndex, pubkey, `==`
+from ./spec/datatypes/base import ValidatorIndex, `==`
+from ./spec/datatypes/phase0 import Validator, pubkey
 from ./spec/datatypes/gloas import Builder
+from ./spec/datatypes/izar import XMSSPubkey, toRaw
 
 const
   BUCKET_BITS = 9    # >= 13 gets slow to construct
@@ -22,7 +24,7 @@ type
     bucketUpperBounds: array[NUM_BUCKETS, uint] # avoids over/underflow checks
     extraItems*: seq[ValidatorIndex]
 
-template getBucketNumber(h: ValidatorPubKey): uint =
+template getBucketNumber(h: ValidatorPubKey | XMSSPubkey): uint =
   # This assumes https://en.wikipedia.org/wiki/Avalanche_effect for uniform
   # distribution across pubkeys. ValidatorPubKey specifically satisfies this
   # criterion. Can use more input bytes, but it does not affect correctness,
@@ -32,10 +34,11 @@ template getBucketNumber(h: ValidatorPubKey): uint =
   static: doAssert BUCKET_BITS <= 16
 
   const BUCKET_MASK = (NUM_BUCKETS - 1)
-  ((h.blob[0] * 256 + h.blob[1]) and BUCKET_MASK)
+  ((h.toRaw[0] * 256 + h.toRaw[1]) and BUCKET_MASK)
 
 func sortValidatorBuckets*(
-    validators: seq[Builder] | seq[Validator]):
+    validators: seq[Builder] | seq[izar.Builder] | seq[Validator] |
+                seq[izar.Validator]):
     ref BucketSortedValidators {.noinline.} =
   var bucketSizes: array[NUM_BUCKETS, uint]
   for validator in validators:
@@ -70,8 +73,10 @@ func add*(
   bucketSortedValidators.extraItems.add validatorIndex
 
 func findValidatorIndex*(
-    validators: seq[Builder] | seq[Validator], bsv: BucketSortedValidators,
-    pubkey: ValidatorPubKey): Opt[ValidatorIndex] =
+    validators: seq[Builder] | seq[izar.Builder] | seq[Validator] |
+                seq[izar.Validator],
+    bsv: BucketSortedValidators, pubkey: ValidatorPubKey | XMSSPubkey):
+    Opt[ValidatorIndex] =
   for validatorIndex in bsv.extraItems:
     if validators[validatorIndex.distinctBase].pubkey == pubkey:
       return Opt.some validatorIndex

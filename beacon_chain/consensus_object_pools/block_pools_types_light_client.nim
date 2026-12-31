@@ -58,6 +58,10 @@ type
     tailSlot*: Slot
       ## The earliest slot for which light client data is imported.
 
+    sealTailSlot*: Slot
+      ## The earliest slot from which the best `LightClientUpdate` is certain,
+      ## i.e., where finality is available locally.
+
     recentHeaders*: LruCache[BlockId, ForkedLightClientHeader]
     recentBlockData*: LruCache[BlockId, LatestLightClientBlockData]
     recentSyncAggregates*: LruCache[BlockId, SyncAggregate]

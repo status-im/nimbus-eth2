@@ -201,7 +201,7 @@ To change the number of validators and nodes:
 make VALIDATORS=192 NODES=6 USER_NODES=1 local-testnet-minimal
 ```
 
-If you’d like to see the nodes running on separated sub-terminals inside one big window, install [Multitail](https://www.vanheusden.com/multitail/) (if you're on a Mac, follow the instructions [here](https://brewinstall.org/Install-multitail-on-Mac-with-Brew/)), then:
+If you’d like to see the nodes running on separated sub-terminals inside one big window, install [Multitail](https://www.vanheusden.com/multitail/) (if you're on a Mac, install it with [Homebrew](https://formulae.brew.sh/formula/multitail)), then:
 
 
 ```

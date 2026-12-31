@@ -8,7 +8,8 @@
 {.push raises: [], gcsafe.}
 
 import ../datatypes/altair
-from ../datatypes/phase0 import Attestation, AttesterSlashing
+from ../datatypes/phase0 import
+  Attestation, AttesterSlashing, ProposerSlashing
 from ../datatypes/bellatrix import ExecutionPayloadHeader
 from ../eth2_merkleization import hash_tree_root
 

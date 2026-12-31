@@ -16,6 +16,7 @@ import
   ./networking/network_metadata, ./beacon_chain_db_immutable,
   ./spec/[eth2_ssz_serialization,
           eth2_merkleization,
+          beaconstate,
           forks,
           presets,
           state_transition],
@@ -78,6 +79,21 @@ type
     backend: KvStoreRef # kvstore
     stateStore: KvStoreRef # state_no_validators
 
+  GloasValidators {.pure.} = enum
+    ## Between the Gloas fork and its finalization, which validator an index
+    ## points to can depend on the branch. None of this has a use once Gloas is
+    ## finalized.
+    BeforeFork
+      ## No state of that time has been seen
+    Differ
+      ## One has: from here on, the states of before the fork can have
+      ## validators of their own as well
+    JustFinalized
+      ## That time ended while this was running: there can still be states of
+      ## it in memory
+    Finalized
+      ## It was over before this started
+
   BeaconChainDB* = ref object
     ## Database storing resolved blocks and states - resolved blocks are such
     ## blocks that form a chain back to the tail block.
@@ -106,6 +122,12 @@ type
     # queries. (v1.4.0+)
     immutableValidatorsDb*: DbSeq[ImmutableValidatorDataDb2]
     immutableValidators*: seq[ImmutableValidatorData2]
+
+    gloasForkEpoch: Epoch
+    gloasValidators: GloasValidators
+    numFinalizedValidators*: int
+      ## How many of `immutableValidators` every branch agrees on, which is
+      ## only kept track of while `validatorsDiffer`
     firstPostCapellaValidatorIndex: int
 
     checkpoint*: proc() {.gcsafe, raises: [].}
@@ -213,6 +235,8 @@ type
       ## List of pointers to all head blocks in the fork choice. v26.7.0+
     kDataColumnPruneSlot
       ## Data columns before this slot have been pruned
+    kValidatorsCustodyRequirement
+      ## Highest validator custody requirement
 
   BeaconBlockSummary* = object
     ## Cache of beacon block summaries - during startup when we construct the
@@ -701,6 +725,7 @@ proc new*(T: type BeaconChainDB,
     genesisDeposits: genesisDepositsSeq,
     immutableValidatorsDb: immutableValidatorsDb,
     immutableValidators: loadImmutableValidators(immutableValidatorsDb),
+    gloasForkEpoch: cfg.GLOAS_FORK_EPOCH,
     checkpoint: proc() = db.checkpoint(),
     keyValues: keyValues,
     blocks: blocks,
@@ -1064,11 +1089,62 @@ proc delExecutionPayloadEnvelope*(db: BeaconChainDB, root: Eth2Digest): bool =
     deletedBlinded = db.delBlindedExecutionPayloadEnvelope(root)
   deletedFull or deletedBlinded
 
+func validatorsDiffer*(db: BeaconChainDB): bool =
+  db.gloasValidators == GloasValidators.Differ
+
+func trackValidators(db: BeaconChainDB, state: ForkyBeaconState) =
+  db.gloasValidators = GloasValidators.Differ
+  db.numFinalizedValidators =
+    max(db.numFinalizedValidators, finalizedValidatorCount(state))
+
+func sharedValidatorCount*(
+    db: BeaconChainDB, state: ForkyBeaconState): Opt[int] =
+  if db.gloasValidators == GloasValidators.BeforeFork and
+      state.slot.epoch >= db.gloasForkEpoch and
+      state.finalized_checkpoint.epoch < db.gloasForkEpoch:
+    db.trackValidators(state)
+
+  if db.validatorsDiffer:
+    Opt.some(finalizedValidatorCount(state))
+  else:
+    Opt.none(int)
+
+func resumeValidatorKeys*(db: BeaconChainDB, head: ForkyBeaconState) =
+  ## Called with head state when starting from an existing database; keys follow
+  ## head, which might be from a noncanonical branch.
+  if db.gloasValidators == GloasValidators.BeforeFork and
+      db.immutableValidators.len > head.validators.len and
+      db.gloasForkEpoch != FAR_FUTURE_EPOCH and
+      head.finalized_checkpoint.epoch < db.gloasForkEpoch:
+    db.trackValidators(head)
+
 proc updateImmutableValidators*(
-    db: BeaconChainDB, validators: openArray[Validator],
-    afterCapella: static bool) =
+    db: BeaconChainDB, state: ForkyBeaconState, head = false): int =
+  ## Add the new validators of `state`. When validators can differ between
+  ## branches, the ones that `state` shares with every branch replace what
+  ## another branch may have left behind.
   # Must be called before storing a state that references the new validators
-  let numValidators = validators.len
+  const afterCapella = typeof(state).kind >= ConsensusFork.Capella
+  template validators: untyped = state.validators.asSeq
+  let
+    numValidators = validators.len
+    numShared = db.sharedValidatorCount(state)
+
+  var replaced = 0
+  if numShared.isSome:
+    for i in db.numFinalizedValidators ..<
+        min(if head: numValidators else: numShared.get,
+          db.immutableValidators.len):
+      if db.immutableValidators[i].pubkey.toPubKey() != validators[i].pubkey:
+        let immutableValidator = getImmutableValidatorData(validators[i])
+        if not db.db.readOnly:
+          db.immutableValidatorsDb.put(i, ImmutableValidatorDataDb2(
+            pubkey: immutableValidator.pubkey.toUncompressed(),
+            withdrawal_credentials: immutableValidator.withdrawal_credentials))
+        db.immutableValidators[i] = immutableValidator
+        inc replaced
+    db.numFinalizedValidators =
+      max(db.numFinalizedValidators, numShared.get)
 
   while db.immutableValidators.len() < numValidators:
     let immutableValidator =
@@ -1092,6 +1168,32 @@ proc updateImmutableValidators*(
             withdrawal_credentials: credentials))
         assign(db.immutableValidators[i].withdrawal_credentials, credentials)
       inc db.firstPostCapellaValidatorIndex
+
+  if head and state.finalized_checkpoint.epoch >= db.gloasForkEpoch and
+      db.gloasValidators in
+        {GloasValidators.BeforeFork, GloasValidators.Differ}:
+    if not db.validatorsDiffer:
+      db.gloasValidators = GloasValidators.Finalized
+    else:
+      # Remaining branches build on finalized validators, so remove excess from
+      # potential noncanonical branches.
+      db.gloasValidators = GloasValidators.JustFinalized
+      if db.immutableValidators.len > numValidators:
+        if not db.db.readOnly:
+          db.db.exec(
+            "DELETE FROM 'immutable_validators2' WHERE id > " &
+            $numValidators & ";").expectDb()
+          db.immutableValidatorsDb.recordCount = numValidators
+        db.immutableValidators.setLen(numValidators)
+
+  replaced
+
+func updateImmutableValidators*(
+    db: BeaconChainDB, state: izar.BeaconState, head = false): int =
+  # Izar states are stored with their validators, see
+  # `IzarBeaconStateNoImmutableValidators`. The BLS pubkeys in the cache remain
+  # those of the blocks before Izar.
+  0
 
 template BeaconStateNoImmutableValidators(kind: static ConsensusFork): auto =
   when kind == ConsensusFork.Izar:
@@ -1123,8 +1225,7 @@ template toBeaconStateNoImmutableValidators(state: ForkyBeaconState): auto =
 proc putState*(db: BeaconChainDB, key: Eth2Digest, value: ForkyBeaconState) =
   const consensusFork = typeof(value).kind
   doAssert db.statesNoVal[consensusFork] != nil
-  db.updateImmutableValidators(
-    value.validators.asSeq(), consensusFork >= ConsensusFork.Capella)
+  discard db.updateImmutableValidators(value)
   when consensusFork >= ConsensusFork.Bellatrix:
     db.statesNoVal[consensusFork].putSZSSZ(
       key.data, toBeaconStateNoImmutableValidators(value))
@@ -1190,6 +1291,9 @@ proc putHeadBlock*(db: BeaconChainDB, key: Eth2Digest) =
 proc putHeadBlocks*(db: BeaconChainDB, keys: seq[Eth2Digest]) =
   doAssert keys.len > 0
   db.keyValues.putSSZ(subkey(kHeadBlocks), keys)
+
+proc putValidatorsCustodyRequirement*(db: BeaconChainDB, value: uint64) =
+  db.keyValues.putSSZ(subkey(kValidatorsCustodyRequirement), value)
 
 proc putTailBlock*(db: BeaconChainDB, key: Eth2Digest) =
   db.keyValues.putRaw(subkey(kTailBlock), key)
@@ -1382,7 +1486,8 @@ proc getStateOnlyMutableValidators(
     immutableValidators: openArray[ImmutableValidatorData2],
     store: KvStoreRef, key: openArray[byte],
     output: var ForkyBeaconState,
-    rollback: RollbackProc): bool =
+    rollback: RollbackProc,
+    gloasValidators = GloasValidators.BeforeFork): bool =
   ## Load state into `output` - BeaconState is large so we want to avoid
   ## re-allocating it if possible
   ## Return `true` iff the entry was found in the database and `output` was
@@ -1393,7 +1498,15 @@ proc getStateOnlyMutableValidators(
   #      https://github.com/nim-lang/Nim/issues/14126
   const consensusFork = typeof(output).kind
   let
-    prevNumValidators = output.validators.len
+    # The validators that `output` already has can only be left alone when
+    # they're the same on every branch - which those of a state that's been
+    # there since before Gloas was finalized needn't be either
+    prevNumShared =
+      case gloasValidators
+      of GloasValidators.Differ, GloasValidators.JustFinalized:
+        finalizedValidatorCount(output)
+      of GloasValidators.BeforeFork, GloasValidators.Finalized:
+        output.validators.len
     getResult =
       when consensusFork >= ConsensusFork.Bellatrix:
         store.getSZSSZ(key, toBeaconStateNoImmutableValidators(output))
@@ -1402,18 +1515,31 @@ proc getStateOnlyMutableValidators(
 
   case getResult
   of GetResult.found:
-    let numValidators = output.validators.len
-    doAssert immutableValidators.len >= numValidators
+    when consensusFork < ConsensusFork.Izar:
+      let numValidators = output.validators.len
+      if immutableValidators.len < numValidators:
+        # Stored before Gloas finalized with validators that head didn't have;
+        # their keys have been removed.
+        debug "State has validators without keys, not using it",
+          slot = output.slot, validators = numValidators,
+          keys = immutableValidators.len
+        rollback()
+        return false
 
-    for i in prevNumValidators ..< numValidators:
-      # Bypass hash cache invalidation
-      let dstValidator = addr output.validators.data[i]
-      dstValidator.pubkeyData.assign(HashedValidatorPubKey.init(
-        immutableValidators[i].pubkey.toPubKey()))
-      when consensusFork < ConsensusFork.Capella:
-        dstValidator.withdrawal_credentials.assign(
-          immutableValidators[i].withdrawal_credentials)
-      output.validators.clearCaches(i)
+      let numShared =
+        if gloasValidators == GloasValidators.Differ:
+          finalizedValidatorCount(output)
+        else:
+          numValidators
+      for i in min(prevNumShared, numShared) ..< numValidators:
+        # Bypass hash cache invalidation
+        let dstValidator = addr output.validators.data[i]
+        dstValidator.pubkeyData.assign(HashedValidatorPubKey.init(
+          immutableValidators[i].pubkey.toPubKey()))
+        when consensusFork < ConsensusFork.Capella:
+          dstValidator.withdrawal_credentials.assign(
+            immutableValidators[i].withdrawal_credentials)
+        output.validators.clearCaches(i)
 
     true
   of GetResult.notFound:
@@ -1466,10 +1592,25 @@ proc getState*(
   var res =
     db.statesNoVal[consensusFork] != nil and
     db.immutableValidators.getStateOnlyMutableValidators(
-      db.statesNoVal[consensusFork], key.data, output, rollback)
+      db.statesNoVal[consensusFork], key.data, output, rollback,
+      db.gloasValidators)
   when consensusFork < ConsensusFork.Altair:
     # During initial releases phase0, we stored states in a different table
     res = res or db.v0.getState(db.immutableValidators, key, output, rollback)
+  if res:
+    let numShared = db.sharedValidatorCount(output)
+    if numShared.isSome:
+      # The keys of the validators that aren't shared are those of the head
+      if numShared.get < output.validators.len and
+          hash_tree_root(output) != key:
+        notice "State has validators of another branch, not using it",
+          stateRoot = shortLog(key), slot = output.slot,
+          validators = output.validators.len, numShared = numShared.get
+        rollback()
+        return false
+
+      db.numFinalizedValidators =
+        max(db.numFinalizedValidators, numShared.get)
   res
 
 proc getState*(
@@ -1497,6 +1638,23 @@ proc getStateRoot*(db: BeaconChainDB,
   db.stateRoots.getRaw(stateRootKey(root, slot), Eth2Digest) or
     db.v0.getStateRoot(root, slot)
 
+proc getStateSlot*(
+    db: BeaconChainDB, root: Eth2Digest, minSlot: Slot): Opt[Slot] =
+  ## First slot >= `minSlot` for which there is a state of the given block root
+  let stmt = expectDb db.db.prepareStmt(
+    "SELECT key FROM 'state_roots' " &
+    "WHERE key >= ? AND substr(key, 9) == ? " &
+    "ORDER BY key LIMIT 1;",
+    (array[40, byte], array[32, byte]), array[40, byte], managed = false)
+  defer: stmt.dispose()
+
+  var row: stmt.Result
+  for rowRes in stmt.exec((stateRootKey(root, minSlot), root.data), row):
+    expectDb rowRes
+    return ok(Slot(uint64.fromBytesBE(row.toOpenArray(0, 7))))
+
+  return Opt.none(Slot)
+
 proc getStateDiff*(db: BeaconChainDB,
                    root: Eth2Digest): Opt[BeaconStateDiff] =
   result.ok(BeaconStateDiff())
@@ -1520,6 +1678,13 @@ proc getDataColumnPruneSlot*(db: BeaconChainDB): Opt[Slot] =
     Opt.some slot
   else:
     Opt.none(Slot)
+
+proc getValidatorsCustodyRequirement*(db: BeaconChainDB): Opt[uint64] =
+  var res: uint64
+  if db.keyValues.getSSZ(subkey(kValidatorsCustodyRequirement), res) !=
+      GetResult.found:
+    return Opt.none(uint64)
+  Opt.some(res)
 
 proc getTailBlock(db: BeaconChainDBV0): Opt[Eth2Digest] =
   db.backend.getRaw(subkey(kTailBlock), Eth2Digest)

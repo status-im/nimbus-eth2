@@ -118,21 +118,27 @@ func getPayloadAttestationMessageTopic*(forkDigest: ForkDigest): string =
 func getProposerPreferencesTopic*(forkDigest: ForkDigest): string =
   eth2Prefix(forkDigest) & topicProposerPreferencesSuffix
 
-# https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.2/specs/phase0/validator.md#broadcast-attestation
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/phase0/validator.md#broadcast-attestation
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/validator.md#modified-compute_subnet_for_attestation
 func compute_subnet_for_attestation*(
-    committees_per_slot: uint64, slot: Slot, committee_index: CommitteeIndex):
-    SubnetId =
-  ## Compute the correct subnet for an attestation for Phase 0.
+    consensusFork: ConsensusFork, committees_per_slot: uint64, slot: Slot,
+    committee_index: CommitteeIndex): SubnetId =
+  ## Compute the correct subnet for an attestation.
   # Note, this mimics expected future behavior where attestations will be
   # mapped to their shard subnet.
   let
     slots_since_epoch_start = slot.since_epoch_start()
     committees_since_epoch_start =
       committees_per_slot * slots_since_epoch_start
+    attestation_subnet_count =
+      if consensusFork >= ConsensusFork.Izar:
+        ATTESTATION_SUBNET_COUNT_IZAR
+      else:
+        ATTESTATION_SUBNET_COUNT
 
   SubnetId(
     (committees_since_epoch_start + committee_index.asUInt64) mod
-    ATTESTATION_SUBNET_COUNT)
+    attestation_subnet_count)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.2/specs/phase0/validator.md#broadcast-attestation
 func getAttestationTopic*(forkDigest: ForkDigest,

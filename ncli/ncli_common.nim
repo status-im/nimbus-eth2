@@ -283,11 +283,19 @@ proc collectEpochRewardsAndPenalties*(
   doAssert info.validators.len == state.validators.len
   rewardsAndPenalties.setLen(state.validators.len)
 
-  process_justification_and_finalization(state, info.balances, flags)
+  when typeof(state).kind >= ConsensusFork.Izar:
+    debugIzarComment "max rewards need Izar weights and orbit scaling"
+    process_justification_and_finalization(state, flags)
+  else:
+    process_justification_and_finalization(state, info.balances, flags)
   process_inactivity_updates(cfg, state, info)
 
   let
-    total_active_balance = info.balances.current_epoch
+    total_active_balance =
+      when typeof(state).kind >= ConsensusFork.Izar:
+        get_total_active_stake(state)
+      else:
+        info.balances.current_epoch
     base_reward_per_increment = get_base_reward_per_increment(
       total_active_balance)
     finality_delay = get_finality_delay(state)
@@ -343,7 +351,7 @@ func collectFromProposerSlashings(
     forkedState: ForkedHashedBeaconState,
     forkedBlock: ForkedTrustedSignedBeaconBlock) =
   withStateAndBlck(forkedState, forkedBlock):
-    when consensusFork != ConsensusFork.Gloas:
+    when consensusFork notin [ConsensusFork.Gloas, ConsensusFork.Izar]:
       for proposer_slashing in forkyBlck.message.body.proposer_slashings:
         doAssert check_proposer_slashing(
           forkyState.data, proposer_slashing, {}).isOk
@@ -358,14 +366,15 @@ func collectFromAttesterSlashings(
     forkedState: ForkedHashedBeaconState,
     forkedBlock: ForkedTrustedSignedBeaconBlock) =
   withStateAndBlck(forkedState, forkedBlock):
-    for attester_slashing in forkyBlck.message.body.attester_slashings:
-      let attester_slashing_validity = check_attester_slashing(
-        forkyState.data, attester_slashing, {})
-      doAssert attester_slashing_validity.isOk
-      for slashedIndex in attester_slashing_validity.value:
-        rewardsAndPenalties.collectFromSlashedValidator(
-          forkyState.data, slashedIndex,
-          forkyBlck.message.proposer_index.ValidatorIndex)
+    when consensusFork < ConsensusFork.Izar:
+      for attester_slashing in forkyBlck.message.body.attester_slashings:
+        let attester_slashing_validity = check_attester_slashing(
+          forkyState.data, attester_slashing, {})
+        doAssert attester_slashing_validity.isOk
+        for slashedIndex in attester_slashing_validity.value:
+          rewardsAndPenalties.collectFromSlashedValidator(
+            forkyState.data, slashedIndex,
+            forkyBlck.message.proposer_index.ValidatorIndex)
 
 func collectFromAttestations(
     rewardsAndPenalties: var seq[RewardsAndPenalties],
@@ -374,7 +383,7 @@ func collectFromAttestations(
     epochParticipationFlags: var ParticipationFlags,
     cache: var StateCache) =
   withStateAndBlck(forkedState, forkedBlock):
-    when consensusFork > ConsensusFork.Phase0:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       let base_reward_per_increment = get_base_reward_per_increment(
         get_total_active_balance(forkyState.data, cache))
       doAssert base_reward_per_increment > 0.Gwei
@@ -442,7 +451,7 @@ func collectFromSyncAggregate(
     forkedBlock: ForkedTrustedSignedBeaconBlock,
     cache: var StateCache) =
   withStateAndBlck(forkedState, forkedBlock):
-    when consensusFork > ConsensusFork.Phase0:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       let
         total_active_balance = get_total_active_balance(forkyState.data, cache)
         participant_reward = get_participant_reward(total_active_balance)

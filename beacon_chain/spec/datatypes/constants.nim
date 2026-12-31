@@ -21,11 +21,14 @@ const
   # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/p2p-interface.md#constants
   NODE_ID_BITS* = 256
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/phase0/p2p-interface.md#configuration
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/phase0/p2p-interface.md#configs
   ATTESTATION_SUBNET_COUNT*: uint64 = 64
   ATTESTATION_SUBNET_EXTRA_BITS* = 0'u64
   ATTESTATION_SUBNET_PREFIX_BITS* = 6'u64 ## \
     ## int(ceillog2(ATTESTATION_SUBNET_COUNT) + ATTESTATION_SUBNET_EXTRA_BITS)
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/p2p-interface.md#configs
+  ATTESTATION_SUBNET_COUNT_IZAR*: uint64 = 1
 
 static: doAssert 1 shl (ATTESTATION_SUBNET_PREFIX_BITS - ATTESTATION_SUBNET_EXTRA_BITS) ==
   ATTESTATION_SUBNET_COUNT
@@ -59,6 +62,9 @@ const
   DOMAIN_PTC_ATTESTER* = DomainType([byte 0x0c, 0x00, 0x00, 0x00])
   DOMAIN_PROPOSER_PREFERENCES* = DomainType([byte 0x0d, 0x00, 0x00, 0x00])
   DOMAIN_BUILDER_DEPOSIT* = DomainType([byte 0x0e, 0x00, 0x00, 0x00])
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#domains
+  DOMAIN_ORBIT* = DomainType([byte 0x12, 0x00, 0x00, 0x00])
 
   # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.5/specs/phase0/fork-choice.md#configuration
   PROPOSER_SCORE_BOOST*: uint64 = 40
@@ -95,6 +101,19 @@ const
   # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#execution-layer-triggered-requests
   VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE* = 0x05'u8
   BUILDER_PQ_REGISTRATION_REQUEST_TYPE* = 0x06'u8
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#xmss
+  XMSS_SIGNATURE_SIZE* = 2264
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#vrf
+  VRF_TREE_DEPTH* = 32
+  VRF_LEAF_DOMAIN* = "VRF_LEAF"
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#deposits
+  XMSS_DEPOSIT_PREFIX* = default(array[8, byte])
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/beacon-chain.md#legacy-domains
+  LEGACY_DEPOSIT_PUBKEY_DOMAIN* = 0x02'u8
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#misc
   BUILDER_INDEX_SELF_BUILD* = high(uint64)

@@ -16,7 +16,6 @@ import
 
 from std/sequtils import anyIt
 from ../spec/datatypes/electra import shortLog
-from ../spec/network import compute_subnet_for_attestation
 
 export
   base, block_pools_types, results
@@ -139,7 +138,8 @@ iterator get_attesting_indices*(
     shufflingRef: ShufflingRef,
     attestation:
       electra.Attestation | electra.TrustedAttestation |
-      gloas.Attestation | gloas.TrustedAttestation,
+      gloas.Attestation | gloas.TrustedAttestation |
+      izar.Attestation | izar.TrustedAttestation,
 ): ValidatorIndex =
   for vidx in shufflingRef.get_attesting_indices(
     attestation.data.slot, attestation.committee_bits, attestation.aggregation_bits
@@ -151,7 +151,8 @@ iterator get_attesting_indices*(
     attestation:
       phase0.Attestation | phase0.TrustedAttestation |
       electra.Attestation | electra.TrustedAttestation |
-      gloas.Attestation | gloas.TrustedAttestation,
+      gloas.Attestation | gloas.TrustedAttestation |
+      izar.Attestation | izar.TrustedAttestation,
 ): ValidatorIndex =
   ## Iterate over the attesting indices based on the target of the attestation -
   ## looks up the shuffling based on the attestation target which in the case
@@ -209,11 +210,10 @@ func makeAttestationData*(
       epoch: current_epoch,
       root: epoch_boundary_block.blck.root))
 
-# https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/phase0/validator.md#validator-assignments
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/phase0/validator.md#validator-assignments
 iterator get_committee_assignments*(
     shufflingRef: ShufflingRef, validator_indices: HashSet[ValidatorIndex]):
-    tuple[committee_index: CommitteeIndex,
-      subnet_id: SubnetId, slot: Slot] =
+    Slot =
   let
     committees_per_slot = get_committee_count_per_slot(shufflingRef)
     epoch = shufflingRef.epoch
@@ -221,10 +221,8 @@ iterator get_committee_assignments*(
   for slot in epoch.slots():
     for committee_index in get_committee_indices(committees_per_slot):
       if anyIt(get_beacon_committee(shufflingRef, slot, committee_index), it in validator_indices):
-        yield (
-          committee_index,
-          compute_subnet_for_attestation(committees_per_slot, slot, committee_index),
-          slot)
+        yield slot
+        break
 
 func is_aggregator*(shufflingRef: ShufflingRef, slot: Slot,
   index: CommitteeIndex, slot_signature: ValidatorSig): bool =
@@ -254,5 +252,5 @@ iterator get_ptc*(
 
 iterator get_ptc*(epochRef: EpochRef, slot: Slot): ValidatorIndex =
   doAssert slot.epoch == epochRef.epoch
-  for vidx in epochRef.ptc[slot.since_epoch_start]:
-    yield vidx
+  for i in 0 ..< epochRef.ptc_size:
+    yield epochRef.ptc[slot.since_epoch_start][i]

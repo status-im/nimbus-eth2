@@ -290,6 +290,12 @@ cli do(
       randao_reveal = get_epoch_signature(
         state.data.fork, state.data.genesis_validators_root, slot.epoch, privKey
       )
+      attestations =
+        when consensusFork >= ConsensusFork.Izar:
+          debugIzarComment "needs Izar attestation pool"
+          newSeq[electra.Attestation]()
+        else:
+          attPool.getAttestationsForBlock(state, cache)
       sync_aggregate = syncCommitteePool[].produceSyncAggregate(dag.head.bid, slot)
 
       epb =
@@ -331,7 +337,7 @@ cli do(
         randao_reveal.toValidatorSig(),
         default(Eth1Data),
         default(GraffitiBytes),
-        attPool.getAttestationsForBlock(state, cache),
+        attestations,
         default(seq[Deposit]),
         default(BeaconBlockValidatorChanges),
         sync_aggregate,
@@ -348,11 +354,14 @@ cli do(
     newBlock.root = blockRoot
     # Careful, state no longer valid after here because of the await..
     newBlock.signature = withTimerRet(timers[tSignBlock]):
-      get_block_signature(
-        state.data.fork, state.data.genesis_validators_root, newBlock.message.slot,
-        blockRoot, privKey,
-      )
-      .toValidatorSig()
+      when consensusFork >= ConsensusFork.Izar:
+        default(XMSSSignature)
+      else:
+        get_block_signature(
+          state.data.fork, state.data.genesis_validators_root, newBlock.message.slot,
+          blockRoot, privKey,
+        )
+        .toValidatorSig()
 
     # TODO without the OnBlockAdded cast, Nim can't figure out the type (?)
     let onAdded: OnBlockAdded[consensusFork] = proc(

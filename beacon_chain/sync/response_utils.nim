@@ -49,12 +49,21 @@ func `$`*(m: MissingErrorKind): string =
     "Some of the envelopes are missing"
 
 func toEnvelopeHid*(
-  envelope: gloas.SignedExecutionPayloadEnvelope
+  envelope: ForkySignedExecutionPayloadEnvelope
 ): EnvelopeHid =
   EnvelopeHid(
     root: envelope.message.beacon_block_root,
     parent_root: envelope.message.parent_beacon_block_root,
     slot: envelope.message.payload.slot_number)
+
+func hasEnvelopeType(
+    blck: ForkedSignedBeaconBlock,
+    E: typedesc[ForkySignedExecutionPayloadEnvelope]): bool =
+  withBlck(blck):
+    when consensusFork >= ConsensusFork.Gloas:
+      consensusFork.SignedExecutionPayloadEnvelope is E
+    else:
+      false
 
 func toBlockHid*(
   blck: ForkedSignedBeaconBlock
@@ -305,9 +314,6 @@ func validateBlocks*(
   template slot(record: GloasColumnSidecarResponseRecord): Slot =
     record.sidecar[].slot
 
-  template slot(e: gloas.SignedExecutionPayloadEnvelope): Slot =
-    e.message.payload.slot_number
-
   for slot in srange:
     let
       blck =
@@ -321,7 +327,7 @@ func validateBlocks*(
       commitmentsLen =
         if blck.isSome():
           withBlck(blck.get()[]):
-            when consensusFork == ConsensusFork.Gloas:
+            when consensusFork >= ConsensusFork.Gloas:
               Opt.some(
                 len(forkyBlck.message.body.signed_execution_payload_bid.message.
                     blob_kzg_commitments))
@@ -329,17 +335,9 @@ func validateBlocks*(
               raiseAssert("checkResponse() already checked the fork!")
         else:
           Opt.none(int)
-      envelope =
-        if bindex < len(items):
-          if isNil(items[bindex].signedEnvelope):
-            Opt.none(ref gloas.SignedExecutionPayloadEnvelope)
-          else:
-            if items[bindex].signedEnvelope[].slot() == slot:
-              Opt.some(items[bindex].signedEnvelope)
-            else:
-              Opt.none(ref gloas.SignedExecutionPayloadEnvelope)
-        else:
-          Opt.none(ref gloas.SignedExecutionPayloadEnvelope)
+      hasEnvelope =
+        (bindex < len(items)) and
+          (items[bindex].envelopeSlot() == Opt.some(slot))
       sidecarsCount =
         block:
           var res = 0
@@ -354,14 +352,14 @@ func validateBlocks*(
           res
 
     if blck.isNone():
-      if (sidecarsCount > 0) or (envelope.isSome()):
+      if (sidecarsCount > 0) or hasEnvelope:
         return err(MissingErrorKind.Blocks)
     else:
-      if (sidecarsCount > 0) and envelope.isNone():
+      if (sidecarsCount > 0) and not(hasEnvelope):
         return err(MissingErrorKind.Envelopes)
 
       # `commitmentsLen` is always has a value when blck.isSome().
-      if envelope.isSome() and (commitmentsLen.get() > 0) and
+      if hasEnvelope and (commitmentsLen.get() > 0) and
         (sidecarsCount == 0):
         return err(MissingErrorKind.Sidecars)
 
@@ -399,9 +397,9 @@ func checkResponse*(
     slot = bid.slot
   ok()
 
-func checkResponse*(
+func checkResponse*[E: ForkySignedExecutionPayloadEnvelope](
     srange: SyncRange,
-    items: openArray[ref gloas.SignedExecutionPayloadEnvelope]
+    items: openArray[ref E]
 ): Result[void, cstring] =
   ## This procedure checks peer's getEnvelopeByRange() response.
   if len(items) == 0:
@@ -438,9 +436,9 @@ func checkResponse*(
     checks.excl(blk[].root)
   ok()
 
-func checkResponse*(
+func checkResponse*[E: ForkySignedExecutionPayloadEnvelope](
     roots: openArray[Eth2Digest],
-    envelopes: openArray[ref gloas.SignedExecutionPayloadEnvelope]
+    envelopes: openArray[ref E]
 ): Result[void, cstring] =
   ## This procedure checks peer's getEnvelopesByRoot() response.
   if len(envelopes) == 0:
@@ -454,10 +452,10 @@ func checkResponse*(
     checks.excl(envelope.message.beacon_block_root)
   ok()
 
-func combineResponse*(
+func combineResponse*[E: ForkySignedExecutionPayloadEnvelope](
     srange: SyncRange,
     blocks: openArray[ref ForkedSignedBeaconBlock],
-    envelopes: openArray[ref gloas.SignedExecutionPayloadEnvelope]
+    envelopes: openArray[ref E]
 ): Result[seq[SyncResponseItem], string] =
   ## Important: This procedure assume that the block and envelope lists passed
   ## corresponding `checkResponse()` call. It means that list is ordered by
@@ -478,7 +476,7 @@ func combineResponse*(
       check.signedBlock = nil
     else:
       let bid = blocks[bindex][].toBlockHid()
-      if blocks[bindex][].kind != ConsensusFork.Gloas:
+      if not(blocks[bindex][].hasEnvelopeType(E)):
         return err("Received block from incorrect fork")
       if bid.slot < slot:
         return err("The range of received blocks is not ordered correctly")
@@ -489,28 +487,28 @@ func combineResponse*(
         inc(bindex)
 
     if eindex >= len(envelopes):
-      check.signedEnvelope = nil
+      check.forkyEnvelope(E) = nil
     else:
       let eid = envelopes[eindex][].toEnvelopeHid()
       if eid.slot < slot:
         return err("The range of received envelopes is not ordered correctly")
       if eid.slot > slot:
-        check.signedEnvelope = nil
+        check.forkyEnvelope(E) = nil
       else:
-        check.signedEnvelope = envelopes[eindex]
+        check.forkyEnvelope(E) = envelopes[eindex]
         inc(eindex)
 
     if isNil(check.signedBlock):
-      if not(isNil(check.signedEnvelope)):
+      if not(isNil(check.forkyEnvelope(E))):
         return err("Some blocks are missing in range")
     else:
       let bid = check.signedBlock[].toBlockHid()
-      if isNil(check.signedEnvelope):
+      if isNil(check.forkyEnvelope(E)):
         # At this case we could not know if envelope is present or not.
         parentBlock = Opt.some(check.signedBlock)
         res.add(check)
       else:
-        let eid = check.signedEnvelope[].toEnvelopeHid()
+        let eid = check.forkyEnvelope(E)[].toEnvelopeHid()
         if bid.root != eid.root:
           return err(
             "The root of the block and the root of the envelope do not match")

@@ -209,6 +209,12 @@ type
       ## - `backfill.parent_root` is the latest block that is not yet synced.
       ## - Once backfill completes, `backfill.slot` refers to `GENESIS_SLOT`.
 
+    backfillStopped*: bool
+      ## Set when the parent of `backfill` cannot be verified: Izar states don't
+      ## have the BLS keys of the validators, so after a checkpoint sync to Izar
+      ## only the proposers that are part of the genesis state are known in the
+      ## blocks before Izar. `backfill` then remains at the last verified block.
+
     frontfillBlocks*: seq[Eth2Digest]
       ## A temporary cache of blocks that we could load from era files, once
       ## backfilling reaches this point - empty when not backfilling.
@@ -332,6 +338,11 @@ type
     checkpoints*: FinalityCheckpoints
 
     beacon_proposers*: array[SLOTS_PER_EPOCH, Opt[ValidatorIndex]]
+    beacon_proposer_keys*: seq[XMSSPubkey]
+      ## Keys of `beacon_proposers` by slot since epoch start, empty before
+      ## Izar. The keys that the upgrade to Izar assigns depend on what its
+      ## branch has finalized, so they are kept with the proposers of the branch.
+    ptc_size*: uint64
     ptc*: array[SLOTS_PER_EPOCH, array[PTC_SIZE, ValidatorIndex]]
     proposer_dependent_root*: Eth2Digest
 

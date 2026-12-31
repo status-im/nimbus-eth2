@@ -277,8 +277,7 @@ func updateActions*(
   # The relevant bitmaps are 32 bits each.
   static: doAssert SLOTS_PER_EPOCH <= 32
 
-  for (committeeIndex, subnet_id, slot) in
-      get_committee_assignments(shufflingRef, validatorIndices):
+  for slot in get_committee_assignments(shufflingRef, validatorIndices):
     doAssert epoch(slot) == epoch
 
     # Each get_committee_assignments() call here is on the next epoch. At any

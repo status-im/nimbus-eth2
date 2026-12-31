@@ -516,6 +516,7 @@ func toTrustedSignedExecutionPayloadEnvelope*(
 
 # Helpers to frequently used values
 template slot*(v: ExecutionPayloadEnvelope): Slot = v.payload.slot_number
+template slot*(v: SignedExecutionPayloadEnvelope): Slot = v.message.slot
 
 func shortLog*(v: ExecutionPayloadEnvelope): auto =
   (

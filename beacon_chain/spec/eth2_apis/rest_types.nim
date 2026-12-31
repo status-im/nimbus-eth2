@@ -1037,7 +1037,7 @@ func init*(t: typedesc[RestPublishedSignedBlockContents],
 
 func init*(t: typedesc[RestPublishedSignedBlockContents],
            contents: izar.BlockContents, root: Eth2Digest,
-           signature: ValidatorSig): RestPublishedSignedBlockContents =
+           signature: XMSSSignature): RestPublishedSignedBlockContents =
   RestPublishedSignedBlockContents(
     kind: ConsensusFork.Izar,
     izarData: izar.SignedBeaconBlock(
