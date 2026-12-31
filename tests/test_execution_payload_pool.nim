@@ -50,7 +50,8 @@ suite "Execution Payload Bid Pool":
         "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
       parentHash2 = Eth2Digest.fromHex(
         "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
-    var pool = ExecutionPayloadBidPool.init(dag)
+    var pool =
+      ExecutionPayloadBidPool[gloas.SignedExecutionPayloadBid].init(dag)
 
   test "Empty pool returns none":
     check:

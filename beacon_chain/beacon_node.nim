@@ -99,7 +99,8 @@ type
     syncCommitteeMsgPool*: ref SyncCommitteeMsgPool
     lightClientPool*: ref LightClientPool
     validatorChangePool*: ref ValidatorChangePool
-    executionPayloadBidPool*: ref ExecutionPayloadBidPool
+    executionPayloadBidPool*:
+      ref ExecutionPayloadBidPool[gloas.SignedExecutionPayloadBid]
     payloadAttestationPool*: ref PayloadAttestationPool
     elManager*: ELManager
     restServer*: RestServerRef

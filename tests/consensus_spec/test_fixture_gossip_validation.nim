@@ -219,7 +219,8 @@ template gossipTest(
       let attPool {.inject.} = newClone(AttestationPool.init(dag, quarantine))
     setup
     meta.finalizedEpoch.isErrOr:
-      when MsgType is gloas.SignedExecutionPayloadBid:
+      when MsgType is
+          gloas.SignedExecutionPayloadBid | izar.SignedExecutionPayloadBid:
         withState(dag.headState):
           when consensusFork >= ConsensusFork.Gloas:
             forkyState.data.finalized_checkpoint.epoch = value
@@ -227,10 +228,11 @@ template gossipTest(
         dag.finalizedHead.slot = value.start_slot
 
     for msg in meta.messages:
-      when MsgType is gloas.SignedExecutionPayloadBid:
+      when MsgType is
+          gloas.SignedExecutionPayloadBid | izar.SignedExecutionPayloadBid:
         if msg.name.startsWith("proposer_preferences_"):
           check dag.validateProposerPreferences(seenPrefs, parseTest(
-            path/msg.name & ".ssz_snappy", SSZ, SignedProposerPreferences),
+            path/msg.name & ".ssz_snappy", SSZ, PreferencesType),
             msg.time).isOk
           continue
         if msg.name.startsWith("execution_payload_envelope_"):
@@ -417,15 +419,13 @@ proc runGossipDataColumnSidecar(
     consensusFork: static ConsensusFork) =
   when consensusFork >= ConsensusFork.Gloas:
     gossipTest(
-        suiteName, path, consensusFork, gloas.DataColumnSidecar, (
-          let
-            colQuarantine = newClone(GloasColumnQuarantine.init(
-              dag.cfg, toSeq(ColumnIndex(0) ..< ColumnIndex(NUMBER_OF_COLUMNS)),
-              dag.db.getQuarantineDB(), 10, nil))
-            bidPool = newClone(ExecutionPayloadBidPool.init(dag))),
+        suiteName, path, consensusFork, gloas.DataColumnSidecar,
+        (let colQuarantine = newClone(GloasColumnQuarantine.init(
+          dag.cfg, toSeq(ColumnIndex(0) ..< ColumnIndex(NUMBER_OF_COLUMNS)),
+          dag.db.getQuarantineDB(), 10, nil))),
         await dag.validateDataColumnSidecar(
-          batchCrypto, quarantine, colQuarantine, bidPool, sidecar,
-          wallTime, subnetId)):
+          batchCrypto, quarantine, colQuarantine, sidecar, wallTime,
+          subnetId)):
       colQuarantine[].put(
         sidecar[].beacon_block_root, sidecar, verified = true)
   else:
@@ -493,12 +493,21 @@ proc runGossipExecutionPayloadBid(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
   when consensusFork >= ConsensusFork.Gloas:
+    when consensusFork >= ConsensusFork.Izar:
+      type
+        SignedExecutionPayloadBid = izar.SignedExecutionPayloadBid
+        PreferencesType = izar.SignedProposerPreferences
+    else:
+      type
+        SignedExecutionPayloadBid = gloas.SignedExecutionPayloadBid
+        PreferencesType = gloas.SignedProposerPreferences
     gossipTest(
-        suiteName, path, consensusFork, gloas.SignedExecutionPayloadBid, (
+        suiteName, path, consensusFork, SignedExecutionPayloadBid, (
           let
             attPool = dag.bidAttestationPool(meta, path, headRef, quarantine)
-            bidPool = newClone(ExecutionPayloadBidPool.init(dag))
-          var seenPrefs: SeenProposerPreferences[SignedProposerPreferences]),
+            bidPool = newClone(
+              ExecutionPayloadBidPool[SignedExecutionPayloadBid].init(dag))
+          var seenPrefs: SeenProposerPreferences[PreferencesType]),
         dag.validateExecutionPayloadBid(
           attPool.forkChoice, bidPool, seenPrefs, message, wallTime)):
       bidPool[].addBid(message, res.get(), wallTime)
@@ -568,5 +577,5 @@ gossipSuite(
   "Beacon Block", "gossip_beacon_block", ConsensusFork.Heze,
   runGossipBeaconBlock)
 gossipSuite(
-  "Execution Payload Bid", "gossip_execution_payload_bid", ConsensusFork.Heze,
+  "Execution Payload Bid", "gossip_execution_payload_bid", ConsensusFork.Izar,
   runGossipExecutionPayloadBid)
