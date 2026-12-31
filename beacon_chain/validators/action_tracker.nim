@@ -169,8 +169,18 @@ const allSubnetBits = block:
   for i in 0..<res.len: res[i] = true
   res
 
-func stabilitySubnets*(tracker: ActionTracker, slot: Slot): AttnetBits =
-  if tracker.subscribeAllAttnets:
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/p2p-interface.md#modified-compute_subscribed_subnets
+const izarSubnetBits = block:
+  var res: AttnetBits
+  for i in 0 ..< ATTESTATION_SUBNET_COUNT_IZAR.int: res[i] = true
+  res
+
+func stabilitySubnets*(
+    tracker: ActionTracker, consensusFork: ConsensusFork, slot: Slot):
+    AttnetBits =
+  if consensusFork >= ConsensusFork.Izar:
+    izarSubnetBits
+  elif tracker.subscribeAllAttnets:
     allSubnetBits
   else:
     var res: AttnetBits
