@@ -260,6 +260,12 @@ proc produceAndPublishAttestationsV2(
       slot,
       CommitteeIndex(0),
       vc.getMode()[FnKind.produceAttestationData])
+
+  if data.target.epoch != slot.epoch:
+    raise (ref ValidatorApiError)(
+      msg: "Beacon node returned invalid attestation data")
+
+  let
     # TODO: signing_root is recomputed in getAttestationSignature just
     # after, but not for locally attached validators.
     signingRoot =
