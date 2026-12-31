@@ -863,11 +863,14 @@ suite "Block processor" & preset():
         let b2 = addTestEngineBlock(
           cfg, ConsensusFork.Gloas, forkyState, cache)
 
-        # The parent payload is not verified yet, so the block is quarantined
+        # The parent payload is not verified yet, so the block is quarantined,
+        # and the payload is requested again
+        envelopeQuarantine[].missingEvent.clear()
         check:
           (await processor.addBlock(MsgSource.sync, b2.blck, noSidecars)) ==
             Result[void, VerifierError].err(VerifierError.MissingParent)
           not dag.containsForkBlock(b2.blck.root)
+          envelopeQuarantine[].missingEvent.isSet
 
         check (await processor.addPayload(
           b1.blck, b1.envelope, Opt.none(gloas.DataColumnSidecars))).isOk
