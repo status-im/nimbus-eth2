@@ -8,16 +8,16 @@
 {.push raises: [], gcsafe.}
 
 # Minimal preset - Izar
-# https://github.com/ethereum/consensus-specs/blob/v1.7.5/presets/minimal/izar.yaml
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/presets/minimal/izar.yaml
 const
   # Misc
   # ---------------------------------------------------------------
   # [customized] 2**3 (= 8) validators
-  PTC_SIZE_IZAR* = 8
+  PTC_SIZE_IZAR*: uint64 = 8
   # 3 epochs
-  ATTESTING_SET_EPOCHS* = 3
+  ATTESTING_SET_EPOCHS*: uint64 = 3
   # 2**14 (= 16,384) validators
-  ATTESTING_SET_LIMIT* = 16384
+  ATTESTING_SET_LIMIT*: uint64 = 16384
 
   # Gwei values
   # ---------------------------------------------------------------
@@ -27,20 +27,20 @@ const
   # Max operations per block
   # ---------------------------------------------------------------
   # 2**4 (= 16)
-  MAX_ATTESTATIONS_IZAR* = 16
+  MAX_ATTESTATIONS_IZAR*: uint64 = 16
   # [customized] 2**7 (= 128) signatures
-  MAX_ATTESTATION_SIGNATURES_PER_BLOCK* = 128
+  MAX_ATTESTATION_SIGNATURES_PER_BLOCK*: uint64 = 128
   # [customized] 2**4 (= 16) signatures
-  MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK* = 16
+  MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK*: uint64 = 16
 
   # Execution requests
   # ---------------------------------------------------------------
   # 2**6 (= 64)
-  MAX_LEGACY_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD* = 64
+  MAX_LEGACY_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD*: uint64 = 64
   # 2**6 (= 64)
-  MAX_VALIDATOR_DEPOSIT_REQUESTS_PER_PAYLOAD* = 64
+  MAX_VALIDATOR_DEPOSIT_REQUESTS_PER_PAYLOAD*: uint64 = 64
 
   # Pending deposits processing
   # ---------------------------------------------------------------
   # 2**7 (= 128) pending deposits
-  MAX_PENDING_DEPOSITS_PER_EPOCH_IZAR* = 128
+  MAX_PENDING_DEPOSITS_PER_EPOCH_IZAR*: uint64 = 128

@@ -370,6 +370,9 @@ type
       ## Sum of the public keys of each beacon committee, computed on first use
       ## and indexed by `slot_in_epoch * committees_per_slot + committee_index`
 
+    isPq*: bool
+      ## Whether the shuffling is of a PQ epoch
+
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.4/specs/altair/beacon-chain.md#participation-flag-indices
   TimelyFlag* {.pure.} = enum
     TIMELY_SOURCE_FLAG_INDEX = 0
@@ -380,6 +383,14 @@ type
     previous_epoch*: array[TimelyFlag, Gwei]
     current_epoch_TIMELY_TARGET*: Gwei
     current_epoch*: Gwei  # aka total_active_balance
+
+    # PQ only: justification counts the core, rewards scale with the stake of
+    # all active validators and the attesting set of the previous epoch
+    core_current_epoch*: Gwei  # get_total_core_balance
+    core_previous_epoch_TIMELY_TARGET*: Gwei
+    core_current_epoch_TIMELY_TARGET*: Gwei
+    previous_epoch_attesting*: Gwei
+    total_active_stake*: Gwei
 
   # This doesn't know about forks or branches in the DAG. It's for straight,
   # linear chunks of the chain.

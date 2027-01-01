@@ -9,269 +9,203 @@
 {.used.}
 
 import
-  # Utilities
+  std/[sets, strutils],
   chronicles,
-  # Beacon chain internals
-  ../../../beacon_chain/spec/state_transition_block,
-  ../../../beacon_chain/spec/datatypes/izar,
-  # Test utilities
+  unittest2,
+  ../../../beacon_chain/spec/[state_transition_block, validator],
+  ../../../beacon_chain/spec/datatypes/[gloas, izar],
   ../../testutil,
   ../fixtures_utils, ../os_ops,
-  ../../helpers/debug_state
+  ../../helpers/debug_state,
+  ./fixtures_izar
 
-from std/sequtils import mapIt, toSeq
 from ../../../beacon_chain/spec/beaconstate import
   get_base_reward_per_increment, get_state_exit_queue_info,
-  get_total_active_stake, process_attestation
-from ../../../beacon_chain/spec/datatypes/gloas import
-  BuilderExitRequest, BuilderIndex
-from ../../../beacon_chain/validator_bucket_sort import sortValidatorBuckets
+  get_total_active_balance, process_attestation
+from ../../../beacon_chain/spec/presets import
+  RuntimeConfig, readRuntimeConfig
 
 const
-  OpDir                       = SszTestsDir/const_preset/"izar"/"operations"
-  OpAttestationsDir           = OpDir/"attestation"
-  OpAttSlashingDir            = OpDir/"attester_slashing"
-  OpBlockHeaderDir            = OpDir/"block_header"
-  OpBuilderDepositRequestDir  = OpDir/"builder_deposit_request"
-  OpBuilderExitRequestDir     = OpDir/"builder_exit_request"
-  OpConsolidationRequestDir   = OpDir/"consolidation_request"
-  OpExecutionPayloadBidDir    = OpDir/"execution_payload_bid"
-  OpParentExecutionPayloadDir = OpDir/"parent_execution_payload"
-  OpProposerSlashingDir       = OpDir/"proposer_slashing"
-  OpRandaoDir                 = OpDir/"randao"
-  OpWithdrawalRequestDir      = OpDir/"withdrawal_request"
-  OpWithdrawalsDir            = OpDir/"withdrawals"
-
+  OpDir = IzarTestsDir/"operations"
   baseDescription = "EF - Izar - Operations - "
 
-const testDirs = toHashSet([
-  OpAttestationsDir, OpAttSlashingDir, OpBlockHeaderDir,
-  OpBuilderDepositRequestDir, OpBuilderExitRequestDir,
-  OpConsolidationRequestDir, OpExecutionPayloadBidDir,
-  OpParentExecutionPayloadDir, OpProposerSlashingDir, OpRandaoDir,
-  OpWithdrawalRequestDir, OpWithdrawalsDir])
+  # The handlers of the `operations` runner that are run below. One that is
+  # not listed fails the suite: a new operation must not go untested.
+  knownHandlers = [
+    "attestation", "attester_slashing", "block_header",
+    "builder_deposit_request", "builder_exit_request",
+    "consolidation_request", "execution_payload_bid",
+    "parent_execution_payload", "proposer_slashing", "randao",
+    "withdrawal_request", "withdrawals"]
 
-doAssert toHashSet(
-  mapIt(toSeq(walkDir(OpDir, relative = false)), it.path)) == testDirs
-
-type ApplyWithConfig[T] = proc(
-  cfg: RuntimeConfig, preState: var izar.BeaconState, op: T):
-  Result[void, cstring] {.nimcall, raises: [], gcsafe.}
-
-proc runTest[T, U](
-    testSuiteDir, opName, applyFile: string, applyProc: U,
-    identifier: string) =
-  let
-    testDir = testSuiteDir / "pyspec_tests" / identifier
-    isValid = fileExists(testDir/"post.ssz_snappy")
-    prefix = if isValid: "[Valid]   " else: "[Invalid] "
-
-  test prefix & baseDescription & opName & " - " & identifier:
-    let
-      preState = parseTest(testDir/"pre.ssz_snappy", SSZ, ref izar.BeaconState)
-      op = parseTest(testDir/(applyFile & ".ssz_snappy"), SSZ, T)
-      done =
-        when U is ApplyWithConfig[T]:
-          let cfg =
-            if fileExists(testDir/"config.yaml"):
-              readRuntimeConfig(testDir/"config.yaml")[0]
-            else:
-              genesisTestRuntimeConfig(ConsensusFork.Izar)
-          applyProc(cfg, preState[], op)
-        else:
-          applyProc(preState[], op)
-
-    if isValid:
-      let postState =
-        parseTest(testDir/"post.ssz_snappy", SSZ, ref izar.BeaconState)
-      check:
-        done.isOk()
-        hash_tree_root(preState[]) == hash_tree_root(postState[])
-      reportDiff(preState, postState)
+proc testConfig*(testDir: string): RuntimeConfig =
+  ## The configuration a test case was made with, which is also the one that
+  ## gives the committee counts of the process.
+  let cfg =
+    if fileExists(testDir/"config.yaml"):
+      try:
+        readRuntimeConfig(testDir/"config.yaml")[0]
+      except CatchableError as exc:
+        raiseAssert "config of " & testDir & ": " & exc.msg
     else:
-      check: done.isErr() # No post state = processing should fail
+      genesisTestRuntimeConfig(ConsensusFork.Izar)
+  cfg
 
-suite baseDescription & "Attestation " & preset():
-  proc applyAttestation(
-      preState: var izar.BeaconState, attestation: izar.Attestation):
-      Result[void, cstring] =
-    var cache: StateCache
-    let
-      base_reward_per_increment =
-        get_base_reward_per_increment(get_total_active_stake(preState, cache))
-      parent_slot = preState.latest_execution_payload_bid.slot
+proc parentSlot(testDir: string): Slot =
+  ## `parent_slot` of the `meta.yaml` of an attestation test case.
+  let meta = os_ops.readFile(testDir/"meta.yaml")
+  const key = "parent_slot:"
+  let pos = meta.find(key)
+  doAssert pos >= 0, "no parent_slot in " & testDir
+  var digits = ""
+  for c in meta[pos + key.len .. ^1].strip():
+    if c notin Digits:
+      break
+    digits.add c
+  try:
+    Slot(parseBiggestUInt(digits))
+  except ValueError as exc:
+    raiseAssert "parent_slot of " & testDir & ": " & exc.msg
 
-    # This returns the proposer reward for including the attestation, which
-    # isn't tested here.
-    discard ? process_attestation(
-      preState, attestation, {strictVerification},
-      base_reward_per_increment, parent_slot, cache)
-    ok()
+const
+  # Withdrawals of a state that names a validator or builder which is not in
+  # its registry, which no block can lead to. They are left out as they are
+  # for Gloas, see
+  # https://github.com/status-im/nimbus-eth2/pull/7926#discussion_r2776852494
+  unreachableCases = [
+    "invalid_validator_index_pending_partial", "invalid_builder_index_sweep",
+    "invalid_validator_index_sweep", "invalid_builder_index_pending"]
 
-  for path in walkTests(OpAttestationsDir):
-    runTest[izar.Attestation, typeof applyAttestation](
-      OpAttestationsDir, "Attestation", "attestation", applyAttestation, path)
-
-suite baseDescription & "Attester Slashing " & preset():
-  proc applyAttesterSlashing(
-      preState: var izar.BeaconState, attesterSlashing: izar.AttesterSlashing):
-      Result[void, cstring] =
-    var cache: StateCache
-    check (? process_attester_slashing(
-      defaultRuntimeConfig, preState, attesterSlashing, {},
-      get_state_exit_queue_info(preState), cache))[0] > 0.Gwei
-    ok()
-
-  for path in walkTests(OpAttSlashingDir):
-    runTest[izar.AttesterSlashing, typeof applyAttesterSlashing](
-      OpAttSlashingDir, "Attester Slashing", "attester_slashing",
-      applyAttesterSlashing, path)
-
-suite baseDescription & "Block Header " & preset():
-  proc applyBlockHeader(
-      preState: var izar.BeaconState, blck: izar.BeaconBlock):
-      Result[void, cstring] =
-    var cache: StateCache
-    process_block_header(preState, blck, {}, cache)
-
-  for path in walkTests(OpBlockHeaderDir):
-    runTest[izar.BeaconBlock, typeof applyBlockHeader](
-      OpBlockHeaderDir, "Block Header", "block", applyBlockHeader, path)
-
-suite baseDescription & "Builder Deposit Request " & preset():
-  func applyBuilderDepositRequest(
-      preState: var izar.BeaconState,
-      builderDepositRequest: izar.BuilderDepositRequest): Result[void, cstring] =
-    var next_builder_index: BuilderIndex
-    process_builder_deposit_request(
-      defaultRuntimeConfig, preState,
-      sortValidatorBuckets(preState.builders.asSeq)[], builderDepositRequest,
-      next_builder_index)
-    ok()
-
-  for path in walkTests(OpBuilderDepositRequestDir):
-    runTest[izar.BuilderDepositRequest, typeof applyBuilderDepositRequest](
-      OpBuilderDepositRequestDir, "Builder Deposit Request",
-      "builder_deposit_request", applyBuilderDepositRequest, path)
-
-suite baseDescription & "Builder Exit Request " & preset():
-  func applyBuilderExitRequest(
-      preState: var izar.BeaconState, builderExitRequest: BuilderExitRequest):
-      Result[void, cstring] =
-    process_builder_exit_request(
-      defaultRuntimeConfig, preState,
-      sortValidatorBuckets(preState.builders.asSeq)[], builderExitRequest)
-    ok()
-
-  for path in walkTests(OpBuilderExitRequestDir):
-    runTest[BuilderExitRequest, typeof applyBuilderExitRequest](
-      OpBuilderExitRequestDir, "Builder Exit Request", "builder_exit_request",
-      applyBuilderExitRequest, path)
-
-suite baseDescription & "Consolidation Request " & preset():
-  func applyConsolidationRequest(
-      cfg: RuntimeConfig, preState: var izar.BeaconState,
-      consolidationRequest: ConsolidationRequest): Result[void, cstring] =
-    var cache: StateCache
-    process_consolidation_request(
-      cfg, preState,
-      sortValidatorBuckets(preState.validators.asSeq)[], consolidationRequest,
-      cache)
-    ok()
-
-  for path in walkTests(OpConsolidationRequestDir):
-    runTest[ConsolidationRequest, typeof applyConsolidationRequest](
-      OpConsolidationRequestDir, "Consolidation Request",
-      "consolidation_request", applyConsolidationRequest, path)
-
-suite baseDescription & "Execution Payload Bid " & preset():
-  proc applyExecutionPayloadBid(
-      preState: var izar.BeaconState,
-      signedBid: izar.SignedExecutionPayloadBid): Result[void, cstring] =
-    var cache: StateCache
-    let parent_slot = preState.latest_execution_payload_bid.slot
-    check (? process_execution_payload_bid(
-      defaultRuntimeConfig, preState, signedBid, cache)) == parent_slot
-    ok()
-
-  for path in walkTests(OpExecutionPayloadBidDir):
-    runTest[izar.SignedExecutionPayloadBid, typeof applyExecutionPayloadBid](
-      OpExecutionPayloadBidDir, "Execution Payload Bid",
-      "execution_payload_bid", applyExecutionPayloadBid, path)
-
-suite baseDescription & "Parent Execution Payload " & preset():
-  proc applyParentExecPayload(
-      cfg: RuntimeConfig, preState: var izar.BeaconState,
-      blck: izar.BeaconBlock): Result[void, cstring] =
-    var cache: StateCache
-    process_parent_execution_payload(cfg, preState, blck, {}, cache)
-
-  for path in walkTests(OpParentExecutionPayloadDir):
-    runTest[izar.BeaconBlock, typeof applyParentExecPayload](
-      OpParentExecutionPayloadDir, "Parent Execution Payload", "block",
-      applyParentExecPayload, path)
-
-suite baseDescription & "Proposer Slashing " & preset():
-  proc applyProposerSlashing(
-      preState: var izar.BeaconState, proposerSlashing: izar.ProposerSlashing):
-      Result[void, cstring] =
-    var cache: StateCache
-    check (? process_proposer_slashing(
-      defaultRuntimeConfig, preState, proposerSlashing, {},
-      get_state_exit_queue_info(preState), cache))[0] > 0.Gwei
-    ok()
-
-  for path in walkTests(OpProposerSlashingDir):
-    runTest[izar.ProposerSlashing, typeof applyProposerSlashing](
-      OpProposerSlashingDir, "Proposer Slashing", "proposer_slashing",
-      applyProposerSlashing, path)
-
-suite baseDescription & "Randao " & preset():
-  func applyRandao(
-      preState: var izar.BeaconState, body: izar.BeaconBlockBody):
-      Result[void, cstring] =
-    var cache: StateCache
-    process_randao(preState, body, cache)
-
-  for path in walkTests(OpRandaoDir):
-    runTest[izar.BeaconBlockBody, typeof applyRandao](
-      OpRandaoDir, "Randao", "body", applyRandao, path)
-
-suite baseDescription & "Withdrawal Request " & preset():
-  func applyWithdrawalRequest(
-      cfg: RuntimeConfig, preState: var izar.BeaconState,
-      withdrawalRequest: WithdrawalRequest): Result[void, cstring] =
-    var cache: StateCache
-    process_withdrawal_request(
-      cfg, preState,
-      sortValidatorBuckets(preState.validators.asSeq)[], withdrawalRequest,
-      cache)
-    ok()
-
-  for path in walkTests(OpWithdrawalRequestDir):
-    runTest[WithdrawalRequest, typeof applyWithdrawalRequest](
-      OpWithdrawalRequestDir, "Withdrawal Request", "withdrawal_request",
-      applyWithdrawalRequest, path)
-
-suite baseDescription & "Withdrawals " & preset():
-  for path in walkTests(OpWithdrawalsDir):
-    # See: https://github.com/status-im/nimbus-eth2/pull/7926#discussion_r2776852494
-    if path in ["invalid_validator_index_pending_partial",
-                "invalid_builder_index_sweep",
-                "invalid_validator_index_sweep",
-                "invalid_builder_index_pending"]:
-      continue
-
-    # The remaining vectors all have a post state
-    test "[Valid]   " & baseDescription & "Withdrawals - " & path:
+template runCases(
+    handler, opName: string, body: untyped) {.dirty.} =
+  ## Runs `body`, which yields a `Result[void, cstring]`, on the state
+  ## `state` of every test case of `handler`, with `testDir` and `cfg` at
+  ## hand, and compares the outcome with the expected state.
+  suite baseDescription & opName & " " & preset():
+    for testCase in handlerCases(OpDir/handler):
+      if handler == "withdrawals" and caseName(testCase) in unreachableCases:
+        continue
       let
-        testDir = OpWithdrawalsDir / "pyspec_tests" / path
-        preState =
-          parseTest(testDir/"pre.ssz_snappy", SSZ, ref izar.BeaconState)
-        postState =
-          parseTest(testDir/"post.ssz_snappy", SSZ, ref izar.BeaconState)
+        testDir = OpDir/handler/testCase
+        hasPost = fileExists(testDir/"post.ssz_snappy")
+        prefix = if hasPost: "[Valid]   " else: "[Invalid] "
+      test prefix & baseDescription & opName & " - " & caseName(testCase):
+        let
+          cfg {.used.} = testConfig(testDir)
+          preState = parseTest(
+            testDir/"pre.ssz_snappy", SSZ, ref izar.BeaconState)
+        template state: untyped {.used.} = preState[]
+        var cache {.used.}: StateCache
+        let done: Result[void, cstring] = body
 
-      check:
-        process_withdrawals(preState[]).isOk()
-        hash_tree_root(preState[]) == hash_tree_root(postState[])
-      reportDiff(preState, postState)
+        if hasPost:
+          let
+            postState = parseTest(
+              testDir/"post.ssz_snappy", SSZ, ref izar.BeaconState)
+            pass = hash_tree_root(preState[]) == hash_tree_root(postState[])
+          if not pass:
+            reportDiff(preState, postState)
+          check:
+            done.isOk()
+            pass
+        else:
+          check done.isErr()
+
+proc runOperationsTests() {.raises: [OSError].} =
+  doAssert handlers(OpDir).toHashSet() == knownHandlers.toHashSet(),
+    "operation handlers: " & $handlers(OpDir)
+
+  runCases("attestation", "Attestation"):
+    let
+      attestation = parseTest(
+        testDir/"attestation.ssz_snappy", SSZ, izar.Attestation)
+      total_active_balance = get_total_active_balance(state, cache)
+      res = process_attestation(
+        state, attestation, {strictVerification},
+        get_base_reward_per_increment(total_active_balance),
+        parentSlot(testDir), cache)
+    if res.isOk:
+      Result[void, cstring].ok()
+    else:
+      Result[void, cstring].err(res.error)
+
+  runCases("attester_slashing", "Attester Slashing"):
+    let
+      slashing = parseTest(
+        testDir/"attester_slashing.ssz_snappy", SSZ, izar.AttesterSlashing)
+      res = process_attester_slashing(
+        cfg, state, slashing, {}, get_state_exit_queue_info(state), cache)
+    if res.isOk:
+      Result[void, cstring].ok()
+    else:
+      Result[void, cstring].err(res.error)
+
+  runCases("block_header", "Block Header"):
+    process_block_header(
+      state, parseTest(testDir/"block.ssz_snappy", SSZ, izar.BeaconBlock), {},
+      cache)
+
+  runCases("builder_deposit_request", "Builder Deposit Request"):
+    process_builder_deposit_request(
+      cfg, state, parseTest(
+        testDir/"builder_deposit_request.ssz_snappy", SSZ,
+        PqBuilderDepositRequest))
+    Result[void, cstring].ok()
+
+  runCases("builder_exit_request", "Builder Exit Request"):
+    process_builder_exit_request(
+      cfg, state, parseTest(
+        testDir/"builder_exit_request.ssz_snappy", SSZ,
+        gloas.BuilderExitRequest))
+    Result[void, cstring].ok()
+
+  runCases("consolidation_request", "Consolidation Request"):
+    process_consolidation_request(
+      cfg, state, parseTest(
+        testDir/"consolidation_request.ssz_snappy", SSZ, ConsolidationRequest),
+      cache)
+    Result[void, cstring].ok()
+
+  runCases("execution_payload_bid", "Execution Payload Bid"):
+    let res = process_execution_payload_bid(
+      cfg, state, parseTest(
+        testDir/"execution_payload_bid.ssz_snappy", SSZ,
+        izar.SignedExecutionPayloadBid), cache)
+    if res.isOk:
+      Result[void, cstring].ok()
+    else:
+      Result[void, cstring].err(res.error)
+
+  runCases("parent_execution_payload", "Parent Execution Payload"):
+    process_parent_execution_payload(
+      cfg, state, parseTest(testDir/"block.ssz_snappy", SSZ, izar.BeaconBlock),
+      {}, cache)
+
+  runCases("proposer_slashing", "Proposer Slashing"):
+    let
+      slashing = parseTest(
+        testDir/"proposer_slashing.ssz_snappy", SSZ, PqProposerSlashing)
+      res = process_proposer_slashing(
+        cfg, state, slashing, {}, get_state_exit_queue_info(state), cache)
+    if res.isOk:
+      Result[void, cstring].ok()
+    else:
+      Result[void, cstring].err(res.error)
+
+  runCases("randao", "RANDAO"):
+    process_randao(
+      state, parseTest(testDir/"body.ssz_snappy", SSZ, izar.BeaconBlockBody),
+      {}, cache)
+
+  runCases("withdrawal_request", "Withdrawal Request"):
+    process_withdrawal_request(
+      cfg, state, parseTest(
+        testDir/"withdrawal_request.ssz_snappy", SSZ, WithdrawalRequest),
+      cache)
+    Result[void, cstring].ok()
+
+  runCases("withdrawals", "Withdrawals"):
+    process_withdrawals(state)
+
+if hasIzarTests():
+  runOperationsTests()

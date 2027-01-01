@@ -389,7 +389,24 @@ proc asEngineExecutionRequests*(
       requests.add @[request_type.byte] & request_data
   requests
 
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#modified-get_execution_requests_list
 proc asEngineExecutionRequests*(
     execution_requests: izar.ExecutionRequests): seq[seq[byte]] =
-  debugIzarComment "needs the Izar execution request types"
-  default(seq[seq[byte]])
+  var requests: seq[seq[byte]]
+  # Ordered by `request_type`, without the types that have no requests
+  template add(request_type: byte, field: untyped) =
+    if execution_requests.field.len > 0:
+      requests.add @[request_type] & SSZ.encode(execution_requests.field)
+  add(DEPOSIT_REQUEST_TYPE, deposits)
+  add(WITHDRAWAL_REQUEST_TYPE, withdrawals)
+  add(CONSOLIDATION_REQUEST_TYPE, consolidations)
+  # [Modified in Izar:EIP8394]
+  add(LEGACY_BUILDER_DEPOSIT_REQUEST_TYPE, legacy_builder_deposits)
+  add(BUILDER_EXIT_REQUEST_TYPE, builder_exits)
+  add(VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE, validator_pq_registrations)
+  add(BUILDER_PQ_REGISTRATION_REQUEST_TYPE, builder_pq_registrations)
+  # [New in Izar:EIP8394]
+  add(VALIDATOR_DEPOSIT_REQUEST_TYPE, validator_deposits)
+  # [New in Izar:EIP8394]
+  add(BUILDER_DEPOSIT_REQUEST_TYPE_IZAR, builder_deposits)
+  requests

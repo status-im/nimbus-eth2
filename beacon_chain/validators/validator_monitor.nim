@@ -932,7 +932,8 @@ proc registerVoluntaryExit*(
       epochSummary.exits += 1
 
 proc registerProposerSlashing*(
-  self: var ValidatorMonitor, src: MsgSource, slashing: ProposerSlashing) =
+    self: var ValidatorMonitor, src: MsgSource,
+    slashing: ProposerSlashing | PqProposerSlashing) =
   let proposer = slashing.signed_header_1.message.proposer_index
 
   self.withMonitor(proposer):
@@ -954,7 +955,7 @@ proc registerAttesterSlashing*(
     self: var ValidatorMonitor, src: MsgSource,
     slashing:
       phase0.AttesterSlashing | electra.AttesterSlashing |
-      gloas.AttesterSlashing) =
+      gloas.AttesterSlashing | izar.AttesterSlashing) =
   let data = slashing.attestation_1.data
 
   for idx in slashing.attestation_2.attesting_indices:

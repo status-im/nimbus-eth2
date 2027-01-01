@@ -15,7 +15,8 @@ import
     beaconstate, forks, signatures, signatures_batch,
     state_transition, state_transition_epoch],
   ./[block_pools_types, block_dag, blockchain_dag,
-       blockchain_dag_light_client, block_quarantine]
+       blockchain_dag_light_client, block_quarantine],
+  ../telemetry/orbit_events
 
 from stew/objects import isZeroMemory
 
@@ -348,27 +349,52 @@ proc addHeadBlockWithParent*(
   let stateDataTick = Moment.now()
 
   # First, batch-verify all signatures in block
-  if skipBlsValidation notin dag.updateFlags:
-    # TODO: remove skipBlsValidation
-    var sigs: seq[SignatureSet]
-    template validatorKeys: untyped = dag.db.immutableValidators
-    template blockState: untyped =
-      dag.clearanceState.forky(typeof(signedBlock).kind).data
-    # The keys that are not those of every branch may not be the ones of this
-    # block's either: those are for the state to provide
-    let numShared = min(
-      dag.db.sharedValidatorCount(blockState).get(validatorKeys.len),
-      validatorKeys.len)
-    if numShared < blockState.validators.len:
-      template valid(attestation: untyped): bool =
-        is_valid_indexed_attestation(
-          blockState, attestation, {skipBlsValidation}).isOk
-      for slashing in signedBlock.message.body.attester_slashings:
-        if not valid(slashing.attestation_1) or
-            not valid(slashing.attestation_2):
-          info "Attester slashing not valid"
-          return err(VerifierError.Invalid)
-    when typeof(signedBlock).kind < ConsensusFork.Izar:
+  when typeof(signedBlock).kind == ConsensusFork.Izar:
+    # [Modified in Izar] XMSS signatures are not batched
+    if skipBlsValidation notin dag.updateFlags:
+      verifyPqBlockCrypto(
+          dag.clearanceState.izarData.data, signedBlock, cache,
+          attestations = false).isOkOr:
+        info "Block PQ signature verification failed", err = error
+        return err(VerifierError.Invalid)
+      let
+        orbit = orbitTel()
+        verificationStarted = if orbit: telemetry().now() else: TelTime()
+        attestationsRes = verifyPqBlockAttestations(
+          dag.clearanceState.izarData.data, signedBlock, cache)
+      if orbit:
+        var inputSignatures = 0
+        for attestation in signedBlock.message.body.attestations:
+          inputSignatures += attestation.signature.len
+        recordBlockVerification(
+          signedBlock.message.slot, signedBlock.root, Opt.none(string),
+          inputSignatures, verificationStarted, telemetry().now(),
+          if attestationsRes.isOk: "valid" else: "invalid",
+          if attestationsRes.isOk: "none" else: "invalid_signature")
+      attestationsRes.isOkOr:
+        info "Block PQ attestation verification failed", err = error
+        return err(VerifierError.Invalid)
+  else:
+    if skipBlsValidation notin dag.updateFlags:
+      # TODO: remove skipBlsValidation
+      var sigs: seq[SignatureSet]
+      template validatorKeys: untyped = dag.db.immutableValidators
+      template blockState: untyped =
+        dag.clearanceState.forky(typeof(signedBlock).kind).data
+      # The keys that are not those of every branch may not be the ones of this
+      # block's either: those are for the state to provide
+      let numShared = min(
+        dag.db.sharedValidatorCount(blockState).get(validatorKeys.len),
+        validatorKeys.len)
+      if numShared < blockState.validators.len:
+        template valid(attestation: untyped): bool =
+          is_valid_indexed_attestation(
+            blockState, attestation, {skipBlsValidation}).isOk
+        for slashing in signedBlock.message.body.attester_slashings:
+          if not valid(slashing.attestation_1) or
+              not valid(slashing.attestation_2):
+            info "Attester slashing not valid"
+            return err(VerifierError.Invalid)
       sigs.collectSignatureSets(
         signedBlock, validatorKeys.toOpenArray(0, numShared - 1),
         dag.clearanceState,
@@ -428,7 +454,8 @@ proc addBackfillBlock*(
   template checkSignature =
     # If the hash is correct, the block itself must be correct, but the root does
     # not cover the signature, which we check next
-    when signedBlock.signature isnot (TrustedSig | TrustedXMSSSignature):
+    when signedBlock.signature isnot (TrustedSig | TrustedXMSSSignature) and
+        signedBlock isnot izar.SigVerifiedSignedBeaconBlock:
       if blck.slot == GENESIS_SLOT:
         # The genesis block must have an empty signature (since there's no proposer)
         if not signedBlock.signature.isZeroMemory:
@@ -568,9 +595,7 @@ proc addHeadExecutionPayload*(
     dag: ChainDAGRef,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
                  izar.SignedBeaconBlock,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope |
-                    izar.SignedExecutionPayloadEnvelope,
+    signedEnvelope: ForkySignedExecutionPayloadEnvelope,
     optimisticStatus: OptimisticStatus,
 ): Result[BlockRef, PayloadVerifierError] =
   ## Try adding the execution payload envelope to the head block, which should
@@ -629,7 +654,7 @@ proc addHeadExecutionPayload*(
       dag.forkAtEpoch(envelopeSlot.epoch),
       dag.clearanceState.forky(consensusFork),
       signedEnvelope,
-      dag.genesis_validators_root).isOkOr:
+      dag.genesis_validators_root, dag.updateFlags).isOkOr:
     debug "Envelope verification failed", reason = error
     return err(PayloadVerifierError.Invalid)
 
@@ -654,8 +679,7 @@ proc addHeadExecutionPayload*(
 proc addBackfillExecutionPayload*(
     dag: ChainDAGRef,
     signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope |
-                    izar.SignedExecutionPayloadEnvelope,
+                    heze.SignedExecutionPayloadEnvelope,
 ): Result[void, PayloadVerifierError] =
   template blockRoot(): auto = signedEnvelope.message.beacon_block_root
   template envelope(): auto = signedEnvelope.message

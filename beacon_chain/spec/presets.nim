@@ -131,6 +131,21 @@ type
     SECONDS_PER_ETH1_BLOCK*: uint64
     MIN_VALIDATOR_WITHDRAWABILITY_DELAY*: uint64
     MIN_BUILDER_WITHDRAWABILITY_DELAY*: uint64
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY*: uint64
+      ## Temporary and only for testing: a devnet lowers it to put its
+      ## validators into fewer, larger committees
+    ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR*: uint64
+    # https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#attesting-set
+    CORE_SIZE*: uint64
+    CORE_SIZE_MAX*: uint64
+      ## Largest core of the measurement cycle
+    CORE_SIZE_CYCLE_EPOCHS*: uint64
+      ## Number of core sizes in the measurement cycle; 1 keeps the core at
+      ## `CORE_SIZE`, as the mainline spec does
+    CORE_SIZE_HOLD_EPOCHS*: uint64
+      ## Epochs that each size of the cycle keeps its core for
+    ORBIT_SIZE*: uint64
+    CORE_ENTRY_CHURN_LIMIT_QUOTIENT*: uint64
     SHARD_COMMITTEE_PERIOD*: uint64
     ETH1_FOLLOW_DISTANCE*: uint64
 
@@ -198,13 +213,6 @@ type
     CONSOLIDATION_CHURN_LIMIT_QUOTIENT*: uint64
     MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS*: uint64
     MIN_TRANSACTION_GAS*: uint64
-
-    # Izar
-    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY*: uint64
-    ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR*: uint64
-    CORE_SIZE*: uint64
-    ORBIT_SIZE*: uint64
-    CORE_ENTRY_CHURN_LIMIT_QUOTIENT*: uint64
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD*: uint64
@@ -350,6 +358,22 @@ when const_preset == "mainnet":
     MIN_VALIDATOR_WITHDRAWABILITY_DELAY: 256,
     # 2**6 (= 64) epochs
     MIN_BUILDER_WITHDRAWABILITY_DELAY: 64,
+    # 2**11 (= 2,048) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 2048,
+    # 2**11 (= 2,048)
+    ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR: 2048,
+    # 2**12 (= 4,096) validators, or 5 * 2**10 (= 5,120) without the sweep
+    CORE_SIZE: when izarCoreSizeSweep: 4096 else: 5120,
+    # Peak core size for the measurements cycle
+    CORE_SIZE_MAX: 19456,
+    # Size levels per cycle (1 selects the standard fixed-size core)
+    CORE_SIZE_CYCLE_EPOCHS: when izarCoreSizeSweep: 16 else: 1,
+    # Epochs with the same core membership at each level
+    CORE_SIZE_HOLD_EPOCHS: 2,
+    # 2**10 (= 1,024) validators
+    ORBIT_SIZE: 1024,
+    # 2**15 (= 32,768)
+    CORE_ENTRY_CHURN_LIMIT_QUOTIENT: 32768,
     # 2**8 (= 256) epochs ~27 hours
     SHARD_COMMITTEE_PERIOD: 256,
     # 2**11 (= 2,048) Eth1 blocks ~8 hours
@@ -374,7 +398,8 @@ when const_preset == "mainnet":
     # ---------------------------------------------------------------
     REORG_HEAD_WEIGHT_THRESHOLD: 20,
     REORG_MAX_EPOCHS_SINCE_FINALIZATION: 2,
-    ATTESTER_SLASHINGS_DISABLED_EPOCH: FAR_FUTURE_EPOCH,
+    # January 7, 2027, 06:27:35am UTC
+    ATTESTER_SLASHINGS_DISABLED_EPOCH: Epoch(501248),
 
     # Deposit contract
     # ---------------------------------------------------------------
@@ -449,18 +474,6 @@ when const_preset == "mainnet":
     VALIDATOR_CUSTODY_REQUIREMENT: 8,
     BALANCE_PER_ADDITIONAL_CUSTODY_GROUP: 32000000000'u64,
     MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS: 4096,
-
-    # Izar
-    # 2**11 (= 2,048) epochs
-    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 2048,
-    # 2**11 (= 2,048)
-    ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR: 2048'u64,
-    # 5 * 2**10 (= 5,120) validators
-    CORE_SIZE: 5120'u64,
-    # 1 * 2**10 (= 1,024) validators
-    ORBIT_SIZE: 1024'u64,
-    # 2**15 (= 32,768)
-    CORE_ENTRY_CHURN_LIMIT_QUOTIENT: 32768'u64,
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
@@ -579,6 +592,22 @@ elif const_preset == "gnosis":
     MIN_VALIDATOR_WITHDRAWABILITY_DELAY: 256,
     # 2**6 (= 64) epochs
     MIN_BUILDER_WITHDRAWABILITY_DELAY: 64,
+    # 2**11 (= 2,048) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 2048,
+    # 2**11 (= 2,048)
+    ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR: 2048,
+    # 2**12 (= 4,096) validators, or 5 * 2**10 (= 5,120) without the sweep
+    CORE_SIZE: when izarCoreSizeSweep: 4096 else: 5120,
+    # Peak core size for the measurements cycle
+    CORE_SIZE_MAX: 19456,
+    # Size levels per cycle (1 selects the standard fixed-size core)
+    CORE_SIZE_CYCLE_EPOCHS: when izarCoreSizeSweep: 16 else: 1,
+    # Epochs with the same core membership at each level
+    CORE_SIZE_HOLD_EPOCHS: 2,
+    # 2**10 (= 1,024) validators
+    ORBIT_SIZE: 1024,
+    # 2**15 (= 32,768)
+    CORE_ENTRY_CHURN_LIMIT_QUOTIENT: 32768,
     # 2**8 (= 256) epochs ~27 hours
     SHARD_COMMITTEE_PERIOD: 256,
     # 2**11 (= 2,048) Eth1 blocks ~8 hours
@@ -676,18 +705,6 @@ elif const_preset == "gnosis":
     MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS: 256000000000'u64,
     # 2**12 (=4096)
     MIN_TRANSACTION_GAS: 4096'u64,
-
-    # Izar
-    # 2**11 (= 2,048) epochs
-    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 2048,
-    # 2**11 (= 2,048)
-    ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR: 2048'u64,
-    # 5 * 2**10 (= 5,120) validators
-    CORE_SIZE: 5120'u64,
-    # 1 * 2**10 (= 1,024) validators
-    ORBIT_SIZE: 1024'u64,
-    # 2**15 (= 32,768)
-    CORE_ENTRY_CHURN_LIMIT_QUOTIENT: 32768'u64,
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
@@ -802,6 +819,22 @@ elif const_preset == "minimal":
     MIN_VALIDATOR_WITHDRAWABILITY_DELAY: 256,
     # 2**1 (= 2) epochs
     MIN_BUILDER_WITHDRAWABILITY_DELAY: 2,
+    # 2**11 (= 2,048) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 2048,
+    # [customized] 2**3 (= 8)
+    ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR: 8,
+    # [customized] 7 * 2**5 (= 224) validators
+    CORE_SIZE: 224,
+    # Peak core size for the measurements cycle
+    CORE_SIZE_MAX: 224,
+    # Size levels per cycle (1 selects the standard fixed-size core)
+    CORE_SIZE_CYCLE_EPOCHS: 1,
+    # Epochs with the same core membership at each level
+    CORE_SIZE_HOLD_EPOCHS: 2,
+    # [customized] 1 * 2**5 (= 32) validators
+    ORBIT_SIZE: 32,
+    # [customized] 2**4 (= 16)
+    CORE_ENTRY_CHURN_LIMIT_QUOTIENT: 16,
     # [customized] higher frequency of committee turnover and faster time to acceptable voluntary exit
     SHARD_COMMITTEE_PERIOD: 64,
     # [customized] process deposits more quickly, but insecure
@@ -826,7 +859,7 @@ elif const_preset == "minimal":
     # ---------------------------------------------------------------
     REORG_HEAD_WEIGHT_THRESHOLD: 20,
     REORG_MAX_EPOCHS_SINCE_FINALIZATION: 2,
-    ATTESTER_SLASHINGS_DISABLED_EPOCH: Epoch(uint64.high),
+    ATTESTER_SLASHINGS_DISABLED_EPOCH: FAR_FUTURE_EPOCH,
 
     # Deposit contract
     # ---------------------------------------------------------------
@@ -902,18 +935,6 @@ elif const_preset == "minimal":
     MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS: 128000000000'u64,
     # 2**12 (=4096)
     MIN_TRANSACTION_GAS: 4096'u64,
-
-    # Izar
-    # 2**11 (= 2,048) epochs
-    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 2048,
-    # [customized] 2**3 (= 8)
-    ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR: 8'u64,
-    # [customized] 7 * 2**5 (= 224) validators
-    CORE_SIZE: 224'u64,
-    # [customized] 1 * 2**5 (= 32) validators
-    ORBIT_SIZE: 32'u64,
-    # [customized] 2**4 (= 16)
-    CORE_ENTRY_CHURN_LIMIT_QUOTIENT: 16'u64,
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
@@ -1176,6 +1197,7 @@ proc readRuntimeConfig*(
   checkCompatibility MESSAGE_DOMAIN_VALID_SNAPPY
   checkCompatibility ATTESTATION_SUBNET_COUNT
   checkCompatibility ATTESTATION_SUBNET_COUNT_IZAR
+  checkCompatibility SUBNETS_PER_NODE_IZAR
   checkCompatibility ATTESTATION_SUBNET_EXTRA_BITS
   checkCompatibility ATTESTATION_SUBNET_PREFIX_BITS
 
@@ -1257,6 +1279,25 @@ proc readRuntimeConfig*(
             " - config: " & name & "=" & $value & ")")
     except ValueError:
       raise (ref PresetFileError)(msg: "Unable to parse " & name)
+
+  # The core sizes that `compute_core_size` takes
+  template checkCoreSize(cond: bool, description: string) =
+    if not cond:
+      raise (ref PresetFileError)(msg: "Cannot use config: " & description)
+  checkCoreSize(
+    cfg.CORE_SIZE_CYCLE_EPOCHS >= 1,
+    "CORE_SIZE_CYCLE_EPOCHS must be at least 1")
+  checkCoreSize(
+    cfg.CORE_SIZE_HOLD_EPOCHS >= 1,
+    "CORE_SIZE_HOLD_EPOCHS must be at least 1")
+  if cfg.CORE_SIZE_CYCLE_EPOCHS > 1:
+    checkCoreSize(
+      cfg.CORE_SIZE <= cfg.CORE_SIZE_MAX,
+      "CORE_SIZE must not exceed CORE_SIZE_MAX")
+    checkCoreSize(
+      cfg.CORE_SIZE mod SLOTS_PER_EPOCH == 0 and
+        cfg.CORE_SIZE_MAX mod SLOTS_PER_EPOCH == 0,
+      "CORE_SIZE and CORE_SIZE_MAX must be multiples of SLOTS_PER_EPOCH")
 
   block:  # /!\ Keep in sync with `isValid`
     checkParsedValue(

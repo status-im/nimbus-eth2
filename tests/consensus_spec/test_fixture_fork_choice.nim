@@ -35,6 +35,8 @@ from ../../beacon_chain/spec/state_transition_block import
   check_attester_slashing, validate_blobs
 from ../../beacon_chain/spec/beaconstate import
   is_valid_indexed_payload_attestation
+from ../../beacon_chain/spec/signatures import
+  verify_payload_attestation_message_signature
 
 block:
   template sourceDir: string = currentSourcePath.rsplit(io2.DirSep, 1)[0]
@@ -329,7 +331,8 @@ proc stepOnBlock(
   # would also have `true` validity because it'd not be known they weren't, so
   # adding this mock of the block processor is realistic and sufficient.
   when consensusFork >= ConsensusFork.Bellatrix and
-       consensusFork < ConsensusFork.Gloas:
+       consensusFork notin
+         [ConsensusFork.Gloas, ConsensusFork.Izar, ConsensusFork.Heze]:
     let executionBlockHash =
       signedBlock.message.body.execution_payload.block_hash
     if executionBlockHash in invalidatedHashes:
@@ -440,6 +443,17 @@ proc stepChecks(
     elif check == "confirmed_root":
       doAssert fkChoice.backend.confirmed.root ==
         Eth2Digest.fromHex(val.getStr())
+    elif check == "safe_execution_block_hash":
+      let
+        safe = fkChoice[].retrieve_fast_confirmed_bid()
+        hashes = dag.loadExecutionAndParentBlockHash(safe)
+        safeHash =
+          if dag.cfg.consensusForkAtEpoch(safe.slot.epoch) >=
+              ConsensusFork.Gloas:
+            hashes.parentHash
+          else:
+            hashes.blockHash
+      doAssert safeHash == Opt.some(Eth2Digest.fromHex(val.getStr()))
     elif check == "payload_timeliness_vote" or
          check == "payload_data_availability_vote":
       # `votes` is ordered by PTC position; a `null` position cast no vote
@@ -536,19 +550,46 @@ proc doRunTest(
   let state = newClone(stores.dag.headState)
   var stateCache = StateCache()
 
+  let payloadStatus =
+    if "fast_confirmation" in path:
+      # Nimbus does not confirm blocks before the EL validated their payloads
+      OptimisticStatus.valid
+    else:
+      OptimisticStatus.notValidated
   template stepOnExecutionPayload(envelope: untyped, expectValid: bool) =
     var valid = false
     if envelope.message.beacon_block_root in gloasBlocks:
       withBlck(gloasBlocks[envelope.message.beacon_block_root]):
         when consensusFork == typeof(envelope).kind:
           valid = stores.dag.addHeadExecutionPayload(
-            forkyBlck, envelope, OptimisticStatus.notValidated).isOk
+            forkyBlck, envelope, payloadStatus).isOk
           if valid:
             doAssert stores.fkChoice[].on_execution_payload(
               stores.dag.cfg, stores.dag.timeParams, envelope).isOk
     doAssert valid == expectValid
 
-  for step in steps:
+  # The spec runs the fast confirmation rule at the start of a slot, after the
+  # attestations of the previous one. The tests have them after the tick, while
+  # they reach a node before it: move them to the end of their slot
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/tests/formats/fast_confirmation/README.md#on_fast_confirmation-execution
+  const attestationOps = {
+    opOnPhase0Attestation, opOnElectraAttestation, opOnIzarAttestation}
+  var order: seq[tuple[index: int, nextTick: Opt[int]]]
+  var next = 0
+  while next < steps.len:
+    let index = next
+    inc next
+    if "fast_confirmation" in path and steps[index].kind == opOnTick:
+      while next < steps.len and steps[next].kind in attestationOps:
+        order.add (next, Opt.some(steps[index].tick))
+        inc next
+    order.add (index, Opt.none(int))
+
+  for (index, nextTick) in order:
+    template step: untyped = steps[index]
+    if nextTick.isSome:
+      time = BeaconTime(
+        ns_since_genesis: nextTick.get.seconds.nanoseconds - 1)
     case step.kind
     of opOnTick:
       time = BeaconTime(ns_since_genesis: step.tick.seconds.nanoseconds)
@@ -569,6 +610,14 @@ proc doRunTest(
         toSeq(stores.dag.get_attesting_indices(step.electraAtt)),
         CommitteeIndex(step.electraAtt.data.index), time)
       doAssert status.isOk == step.valid
+    of opOnIzarAttestation:
+      # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork-choice.md#modified-validate_on_attestation
+      let
+        indices = toSeq(stores.dag.get_attesting_indices(step.izarAtt))
+        status = stores.fkChoice[].on_attestation(
+          stores.dag, step.izarAtt.data.slot, step.izarAtt.data.beacon_block_root,
+          indices, CommitteeIndex(step.izarAtt.data.index), time)
+      doAssert (status.isOk and indices.len > 0) == step.valid
     of opOnBlock:
       withBlck(step.blck):
         let status = stepOnBlock(
@@ -593,8 +642,31 @@ proc doRunTest(
         for idx in indices.get:
           stores.fkChoice[].process_equivocation(idx)
       doAssert indices.isOk == step.valid
+    of opOnIzarAttesterSlashing:
+      let indices = check_attester_slashing(
+        state[], step.izarAttesterSlashing, flags = stores.dag.updateFlags)
+      if indices.isOk:
+        for idx in indices.get:
+          stores.fkChoice[].process_equivocation(idx)
+      doAssert indices.isOk == step.valid
     of opInvalidateHash:
       invalidatedHashes[step.invalidatedHash] = step.latestValidHash
+    of opOnIzarExecutionPayload:
+      stepOnExecutionPayload(step.izarExecutionPayload, step.valid)
+    of opOnIzarPayloadAttestation:
+      # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork-choice.md#modified-on_payload_attestation_message
+      # This suite has no gossip layer, which is what checks the signature
+      template pa: untyped = step.izarPayloadAttestation
+      let
+        dag = stores.dag
+        pubkey = dag.pqValidatorKey(pa.validator_index)
+        valid =
+          pubkey.isSome and verify_payload_attestation_message_signature(
+            dag.forkAtEpoch(pa.data.slot.epoch), dag.genesis_validators_root,
+            pa.data, pubkey.get, pa.signature) and
+          stores.fkChoice[].on_payload_attestation_message(
+            dag, pa.validator_index, pa.data, time).isOk
+      doAssert valid == step.valid
     of opOnGloasExecutionPayload:
       stepOnExecutionPayload(step.gloasExecutionPayload, step.valid)
     of opOnHezeExecutionPayload:
@@ -605,48 +677,14 @@ proc doRunTest(
       #  signature check gossip does before recording.
       var valid = false
       withState(stores.dag.headState):
-        when consensusFork >= ConsensusFork.Gloas:
+        when consensusFork >= ConsensusFork.Gloas and
+            consensusFork != ConsensusFork.Izar:
           var attesting_indices: List[uint64, Limit PTC_SIZE]
           discard attesting_indices.add(pa.validator_index)
           if is_valid_indexed_payload_attestation(forkyState.data,
               IndexedPayloadAttestation(
                 attesting_indices: attesting_indices,
                 data: pa.data, signature: pa.signature)):
-            valid = stores.fkChoice[].on_payload_attestation_message(
-              stores.dag, pa.validator_index, pa.data, time).isOk
-      doAssert valid == step.valid
-    of opOnIzarAttestation:
-      let status = stores.fkChoice[].on_attestation(
-        stores.dag, step.izarAtt.data.slot,
-        step.izarAtt.data.beacon_block_root,
-        toSeq(stores.dag.get_attesting_indices(step.izarAtt)),
-        CommitteeIndex(step.izarAtt.data.index), time)
-      doAssert status.isOk == step.valid
-    of opOnIzarAttesterSlashing:
-      withState(state[]):
-        when consensusFork >= ConsensusFork.Izar:
-          let indices = check_attester_slashing(
-            forkyState.data, step.izarAttesterSlashing,
-            flags = stores.dag.updateFlags)
-          if indices.isOk:
-            for idx in indices.get:
-              stores.fkChoice[].process_equivocation(idx)
-          doAssert indices.isOk == step.valid
-        else:
-          raiseAssert "Izar attester slashing on pre-Izar state"
-    of opOnIzarExecutionPayload:
-      stepOnExecutionPayload(step.izarExecutionPayload, step.valid)
-    of opOnIzarPayloadAttestation:
-      let pa = step.izarPayloadAttestation
-      var valid = false
-      withState(stores.dag.headState):
-        when consensusFork >= ConsensusFork.Izar:
-          if pa.validator_index < forkyState.data.validators.lenu64 and
-              verify_payload_attestation_message_signature(
-                forkyState.data.fork, forkyState.data.genesis_validators_root,
-                pa.data,
-                forkyState.data.validators.item(pa.validator_index).pubkey,
-                pa.signature):
             valid = stores.fkChoice[].on_payload_attestation_message(
               stores.dag, pa.validator_index, pa.data, time).isOk
       doAssert valid == step.valid
@@ -678,14 +716,25 @@ proc runTest(
     "basic_is_head_root"
   ]
 
+  # These tests are generated without BLS, and deposit a validator with a dummy
+  # signature. Nimbus rightly does not add it, so that the state roots differ.
+  # The deposits of Izar have no signature to check here.
+  const SKIP_DUMMY_DEPOSIT_SIGNATURE = [
+    "compute_committee_weight_between_slots_matches_fork_choice_weight_inactive_in_balance_source",
+    "is_one_confirmed_fails_inactive_attester_not_in_balance_source",
+    "is_one_confirmed_fails_recently_activated_validator_voting_in_empty_slot",
+    "is_one_confirmed_passes_inactive_non_attester_not_in_balance_source",
+    "will_current_target_be_justified_fails_with_new_validator_activated_in_head_state",
+    "will_no_conflicting_checkpoint_be_justified_fails_with_new_validator_activated_in_head_state"]
+
   test suiteName & " - " & path.relativeTestPathComponent():
     when defined(windows):
       # Some test files have very long paths
       skip()
     else:
-      if suiteName == "Fast Confirmation":
-        skip()  # TODO
-      elif os_ops.splitPath(path).tail in SKIP:
+      if os_ops.splitPath(path).tail in SKIP or (
+          fork in ConsensusFork.Electra .. ConsensusFork.Heze and
+          os_ops.splitPath(path).tail in SKIP_DUMMY_DEPOSIT_SIGNATURE):
         skip()
       else:
         var verifier = BatchVerifier.init(rng, taskpool)
@@ -707,9 +756,6 @@ template fcSuite(suiteName: static[string], testPathElem: static[string]) =
         continue
       let fork = forkForPathComponent(path).valueOr:
         raiseAssert "Unknown test fork: " & testsPath
-      debugIzarComment "needs fast confirmation"
-      if fork == ConsensusFork.Izar and testPathElem == "fast_confirmation":
-        continue
       for kind, path in walkDir(testsPath, relative = true, checkDir = true):
         let basePath = testsPath/path/"pyspec_tests"
         if kind != pcDir:

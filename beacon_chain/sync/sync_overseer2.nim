@@ -1099,6 +1099,20 @@ func backfillDistance(
     else:
       dag.backfill.slot - dag.horizon
 
+func forwardSyncDone(
+    overseer: SyncOverseerRef2
+): bool =
+  ## Whether this node has the blocks up to the latest finalized checkpoint
+  ## its peers have reported. Its own finalized checkpoint can still be many
+  ## epochs behind then, after a period without finality: the blocks which
+  ## advance it are past the range the forward queue covers, so they have to
+  ## come from root sync.
+  let
+    dag = overseer.consensusManager.dag
+    checkpoint = overseer.lastSeenCheckpoint.valueOr:
+      return false
+  dag.getBlockRef(checkpoint.root).isSome()
+
 proc wallSyncDistance(
     overseer: SyncOverseerRef2
 ): uint64 =
@@ -1341,10 +1355,20 @@ proc getMissingBlocksRequest(
     duplicates: HashSet[Eth2Digest]
     res: seq[Eth2Digest]
 
+  let dag = overseer.consensusManager.dag
+
   while len(res) < peerEntry.maxBlocksPerRequest:
     if len(peerEntry.pendingRoots) == 0:
       break
     let blockRoot = peerEntry.pendingRoots.pop()
+    # A block at or before the finalized head that is held already, such as
+    # the genesis block of a young network, stays pending in the sync DAG: a
+    # response with it is skipped. Asking for it again and again is useless,
+    # and a peer that no longer serves it would be dropped for its empty
+    # response.
+    let known = dag.getBlockId(blockRoot)
+    if known.isSome() and (known.get().slot <= dag.finalizedHead.slot):
+      continue
     if blockRoot notin duplicates:
       if not(overseer.isKnownRoot(blockRoot)):
         if overseer.sdag.downloadAvailable(blockRoot, DagEntity.Blocks):
@@ -1491,6 +1515,31 @@ proc getMissingColumnsBlocksAndRequest(
         raiseAssert "Unsupported fork"
   bres
 
+proc payloadNotIncluded(
+    overseer: SyncOverseerRef2,
+    bid: BlockId
+): bool =
+  ## Whether the chain of this node's head has moved past the block `bid`
+  ## without its payload, i.e. the next block of that chain builds on the
+  ## payload before it. The envelope of such a block may never have been
+  ## published, and this node does not need it.
+  let
+    dag = overseer.consensusManager.dag
+    head = dag.head
+  if bid.slot >= head.slot or
+      head.slot - bid.slot >= SLOTS_PER_HISTORICAL_ROOT:
+    return false
+  let canonical = dag.getBlockIdAtSlot(bid.slot).valueOr:
+    return false
+  if canonical.bid != bid:
+    return false
+  withState(dag.headState):
+    when consensusFork >= ConsensusFork.Gloas:
+      not forkyState.data.execution_payload_availability[
+        bid.slot mod SLOTS_PER_HISTORICAL_ROOT]
+    else:
+      false
+
 func acceptsFork(
     request: BlocksAndEnvelopeRequest, blck: ForkedSignedBeaconBlock): bool =
   ## An envelopes by root request holds blocks of a single fork, because the
@@ -1508,10 +1557,34 @@ proc getMissingEnvelopeBlocksAndRequest(
     bres: BlocksAndEnvelopeRequest
     duplicates: HashSet[Eth2Digest]
 
-  # Peer's missing sidecars
+  # A block is reported missing its envelope as soon as it is imported, and
+  # its envelope usually follows on gossip within the slot: until the slot
+  # is over, peers are not asked for it, as an honest peer without it yet
+  # would be penalised for its empty response.
+  let wallSlot = overseer.beaconClock.currentSlot()
+  var settled: seq[Eth2Digest]
+  template haveEnvelope(root: Eth2Digest): bool =
+    if overseer.consensusManager.dag.db.containsExecutionPayloadEnvelope(root):
+      settled.add(root)
+      true
+    else:
+      false
+  template notIncluded(blockId: BlockId): bool =
+    # Peers are not asked for an envelope which the chain did not include:
+    # they would have nothing to answer with.
+    if overseer.payloadNotIncluded(blockId):
+      settled.add(blockId.root)
+      true
+    else:
+      false
+
+  # Peer's missing envelopes
   for bid in bids:
     if len(bres.blocks) >= peerEntry.maxEnvelopesPerRequest:
       break
+
+    if haveEnvelope(bid.root):
+      continue
 
     let
       signedBlock = overseer.getForkedBlock(bid).valueOr:
@@ -1519,6 +1592,12 @@ proc getMissingEnvelopeBlocksAndRequest(
           bid = shortLog(bid)
         overseer.missingRoots.incl(bid.root)
         continue
+
+    if signedBlock.slot >= wallSlot:
+      continue
+
+    if notIncluded(signedBlock.toBlockId()):
+      continue
 
     if (bid.root notin duplicates) and bres.acceptsFork(signedBlock):
       if overseer.sdag.downloadAvailable(bid.root, DagEntity.Envelopes):
@@ -1534,6 +1613,9 @@ proc getMissingEnvelopeBlocksAndRequest(
     if len(bres.blocks) >= peerEntry.maxEnvelopesPerRequest:
       break
 
+    if haveEnvelope(root):
+      continue
+
     let
       signedBlock = overseer.getForkedBlock(root).valueOr:
         debug "Block without envelopes disappeared",
@@ -1542,6 +1624,12 @@ proc getMissingEnvelopeBlocksAndRequest(
         continue
       bid = signedBlock.toBlockId()
 
+    if bid.slot >= wallSlot:
+      continue
+
+    if notIncluded(bid):
+      continue
+
     if (bid.root notin duplicates) and bres.acceptsFork(signedBlock):
       if overseer.sdag.downloadAvailable(bid.root, DagEntity.Envelopes):
         overseer.sdag.useDownload(bid.root, DagEntity.Envelopes)
@@ -1549,7 +1637,13 @@ proc getMissingEnvelopeBlocksAndRequest(
         bres.blocks.add(signedBlock)
         bres.roots.add(bid.root)
 
+  for root in settled:
+    overseer.missingEnvelopes.excl(root)
+    overseer.sdag.getRootEntry(root).isErrOr:
+      value.flags.excl(DagEntryFlag.MissingEnvelope)
+
   debug "Missing envelopes roots request prepared",
+    envelopes_settled_meanwhile = len(settled),
     missing_peer_roots = slimLog(bres.blocks.toOpenArray(0, delim - 1)),
     missing_peer_roots_len = delim,
     missing_global_roots =
@@ -2360,6 +2454,10 @@ proc doRootEnvelopeSyncStep(
     debug "No pending envelopes available for peer"
     return true
 
+  if peerEntry.envelopesUnavailable():
+    debug "Peer cannot serve envelopes, not asking it"
+    return true
+
   let request =
     overseer.getMissingEnvelopeBlocksAndRequest(peer, peerEntry, bids)
 
@@ -2389,9 +2487,13 @@ proc doRootEnvelopeSyncStep(
                 maxResponseItems = len(request.roots))
           envelopes = response.valueOr:
             debug "Envelopes by root request failed", reason = error
-            peer.updateScore(PeerScoreNoValues)
             for root in request.roots:
               overseer.sdag.restoreDownload(root, DagEntity.Envelopes)
+            if rsrcUnavailable(error):
+              # Other peers are asked instead
+              peerEntry.setEnvelopesUnavailable()
+              return true
+            peer.updateScore(PeerScoreNoValues)
             return false
 
         debug "Received envelopes by root on request",
@@ -2408,10 +2510,12 @@ proc doRootEnvelopeSyncStep(
           return false
 
         if len(envelopes) == 0:
-          peer.updateScore(PeerScoreNoValues)
+          # A payload can be withheld, in which case its envelope does not
+          # exist and an honest peer has nothing to return: the peer is not
+          # penalised. The download slots of the roots stay taken, so that each
+          # root is requested again only after `ConcurrentDownloadTime`, not on
+          # the next iteration of every peer.
           debug "Empty response received for envelopes by root request"
-          for root in request.roots:
-            overseer.sdag.restoreDownload(root, DagEntity.Envelopes)
           return true
 
         if len(envelopes) < len(request.roots):
@@ -2515,6 +2619,11 @@ proc doRangeSyncStep(
       overseer.tbsqueue(direction).push(request)
       return true
 
+  if consensusFork >= ConsensusFork.Gloas and peerEntry.envelopesUnavailable():
+    debug "Peer cannot serve envelopes, leaving the range to other peers"
+    overseer.tbsqueue(direction).push(request)
+    return true
+
   debug "New blocks range request"
 
   try:
@@ -2572,8 +2681,10 @@ proc doRangeSyncStep(
             payloads = response.valueOr:
               debug "Failed to get payloads range from peer", reason = error
               overseer.tbsqueue(direction).push(request)
-              if direction.isBackward() and rsrcUnavailable(error):
+              if rsrcUnavailable(error):
+                # The range is left to peers that have its envelopes;
                 # `ResourceUnavailable` is not critical for backfilling.
+                peerEntry.setEnvelopesUnavailable()
                 return true
               else:
                 peer.updateScore(PeerScoreNoValues)
@@ -3378,7 +3489,8 @@ proc startPeer(
       if not(overseer.pool.checkPeerScore(peer)):
         break
 
-      if overseer.finalizedDistance().get() < RootSyncEpochsActivationCount:
+      if overseer.finalizedDistance().get() < RootSyncEpochsActivationCount or
+          overseer.forwardSyncDone():
         if not(await overseer.doRootSyncStep(peer, peerEntry)):
           break
         if not(overseer.pool.checkPeerScore(peer)):
@@ -3396,7 +3508,13 @@ proc startPeer(
 
       let checkpoint = dag.headState.finalized_checkpoint
 
-      if overseer.finalizedDistance().get() > 1'u64:
+      # A peer whose head is not ahead has no block to sync forward to, even
+      # when its finalized checkpoint is: the first finalization of a network
+      # goes from epoch 0 to 2, and a peer can report it at the start of the
+      # epoch, a block before this node gets there.
+      if overseer.finalizedDistance().get() > 1'u64 and
+          overseer.syncDistance(peer) > 0'u64 and
+          not overseer.forwardSyncDone():
         # TODO (cheatfate): we should check for WSP.
         debug "Peer current forward state",
           local_checkpoint = shortLog(checkpoint),

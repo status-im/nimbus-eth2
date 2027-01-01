@@ -367,8 +367,7 @@ proc assemble_data_column_sidecars*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/builder.md#modified-get_data_column_sidecars
 proc assemble_data_column_sidecars*(
-    signed_beacon_block: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
-                         izar.SignedBeaconBlock,
+    signed_beacon_block: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
     blobs: seq[KzgBlob], cell_proofs: seq[KzgProof],
     columns: ColumnMap): gloas.DataColumnSidecars =
   template kzg_commitments(): auto =
@@ -415,6 +414,19 @@ proc assemble_data_column_sidecars*(
       beacon_block_root: beacon_block_root)
 
   sidecars
+
+proc assemble_data_column_sidecars*(
+    signed_beacon_block: izar.SignedBeaconBlock,
+    blobs: seq[KzgBlob], cell_proofs: seq[KzgProof],
+    columns: ColumnMap): gloas.DataColumnSidecars =
+  ## PQ reuses Gloas sidecars, which depend only on the bid's commitments and
+  ## the slot and root of the block.
+  var shim: gloas.SignedBeaconBlock
+  shim.message.slot = signed_beacon_block.message.slot
+  shim.message.body.signed_execution_payload_bid.message.blob_kzg_commitments =
+    signed_beacon_block.message.body.signed_execution_payload_bid.message.blob_kzg_commitments
+  shim.root = signed_beacon_block.root
+  assemble_data_column_sidecars(shim, blobs, cell_proofs, columns)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/fulu/partial-columns/p2p-interface.md#new-verify_partial_data_column_sidecar_kzg_proofs
 func partial_data_column_kzg_inputs*(

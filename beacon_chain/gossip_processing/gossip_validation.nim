@@ -14,8 +14,8 @@ import
   kzg4844/[kzg, kzg_abi],
   # Internals
   ../spec/[
-    beaconstate, state_transition_block, forks, helpers, network, signatures,
-    peerdas_helpers],
+    beaconstate, state_transition_block, forks, helpers,
+    network, signatures, peerdas_helpers],
   ../consensus_object_pools/[
     attestation_pool, blockchain_dag, block_clearance, block_quarantine,
     column_quarantine, envelope_quarantine, execution_payload_pool,
@@ -581,8 +581,7 @@ template validateBeaconBlockPerFork(
     dag: ChainDAGRef,
     quarantine: ref Quarantine,
     envelopeQuarantine: ref EnvelopeQuarantine,
-    signed_beacon_block: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
-                         izar.SignedBeaconBlock,
+    signed_beacon_block: gloas.SignedBeaconBlock | heze.SignedBeaconBlock | izar.SignedBeaconBlock,
     parent: BlockRef): untyped =
   template blck: untyped = signed_beacon_block.message
   template bid: untyped = blck.body.signed_execution_payload_bid.message
@@ -628,19 +627,39 @@ template validateBeaconBlockPerFork(
       dag.cfg.get_blob_parameters(blck.slot.epoch).MAX_BLOBS_PER_BLOCK):
     return dag.checkedReject("BeaconBlock: too many blob kzg commitments")
 
-  # [REJECT] The counts of `block.body.parent_execution_requests` are within
-  # their respective limits.
-  verify_execution_requests_limits(
-      blck.body.parent_execution_requests).isOkOr:
-    return dag.checkedReject(error)
+  when typeof(signed_beacon_block).kind == ConsensusFork.Izar:
+    # The limits of the progressive lists of the SSZ types of the spec
+    verify_execution_requests_limits(
+        blck.body.parent_execution_requests).isOkOr:
+      return dag.checkedReject(error)
+    verify_block_body_operation_limits(blck.body).isOkOr:
+      return dag.checkedReject(error)
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-beacon_block
+    # [REJECT] The block's signature counts are within the limits
+    if not has_valid_signature_counts(blck.body):
+      return dag.checkedReject("BeaconBlock: too many signatures")
 
-  # [REJECT] The counts of the block body operations are within their
-  # respective limits.
-  when typeof(signed_beacon_block).kind < ConsensusFork.Heze:
-    if blck.body.deposits.lenu64 != 0:
-      return dag.checkedReject("BeaconBlock: block must not contain deposits")
-  verify_block_body_operation_limits(blck.body).isOkOr:
-    return dag.checkedReject(error)
+    # [New in Izar:EIP8558]
+    # [REJECT] Each attestation has one signature for each set aggregation bit
+    for attestation in blck.body.attestations:
+      if attestation.signature.len != attestation.aggregation_bits.countOnes():
+        return dag.checkedReject(
+          "BeaconBlock: attestation has the wrong number of signatures")
+
+  else:
+    # [REJECT] The counts of `block.body.parent_execution_requests` are within
+    # their respective limits.
+    verify_execution_requests_limits(
+        blck.body.parent_execution_requests).isOkOr:
+      return dag.checkedReject(error)
+
+    # [REJECT] The counts of the block body operations are within their
+    # respective limits.
+    when typeof(signed_beacon_block).kind < ConsensusFork.Heze:
+      if blck.body.deposits.lenu64 != 0:
+        return dag.checkedReject("BeaconBlock: block must not contain deposits")
+    verify_block_body_operation_limits(blck.body).isOkOr:
+      return dag.checkedReject(error)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/phase0/p2p-interface.md#beacon_block
 # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/bellatrix/p2p-interface.md#modified-beacon_block
@@ -871,6 +890,8 @@ proc validateExecutionPayload*(
     wallTime: BeaconTime): Result[void, ValidationError] =
   template envelope: untyped = signed_execution_payload_envelope.message
   template payload: auto = envelope.payload
+  const isPq =
+    signed_execution_payload_envelope is PqSignedExecutionPayloadEnvelope
 
   # [IGNORE] The node has not seen another valid envelope for this block root
   # from this builder
@@ -888,8 +909,8 @@ proc validateExecutionPayload*(
   # sources) (MAY be queued until block is retrieved)
   # [REJECT] The envelope's block passes validation
   let blckRef = dag.getBlockRef(envelope.beacon_block_root).valueOr:
-    if envelope.beacon_block_root in quarantine.unviable or
-        quarantine[].checkOrphan(envelope.beacon_block_root):
+    # A block in the quarantine waits for its parent and has not failed
+    if envelope.beacon_block_root in quarantine.unviable:
       return dag.checkedReject(
         "ExecutionPayload: envelope's block failed validation")
     # No matching block can exist: blocks [IGNORE] future slots.
@@ -968,6 +989,10 @@ proc validateExecutionPayload*(
 
   # [REJECT] The execution request counts are within their limits
   template reqs: untyped = envelope.execution_requests
+  when isPq:
+    # The limits of a PQ payload's requests leave its deposits out
+    if reqs.deposits.lenu64 > MAX_DEPOSIT_REQUESTS_PER_PAYLOAD:
+      return dag.checkedReject("ExecutionPayload: too many deposit requests")
   verify_execution_requests_limits(reqs).isOkOr:
     return dag.checkedReject(error)
 
@@ -1001,29 +1026,49 @@ proc validateExecutionPayload*(
     return dag.checkedReject(
       "ExecutionPayload: payload's parent hash does not match the latest block hash")
 
-  let builderKey = withState(dag.headState):
-    when consensusFork >= ConsensusFork.Gloas and
-        (consensusFork >= ConsensusFork.Izar) ==
-          (typeof(signed_execution_payload_envelope).kind >=
-            ConsensusFork.Izar):
+  # TODO: headState may not match the envelope's fork during extended
+  # non-finality.
+  when isPq:
+    # [Modified in Izar] XMSS signature at the envelope leaf of the block's slot
+    let builderKey =
       if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
-        forkyState.data.validators.item(proposerIndex).pubkey
+        dag.pqValidatorKey(proposerIndex).valueOr:
+          return dag.checkedReject("ExecutionPayload: unknown proposer")
       else:
-        if bid.builder_index >= forkyState.data.builders.lenu64:
-          return dag.checkedReject("ExecutionPayload: unknown builder")
-        forkyState.data.builders.item(bid.builder_index).pubkey
-    else:
-      return dag.checkedReject("ExecutionPayload: invalid fork")
-
-  # [REJECT] The envelope signature is valid
-  if not verify_execution_payload_envelope_signature(
-      dag.forkAtEpoch(envelope.slot.epoch),
-      dag.genesis_validators_root,
-      envelope.slot.epoch,
-      signed_execution_payload_envelope.message,
-      builderKey,
-      signed_execution_payload_envelope.signature):
-    return dag.checkedReject("ExecutionPayload: invalid envelope signature")
+        withState(dag.headState):
+          when consensusFork == ConsensusFork.Izar:
+            if bid.builder_index >= forkyState.data.builders.lenu64:
+              return dag.checkedReject("ExecutionPayload: unknown builder")
+            forkyState.data.builders.item(bid.builder_index).pubkey
+          else:
+            return dag.checkedReject("ExecutionPayload: invalid fork")
+    if not verify_execution_payload_envelope_signature(
+        dag.forkAtEpoch(envelope.slot.epoch), dag.genesis_validators_root,
+        envelope.slot.epoch, signed_execution_payload_envelope.message,
+        builderKey, signed_execution_payload_envelope.signature):
+      return dag.checkedReject("ExecutionPayload: invalid envelope signature")
+  else:
+    let builderKey =
+      withState(dag.headState):
+        when consensusFork >= ConsensusFork.Gloas and
+            consensusFork != ConsensusFork.Izar:
+          if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
+            forkyState.data.validators.item(proposerIndex).pubkey
+          else:
+            if bid.builder_index >= forkyState.data.builders.lenu64:
+              return dag.checkedReject("ExecutionPayload: unknown builder")
+            forkyState.data.builders.item(bid.builder_index).pubkey
+        else:
+          return dag.checkedReject("ExecutionPayload: invalid fork")
+    # [REJECT] The envelope signature is valid
+    if not verify_execution_payload_envelope_signature(
+        dag.forkAtEpoch(envelope.slot.epoch),
+        dag.genesis_validators_root,
+        envelope.slot.epoch,
+        signed_execution_payload_envelope.message,
+        builderKey,
+        signed_execution_payload_envelope.signature):
+      return dag.checkedReject("ExecutionPayload: invalid envelope signature")
 
   let bsi = BlockSlotId.init(blckRef.bid, payload.slot_number)
 
@@ -1207,7 +1252,8 @@ proc validateAttestation*(
     envelopeQuarantine: ref EnvelopeQuarantine,
     attestation: izar.SingleAttestation,
     wallTime: BeaconTime,
-    subnet_id: SubnetId): Result[void, ValidationError] =
+    subnet_id: SubnetId,
+    checkSignature = true): Result[void, ValidationError] =
   let (target, validator_index) = ?pool.check_single_attestation(
     envelopeQuarantine, attestation, wallTime)
 
@@ -1225,7 +1271,7 @@ proc validateAttestation*(
         return errIgnore("SingleAttestation: head state is pre-izar")
 
     sigchecked = true
-    if not verify_attestation_signature(
+    if checkSignature and not verify_attestation_signature(
         pool.dag.forkAtEpoch(attestation.data.target.epoch),
         pool.dag.genesis_validators_root, attestation.data, pubkey,
         attestation.signature):
@@ -1632,6 +1678,12 @@ proc validateAttesterSlashing*(
     return errIgnore(
       "AttesterSlashing: all attester slashing indices already seen")
 
+  # Not from spec: a slashing of Izar is checked against a state of
+  # that fork only, and the other way around
+  if (attester_slashing is izar.AttesterSlashing) !=
+      (pool.dag.headState.kind == ConsensusFork.Izar):
+    return errIgnore("AttesterSlashing: head is of another fork")
+
   # [REJECT] The attestation data is slashable (double vote or surround vote)
   # [REJECT] All validator indices in the first indexed attestation are valid
   # [REJECT] The first indexed attestation has valid properties
@@ -1670,6 +1722,12 @@ proc validateProposerSlashing*(
     return errIgnore(
       "ProposerSlashing: already seen proposer slashing for this proposer")
 
+  # Not from spec: a slashing of Izar is checked against a state of
+  # that fork only, and the other way around
+  if (proposer_slashing is PqProposerSlashing) !=
+      (pool.dag.headState.kind == ConsensusFork.Izar):
+    return errIgnore("ProposerSlashing: head is of another fork")
+
   # [REJECT] The header slots match
   # [REJECT] The header proposer indices match
   # [REJECT] The headers are different
@@ -1707,7 +1765,7 @@ proc validateVoluntaryExit*(
     return errIgnore("VoluntaryExit: voluntary exit epoch is in the future")
 
   # [REJECT] The validator index is valid
-  if voluntary_exit.validator_index >= pool.dag.headState.validators.lenu64:
+  if voluntary_exit.validator_index >= pool.dag.headState.validatorsLen:
     return pool.checkedReject("VoluntaryExit: validator index out of range")
 
   withState(pool.dag.headState):
@@ -2080,7 +2138,10 @@ proc validateExecutionPayloadBid*[
     seenProposerPreferences: var SeenProposerPreferences[PreferencesType(T)],
     signed_execution_payload_bid: T,
     wallTime: BeaconTime): Result[PayloadAvailability, ValidationError] =
+  ## A bid of Izar differs in the key of its builder and in its
+  ## signature, which are of leanXMSS.
   template bid: untyped = signed_execution_payload_bid.message
+  const isPqBid = signed_execution_payload_bid is izar.SignedExecutionPayloadBid
 
   # [IGNORE] The bid's slot is the current slot or the next slot
   if dag.cfg.check_slot_exact(bid.slot, wallTime).isErr and
@@ -2132,10 +2193,32 @@ proc validateExecutionPayloadBid*[
     return errIgnore("ExecutionPayloadBid: " &
       "bid is not compatible with the current head branch")
 
-  withState(dag.headState):
+  # The builder is that of the parent's state at the slot of the bid. Only an
+  # epoch transition changes a builder between blocks: it can activate one and
+  # drop its pending payments. A bid on a block other than the head uses the
+  # head's state, so that bids cannot make the node replay other branches.
+  let
+    bidEpoch = bid.slot.epoch()
+    state =
+      if parentBlck == dag.head and bidEpoch > dag.headState.get_current_epoch():
+        let isAdvanced = withState(dag.clearanceState):
+          forkyState.latest_block_root == parentBlck.root and
+            forkyState.data.get_current_epoch() == bidEpoch
+        if not isAdvanced:
+          var cache: StateCache
+          let bsi = BlockSlotId.init(parentBlck.bid, bidEpoch.start_slot())
+          dag.loadStateCache(cache, bsi.bid, parentBlck.slot.epoch())
+          if not dag.updateState(dag.clearanceState, bsi, false, cache, {}):
+            return errIgnore(
+              "ExecutionPayloadBid: cannot get the state of the bid's slot")
+        addr dag.clearanceState
+      else:
+        addr dag.headState
+
+  withState(state[]):
     when (consensusFork >= ConsensusFork.Izar) !=
         (T.kind >= ConsensusFork.Izar):
-      errIgnore("ExecutionPayloadBid: bid and head state forks do not match")
+      errIgnore("ExecutionPayloadBid: bid and state forks do not match")
     elif consensusFork >= ConsensusFork.Gloas:
       # [REJECT] The builder index is valid
       if bid.builder_index >= forkyState.data.builders.lenu64:
@@ -2243,6 +2326,9 @@ proc validateExecutionPayloadBid*[
           "ExecutionPayloadBid: invalid bid signature")
 
       ok payloadAvailability
+    elif consensusFork >= ConsensusFork.Gloas:
+      # Not from spec: the builders of Izar have other keys
+      errIgnore("ExecutionPayloadBid: head is of another fork")
     else:
       dag.checkedReject(
         "ExecutionPayloadBid: only valid for Gloas fork or later")

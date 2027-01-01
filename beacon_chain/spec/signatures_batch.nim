@@ -408,29 +408,40 @@ proc collectProposerSignatureSet*(
   mixin load
 
   for forkedBlock in blocks:
-    let item =
-      withBlck(forkedBlock):
-        when consensusFork >= ConsensusFork.Izar:
-          return err("collectProposerSignatureSet: Izar unsupported")
-        else:
-          let
-            proposerKey =
-              validatorKeys.load(forkyBlck.message.proposer_index).valueOr:
-                let msg = "collectProposerSignatureSet: " &
-                          "invalid proposer index (" &
-                          $forkyBlck.message.proposer_index & ")"
-                return err(msg)
-            signature =
-              forkyBlck.signature.load().valueOr:
-                let msg = "collectProposerSignatureSet: " &
-                          "cannot load signature (" &
-                          $ forkyBlck.signature & ")"
-                return err(msg)
-          block_signature_set(
-            fork, genesis_validators_root,
-            forkyBlck.message.slot, forkyBlck.root,
-            proposerKey, signature)
-    sigs.add(item)
+    withBlck(forkedBlock):
+      when consensusFork == ConsensusFork.Izar:
+        # XMSS signatures cannot join a BLS batch; PQ blocks are verified by
+        # `verifyPqBlockCrypto` or the state transition instead
+        discard
+      else:
+        let
+          proposerKey =
+            validatorKeys.load(forkyBlck.message.proposer_index).valueOr:
+              let msg = "collectProposerSignatureSet: " &
+                        "invalid proposer index (" &
+                        $forkyBlck.message.proposer_index & ")"
+              return err(msg)
+          signature =
+            forkyBlck.signature.load().valueOr:
+              let msg = "collectProposerSignatureSet: " &
+                        "cannot load signature (" &
+                        $ forkyBlck.signature & ")"
+              return err(msg)
+        sigs.add block_signature_set(
+          fork, genesis_validators_root,
+          forkyBlck.message.slot, forkyBlck.root,
+          proposerKey, signature)
+  ok()
+
+proc collectSignatureSets*(
+       sigs: var seq[SignatureSet],
+       signed_block: izar.SignedBeaconBlock,
+       validatorKeys: openArray[ImmutableValidatorData2],
+       state: ForkedHashedBeaconState,
+       genesis_fork_version: Version,
+       capella_fork_version: Version,
+       cache: var StateCache): Result[void, cstring] =
+  ## PQ blocks carry no BLS signature: see `verifyPqBlockCrypto`.
   ok()
 
 proc collectSignatureSets*(

@@ -50,6 +50,15 @@ type
     proposer_slashings*: Deque[ProposerSlashing]  ## \
     ## Not a function of chain DAG branch; just used as a FIFO queue for blocks
 
+    pq_attester_slashings*: Deque[izar.AttesterSlashing]  ## \
+    ## The attester slashings of Izar, whose attestations carry a proof
+    ## in place of a signature: they are of no use to a block of another fork,
+    ## as those of other forks are of none to a PQ block.
+
+    pq_proposer_slashings*: Deque[PqProposerSlashing]  ## \
+    ## The proposer slashings of Izar, whose headers are signed with
+    ## leanXMSS.
+
     voluntary_exits*: Deque[SignedVoluntaryExit]  ## \
     ## Not a function of chain DAG branch; just used as a FIFO queue for blocks
 
@@ -93,6 +102,10 @@ func init*(T: type ValidatorChangePool, dag: ChainDAGRef,
       initialSize = ATTESTER_SLASHINGS_BOUND.int),
     proposer_slashings:
       initDeque[ProposerSlashing](initialSize = PROPOSER_SLASHINGS_BOUND.int),
+    pq_attester_slashings: initDeque[izar.AttesterSlashing](
+      initialSize = ATTESTER_SLASHINGS_BOUND.int),
+    pq_proposer_slashings: initDeque[PqProposerSlashing](
+      initialSize = PROPOSER_SLASHINGS_BOUND.int),
     voluntary_exits:
       initDeque[SignedVoluntaryExit](initialSize = VOLUNTARY_EXITS_BOUND.int),
     bls_to_execution_changes_gossip:
@@ -123,7 +136,7 @@ func addValidatorChangeMessage(
   doAssert subpool.lenu64 <= bound
 
 iterator getValidatorIndices*(
-    proposer_slashing: ProposerSlashing | izar.ProposerSlashing): uint64 =
+    proposer_slashing: ProposerSlashing | PqProposerSlashing): uint64 =
   yield proposer_slashing.signed_header_1.message.proposer_index
 
 iterator getValidatorIndices(voluntary_exit: SignedVoluntaryExit): uint64 =
@@ -145,7 +158,7 @@ func isSeen*(
 
 func isSeen*(
     pool: ValidatorChangePool,
-    msg: ProposerSlashing | izar.ProposerSlashing): bool =
+    msg: ProposerSlashing | PqProposerSlashing): bool =
   msg.signed_header_1.message.proposer_index in
     pool.prior_seen_proposer_slashed_indices
 
@@ -167,12 +180,10 @@ func addMessage*(
         continue
       pool.attestationPool.forkChoice.process_equivocation(i)
 
-  when typeof(msg).kind >= ConsensusFork.Izar:
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/validator.md#attester-slashings
-    # Attester slashings are disabled, so proposers MUST NOT include them in
-    # blocks.
-    discard
-  elif typeof(msg).kind >= ConsensusFork.Gloas:
+  when msg is izar.AttesterSlashing:
+    pool.pq_attester_slashings.addValidatorChangeMessage(
+      msg, ATTESTER_SLASHINGS_BOUND)
+  elif msg is gloas.AttesterSlashing:
     pool.attester_slashings.addValidatorChangeMessage(
       msg, ATTESTER_SLASHINGS_BOUND)
   else:
@@ -180,12 +191,12 @@ func addMessage*(
       upgrade_attester_slashing_to_gloas(msg), ATTESTER_SLASHINGS_BOUND)
 
 func addMessage*(
-    pool: var ValidatorChangePool,
-    msg: ProposerSlashing | izar.ProposerSlashing) =
+    pool: var ValidatorChangePool, msg: ProposerSlashing | PqProposerSlashing) =
   pool.prior_seen_proposer_slashed_indices.incl(
     msg.signed_header_1.message.proposer_index)
-  when typeof(msg).kind >= ConsensusFork.Izar:
-    debugIzarComment "block production needs `izar.ProposerSlashing`"
+  when msg is PqProposerSlashing:
+    pool.pq_proposer_slashings.addValidatorChangeMessage(
+      msg, PROPOSER_SLASHINGS_BOUND)
   else:
     pool.proposer_slashings.addValidatorChangeMessage(
       msg, PROPOSER_SLASHINGS_BOUND)
@@ -209,14 +220,13 @@ func addMessage*(
     addMessageAux(pool.bls_to_execution_changes_gossip)
 
 proc validateValidatorChangeMessage(
-    _: RuntimeConfig, state: ForkyBeaconState, msg: ProposerSlashing): bool =
-  when typeof(state).kind >= ConsensusFork.Izar:
-    false
-  else:
-    check_proposer_slashing(state, msg, {}).isOk
+    _: RuntimeConfig, state: ForkyBeaconState,
+    msg: ProposerSlashing | PqProposerSlashing): bool =
+  check_proposer_slashing(state, msg, {}).isOk
 proc validateValidatorChangeMessage(
     _: RuntimeConfig, state: ForkyBeaconState,
-    msg: electra.AttesterSlashing | gloas.AttesterSlashing): bool =
+    msg: electra.AttesterSlashing | gloas.AttesterSlashing |
+         izar.AttesterSlashing): bool =
   check_attester_slashing(state, msg, {}).isOk
 proc validateValidatorChangeMessage(
     cfg: RuntimeConfig, state: ForkyBeaconState,
@@ -272,21 +282,21 @@ proc getValidatorChangeMessagesForBlock(
 proc getBeaconBlockValidatorChanges*(
     pool: var ValidatorChangePool, cfg: RuntimeConfig,
     state: electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
-           heze.BeaconState | izar.BeaconState):
+           heze.BeaconState):
     BeaconBlockValidatorChanges =
   var res: BeaconBlockValidatorChanges
 
   # Exits (with priority on slashings)
   block:
     var indices: HashSet[uint64]
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/validator.md#attester-slashings
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/fulu/fork-choice.md#modified-on_block
-    when typeof(state).kind < ConsensusFork.Gloas:
-      if typeof(state).kind != ConsensusFork.Fulu or
-          get_current_epoch(state) < cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH:
-        getValidatorChangeMessagesForBlock(
-          pool.attester_slashings, cfg, state, indices,
-          res.attester_slashings, MAX_ATTESTER_SLASHINGS_ELECTRA)
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/fork-choice.md#modified-on_block
+    # [New in Fulu:EIP8560] A block with attester slashings is invalid from
+    # `ATTESTER_SLASHINGS_DISABLED_EPOCH`
+    if typeof(state).kind < ConsensusFork.Fulu or
+        state.slot.epoch < cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH:
+      getValidatorChangeMessagesForBlock(
+        pool.attester_slashings, cfg, state, indices,
+        res.attester_slashings, MAX_ATTESTER_SLASHINGS_ELECTRA)
     getValidatorChangeMessagesForBlock(
       pool.proposer_slashings, cfg, state, indices,
       res.proposer_slashings, MAX_PROPOSER_SLASHINGS)
@@ -306,4 +316,24 @@ proc getBeaconBlockValidatorChanges*(
         pool.bls_to_execution_changes_gossip, cfg, state, indices,
         res.bls_to_execution_changes, MAX_BLS_TO_EXECUTION_CHANGES)
 
+  res
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#attester-slashings
+proc getPqBeaconBlockValidatorChanges*(
+    pool: var ValidatorChangePool, cfg: RuntimeConfig,
+    state: izar.BeaconState): PqBeaconBlockValidatorChanges =
+  ## The slashings for a block on `state`. Voluntary exits and credential
+  ## changes are not in a block of Izar.
+  var
+    res: PqBeaconBlockValidatorChanges
+    indices: HashSet[uint64]
+  # A block with attester slashings is invalid from
+  # `ATTESTER_SLASHINGS_DISABLED_EPOCH`
+  if state.slot.epoch < cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH:
+    getValidatorChangeMessagesForBlock(
+      pool.pq_attester_slashings, cfg, state, indices,
+      res.attester_slashings, MAX_ATTESTER_SLASHINGS_ELECTRA)
+  getValidatorChangeMessagesForBlock(
+    pool.pq_proposer_slashings, cfg, state, indices,
+    res.proposer_slashings, MAX_PROPOSER_SLASHINGS)
   res

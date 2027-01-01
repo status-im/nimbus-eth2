@@ -21,17 +21,24 @@ const
   # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/p2p-interface.md#constants
   NODE_ID_BITS* = 256
 
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#vrf
+  VRF_LEAF_DOMAIN* = "VRF_LEAF"
+
   # https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/phase0/p2p-interface.md#configs
   ATTESTATION_SUBNET_COUNT*: uint64 = 64
   ATTESTATION_SUBNET_EXTRA_BITS* = 0'u64
   ATTESTATION_SUBNET_PREFIX_BITS* = 6'u64 ## \
     ## int(ceillog2(ATTESTATION_SUBNET_COUNT) + ATTESTATION_SUBNET_EXTRA_BITS)
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/p2p-interface.md#configs
-  ATTESTATION_SUBNET_COUNT_IZAR*: uint64 = 1
 
 static: doAssert 1 shl (ATTESTATION_SUBNET_PREFIX_BITS - ATTESTATION_SUBNET_EXTRA_BITS) ==
   ATTESTATION_SUBNET_COUNT
+
+const
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#configs
+  ATTESTATION_SUBNET_COUNT_IZAR*: uint64 = 1
+    ## There are no aggregators: every node is on the one attestation subnet
+  SUBNETS_PER_NODE_IZAR*: uint64 = 1
 
 const
   # 2^64 - 1 in spec
@@ -102,23 +109,13 @@ const
   VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE* = 0x05'u8
   BUILDER_PQ_REGISTRATION_REQUEST_TYPE* = 0x06'u8
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#xmss
-  XMSS_SIGNATURE_SIZE* = 2264
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#vrf
-  VRF_TREE_DEPTH* = 32
-  VRF_LEAF_DOMAIN* = "VRF_LEAF"
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#deposits
-  XMSS_DEPOSIT_PREFIX* = default(array[8, byte])
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#validator-versions
+  # https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#validator-versions
   BLS_VALIDATOR_VERSION* = 0'u8
   ETH1_VALIDATOR_VERSION* = 1'u8
   COMPOUNDING_VALIDATOR_VERSION* = 2'u8
   PQ_VALIDATOR_VERSION* = 3'u8
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#execution-layer-triggered-requests
+  # https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#execution-layer-triggered-requests
   LEGACY_BUILDER_DEPOSIT_REQUEST_TYPE* = BUILDER_DEPOSIT_REQUEST_TYPE
   VALIDATOR_DEPOSIT_REQUEST_TYPE* = 0x07'u8
   BUILDER_DEPOSIT_REQUEST_TYPE_IZAR* = 0x08'u8
@@ -132,7 +129,7 @@ const
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#index-flags
   BUILDER_INDEX_FLAG* = 1'u64 shl 40
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#protocol-refund-builder
+  # https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#protocol-refund-builder
   BUILDER_INDEX_DEPOSIT_REFUND* = BUILDER_INDEX_FLAG - 1
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/p2p-interface.md#configuration

@@ -9,11 +9,14 @@
 
 import
   chronicles, metrics,
+  libp2p/[peerstore, switch],
   ../spec/network,
   ../beacon_clock,
   ../networking/eth2_network,
   ../consensus_object_pools/blockchain_dag,
   ../rpc/rest_constants
+
+from ../spec/datatypes/izar import nil
 
 logScope:
   topics = "peer_proto"
@@ -39,6 +42,10 @@ type
     statusLastTime: chronos.Moment
     metadataLastTime: chronos.Moment
     statusMsg: StatusMsgV2
+
+  MetadataVersion* {.pure.} = enum
+    V3 = "/eth2/beacon_chain/req/metadata/3/ssz_snappy"
+    V4 = "/eth2/beacon_chain/req/metadata/4/ssz_snappy"
 
 declareCounter nbc_disconnects_count,
   "Number disconnected peers", labels = ["agent", "reason"]
@@ -138,6 +145,34 @@ proc handleStatusV2(peer: Peer,
                     state: PeerSyncNetworkState,
                     theirStatus: StatusMsgV2): Future[bool] {.async: (raises: [CancelledError]).}
 
+func toIzarMetaData*(metadata: fulu.MetaData): izar.MetaData =
+  izar.MetaData(
+    seq_number: metadata.seq_number,
+    attnets: metadata.attnets,
+    custody_group_count: metadata.custody_group_count)
+
+func toFuluMetaData*(metadata: izar.MetaData): fulu.MetaData =
+  ## Izar has no sync committees, and thus no `syncnets`
+  fulu.MetaData(
+    seq_number: metadata.seq_number,
+    attnets: metadata.attnets,
+    custody_group_count: metadata.custody_group_count)
+
+func metadataVersions*(
+    protocols: openArray[string], isIzar: bool): seq[MetadataVersion] =
+  ## The versions of `GetMetaData` to request from a peer that announced
+  ## `protocols`, in order of preference. A request for a protocol that the peer
+  ## does not have costs it score, so only announced ones are tried, unless the
+  ## peer announced neither, e.g., because it was not identified yet.
+  let preferred =
+    if isIzar: [MetadataVersion.V4, MetadataVersion.V3]
+    else: [MetadataVersion.V3, MetadataVersion.V4]
+  for version in preferred:
+    if $version in protocols:
+      result.add version
+  if result.len == 0:
+    result.add preferred
+
 {.pop.} # TODO fix p2p macro for raises
 
 p2pProtocol PeerSync(version = 1,
@@ -189,6 +224,11 @@ p2pProtocol PeerSync(version = 1,
     {.libp2pProtocol("metadata", 3).} =
     peer.network.metadata
 
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#getmetadata-v4
+  proc getMetadata_v4(peer: Peer): izar.MetaData
+    {.libp2pProtocol("metadata", 4).} =
+    peer.network.metadata.toIzarMetaData()
+
   proc goodbye(peer: Peer, reason: uint64) {.
        async, libp2pProtocol("goodbye", 1).} =
     let remoteAgent = peer.getRemoteAgent()
@@ -233,10 +273,40 @@ proc updateStatus*(peer: Peer): Future[bool] {.async: (raises: [CancelledError])
 
   await peer.handleStatusV2(nstate, theirStatus)
 
+proc requestMetadata*(
+    peer: Peer
+): Future[NetRes[fulu.MetaData]] {.async: (raises: [CancelledError]).} =
+  ## Request the metadata of ``peer`` with the newest version of `GetMetaData`
+  ## that it has at the current fork, falling back to the other one.
+  let
+    nstate = peer.networkState(PeerSync)
+    versions = metadataVersions(
+      peer.network.switch.peerStore[ProtoBook][peer.peerId],
+      isIzar = nstate.getWallEpoch() >= nstate.cfg.IZAR_FORK_EPOCH)
+
+  var res: NetRes[fulu.MetaData]
+  for version in versions:
+    case version
+    of MetadataVersion.V3:
+      res = await peer.getMetadata_v3()
+    of MetadataVersion.V4:
+      let metadata = await peer.getMetadata_v4()
+      res =
+        if metadata.isOk:
+          NetRes[fulu.MetaData].ok(metadata.get.toFuluMetaData())
+        else:
+          NetRes[fulu.MetaData].err(metadata.error)
+    # Only when the peer does not have or does not serve this version: one that
+    # is slow or violates the protocol is not asked again
+    if res.isOk or res.error.kind notin {BrokenConnection, ReceivedErrorResponse}:
+      break
+    debug "Metadata request failed", peer, version, error = res.error
+  res
+
 proc updateMetadata*(
     peer: Peer
 ): Future[bool] {.async: (raises: [CancelledError]).} =
-  let metadata = (await peer.getMetadata_v3()).valueOr:
+  let metadata = (await peer.requestMetadata()).valueOr:
     return false
   peer.state(PeerSync).metadataLastTime = Moment.now()
   peer.metadata = Opt.some(metadata)

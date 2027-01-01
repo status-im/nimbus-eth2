@@ -43,7 +43,7 @@ func is_valid_versioned_hashes*(
     blck: deneb.BeaconBlock | electra.BeaconBlock | fulu.BeaconBlock |
           gloas.BeaconBlock | heze.BeaconBlock | izar.BeaconBlock,
     envelope: NoEnvelope | gloas.ExecutionPayloadEnvelope |
-              heze.ExecutionPayloadEnvelope | izar.ExecutionPayloadEnvelope,
+              heze.ExecutionPayloadEnvelope | PqExecutionPayloadEnvelope,
 ): Result[void, string] =
   const consensusFork = typeof(blck).kind
 

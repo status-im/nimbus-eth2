@@ -26,6 +26,7 @@ suite "Light client" & preset():
     headPeriod = 4.SyncCommitteePeriod
   let
     cfg = block:  # Fork schedule that covers each `LightClientDataFork`
+      static: doAssert ConsensusFork.high == ConsensusFork.Izar
       var res = defaultRuntimeConfig
       res.ALTAIR_FORK_EPOCH = 0.SyncCommitteePeriod.start_epoch + 1
       res.BELLATRIX_FORK_EPOCH = 0.SyncCommitteePeriod.start_epoch + 2
@@ -35,7 +36,6 @@ suite "Light client" & preset():
       res.FULU_FORK_EPOCH = 2.SyncCommitteePeriod.start_epoch + 1
       res.GLOAS_FORK_EPOCH = 3.SyncCommitteePeriod.start_epoch + 0
       res.HEZE_FORK_EPOCH = 3.SyncCommitteePeriod.start_epoch + 1
-      debugIzarComment "..."
       res
     altairStartSlot = cfg.ALTAIR_FORK_EPOCH.start_slot
 
@@ -98,6 +98,15 @@ suite "Light client" & preset():
 
   teardown:
     taskpool.shutdown()
+
+  test "Light client Req/Resp is not served once PQ is scheduled":
+    var pqCfg = cfg
+    check:
+      cfg.shouldServeLightClientSync(serve = true)
+      not cfg.shouldServeLightClientSync(serve = false)
+    pqCfg.IZAR_FORK_EPOCH = 4.SyncCommitteePeriod.start_epoch
+    check:
+      not pqCfg.shouldServeLightClientSync(serve = true)
 
   test "Pre-Altair":
     # Genesis

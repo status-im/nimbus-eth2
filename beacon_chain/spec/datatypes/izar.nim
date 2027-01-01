@@ -7,10 +7,15 @@
 
 {.push raises: [], gcsafe.}
 
-# Types specific to Izar (i.e. known to have changed across hard forks) - see
+# Types specific to PQ (i.e. known to have changed across hard forks) - see
 # `base` for types and guidelines common across forks
 #
-# Izar is initially defined as a copy of Heze.
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md
+#
+# PQ replaces BLS with leanXMSS. Messages that carry no signature any more
+# have no `Trusted` counterpart: the untrusted, sig-verified and trusted
+# flavours of blocks share the same operation types, so that they remain
+# isomorphic.
 
 # TODO Careful, not nil analysis is broken / incomplete and the semantics will
 #      likely change in future versions of the language:
@@ -18,168 +23,78 @@
 {.experimental: "notnil".}
 
 import
-  ./[phase0, base, electra, fulu],
+  std/typetraits,
+  ./[phase0, base, bellatrix, electra, fulu],
   chronicles,
   json_serialization,
+  ssz_serialization/[merkleization, proofs],
   ssz_serialization/types as sszTypes,
-  ../digest
+  ../[digest, xmss, pq_vrf],
+  kzg4844/[kzg, kzg_abi]
 
-from stew/byteutils import toHex
-from ./altair import TIMELY_TARGET_WEIGHT
-from ./bellatrix import ExecutionAddress
+from ./altair import ParticipationFlags, TIMELY_TARGET_WEIGHT
 from ./capella import HistoricalSummary, Withdrawal
 from ./deneb import Blobs
-from ./gloas import
-  AttestingIndices, BuilderExitRequests, BuilderPendingPayment,
-  BuilderPendingWithdrawal, ConsolidationRequests, DepositRequests,
-  EpochParticipationFlags, InactivityScores, PayloadAttestationData,
-  ProposerPreferences, WithdrawalRequests
 from ./heze import
-  BuilderPQRegistrationRequests, ValidatorPQRegistrationRequests
+  ValidatorPQRegistrationRequests, BuilderPQRegistrationRequests
+from ./gloas import
+  AggregationBits, AttestingIndices,
+  BuilderExitRequests, BuilderPendingPayment, BuilderPendingWithdrawal,
+  ConsolidationRequests, DepositRequests, EpochParticipationFlags,
+  ExecutionPayload, ExecutionPayloadBid, InactivityScores, KzgCommitments,
+  PayloadAttestationData, ProposerPreferences, WithdrawalRequests
 
-export json_serialization, base
+export json_serialization, base, xmss, pq_vrf
 
 const
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#incentivization-weights
-  TIMELY_SOURCE_WEIGHT_IZAR = 15
-  TIMELY_HEAD_WEIGHT_IZAR = 15
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#misc
+  XMSS_KEY_LEAVES*: uint64 = 1'u64 shl 32
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#misc
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#incentivization-weights
+  TIMELY_SOURCE_WEIGHT_IZAR*: uint64 = 15
+  TIMELY_HEAD_WEIGHT_IZAR*: uint64 = 15
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#incentivization-weights
   PARTICIPATION_FLAG_WEIGHTS_IZAR*: array[TimelyFlag, uint64] = [
-    uint64 TIMELY_SOURCE_WEIGHT_IZAR, TIMELY_TARGET_WEIGHT,
+    TIMELY_SOURCE_WEIGHT_IZAR, uint64 altair.TIMELY_TARGET_WEIGHT,
     TIMELY_HEAD_WEIGHT_IZAR]
 
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/heze/beacon-chain.md#execution-layer-triggered-requests
+  # `VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE` (0x05) and
+  # `BUILDER_PQ_REGISTRATION_REQUEST_TYPE` (0x06) are those of Heze, in
+  # `constants`
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-compute_attestation_subnet_prefix_bits
+  ATTESTATION_SUBNET_PREFIX_BITS_IZAR*: uint64 =
+    0'u64 + ATTESTATION_SUBNET_EXTRA_BITS
+    ## ceillog2(ATTESTATION_SUBNET_COUNT_IZAR) + ATTESTATION_SUBNET_EXTRA_BITS
+
+static:
+  doAssert 1'u64 shl (
+    ATTESTATION_SUBNET_PREFIX_BITS_IZAR - ATTESTATION_SUBNET_EXTRA_BITS) ==
+      ATTESTATION_SUBNET_COUNT_IZAR
+
 type
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-vrfroot
-  VRFRoot* = object
-    data*: array[40, byte]
+  # PQ committees are those of Gloas again, up to `MAX_COMMITTEES_PER_SLOT`
+  CommitteeBits* = electra.AttestationCommitteeBits
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-vrfproof
-  VRFProof* = array[VRF_TREE_DEPTH + 1, VRFRoot]
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-xmsspubkey
-  XMSSPubkey* = object
-    data*: array[40, byte]
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-xmsssignature
-  XMSSSignature* = object
-    data*: array[XMSS_SIGNATURE_SIZE, byte]
-
-  TrustedXMSSSignature* = object
-    data*: array[XMSS_SIGNATURE_SIZE, byte]
-
-  SomeXMSSSignature* = XMSSSignature | TrustedXMSSSignature
+  VRFProof* = VRFProofArray
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-xmsssignatures
-  XMSSSignatures = seq[XMSSSignature]
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-attestingsetindices
-  AttestingSetIndices* = seq[uint64]
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#attestation
-  Attestation* {.sszActiveFields: [1, 1, 1, 1].} = object
-    aggregation_bits*: gloas.AggregationBits
-    data*: AttestationData
-    # [Modified in Izar:EIP8530:EIP8558]
-    signature*: XMSSSignatures
-    committee_bits*: AttestationCommitteeBits
-
-  TrustedAttestation* {.sszActiveFields: [1, 1, 1, 1].} = object
-    aggregation_bits*: gloas.AggregationBits
-    data*: AttestationData
-    signature*: seq[TrustedXMSSSignature]
-    committee_bits*: AttestationCommitteeBits
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#indexedattestation
-  IndexedAttestation* {.sszActiveFields: [1, 1, 1].} = object
-    attesting_indices*: AttestingIndices
-    data*: AttestationData
-    # [Modified in Izar:EIP8530:EIP8558]
-    signature*: XMSSSignatures
-
-  TrustedIndexedAttestation* {.sszActiveFields: [1, 1, 1].} = object
-    attesting_indices*: AttestingIndices
-    data*: AttestationData
-    signature*: seq[TrustedXMSSSignature]
-
-  AttesterSlashing* = object
-    attestation_1*: IndexedAttestation
-    attestation_2*: IndexedAttestation
-
-  TrustedAttesterSlashing* = object
-    attestation_1*: TrustedIndexedAttestation
-    attestation_2*: TrustedIndexedAttestation
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#singleattestation
-  SingleAttestation* = object
-    committee_index*: uint64
-    attester_index*: uint64
-    data*: AttestationData
-    # [Modified in Izar:EIP8530]
-    signature*: XMSSSignature
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#payloadattestationmessage
-  PayloadAttestationMessage* = object
-    validator_index*: uint64
-    data*: PayloadAttestationData
-    # [Modified in Izar:EIP8530]
-    signature*: XMSSSignature
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#signedbeaconblockheader
-  SignedBeaconBlockHeader* = object
-    message*: BeaconBlockHeader
-    # [Modified in Izar:EIP8530]
-    signature*: XMSSSignature
-
-  TrustedSignedBeaconBlockHeader* = object
-    message*: BeaconBlockHeader
-    signature*: TrustedXMSSSignature
-
-  ProposerSlashing* = object
-    signed_header_1*: SignedBeaconBlockHeader
-    signed_header_2*: SignedBeaconBlockHeader
-
-  TrustedProposerSlashing* = object
-    signed_header_1*: TrustedSignedBeaconBlockHeader
-    signed_header_2*: TrustedSignedBeaconBlockHeader
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#signedexecutionpayloadbid
-  SignedExecutionPayloadBid* = object
-    message*: gloas.ExecutionPayloadBid
-    # [Modified in Izar:EIP8530]
-    signature*: XMSSSignature
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-signedproposerpreferences
-  SignedProposerPreferences* = object
-    message*: ProposerPreferences
-    # [Modified in Izar:EIP8530]
-    signature*: XMSSSignature
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#builder
-  Builder* = object
-    # [Modified in Izar:EIP8530]
-    pubkey*: XMSSPubkey
-    version*: uint8
-    execution_address*: ExecutionAddress
-    balance*: Gwei
-    deposit_epoch*: Epoch
-    withdrawable_epoch*: Epoch
+  XMSSSignatures* = seq[XMSSSignature]
+    ## A progressive list of up to `MAX_XMSS_SIGNATURES` signatures
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#validator
-  # [Modified in Izar]
-  Validator* {.sszActiveFields: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
-    # [New in Izar]
+  PqValidator* {.sszActiveFields: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
     version*: uint8
-    # [Modified in Izar:EIP8530]
+      ## [New in Izar]
     pubkey*: XMSSPubkey
-    # [New in Izar:EIP8530]
     vrf_root*: VRFRoot
-    # [New in Izar]
     execution_address*: ExecutionAddress
-    # [New in Izar:EIP8148]
+      ## [New in Izar] In place of `withdrawal_credentials`
     max_effective_balance*: Gwei
-    # [Modified in Izar]
-    # Removed `withdrawal_credentials`
+      ## [New in Izar:EIP8148] The sweep threshold
     effective_balance*: Gwei
     slashed*: bool
     activation_eligibility_epoch*: Epoch
@@ -187,36 +102,118 @@ type
     exit_epoch*: Epoch
     withdrawable_epoch*: Epoch
 
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#builder
+  PqBuilder* = object
+    pubkey*: XMSSPubkey
+    version*: uint8
+    execution_address*: ExecutionAddress
+    balance*: Gwei
+    deposit_epoch*: Epoch
+    withdrawable_epoch*: Epoch
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#metadata
+  MetaData* = object
+    seq_number*: uint64
+    attnets*: AttnetBits
+    # [Modified in Izar:EIP8390] Removed `syncnets`
+    custody_group_count*: uint64
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#attestation
+  Attestation* {.sszActiveFields: [1, 1, 1, 1].} = object
+    aggregation_bits*: gloas.AggregationBits
+    data*: AttestationData
+    # [Modified in Izar:EIP8530:EIP8558]
+    signature*: XMSSSignatures
+      ## One signature for each attester, in the order of their indices
+    committee_bits*: CommitteeBits
+
+  TrustedAttestation* = Attestation
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#indexedattestation
+  IndexedAttestation* {.sszActiveFields: [1, 1, 1].} = object
+    attesting_indices*: gloas.AttestingIndices
+    data*: AttestationData
+    # [Modified in Izar:EIP8530:EIP8558]
+    signature*: XMSSSignatures
+      ## One signature for each of `attesting_indices`, in the same order
+
+  TrustedIndexedAttestation* = IndexedAttestation
+
+  AttesterSlashing* = object
+    attestation_1*: IndexedAttestation
+    attestation_2*: IndexedAttestation
+
+  TrustedAttesterSlashing* = AttesterSlashing
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#signedbeaconblockheader
+  PqSignedBeaconBlockHeader* = object
+    message*: BeaconBlockHeader
+    signature*: XMSSSignature
+
+  PqProposerSlashing* = object
+    signed_header_1*: PqSignedBeaconBlockHeader
+    signed_header_2*: PqSignedBeaconBlockHeader
+
+  PqTrustedProposerSlashing* = PqProposerSlashing
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#singleattestation
+  PqSingleAttestation* = object
+    committee_index*: uint64
+    attester_index*: uint64
+    data*: AttestationData
+    signature*: XMSSSignature
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#payloadattestationmessage
+  PqPayloadAttestationMessage* = object
+    validator_index*: uint64
+    data*: gloas.PayloadAttestationData
+    signature*: XMSSSignature
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#signedexecutionpayloadbid
+  SignedExecutionPayloadBid* = object
+    message*: gloas.ExecutionPayloadBid
+    signature*: XMSSSignature
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-signedproposerpreferences
+  PqSignedProposerPreferences* = object
+    message*: gloas.ProposerPreferences
+    signature*: XMSSSignature
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-attestingsetindices
+  AttestingSetIndices* = seq[uint64]
+    ## A progressive list of up to `ATTESTING_SET_LIMIT` validator indices,
+    ## of a core or an orbit
+
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#attestingset
-  # [New in Izar:EIP8558]
   AttestingSet* = object
     epoch*: Epoch
     core*: AttestingSetIndices
+      ## Ordered by index
     orbit*: AttestingSetIndices
+      ## Ordered by index
     orbit_candidate_count*: uint64
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#builderdepositrequest
-  BuilderDepositRequest* = object
-    # [Modified in Izar:EIP8394]
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-attestingsets
+  AttestingSets* = HashArray[Limit ATTESTING_SET_EPOCHS, AttestingSet]
+    ## Indexed by epoch modulo `ATTESTING_SET_EPOCHS`
+
+  # https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#builderdepositrequest
+  # [Modified in Izar:EIP8394]
+  PqBuilderDepositRequest* = object
     pubkey*: XMSSPubkey
-    # [New in Izar:EIP8394]
     execution_address*: ExecutionAddress
-    # [Modified in Izar:EIP8394]
-    # Removed `withdrawal_credentials`
     amount*: Gwei
-    # [Modified in Izar:EIP8394]
-    # Removed `signature`
 
-  BuilderDepositRequests* = seq[BuilderDepositRequest]
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#legacybuilderdepositrequest
+  # https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#validatordepositrequest
   # [New in Izar:EIP8394]
-  LegacyBuilderDepositRequest* = gloas.BuilderDepositRequest
+  ValidatorDepositRequest* = object
+    pubkey*: XMSSPubkey
+    vrf_root*: VRFRoot
+    execution_address*: ExecutionAddress
+    max_effective_balance*: Gwei
+    amount*: Gwei
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#new-legacybuilderdepositrequests
-  LegacyBuilderDepositRequests* = seq[LegacyBuilderDepositRequest]
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#pendingvalidatordeposit
+  # https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#pendingvalidatordeposit
   # [New in Izar:EIP8394]
   PendingValidatorDeposit* = object
     pubkey*: XMSSPubkey
@@ -226,19 +223,17 @@ type
     amount*: Gwei
     slot*: Slot
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#validatordepositrequest
-  # [New in Izar:EIP8394]
-  ValidatorDepositRequest* = object
-    pubkey*: XMSSPubkey
-    vrf_root*: VRFRoot
-    execution_address*: ExecutionAddress
-    max_effective_balance*: Gwei
-    amount*: Gwei
+  # https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#legacybuilderdepositrequest
+  # [New in Izar:EIP8394] The builder deposit request of before Izar
+  LegacyBuilderDepositRequest* = gloas.BuilderDepositRequest
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#new-validatordepositrequests
+  LegacyBuilderDepositRequests* = seq[LegacyBuilderDepositRequest]
   ValidatorDepositRequests* = seq[ValidatorDepositRequest]
+  PqBuilderDepositRequests* = seq[PqBuilderDepositRequest]
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#executionrequests
+  # https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#executionrequests
+  # The PQ registration requests are kept for those of a Heze payload that the
+  # first Izar block applies, and are otherwise not processed
   ExecutionRequests* {.sszActiveFields: [1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
     deposits*: DepositRequests
     withdrawals*: WithdrawalRequests
@@ -251,17 +246,18 @@ type
     # [New in Izar:EIP8394]
     validator_deposits*: ValidatorDepositRequests
     # [New in Izar:EIP8394]
-    builder_deposits*: BuilderDepositRequests
+    builder_deposits*: PqBuilderDepositRequests
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.6/specs/gloas/beacon-chain.md#executionpayloadenvelope
-  ExecutionPayloadEnvelope* {.sszActiveFields: [1, 1, 1, 1, 1].} = object
+  # The envelope of Heze, which has an XMSS signature in Izar
+  PqExecutionPayloadEnvelope* {.sszActiveFields: [1, 1, 1, 1, 1].} = object
     payload*: gloas.ExecutionPayload
     execution_requests*: ExecutionRequests
     builder_index*: uint64
     beacon_block_root*: Eth2Digest
     parent_beacon_block_root*: Eth2Digest
 
-  TrustedExecutionPayloadEnvelope* {.sszActiveFields: [1, 1, 1, 1, 1].} = object
+  PqTrustedExecutionPayloadEnvelope* {.
+      sszActiveFields: [1, 1, 1, 1, 1].} = object
     payload*: gloas.ExecutionPayload
     execution_requests*: ExecutionRequests
     builder_index*: uint64
@@ -269,16 +265,20 @@ type
     parent_beacon_block_root*: Eth2Digest
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#signedexecutionpayloadenvelope
-  SignedExecutionPayloadEnvelope* = object
-    message*: ExecutionPayloadEnvelope
-    # [Modified in Izar:EIP8530]
+  PqSignedExecutionPayloadEnvelope* = object
+    message*: PqExecutionPayloadEnvelope
     signature*: XMSSSignature
 
-  TrustedSignedExecutionPayloadEnvelope* = object
-    message*: TrustedExecutionPayloadEnvelope
+  PqTrustedSignedExecutionPayloadEnvelope* = object
+    message*: PqTrustedExecutionPayloadEnvelope
     signature*: XMSSSignature
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#beaconstate
+  PqSignedExecutionPayloadEnvelopeContents* = object
+    signed_execution_payload_envelope*: PqSignedExecutionPayloadEnvelope
+    kzg_proofs*: fulu.KzgProofs
+    blobs*: deneb.Blobs
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#beaconstate
   BeaconState* {.sszActiveFields: [
       1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
       1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1,
@@ -300,8 +300,12 @@ type
     historical_roots*: HashList[Eth2Digest, Limit HISTORICAL_ROOTS_LIMIT]
       ## Frozen in Capella, replaced by historical_summaries
 
+    # [Modified in Heze:EIP8015]
+    # Removed `eth1_data`, `eth1_data_votes` and `eth1_deposit_index`
+
     # Registry
-    validators*: HashSeq[Validator]
+    # [Modified in Izar]
+    validators*: HashSeq[PqValidator]
     balances*: HashSeq[Gwei]
 
     # Randomness
@@ -312,8 +316,8 @@ type
       ## Per-epoch sums of slashed effective balances
 
     # Participation
-    previous_epoch_participation*: gloas.EpochParticipationFlags
-    current_epoch_participation*: gloas.EpochParticipationFlags
+    previous_epoch_participation*: EpochParticipationFlags
+    current_epoch_participation*: EpochParticipationFlags
 
     # Finality
     justification_bits*: JustificationBits
@@ -324,7 +328,11 @@ type
     finalized_checkpoint*: Checkpoint
 
     # Inactivity
-    inactivity_scores*: gloas.InactivityScores
+    inactivity_scores*: InactivityScores
+
+    # [Modified in Izar]
+    # Removed `current_sync_committee`
+    # Removed `next_sync_committee`
 
     latest_block_hash*: Eth2Digest
 
@@ -336,6 +344,8 @@ type
     historical_summaries*:
       HashList[HistoricalSummary, Limit HISTORICAL_ROOTS_LIMIT]
 
+    # [Modified in Heze:EIP8015]
+    # Removed `deposit_requests_start_index`
     deposit_balance_to_consume*: Gwei
     exit_balance_to_consume*: Gwei
     earliest_exit_epoch*: Epoch
@@ -349,7 +359,8 @@ type
     proposer_lookahead*:
         HashArray[Limit ((MIN_SEED_LOOKAHEAD + 1) * SLOTS_PER_EPOCH), uint64]
 
-    builders*: HashSeq[Builder]
+    # [Modified in Izar]
+    builders*: HashSeq[PqBuilder]
     next_withdrawal_builder_index*: uint64
     execution_payload_availability*: BitArray[int(SLOTS_PER_HISTORICAL_ROOT)]
     builder_pending_payments*:
@@ -360,13 +371,18 @@ type
     latest_execution_payload_bid*: gloas.ExecutionPayloadBid
 
     payload_expected_withdrawals*: HashSeq[Withdrawal]
+    # [Modified in Izar:EIP8530] Each committee has `PTC_SIZE_IZAR` members
     ptc_window*:
       HashArray[Limit ((2 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH),
         HashArray[Limit PTC_SIZE_IZAR, uint64]]
 
+    # [Modified in Izar]
+    # Removed `validator_pq_registrations`
+    # Removed `builder_pq_registrations`
+    # [Modified in Izar:EIP8558]
+    # Removed `aggregation_committee_window`
     # [New in Izar:EIP8558]
-    attesting_sets*: array[ATTESTING_SET_EPOCHS, AttestingSet]
-    # [New in Izar:EIP8558]
+    attesting_sets*: AttestingSets
     core_entry_balance*: Gwei
     # [New in Izar:EIP8394]
     pending_validator_deposits*: HashSeq[PendingValidatorDeposit]
@@ -384,55 +400,22 @@ type
 
   # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/phase0/beacon-chain.md#beaconblock
   BeaconBlock* = object
-    ## For each slot, a proposer is chosen from the validator pool to propose
-    ## a new block. Once the block as been proposed, it is transmitted to
-    ## validators that will have a chance to vote on it through attestations.
-    ## Each block collects attestations, or votes, on past blocks, thus a chain
-    ## is formed.
-
     slot*: Slot
     proposer_index*: uint64 # `ValidatorIndex` after validation
-
     parent_root*: Eth2Digest
-      ## Root hash of the previous block
-
     state_root*: Eth2Digest
-      ## The state root, _after_ this block has been processed
-
     body*: BeaconBlockBody
 
   SigVerifiedBeaconBlock* = object
     ## A BeaconBlock that contains verified signatures
     ## but that has not been verified for state transition
-
     slot*: Slot
     proposer_index*: uint64 # `ValidatorIndex` after validation
-
     parent_root*: Eth2Digest
-      ## Root hash of the previous block
-
     state_root*: Eth2Digest
-      ## The state root, _after_ this block has been processed
-
     body*: SigVerifiedBeaconBlockBody
 
   TrustedBeaconBlock* = object
-    ## When we receive blocks from outside sources, they are untrusted and go
-    ## through several layers of validation. Blocks that have gone through
-    ## validations can be trusted to be well-formed, with a correct signature,
-    ## having a parent and applying cleanly to the state that their parent
-    ## left them with.
-    ##
-    ## When loading such blocks from the database, to rewind states for example,
-    ## it is expensive to redo the validations (in particular, the signature
-    ## checks), thus `TrustedBlock` uses a `TrustedXMSSSignature` type to mark
-    ## that these checks can be skipped.
-    ##
-    ## TODO this could probably be solved with some type trickery, but there
-    ##      too many bugs in nim around generics handling, and we've used up
-    ##      the trickery budget in the serialization library already. Until
-    ##      then, the type must be manually kept compatible with its untrusted
-    ##      cousin.
     slot*: Slot
     proposer_index*: uint64 # `ValidatorIndex` after validation
     parent_root*: Eth2Digest
@@ -442,100 +425,66 @@ type
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#beaconblockbody
   BeaconBlockBody* {.sszActiveFields: [
       1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1].} = object
-    # [Modified in Izar:EIP8530]
+    # [Modified in Izar]
     randao_reveal*: VRFProof
+    # [Modified in Heze:EIP8015]
+    # Removed `eth1_data`
     graffiti*: GraffitiBytes
-      ## Arbitrary data
-
-    # Operations
-    proposer_slashings*: seq[ProposerSlashing]
+    proposer_slashings*: seq[PqProposerSlashing]
     attester_slashings*: seq[AttesterSlashing]
     attestations*: seq[Attestation]
+    # [Modified in Heze:EIP8015]
+    # Removed `deposits`
     # [Modified in Izar]
     # Removed `voluntary_exits`
-    # [Modified in Izar:EIP8390]
     # Removed `sync_aggregate`
-    # [Modified in Izar:EIP8530]
     # Removed `bls_to_execution_changes`
-
-    # Execution
     signed_execution_payload_bid*: SignedExecutionPayloadBid
-    # [Modified in Izar:EIP8530]
+    # [Modified in Izar]
     # Removed `payload_attestations`
     parent_execution_requests*: ExecutionRequests
+    # [Modified in Izar:EIP8558]
+    # Removed `proof`
 
   SigVerifiedBeaconBlockBody* {.sszActiveFields: [
       1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1].} = object
-    ## A BeaconBlock body with signatures verified
-    ## including:
-    ## - Randao reveal
-    ## - Attestations
-    ## - ProposerSlashing (SignedBeaconBlockHeader)
-    ## - AttesterSlashing (IndexedAttestation)
-    ##
-    ## The block state transition has NOT been verified
     randao_reveal*: VRFProof
     graffiti*: GraffitiBytes
-      ## Arbitrary data
-
-    # Operations
-    proposer_slashings*: seq[TrustedProposerSlashing]
+    proposer_slashings*: seq[PqTrustedProposerSlashing]
     attester_slashings*: seq[TrustedAttesterSlashing]
     attestations*: seq[TrustedAttestation]
-
-    # Execution
     signed_execution_payload_bid*: SignedExecutionPayloadBid
     parent_execution_requests*: ExecutionRequests
 
   TrustedBeaconBlockBody* {.sszActiveFields: [
       1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1].} = object
-    ## A full verified block
     randao_reveal*: VRFProof
     graffiti*: GraffitiBytes
-      ## Arbitrary data
-
-    # Operations
-    proposer_slashings*: seq[TrustedProposerSlashing]
+    proposer_slashings*: seq[PqTrustedProposerSlashing]
     attester_slashings*: seq[TrustedAttesterSlashing]
     attestations*: seq[TrustedAttestation]
-
-    # Execution
     signed_execution_payload_bid*: SignedExecutionPayloadBid
     parent_execution_requests*: ExecutionRequests
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#signedbeaconblock
   SignedBeaconBlock* = object
     message*: BeaconBlock
-    # [Modified in Izar:EIP8530]
     signature*: XMSSSignature
 
     root* {.dontSerialize.}: Eth2Digest # cached root of signed beacon block
 
   SigVerifiedSignedBeaconBlock* = object
-    ## A SignedBeaconBlock with signatures verified
-    ## including:
-    ## - Block signature
-    ## - BeaconBlockBody
-    ##   - Randao reveal
-    ##   - Attestations
-    ##   - ProposerSlashing (SignedBeaconBlockHeader)
-    ##   - AttesterSlashing (IndexedAttestation)
-    ##
-    ## The block state transition has NOT been verified
     message*: SigVerifiedBeaconBlock
-    signature*: TrustedXMSSSignature
+    signature*: XMSSSignature
 
     root* {.dontSerialize.}: Eth2Digest # cached root of signed beacon block
 
   TrustedSignedBeaconBlock* = object
     message*: TrustedBeaconBlock
-    signature*: TrustedXMSSSignature
+    signature*: XMSSSignature
 
     root* {.dontSerialize.}: Eth2Digest # cached root of signed beacon block
 
-  SomeProposerSlashing* = ProposerSlashing | TrustedProposerSlashing
-  SomeIndexedAttestation* = IndexedAttestation | TrustedIndexedAttestation
-  SomeAttesterSlashing* = AttesterSlashing | TrustedAttesterSlashing
   SomeSignedBeaconBlock* =
     SignedBeaconBlock |
     SigVerifiedSignedBeaconBlock |
@@ -554,42 +503,44 @@ type
     kzg_proofs*: fulu.KzgProofs
     blobs*: Blobs
 
-template toRaw*(v: XMSSPubkey | SomeXMSSSignature): auto =
-  v.data
+  PqBeaconBlockValidatorChanges* = object
+    # Collection of slashings that are suitable for block production
+    proposer_slashings*: seq[PqProposerSlashing]
+    attester_slashings*: seq[AttesterSlashing]
 
-iterator getValidatorIndices*(
-    attester_slashing: AttesterSlashing | TrustedAttesterSlashing): uint64 =
-  for validator_index in commonIndices(
-      attester_slashing.attestation_1.attesting_indices.asSeq,
-      attester_slashing.attestation_2.attesting_indices.asSeq):
-    yield validator_index
+  SomeIndexedAttestation* = IndexedAttestation
+  SomeAttesterSlashing* = AttesterSlashing
 
-iterator vindices*(a: HashSeq[Validator]): ValidatorIndex =
+  # The names of the spec. Those that an earlier fork has as well are not
+  # exported by `forks`, and need the `izar.` prefix
+  Validator* = PqValidator
+  Builder* = PqBuilder
+  SignedBeaconBlockHeader* = PqSignedBeaconBlockHeader
+  ProposerSlashing* = PqProposerSlashing
+  TrustedProposerSlashing* = PqTrustedProposerSlashing
+  SomeProposerSlashing* = PqProposerSlashing
+  SingleAttestation* = PqSingleAttestation
+  PayloadAttestationMessage* = PqPayloadAttestationMessage
+  SignedProposerPreferences* = PqSignedProposerPreferences
+  BuilderDepositRequest* = PqBuilderDepositRequest
+  BuilderDepositRequests* = PqBuilderDepositRequests
+  ExecutionPayloadEnvelope* = PqExecutionPayloadEnvelope
+  TrustedExecutionPayloadEnvelope* = PqTrustedExecutionPayloadEnvelope
+  SignedExecutionPayloadEnvelope* = PqSignedExecutionPayloadEnvelope
+  TrustedSignedExecutionPayloadEnvelope* =
+    PqTrustedSignedExecutionPayloadEnvelope
+
+  AnyValidator* = phase0.Validator | PqValidator
+  AnySignedExecutionPayloadEnvelope* =
+    gloas.SignedExecutionPayloadEnvelope |
+    heze.SignedExecutionPayloadEnvelope |
+    PqSignedExecutionPayloadEnvelope
+  AnyBuilder* = gloas.Builder | PqBuilder
+
+iterator vindices*(a: HashSeq[PqValidator]): ValidatorIndex =
   static: doAssert distinctBase(ValidatorIndex) is uint32
   for i in 0..<a.len.uint32:
     yield i.ValidatorIndex
-
-func shortLog*(v: XMSSPubkey): string =
-  toHex(v.data.toOpenArray(0, 3))
-
-func shortLog*(v: SomeXMSSSignature): string =
-  toHex(v.data.toOpenArray(0, 3))
-
-func shortLog*(v: Attestation | TrustedAttestation): auto =
-  (
-    aggregation_bits: shortLog(v.aggregation_bits),
-    committee_bits: v.committee_bits,
-    data: shortLog(v.data),
-    signature_len: v.signature.len
-  )
-
-func shortLog*(v: SingleAttestation): auto =
-  (
-    committee_index: v.committee_index,
-    attester_index: v.attester_index,
-    data: shortLog(v.data),
-    signature: shortLog(v.signature)
-  )
 
 func shortLog*(v: SomeBeaconBlock): auto =
   (
@@ -606,12 +557,12 @@ func shortLog*(v: SomeBeaconBlock): auto =
     voluntary_exits_len: 0,
     sync_committee_participants: -1,
     block_number: 0'u64,
-    # TODO checksum hex? shortlog?
     block_hash: "",
     parent_hash: "",
     fee_recipient: "",
     bls_to_execution_changes_len: 0,
-    blob_kzg_commitments_len: v.body.signed_execution_payload_bid.message.blob_kzg_commitments.len(),
+    blob_kzg_commitments_len:
+      v.body.signed_execution_payload_bid.message.blob_kzg_commitments.len(),
   )
 
 func shortLog*(v: SomeSignedBeaconBlock): auto =
@@ -620,14 +571,89 @@ func shortLog*(v: SomeSignedBeaconBlock): auto =
     signature: shortLog(v.signature)
   )
 
+func shortLog*(v: PqExecutionPayloadEnvelope): auto =
+  (
+    beacon_block_root: shortLog(v.beacon_block_root),
+    parent_beacon_block_root: shortLog(v.parent_beacon_block_root),
+    builder_index: v.builder_index,
+    block_hash: shortLog(v.payload.block_hash),
+    slot: v.payload.slot_number,
+  )
+
+func shortLog*(v: PqPayloadAttestationMessage): auto =
+  (
+    validator_index: v.validator_index,
+    data: (
+      beacon_block_root: shortLog(v.data.beacon_block_root),
+      slot: v.data.slot,
+      payload_present: v.data.payload_present,
+      blob_data_available: v.data.blob_data_available),
+    signature: shortLog(v.signature)
+  )
+
+func shortLog*(v: PqSignedProposerPreferences): auto =
+  (
+    proposal_slot: v.message.proposal_slot,
+    validator_index: v.message.validator_index,
+    fee_recipient: v.message.fee_recipient,
+    target_gas_limit: v.message.target_gas_limit,
+    signature: shortLog(v.signature)
+  )
+
+func shortLog*(v: Attestation): auto =
+  (
+    aggregation_bits: $v.aggregation_bits.countOnes() & "/" &
+      $v.aggregation_bits.len(),
+    committee_bits: v.committee_bits,
+    data: shortLog(v.data),
+    signatures: v.signature.len
+  )
+
+func shortLog*(v: PqSingleAttestation): auto =
+  (
+    committee_index: v.committee_index,
+    attester_index: v.attester_index,
+    data: shortLog(v.data),
+    signature: shortLog(v.signature)
+  )
+
+func shortLog*(v: IndexedAttestation): auto =
+  (
+    attesting_indices: v.attesting_indices,
+    data: shortLog(v.data),
+    signatures: v.signature.len
+  )
+
+func shortLog*(v: AttesterSlashing): auto =
+  (
+    attestation_1: shortLog(v.attestation_1),
+    attestation_2: shortLog(v.attestation_2),
+  )
+
+func shortLog*(v: PqSignedBeaconBlockHeader): auto =
+  (
+    message: shortLog(v.message),
+    signature: shortLog(v.signature)
+  )
+
+func shortLog*(v: PqProposerSlashing): auto =
+  (
+    signed_header_1: shortLog(v.signed_header_1),
+    signed_header_2: shortLog(v.signed_header_2)
+  )
+
+chronicles.formatIt PqSingleAttestation: shortLog(it)
+chronicles.formatIt PqPayloadAttestationMessage: shortLog(it)
+
 template asSigned*(
     x: SigVerifiedSignedBeaconBlock |
        TrustedSignedBeaconBlock): SignedBeaconBlock =
   isomorphicCast[SignedBeaconBlock](x)
 
 template asSigned*(
-    x: TrustedSignedExecutionPayloadEnvelope): SignedExecutionPayloadEnvelope =
-  isomorphicCast[SignedExecutionPayloadEnvelope](x)
+    x: PqTrustedSignedExecutionPayloadEnvelope
+): PqSignedExecutionPayloadEnvelope =
+  isomorphicCast[PqSignedExecutionPayloadEnvelope](x)
 
 template asSigVerified*(
     x: SignedBeaconBlock |
@@ -642,17 +668,16 @@ template asTrusted*(
     x: SignedBeaconBlock |
        SigVerifiedSignedBeaconBlock): TrustedSignedBeaconBlock =
   isomorphicCast[TrustedSignedBeaconBlock](x)
-# Helpers to frequently used values
-template slot*(v: ExecutionPayloadEnvelope): Slot = v.payload.slot_number
-template slot*(v: SignedExecutionPayloadEnvelope): Slot = v.message.slot
 
-func shortLog*(v: ExecutionPayloadEnvelope): auto =
-  (
-    beacon_block_root: shortLog(v.beacon_block_root),
-    parent_beacon_block_root: shortLog(v.parent_beacon_block_root),
-    builder_index: v.builder_index,
-    payload: gloas.shortLog(v.payload),
-  )
+iterator getValidatorIndices*(attester_slashing: AttesterSlashing): uint64 =
+  for validator_index in commonIndices(
+      attester_slashing.attestation_1.attesting_indices.asSeq,
+      attester_slashing.attestation_2.attesting_indices.asSeq):
+    yield validator_index
+
+# Helpers to frequently used values
+template slot*(v: PqExecutionPayloadEnvelope): Slot = v.payload.slot_number
+template slot*(v: PqSignedExecutionPayloadEnvelope): Slot = v.message.slot
 
 template builder_index*(v: BeaconBlock | TrustedBeaconBlock): uint64 =
   if v.body.signed_execution_payload_bid.message.builder_index ==
@@ -663,3 +688,30 @@ template builder_index*(v: BeaconBlock | TrustedBeaconBlock): uint64 =
 template builder_index*(
     v: SignedBeaconBlock | TrustedSignedBeaconBlock): uint64 =
   v.message.builder_index
+
+func toVRFProof*(p: VRFProofArray): VRFProof = p
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_randao
+func compute_pq_randao_mix*(
+    prev_randao: Eth2Digest, randao_reveal: VRFProof): Eth2Digest =
+  ## `sha256(prev_randao + body.randao_reveal[0] + DOMAIN_RANDAO)`: the mix
+  ## is hashed, not xored, with the secret that the reveal opens.
+  var buf {.noinit.}: array[32 + VRF_VALUE_SIZE + 4, byte]
+  buf[0 ..< 32] = prev_randao.data
+  buf[32 ..< 32 + VRF_VALUE_SIZE] = randao_reveal[0].data
+  buf[32 + VRF_VALUE_SIZE ..< buf.len] = distinctBase(DOMAIN_RANDAO)
+  eth2digest(buf)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#new-xmssleafcounter
+type XMSSLeafCounter* = object
+  next_leaf_index*: uint64
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#new-get_next_xmss_leaf_index
+func get_next_xmss_leaf_index*(counter: var XMSSLeafCounter): Opt[uint64] =
+  ## Return the next unused leaf of an XMSS key and advance ``counter`` past
+  ## it; none once all `XMSS_KEY_LEAVES` leaves are used.
+  if not (counter.next_leaf_index < XMSS_KEY_LEAVES):
+    return Opt.none(uint64)
+  let leaf_index = counter.next_leaf_index
+  counter.next_leaf_index += 1
+  Opt.some(leaf_index)

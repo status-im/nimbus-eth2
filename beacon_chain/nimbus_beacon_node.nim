@@ -29,13 +29,16 @@ import
   ./sync/[
     sync_protocol, light_client_protocol, sync_overseer2, validator_custody],
   ./validators/[keystore_management, beacon_validators],
+  ./validators/pq_tree_cache,
+  ./telemetry/[
+    telemetry_transport, cl_events, cl_attestation_events, orbit_events],
   ./[
     beacon_node, beacon_node_light_client, buildinfo, deposits, era_db,
     nimbus_binary_common, nimbus_rest_common, process_state, statusbar,
     trusted_node_sync, wallets]
 
 from std/sequtils import toSeq
-#from std/strutils import
+from std/strutils import startsWith
 from libp2p/protocols/pubsub/gossipsub import
   TopicParams, validateParameters, init
 from ./spec/datatypes/deneb import SignedBeaconBlock
@@ -348,12 +351,11 @@ func getVanityLogs(stdoutKind: StdoutLogKind): VanityLogs =
 
 func getVanityMascot(consensusFork: ConsensusFork): string =
   debugHezeComment "don't know vanity mascot yet"
-  debugIzarComment "don't know vanity mascot yet"
   case consensusFork
-  of ConsensusFork.Izar:
-    "?"
   of ConsensusFork.Heze:
     "?"
+  of ConsensusFork.Izar:
+    "🔐"
   of ConsensusFork.Gloas:
     "🐻‍❄️"
   of ConsensusFork.Fulu:
@@ -595,6 +597,7 @@ proc initFullNode(
     executionPayloadBidPool = newClone(
       ExecutionPayloadBidPool[gloas.SignedExecutionPayloadBid].init(dag))
     payloadAttestationPool = newClone(PayloadAttestationPool.init(dag))
+    pqAttestationPool = newClone(PqAttestationPool.init(dag))
     validatorCustody = ValidatorCustodyRef.init(
       node.config, node.network, dag)
 
@@ -698,9 +701,16 @@ proc initFullNode(
   node.processor = processor
   node.executionPayloadBidPool = executionPayloadBidPool
   node.payloadAttestationPool = payloadAttestationPool
+  node.pqAttestationPool = pqAttestationPool
+  node.processor.pqAttestationPool = pqAttestationPool
   node.batchVerifier = batchVerifier
   node.blockProcessor = blockProcessor
   node.consensusManager = consensusManager
+  let attachedValidators = node.attachedValidators
+  consensusManager.localPqProposerKey =
+    proc(index: ValidatorIndex): Opt[ValidatorPubKey] {.gcsafe, raises: [].} =
+      let validator = ? attachedValidators[].getValidator(index)
+      Opt.some validator.pubkey
   node.validatorCustody = validatorCustody
   node.syncOverseer =
     SyncOverseerRef2.new(node.network, node.consensusManager, config,
@@ -779,7 +789,7 @@ proc initFullNode(
   node.network.registerProtocol(
     BeaconSync, BeaconSync.NetworkState.init(node.dag))
 
-  if node.dag.lcDataStore.serve:
+  if node.dag.cfg.shouldServeLightClientSync(node.dag.lcDataStore.serve):
     node.network.registerProtocol(
       LightClientSync, LightClientSync.NetworkState.init(node.dag))
 
@@ -903,6 +913,9 @@ proc init*(
     path = config.validatorsDir()
 
   func getValidatorAndIdx(pubkey: ValidatorPubKey): Opt[ValidatorAndIndex] =
+    if dag.headState.kind == ConsensusFork.Izar:
+      # PQ validators have XMSS keys, so no BLS key matches
+      return Opt.none(ValidatorAndIndex)
     getValidator(dag.headState.validators, pubkey)
 
   func getCapellaForkVersion(): Opt[presets.Version] =
@@ -926,6 +939,26 @@ proc init*(
     validatorPool = newClone(ValidatorPool.init(
       slashingProtectionDB, config.doppelgangerDetection))
 
+  if metadata.cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
+    validatorPool[].pqTaskpool = taskpool
+    validatorPool[].pqChainId = Opt.some metadata.cfg.DEPOSIT_CHAIN_ID
+    validatorPool[].pqAllowPruning = config.allowDevnetPruning
+    validatorPool[].pqTreeCachePath =
+      config.validatorsDir() / PqTreeCacheName
+    if config.pqSeedMnemonicFile.isSome:
+      let seedSource = loadPqSeedSource(
+          string config.pqSeedMnemonicFile.get, metadata.cfg.DEPOSIT_CHAIN_ID,
+          config.pqSeedAccountMin, config.pqSeedAccountMax).valueOr:
+        fatal "Cannot use the mnemonic of the PQ keys of validators",
+          reason = error
+        quit 1
+      validatorPool[].pqSeedSource = Opt.some seedSource
+    validatorPool[].xmssLeafRecord =
+      XmssLeafRecord.init(config.validatorsDir()).valueOr:
+        fatal "Cannot open XMSS leaf record", err = error
+        quit 1
+
+  let
     keymanagerInitResult = initKeymanagerServer(config, restServer)
     keymanagerHost = if keymanagerInitResult.server != nil:
       newClone KeymanagerHost.init(
@@ -1027,7 +1060,7 @@ proc updateAttestationSubnetHandlers(node: BeaconNode, slot: Slot) =
       node.consensusManager[].actionTracker.stabilitySubnets(
         node.dag.cfg.consensusForkAtEpoch(slot.epoch), slot)
     subnets = aggregateSubnets + stabilitySubnets
-    validatorsCount = node.dag.headState.validators.lenu64
+    validatorsCount = node.dag.headState.validatorsLen
 
   node.network.updateStabilitySubnetMetadata(stabilitySubnets)
 
@@ -1058,6 +1091,8 @@ proc updateAttestationSubnetHandlers(node: BeaconNode, slot: Slot) =
     subscribeSubnets = subnetLog(subscribeSubnets),
     unsubscribeSubnets = subnetLog(unsubscribeSubnets),
     gossipState = node.gossipState
+
+  attestationSubscriptionEpoch(slot.epoch)
 
 template updateNewPayloadGossipStatus(
     currentGossipState: var GossipState,
@@ -1117,7 +1152,7 @@ proc updateEnvelopeGossipStatus*(
 
 proc addPhase0MessageHandlers(
     node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
-  let validatorsCount = node.dag.headState.validators.lenu64
+  let validatorsCount = node.dag.headState.validatorsLen
   node.network.subscribe(
     getAttesterSlashingsTopic(forkDigest),
     getAttesterSlashingTopicParams(node.dag.timeParams))
@@ -1157,7 +1192,7 @@ func hasSyncPubKey(node: BeaconNode, epoch: Epoch): auto =
 func getCurrentSyncCommiteeSubnets(
     node: BeaconNode, epoch: Epoch): SyncnetBits =
   let syncCommittee = withState(node.dag.headState):
-    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
+    when consensusFork.hasSyncCommittees:
       forkyState.data.current_sync_committee
     else:
       return static(default(SyncnetBits))
@@ -1167,7 +1202,7 @@ func getCurrentSyncCommiteeSubnets(
 func getNextSyncCommitteeSubnets(
     node: BeaconNode, epoch: Epoch): SyncnetBits =
   let syncCommittee = withState(node.dag.headState):
-    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
+    when consensusFork.hasSyncCommittees:
       forkyState.data.next_sync_committee
     else:
       return static(default(SyncnetBits))
@@ -1224,7 +1259,7 @@ proc addAltairMessageHandlers(
   # replaced as usual by trackSyncCommitteeTopics, which runs at slot end.
   let
     syncnets = node.getSyncCommitteeSubnets(slot.epoch)
-    validatorsCount = node.dag.headState.validators.lenu64
+    validatorsCount = node.dag.headState.validatorsLen
 
   for subcommitteeIdx in SyncSubcommitteeIndex:
     if syncnets[subcommitteeIdx]:
@@ -1270,7 +1305,7 @@ proc addGloasMessageHandlers(
 proc addIzarMessageHandlers(
     node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
   let attestersCount = min(
-    node.dag.headState.validators.lenu64,
+    node.dag.headState.validatorsLen,
     node.dag.cfg.CORE_SIZE + node.dag.cfg.ORBIT_SIZE)
 
   node.network.subscribe(
@@ -1373,7 +1408,7 @@ proc updateSyncCommitteeTopics(node: BeaconNode, slot: Slot) =
       syncnets - node.network.metadata.syncnets
     oldSyncnets =
       node.network.metadata.syncnets - syncnets
-    validatorsCount = node.dag.headState.validators.lenu64
+    validatorsCount = node.dag.headState.validatorsLen
 
   for subcommitteeIdx in SyncSubcommitteeIndex:
     doAssert not (newSyncnets[subcommitteeIdx] and
@@ -1406,7 +1441,13 @@ proc doppelgangerChecked(node: BeaconNode, epoch: Epoch) =
 proc maybeUpdateActionTrackerNextEpoch(
     node: BeaconNode, forkyState: ForkyHashedBeaconState, currentSlot: Slot) =
   let nextEpoch = currentSlot.epoch + 1
-  if node.consensusManager[].actionTracker.needsUpdate(
+  if nextEpoch == node.dag.cfg.IZAR_FORK_EPOCH:
+    # The duties of the first Izar epoch follow the head until the upgrade
+    let epochRef = node.dag.getEpochRef(node.dag.head, nextEpoch, false).valueOr:
+      return
+    node.consensusManager[].actionTracker.updateActions(
+      epochRef.shufflingRef, epochRef.beacon_proposers)
+  elif node.consensusManager[].actionTracker.needsUpdate(
       forkyState, nextEpoch):
     when typeof(forkyState).kind < ConsensusFork.Fulu:
       let epochRef =
@@ -1492,8 +1533,13 @@ proc updateGossipStatus(node: BeaconNode, slot: Slot) {.async.} =
     withState(node.dag.headState):
       if node.consensusManager[].actionTracker.needsUpdate(
           forkyState, slot.epoch):
-        let epochRef = node.dag.getEpochRef(head, slot.epoch, false).expect(
-          "Getting head EpochRef should never fail")
+        let epochRef = node.dag.getEpochRef(head, slot.epoch, false).valueOr:
+          # The head is from before the Izar fork, and too old for its state to
+          # be upgraded. Sync brings a later one
+          debug "Not enabling topic subscriptions yet",
+            wallSlot = slot, headSlot = head.slot, error
+          node.processor[].clearDoppelgangerProtection()
+          return
         node.consensusManager[].actionTracker.updateActions(
           epochRef.shufflingRef, epochRef.beacon_proposers)
 
@@ -1640,12 +1686,15 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
     debug "Database checkpointed", dur = dbCheckpointDur
 
   node.syncCommitteeMsgPool[].pruneData(slot)
+  node.pqAttestationPool[].prune(slot)
   if slot.is_epoch:
     node.dynamicFeeRecipientsStore[].pruneOldMappings(slot.epoch)
 
     if slot.epoch > 0:
       let justEnded = slot.epoch - Epoch(1)
       node.processor.seenProposerPreferences[
+        justEnded.uint64 mod (MIN_SEED_LOOKAHEAD + 2)].reset()
+      node.processor.izarSeenProposerPreferences[
         justEnded.uint64 mod (MIN_SEED_LOOKAHEAD + 2)].reset()
 
   # Update upcoming actions - we do this every slot in case a reorg happens
@@ -1841,6 +1890,11 @@ proc onSlotStart(node: BeaconNode, wallTime: BeaconTime,
 
   reset(node.gloasProducedPayloadContents)
   reset(node.hezeProducedPayloadContents)
+  if node.pqProducedPayload.isSome and
+      node.pqProducedPayload.get.signed_execution_payload_envelope.slot <
+        wallSlot:
+    # May have been produced a moment before its slot: kept through it
+    reset(node.pqProducedPayload)
 
   block:
     logScope:
@@ -2004,6 +2058,95 @@ proc installRestHandlers(restServer: RestServerRef, node: BeaconNode) =
 
 from ./spec/datatypes/capella import SignedBeaconBlock
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#topics-and-messages
+proc installPqMessageValidators(node: BeaconNode, digest: ForkDigest) =
+  # beacon_block
+  node.network.addValidator(
+    getBeaconBlocksTopic(digest), proc (
+      signedBlock: izar.SignedBeaconBlock, src: PeerId): ValidationResult =
+      let res = toValidationResult(
+        node.processor[].processSignedBeaconBlock(
+          MsgSource.gossip, signedBlock))
+      if res == ValidationResult.Accept:
+        node.eventBus.blockGossipPeerQueue.emit(
+          EventBeaconBlockGossipPeerObject.init(signedBlock, src))
+      res)
+
+  # execution_payload
+  node.network.addValidator(
+    getExecutionPayloadTopic(digest), proc (
+      signedEnvelope: PqSignedExecutionPayloadEnvelope,
+      src: PeerId): ValidationResult =
+      toValidationResult(
+        node.processor[].processExecutionPayloadEnvelope(
+          MsgSource.gossip, signedEnvelope)))
+
+  # payload_attestation_message
+  node.network.addValidator(
+    getPayloadAttestationMessageTopic(digest), proc (
+      message: PqPayloadAttestationMessage, src: PeerId): ValidationResult =
+      toValidationResult(
+        node.processor.processPqPayloadAttestationMessage(message)))
+
+  # proposer_preferences
+  node.network.addValidator(
+    getProposerPreferencesTopic(digest), proc (
+      signed_preferences: PqSignedProposerPreferences,
+      src: PeerId): ValidationResult =
+      toValidationResult(
+        node.processor.processPqProposerPreferences(
+          MsgSource.gossip, signed_preferences)))
+
+  # beacon_attestation_{subnet_id}
+  for it in 0'u64 ..< ATTESTATION_SUBNET_COUNT_IZAR:
+    closureScope:  # Needed for inner `proc`; don't lift it out of loop.
+      let subnet_id = SubnetId(it)
+      node.network.addValidator(
+        getAttestationTopic(digest, subnet_id), proc (
+          attestation: PqSingleAttestation, src: PeerId): ValidationResult =
+          toValidationResult(
+            node.processor.processPqAttestation(
+              MsgSource.gossip, attestation, subnet_id,
+              checkSignature = true, checkValidator = false)))
+
+  # data_column_sidecar_{subnet_id}: unchanged from Gloas
+  for it in 0'u64 ..< node.dag.cfg.NUMBER_OF_CUSTODY_GROUPS:
+    closureScope:
+      let subnet_id = it
+      node.network.addAsyncValidator(
+        getDataColumnSidecarTopic(digest, subnet_id), proc (
+          dataColumnSidecar: gloas.DataColumnSidecar,
+          src: PeerId
+        ): Future[ValidationResult] {.async: (raises: [CancelledError]).} =
+          return toValidationResult(
+            await node.processor.processDataColumnSidecar(
+              MsgSource.gossip, newClone(dataColumnSidecar), subnet_id)))
+
+  # attester_slashing: as before PQ, with attestations that carry a proof
+  node.network.addValidator(
+    getAttesterSlashingsTopic(digest), proc (
+      attesterSlashing: izar.AttesterSlashing, src: PeerId): ValidationResult =
+      toValidationResult(
+        node.processor[].processAttesterSlashing(
+          MsgSource.gossip, attesterSlashing)))
+
+  # proposer_slashing
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-proposer_slashing
+  node.network.addValidator(
+    getProposerSlashingsTopic(digest), proc (
+      proposerSlashing: PqProposerSlashing, src: PeerId): ValidationResult =
+      toValidationResult(
+        node.processor[].processProposerSlashing(
+          MsgSource.gossip, proposerSlashing)))
+
+  # execution_payload_bid
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-execution_payload_bid
+  node.network.addValidator(
+    getExecutionPayloadBidTopic(digest), proc (
+      signedBid: izar.SignedExecutionPayloadBid, src: PeerId): ValidationResult =
+      toValidationResult(
+        node.processor[].processExecutionPayloadBid(signedBid)))
+
 proc installMessageValidators(node: BeaconNode) =
   # These validators stay around the whole time, regardless of which specific
   # subnets are subscribed to during any given epoch.
@@ -2011,7 +2154,10 @@ proc installMessageValidators(node: BeaconNode) =
 
   for fork in ConsensusFork:
     withConsensusFork(fork):
-      when consensusFork >= ConsensusFork.Fulu:
+      when consensusFork == ConsensusFork.Izar:
+        for digest in consensusFork.forkDigests(forkDigests[]):
+          node.installPqMessageValidators(digest)
+      elif consensusFork >= ConsensusFork.Fulu:
         for digest in consensusFork.forkDigests(forkDigests[]):
           let digest = digest # lent
           # beacon_block
@@ -2259,9 +2405,17 @@ proc stop(node: BeaconNode) =
   except CatchableError as exc:
     warn "Couldn't stop network", msg = exc.msg
 
+  if not telemetry().isNil:
+    # What is queued gets a last call, within a few seconds
+    telemetry().stop()
+
   waitFor node.metricsServer.stopMetricsServer()
 
   node.attachedValidators[].slashingProtection.close()
+  node.attachedValidators[].xmssLeafRecord.close()
+  # Trees built since they were last written, such as those of the keys that
+  # trees were being built ahead for
+  node.attachedValidators[].savePqTreeCache()
   node.attachedValidators[].close()
   node.db.close()
   notice "Databases closed"
@@ -2276,6 +2430,34 @@ proc initializeNetworking(node: BeaconNode) {.async.} =
   writeFile(addressFile, node.network.announcedENR.toURI)
 
   await node.network.start()
+
+proc recordTelemetryContexts(node: BeaconNode) =
+  ## The context records that the measurement events refer to.
+  if telemetry().isNil:
+    return
+  let
+    genesisTime = node.dag.headState.genesis_time
+    slotNanos = node.dag.timeParams.SLOT_DURATION.nanoseconds.uint64
+  recordClContext(
+    node.dag.genesis_validators_root, genesisTime, slotNanos, fullVersionStr,
+    hasExecutionClient = true)
+  recordClAttestationContext(
+    node.dag.genesis_validators_root, genesisTime, slotNanos, fullVersionStr,
+    SLOTS_PER_EPOCH)
+  recordOrbitContext(
+    node.dag.genesis_validators_root, genesisTime, slotNanos,
+    distinctBase(node.dag.forkDigests[].atEpoch(
+      max(node.dag.cfg.IZAR_FORK_EPOCH, node.dag.head.slot.epoch),
+      node.dag.cfg)),
+    fullVersionStr, MAX_ATTESTATION_SIGNATURES_PER_BLOCK,
+    MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK,
+    # No signature limit of their own: what the slashings of a block may carry
+    if max(node.dag.cfg.IZAR_FORK_EPOCH, node.dag.head.slot.epoch) >=
+        node.dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH:
+      0'u64
+    else:
+      2 * MAX_ATTESTER_SLASHINGS_ELECTRA * MAX_COMMITTEES_PER_SLOT *
+        MAX_VALIDATORS_PER_COMMITTEE)
 
 type StopFuture = Future[void].Raising([CancelledError])
 
@@ -2306,6 +2488,7 @@ proc run*(node: BeaconNode, stopper: StopFuture) {.raises: [CatchableError].} =
   if genesisTime.inFuture:
     notice "Waiting for genesis", genesisIn = genesisTime.offset
 
+  node.recordTelemetryContexts()
   waitFor node.initializeNetworking()
 
   node.elManager.start()
@@ -2501,6 +2684,53 @@ when not defined(windows):
 
     asyncSpawn statusBarUpdatesPollingLoop()
 
+proc checkPqCpuSupport(config: BeaconNodeConf) =
+  if config.loadEth2Network().cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
+    xmssCpuSupport().isOkOr:
+      fatal "Unable to run Izar on this CPU", reason = error
+      quit QuitFailure
+
+proc startTelemetry(config: BeaconNodeConf) =
+  ## Start the measurement events of `--telemetry-events`. A setting of
+  ## theirs that cannot be followed stops the node here; a receiver that
+  ## cannot be reached later does not.
+  if config.telemetryEvents.isNone:
+    return
+  for flag in ["--telemetry-events", "--telemetry-attestation-slots"]:
+    var given = 0
+    for param in commandLineParams():
+      if param == flag or param.startsWith(flag & "=") or
+          param.startsWith(flag & ":"):
+        inc given
+    if given > 1:
+      fatal "Cannot record measurement events",
+        reason = flag & " is given more than once"
+      quit QuitFailure
+  let
+    telemetryConfig = loadTelemetryConfig(
+        config.telemetryEvents.get, "nimbus-bn",
+        attestationSlots =
+          if config.telemetryAttestationSlots.isSome:
+            Opt.some config.telemetryAttestationSlots.get
+          else:
+            Opt.none(string),
+        slotsPerEpoch = SLOTS_PER_EPOCH).valueOr:
+      fatal "Cannot record measurement events", reason = error
+      quit QuitFailure
+    transport = startOtlpTransport(telemetryConfig).valueOr:
+      fatal "Cannot record measurement events", reason = error
+      quit QuitFailure
+    tel = Telemetry.new(telemetryConfig, transport)
+  tel.start()
+  info "Recording measurement events",
+    families = config.telemetryEvents.get,
+    protocol = $telemetryConfig.protocol,
+    endpoint = telemetryConfig.host & ":" & $telemetryConfig.port &
+      telemetryConfig.path,
+    nodeId = telemetryConfig.nodeId,
+    serviceName = telemetryConfig.serviceName,
+    processId = tel.processId
+
 proc doRunBeaconNode(
     config: var BeaconNodeConf, rng: ref HmacDrbgContext
 ) {.raises: [CatchableError].} =
@@ -2523,6 +2753,9 @@ proc doRunBeaconNode(
 
   if ProcessState.stopIt(notice("Shutting down", reason = it)):
     return
+
+  config.checkPqCpuSupport()
+  config.startTelemetry()
 
   let
     taskpool = setupTaskpool(config.numThreads)

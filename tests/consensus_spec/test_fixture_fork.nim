@@ -110,12 +110,3 @@ suite "EF - Heze - Fork " & preset():
   for kind, path in walkDir(OpForkDir, relative = true, checkDir = true):
     runTest(gloas.BeaconState, heze.BeaconState, "Heze", OpForkDir,
             suiteName, path)
-
-from ../../beacon_chain/spec/datatypes/izar import BeaconState
-
-suite "EF - Izar - Fork " & preset():
-  const OpForkDir =
-    SszTestsDir/const_preset/"izar"/"fork"/"fork"/"pyspec_tests"
-  for kind, path in walkDir(OpForkDir, relative = true, checkDir = true):
-    runTest(heze.BeaconState, izar.BeaconState, "Izar", OpForkDir,
-            suiteName, path)

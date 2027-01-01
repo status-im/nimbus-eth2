@@ -43,7 +43,7 @@ from ../../beacon_chain/consensus_object_pools/payload_attestation_pool import
 from ../../beacon_chain/consensus_object_pools/sync_committee_msg_pool import
   SyncCommitteeMsgPool, init, addSyncCommitteeMessage, addContribution
 from ../../beacon_chain/consensus_object_pools/validator_change_pool import
-  ValidatorChangePool, init, addMessage
+  ValidatorChangePool, init, addMessage, getPqBeaconBlockValidatorChanges
 from ../../beacon_chain/fork_choice/fork_choice import on_execution_payload
 from ../../beacon_chain/spec/signatures_batch import BatchVerifier, init
 from ../testbcutil import addHeadBlock
@@ -76,9 +76,7 @@ const SKIP = [
   "gossip_proposer_preferences__ignore_pre_gloas_epoch",
   "gossip_proposer_preferences__valid_at_gloas_fork_epoch",
   # Invalid parent's execution payload status is not tracked
-  "gossip_beacon_block__reject_parent_consensus_failed_execution_not_verified",
-  # Parent state is not advanced to the bid's slot
-  "gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch"]
+  "gossip_beacon_block__reject_parent_consensus_failed_execution_not_verified"]
 
 func toValidationResult(expected: string): ValidationResult =
   case expected
@@ -291,6 +289,13 @@ proc runGossipProposerSlashing(
       suiteName, path, consensusFork, ProposerSlashing,
       pool[].validateProposerSlashing(message)):
     pool[].addMessage(message)
+    when consensusFork == ConsensusFork.Izar:
+      # A block on the head takes the slashing from the pool, once
+      check:
+        pool[].getPqBeaconBlockValidatorChanges(
+          dag.cfg, dag.headState.izarData.data).proposer_slashings == @[message]
+        pool[].getPqBeaconBlockValidatorChanges(
+          dag.cfg, dag.headState.izarData.data).proposer_slashings.len == 0
 
 proc runGossipBlsToExecutionChange(
     suiteName: static string, path: string,
@@ -314,6 +319,13 @@ proc runGossipAttesterSlashing(
       suiteName, path, consensusFork, AttesterSlashing,
       pool[].validateAttesterSlashing(message, wallTime)):
     pool[].addMessage(message)
+    when consensusFork == ConsensusFork.Izar:
+      # A block on the head takes the slashing from the pool, once
+      check:
+        pool[].getPqBeaconBlockValidatorChanges(
+          dag.cfg, dag.headState.izarData.data).attester_slashings == @[message]
+        pool[].getPqBeaconBlockValidatorChanges(
+          dag.cfg, dag.headState.izarData.data).attester_slashings.len == 0
 
 proc runGossipSyncCommitteeMessage(
     suiteName: static string, path: string,
@@ -390,19 +402,24 @@ proc runGossipBeaconAttestation(
 proc runGossipBeaconAggregateAndProof(
     suiteName: static string, path: string,
     consensusFork: static ConsensusFork) =
-  when consensusFork >= ConsensusFork.Gloas:
-    type SignedAggregateAndProof = gloas.SignedAggregateAndProof
+  when consensusFork == ConsensusFork.Izar:
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md
+    # PQ has no `beacon_aggregate_and_proof` topic
+    discard
   else:
-    type SignedAggregateAndProof = electra.SignedAggregateAndProof
-  gossipTest(
-      suiteName, path, consensusFork, SignedAggregateAndProof,
-      await attPool.validateAggregate(
-        batchCrypto, envQuarantine, message, wallTime)):
-    template aggregate: untyped = message.message.aggregate
-    let (attestingIndices, sig) = res.get()
-    attPool[].addAttestation(
-      aggregate, attestingIndices, aggregate.aggregation_bits.len, -1, sig,
-      wallTime)
+    when consensusFork >= ConsensusFork.Gloas:
+      type SignedAggregateAndProof = gloas.SignedAggregateAndProof
+    else:
+      type SignedAggregateAndProof = electra.SignedAggregateAndProof
+    gossipTest(
+        suiteName, path, consensusFork, SignedAggregateAndProof,
+        await attPool.validateAggregate(
+          batchCrypto, envQuarantine, message, wallTime)):
+      template aggregate: untyped = message.message.aggregate
+      let (attestingIndices, sig) = res.get()
+      attPool[].addAttestation(
+        aggregate, attestingIndices, aggregate.aggregation_bits.len, -1, sig,
+        wallTime)
 
 proc runGossipDataColumnSidecar(
     suiteName: static string, path: string,

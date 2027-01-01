@@ -21,8 +21,6 @@ export
   eth2_merkleization, eth2_ssz_serialization,
   block_pools_types, results, beacon_chain_db
 
-from nimcrypto/sha2 import update
-
 logScope: topics = "chaindag"
 
 # https://github.com/ethereum/beacon-metrics/blob/master/metrics.md#interop-metrics
@@ -138,7 +136,8 @@ func toForkChoiceBalance(
       distinctBase(validator.effective_balance))
 
 func get_fork_choice_balances*(
-    validators: openArray[Validator], epoch: Epoch): seq[ForkChoiceBalance] =
+    validators: openArray[AnyValidator], epoch: Epoch):
+    seq[ForkChoiceBalance] =
   ## Get the balances from a state as counted for fork choice
   result.newSeq(validators.len) # zero-init
 
@@ -248,6 +247,27 @@ func xmssValidatorKey*(
         Opt.none(XMSSPubkey)
     else:
       Opt.none(XMSSPubkey)
+
+func pqValidatorKey*(
+    dag: ChainDAGRef, index: ValidatorIndex or uint64): Opt[XMSSPubkey] =
+  ## Returns the XMSS public key of the PQ validator ``index``, as observed in
+  ## any state (see `validatorKey`).
+  if index.uint64 < dag.pqValidatorKeys.lenu64:
+    Opt.some dag.pqValidatorKeys[index.int]
+  else:
+    Opt.none(XMSSPubkey)
+
+func updatePqValidatorKeys*(
+    dag: ChainDAGRef, state: ForkedHashedBeaconState, reload = false) =
+  ## Extend the XMSS key cache with validators added since it was updated.
+  ## ``reload`` replaces the cached keys: those that the Izar upgrade assigns
+  ## depend on what the state before it has finalized, and so on the branch.
+  withState(state):
+    when consensusFork == ConsensusFork.Izar:
+      if reload:
+        dag.pqValidatorKeys.setLen(0)
+      for i in dag.pqValidatorKeys.len ..< forkyState.data.validators.len:
+        dag.pqValidatorKeys.add forkyState.data.validators.item(i).pubkey
 
 template is_merge_transition_complete*(
     stateParam: ForkedHashedBeaconState): bool =
@@ -699,11 +719,23 @@ func findParticipatingBalances*(
     dag: ChainDAGRef, bid: BlockId): Opt[ParticipatingBalances] =
   ok (? dag.participatingBalances.findIt(it.bid == bid)).balances
 
+func isIzarUpgradeEpoch(dag: ChainDAGRef, epoch: Epoch): bool =
+  ## Whether the upgrade to Izar sets the duties of ``epoch``. It draws the
+  ## attesting set, the proposers and the PTCs from the state that it upgrades,
+  ## so they depend on all blocks before ``epoch``, and not only on those up to
+  ## `attester_dependent_slot`. Look them up by `EpochKey`.
+  epoch == dag.cfg.IZAR_FORK_EPOCH and epoch > GENESIS_EPOCH
+
 func putShufflingRef*(dag: ChainDAGRef, shufflingRef: ShufflingRef) =
   ## Store shuffling in the cache
   if shufflingRef.epoch < dag.finalizedHead.slot.epoch():
     # Only cache epoch information for unfinalized blocks - earlier states
     # are seldomly used (ie RPC), so no need to cache
+    return
+
+  if dag.isIzarUpgradeEpoch(shufflingRef.epoch):
+    # Branches with the same dependent root can have different shufflings here,
+    # as can a state before the upgrade: only the `EpochRef` tells them apart
     return
 
   dag.shufflingRefs.put shufflingRef
@@ -712,6 +744,10 @@ func findShufflingRef*(
     dag: ChainDAGRef, bid: BlockId, epoch: Epoch): Opt[ShufflingRef] =
   ## Lookup a shuffling in the cache, returning `none` if it's not present - see
   ## `getShufflingRef` for a version that creates a new instance if it's missing
+  if dag.isIzarUpgradeEpoch(epoch):
+    let key = ? dag.epochKey(bid, epoch)
+    return ok (? dag.epochRefs.peekIt(it.key == key)).shufflingRef
+
   let
     dependent_slot = epoch.attester_dependent_slot()
     dependent_bsi = ? dag.atSlot(bid, dependent_slot)
@@ -759,6 +795,7 @@ func init*(
     attester_dependent_root: attester_dependent_root,
     shuffled_active_validator_indices:
       cache.get_shuffled_active_validator_indices(state, epoch),
+    isPq: state.kind == ConsensusFork.Izar,
   )
 
 func init*(
@@ -808,10 +845,9 @@ func init*(
         when consensusFork >= ConsensusFork.Izar: PTC_SIZE_IZAR
         else: PTC_SIZE
       for slot, ptc in epochRef.ptc.mpairs:
-        var i = 0
+        ptc.setLen(0)
         for vidx in dag.cfg.get_ptc(forkyState.data, epochStart + slot.uint64):
-          ptc[i] = vidx
-          inc i
+          ptc.add vidx
 
   # When fork choice runs, it will need the effective balance of the justified
   # checkpoint - we pre-load the balances here to avoid rewinding the justified
@@ -1045,7 +1081,7 @@ proc currentSyncCommitteeForPeriod*(
     bsi = ? dag.getBlockIdAtSlot(syncCommitteeSlot)
   dag.withUpdatedState(tmpState, bsi) do:
     withState(updatedState):
-      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
+      when consensusFork.hasSyncCommittees:
         ok forkyState.data.current_sync_committee
       else: err()
   do: err()
@@ -1126,7 +1162,8 @@ export
   blockchain_dag_light_client.getLightClientUpdateForPeriod,
   blockchain_dag_light_client.getLightClientFinalityUpdate,
   blockchain_dag_light_client.getLightClientOptimisticUpdate,
-  blockchain_dag_light_client.getLightClientEpochData
+  blockchain_dag_light_client.getLightClientEpochData,
+  blockchain_dag_light_client.shouldServeLightClientSync
 
 proc putState(dag: ChainDAGRef, state: ForkedHashedBeaconState, bid: BlockId) =
   # Store a state and its root
@@ -1158,9 +1195,11 @@ proc putState(dag: ChainDAGRef, state: ForkedHashedBeaconState, bid: BlockId) =
 proc advanceSlots*(
     dag: ChainDAGRef, state: var ForkedHashedBeaconState, slot: Slot, save: bool,
     cache: var StateCache, info: var ForkedEpochInfo,
-    updateFlags: UpdateFlags) =
+    updateFlags: UpdateFlags): Result[void, cstring] =
   # Given a state, advance it zero or more slots by applying empty slot
-  # processing - the state must be positioned at or before `slot`
+  # processing - the state must be positioned at or before `slot`. This fails
+  # when the state cannot be upgraded to the fork of a slot, and leaves it
+  # inconsistent
   doAssert state.slot <= slot
 
   let stateBid = state.latest_block_id
@@ -1169,9 +1208,8 @@ proc advanceSlots*(
 
     loadStateCache(dag, cache, stateBid, state.slot.epoch)
 
-    process_slots(
-      dag.cfg, state, state.slot + 1, cache, info,
-      updateFlags).expect("process_slots shouldn't fail when state slot is correct")
+    ? process_slots(
+      dag.cfg, state, state.slot + 1, cache, info, updateFlags)
     if preEpoch != state.slot.epoch:
       withState(state):
         # Validators get finalized here, and not only in the states that are
@@ -1196,6 +1234,8 @@ proc advanceSlots*(
 
           dag.validatorMonitor[].registerEpochInfo(
             forkyState.data, proposers, info)
+
+  ok()
 
 proc loadExecutionAndParentBlockHash*(dag: ChainDAGRef, bid: BlockId):
     tuple[blockHash: Opt[Eth2Digest], parentHash: Opt[Eth2Digest]] =
@@ -1543,8 +1583,9 @@ proc init*(
   var cache: StateCache
   block:
     withState(dag.headState):
-      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
+      when consensusFork.hasSyncCommittees:
         dag.headSyncCommittees = forkyState.data.get_sync_committee_cache(cache)
+    dag.updatePqValidatorKeys(dag.headState)
 
     finalizedSlot =
       max(finalizedSlot, dag.headState.finalized_checkpoint.epoch.start_slot)
@@ -1559,8 +1600,8 @@ proc init*(
       of ConsensusFork.Electra:   electraFork(cfg)
       of ConsensusFork.Fulu:      fuluFork(cfg)
       of ConsensusFork.Gloas:     gloasFork(cfg)
+      of ConsensusFork.Izar:        izarFork(cfg)
       of ConsensusFork.Heze:      hezeFork(cfg)
-      of ConsensusFork.Izar:      izarFork(cfg)
     stateFork = dag.headState.fork
 
   # Here, we check only the `current_version` field because the spec
@@ -1734,6 +1775,7 @@ proc init*(
   withState(dag.headState):
     dag.db.resumeValidatorKeys(forkyState.data)
     dag.updateValidatorKeys(forkyState.data, head = true)
+  dag.updatePqValidatorKeys(dag.headState)
 
   # Initialize pruning such that when starting with a database that hasn't been
   # pruned, we work our way from the tail to the horizon in incremental steps
@@ -1779,6 +1821,15 @@ func getEpochRef*(
   dag.findEpochRef(bid, epoch).valueOr:
     let res = EpochRef.init(dag, state, cache)
     dag.putEpochRef(res)
+
+    # The first Izar block is verified before any Izar state is the head state,
+    # with the keys that the upgrade gives on top of the head
+    if dag.pqValidatorKeys.len == 0:
+      dag.updatePqValidatorKeys(state)
+    elif dag.headState.kind < ConsensusFork.Izar and
+        not dag.head.isNil and bid == dag.head.bid:
+      dag.updatePqValidatorKeys(state, reload = true)
+
     res
 
 proc getEpochRef*(
@@ -1868,7 +1919,14 @@ proc computeRandaoMix(
     bdata: ForkedTrustedSignedBeaconBlock): Opt[Eth2Digest] =
   ## Compute the requested RANDAO mix for `bdata` without `state`, if possible.
   withBlck(bdata):
-    when consensusFork in ConsensusFork.Bellatrix ..< ConsensusFork.Izar:
+    when consensusFork == ConsensusFork.Izar:
+      # [Modified in Izar] The mix is hashed, not xored, with the VRF leaf
+      template bdata: auto = forkyBlck.message
+      if bdata.slot > GENESIS_SLOT:
+        return ok compute_pq_randao_mix(
+          bdata.body.signed_execution_payload_bid.message.prev_randao,
+          bdata.body.randao_reveal)
+    elif consensusFork >= ConsensusFork.Bellatrix:
       template bdata: auto = forkyBlck.message
       if bdata.slot > GENESIS_SLOT and bdata.is_execution_block:
         var mix = eth2digest(bdata.body.randao_reveal.toRaw())
@@ -2014,9 +2072,30 @@ proc computeShufflingRef*(
     blck: BlockRef, epoch: Epoch): Opt[ShufflingRef] =
   ## Compute `ShufflingRef` for `blck@epoch` based on `state`.
   ## If `state` has unviable `get_active_validator_indices`, return `none`.
+  if dag.isIzarUpgradeEpoch(epoch):
+    return Opt.none(ShufflingRef)
+
+  when typeof(state).kind == ConsensusFork.Izar:
+    # The attesting set of `epoch` is in the state only from two epochs
+    # before
+    if not state.data.has_attesting_set(epoch):
+      return Opt.none(ShufflingRef)
+  else:
+    # A PQ shuffling is of the attesting set, which an earlier state lacks
+    if epoch >= dag.cfg.IZAR_FORK_EPOCH:
+      return Opt.none(ShufflingRef)
+
+  let dependentBid =
+    (? dag.atSlot(blck.bid, epoch.attester_dependent_slot)).bid
+
+  when typeof(state).kind == ConsensusFork.Izar:
+    # The orbit of the attesting set is drawn with the RANDAO of the
+    # dependent block, so a state that lacks that block (another branch, or
+    # an empty slot processed before the block arrived) holds another set
+    if state.dependent_root(epoch.get_previous_epoch) != dependentBid.root:
+      return Opt.none(ShufflingRef)
 
   let
-    dependentBid = (? dag.atSlot(blck.bid, epoch.attester_dependent_slot)).bid
     lowSlot = epoch.lowSlotForAttesterShuffling
 
   when typeof(state).kind >= ConsensusFork.Izar:
@@ -2032,7 +2111,8 @@ proc computeShufflingRef*(
     epoch: epoch,
     attester_dependent_root: dependentBid.root,
     shuffled_active_validator_indices:
-      state.data.get_shuffled_active_validator_indices(epoch, mix))
+      state.data.get_shuffled_active_validator_indices(epoch, mix),
+    isPq: typeof(state).kind == ConsensusFork.Izar)
 
 proc computeShufflingRefFromMemory*(
     dag: ChainDAGRef, blck: BlockRef, epoch: Epoch): Opt[ShufflingRef] =
@@ -2306,7 +2386,14 @@ proc updateState*(
       return false
 
   # ...and make sure to process empty slots as requested
-  dag.advanceSlots(state, bsi.slot, save, cache, info, updateFlags)
+  dag.advanceSlots(state, bsi.slot, save, cache, info, updateFlags).isOkOr:
+    warn "Cannot advance state",
+      request = shortLog(bsi), stateSlot = state.slot, error
+    if addr(state) != addr(dag.headState):
+      # The broken state must not be found for a slot that it does not have
+      assign(state, dag.headState)
+    cache = StateCache()
+    return false
 
   # ...and make sure to load the state cache, if it exists
   loadStateCache(dag, cache, bsi.bid, state.slot.epoch)
@@ -2431,7 +2518,7 @@ iterator syncSubcommittee*(
 func syncCommitteeParticipants*(dag: ChainDAGRef,
                                 slot: Slot): seq[ValidatorIndex] =
   withState(dag.headState):
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork.hasSyncCommittees:
       let
         period = sync_committee_period(slot)
         curPeriod = sync_committee_period(forkyState.data.slot)
@@ -2461,7 +2548,7 @@ func getSubcommitteePositions*(
     subcommitteeIdx: SyncSubcommitteeIndex,
     validatorIdx: uint64): seq[uint64] =
   withState(dag.headState):
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork.hasSyncCommittees:
       let
         period = sync_committee_period(slot)
         curPeriod = sync_committee_period(forkyState.data.slot)
@@ -3005,6 +3092,8 @@ proc updateHead*(
 
   let
     lastHeadStateRoot = dag.headState.root
+    reloadPqKeys = dag.headState.kind < ConsensusFork.Izar or
+      not lastHead.isAncestorOf(newHead)
     vanityState = dag.trackVanityState(knownValidators)
 
   # Start off by making sure we have the right state - updateState will try
@@ -3030,8 +3119,9 @@ proc updateHead*(
   updateBeaconMetrics(dag.headState, dag.head.bid, cache)
 
   withState(dag.headState):
-    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
+    when consensusFork.hasSyncCommittees:
       dag.headSyncCommittees = forkyState.data.get_sync_committee_cache(cache)
+  dag.updatePqValidatorKeys(dag.headState, reload = reloadPqKeys)
 
   let
     finalized_checkpoint =
@@ -3237,7 +3327,13 @@ template withLookaheadState(
     withState(state):
       when consensusFork >= ConsensusFork.Fulu:
         let stateEpoch {.inject.} = forkyState.data.get_current_epoch()
-        if epoch >= stateEpoch and epoch <= stateEpoch + MIN_SEED_LOOKAHEAD and
+        # The Izar upgrade draws the lookahead and the PTCs anew: a state before
+        # it does not hold those of the epochs after it, and those of its epoch
+        # are not determined by `dependent_root`
+        if not dag.isIzarUpgradeEpoch(epoch) and
+            (consensusFork >= ConsensusFork.Izar or
+              dag.cfg.consensusForkAtEpoch(epoch) < ConsensusFork.Izar) and
+            epoch >= stateEpoch and epoch <= stateEpoch + MIN_SEED_LOOKAHEAD and
             forkyState.get_proposer_dependent_root(epoch) == dependent_root:
           body
   tryWithState dag.clearanceState
@@ -3265,17 +3361,17 @@ func computeProposerFromMemory*(
 
 func computePtcsFromMemory*(
     dag: ChainDAGRef, dependent_root: Eth2Digest, epoch: Epoch):
-    Opt[seq[array[PTC_SIZE, ValidatorIndex]]] =
+    Opt[array[SLOTS_PER_EPOCH, seq[ValidatorIndex]]] =
   if epoch > dag.cfg.GLOAS_FORK_EPOCH:
     dag.withLookaheadState(dependent_root, epoch):
       when consensusFork >= ConsensusFork.Gloas:
         debugIzarComment "PTC_SIZE_IZAR"
         let baseIndex = (epoch + 1 - stateEpoch) * SLOTS_PER_EPOCH
-        var ptcs = newSeq[array[PTC_SIZE, ValidatorIndex]](SLOTS_PER_EPOCH)
+        var ptcs: array[SLOTS_PER_EPOCH, seq[ValidatorIndex]]
         for i, ptc in ptcs.mpairs:
-          for j, validator_index in ptc.mpairs:
-            validator_index = ValidatorIndex(
-              forkyState.data.ptc_window.item(baseIndex + i.uint64).item(j))
+          for validator_index in
+              forkyState.data.ptc_window.item(baseIndex + i.uint64):
+            ptc.add ValidatorIndex(validator_index)
         return Opt.some(ptcs)
 
 proc getEpochProposers*(
@@ -3295,14 +3391,14 @@ proc getEpochPtcs*(
     dag: ChainDAGRef, blck: BlockRef, epoch: Epoch, preFinalized: bool):
     Result[tuple[
       dependent_root: Eth2Digest,
-      ptcs: seq[array[PTC_SIZE, ValidatorIndex]]], cstring] =
+      ptcs: array[SLOTS_PER_EPOCH, seq[ValidatorIndex]]], cstring] =
   dag.atSlot(blck.bid, epoch.attester_dependent_slot).isErrOr:
     let dependent_root = value.bid.root
     dag.computePtcsFromMemory(dependent_root, epoch).isErrOr:
       return ok((dependent_root, value))
 
   let epochRef = ? dag.getEpochRef(blck, epoch, preFinalized)
-  ok((epochRef.shufflingRef.attester_dependent_root, @(epochRef.ptc)))
+  ok((epochRef.shufflingRef.attester_dependent_root, epochRef.ptc))
 
 proc getProposerIndex*(
     dag: ChainDAGRef, head: BlockRef, slot: Slot): Opt[ValidatorIndex] =
@@ -3330,7 +3426,8 @@ proc getProposer*(
     dag: ChainDAGRef, head: BlockRef, slot: Slot): Opt[ValidatorIndex] =
   let proposer = dag.getProposerIndex(head, slot)
   if proposer.isSome():
-    if dag.validatorKey(proposer.get()).isNone():
+    if  dag.validatorKey(proposer.get()).isNone() and
+        dag.pqValidatorKey(proposer.get()).isNone():
       # Sanity check - it should never happen that the key cache doesn't contain
       # a key for the selected proposer - that would mean that we somehow
       # created validators in the state without updating the cache!
@@ -3371,7 +3468,10 @@ proc getProposalState*(
   if state[].slot < slot:
     process_slots(
       dag.cfg, state[], slot, cache, info,
-      {skipLastStateRootCalculation}).expect("advancing 1 slot should not fail")
+      {skipLastStateRootCalculation}).isOkOr:
+        error "Cannot get proposal state - skipping block production",
+          head = shortLog(head), slot, error
+        return err()
 
   ok state
 

@@ -17,8 +17,6 @@ import
 
 from std/sequtils import mapIt, toSeq
 from std/strutils import rsplit
-from ../../beacon_chain/spec/beaconstate import
-  process_effective_balance_updates
 
 template runSuite(
     consensusFork: static ConsensusFork,
@@ -245,4 +243,6 @@ template epochProcessingSuite(consensusFork: static ConsensusFork): untyped =
       toHashSet(expectedDirs)
 
 withAll(ConsensusFork):
-  epochProcessingSuite(consensusFork)
+  # The tests of Izar are run by `izar/all_izar_fixtures`
+  when consensusFork != ConsensusFork.Izar:
+    epochProcessingSuite(consensusFork)

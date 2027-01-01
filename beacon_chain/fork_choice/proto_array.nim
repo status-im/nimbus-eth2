@@ -122,6 +122,17 @@ func node*(self: ProtoArray, root: Eth2Digest): Opt[ProtoNode] =
 func isFullNode*(self: ProtoArray, root: Eth2Digest, idx: Index): bool =
   self.findFull(root) == idx
 
+func buildsOnFull*(self: ProtoArray, root: Eth2Digest): bool =
+  ## Whether the block builds on the payload of its parent block
+  let
+    node = self.nodes[self.find(root)].valueOr:
+      return false
+    parentIdx = node.parent.valueOr:
+      return false
+    parent = self.nodes[parentIdx].valueOr:
+      return false
+  self.isFullNode(parent.bid.root, parentIdx)
+
 # Forward declarations
 # ----------------------------------------------------------------------
 

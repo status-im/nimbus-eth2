@@ -12,14 +12,13 @@
 import
   # Status libraries
   stew/[byteutils, endians2, objects],
-  nimcrypto/sha2,
+  nimcrypto/[keccak, sha2],
   chronicles,
   eth/common/[eth_types, eth_types_rlp],
   eth/rlp, eth/trie/ordered_trie,
   # Internal
   ./[eth2_merkleization, forks, ssz_codec]
 
-from nimcrypto/keccak import init, output, shake256, update, xof
 from std/algorithm import sort
 from std/sequtils import allIt
 from std/strutils import toLowerAscii, contains, endsWith
@@ -95,18 +94,15 @@ func integer_squareroot*(n: SomeInteger): SomeInteger =
   x
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.7/specs/phase0/beacon-chain.md#is_active_validator
-func is_active_validator*(
-    validator: Validator | izar.Validator, epoch: Epoch): bool =
+func is_active_validator*(validator: AnyValidator, epoch: Epoch): bool =
   ## Check if ``validator`` is active.
   validator.activation_epoch <= epoch and epoch < validator.exit_epoch
 
-func is_exited_validator*(
-    validator: Validator | izar.Validator, epoch: Epoch): bool =
+func is_exited_validator*(validator: AnyValidator, epoch: Epoch): bool =
   ## Check if ``validator`` is exited.
   validator.exit_epoch <= epoch
 
-func is_withdrawable_validator*(
-    validator: Validator | izar.Validator, epoch: Epoch): bool =
+func is_withdrawable_validator*(validator: AnyValidator, epoch: Epoch): bool =
   epoch >= validator.withdrawable_epoch
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#get_active_validator_indices
@@ -140,66 +136,59 @@ func get_active_validator_indices_len*(
       inc result
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_attesting_set
-func get_attesting_set*(
-    state: izar.BeaconState, epoch: Epoch): lent izar.AttestingSet =
-  ## Return the attesting set of ``epoch``.
-  doAssert state.attesting_sets[int(epoch mod ATTESTING_SET_EPOCHS)].epoch ==
-    epoch
-  state.attesting_sets[int(epoch mod ATTESTING_SET_EPOCHS)]
+func has_attesting_set*(state: izar.BeaconState, epoch: Epoch): bool =
+  ## Whether ``state`` holds the attesting set of ``epoch``: those of the
+  ## previous, current and next epochs.
+  state.attesting_sets.item(epoch mod ATTESTING_SET_EPOCHS).epoch == epoch
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_attesting_candidates
-iterator get_attesting_candidates*(
-    state: izar.BeaconState, epoch: Epoch): ValidatorIndex =
-  for vidx in state.validators.vindices:
-    template validator: untyped = state.validators.item(vidx)
-    if is_active_validator(validator, epoch) and not validator.slashed:
-      yield vidx
+template get_attesting_set*(state: izar.BeaconState, epoch: Epoch): AttestingSet =
+  ## Return the attesting set of ``epoch``, which `has_attesting_set` must
+  ## hold for.
+  state.attesting_sets.item(epoch mod ATTESTING_SET_EPOCHS)
 
-func get_attesting_candidates*(
-    state: izar.BeaconState, epoch: Epoch): seq[ValidatorIndex] =
-  ## Return the validators that can be in the attesting set at ``epoch``.
-  var candidates = newSeqOfCap[ValidatorIndex](state.validators.len)
-  for vidx in get_attesting_candidates(state, epoch):
-    candidates.add vidx
-  candidates
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_active_validator_indices
+func get_attesting_set_indices*(state: izar.BeaconState, epoch: Epoch):
+    seq[ValidatorIndex] =
+  ## [Modified in Izar:EIP8558] Return the attesting set (core and orbit) of
+  ## ``epoch``, in the order of the indices. It is empty for an epoch whose
+  ## attesting set ``state`` does not hold, where the spec fails.
+  if not state.has_attesting_set(epoch):
+    return
+  template attesting_set: untyped = state.get_attesting_set(epoch)
+  var res = newSeqOfCap[ValidatorIndex](
+    attesting_set.core.len + attesting_set.orbit.len)
+  for index in attesting_set.core:
+    res.add ValidatorIndex(index)
+  for index in attesting_set.orbit:
+    res.add ValidatorIndex(index)
+  res.sort()
+  res
 
-iterator get_non_core_candidates*(
-    state: izar.BeaconState, epoch: Epoch, core_indices: openArray[uint64]):
+func get_active_validator_indices*(state: izar.BeaconState, epoch: Epoch):
+    seq[ValidatorIndex] =
+  get_attesting_set_indices(state, epoch)
+
+iterator get_active_validator_indices*(state: izar.BeaconState, epoch: Epoch):
     ValidatorIndex =
-  ## Non-spec: the validators in `get_attesting_candidates` that are not in
-  ## `core_indices`, which must be sorted by index.
-  var position = 0
-  for vidx in get_attesting_candidates(state, epoch):
-    while position < core_indices.len and core_indices[position] < vidx.uint64:
-      inc position
-    if position == core_indices.len or core_indices[position] != vidx.uint64:
-      yield vidx
+  for vidx in get_attesting_set_indices(state, epoch):
+    yield vidx
 
 func get_active_validator_indices_len*(state: izar.BeaconState, epoch: Epoch):
     uint64 =
-  get_attesting_set(state, epoch).core.lenu64 +
-    get_attesting_set(state, epoch).orbit.lenu64
+  if state.has_attesting_set(epoch):
+    template attesting_set: untyped = state.get_attesting_set(epoch)
+    attesting_set.core.lenu64 + attesting_set.orbit.lenu64
+  else:
+    0
 
-iterator get_attesting_set_indices*(
-    state: izar.BeaconState, epoch: Epoch): ValidatorIndex =
-  ## Non-spec: the attesting set (core and orbit) of ``epoch`` in no particular
-  ## order, for when `get_active_validator_indices` would be used as a set.
-  template attesting_set: untyped = get_attesting_set(state, epoch)
-  for vidx in attesting_set.core:
-    yield vidx.ValidatorIndex
-  for vidx in attesting_set.orbit:
-    yield vidx.ValidatorIndex
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_active_validator_indices
-func get_active_validator_indices*(state: izar.BeaconState, epoch: Epoch):
-    seq[ValidatorIndex] =
-  ## Return the attesting set (core and orbit) of ``epoch``.
-  var indices = newSeqOfCap[ValidatorIndex](
-    get_active_validator_indices_len(state, epoch).int)
-  for vidx in get_attesting_set_indices(state, epoch):
-    indices.add vidx
-  sort(indices)
-  indices
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_attesting_candidates
+iterator get_attesting_candidates*(state: izar.BeaconState, epoch: Epoch):
+    ValidatorIndex =
+  ## The validators that can be in the attesting set at ``epoch``.
+  for vidx in state.validators.vindices:
+    let validator = state.validators.item(vidx)
+    if is_active_validator(validator, epoch) and not validator.slashed:
+      yield vidx
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#get_current_epoch
 func get_current_epoch*(state: ForkyBeaconState): Epoch =
@@ -235,7 +224,7 @@ func uint_to_bytes*(x: uint32): array[4, byte] = toBytesLE(x)
 template withShake256*(body: untyped): array[40, byte] =
   block:
     var
-      h {.inject.}: shake256
+      h {.inject.}: keccak.shake256
       res {.noinit.}: array[40, byte]
     init(h)
     body
@@ -463,8 +452,7 @@ func is_merge_transition_complete*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/p2p-interface.md#modified-verify_block_body_operation_limits
 func verify_block_body_operation_limits*(
-    body: gloas.SomeBeaconBlockBody | heze.SomeBeaconBlockBody |
-          izar.SomeBeaconBlockBody
+    body: gloas.SomeBeaconBlockBody | heze.SomeBeaconBlockBody
 ): Result[void, cstring] =
   when typeof(body).kind >= ConsensusFork.Izar:
     # [Modified in Izar:EIP8558]
@@ -526,6 +514,48 @@ func verify_execution_requests_limits*(
     if execution_requests.validator_deposits.lenu64 >
         MAX_VALIDATOR_DEPOSIT_REQUESTS_PER_PAYLOAD:
       return err("too many validator deposit requests")
+  ok()
+
+func toIzarExecutionRequests*(
+    requests: heze.ExecutionRequests): izar.ExecutionRequests =
+  ## The requests of a Heze payload as the first Izar block carries them: its
+  ## builder deposits are legacy ones from then on.
+  izar.ExecutionRequests(
+    deposits: requests.deposits,
+    withdrawals: requests.withdrawals,
+    consolidations: requests.consolidations,
+    legacy_builder_deposits: requests.builder_deposits,
+    builder_exits: requests.builder_exits,
+    validator_pq_registrations: requests.validator_pq_registrations,
+    builder_pq_registrations: requests.builder_pq_registrations)
+
+func toHezeExecutionRequests*(
+    requests: izar.ExecutionRequests): Result[heze.ExecutionRequests, cstring] =
+  ## The inverse of `toIzarExecutionRequests`
+  if requests.validator_deposits.len != 0 or
+      requests.builder_deposits.len != 0:
+    return err("Izar deposit requests in pre-fork parent payload")
+  ok heze.ExecutionRequests(
+    deposits: requests.deposits,
+    withdrawals: requests.withdrawals,
+    consolidations: requests.consolidations,
+    builder_deposits: requests.legacy_builder_deposits,
+    builder_exits: requests.builder_exits,
+    validator_pq_registrations: requests.validator_pq_registrations,
+    builder_pq_registrations: requests.builder_pq_registrations)
+
+func verify_block_body_operation_limits*(
+    body: izar.SomeBeaconBlockBody): Result[void, cstring] =
+  ## The limits of the progressive lists of ``body``, which its SSZ type does
+  ## not bound; `has_valid_signature_counts` bounds its signatures.
+  if body.proposer_slashings.lenu64 > MAX_PROPOSER_SLASHINGS:
+    return err("too many proposer slashings")
+  if body.attester_slashings.lenu64 > MAX_ATTESTER_SLASHINGS_ELECTRA:
+    return err("too many attester slashings")
+  if body.attestations.lenu64 > MAX_ATTESTATIONS_IZAR:
+    return err("too many attestations")
+  # [Modified in Izar] Voluntary exits, BLS to execution changes and payload
+  # attestations have no limit of their own
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.9/sync/optimistic.md#helpers
@@ -780,8 +810,7 @@ func compute_execution_block_hash*(blck: ForkyBeaconBlock): Eth2Digest =
 
 func compute_execution_block_hash*(
     envelope: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope |
-              izar.ExecutionPayloadEnvelope):
-    Eth2Digest =
+              izar.PqExecutionPayloadEnvelope): Eth2Digest =
   const consensusFork = typeof(envelope).kind
   compute_execution_block_hash(
     consensusFork,
@@ -801,6 +830,7 @@ func attestation_deadline*(
 func aggregate_deadline*(
     s: Slot, timeParams: TimeParams,
     consensusFork: ConsensusFork): BeaconTime =
+  # PQ has no aggregates
   if consensusFork >= ConsensusFork.Gloas:
     aggregate_deadline_gloas(s, timeParams)
   else:

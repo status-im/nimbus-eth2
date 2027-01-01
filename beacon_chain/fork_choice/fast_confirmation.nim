@@ -176,8 +176,11 @@ type SlotInfo* = object
   blck*: BlockRef
   support*: Gwei
   adversarial*: Gwei
+  weight*: Gwei
+    ## Balance of the committees of the entry, whether they voted or not
   total_support*: Gwei
   total_adversarial*: Gwei
+  total_weight*: Gwei
 
 func get_ancestor_info*(
     blck: BlockRef, terminal_bid: BlockId, current_slot: Slot): seq[SlotInfo] =
@@ -259,58 +262,93 @@ func get_ancestor_support_by_slot*(
   let
     low_slot = result.low_slot(current_slot)
     noncanonical = result.noncanonical_ancestors(heads, low_slot, current_slot)
-  for val in 0 ..< min(self.votes.len, balance_source.balances.len):
+
+  # [Modified in Gloas:EIP7732] In the empty slots after a block, only votes for
+  # the payload status that its child builds on support it; those of its own
+  # slot do not have a payload status
+  var child_builds_on_full = newSeq[bool](result.len)
+  for i in 1 ..< result.len:
+    child_builds_on_full[i] =
+      if result[i].blck == result[i - 1].blck:
+        child_builds_on_full[i - 1]
+      else:
+        self.proto_array.buildsOnFull(result[i - 1].blck.root)
+  let num_head_slots = block:
+    # Slots without a child block have no payload status to compare with
+    var n = 1
+    while n < result.len and result[n].blck == result[0].blck:
+      inc n
+    n
+
+  for val in 0 ..< balance_source.balances.len:
     template balance: ForkChoiceBalance = balance_source.balances[val]
-    template vote: VoteTracker = self.votes[val]
-    if vote.slot != FAR_FUTURE_SLOT:
-      # Collect support of the block per slot:
-      # - get_block_support_between_slots (per slot, canonical only)
-      #
-      # Spec get_block_support_between_slots over-counts support
-      # when a validator was assigned during an empty slot, but actually
-      # voted for the root at a different slot (only assignment slot matters).
-      # Deliberately ignoring vote.slot to match spec over-count
-      var found = false
-      let o = current_slot.epoch.shuffling_index
-      for slot in balance_source.assigned_slots(val.ValidatorIndex, o):
-        if slot in low_slot .. current_slot:
-          let i = result.index(slot, current_slot)
-          if vote.next_root == result[i].blck.root:
-            result[i].support += balance.unslashed_balance
-            found = true
-            break
+    let
+      eb = balance.effective_balance
+      o = current_slot.epoch.shuffling_index
+    if eb == 0.Gwei:
+      continue
 
-      # Collect noncanonical (and stale) support of the block:
-      # - get_attestation_score (total, including non-canonical)
-      if not found:
-        let ancestor_i = noncanonical.getOrDefault(vote.next_root, -1)
-        if ancestor_i != -1:
-          result[ancestor_i].total_support += balance.unslashed_balance
-
-    else:
-      # Collect weight of equivocating participants:
-      # - get_equivocation_score (per slot, between blocks)
-      # - get_adversarial_weight (total, to current_slot)
-      var old_i = -1
-      let
-        eb = balance.effective_balance
-        o = current_slot.epoch.shuffling_index
-      for slot in balance_source.assigned_slots(val.ValidatorIndex, o):
-        if slot in low_slot ..< current_slot:
-          let i = result.index(slot, current_slot)
-          if old_i == -1 or result[i].blck != result[old_i].blck:
+    # Collect weight of committees, and of their equivocating participants.
+    # Validators count once per range, even if assigned to several slots of it:
+    # - compute_committee_weight_between_slots
+    # - get_equivocation_score (per slot, between blocks)
+    # - get_adversarial_weight (total, to current_slot)
+    let
+      has_vote = val < self.votes.len
+      is_equivocating = has_vote and self.votes[val].slot == FAR_FUTURE_SLOT
+    var old_i = -1
+    for slot in balance_source.assigned_slots(val.ValidatorIndex, o):
+      if slot in low_slot ..< current_slot:
+        let i = result.index(slot, current_slot)
+        if old_i == -1 or result[i].blck != result[old_i].blck:
+          result[i].weight += eb
+          if is_equivocating:
             result[i].adversarial += eb
-            if old_i == -1:
+          if old_i == -1:
+            result[i].total_weight += eb
+            if is_equivocating:
               result[i].total_adversarial += eb
-          old_i = i
+        old_i = i
+
+    if not has_vote or is_equivocating:
+      continue
+    template vote: VoteTracker = self.votes[val]
+
+    # Collect support of the block per slot:
+    # - get_node_support_between_slots (per slot, canonical only)
+    #
+    # Spec get_node_support_between_slots over-counts support
+    # when a validator was assigned during an empty slot, but actually
+    # voted for the root at a different slot (only assignment slot matters).
+    # Deliberately ignoring vote.slot to match spec over-count
+    var found = false
+    for slot in balance_source.assigned_slots(val.ValidatorIndex, o):
+      if slot in low_slot .. current_slot:
+        let i = result.index(slot, current_slot)
+        if vote.next_root == result[i].blck.root:
+          if i < num_head_slots or vote.next_pending or
+              vote.next_payload_present == child_builds_on_full[i]:
+            result[i].support += balance.unslashed_balance
+          else:
+            result[i].total_support += balance.unslashed_balance
+          found = true
+          break
+
+    # Collect noncanonical (and stale) support of the block:
+    # - get_attestation_score (total, including non-canonical)
+    if not found:
+      let ancestor_i = noncanonical.getOrDefault(vote.next_root, -1)
+      if ancestor_i != -1:
+        result[ancestor_i].total_support += balance.unslashed_balance
 
   result[0].total_support += result[0].support
   for i in 1 ..< result.len:
     result[i].total_support += result[i].support + result[i - 1].total_support
     result[i].total_adversarial += result[i - 1].total_adversarial
+    result[i].total_weight += result[i - 1].total_weight
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#get_block_support_between_slots
-func get_block_support_between_slots(
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/phase0/fast-confirmation.md#get_node_support_between_slots
+func get_node_support_between_slots(
     chain: seq[SlotInfo], slots: Slice[Slot], current_slot: Slot): Gwei =
   ## Return support of the block within ``slots``.
   let
@@ -328,59 +366,49 @@ func is_full_validator_set_covered(slots: Slice[Slot]): bool =
 
   start_full_epoch < end_full_epoch
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#adjust_committee_weight_estimate_to_ensure_safety
-func adjust_committee_weight_estimate_to_ensure_safety(estimate: Gwei): Gwei =
-  ## Return adjusted ``estimate`` of the weight of a committee for a sequence
-  ## of slots spanning an epoch boundary that does not cover any full epoch.
-  # Per mille value to add to the estimation of the committee weight across a
-  # range of slots not covering a full epoch in order to ensure the safety of
-  # the confirmation rule with high probability.
-  # See https://gist.github.com/saltiniroberto/9ee53d29c33878d79417abb2b4468c20
-  # for an explanation about the value chosen.
-  const COMMITTEE_WEIGHT_ESTIMATION_ADJUSTMENT_FACTOR = 5'u64
-  let ceil = (estimate + 999.Gwei) div 1000
-  ceil * (1000 + COMMITTEE_WEIGHT_ESTIMATION_ADJUSTMENT_FACTOR)
-
-func estimate_committee_weight_between_slots(
-    total_active_balance: Gwei, slots: Slice[Slot]): Gwei =
-  ## Return estimate of the total weight of committees within ``slots``.
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/phase0/fast-confirmation.md#compute_committee_weight_between_slots
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/fork-choice.md#modified-compute_committee_weight_between_slots
+func compute_committee_weight_between_slots(
+    participants_weight: Gwei, slots: Slice[Slot],
+    full_epoch_weight: Opt[Gwei]): Gwei =
+  ## Return total weight of committees within ``slots``, whose participants
+  ## have ``participants_weight``. ``full_epoch_weight`` is the weight of a range
+  ## that covers an epoch. Izar does not have one, as the epoch's total includes
+  ## the orbit, whose votes fork choice does not count.
 
   # Sanity check
   if slots.a > slots.b:
     return 0.Gwei
 
   # If an entire epoch is covered by the range, return the total active balance
-  if is_full_validator_set_covered(slots):
-    return total_active_balance
+  if full_epoch_weight.isSome and is_full_validator_set_covered(slots):
+    return full_epoch_weight.unsafeGet
 
+  max(EFFECTIVE_BALANCE_INCREMENT.Gwei, participants_weight)
+
+func compute_committee_weight_between_slots(
+    chain: seq[SlotInfo], slots: Slice[Slot], current_slot: Slot,
+    full_epoch_weight: Opt[Gwei]): Gwei =
+  ## Return total weight of committees within ``slots``, which all have the same
+  ## latest block, in the slot before them.
+  if slots.a > slots.b:
+    return 0.Gwei
   let
-    start_epoch = slots.a.epoch
-    end_epoch = slots.b.epoch
-    committee_weight = total_active_balance div SLOTS_PER_EPOCH
-  if start_epoch == end_epoch:
-    committee_weight * (slots.b - slots.a + 1)
-  else:
-    let
-      # First, calculate the number of committees in the end epoch
-      num_slots_in_end_epoch = slots.b.since_epoch_start + 1
-      # Next, calculate the number of slots remaining in the end epoch
-      remaining_slots_in_end_epoch = SLOTS_PER_EPOCH - num_slots_in_end_epoch
-      # Then, calculate the number of slots in the start epoch
-      num_slots_in_start_epoch = SLOTS_PER_EPOCH - slots.a.since_epoch_start
+    a = chain.index(slots.a, current_slot)
+    b = chain.index(slots.b, current_slot)
+  var weight: Gwei
+  for i in b .. a:
+    weight += chain[i].weight
+  weight.compute_committee_weight_between_slots(slots, full_epoch_weight)
 
-      start_epoch_weight = committee_weight * num_slots_in_start_epoch
-      end_epoch_weight = committee_weight * num_slots_in_end_epoch
-
-      # A range that spans an epoch boundary, but does not span any full epoch
-      # needs pro-rata calculation, see
-      # https://gist.github.com/saltiniroberto/9ee53d29c33878d79417abb2b4468c20
-      # start_epoch_weight_pro_rated =
-      #   start_epoch_weight * (1 - num_slots_in_end_epoch / SLOTS_PER_EPOCH)
-      start_epoch_weight_pro_rated =
-        start_epoch_weight div SLOTS_PER_EPOCH * remaining_slots_in_end_epoch
-
-    adjust_committee_weight_estimate_to_ensure_safety(
-      start_epoch_weight_pro_rated + end_epoch_weight)
+func compute_committee_weight_from_slot(
+    chain: seq[SlotInfo], start_slot, current_slot: Slot,
+    full_epoch_weight: Opt[Gwei]): Gwei =
+  ## Return total weight of committees between ``start_slot`` and
+  ## ``current_slot - 1`` (inclusive of both).
+  chain[chain.index(start_slot, current_slot)].total_weight
+    .compute_committee_weight_between_slots(
+      start_slot ..< current_slot, full_epoch_weight)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#get_equivocation_score
 func get_equivocation_score(
@@ -395,14 +423,11 @@ func get_equivocation_score(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#compute_adversarial_weight
 func compute_adversarial_weight(
-    equivocation_score: Gwei, slots: Slice[Slot],
-    total_active_balance: Gwei, byzantine_threshold: uint64): Gwei =
-  ## Return maximum possible adversarial weight in the committees of the slots
-  ## within ``slots``.
-  let
-    maximum_weight = estimate_committee_weight_between_slots(
-      total_active_balance, slots)
-    max_adversarial_weight = maximum_weight div 100 * byzantine_threshold
+    equivocation_score, maximum_weight: Gwei,
+    byzantine_threshold: uint64): Gwei =
+  ## Return maximum possible adversarial weight in committees that have
+  ## ``maximum_weight``.
+  let max_adversarial_weight = maximum_weight div 100 * byzantine_threshold
 
   # Discount total weight of equivocating validators.
   if max_adversarial_weight > equivocation_score:
@@ -413,29 +438,33 @@ func compute_adversarial_weight(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#compute_adversarial_weight
 func compute_adversarial_weight(
     chain: seq[SlotInfo], slots: Slice[Slot], current_slot: Slot,
-    total_active_balance: Gwei, byzantine_threshold: uint64): Gwei =
+    full_epoch_weight: Opt[Gwei], byzantine_threshold: uint64): Gwei =
   ## Return maximum possible adversarial weight in the committees of the slots
   ## within ``slots``.
   let equivocation_score = chain.get_equivocation_score(slots, current_slot)
   equivocation_score.compute_adversarial_weight(
-    slots, total_active_balance, byzantine_threshold)
+    chain.compute_committee_weight_between_slots(
+      slots, current_slot, full_epoch_weight),
+    byzantine_threshold)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#compute_adversarial_weight
 func compute_adversarial_weight(
     chain: seq[SlotInfo], start_slot, current_slot: Slot,
-    total_active_balance: Gwei, byzantine_threshold: uint64): Gwei =
+    full_epoch_weight: Opt[Gwei], byzantine_threshold: uint64): Gwei =
   ## Return maximum possible adversarial weight in the committees of the slots
   ## between ``start_slot`` and ``current_slot - 1`` (inclusive of both).
   let
     i = chain.index(start_slot, current_slot)
     equivocation_score = chain[i].total_adversarial
   equivocation_score.compute_adversarial_weight(
-    start_slot ..< current_slot, total_active_balance, byzantine_threshold)
+    chain.compute_committee_weight_from_slot(
+      start_slot, current_slot, full_epoch_weight),
+    byzantine_threshold)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#get_adversarial_weight
 func get_adversarial_weight(
     chain: seq[SlotInfo], i: int, current_slot: Slot,
-    total_active_balance: Gwei, byzantine_threshold: uint64): Gwei =
+    full_epoch_weight: Opt[Gwei], byzantine_threshold: uint64): Gwei =
   ## Return maximum adversarial weight that can support the block.
   let start_slot =
     if chain[i].blck.slot.epoch > chain[i + 1].blck.slot.epoch:
@@ -444,12 +473,12 @@ func get_adversarial_weight(
     else:
       chain[i].blck.slot
   chain.compute_adversarial_weight(
-    start_slot, current_slot, total_active_balance, byzantine_threshold)
+    start_slot, current_slot, full_epoch_weight, byzantine_threshold)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#compute_empty_slot_support_discount
 func compute_empty_slot_support_discount(
     chain: seq[SlotInfo], i: int, current_slot: Slot,
-    total_active_balance: Gwei, byzantine_threshold: uint64): Gwei =
+    full_epoch_weight: Opt[Gwei], byzantine_threshold: uint64): Gwei =
   ## Return weight that can be discounted during the safety threshold
   ## computation if there are empty slots preceding the block.
 
@@ -462,11 +491,11 @@ func compute_empty_slot_support_discount(
     empty_slots = parent_blck.slot + 1 ..< chain[i].blck.slot
     # Discount votes supporting the parent block if they are from
     # the committees of empty slots.
-    parent_support_in_empty_slots = chain.get_block_support_between_slots(
+    parent_support_in_empty_slots = chain.get_node_support_between_slots(
       empty_slots, current_slot)
     # Adversarial weight is not discounted.
     adversarial_weight = chain.compute_adversarial_weight(
-      empty_slots, current_slot, total_active_balance, byzantine_threshold)
+      empty_slots, current_slot, full_epoch_weight, byzantine_threshold)
   if parent_support_in_empty_slots > adversarial_weight:
     parent_support_in_empty_slots - adversarial_weight
   else:
@@ -475,30 +504,30 @@ func compute_empty_slot_support_discount(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#get_support_discount
 func get_support_discount(
     chain: seq[SlotInfo], i: int, current_slot: Slot,
-    total_active_balance: Gwei, byzantine_threshold: uint64): Gwei =
+    full_epoch_weight: Opt[Gwei], byzantine_threshold: uint64): Gwei =
   ## Return weight that can be discounted during the safety threshold
   ## computation for the block.
 
   # Empty slot support discount
   chain.compute_empty_slot_support_discount(
-    i, current_slot, total_active_balance, byzantine_threshold)
+    i, current_slot, full_epoch_weight, byzantine_threshold)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#compute_safety_threshold
 func compute_safety_threshold(
     chain: seq[SlotInfo], i: int, current_slot: Slot,
-    total_active_balance, unslashed_active_balance: Gwei,
+    full_epoch_weight: Opt[Gwei], unslashed_active_balance: Gwei,
     byzantine_threshold: uint64): Gwei =
   ## Compute the LMD-GHOST safety threshold for ``chain[i].blck.root``.
   let
     parent_blck = chain[i + 1].blck
 
     proposer_score = compute_proposer_score(unslashed_active_balance)
-    maximum_support = estimate_committee_weight_between_slots(
-      total_active_balance, parent_blck.slot + 1 ..< current_slot)
+    maximum_support = chain.compute_committee_weight_from_slot(
+      parent_blck.slot + 1, current_slot, full_epoch_weight)
     support_discount = chain.get_support_discount(
-      i, current_slot, total_active_balance, byzantine_threshold)
+      i, current_slot, full_epoch_weight, byzantine_threshold)
     adversarial_weight = chain.get_adversarial_weight(
-      i, current_slot, total_active_balance, byzantine_threshold)
+      i, current_slot, full_epoch_weight, byzantine_threshold)
 
     # Return (maximum_support + proposer_score - support_discount) // 2 +
     # adversarial_weight with an underflow guard
@@ -511,19 +540,27 @@ func compute_safety_threshold(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#is_one_confirmed
 func is_one_confirmed(
     chain: seq[SlotInfo], i: int, current_slot: Slot,
-    total_active_balance, unslashed_active_balance: Gwei,
+    full_epoch_weight: Opt[Gwei], unslashed_active_balance: Gwei,
     byzantine_threshold: uint64): bool =
   ## Return ``true`` if and only if the block is LMD-GHOST safe.
-  if not chain[i].blck.executionValid:
+  if not chain[i].blck.beaconBlockExecutionValid:
     return false  # Do not confirm optimistically imported / invalid blocks
 
   let
     support = chain[i].total_support
     safety_threshold = chain.compute_safety_threshold(
-      i, current_slot, total_active_balance, unslashed_active_balance,
+      i, current_slot, full_epoch_weight, unslashed_active_balance,
       byzantine_threshold)
 
   support > safety_threshold
+
+func full_epoch_weight(
+    dag: ChainDAGRef, balance_source: BalanceSource,
+    current_slot: Slot): Opt[Gwei] =
+  if dag.cfg.consensusForkAtEpoch(current_slot.epoch) >= ConsensusFork.Izar:
+    Opt.none(Gwei)
+  else:
+    Opt.some(balance_source.total_active_balance)
 
 type FcrDiagnostics* = object
   chain_len*: int
@@ -583,23 +620,23 @@ func is_confirmed_chain_safe(
   # Run is_one_confirmed for each block in the confirmed chain with the
   # previous epoch balance source.
   let
-    total_active_balance = balance_source.total_active_balance
+    full_epoch_weight = dag.full_epoch_weight(balance_source, current_slot)
     unslashed_active_balance = balance_source.unslashed_active_balance
     byzantine_threshold = self.confirmation_byzantine_threshold
   for i in countdown(chain.high - 1, 0):
     if chain[i].blck == chain[i + 1].blck:
       continue
     if not chain.is_one_confirmed(
-        i, current_slot, total_active_balance, unslashed_active_balance,
+        i, current_slot, full_epoch_weight, unslashed_active_balance,
         byzantine_threshold):
       diag = FcrDiagnostics(
         chain_len: chain.len,
         failed_block: chain[i].blck.bid,
         support: chain[i].total_support,
         safety_threshold: chain.compute_safety_threshold(
-          i, current_slot, total_active_balance, unslashed_active_balance,
+          i, current_slot, full_epoch_weight, unslashed_active_balance,
           byzantine_threshold),
-        total_active_balance: total_active_balance,
+        total_active_balance: balance_source.total_active_balance,
         byzantine_threshold: byzantine_threshold)
       return ok false
   ok true
@@ -688,6 +725,8 @@ func get_current_target(blck: BlockRef, current_slot: Slot): Checkpoint =
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.5/specs/phase0/fast-confirmation.md#get_current_target_score
 type CurrentTargetInfo* = object
   total_active_balance*: Gwei
+  weight_till_now*: Gwei
+    ## Balance of the committees before the current slot
   total_support*: Gwei
   total_adversarial*: Gwei
 
@@ -707,7 +746,7 @@ func all_current_target_descendants*(
       while not result.containsOrIncl(blck.root):
         blck = blck.parent
 
-func get_current_target_info*[T: Validator | ForkChoiceBalance](
+func get_current_target_info*[T: Validator | PqValidator | ForkChoiceBalance](
     self: ForkChoiceBackend, roots: HashSet[Eth2Digest],
     shufflingRef: ShufflingRef, validators: seq[T],
     current_slot: Slot): CurrentTargetInfo =
@@ -719,6 +758,8 @@ func get_current_target_info*[T: Validator | ForkChoiceBalance](
           template validator: T = validators[val]
           let eb = validator.effective_balance
           result.total_active_balance += eb
+          if slot < current_slot:
+            result.weight_till_now += eb
           if val < self.votes.lenu64:
             template vote: VoteTracker = self.votes[val]
             if vote.slot.epoch == current_epoch and
@@ -745,6 +786,9 @@ proc get_current_target_info*(
 
   template isCompatible(state: ForkedHashedBeaconState): bool =
     withState(state):
+      # [Modified in Izar:EIP8558] Justification counts the core only, which is
+      # what the balances of the `EpochRef` have
+      consensusFork < ConsensusFork.Izar and
       forkyState.data.slot.epoch == current_epoch and
       forkyState.latest_block_root == blck.root
 
@@ -759,13 +803,8 @@ proc get_current_target_info*(
       nil
   if state != nil:
     withState(state[]):
-      when consensusFork >= ConsensusFork.Izar:
-        result.ok self.get_current_target_info(
-          roots, shufflingRef, get_fork_choice_balances(forkyState.data),
-          current_slot)
-      else:
-        result.ok self.get_current_target_info(
-          roots, shufflingRef, forkyState.data.validators.asSeq, current_slot)
+      result.ok self.get_current_target_info(
+        roots, shufflingRef, forkyState.data.validators.asSeq, current_slot)
   else:
     let epochRef = dag.getEpochRef(blck, current_epoch, false).valueOr:
       return err ForkChoiceError(
@@ -787,17 +826,19 @@ func compute_honest_ffg_support_for_current_target(
     ffg_support_for_checkpoint = info.total_support
 
     # Compute total FFG weight till current slot exclusive
-    ffg_weight_till_now = estimate_committee_weight_between_slots(
-      info.total_active_balance, slots)
+    ffg_weight_till_now =
+      info.weight_till_now.compute_committee_weight_between_slots(
+        slots, Opt.none(Gwei))
 
     # Compute remaining honest FFG weight
-    remaining_ffg_weight = info.total_active_balance - ffg_weight_till_now
+    remaining_ffg_weight = info.total_active_balance -
+      min(ffg_weight_till_now, info.total_active_balance)
     remaining_honest_ffg_weight =
       remaining_ffg_weight div 100 * (100 - byzantine_threshold)
 
     # Compute potential adversarial weight
     adversarial_weight = info.total_adversarial.compute_adversarial_weight(
-      slots, info.total_active_balance, byzantine_threshold)
+      ffg_weight_till_now, byzantine_threshold)
 
     # Compute min honest FFG support
     min_honest_ffg_support = ffg_support_for_checkpoint -
@@ -844,7 +885,7 @@ proc find_latest_confirmed_descendant*(
 
   let
     current_epoch = current_slot.epoch
-    total_active_balance = balance_source.total_active_balance
+    full_epoch_weight = dag.full_epoch_weight(balance_source, current_slot)
     unslashed_active_balance = balance_source.unslashed_active_balance
     byzantine_threshold = self.confirmation_byzantine_threshold
     previous = self.proto_array.checkpoints(self.previous_slot_head).valueOr:
@@ -919,7 +960,7 @@ proc find_latest_confirmed_descendant*(
         if chain[i].blck == chain[i + 1].blck:
           continue
         if not chain.is_one_confirmed(
-            i, current_slot, total_active_balance, unslashed_active_balance,
+            i, current_slot, full_epoch_weight, unslashed_active_balance,
             byzantine_threshold):
           break
         result.ok chain[i].blck.bid
@@ -949,7 +990,7 @@ proc find_latest_confirmed_descendant*(
           break
 
       if not chain.is_one_confirmed(
-          i, current_slot, total_active_balance, unslashed_active_balance,
+          i, current_slot, full_epoch_weight, unslashed_active_balance,
           byzantine_threshold):
         break
 
