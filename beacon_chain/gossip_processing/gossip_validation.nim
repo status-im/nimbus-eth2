@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2019-2026 Status Research & Development GmbH
+# Copyright (c) 2019-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at http://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at http://www.apache.org/licenses/LICENSE-2.0).
@@ -874,8 +874,9 @@ proc validateExecutionPayload*(
 
   # [IGNORE] The node has not seen another valid envelope for this block root
   # from this builder
-  if dag.db.containsExecutionPayloadEnvelope(envelope.beacon_block_root) or
-      envelope.beacon_block_root in envelopeQuarantine.unviable or
+  if envelope.beacon_block_root in envelopeQuarantine.unviable or
+      envelopeQuarantine[].hasSeen(
+        envelope.beacon_block_root, envelope.builder_index) or
       # Check if a valid envelope exists by the key
       envelopeQuarantine[].hasTrustedOrphan(
         envelope.beacon_block_root, envelope.builder_index) or
@@ -1060,6 +1061,9 @@ proc validateExecutionPayload*(
           "ExecutionPayload: payload's withdrawals do not match the expected withdrawals")
     else:
       return dag.checkedReject("ExecutionPayload: invalid fork")
+
+  envelopeQuarantine[].addSeen(
+    envelope.beacon_block_root, envelope.builder_index, wallTime)
 
   ok()
 

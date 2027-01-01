@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -33,6 +33,8 @@ from ../beacon_chain/consensus_object_pools/attestation_pool import
 from ../beacon_chain/spec/column_map import supernodeMap
 from ../beacon_chain/spec/eth2_apis/dynamic_fee_recipients import
   DynamicFeeRecipientsStore, addMapping, init
+from ../beacon_chain/gossip_processing/gossip_validation import
+  ValidationResult, validateExecutionPayload
 from ../beacon_chain/validators/action_tracker import ActionTracker
 from ../beacon_chain/validators/keystore_management import KeymanagerHost
 
@@ -528,6 +530,58 @@ suite "Block processor" & preset():
           dag.containsForkBlock(engineBlock.blck.root)
           # Block stored but envelope not available, should be in missing list
           FetchRecord(root: engineBlock.blck.root) in envelopeQuarantine[].checkMissing(32)
+
+  asyncTest "Gloas payload stays seen after its import fails" & preset():
+    process_slots(
+      cfg, state[], start_slot(cfg.GLOAS_FORK_EPOCH),
+      cache, info, {}
+    ).expect("OK")
+
+    let processor = BlockProcessor.new(
+      false, "", "", batchVerifier, consensusManager, validatorMonitor,
+      dataColumnQuarantine, gloasColumnQuarantine, envelopeQuarantine,
+      getTimeFn
+    )
+
+    withState(state[]):
+      when consensusFork == ConsensusFork.Gloas:
+        let
+          commitment = kzg.blobToKzgCommitment(createValidKzgBlob()).valueOr:
+            raiseAssert "Failed to create commitment"
+          # The payload gets a blob transaction, but the bid has no commitments
+          engineBlock = addTestEngineBlock(
+            cfg, ConsensusFork.Gloas, forkyState, cache,
+            blobs_bundle = testblockutil.BlobsBundle(
+              commitments: @[commitment]))
+          root = engineBlock.blck.root
+          builderIdx = engineBlock.envelope.message.builder_index
+          wallTime = getTimeFn()
+
+        check:
+          (await processor.addBlock(
+            MsgSource.gossip, engineBlock.blck, noSidecars)).isOk()
+          envelopeQuarantine[].peekSeen(root).isNone()
+
+        envelopeQuarantine[].addSeen(root, builderIdx, wallTime)
+
+        check:
+          (await processor.addPayload(
+            engineBlock.blck, engineBlock.envelope,
+            Opt.some(default(gloas.DataColumnSidecars)))) ==
+              Result[void, PayloadVerifierError].err(
+                PayloadVerifierError.Invalid)
+          envelopeQuarantine[].peekSeen(root) ==
+            Opt.some(SeenEnvelope(
+              builderIdx: builderIdx, time: wallTime, blobDataAvailable: true))
+          dag.validateExecutionPayload(
+            quarantine, envelopeQuarantine, engineBlock.envelope,
+            wallTime).error()[0] == ValidationResult.Ignore
+
+        var otherBuilder = engineBlock.envelope
+        otherBuilder.message.builder_index = 0
+        check dag.validateExecutionPayload(
+          quarantine, envelopeQuarantine, otherBuilder,
+          wallTime).error()[0] == ValidationResult.Reject
 
   asyncTest "Gloas block pops pre-arrived envelope from quarantine" & preset():
     # Envelope arrives before its block (orphan envelope).

@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2025-2026 Status Research & Development GmbH
+# Copyright (c) 2025-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -44,6 +44,13 @@ type
   OrphanLru = LruCache[OrphanCacheKey, OrphanRecord]
   UnviableLru = LruCache[Eth2Digest, ()]
 
+  SeenEnvelope* = object
+    builderIdx*: uint64
+    time*: BeaconTime
+    blobDataAvailable*: bool
+
+  SeenEnvelopesLru = LruCache[Eth2Digest, SeenEnvelope]
+
   EnvelopeQuarantine* = object
     orphans: OrphanLru
       ## Envelopes that we have received but did not have a block yet. In the
@@ -58,6 +65,10 @@ type
 
     unviable*: UnviableLru
       ## List of block roots whose canonical envelopes are unviable.
+
+    seenEnvelopes: SeenEnvelopesLru
+      ## Block roots of envelopes whose builder signature was verified,
+      ## regardless of whether they have been added to the DAG yet
 
     missingEvent*: AsyncEvent
       ## This asynchronous event is triggered when a new orphaned block is added
@@ -115,9 +126,32 @@ proc init*(T: typedesc[EnvelopeQuarantine]): T =
   T(
     orphans: OrphanLru.init(MaxOrphans),
     unviable: UnviableLru.init(MaxUnviables),
+    seenEnvelopes: SeenEnvelopesLru.init(MaxSeenProposerSlots),
     missing: MissingTable.init(missingEvent),
     missingEvent: missingEvent
   )
+
+func addSeen*(
+    self: var EnvelopeQuarantine, root: Eth2Digest, builderIdx: uint64,
+    time: BeaconTime) =
+  if root notin self.seenEnvelopes:
+    self.seenEnvelopes.put(
+      root, SeenEnvelope(builderIdx: builderIdx, time: time))
+
+func setBlobDataAvailable*(self: var EnvelopeQuarantine, root: Eth2Digest) =
+  var seen = self.seenEnvelopes.peek(root).valueOr:
+    return
+  seen.blobDataAvailable = true
+  discard self.seenEnvelopes.update(root, seen)
+
+func peekSeen*(self: EnvelopeQuarantine, root: Eth2Digest): Opt[SeenEnvelope] =
+  self.seenEnvelopes.peek(root)
+
+func hasSeen*(
+    self: EnvelopeQuarantine, root: Eth2Digest, builderIdx: uint64): bool =
+  let seen = self.peekSeen(root).valueOr:
+    return false
+  seen.builderIdx == builderIdx
 
 proc addMissing*(self: var EnvelopeQuarantine, root: Eth2Digest) =
   self.missing.add(root)

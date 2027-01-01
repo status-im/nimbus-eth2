@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -35,8 +35,8 @@ from ../consensus_object_pools/column_quarantine import
   FuluColumnQuarantine, GloasColumnQuarantine, popSidecars, put, slot,
   popPendingVerify, popVerifiedSidecars
 from ../consensus_object_pools/envelope_quarantine import
-  EnvelopeQuarantine, addMissing, addOrphan, addUnviable,
-  popOrphan, popUntrustedOrphans, remove
+  EnvelopeQuarantine, addMissing, addOrphan, addSeen, addUnviable,
+  popOrphan, popUntrustedOrphans, remove, setBlobDataAvailable
 from ../validators/validator_monitor import
   MsgSource, ValidatorMonitor, registerAttestationInBlock, registerBeaconBlock,
   registerSyncAggregateInBlock
@@ -1176,11 +1176,13 @@ proc storePayload(
   if OptimisticStatus.invalidated == optimisticStatus:
     return err(PayloadVerifierError.Invalid)
 
-  ?verifySidecars(signedBlock, sidecarsOpt)
-
   # Try adding the envelope to clearance state.
   let blck = ?addHeadExecutionPayload(
     dag, signedBlock, signedEnvelope, optimisticStatus)
+
+  # Covers envelopes that skipped gossip validation, e.g., requested by root
+  self.envelopeQuarantine[].addSeen(
+    blck.root, signedEnvelope.message.builder_index, wallTime)
 
   # Notify fork choice so it materializes the block's FULL node.
   let fcRes = self.consensusManager.attestationPool[].forkChoice
@@ -1243,18 +1245,31 @@ proc addPayload*(
       blockRoot = shortLog(signedBlock.root)
     return err(PayloadVerifierError.Invalid)
 
-  self.pendingStores += 1
-  await self.storeLock.acquire()
-  let res =
-    try:
-      await self.storePayload(
-        signedBlock, signedEnvelope, sidecarsOpt, maybeFinalized)
-    finally:
-      self.pendingStores -= 1
-      try:
-        self.storeLock.release()
-      except AsyncLockError:
-        raiseAssert "release matched with acquire, shouldn't happen"
+  let
+    sidecarsRes =
+      if self.consensusManager.dag.db
+          .containsExecutionPayloadEnvelope(signedBlock.root):
+        Result[void, PayloadVerifierError].err(PayloadVerifierError.Duplicate)
+      else:
+        verifySidecars(signedBlock, sidecarsOpt)
+    res =
+      if sidecarsRes.isErr():
+        Result[BlockRef, PayloadVerifierError].err(sidecarsRes.error())
+      else:
+        if sidecarsOpt.isSome():
+          self.envelopeQuarantine[].setBlobDataAvailable(signedBlock.root)
+
+        self.pendingStores += 1
+        await self.storeLock.acquire()
+        try:
+          await self.storePayload(
+            signedBlock, signedEnvelope, sidecarsOpt, maybeFinalized)
+        finally:
+          self.pendingStores -= 1
+          try:
+            self.storeLock.release()
+          except AsyncLockError:
+            raiseAssert "release matched with acquire, shouldn't happen"
   if res.isOk():
     # Once a block is successfully stored, enqueue the direct descendants
     self.enqueueQuarantine(res.get())
@@ -1319,6 +1334,8 @@ proc enqueuePayload*(
             verifyEnvelope(dag, blck, it)
 
         if index > -1:
+          self.envelopeQuarantine[].addSeen(
+            blck.root, bid.message.builder_index, self.getBeaconTime())
           orphans[index]
         else:
           self.envelopeQuarantine[].addMissing(blck.root)

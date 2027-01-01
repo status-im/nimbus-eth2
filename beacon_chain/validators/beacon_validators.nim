@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -48,6 +48,8 @@ from eth/async_utils import awaitWithTimeout
 from ./message_router_mev import unblindAndRouteBlockMEV
 from ../spec/beaconstate import proposalExecutionHead
 from ../spec/column_map import supernodeMap
+from ../consensus_object_pools/column_quarantine import hasVerifiedSidecar
+from ../consensus_object_pools/envelope_quarantine import peekSeen
 from ../consensus_object_pools/execution_payload_pool import
   getHighestBidForProposalState, payloadAvailability
 
@@ -1014,9 +1016,15 @@ proc sendSyncCommitteeContributions(
 proc checkPayloadPresent*(node: BeaconNode, blck: BlockRef): bool =
   if blck.slot.epoch < node.dag.cfg.GLOAS_FORK_EPOCH:
     return true
-  node.dag.db.containsExecutionPayloadEnvelope(blck.root)
+  let seen = node.blockProcessor.envelopeQuarantine[]
+      .peekSeen(blck.root).valueOr:
+    return false
+  seen.time < blck.slot.payload_deadline(node.dag.timeParams)
 
 proc checkBlobDataAvailable*(node: BeaconNode, blck: BlockRef): bool =
+  node.blockProcessor.envelopeQuarantine[].peekSeen(blck.root).isErrOr:
+    if value.blobDataAvailable:
+      return true
   withConsensusFork(node.dag.cfg.consensusForkAtEpoch(blck.slot.epoch)):
     when consensusFork >= ConsensusFork.Gloas:
       let forkyBlck =
@@ -1027,6 +1035,9 @@ proc checkBlobDataAvailable*(node: BeaconNode, blck: BlockRef): bool =
           .blob_kzg_commitments.len() == 0:
         return true
       for columnIdx in node.fuluColumnQuarantine.custodyColumns:
+        if node.gloasColumnQuarantine[].hasVerifiedSidecar(
+            blck.root, columnIdx):
+          continue
         if not node.dag.db.containsDataColumnSidecar(
             consensusFork, blck.root, columnIdx):
           return false
@@ -1088,19 +1099,11 @@ proc sendPayloadAttestations(
   if duties.len == 0:
     return
 
-  let
-    payloadDue =
-      node.beaconClock.fromNow(slot.payload_deadline(node.dag.timeParams))
-    (payload_present, blob_data_available) =
-      if payloadDue.inFuture and (await node.consensusManager[].expectEnvelope(
-        blck.root).withTimeout(payloadDue.offset)):
-        (true, true) # envelope and its data columns are persisted together
-      else:
-        let payloadAttDue = node.beaconClock.fromNow(
-          slot.payload_attestation_deadline(node.dag.timeParams))
-        if payloadAttDue.inFuture:
-          await sleepAsync(payloadAttDue.offset)
-        (false, node.checkBlobDataAvailable(blck))
+  let payloadAttDue = node.beaconClock.fromNow(
+    slot.payload_attestation_deadline(node.dag.timeParams))
+  if payloadAttDue.inFuture:
+    discard await node.consensusManager[].expectEnvelope(blck.root)
+      .withTimeout(payloadAttDue.offset)
 
   let
     fork = node.dag.forkAtEpoch(slot.epoch)
@@ -1108,8 +1111,8 @@ proc sendPayloadAttestations(
     data = PayloadAttestationData(
       beacon_block_root: blck.root,
       slot: slot,
-      payload_present: payload_present,
-      blob_data_available: blob_data_available)
+      payload_present: node.checkPayloadPresent(blck),
+      blob_data_available: node.checkBlobDataAvailable(blck))
 
   for (vidx, validator) in duties:
     asyncSpawn createAndSendPayloadAttestation(
