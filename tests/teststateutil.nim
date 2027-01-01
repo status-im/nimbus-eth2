@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2021-2026 Status Research & Development GmbH
+# Copyright (c) 2021-2027 Status Research & Development GmbH
 # Licensed under either of
 #  * Apache License, version 2.0, ([LICENSE-APACHE](LICENSE-APACHE) or https://www.apache.org/licenses/LICENSE-2.0)
 #  * MIT license ([LICENSE-MIT](LICENSE-MIT) or https://opensource.org/licenses/MIT)
@@ -39,10 +39,13 @@ proc initGenesisState*(
   var cache: StateCache
   maybeUpgradeState(cfg, result[], cache)
 
-  # Adjust latest_block_header with the right fork
+  # Adjust genesis bid and latest_block_header with the right fork
   # https://github.com/ethereum/consensus-specs/pull/2323
   # https://github.com/ethereum/consensus-specs/pull/5172
   withState(result[]):
+    when consensusFork >= ConsensusFork.Gloas:
+      forkyState.data.latest_execution_payload_bid.execution_requests_root =
+        hash_tree_root(default(consensusFork.ExecutionRequests))
     forkyState.data.latest_block_header.body_root =
       when consensusFork >= ConsensusFork.Gloas:
         var body: consensusFork.BeaconBlockBody

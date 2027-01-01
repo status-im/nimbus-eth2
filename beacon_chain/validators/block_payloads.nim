@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -831,7 +831,7 @@ proc makeBuilderBlock*(
     consensusValue: blockAndRewards.rewards.blockConsensusValue(),
   )
 
-proc makeGloasBuilderBlock*(
+proc makeBuilderBlock*(
     node: BeaconNode,
     state: var (gloas.HashedBeaconState | heze.HashedBeaconState |
                 izar.HashedBeaconState),
@@ -1077,10 +1077,12 @@ proc makeMaybeBlindedBeaconBlockForHeadAndSlot*(
 
 proc selectBestBid*(
     node: BeaconNode,
-    engineBlockValue: Wei,
+    engineBlockValue: Opt[Wei],
     candidates: openArray[BidCandidate],
 ): Opt[SelectedBid] =
   ## Pick the highest weighted-value bid each weighted by its own `builder_boost_factor`.
+  ##
+  ## Without an engine payload, the best bid is used for any boost factor.
   let failsafeInEffect =
     withState(node.dag.headState):
       when consensusFork >= ConsensusFork.Gloas:
@@ -1103,15 +1105,16 @@ proc selectBestBid*(
     let
       valueWei = c.value.uint64.u256 * static(GWEI_TO_WEI.u256)
       weighted = c.boost.u256 * valueWei
-    if best.isNone or weighted > bestWeighted:
+    if best.isNone or weighted > bestWeighted or
+        (weighted == bestWeighted and valueWei > bestValueWei):
       best = Opt.some(SelectedBid(
         bid: c.bid, effectiveValue: c.value, url: c.url))
       bestWeighted = weighted
       bestBoost = c.boost
       bestValueWei = valueWei
 
-  if best.isSome and builderBetterBid(
-      BoostFactor.init(bestBoost), bestValueWei, engineBlockValue):
+  if best.isSome and (engineBlockValue.isNone or builderBetterBid(
+      BoostFactor.init(bestBoost), bestValueWei, engineBlockValue.get)):
     best
   else:
     Opt.none(SelectedBid)
@@ -1120,13 +1123,11 @@ proc selectBestBidFromRequests(
     node: BeaconNode,
     stateBuilders: HashSeq[gloas.Builder] | HashSeq[izar.Builder],
     builderConfig: gloas_mev.BuilderConfig | ResolvedBuilderConfig,
-    engineBlockValue: Wei,
+    engineBlockValue: Opt[Wei],
     poolBid: Opt[gloas.SignedExecutionPayloadBid],
     bidRequests: seq[Future[Opt[
       gloas.SignedExecutionPayloadBid]].Raising([CancelledError])]):
-    Future[Opt[SelectedBid]] {.async: (raises: [CancelledError]).} =
-  await allFutures(bidRequests)
-
+    Opt[SelectedBid] =
   var candidates: seq[BidCandidate]
   if poolBid.isSome():
     poolBid.get().toBidCandidate(
@@ -1161,7 +1162,7 @@ proc selectBestBidFromRequests(
 
   node.selectBestBid(engineBlockValue, candidates)
 
-proc collectGloasBids(
+proc collectExecutionPayloadBids(
     node: BeaconNode,
     consensusFork: static ConsensusFork,
     builderConfig: ResolvedBuilderConfig | gloas_mev.BuilderConfig,
@@ -1209,10 +1210,13 @@ proc collectGloasBids(
     )
     engineBidValue =
       if engineBid.isSome():
-        engineBid.get().eps.blockValue
+        Opt.some(engineBid.get().eps.blockValue)
       else:
-        Wei(u256(0))
+        Opt.none(Wei)
 
+  await allFutures(builderBidFuts)
+
+  let
     # Get highest bid from the pool
     executionHead = proposalExecutionHead(proposalState[].forky(consensusFork).data)
     payloadAvailability = node.dag.payloadAvailability(head, executionHead)
@@ -1224,14 +1228,14 @@ proc collectGloasBids(
         Opt.none gloas.SignedExecutionPayloadBid
 
     # Select the best builder bid based on boost factors
-    builderBid = await node.selectBestBidFromRequests(
+    builderBid = node.selectBestBidFromRequests(
       proposalState[].forky(consensusFork).data.builders, builderConfig,
       engineBidValue, poolBid, builderBidFuts)
 
   # When engineBid is preferred, builderBid should be Opt.none
   (engineBid: engineBid, builderBid: builderBid)
 
-proc collectGloasBids*(
+proc collectExecutionPayloadBids*(
     node: BeaconNode,
     consensusFork: static ConsensusFork,
     builderConfig: ResolvedBuilderConfig,
@@ -1246,11 +1250,11 @@ proc collectGloasBids*(
       engineBid: Opt[EngineBid[consensusFork]],
       builderBid: Opt[SelectedBid]]] {.
     async: (raises: [CancelledError]).} =
-  await node.collectGloasBids(
+  await node.collectExecutionPayloadBids(
     consensusFork, builderConfig, validator, validator.pubkey, validator_index,
     head, slot, proposalState, preferences, shouldExtendPayload)
 
-proc collectGloasBids(
+proc collectExecutionPayloadBids(
     node: BeaconNode,
     consensusFork: static ConsensusFork,
     builderConfig: gloas_mev.BuilderConfig,
@@ -1265,7 +1269,7 @@ proc collectGloasBids(
       engineBid: Opt[EngineBid[consensusFork]],
       builderBid: Opt[SelectedBid]]] {.
     async: (raises: [CancelledError]).} =
-  await node.collectGloasBids(
+  await node.collectExecutionPayloadBids(
     consensusFork, builderConfig, nil, validator_pubkey, validator_index,
     head, slot, proposalState, preferences, shouldExtendPayload)
 
@@ -1364,13 +1368,13 @@ proc makeBlockAndMaybeEnvelopeForHeadAndSlot*(
     verificationFlags =
       if shouldExtendPayload: {skipApplyParentExecutionPayload} else: {}
 
-    bids = await node.collectGloasBids(
+    bids = await node.collectExecutionPayloadBids(
       consensusFork, builderConfig, validatorKey, validator_index,
       head, slot, state, node.getSeenProposerPreferences(head.bid, slot),
       shouldExtendPayload)
 
   bids.builderBid.isErrOr:
-    let builderBlockRes = makeGloasBuilderBlock(
+    let builderBlockRes = makeBuilderBlock(
       node,
       state[].forky(consensusFork),
       cache[],

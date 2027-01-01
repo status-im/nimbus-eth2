@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -466,15 +466,10 @@ proc proposeBlockAux(
       if shouldExtendPayload: {skipApplyParentExecutionPayload} else: {}
 
     engineBid =
-      when fork in [ConsensusFork.Heze, ConsensusFork.Izar]:
-        await node.getExecutionPayload(
-          fork, head, state, validator_index, validator.pubkey,
-          Opt.none(ProposerPreferences), shouldExtendPayload,
-        )
-      elif fork == ConsensusFork.Gloas:
+      when fork >= ConsensusFork.Gloas:
         let
           builderConfig = node.getBuilderConfig(validator.pubkey)
-          bids = await node.collectGloasBids(
+          bids = await node.collectExecutionPayloadBids(
             fork, builderConfig, validator, validator_index,
             head, slot, state, Opt.none(ProposerPreferences),
             shouldExtendPayload)
@@ -492,7 +487,7 @@ proc proposeBlockAux(
                 "",
             url = value().url.get("")
 
-          let builderBlockRes = makeGloasBuilderBlock(
+          let builderBlockRes = makeBuilderBlock(
             node,
             state[].forky(fork),
             cache[],

@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2026 Status Research & Development GmbH
+# Copyright (c) 2026-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -11,13 +11,28 @@
 import
   std/[sequtils, strutils],
   stew/byteutils,
-  results, chronos, presto, unittest2,
+  results, chronos, presto, taskpools, unittest2,
   chronos/apps/http/httpclient,
   chronos/unittest2/asynctests,
-  ../beacon_chain/spec/[crypto, eth2_ssz_serialization, forks],
+  ../beacon_chain/spec/[
+    beaconstate, crypto, eth2_ssz_serialization, forks, signatures,
+    state_transition],
   ../beacon_chain/spec/mev/gloas_mev,
+  ../beacon_chain/consensus_object_pools/[
+    attestation_pool, block_clearance, block_quarantine, blockchain_dag,
+    consensus_manager, execution_payload_pool, payload_attestation_pool,
+    sync_committee_msg_pool, validator_change_pool],
+  ../beacon_chain/gossip_processing/eth2_processor,
   ../beacon_chain/rpc/[rest_utils, rest_validator_api],
-  ../beacon_chain/beacon_node
+  ../beacon_chain/validators/[action_tracker, block_payloads],
+  ../beacon_chain/[beacon_chain_db, beacon_node],
+  ./[testblockutil, testdbutil, teststateutil]
+
+from ../beacon_chain/spec/eth2_apis/dynamic_fee_recipients import
+  DynamicFeeRecipientsStore, init
+from ../beacon_chain/spec/validator import payloadFailSafeInEffect
+from ./consensus_spec/fixtures_utils import genesisTestRuntimeConfig
+from ./testbcutil import addHeadBlock
 
 proc testSuite() =
   suite "Builder preferences REST API test suite":
@@ -367,3 +382,159 @@ proc testSuite() =
       waitFor builderServerB.closeWait()
 
 testSuite()
+
+func makeBid(
+    state: gloas.HashedBeaconState | heze.HashedBeaconState, value: Gwei,
+    privkey: ValidatorPrivKey): gloas.SignedExecutionPayloadBid =
+  let
+    epoch = state.data.slot.epoch
+    message = gloas.ExecutionPayloadBid(
+      parent_block_hash: state.data.proposalExecutionHead(),
+      parent_block_root: state.latest_block_root,
+      prev_randao: state.data.get_randao_mix(epoch),
+      gas_limit: 30_000_000,
+      builder_index: 0,
+      slot: state.data.slot,
+      value: value,
+      execution_requests_root:
+        hash_tree_root(default(typeof(state).kind.ExecutionRequests)))
+  gloas.SignedExecutionPayloadBid(
+    message: message,
+    signature: get_execution_payload_bid_signature(
+      state.data.fork, state.data.genesis_validators_root,
+      epoch, message, privkey).toValidatorSig())
+
+withAll(ConsensusFork):
+  when consensusFork in ConsensusFork.Gloas ..< ConsensusFork.Izar:
+    suite "Block production without an engine payload - " & $consensusFork:
+      setup:
+        const builderKey = 100_000
+        let
+          cfg = genesisTestRuntimeConfig(consensusFork)
+          genState = initGenesisState(cfg, SLOTS_PER_EPOCH)
+          db = BeaconChainDB.new("", cfg, inMemory = true)
+        template genesis: untyped = genState[].forky(consensusFork)
+        doAssert genesis.data.builders.add Builder(
+          pubkey: MockPrivKeys[builderKey].toPubKey().toPubKey(),
+          version: PAYLOAD_BUILDER_VERSION,
+          balance: 1_000_000_000_000.Gwei,
+          deposit_epoch: GENESIS_EPOCH,
+          withdrawable_epoch: FAR_FUTURE_EPOCH)
+        genesis.root = hash_tree_root(genesis.data)
+        ChainDAGRef.preInit(db, genState[])
+
+        let
+          validatorMonitor = newClone(ValidatorMonitor.init(cfg))
+          dag = ChainDAGRef.init(cfg, db, validatorMonitor, {})
+          quarantine = newClone(Quarantine.init(cfg))
+          rng = HmacDrbgContext.new()
+        var
+          taskpool = Taskpool.new()
+          verifier = BatchVerifier.init(rng, taskpool)
+          cache: StateCache
+          info: ForkedEpochInfo
+
+        proc addBlock(revealPayload: bool) =
+          let
+            state = assignClone(dag.headState)
+            attestations = makeFullElectraAttestations(
+              state[], dag.head.root, state[].slot, cache)
+          process_slots(
+            cfg, state[], state[].slot + 1, cache, info, {}
+          ).expect("no failure")
+          const nilCallback = OnBlockAdded[consensusFork](nil)
+          let
+            engineBlock = addTestEngineBlock(
+              cfg, consensusFork, state[].forky(consensusFork), cache,
+              electraAttestations = attestations,
+              should_extend_payload = dag.headPayloadFull)
+            added = dag.addHeadBlock(verifier, engineBlock.blck, nilCallback)
+          doAssert added.isOk
+          if revealPayload:
+            doAssert dag.addHeadExecutionPayload(
+              engineBlock.blck, engineBlock.envelope,
+              OptimisticStatus.valid).isOk
+          dag.updateHead(added[], quarantine[], [])
+          dag.updateHeadExecutionPayload(revealPayload, headChanged = true)
+
+        # The builder is active once its deposit is finalized
+        while dag.finalizedHead.slot.epoch < 2:
+          addBlock(revealPayload = true)
+
+        proc produceBlock(
+            bids: seq[Gwei], min_bid = 0.Gwei,
+            boost = 100'u64
+        ): Future[Result[gloas.ExecutionPayloadBid, string]] {.
+            async: (raises: [CancelledError]).} =
+          let
+            slot = dag.head.slot + 1
+            proposer = dag.getProposer(dag.head, slot).expect("proposer")
+            attestationPool = newClone(AttestationPool.init(dag, quarantine))
+            bidPool = newClone(ExecutionPayloadBidPool[
+              gloas.SignedExecutionPayloadBid].init(dag))
+            elManager = new ELManager  # No engine
+            node = BeaconNode(
+              dag: dag,
+              processor: new Eth2Processor,
+              elManager: elManager,
+              attestationPool: attestationPool,
+              syncCommitteeMsgPool: newClone(
+                SyncCommitteeMsgPool.init(rng, cfg)),
+              validatorChangePool: newClone(
+                ValidatorChangePool.init(dag, attestationPool)),
+              executionPayloadBidPool: bidPool,
+              payloadAttestationPool: newClone(
+                PayloadAttestationPool.init(dag)),
+              consensusManager: ConsensusManager.new(
+                dag, attestationPool, quarantine, elManager,
+                default(ActionTracker),
+                newClone(DynamicFeeRecipientsStore.init()), "",
+                Opt.some default(Eth1Address), defaultGasLimit))
+            state = dag.getProposalState(dag.head, slot, cache).expect("state")
+          for value in bids:
+            bidPool[].addBid(
+              state[].forky(consensusFork).makeBid(
+                value, MockPrivKeys[builderKey]),
+              PayloadAvailability.Timely,
+              slot.start_beacon_time(cfg.timeParams))
+
+          let res = ? await node.makeBlockAndMaybeEnvelopeForHeadAndSlot(
+            consensusFork, proposer,
+            get_epoch_signature(
+              dag.forkAtEpoch(slot.epoch), dag.genesis_validators_root,
+              slot.epoch, MockPrivKeys[proposer]).toValidatorSig(),
+            default(GraffitiBytes), dag.head, slot,
+            gloas_mev.BuilderConfig(
+              min_bid: min_bid, builder_boost_factor: boost))
+          if res.payloadAvailable or res.blobs.len > 0:
+            return err("No payload expected")
+          ok(res.blck.body.signed_execution_payload_bid.message)
+
+      teardown:
+        taskpool.shutdown()
+
+      asyncTest "The best builder bid is used, for any boost factor":
+        for boost in [0'u64, 1, 100, uint64.high]:
+          let bid = await produceBlock(
+            @[5.Gwei, 7.Gwei, 6.Gwei], boost = boost)
+          check:
+            bid.isOk
+            bid.get.builder_index == 0
+            bid.get.value == 7.Gwei
+
+      asyncTest "No block without an acceptable builder bid":
+        check:
+          (await produceBlock(@[])).isErr
+          (await produceBlock(@[5.Gwei], min_bid = 6.Gwei)).isErr
+          (await produceBlock(@[5.Gwei], min_bid = 5.Gwei)).isOk
+
+      asyncTest "No builder bid is used during the payload failsafe":
+        for _ in 0 ..< 5:
+          addBlock(revealPayload = false)
+        addBlock(revealPayload = true)
+        template state: untyped = dag.headState.forky(consensusFork).data
+        check:
+          payloadFailSafeInEffect(
+            cfg, state.execution_payload_availability, state.block_roots.data,
+            state.slot)
+          (await produceBlock(@[5.Gwei])).isErr
