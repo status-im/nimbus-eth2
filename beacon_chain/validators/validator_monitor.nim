@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2021-2026 Status Research & Development GmbH
+# Copyright (c) 2021-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -720,7 +720,9 @@ template withMonitor(self: var ValidatorMonitor, idx: ValidatorIndex, body: unty
 
 proc registerAttestation*(
     self: var ValidatorMonitor, src: MsgSource, seen_timestamp: BeaconTime,
-    attestation: phase0.Attestation | SingleAttestation, idx: ValidatorIndex) =
+    attestation: phase0.Attestation | SingleAttestation |
+                 izar.SingleAttestation,
+    idx: ValidatorIndex) =
   let
     slot = attestation.data.slot
     consensusFork = self.cfg.consensusForkAtEpoch(slot.epoch)
@@ -932,7 +934,8 @@ proc registerVoluntaryExit*(
       epochSummary.exits += 1
 
 proc registerProposerSlashing*(
-  self: var ValidatorMonitor, src: MsgSource, slashing: ProposerSlashing) =
+  self: var ValidatorMonitor, src: MsgSource,
+  slashing: ProposerSlashing | izar.ProposerSlashing) =
   let proposer = slashing.signed_header_1.message.proposer_index
 
   self.withMonitor(proposer):
@@ -954,7 +957,7 @@ proc registerAttesterSlashing*(
     self: var ValidatorMonitor, src: MsgSource,
     slashing:
       phase0.AttesterSlashing | electra.AttesterSlashing |
-      gloas.AttesterSlashing) =
+      gloas.AttesterSlashing | izar.AttesterSlashing) =
   let data = slashing.attestation_1.data
 
   for idx in slashing.attestation_2.attesting_indices:

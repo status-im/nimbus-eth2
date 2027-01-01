@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -243,7 +243,7 @@ proc init*(
     onSingleAttestationAdded: onSingleAttestation
   )
 
-proc addForkChoiceVotes(
+proc addForkChoiceVotes*(
     pool: var AttestationPool, slot: Slot,
     attesting_indices: openArray[ValidatorIndex], block_root: Eth2Digest,
     committee_index: CommitteeIndex, wallTime: BeaconTime) =

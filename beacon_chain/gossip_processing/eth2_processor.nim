@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -154,6 +154,8 @@ type
       ref ExecutionPayloadBidPool[gloas.SignedExecutionPayloadBid]
     payloadAttestationPool*: ref PayloadAttestationPool
     seenProposerPreferences*: SeenProposerPreferences[SignedProposerPreferences]
+    seenIzarProposerPreferences*:
+      SeenProposerPreferences[izar.SignedProposerPreferences]
 
     doppelgangerDetection*: DoppelgangerProtection
 
@@ -582,6 +584,52 @@ proc processAttestation*(
 
   ok()
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/p2p-interface.md#modified-beacon_attestation_subnet_id
+proc processAttestation*(
+    self: ref Eth2Processor, src: MsgSource,
+    attestation: izar.SingleAttestation, subnet_id: SubnetId): ValidationRes =
+  let
+    wallTime = self.getCurrentBeaconTime()
+    (afterGenesis, wallSlot) = wallTime.toSlot(self.dag.timeParams)
+
+  logScope:
+    attestation = shortLog(attestation)
+    subnet_id
+    wallSlot
+
+  if not afterGenesis:
+    notice "Attestation before genesis"
+    return errIgnore("Attestation before genesis")
+
+  # Potential under/overflows are fine; would just create odd metrics and logs
+  let delay = wallTime - attestation.data.slot.attestation_deadline(
+    self.dag.timeParams, ConsensusFork.Izar)
+  debug "SingleAttestation received", delay
+
+  self.attestationPool.validateAttestation(
+      self.envelopeQuarantine, attestation, wallTime, subnet_id).isOkOr:
+    debug "Dropping attestation", reason = $error
+    beacon_attestations_dropped.inc(1, [$error[0]])
+    return err(error)
+
+  debugIzarComment "doppelganger detection needs XMSS pubkeys"
+  debugIzarComment "block production needs `izar.SingleAttestation`"
+
+  trace "SingleAttestation validated"
+  let attester_index = ValidatorIndex.init(attestation.attester_index).expect(
+    "Gossip validation requires this")
+  self.attestationPool[].addForkChoiceVotes(
+    attestation.data.slot, [attester_index], attestation.data.beacon_block_root,
+    CommitteeIndex(attestation.data.index), wallTime)
+
+  self.validatorMonitor[].registerAttestation(
+    src, wallTime, attestation, attester_index)
+
+  beacon_attestations_received.inc()
+  beacon_attestation_delay.observe(delay.toFloatSeconds())
+
+  ok()
+
 proc processSignedAggregateAndProof*(
     self: ref Eth2Processor,
     src: MsgSource,
@@ -683,8 +731,9 @@ proc processBlsToExecutionChange*(
 proc checkKnownValidatorSlashing(
     self: var Eth2Processor,
     msg:
-      ProposerSlashing | phase0.AttesterSlashing |
-      electra.AttesterSlashing | gloas.AttesterSlashing) =
+      ProposerSlashing | izar.ProposerSlashing | phase0.AttesterSlashing |
+      electra.AttesterSlashing | gloas.AttesterSlashing |
+      izar.AttesterSlashing) =
   for idx in getValidatorIndices(msg):
     let i = ValidatorIndex.init(idx).valueOr:
       continue
@@ -694,7 +743,8 @@ proc checkKnownValidatorSlashing(
 proc processAttesterSlashing*(
     self: var Eth2Processor, src: MsgSource,
     attesterSlashing:
-      electra.AttesterSlashing | gloas.AttesterSlashing): ValidationRes =
+      electra.AttesterSlashing | gloas.AttesterSlashing |
+      izar.AttesterSlashing): ValidationRes =
   logScope:
     attesterSlashing = shortLog(attesterSlashing)
 
@@ -721,7 +771,8 @@ proc processAttesterSlashing*(
 
 proc processProposerSlashing*(
     self: var Eth2Processor, src: MsgSource,
-    proposerSlashing: ProposerSlashing): Result[void, ValidationError] =
+    proposerSlashing: ProposerSlashing | izar.ProposerSlashing):
+    Result[void, ValidationError] =
   logScope:
     proposerSlashing = shortLog(proposerSlashing)
 
@@ -975,6 +1026,36 @@ proc processPayloadAttestationMessage*(
   trace "Payload attestation validated"
   ok()
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/p2p-interface.md#modified-payload_attestation_message
+proc processPayloadAttestationMessage*(
+    self: ref Eth2Processor,
+    payload_attestation_message: izar.PayloadAttestationMessage
+): ValidationRes =
+  let wallTime = self.getCurrentBeaconTime()
+  validatePayloadAttestationMessage(
+      self.dag, self.quarantine, self.payloadAttestationPool,
+      payload_attestation_message, wallTime).isOkOr:
+    debug "Dropping payload attestation", reason = $error
+    beacon_payload_attestations_dropped.inc(1, [$error[0]])
+    return err(error)
+
+  # Izar blocks have no payload attestations, the pool only tracks who voted
+  discard self.payloadAttestationPool[].addPayloadAttestation(
+    payload_attestation_message, wallTime)
+
+  debugIzarComment "event stream needs `izar.PayloadAttestationMessage`"
+
+  # Record the PTC vote in fork choice.
+  self.attestationPool[].forkChoice.on_payload_attestation_message(
+      self.dag, payload_attestation_message.validator_index,
+      payload_attestation_message.data, wallTime).isOkOr:
+    debug "on_payload_attestation_message failed", error
+
+  beacon_payload_attestations_received.inc()
+
+  trace "Payload attestation validated"
+  ok()
+
 proc processProposerPreferences*(
     self: ref Eth2Processor, src: MsgSource,
     signed_preferences: SignedProposerPreferences
@@ -989,6 +1070,21 @@ proc processProposerPreferences*(
 
   if not isNil(self.dag.onProposerPreferencesAdded):
     self.dag.onProposerPreferencesAdded(signed_preferences)
+
+  trace "Proposer preferences validated"
+  ok()
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/p2p-interface.md#modified-proposer_preferences
+proc processProposerPreferences*(
+    self: ref Eth2Processor, src: MsgSource,
+    signed_preferences: izar.SignedProposerPreferences): ValidationRes =
+  validateProposerPreferences(
+      self.dag, self.seenIzarProposerPreferences, signed_preferences,
+      self.getCurrentBeaconTime()).isOkOr:
+    debug "Dropping proposer preferences", reason = $error
+    return err(error)
+
+  debugIzarComment "event stream needs `izar.SignedProposerPreferences`"
 
   trace "Proposer preferences validated"
   ok()
