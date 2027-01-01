@@ -421,7 +421,7 @@ proc addTestEngineBlock*(
 
     attestations =
       when consensusFork >= ConsensusFork.Izar:
-        debugIzarComment "needs Izar attestation pool"
+        debugIzarComment "needs an Izar attestations parameter"
         newSeq[izar.Attestation]()
       elif consensusFork >= ConsensusFork.Electra:
         electraAttestations

@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -20,8 +20,11 @@ import
   # Test utilities
   ./testutil, ./testdbutil, ./testblockutil, ./consensus_spec/fixtures_utils
 
-from std/sequtils import mapIt, toSeq
+from std/algorithm import sorted
+from std/sequtils import
+  allIt, concat, countIt, filterIt, foldl, mapIt, toSeq
 from std/tables import contains
+from stew/assign2 import assign
 from stew/byteutils import `<`
 from ../beacon_chain/consensus_object_pools/block_quarantine import
   Quarantine, init
@@ -33,6 +36,7 @@ from ../beacon_chain/fork_choice/proto_array import checkpoints
 from ../beacon_chain/spec/eth2_merkleization import hash_tree_root
 from ../beacon_chain/spec/beaconstate import
   attester_dependent_root, check_attestation, get_attesting_indices,
+  process_attestation,
   latest_block_root
 from ../beacon_chain/spec/validator import
   get_beacon_committee, get_committee_count_per_slot, get_committee_indices,
@@ -1373,6 +1377,255 @@ suite "Attestation pool gloas processing" & preset():
     let restarted = newClone(AttestationPool.init(dag, quarantine))
     check:
       b1.root in restarted[].forkChoice.backend.proto_array.fullBlockIndices
+
+suite "Attestation pool izar processing" & preset():
+  setup:
+    const izarEpoch = Epoch(1)
+    let
+      cfg = block:
+        var cfg = genesisTestRuntimeConfig(ConsensusFork.Heze)
+        cfg.IZAR_FORK_EPOCH = izarEpoch
+        # At least 2 committees per slot
+        cfg.CORE_SIZE =
+          max(cfg.CORE_SIZE, 2 * TARGET_COMMITTEE_SIZE * SLOTS_PER_EPOCH)
+        cfg
+      numValidators = cfg.CORE_SIZE + cfg.ORBIT_SIZE
+      state = initGenesisState(cfg, numValidators)
+    var
+      cache: StateCache
+      info: ForkedEpochInfo
+
+    func mockPubkey(index: uint64): XMSSPubkey =
+      var pubkey: XMSSPubkey
+      assign(pubkey.data.toOpenArray(0, 7), toBytesBE(index + 1))
+      pubkey
+
+    func mockSignature(index: uint64): XMSSSignature =
+      var signature: XMSSSignature
+      assign(signature.data.toOpenArray(0, 7), toBytesBE(index + 1))
+      signature
+
+    block:
+      template genesis: untyped = state[].hezeData
+      for i in 0'u64 ..< numValidators:
+        var registration = heze.ValidatorPQRegistration(
+          validator_index: i, target_index: i, slot: GENESIS_SLOT)
+        assign(
+          registration.pq_data.data.toOpenArray(0, 39), mockPubkey(i).data)
+        check genesis.data.validator_pq_registrations.add registration
+      genesis.root = hash_tree_root(genesis.data)
+
+    let
+      dag = block:
+        let db = BeaconChainDB.new("", cfg, inMemory = true)
+        ChainDAGRef.preInit(db, state[])
+        init(ChainDAGRef, cfg, db, newClone(ValidatorMonitor.init(cfg)), {})
+      quarantine = newClone(Quarantine.init(cfg))
+      pool = newClone(AttestationPool.init(dag, quarantine))
+
+    template izarState: untyped = state[].izarData
+
+    proc advance(slots: uint64) =
+      check process_slots(
+        cfg, state[], state[].slot + slots, cache, info, {}).isOk
+
+    func attesters(): seq[uint64] =
+      var res: seq[uint64]
+      for committee_index in get_committee_indices(
+          get_committee_count_per_slot(state[], state[].slot.epoch, cache)):
+        for validator_index in get_beacon_committee(
+            state[], state[].slot, committee_index, cache):
+          res.add validator_index.uint64
+      res
+
+    func voteData(root = state[].latest_block_root): AttestationData =
+      makeAttestationData(state[], state[].slot, 0.CommitteeIndex, root)
+
+    proc addVote(
+        data: AttestationData, attester_index: uint64,
+        pubkey: XMSSPubkey, signature: XMSSSignature) =
+      pool[].addAttestation(
+        izar.SingleAttestation(
+          attester_index: attester_index, data: data, signature: signature),
+        pubkey, data.slot.start_beacon_time(cfg.timeParams))
+
+    proc addVotes(data: AttestationData, attester_indices: openArray[uint64]) =
+      for attester_index in attester_indices:
+        addVote(
+          data, attester_index, mockPubkey(attester_index),
+          mockSignature(attester_index))
+
+    proc attestationsForBlock(): seq[izar.Attestation] =
+      pool[].getAttestationsForBlock(izarState, cache)
+
+    func attestingIndices(attestation: izar.Attestation): seq[uint64] =
+      get_attesting_indices(izarState.data, attestation, cache).mapIt(it.uint64)
+
+    advance(izarEpoch.start_slot + 1 - state[].slot)
+    check state[].kind == ConsensusFork.Izar
+
+  test "Can add and retrieve simple izar attestations" & preset():
+    let
+      data = voteData()
+      voters = attesters()
+    check get_committee_count_per_slot(
+      state[], data.slot.epoch, cache) >= 2
+    data.addVotes(voters)
+    check attestationsForBlock().len == 0 # Too new
+
+    advance(1)
+    # Votes that were already seen don't add another signature
+    data.addVotes(voters)
+    let attestations = attestationsForBlock()
+    check:
+      attestations.len == 1
+      attestations[0].data == data
+      attestations[0].attestingIndices == voters
+      attestations[0].signature == sorted(voters).mapIt(mockSignature(it))
+      check_attestation(
+        izarState.data, attestations[0], {skipBlsValidation}, cache).isOk
+
+  test "Signatures verify in the order of the validators" & preset():
+    let
+      data = voteData()
+      voters = @[attesters()[0], attesters()[1], attesters()[^1]]
+    for i in voters:
+      izarState.data.validators.mitem(i).pubkey = MockXmssPubKeys[i]
+      data.addVote(
+        i, MockXmssPubKeys[i], get_attestation_signature(
+          state[].fork, dag.genesis_validators_root, data, MockXmssPrivKeys[i],
+          0).expect("unused leaf"))
+
+    advance(1)
+    let attestations = attestationsForBlock()
+    check:
+      attestations.len == 1
+      attestations[0].attestingIndices == voters
+      check_attestation(izarState.data, attestations[0], {}, cache).isOk
+
+  test "Committees without votes are left out" & preset():
+    let
+      data = voteData()
+      committee = get_beacon_committee(
+        state[], data.slot, 1.CommitteeIndex, cache).mapIt(it.uint64)
+    data.addVotes([committee[^1]])
+
+    advance(1)
+    let attestations = attestationsForBlock()
+    check:
+      attestations.len == 1
+      attestations[0].committee_bits.oneIndices.toSeq == @[1]
+      attestations[0].aggregation_bits.len == committee.len
+      attestations[0].attestingIndices == @[committee[^1]]
+
+  test "Votes that are on chain are skipped" & preset():
+    let
+      data = voteData()
+      voters = attesters()
+    data.addVotes(voters[0 .. 2])
+
+    advance(1)
+    let attestations = attestationsForBlock()
+    check:
+      attestations.len == 1
+      process_attestation(
+        izarState.data, attestations[0], {skipBlsValidation}, 1.Gwei,
+        GENESIS_SLOT, cache).isOk
+      attestationsForBlock().len == 0
+
+    data.addVotes(voters[1 .. 4])
+    let newAttestations = attestationsForBlock()
+    check:
+      newAttestations.len == 1
+      newAttestations[0].attestingIndices == voters[3 .. 4]
+
+  test "Votes that a block cannot include are skipped" & preset():
+    let
+      data = voteData()
+      voters = attesters()
+      outsider = (0'u64 ..< numValidators).toSeq.filterIt(it notin voters)[0]
+    var wrongSource = data
+    wrongSource.source.epoch += 1
+    wrongSource.addVotes(voters)
+    data.addVotes([outsider])
+    # The validator has another key on the branch of the block
+    data.addVote(voters[0], mockPubkey(voters[1]), mockSignature(voters[0]))
+
+    advance(1)
+    check attestationsForBlock().len == 0
+
+    data.addVotes([voters[1]])
+    let attestations = attestationsForBlock()
+    check:
+      attestations.len == 1
+      attestations[0].attestingIndices == @[voters[1]]
+
+  test "Votes of the previous epoch" & preset():
+    let
+      data = voteData()
+      voters = attesters()
+    data.addVotes(voters)
+
+    advance(SLOTS_PER_EPOCH)
+    let attestations = attestationsForBlock()
+    check:
+      attestations.len == 1
+      attestations[0].attestingIndices == voters
+
+    advance(SLOTS_PER_EPOCH)
+    check attestationsForBlock().len == 0
+
+  test "The data with the most votes goes first" & preset():
+    let voters = attesters()
+    doAssert voters.lenu64 > MAX_ATTESTATIONS_IZAR + 2
+    for i in 0'u64 .. MAX_ATTESTATIONS_IZAR:
+      var root: Eth2Digest
+      root.data[0..<8] = toBytesBE(i + 1)
+      voteData(root).addVotes([voters[i]])
+    let data = voteData()
+    data.addVotes(voters[^2 .. ^1])
+
+    advance(1)
+    let attestations = attestationsForBlock()
+    check:
+      attestations.lenu64 == MAX_ATTESTATIONS_IZAR
+      attestations[0].data == data
+      attestations[0].attestingIndices == voters[^2 .. ^1]
+      attestations.allIt(it.aggregation_bits.countOnes() in 1 .. 2)
+
+  test "Signature limit" & preset():
+    var votes: uint64
+    while votes <= MAX_ATTESTATION_SIGNATURES_PER_BLOCK:
+      let voters = attesters()
+      voteData().addVotes(voters)
+      votes += voters.lenu64
+      advance(1)
+    check:
+      state[].slot.epoch == izarEpoch
+      attestationsForBlock().mapIt(it.signature.lenu64).foldl(a + b) ==
+        MAX_ATTESTATION_SIGNATURES_PER_BLOCK
+
+  test "Orbit signature limit" & preset():
+    template orbit: untyped = get_attesting_set(izarState.data, izarEpoch).orbit
+    var
+      coreVotes: seq[uint64]
+      orbitVotes: uint64
+    while orbitVotes <= MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK:
+      let
+        voters = attesters()
+        orbitVoters = voters.filterIt(it in orbit)
+        coreVoter = voters.filterIt(it notin orbit)[^1]
+      voteData().addVotes(orbitVoters & coreVoter)
+      coreVotes.add coreVoter
+      orbitVotes += orbitVoters.lenu64
+      advance(1)
+    check state[].slot.epoch == izarEpoch
+
+    let included = attestationsForBlock().mapIt(it.attestingIndices).concat
+    check:
+      included.countIt(it in orbit).uint64 ==
+        MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK
+      coreVotes.allIt(it in included)
 
 suite "Attestation pool genesis payload status" & preset():
   proc initDag(cfg: RuntimeConfig, state: ForkedHashedBeaconState): ChainDAGRef =

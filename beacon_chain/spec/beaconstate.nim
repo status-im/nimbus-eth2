@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -1343,23 +1343,13 @@ proc check_attestation*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/electra/beacon-chain.md#modified-process_attestation
-# https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.6/specs/gloas/beacon-chain.md#modified-process_attestation
-proc check_attestation*(
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/electra/beacon-chain.md#modified-process_attestation
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/beacon-chain.md#modified-process_attestation
+func check_attestation_data*(
     state: electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
            heze.BeaconState | izar.BeaconState,
-    attestation:
-      electra.Attestation | electra.TrustedAttestation |
-      gloas.Attestation | gloas.TrustedAttestation |
-      izar.Attestation | izar.TrustedAttestation,
-    flags: UpdateFlags, cache: var StateCache):
-    Result[void, cstring] =
-  ## Check that an attestation follows the rules of being included in the state
-  ## at the current slot. When acting as a proposer, the same rules need to
-  ## be followed!
-
+    data: AttestationData): Result[void, cstring] =
   let
-    data = attestation.data
     epoch = ? check_attestation_target_epoch(data, state.get_current_epoch())
     slot = ? check_attestation_slot_target(data)
 
@@ -1375,6 +1365,37 @@ proc check_attestation*(
     # [Modified in Electra:EIP7549]
     if not (data.index == 0):
       return err("Electra attestation data index not 0")
+
+  if epoch == get_current_epoch(state):
+    if not (data.source == state.current_justified_checkpoint):
+      return err("FFG data not matching current justified epoch")
+  else:
+    if not (data.source == state.previous_justified_checkpoint):
+      return err("FFG data not matching previous justified epoch")
+
+  ok()
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/electra/beacon-chain.md#modified-process_attestation
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/beacon-chain.md#modified-process_attestation
+proc check_attestation*(
+    state: electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
+           heze.BeaconState | izar.BeaconState,
+    attestation:
+      electra.Attestation | electra.TrustedAttestation |
+      gloas.Attestation | gloas.TrustedAttestation |
+      izar.Attestation | izar.TrustedAttestation,
+    flags: UpdateFlags, cache: var StateCache):
+    Result[void, cstring] =
+  ## Check that an attestation follows the rules of being included in the state
+  ## at the current slot. When acting as a proposer, the same rules need to
+  ## be followed!
+
+  let
+    data = attestation.data
+    epoch = data.target.epoch
+    slot = data.slot
+
+  ? check_attestation_data(state, data)
 
   var committee_offset = 0
   for committee_index in attestation.committee_bits.oneIndices:
@@ -1404,13 +1425,6 @@ proc check_attestation*(
 
   if not (len(attestation.aggregation_bits) == committee_offset):
     return err("attestation wrong aggregation bit length")
-
-  if epoch == get_current_epoch(state):
-    if not (data.source == state.current_justified_checkpoint):
-      return err("FFG data not matching current justified epoch")
-  else:
-    if not (data.source == state.previous_justified_checkpoint):
-      return err("FFG data not matching previous justified epoch")
 
   ? is_valid_indexed_attestation(state, attestation, flags, cache)
 

@@ -62,8 +62,8 @@ func getSimulationConfig*(): RuntimeConfig {.compileTime.} =
   cfg.ELECTRA_FORK_EPOCH = 0.Epoch
   cfg.FULU_FORK_EPOCH = 0.Epoch
   cfg.GLOAS_FORK_EPOCH = 0.Epoch
-  cfg.HEZE_FORK_EPOCH = 2.Epoch
-  cfg.IZAR_FORK_EPOCH = 5.Epoch
+  cfg.HEZE_FORK_EPOCH = 1.Epoch
+  cfg.IZAR_FORK_EPOCH = 4.Epoch
   cfg
 
 proc loadGenesis*(validators: Natural): ref ForkedHashedBeaconState =
