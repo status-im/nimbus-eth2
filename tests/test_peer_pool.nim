@@ -11,6 +11,7 @@
 import std/[random, heapqueue, tables, sequtils, strutils]
 import chronos, chronos/unittest2/asynctests
 import eth/enr/enr, eth/common/keys
+import libp2p/[builders, crypto/rng, protocols/protocol], snappy, stew/byteutils
 import ../beacon_chain/networking/[peer_pool, eth2_network]
 import ../beacon_chain/spec/[forks, network, eth2_ssz_serialization]
 import ./testutil
@@ -1444,3 +1445,53 @@ suite "lookupCgcFromPeer testing suite":
     check:
       res.isOk
       res.get == CUSTODY_REQUIREMENT
+
+suite "Error responses":
+  asyncTest "Response codes that are not in the specification":
+    const
+      codec = "/eth2/beacon_chain/req/ping/1/ssz_snappy"
+      message = "Rate limited. Request quota exceeded, try again later"
+
+    proc newSwitch(): Switch {.raises: [LPError].} =
+      SwitchBuilder.new()
+        .withRng(newBearSslRng(HmacDrbgContext.new()))
+        .withAddress(MultiAddress.init("/ip4/127.0.0.1/tcp/0").tryGet())
+        .withTcpTransport().withMplex().withNoise().build()
+
+    var responseCode: byte
+    proc handler(
+        conn: Connection, proto: string) {.async: (raises: [CancelledError]).} =
+      try:
+        await conn.write(
+          @[responseCode, message.len.byte] & encodeFramed(message.toBytes()))
+      except LPStreamError:
+        discard
+      await conn.close()
+
+    let
+      server = newSwitch()
+      client = newSwitch()
+    server.mount(LPProtocol.new(@[codec], handler))
+    await server.start()
+    await client.start()
+    await client.connect(server.peerInfo.peerId, server.peerInfo.addrs)
+
+    # ServerError, the reserved range, and the range for request-specific errors
+    for code in [2.byte, 4, 127, 128, 139, 255]:
+      checkpoint $code
+      responseCode = code
+      let
+        peer = Peer(
+          network: Eth2Node(cfg: defaultRuntimeConfig, switch: client),
+          peerId: server.peerInfo.peerId,
+          score: NewPeerScore)
+        res = await peer.makeEth2Request(
+          codec, SSZ.encode(0'u64), uint64, 5.seconds)
+      check:
+        res.error.kind == ReceivedErrorResponse
+        res.error.responseCode == ServerError
+        res.error.errorMsg == message
+        peer.getScore() == NewPeerScore + PeerScorePoorRequest
+
+    await client.stop()
+    await server.stop()

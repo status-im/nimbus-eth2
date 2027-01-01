@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -593,7 +593,7 @@ type
       # https://github.com/ethereum/remote-signing-api/blob/44e9e0dcc115c91f8b739684f4789a8310476bd9/signing/schemas.yaml#L410-L434
       executionPayloadEnvelope* {.
         serializedFieldName: "execution_payload_envelope".}:
-          gloas.ExecutionPayloadEnvelope
+          Web3SignerForkedExecutionPayloadEnvelope
     of Web3SignerRequestKind.PayloadAttestationMessage:
       # https://github.com/ethereum/remote-signing-api/blob/44e9e0dcc115c91f8b739684f4789a8310476bd9/signing/schemas.yaml#L448-L472
       payloadAttestationData* {.
@@ -1037,7 +1037,7 @@ func init*(t: typedesc[RestPublishedSignedBlockContents],
 
 func init*(t: typedesc[RestPublishedSignedBlockContents],
            contents: izar.BlockContents, root: Eth2Digest,
-           signature: ValidatorSig): RestPublishedSignedBlockContents =
+           signature: XMSSSignature): RestPublishedSignedBlockContents =
   RestPublishedSignedBlockContents(
     kind: ConsensusFork.Izar,
     izarData: izar.SignedBeaconBlock(
@@ -1273,7 +1273,7 @@ func init*(t: typedesc[Web3SignerRequest],
 
 func init*(t: typedesc[Web3SignerRequest], fork: Fork,
            genesis_validators_root: Eth2Digest,
-           data: gloas.ExecutionPayloadEnvelope,
+           data: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope,
            signingRoot: Opt[Eth2Digest] = Opt.none(Eth2Digest)
           ): Web3SignerRequest =
   Web3SignerRequest(
@@ -1282,7 +1282,13 @@ func init*(t: typedesc[Web3SignerRequest], fork: Fork,
       fork: fork, genesis_validators_root: genesis_validators_root
     )),
     signingRoot: signingRoot,
-    executionPayloadEnvelope: data
+    executionPayloadEnvelope:
+      when data is heze.ExecutionPayloadEnvelope:
+        Web3SignerForkedExecutionPayloadEnvelope(
+          kind: ConsensusFork.Heze, hezeData: data)
+      else:
+        Web3SignerForkedExecutionPayloadEnvelope(
+          kind: ConsensusFork.Gloas, gloasData: data)
   )
 
 func init*(t: typedesc[Web3SignerRequest], fork: Fork,

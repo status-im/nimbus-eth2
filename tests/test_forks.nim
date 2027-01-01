@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2021-2024 Status Research & Development GmbH
+# Copyright (c) 2021-2026 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -57,6 +57,11 @@ suite "Forked SSZ readers":
     cfg.BELLATRIX_FORK_EPOCH = Epoch(2)
     cfg.CAPELLA_FORK_EPOCH = Epoch(3)
     cfg.DENEB_FORK_EPOCH = Epoch(4)
+    cfg.ELECTRA_FORK_EPOCH = Epoch(5)
+    cfg.FULU_FORK_EPOCH = Epoch(6)
+    cfg.GLOAS_FORK_EPOCH = Epoch(7)
+    cfg.HEZE_FORK_EPOCH = Epoch(8)
+    cfg.IZAR_FORK_EPOCH = Epoch(9)
     cfg
 
   test "load phase0 state":
@@ -203,8 +208,33 @@ suite "Forked SSZ readers":
       testTrustedSignedBeaconBlock(
         capella.TrustedSignedBeaconBlock,   cfg.DENEB_FORK_EPOCH.start_slot)
 
+  proc testLaterForks() =
+    withAll(ConsensusFork):
+      when consensusFork >= ConsensusFork.Electra:
+        test "load " & consensusFork.toString() & " state":
+          testHashedBeaconState(
+            consensusFork.BeaconState,
+            cfg.consensusForkEpoch(consensusFork).start_slot)
+
+        test "load " & consensusFork.toString() & " block":
+          testTrustedSignedBeaconBlock(
+            consensusFork.TrustedSignedBeaconBlock,
+            cfg.consensusForkEpoch(consensusFork).start_slot)
+
+  testLaterForks()
+
   test "should raise on unknown data":
     let
       bytes = SSZ.encode(AttestationData())
     expect(SszError):
       discard newClone(readSszForkedSignedBeaconBlock(cfg, bytes))
+
+    let blck = (ref izar.TrustedSignedBeaconBlock)()
+    blck[].message.slot = cfg.IZAR_FORK_EPOCH.start_slot
+    let
+      blckBytes = SSZ.encode(blck[])
+      slotEnd = offsetSize + sizeof(blck.signature) + sizeof(Slot)
+    for length in [0, offsetSize - 1, offsetSize, slotEnd - 1, slotEnd]:
+      expect(SszError):
+        discard newClone(readSszForkedSignedBeaconBlock(
+          cfg, blckBytes.toOpenArray(0, length - 1)))

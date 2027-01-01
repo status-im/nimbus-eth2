@@ -217,6 +217,14 @@ proc installConfigApiHandlers*(router: var RestRouter, node: BeaconNode) =
             "0x" & $cfg.GLOAS_FORK_VERSION,
           GLOAS_FORK_EPOCH:
             Base10.toString(uint64(cfg.GLOAS_FORK_EPOCH)),
+          HEZE_FORK_VERSION:
+            "0x" & $cfg.HEZE_FORK_VERSION,
+          HEZE_FORK_EPOCH:
+            Base10.toString(uint64(cfg.HEZE_FORK_EPOCH)),
+          IZAR_FORK_VERSION:
+            "0x" & $cfg.IZAR_FORK_VERSION,
+          IZAR_FORK_EPOCH:
+            Base10.toString(uint64(cfg.IZAR_FORK_EPOCH)),
 
           SECONDS_PER_SLOT:
             Base10.toString(uint64(cfg.timeParams.SLOT_DURATION.seconds)),
@@ -276,6 +284,8 @@ proc installConfigApiHandlers*(router: var RestRouter, node: BeaconNode) =
             Base10.toString(REORG_PARENT_WEIGHT_THRESHOLD),
           REORG_MAX_EPOCHS_SINCE_FINALIZATION:
             Base10.toString(cfg.REORG_MAX_EPOCHS_SINCE_FINALIZATION),
+          ATTESTER_SLASHINGS_DISABLED_EPOCH:
+            Base10.toString(uint64(cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH)),
 
           DEPOSIT_CHAIN_ID:
             Base10.toString(cfg.DEPOSIT_CHAIN_ID),

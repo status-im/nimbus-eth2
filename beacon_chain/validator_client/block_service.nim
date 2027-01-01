@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2021-2026 Status Research & Development GmbH
+# Copyright (c) 2021-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -221,6 +221,8 @@ proc publishBlockV3(
         notice "Blinded block published", delay = delay
       else:
         warn "Blinded block was not accepted by beacon node"
+    elif consensusFork >= ConsensusFork.Izar:
+      warn "Block proposals not implemented for fork", consensusFork
     else:
       let
         blockRoot = hash_tree_root(
@@ -435,61 +437,70 @@ proc revealPayloadEnvelope(
     fork: Fork,
     validator: AttachedValidator
 ) {.async: (raises: [CancelledError]).} =
-  let envelope =
-    try:
-      (await vc.getExecutionPayloadEnvelope(slot, blockRoot)).valueOr:
-        warn "No payload envelope to reveal",
-             block_root = shortLog(blockRoot)
-        return
-    except ValidatorApiError as exc:
-      warn "Unable to fetch envelope to reveal",
-           reason = exc.getFailureReason()
-      return
+  withConsensusFork(vc.getConsensusFork(fork)):
+    when consensusFork >= ConsensusFork.Izar:
+      debugIzarComment "stub: reveal Izar payload envelope"
+    elif consensusFork >= ConsensusFork.Gloas:
+      let envelope =
+        try:
+          (await vc.getExecutionPayloadEnvelope(
+              consensusFork, slot, blockRoot)).valueOr:
+            warn "No payload envelope to reveal",
+                 block_root = shortLog(blockRoot)
+            return
+        except ValidatorApiError as exc:
+          warn "Unable to fetch envelope to reveal",
+               reason = exc.getFailureReason()
+          return
 
-  let signature =
-    (await validator.getExecutionPayloadEnvelopeSignature(
-      fork, vc.beaconGenesis.genesis_validators_root, slot, envelope)).valueOr:
-        warn "Unable to sign execution payload envelope", reason = error
-        return
+      let signature =
+        (await validator.getExecutionPayloadEnvelopeSignature(
+            fork, vc.beaconGenesis.genesis_validators_root,
+            slot, envelope)).valueOr:
+          warn "Unable to sign execution payload envelope", reason = error
+          return
 
-  let
-    signed = gloas.SignedExecutionPayloadEnvelope(
-      message: envelope, signature: signature)
-    accepted =
-      try:
-        await vc.publishExecutionPayloadEnvelope(
-          signed, vc.getConsensusFork(fork), vc.getMode()[FnKind.publishBlock])
-      except ValidatorApiError as exc:
-        warn "Unable to publish execution payload envelope",
-             reason = exc.getFailureReason()
-        return
-  if accepted:
-    notice "Execution payload envelope revealed",
-           block_root = shortLog(blockRoot)
-  else:
-    warn "Execution payload envelope was not accepted by beacon node"
+      let
+        signed = consensusFork.SignedExecutionPayloadEnvelope(
+          message: envelope, signature: signature)
+        accepted =
+          try:
+            await vc.publishExecutionPayloadEnvelope(
+              signed, consensusFork, vc.getMode()[FnKind.publishBlock])
+          except ValidatorApiError as exc:
+            warn "Unable to publish execution payload envelope",
+                 reason = exc.getFailureReason()
+            return
+      if accepted:
+        notice "Execution payload envelope revealed",
+               block_root = shortLog(blockRoot)
+      else:
+        warn "Execution payload envelope was not accepted by beacon node"
+    else:
+      raiseAssert "revealPayloadEnvelope unsupported in " & $consensusFork
 
 proc revealPayloadEnvelopeContents(
     vc: ValidatorClientRef,
     slot: Slot,
     blockRoot: Eth2Digest,
     fork: Fork,
-    consensusFork: ConsensusFork,
-    envelope: gloas.ExecutionPayloadEnvelope,
+    envelope: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope,
     kzg_proofs: fulu.KzgProofs,
     blobs: deneb.Blobs,
     validator: AttachedValidator
 ) {.async: (raises: [CancelledError]).} =
-  let 
+  const consensusFork = typeof(envelope).kind
+  let
     signature =
       (await validator.getExecutionPayloadEnvelopeSignature(
         fork, vc.beaconGenesis.genesis_validators_root, slot, envelope)).valueOr:
           warn "Unable to sign execution payload envelope", reason = error
           return
 
-    contents = gloas.SignedExecutionPayloadEnvelopeContents(
-      signed_execution_payload_envelope: gloas.SignedExecutionPayloadEnvelope(
-        message: envelope, signature: signature),
+    contents = consensusFork.SignedExecutionPayloadEnvelopeContents(
+      signed_execution_payload_envelope:
+        consensusFork.SignedExecutionPayloadEnvelope(
+          message: envelope, signature: signature),
       kzg_proofs: kzg_proofs,
       blobs: blobs)
     accepted =
@@ -546,24 +557,23 @@ proc publishBlockV4(
   case response.data.includePayload
   of true:
     withForkyProducedBlockContents(response.data.contents):
-      when consensusFork >= ConsensusFork.Gloas:
+      when consensusFork >= ConsensusFork.Izar:
+        warn "Block proposals not implemented for fork", consensusFork
+      elif consensusFork >= ConsensusFork.Gloas:
         let blockRoot = (await vc.signAndPublishBlock(
           slot, fork, genesisRoot, vindex, validator,
           forkyContents.`block`, response.builderUrl)).valueOr:
           return
-        when consensusFork >= ConsensusFork.Heze:
-          debugHezeComment "stub: reveal Heze payload envelope contents"
-          discard blockRoot
-        else:
-          await vc.revealPayloadEnvelopeContents(
-            slot, blockRoot, fork, consensusFork,
-            forkyContents.execution_payload_envelope,
-            forkyContents.kzg_proofs, forkyContents.blobs, validator)
+        await vc.revealPayloadEnvelopeContents(
+          slot, blockRoot, fork, forkyContents.execution_payload_envelope,
+          forkyContents.kzg_proofs, forkyContents.blobs, validator)
       else:
         warn "produceBlockV4 returned a pre-Gloas block"
   of false:
     withBlck(response.data.blck):
-      when consensusFork >= ConsensusFork.Gloas:
+      when consensusFork >= ConsensusFork.Izar:
+        warn "Block proposals not implemented for fork", consensusFork
+      elif consensusFork >= ConsensusFork.Gloas:
         let blockRoot = (await vc.signAndPublishBlock(
           slot, fork, genesisRoot, vindex, validator, forkyBlck,
           response.builderUrl)).valueOr:

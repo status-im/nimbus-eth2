@@ -247,7 +247,7 @@ proc getExistingSyncAggregate(
 
   dag.getExistingForkedBlock(bid).isErrOr:
     let res = withBlck(value):
-      when consensusFork >= ConsensusFork.Altair:
+      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
         forkyBlck.sync_aggregate()
       else:
         return Opt.none(SyncAggregate)
@@ -264,7 +264,7 @@ proc getExistingLightClientBlockData(
 
   dag.getExistingForkedBlock(bid).isErrOr:
     withBlck(value):
-      when consensusFork >= ConsensusFork.Altair and
+      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar and
           lcDataForkAtConsensusFork(consensusFork) <= lcDataFork:
         return Opt.some forkyBlck.toLightClientBlockData(lcDataFork)
       else: raiseAssert "Unreachable"
@@ -456,7 +456,7 @@ proc createLightClientUpdate(
         Opt.none(BlockSlotId)
     has_finality =
       finalized_bsi.isSome and
-      finalized_bsi.get.bid.slot >= dag.lcDataStore.cache.tailSlot
+      finalized_bsi.get.bid.slot >= max(dag.tail.slot, dag.backfill.slot)
     meta = LightClientUpdateMetadata(
       attested_slot: attested_slot,
       finalized_slot: finalized_bsi.valueOr(default(BlockSlotId)).bid.slot,
@@ -466,6 +466,9 @@ proc createLightClientUpdate(
       num_active_participants: num_active_participants)
     is_better = is_better_data(
       meta, attested_data.current_period_best_update[].toMeta())
+  if not has_finality and
+      signature_slot >= dag.lcDataStore.cache.sealTailSlot:
+    dag.lcDataStore.cache.sealTailSlot = signature_slot + 1
   if not is_better:
     dag.cacheLightClientData(state, blck,
       finalized_checkpoint = finalized_checkpoint,
@@ -564,7 +567,7 @@ proc createLightClientBootstrap(
     period = bid.slot.sync_committee_period
   if not dag.lcDataStore.db.hasSyncCommittee(period):
     let didPutSyncCommittee = withState(dag.headState):
-      when consensusFork >= ConsensusFork.Altair:
+      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
         if period == forkyState.data.slot.sync_committee_period:
           dag.lcDataStore.db.putSyncCommittee(
             period, forkyState.data.current_sync_committee)
@@ -580,7 +583,7 @@ proc createLightClientBootstrap(
           tmpState[], period)
       dag.lcDataStore.db.putSyncCommittee(period, syncCommittee)
   withBlck(bdata):
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       const lcDataFork = lcDataForkAtConsensusFork(consensusFork)
       var header = ForkedLightClientHeader(kind: lcDataFork)
       let blockData =
@@ -647,7 +650,7 @@ proc initLightClientBootstrapForPeriod(
         res.err()
         continue
       withStateAndBlck(tmpState[], bdata):
-        when consensusFork >= ConsensusFork.Altair:
+        when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
           const lcDataFork = lcDataForkAtConsensusFork(consensusFork)
           if not dag.lcDataStore.db.hasSyncCommittee(period):
             dag.lcDataStore.db.putSyncCommittee(
@@ -712,7 +715,7 @@ proc initLightClientUpdateForPeriod(
           break
         numParticipants =
           withBlck(bdata):
-            when consensusFork >= ConsensusFork.Altair:
+            when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
               forkyBlck.message.body.sync_aggregate.num_active_participants
             else: raiseAssert "Unreachable"
       if numParticipants >= maxParticipants:
@@ -783,7 +786,7 @@ proc initLightClientUpdateForPeriod(
             continue
         else:
           continue
-    if pendingFinalizedBsi.bid.slot >= lowSlot:
+    if pendingFinalizedBsi.bid.slot >= periodStartSlot:
       finalizedBsi = pendingFinalizedBsi
       break
     if signatureBid == maxParticipantsBid:
@@ -799,7 +802,7 @@ proc initLightClientUpdateForPeriod(
       dag.handleUnexpectedLightClientError(bid.slot)
       return err()
     withStateAndBlck(updatedState, bdata):
-      when consensusFork >= ConsensusFork.Altair:
+      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
         const lcDataFork = lcDataForkAtConsensusFork(consensusFork)
         update = ForkedLightClientUpdate.init lcDataFork.LightClientUpdate(
           attested_header: forkyBlck.toLightClientHeader(lcDataFork),
@@ -839,7 +842,7 @@ proc initLightClientUpdateForPeriod(
     dag.handleUnexpectedLightClientError(signatureBid.slot)
     return err()
   withBlck(bdata):
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       withForkyUpdate(update):
         when lcDataFork > LightClientDataFork.None:
           forkyUpdate.sync_aggregate =
@@ -858,13 +861,22 @@ proc initLightClientDataForPeriod(
   if dag.lcDataStore.db.isPeriodSealed(period):
     return ok()
   let
-    fullPeriodCovered = (dag.finalizedHead.slot >= (period + 1).start_slot)
     res1 = dag.initLightClientBootstrapForPeriod(period)
     res2 = dag.initLightClientUpdateForPeriod(period)
   if res1.isErr or res2.isErr:
     return err()
+  let
+    lowSlot = max(period.start_slot, dag.cfg.ALTAIR_FORK_EPOCH.start_slot)
+    fullPeriodCovered =
+      max(dag.tailStateSlot, dag.backfill.slot) <= lowSlot and
+      dag.finalizedHead.slot >= (period + 1).start_slot
   if fullPeriodCovered:
-    dag.lcDataStore.db.sealPeriod(period)
+    let
+      update = dag.lcDataStore.db.getBestUpdate(period)
+      meta = update.toMeta()
+    if meta.has_finality and
+        hasSupermajoritySyncParticipation(meta.num_active_participants):
+      dag.lcDataStore.db.sealPeriod(period)
   ok()
 
 proc loadHead(dag: ChainDAGRef, head: BlockRef): Opt[void] =
@@ -886,7 +898,7 @@ proc loadHead(dag: ChainDAGRef, head: BlockRef): Opt[void] =
     let bdata = dag.getForkedBlock(bid).valueOr:
       return false
     withBlck(bdata):
-      when consensusFork >= ConsensusFork.Altair:
+      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
         forkyBlck.message.body.sync_aggregate == sync_aggregate
       else:
         false
@@ -927,7 +939,7 @@ proc loadHead(dag: ChainDAGRef, head: BlockRef): Opt[void] =
       result.err()
       continue
     withStateAndBlck(dag.clearanceState, bdata):
-      when consensusFork >= ConsensusFork.Altair:
+      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
         if i == blocks.high:
           let
             finalized_checkpoint = newClone forkyState.data.finalized_checkpoint
@@ -949,6 +961,14 @@ proc loadHead(dag: ChainDAGRef, head: BlockRef): Opt[void] =
                 best[].reset()  # Cached data is too recent or from other branch
               else:
                 discard  # Cached data is ancestor of `bid`
+          if best[].kind > LightClientDataFork.None and
+              bid.slot >= dag.lcDataStore.cache.sealTailSlot:
+            let
+              meta = best[].toMeta()
+              has_supermajority =
+                hasSupermajoritySyncParticipation(meta.num_active_participants)
+            if not meta.has_finality or not has_supermajority:
+              dag.lcDataStore.cache.sealTailSlot = bid.slot + 1
           dag.cacheLightClientData(forkyState, forkyBlck,
             finalized_checkpoint = finalized_checkpoint,
             current_period_best_update = best,
@@ -977,7 +997,7 @@ proc initLightClientDataCache*(dag: ChainDAGRef) =
     dag.targetLightClientTailSlot,
     max(
       # State availability, needed for `cacheLightClientData`
-      dag.tail.slot,
+      dag.tailStateSlot,
       # Block availability, needed for `LightClientHeader.execution_branch`
       dag.backfill.slot))
 
@@ -1062,7 +1082,7 @@ proc processNewBlockForLightClient*(
     return
 
   const consensusFork = typeof(signedBlock).kind
-  when consensusFork >= ConsensusFork.Altair:
+  when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
     template forkyState: untyped = state.forky(consensusFork)
     dag.createLightClientUpdate(forkyState, signedBlock, parentBid)
   else:
@@ -1073,22 +1093,27 @@ proc processHeadChangeForLightClient*(dag: ChainDAGRef) =
   ## Note that `dag.finalizedHead` is not yet updated when this is called.
   if not dag.shouldImportLcData:
     return
-  if dag.head.slot < dag.lcDataStore.cache.tailSlot:
+  let tailSlot = dag.lcDataStore.cache.tailSlot
+  if dag.head.slot < tailSlot:
     return
 
   # Commit best light client data for non-finalized periods
   let
     headPeriod = dag.head.slot.sync_committee_period
-    lowSlot = max(dag.lcDataStore.cache.tailSlot, dag.finalizedHead.slot)
+    lowSlot = max(tailSlot, dag.finalizedHead.slot)
     lowPeriod = lowSlot.sync_committee_period
+    lowBlockSlot = max(tailSlot, dag.finalizedHead.blck.slot)
   var blck = dag.head
   for period in countdown(headPeriod, lowPeriod):
     blck = blck.get_ancestor((period + 1).start_slot - 1)
-    if blck == nil or blck.slot < lowSlot:
+    if blck == nil or blck.slot < lowBlockSlot:
       break
-    dag.lcDataStore.db.putBestUpdate(
-      blck.slot.sync_committee_period,
-      dag.getLightClientData(blck.bid).current_period_best_update[])
+    if blck.slot < period.start_slot:
+      const update = default(ForkedLightClientUpdate)
+      dag.lcDataStore.db.putBestUpdate(period, update)
+    else:
+      dag.lcDataStore.db.putBestUpdate(
+        period, dag.getLightClientData(blck.bid).current_period_best_update[])
 
   # Update latest light client data
   template latest(): untyped = dag.lcDataStore.cache.latest
@@ -1175,7 +1200,9 @@ proc processFinalizationForLightClient*(
     newFinalizedPeriod = dag.finalizedHead.slot.sync_committee_period
   if newFinalizedPeriod > oldFinalizedPeriod:
     for period in countdown(newFinalizedPeriod - 1, oldFinalizedPeriod):
-      if dag.lcDataStore.cache.tailSlot > period.start_slot:
+      let tailSlot = max(
+        dag.lcDataStore.cache.tailSlot, dag.lcDataStore.cache.sealTailSlot)
+      if tailSlot > period.start_slot:
         break
       debug "Best LC update sealed",
         period, update = dag.lcDataStore.db.getBestUpdate(period)
@@ -1224,7 +1251,7 @@ proc getLightClientBootstrap(
     let tmpState = assignClone(dag.headState)
     dag.withUpdatedExistingState(tmpState[], bsi) do:
       withState(updatedState):
-        when consensusFork >= ConsensusFork.Altair:
+        when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
           const lcDataFork = lcDataForkAtConsensusFork(consensusFork)
           if not dag.lcDataStore.db.hasSyncCommittee(period):
             dag.lcDataStore.db.putSyncCommittee(
@@ -1329,3 +1356,63 @@ func getLightClientOptimisticUpdate*(
       0
   if numParticipants < MIN_SYNC_COMMITTEE_PARTICIPANTS:
     return default(ForkedLightClientOptimisticUpdate)
+
+func checkpointSlot(data: ForkyLightClientEpochData): Opt[Slot] =
+  for i in countdown(data.block_data.high, data.block_data.low):
+    if data.block_data[i] != static(default(typeof(data.block_data[i]))):
+      return Opt.some(data.epoch.start_slot - (SLOTS_PER_EPOCH - 1 - i.uint64))
+  Opt.none(Slot)
+
+func isLastCheckpointOfPeriod(dag: ChainDAGRef, slot: Slot): bool =
+  let nextPeriodEpoch = (slot.sync_committee_period + 1).start_epoch
+  if dag.finalizedHead.slot.epoch < nextPeriodEpoch:
+    return false
+  let previous = dag.getBlockIdAtSlot((nextPeriodEpoch - 1).start_slot).valueOr:
+    return false
+  if previous.bid.slot > slot:
+    return false
+  let checkpoint = dag.getBlockIdAtSlot(nextPeriodEpoch.start_slot).valueOr:
+    return false
+  if checkpoint.isProposed:
+    previous.bid.slot == slot
+  else:
+    checkpoint.bid.slot == slot
+
+proc getLightClientEpochData*(
+    dag: ChainDAGRef, epoch: Epoch): ForkedLightClientEpochData =
+  result.toLightClientBackfillData = dag.lcDataStore.db.getBackfillData(epoch)
+  withForkyEpochData(result):
+    when lcDataFork > LightClientDataFork.None:
+      let slot = forkyEpochData.checkpointSlot.valueOr:
+        return
+      if dag.isLastCheckpointOfPeriod(slot):
+        template committees: untyped =
+          forkyEpochData.bootstrap_data.current_sync_committee
+        let period = slot.sync_committee_period
+        doAssert committees.setLenUninit(1)
+        dag.lcDataStore.db.getSyncCommittee(period, committees[0]).isOkOr:
+          error "Sync committee failed to load unexpectedly", epoch, period
+          doAssert strictVerification notin dag.updateFlags
+          return default(ForkedLightClientEpochData)
+      forkyEpochData.bootstrap_data.current_sync_committee_branch =
+        getCurrentSyncCommitteeBranch[lcDataFork.CurrentSyncCommitteeBranch](
+            dag.lcDataStore.db, slot).valueOr:
+          error "Committee branch failed to load unexpectedly", epoch, slot
+          doAssert strictVerification notin dag.updateFlags
+          return default(ForkedLightClientEpochData)
+      when lcDataFork >= LightClientDataFork.Capella:
+        let header = getHeader[lcDataFork.LightClientHeader](
+            dag.lcDataStore.db, slot)
+        if header.isNone:
+          error "Header failed to load unexpectedly", epoch, slot
+          doAssert strictVerification notin dag.updateFlags
+          return default(ForkedLightClientEpochData)
+        when lcDataFork >= LightClientDataFork.Gloas:
+          forkyEpochData.bootstrap_data.execution_block_hash =
+            header.get.execution_block_hash
+        else:
+          forkyEpochData.bootstrap_data.execution.assign(header.get.execution)
+        forkyEpochData.bootstrap_data.execution_branch =
+          header.get.execution_branch
+    else:
+      debug "LC epoch data unavailable: Backfill data not cached", epoch

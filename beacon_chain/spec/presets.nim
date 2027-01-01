@@ -147,6 +147,7 @@ type
     REORG_HEAD_WEIGHT_THRESHOLD*: uint64
     # TODO REORG_PARENT_WEIGHT_THRESHOLD*: uint64
     REORG_MAX_EPOCHS_SINCE_FINALIZATION*: uint64
+    ATTESTER_SLASHINGS_DISABLED_EPOCH*: Epoch
 
     # Deposit contract
     DEPOSIT_CHAIN_ID*: uint64
@@ -196,7 +197,14 @@ type
     CHURN_LIMIT_QUOTIENT_GLOAS*: uint64
     CONSOLIDATION_CHURN_LIMIT_QUOTIENT*: uint64
     MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS*: uint64
-    MIN_TRANSACTION_GAS*: uint64 # todo: expose in API
+    MIN_TRANSACTION_GAS*: uint64
+
+    # Izar
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY*: uint64
+    ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR*: uint64
+    CORE_SIZE*: uint64
+    ORBIT_SIZE*: uint64
+    CORE_ENTRY_CHURN_LIMIT_QUOTIENT*: uint64
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD*: uint64
@@ -366,6 +374,7 @@ when const_preset == "mainnet":
     # ---------------------------------------------------------------
     REORG_HEAD_WEIGHT_THRESHOLD: 20,
     REORG_MAX_EPOCHS_SINCE_FINALIZATION: 2,
+    ATTESTER_SLASHINGS_DISABLED_EPOCH: FAR_FUTURE_EPOCH,
 
     # Deposit contract
     # ---------------------------------------------------------------
@@ -440,6 +449,18 @@ when const_preset == "mainnet":
     VALIDATOR_CUSTODY_REQUIREMENT: 8,
     BALANCE_PER_ADDITIONAL_CUSTODY_GROUP: 32000000000'u64,
     MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS: 4096,
+
+    # Izar
+    # 2**11 (= 2,048) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 2048,
+    # 2**11 (= 2,048)
+    ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR: 2048'u64,
+    # 5 * 2**10 (= 5,120) validators
+    CORE_SIZE: 5120'u64,
+    # 1 * 2**10 (= 1,024) validators
+    ORBIT_SIZE: 1024'u64,
+    # 2**15 (= 32,768)
+    CORE_ENTRY_CHURN_LIMIT_QUOTIENT: 32768'u64,
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
@@ -583,6 +604,7 @@ elif const_preset == "gnosis":
     # ---------------------------------------------------------------
     REORG_HEAD_WEIGHT_THRESHOLD: 20,
     REORG_MAX_EPOCHS_SINCE_FINALIZATION: 2,
+    ATTESTER_SLASHINGS_DISABLED_EPOCH: FAR_FUTURE_EPOCH,
 
     # Deposit contract
     # ---------------------------------------------------------------
@@ -654,6 +676,18 @@ elif const_preset == "gnosis":
     MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS: 256000000000'u64,
     # 2**12 (=4096)
     MIN_TRANSACTION_GAS: 4096'u64,
+
+    # Izar
+    # 2**11 (= 2,048) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 2048,
+    # 2**11 (= 2,048)
+    ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR: 2048'u64,
+    # 5 * 2**10 (= 5,120) validators
+    CORE_SIZE: 5120'u64,
+    # 1 * 2**10 (= 1,024) validators
+    ORBIT_SIZE: 1024'u64,
+    # 2**15 (= 32,768)
+    CORE_ENTRY_CHURN_LIMIT_QUOTIENT: 32768'u64,
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
@@ -792,6 +826,7 @@ elif const_preset == "minimal":
     # ---------------------------------------------------------------
     REORG_HEAD_WEIGHT_THRESHOLD: 20,
     REORG_MAX_EPOCHS_SINCE_FINALIZATION: 2,
+    ATTESTER_SLASHINGS_DISABLED_EPOCH: Epoch(uint64.high),
 
     # Deposit contract
     # ---------------------------------------------------------------
@@ -867,6 +902,18 @@ elif const_preset == "minimal":
     MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS: 128000000000'u64,
     # 2**12 (=4096)
     MIN_TRANSACTION_GAS: 4096'u64,
+
+    # Izar
+    # 2**11 (= 2,048) epochs
+    UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY: 2048,
+    # [customized] 2**3 (= 8)
+    ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR: 8'u64,
+    # [customized] 7 * 2**5 (= 224) validators
+    CORE_SIZE: 224'u64,
+    # [customized] 1 * 2**5 (= 32) validators
+    ORBIT_SIZE: 32'u64,
+    # [customized] 2**4 (= 16)
+    CORE_ENTRY_CHURN_LIMIT_QUOTIENT: 16'u64,
 
     # Fast Confirmation Rule
     CONFIRMATION_BYZANTINE_THRESHOLD: 25,
@@ -1128,6 +1175,7 @@ proc readRuntimeConfig*(
   checkCompatibility MESSAGE_DOMAIN_INVALID_SNAPPY
   checkCompatibility MESSAGE_DOMAIN_VALID_SNAPPY
   checkCompatibility ATTESTATION_SUBNET_COUNT
+  checkCompatibility ATTESTATION_SUBNET_COUNT_IZAR
   checkCompatibility ATTESTATION_SUBNET_EXTRA_BITS
   checkCompatibility ATTESTATION_SUBNET_PREFIX_BITS
 

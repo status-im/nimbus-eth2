@@ -476,8 +476,9 @@ when IsMainnetSupported or IsGnosisSupported:
     case metadata.genesis.kind
     of BakedIn:
       try:
+        const numHeaderBytes = fixedPortionSize(BeaconStateHeader)
         let header = SSZ.decode(
-          toOpenArray(metadata.genesis.bakedBytes, 0, sizeof(BeaconStateHeader) - 1),
+          toOpenArray(metadata.genesis.bakedBytes, 0, numHeaderBytes - 1),
           BeaconStateHeader)
         Opt.some header.genesis_validators_root
       except SerializationError:

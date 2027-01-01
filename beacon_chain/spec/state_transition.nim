@@ -151,6 +151,8 @@ func process_slot*(
 
 func clear_epoch_from_cache(cache: var StateCache, epoch: Epoch) =
   cache.total_active_balance.del epoch
+  cache.total_active_stake.del epoch
+  cache.total_core_balance.del epoch
   cache.shuffled_active_validator_indices.del epoch
 
   for slot in epoch.slots():
@@ -372,95 +374,98 @@ proc makeBeaconBlockWithRewards*(
   ## be used for the parent_root value, and the slot will be take from
   ## state.slot meaning process_slots must be called up to the slot for which
   ## the block is to be created.
-  type
-    MaybeBlindedBeaconBlock = consensusFork.BeaconBlock(type(execution_payload))
-    MaybeBlindedBlockBody = typeof(declval(MaybeBlindedBeaconBlock).body)
+  when consensusFork >= ConsensusFork.Izar:
+    err("makeBeaconBlockWithRewards: not implemented for Izar")
+  else:
+    type
+      MaybeBlindedBeaconBlock = consensusFork.BeaconBlock(type(execution_payload))
+      MaybeBlindedBlockBody = typeof(declval(MaybeBlindedBeaconBlock).body)
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.2/specs/phase0/validator.md#preparing-for-a-beaconblock
-  var blck = MaybeBlindedBeaconBlock(
-    slot: state.data.slot,
-    proposer_index: proposer_index.uint64,
-    parent_root: state.latest_block_root,
-    body: MaybeBlindedBlockBody(
-      randao_reveal: randao_reveal,
-      graffiti: graffiti,
-      proposer_slashings:
-        when consensusFork >= ConsensusFork.Gloas:
-          validator_changes.proposer_slashings
-        else:
-          List[ProposerSlashing, Limit MAX_PROPOSER_SLASHINGS](
-            validator_changes.proposer_slashings),
-      attester_slashings:
-        validator_changes.toAttesterSlashings(consensusFork),
-      attestations:
-        when consensusFork >= ConsensusFork.Gloas:
-          toGloasAttestations(attestations)
-        else:
-          attestations.toList(),
-      voluntary_exits:
-        when consensusFork >= ConsensusFork.Gloas:
-          validator_changes.voluntary_exits
-        else:
-          List[SignedVoluntaryExit, Limit MAX_VOLUNTARY_EXITS](
-            validator_changes.voluntary_exits),
-    ),
-  )
+    # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.2/specs/phase0/validator.md#preparing-for-a-beaconblock
+    var blck = MaybeBlindedBeaconBlock(
+      slot: state.data.slot,
+      proposer_index: proposer_index.uint64,
+      parent_root: state.latest_block_root,
+      body: MaybeBlindedBlockBody(
+        randao_reveal: randao_reveal,
+        graffiti: graffiti,
+        proposer_slashings:
+          when consensusFork >= ConsensusFork.Gloas:
+            validator_changes.proposer_slashings
+          else:
+            List[ProposerSlashing, Limit MAX_PROPOSER_SLASHINGS](
+              validator_changes.proposer_slashings),
+        attester_slashings:
+          validator_changes.toAttesterSlashings(consensusFork),
+        attestations:
+          when consensusFork >= ConsensusFork.Gloas:
+            toGloasAttestations(attestations)
+          else:
+            attestations.toList(),
+        voluntary_exits:
+          when consensusFork >= ConsensusFork.Gloas:
+            validator_changes.voluntary_exits
+          else:
+            List[SignedVoluntaryExit, Limit MAX_VOLUNTARY_EXITS](
+              validator_changes.voluntary_exits),
+      ),
+    )
 
-  when consensusFork < ConsensusFork.Heze:
-    blck.body.eth1_data = eth1_data
-    blck.body.deposits =
-      when consensusFork == ConsensusFork.Gloas:
-        deposits
+    when consensusFork < ConsensusFork.Heze:
+      blck.body.eth1_data = eth1_data
+      blck.body.deposits =
+        when consensusFork == ConsensusFork.Gloas:
+          deposits
+        else:
+          List[Deposit, Limit MAX_DEPOSITS](deposits)
+
+    # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/altair/validator.md#preparing-a-beaconblock
+    when consensusFork >= ConsensusFork.Altair:
+      blck.body.sync_aggregate = sync_aggregate
+
+    # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/bellatrix/validator.md#block-proposal
+    when consensusFork >= ConsensusFork.Bellatrix and
+        consensusFork < ConsensusFork.Gloas:
+      when execution_payload is ForkyExecutionPayloadHeader:
+        blck.body.execution_payload_header = execution_payload
       else:
-        List[Deposit, Limit MAX_DEPOSITS](deposits)
+        blck.body.execution_payload = execution_payload
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/altair/validator.md#preparing-a-beaconblock
-  when consensusFork >= ConsensusFork.Altair:
-    blck.body.sync_aggregate = sync_aggregate
+    # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/capella/validator.md#block-proposal
+    when consensusFork >= ConsensusFork.Gloas:
+      blck.body.bls_to_execution_changes = validator_changes.bls_to_execution_changes
+    elif consensusFork >= ConsensusFork.Capella:
+      blck.body.bls_to_execution_changes =
+        capella.SignedBLSToExecutionChangeList(
+          validator_changes.bls_to_execution_changes)
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/bellatrix/validator.md#block-proposal
-  when consensusFork >= ConsensusFork.Bellatrix and
-      consensusFork < ConsensusFork.Gloas:
-    when execution_payload is ForkyExecutionPayloadHeader:
-      blck.body.execution_payload_header = execution_payload
-    else:
-      blck.body.execution_payload = execution_payload
+    # https://github.com/ethereum/consensus-specs/blob/v1.3.0/specs/deneb/validator.md#constructing-the-beaconblockbody
+    when consensusFork >= ConsensusFork.Deneb and
+        consensusFork < ConsensusFork.Gloas:
+      blck.body.blob_kzg_commitments = kzg_commitments
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/capella/validator.md#block-proposal
-  when consensusFork >= ConsensusFork.Gloas:
-    blck.body.bls_to_execution_changes = validator_changes.bls_to_execution_changes
-  elif consensusFork >= ConsensusFork.Capella:
-    blck.body.bls_to_execution_changes =
-      capella.SignedBLSToExecutionChangeList(
-        validator_changes.bls_to_execution_changes)
+    when consensusFork >= ConsensusFork.Electra and
+        consensusFork < ConsensusFork.Gloas:
+      blck.body.execution_requests = execution_requests
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.3.0/specs/deneb/validator.md#constructing-the-beaconblockbody
-  when consensusFork >= ConsensusFork.Deneb and
-      consensusFork < ConsensusFork.Gloas:
-    blck.body.blob_kzg_commitments = kzg_commitments
+    when consensusFork >= ConsensusFork.Gloas:
+      blck.body.signed_execution_payload_bid =
+        signed_execution_payload_bid
 
-  when consensusFork >= ConsensusFork.Electra and
-      consensusFork < ConsensusFork.Gloas:
-    blck.body.execution_requests = execution_requests
+    when consensusFork >= ConsensusFork.Gloas:
+      blck.body.payload_attestations = payload_attestations
 
-  when consensusFork >= ConsensusFork.Gloas:
-    blck.body.signed_execution_payload_bid =
-      signed_execution_payload_bid
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/validator.md#parent-execution-requests
+    when consensusFork >= ConsensusFork.Gloas:
+      blck.body.parent_execution_requests = parent_execution_requests
 
-  when consensusFork >= ConsensusFork.Gloas:
-    blck.body.payload_attestations = payload_attestations
+    let rewards =
+      ?process_block(cfg, state.data, blck.asSigVerified(), verificationFlags, cache)
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/validator.md#parent-execution-requests
-  when consensusFork >= ConsensusFork.Gloas:
-    blck.body.parent_execution_requests = parent_execution_requests
+    state.root = hash_tree_root(state.data)
+    blck.state_root = state.root
 
-  let rewards =
-    ?process_block(cfg, state.data, blck.asSigVerified(), verificationFlags, cache)
-
-  state.root = hash_tree_root(state.data)
-  blck.state_root = state.root
-
-  ok((blck: blck, rewards: rewards))
+    ok((blck: blck, rewards: rewards))
 
 proc makeBeaconBlock*[EP: ForkyExecutionPayload | ForkyExecutionPayloadHeader](
     cfg: RuntimeConfig,

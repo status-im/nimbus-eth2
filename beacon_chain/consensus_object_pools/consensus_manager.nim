@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -311,9 +311,13 @@ proc getFeeRecipient*(
   let validator =
     if validatorIdx.isSome():
       withState(self.dag.headState):
-        if validatorIdx.get < forkyState.data.validators.lenu64:
-          Opt.some forkyState.data.validators.item(validatorIdx.get)
+        when consensusFork < ConsensusFork.Izar:
+          if validatorIdx.get < forkyState.data.validators.lenu64:
+            Opt.some forkyState.data.validators.item(validatorIdx.get)
+          else:
+            Opt.none Validator
         else:
+          debugIzarComment "fee recipient fallback needs `execution_address`"
           Opt.none Validator
     else:
       Opt.none Validator
@@ -339,7 +343,8 @@ func pendingBuilderPayment(
     Opt.none(BuilderPendingWithdrawal)
 
 proc prepareNextSlot*(
-    self: ref ConsensusManager, proposalSlot: Slot, deadline: DeadlineFuture
+    self: ref ConsensusManager, proposalSlot: Slot,
+    preferences: Opt[ProposerPreferences], deadline: DeadlineFuture
 ) {.async: (raises: [CancelledError]).} =
   ## Send a "warm-up" forkchoiceUpdated to the execution client, assuming that
   ## `clearanceState` has been updated to the expected epoch of the proposal -
@@ -368,6 +373,8 @@ proc prepareNextSlot*(
 
   debug "Prepared clearance state for next block",
     nextBsi, updateStateDur = Moment.now() - startTick
+
+  discard dag.getEpochRef(head, proposalSlot.epoch, false)
 
   if self.forkchoiceInflight:
     debug "Skipping proposal fcU, forkchoiceUpdated already in flight", proposalSlot
@@ -399,9 +406,14 @@ proc prepareNextSlot*(
         # state, then its `get_randao_mix` will remain unchanged as well, as it is
         # constant until the next block.
         prevRandao = get_randao_mix(forkyState.data, get_current_epoch(forkyState.data))
-        feeRecipient = self[].getFeeRecipient(
-          nextProposer, Opt.some(validatorIndex), proposalSlot.epoch
-        )
+        feeRecipient =
+          if preferences.isSome:
+            preferences.get.fee_recipient
+          else:
+            debugHezeComment "rm fee recipient fallback"
+            self[].getFeeRecipient(
+              nextProposer, Opt.some(validatorIndex), proposalSlot.epoch
+            )
         beaconHead = self.attestationPool[].getBeaconHead(head)
         executionHead =
           when consensusFork >= ConsensusFork.Gloas:
@@ -416,6 +428,14 @@ proc prepareNextSlot*(
 
       if executionHead.isZero:
         return
+
+      when consensusFork >= ConsensusFork.Gloas:
+        let targetGasLimit =
+          if preferences.isSome:
+            preferences.get.target_gas_limit
+          else:
+            debugHezeComment "rm gas limit fallback"
+            self[].getGasLimit(nextProposer)
 
       let
         withdrawals =
@@ -439,7 +459,7 @@ proc prepareNextSlot*(
           when consensusFork >= ConsensusFork.Gloas:
             PayloadAttributesV4.init(timestamp, prevRandao, feeRecipient,
               withdrawals, beaconHead.blck.bid.root, proposalSlot,
-              self[].getGasLimit(nextProposer))
+              targetGasLimit)
           else:
             # https://github.com/ethereum/execution-apis/blob/v1.0.0-beta.4/src/engine/cancun.md#payloadattributesv3
             PayloadAttributesV3.init(timestamp, prevRandao, feeRecipient,
@@ -467,7 +487,7 @@ proc prepareNextSlot*(
                 withdrawals: withdrawals,
                 parent_beacon_block_root: beaconHead.blck.bid.root,
                 slot_number: uint64(proposalSlot),
-                target_gas_limit: self[].getGasLimit(nextProposer)))))
+                target_gas_limit: targetGasLimit))))
     elif consensusFork in ConsensusFork.Phase0 .. ConsensusFork.Deneb:
       debug "Not producing blocks in pre-Electra fork"
     else:

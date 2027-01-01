@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -545,8 +545,7 @@ proc forkIndex(
   elif fork == ConsensusFork.Gloas:
     prop.gloasIndex
   elif fork == ConsensusFork.Heze:
-    debugHezeComment "add hezeIndex to ProvenProperty"
-    prop.gloasIndex
+    prop.hezeIndex
   elif fork == ConsensusFork.Izar:
     debugIzarComment "add izarIndex to ProvenProperty"
     prop.gloasIndex
@@ -827,8 +826,7 @@ proc getExecutionPayloadEnvelopeSignature*(v: AttachedValidator, fork: Fork,
                               genesis_validators_root: Eth2Digest,
                               slot: Slot,
                               envelope: gloas.ExecutionPayloadEnvelope |
-                                        heze.ExecutionPayloadEnvelope |
-                                        izar.ExecutionPayloadEnvelope,
+                                        heze.ExecutionPayloadEnvelope,
                              ): Future[SignatureResult]
                              {.async: (raises: [CancelledError]).} =
   case v.kind
@@ -838,14 +836,16 @@ proc getExecutionPayloadEnvelopeSignature*(v: AttachedValidator, fork: Fork,
         fork, genesis_validators_root, slot.epoch, envelope,
         v.data.privateKey).toValidatorSig())
   of ValidatorKind.Remote:
-    when typeof(envelope).kind >= ConsensusFork.Heze:
-      debugHezeComment "remote signing of Heze execution payload envelopes"
-      debugIzarComment "remote signing of Izar execution payload envelopes"
-      SignatureResult.err(
-        "Remote signing of Heze execution payload envelopes not supported")
-    else:
-      await v.signData(
-        Web3SignerRequest.init(fork, genesis_validators_root, envelope))
+    await v.signData(
+      Web3SignerRequest.init(fork, genesis_validators_root, envelope))
+
+proc getExecutionPayloadEnvelopeSignature*(
+    v: AttachedValidator, fork: Fork, genesis_validators_root: Eth2Digest,
+    slot: Slot, envelope: izar.ExecutionPayloadEnvelope
+): Future[Result[XMSSSignature, string]]
+    {.async: (raises: [CancelledError]).} =
+  debugIzarComment "needs xmss_sign"
+  err("Signing of Izar execution payload envelopes not supported")
 
 proc getProposerPreferencesSignature*(v: AttachedValidator, fork: Fork,
                               genesis_validators_root: Eth2Digest,

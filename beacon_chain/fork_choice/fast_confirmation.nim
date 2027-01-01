@@ -15,7 +15,8 @@ import
 from ../consensus_object_pools/blockchain_dag import
   ForkChoiceInfoOffset, fork_choice_balances,
   slashed, effective_balance, unslashed_balance,
-  getBlockIdAtSlot, getBlockRef, getEpochRef, getShufflingRef
+  getBlockIdAtSlot, getBlockRef, getEpochRef, getShufflingRef,
+  get_fork_choice_balances
 
 from ../spec/beaconstate import latest_block_root
 
@@ -757,8 +758,14 @@ proc get_current_target_info*(
     else:
       nil
   if state != nil:
-    result.ok self.get_current_target_info(
-      roots, shufflingRef, state[].validators, current_slot)
+    withState(state[]):
+      when consensusFork >= ConsensusFork.Izar:
+        result.ok self.get_current_target_info(
+          roots, shufflingRef, get_fork_choice_balances(forkyState.data),
+          current_slot)
+      else:
+        result.ok self.get_current_target_info(
+          roots, shufflingRef, forkyState.data.validators.asSeq, current_slot)
   else:
     let epochRef = dag.getEpochRef(blck, current_epoch, false).valueOr:
       return err ForkChoiceError(

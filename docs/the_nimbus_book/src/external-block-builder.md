@@ -52,7 +52,7 @@ Additionally, the URL of the service exposing the [builder API](https://ethereum
 
 ## Useful resources
 
-- [EthStaker MEV setup guide](https://github.com/eth-educators/ethstaker-guides/blob/main/prepare-for-the-merge.md#choosing-and-configuring-an-mev-solution)
+- [EthStaker MEV setup guide](https://github.com/eth-educators/ethstaker-guides/blob/main/docs/prepare-for-the-merge.md#choosing-and-configuring-an-mev-solution)
 
 - [EthStaker MEV relay list](https://ethstaker.cc/mev-relay-list/)
 

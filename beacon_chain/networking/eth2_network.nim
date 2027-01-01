@@ -215,7 +215,6 @@ type
     ReadResponseTimeout
 
     # Errors for which we descore heavily (protocol violations)
-    InvalidResponseCode
     InvalidSnappyBytes
     InvalidSszBytes
     InvalidSizePrefix
@@ -277,7 +276,7 @@ const
   SeenTableTimeReconnect = 1.minutes
     ## Minimal time between disconnection and reconnection attempt
 
-  ProtocolViolations = {InvalidResponseCode..Eth2NetworkingErrorKind.high()}
+  ProtocolViolations = {InvalidSnappyBytes..Eth2NetworkingErrorKind.high()}
 
 template neterr*(kindParam: Eth2NetworkingErrorKind): auto =
   err(type(result), Eth2NetworkingError(kind: kindParam))
@@ -1014,16 +1013,23 @@ proc readResponseChunk(
     return neterr UnknownError
 
   static: assert ResponseCode.low.ord == 0
-  if responseCodeByte > ResponseCode.high.byte:
-    return neterr InvalidResponseCode
-
-  let responseCode = ResponseCode responseCodeByte
+  let responseCode =
+    if responseCodeByte <= ResponseCode.high.byte:
+      ResponseCode responseCodeByte
+    else:
+      # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/phase0/p2p-interface.md#responding-side
+      # "Clients MAY use response codes of `128` or more to indicate alternative,
+      # erroneous request-specific responses."
+      # "The range `[4, 127]` is RESERVED for future usages, and should be
+      # treated as error if not recognized expressly."
+      ServerError
   case responseCode:
   of InvalidRequest, ServerError, ResourceUnavailable:
     let
       errorMsg = ? await readChunkPayload(conn, peer, ErrorMsg)
       errorMsgStr = toPrettyString(errorMsg.asSeq)
-    debug "Error response from peer", responseCode, errMsg = errorMsgStr
+    debug "Error response from peer",
+      responseCode = responseCodeByte, errMsg = errorMsgStr
     return err Eth2NetworkingError(kind: ReceivedErrorResponse,
                                     responseCode: responseCode,
                                     errorMsg: errorMsgStr)
@@ -1364,8 +1370,7 @@ proc handleIncomingStream(network: Eth2Node,
         of SizePrefixOverflow:
           (InvalidRequest, errorMsgLit "The chunk size exceed the maximum allowed")
 
-        of InvalidResponseCode, ReceivedErrorResponse,
-           StreamOpenTimeout, ReadResponseTimeout:
+        of ReceivedErrorResponse, StreamOpenTimeout, ReadResponseTimeout:
           # These shouldn't be possible in a request, because
           # there are no response codes being read, no stream
           # openings and no reading of responses:
@@ -1664,6 +1669,7 @@ proc getLowSubnets(node: Eth2Node, epoch: Epoch): (AttnetBits, SyncnetBits) =
   template findLowSubnets(topicNameGenerator: untyped,
                           SubnetIdType: type,
                           totalSubnets: static int,
+                          subnetCount: int,
                           subscribedOnly: static bool): auto =
     var
       lowOutgoingSubnets: BitArray[totalSubnets]
@@ -1671,7 +1677,7 @@ proc getLowSubnets(node: Eth2Node, epoch: Epoch): (AttnetBits, SyncnetBits) =
       belowDSubnets: BitArray[totalSubnets]
       belowDOutSubnets: BitArray[totalSubnets]
 
-    for subNetId in 0 ..< totalSubnets:
+    for subNetId in 0 ..< subnetCount:
       let topic =
         topicNameGenerator(node.forkId.fork_digest, SubnetIdType(subNetId))
 
@@ -1700,7 +1706,7 @@ proc getLowSubnets(node: Eth2Node, epoch: Epoch): (AttnetBits, SyncnetBits) =
       lowOutgoingSubnets.countOnes()
     ))
     nbc_gossipsub_healthy_fanout.inc(int64(
-      totalSubnets - notHighOutgoingSubnets.countOnes()))
+      subnetCount - notHighOutgoingSubnets.countOnes()))
 
     if lowOutgoingSubnets.countOnes() > 0:
       lowOutgoingSubnets
@@ -1711,12 +1717,19 @@ proc getLowSubnets(node: Eth2Node, epoch: Epoch): (AttnetBits, SyncnetBits) =
     else:
       notHighOutgoingSubnets
 
+  let attestationSubnetCount =
+    if epoch >= node.cfg.IZAR_FORK_EPOCH:
+      ATTESTATION_SUBNET_COUNT_IZAR
+    else:
+      ATTESTATION_SUBNET_COUNT
+
   return (
     findLowSubnets(
-      getAttestationTopic, SubnetId, ATTESTATION_SUBNET_COUNT.int, false),
+      getAttestationTopic, SubnetId, ATTESTATION_SUBNET_COUNT.int,
+      attestationSubnetCount.int, false),
     findLowSubnets(
       getSyncCommitteeTopic, SyncSubcommitteeIndex,
-      SYNC_COMMITTEE_SUBNET_COUNT, true)
+      SYNC_COMMITTEE_SUBNET_COUNT, SYNC_COMMITTEE_SUBNET_COUNT, true)
   )
 
 proc getWallEpoch(node: Eth2Node): Epoch =

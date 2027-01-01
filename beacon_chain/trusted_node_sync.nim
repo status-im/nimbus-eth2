@@ -94,7 +94,10 @@ proc fetchCheckpointState(
             )
           )
 
-      doAssert genesisState != nil, "Already checked for `TrustedBlockRoot`"
+      if genesisState == nil:
+        error "Genesis state is required when using `trustedBlockRoot`",
+          missingNetworkMetadataFile = "genesis.ssz"
+        return nil
       let
         genesisTime = genesisState[].genesis_time
         beaconClock = BeaconClock.init(cfg.timeParams, genesisTime).valueOr:
@@ -194,7 +197,7 @@ proc fetchCheckpointState(
         except CatchableError as exc:
           error "Unable to download LC finality update", err = exc.msg
           return nil
-      if bootstrap.kind == LightClientDataFork.None:
+      if finalityUpdate.kind == LightClientDataFork.None:
         error "LC finality update unavailable on server"
         return nil
 
@@ -412,27 +415,29 @@ proc doTrustedNodeSync*(
 
     # For Gloas states and possibly beyond, we also need to
     # download the payload envelope for the head block.
-    if state[].slot.epoch >= cfg.GLOAS_FORK_EPOCH:
-      let blockRoot = withState(state[]):
-        forkyState.latest_block_root()
-      notice "Downloading execution payload envelope for checkpoint block",
-        blockRoot
-      try:
-        let envelope = awaitWithTimeout(
-          client.getSignedExecutionPayloadEnvelope(BlockIdent.init(blockRoot)),
-          smallRequestsTimeout):
-          warn "Attempt to download execution payload envelope timed out"
-          Opt.none(gloas.SignedExecutionPayloadEnvelope)
-        if envelope.isSome():
-          db.putExecutionPayloadEnvelope(envelope.get())
-          notice "Execution payload envelope saved to database",
-            blockRoot, slot = envelope.get().message.slot
-        else:
-          warn "Execution payload envelope not available from checkpoint sync server - sync may be delayed until peers can provide it",
-            blockRoot
-      except CatchableError as exc:
-        warn "Unable to download execution payload envelope",
-          error = exc.msg, blockRoot
+    let checkpointBid = state[].latest_block_id
+    withConsensusFork(cfg.consensusForkAtEpoch(checkpointBid.slot.epoch)):
+      when consensusFork >= ConsensusFork.Gloas:
+        template blockRoot: untyped = checkpointBid.root
+        notice "Downloading execution payload envelope for checkpoint block",
+          blockRoot
+        try:
+          let envelope = awaitWithTimeout(
+            client.getSignedExecutionPayloadEnvelope(
+              consensusFork, BlockIdent.init(blockRoot)),
+            smallRequestsTimeout):
+            warn "Attempt to download execution payload envelope timed out"
+            Opt.none(consensusFork.SignedExecutionPayloadEnvelope)
+          if envelope.isSome():
+            db.putExecutionPayloadEnvelope(envelope.get())
+            notice "Execution payload envelope saved to database",
+              blockRoot, slot = envelope.get().message.slot
+          else:
+            warn "Execution payload envelope not available from checkpoint sync server - sync may be delayed until peers can provide it",
+              blockRoot
+        except CatchableError as exc:
+          warn "Unable to download execution payload envelope",
+            error = exc.msg, blockRoot
 
   else:
     notice "Skipping checkpoint download, database already exists (remove db directory to get a fresh snapshot)",

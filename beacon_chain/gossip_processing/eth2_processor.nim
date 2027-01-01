@@ -150,9 +150,10 @@ type
     validatorPool*: ref ValidatorPool
     syncCommitteeMsgPool: ref SyncCommitteeMsgPool
     lightClientPool: ref LightClientPool
-    executionPayloadBidPool*: ref ExecutionPayloadBidPool
+    executionPayloadBidPool*:
+      ref ExecutionPayloadBidPool[gloas.SignedExecutionPayloadBid]
     payloadAttestationPool*: ref PayloadAttestationPool
-    seenProposerPreferences*: SeenProposerPreferences
+    seenProposerPreferences*: SeenProposerPreferences[SignedProposerPreferences]
 
     doppelgangerDetection*: DoppelgangerProtection
 
@@ -199,7 +200,8 @@ proc new*(T: type Eth2Processor,
           validatorPool: ref ValidatorPool,
           syncCommitteeMsgPool: ref SyncCommitteeMsgPool,
           lightClientPool: ref LightClientPool,
-          executionPayloadBidPool: ref ExecutionPayloadBidPool,
+          executionPayloadBidPool:
+            ref ExecutionPayloadBidPool[gloas.SignedExecutionPayloadBid],
           payloadAttestationPool: ref PayloadAttestationPool,
           quarantine: ref Quarantine,
           fuluColumnQuarantine: ref FuluColumnQuarantine,
@@ -455,7 +457,7 @@ proc processDataColumnSidecar*(
 
   let v = await self.dag.validateDataColumnSidecar(
     self.batchCrypto, self.quarantine, self.gloasColumnQuarantine,
-    self.executionPayloadBidPool, dataColumnSidecar, wallTime, subnet_id)
+    dataColumnSidecar, wallTime, subnet_id)
 
   if v.isErr():
     debug "Dropping data column", error = v.error()
@@ -698,7 +700,8 @@ proc processAttesterSlashing*(
 
   debug "Attester slashing received"
 
-  let v = self.validatorChangePool[].validateAttesterSlashing(attesterSlashing)
+  let v = self.validatorChangePool[].validateAttesterSlashing(
+    attesterSlashing, self.getCurrentBeaconTime())
 
   if v.isOk():
     trace "Attester slashing validated"

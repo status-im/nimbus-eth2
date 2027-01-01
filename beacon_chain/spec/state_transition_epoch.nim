@@ -28,7 +28,9 @@ import
   ../extras,
   ./[beaconstate, eth2_merkleization, validator]
 
+from std/algorithm import SortOrder, sort
 from std/math import sum, `^`
+from std/sequtils import countIt
 from stew/bitops2 import setBit
 from stew/staticfor import staticFor
 from ./datatypes/capella import
@@ -175,7 +177,7 @@ from ./datatypes/deneb import BeaconState
 func get_unslashed_participating_balances*(
     state: altair.BeaconState | bellatrix.BeaconState | capella.BeaconState |
            deneb.BeaconState | electra.BeaconState | fulu.BeaconState |
-           gloas.BeaconState | heze.BeaconState | izar.BeaconState):
+           gloas.BeaconState | heze.BeaconState):
     ParticipatingBalances =
   let
     previous_epoch = get_previous_epoch(state)
@@ -225,6 +227,42 @@ func get_unslashed_participating_balances*(
 
   res
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_active_validator_indices
+func get_unslashed_participating_balances*(
+    state: izar.BeaconState): ParticipatingBalances =
+  ## Only the attesting sets of the previous and current epochs participate
+  var res: ParticipatingBalances
+
+  for vidx in get_attesting_set_indices(state, get_current_epoch(state)):
+    let validator_effective_balance = state.validators[vidx].effective_balance
+
+    # Active balance counted also for slashed validators
+    res.current_epoch += validator_effective_balance
+
+    if  not state.validators[vidx].slashed and has_flag(
+        state.current_epoch_participation[vidx], TIMELY_TARGET_FLAG_INDEX):
+      res.current_epoch_TIMELY_TARGET += validator_effective_balance
+
+  for vidx in get_attesting_set_indices(state, get_previous_epoch(state)):
+    if state.validators[vidx].slashed:
+      continue
+
+    for flag_index in TimelyFlag:
+      if has_flag(state.previous_epoch_participation[vidx], flag_index):
+        res.previous_epoch[flag_index] +=
+          state.validators[vidx].effective_balance
+
+  for flag_index in TimelyFlag:
+    res.previous_epoch[flag_index] =
+      max(EFFECTIVE_BALANCE_INCREMENT.Gwei, res.previous_epoch[flag_index])
+
+  res.current_epoch_TIMELY_TARGET =
+    max(EFFECTIVE_BALANCE_INCREMENT.Gwei, res.current_epoch_TIMELY_TARGET)
+
+  res.current_epoch = max(EFFECTIVE_BALANCE_INCREMENT.Gwei, res.current_epoch)
+
+  res
+
 func is_unslashed_participating_index(
     state: altair.BeaconState | bellatrix.BeaconState | capella.BeaconState |
            deneb.BeaconState | electra.BeaconState | fulu.BeaconState |
@@ -238,7 +276,13 @@ func is_unslashed_participating_index(
     else:
       addr state.previous_epoch_participation
 
-  is_active_validator(state.validators[validator_index], epoch) and
+  let is_attesting =
+    when typeof(state).kind >= ConsensusFork.Izar:
+      true
+    else:
+      is_active_validator(state.validators[validator_index], epoch)
+
+  is_attesting and
     has_flag(epoch_participation[][validator_index], flag_index) and
     not state.validators[validator_index].slashed
 
@@ -418,8 +462,7 @@ proc compute_unrealized_finality*(
 proc process_justification_and_finalization*(
     state: var (altair.BeaconState | bellatrix.BeaconState |
                 capella.BeaconState | deneb.BeaconState | electra.BeaconState |
-                fulu.BeaconState | gloas.BeaconState | heze.BeaconState |
-                izar.BeaconState),
+                fulu.BeaconState | gloas.BeaconState | heze.BeaconState),
     balances: ParticipatingBalances,
     flags: UpdateFlags = {}) =
   # Initial FFG checkpoint values have a `0x00` stub for `root`.
@@ -439,6 +482,39 @@ proc process_justification_and_finalization*(
   assign(state.finalized_checkpoint, jfRes.finalized_checkpoint)
   assign(state.justification_bits, jfRes.justification_bits)
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_core_target_balance
+func get_core_target_balance(state: izar.BeaconState, epoch: Epoch): Gwei =
+  ## Return the combined effective balance of the core of ``epoch`` that voted
+  ## for the target.
+  let epoch_participation =
+    if epoch == get_current_epoch(state):
+      addr state.current_epoch_participation
+    else:
+      addr state.previous_epoch_participation
+  var res: Gwei
+  for vidx in get_attesting_set(state, epoch).core:
+    if  not state.validators[vidx].slashed and
+        has_flag(epoch_participation[][vidx], TIMELY_TARGET_FLAG_INDEX):
+      res += state.validators[vidx].effective_balance
+  max(EFFECTIVE_BALANCE_INCREMENT.Gwei, res)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_justification_and_finalization
+proc process_justification_and_finalization*(
+    state: var izar.BeaconState, flags: UpdateFlags = {}) =
+  if get_current_epoch(state) <= GENESIS_EPOCH + 1:
+    return
+
+  let jfRes = weigh_justification_and_finalization(
+    state, get_total_core_balance(state),
+    get_core_target_balance(state, get_previous_epoch(state)),
+    get_core_target_balance(state, get_current_epoch(state)), flags)
+  assign(
+    state.previous_justified_checkpoint, jfRes.previous_justified_checkpoint)
+  assign(
+    state.current_justified_checkpoint, jfRes.current_justified_checkpoint)
+  assign(state.finalized_checkpoint, jfRes.finalized_checkpoint)
+  assign(state.justification_bits, jfRes.justification_bits)
+
 proc compute_unrealized_finality*(
     state: altair.BeaconState | bellatrix.BeaconState | capella.BeaconState |
            deneb.BeaconState | electra.BeaconState | fulu.BeaconState |
@@ -451,10 +527,17 @@ proc compute_unrealized_finality*(
       justified: state.current_justified_checkpoint,
       finalized: state.finalized_checkpoint), balances)
 
-  let jfRes = weigh_justification_and_finalization(
-    state.toFinalityState(), balances.current_epoch,
-    balances.previous_epoch[TIMELY_TARGET_FLAG_INDEX],
-    balances.current_epoch_TIMELY_TARGET)
+  let jfRes =
+    when typeof(state).kind >= ConsensusFork.Izar:
+      weigh_justification_and_finalization(
+        state.toFinalityState(), get_total_core_balance(state),
+        get_core_target_balance(state, get_previous_epoch(state)),
+        get_core_target_balance(state, get_current_epoch(state)))
+    else:
+      weigh_justification_and_finalization(
+        state.toFinalityState(), balances.current_epoch,
+        balances.previous_epoch[TIMELY_TARGET_FLAG_INDEX],
+        balances.current_epoch_TIMELY_TARGET)
   (FinalityCheckpoints(
     justified: jfRes.current_justified_checkpoint,
     finalized: jfRes.finalized_checkpoint), balances)
@@ -675,7 +758,16 @@ func get_active_increments*(
     info: altair.EpochInfo): uint64 =
   info.balances.current_epoch div EFFECTIVE_BALANCE_INCREMENT.Gwei
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_flag_index_deltas
+func get_previous_attesting_increments(state: izar.BeaconState): uint64 =
+  var previous_attesting_balance: Gwei
+  for vidx in get_attesting_set_indices(state, get_previous_epoch(state)):
+    previous_attesting_balance += state.validators[vidx].effective_balance
+  max(EFFECTIVE_BALANCE_INCREMENT.Gwei, previous_attesting_balance) div
+    EFFECTIVE_BALANCE_INCREMENT.Gwei
+
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/altair/beacon-chain.md#get_flag_index_deltas
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_flag_index_deltas
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.9/specs/altair/beacon-chain.md#modified-get_inactivity_penalty_deltas
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/bellatrix/beacon-chain.md#modified-get_inactivity_penalty_deltas
 # Combines get_flag_index_deltas() and get_inactivity_penalty_deltas()
@@ -693,9 +785,13 @@ template get_flag_and_inactivity_delta(
 ): (ValidatorIndex, Gwei, Gwei, Gwei, Gwei, Gwei, Gwei) =
   let
     base_reward = get_base_reward_increment(state, vidx, base_reward_per_increment)
+    is_attesting =
+      when typeof(state).kind >= ConsensusFork.Izar:
+        true
+      else:
+        is_active_validator(state.validators[vidx], previous_epoch)
     pflags =
-      if  is_active_validator(state.validators[vidx], previous_epoch) and
-          not state.validators[vidx].slashed:
+      if is_attesting and not state.validators[vidx].slashed:
         epoch_participation[][vidx]
       else:
         0
@@ -707,18 +803,23 @@ template get_flag_and_inactivity_delta(
   if has_flag(pflags, TIMELY_HEAD_FLAG_INDEX):
     info.validators[vidx].flags.incl ParticipationFlag.timelyHeadAttester
 
+  const weights =
+    when typeof(state).kind >= ConsensusFork.Izar:
+      PARTICIPATION_FLAG_WEIGHTS_IZAR  # [Modified in Izar:EIP8390]
+    else:
+      PARTICIPATION_FLAG_WEIGHTS
+
   template reward(flag: untyped): untyped =
     if has_flag(pflags, flag):
       get_flag_index_reward(
         state, base_reward, active_increments,
-        participating_increments[ord(flag)],
-        PARTICIPATION_FLAG_WEIGHTS[flag], finality_delay)
+        participating_increments[ord(flag)], weights[flag], finality_delay)
     else:
       0.Gwei
 
   template penalty(flag: untyped): untyped =
     if not has_flag(pflags, flag):
-      base_reward * PARTICIPATION_FLAG_WEIGHTS[flag] div WEIGHT_DENOMINATOR
+      base_reward * weights[flag] div WEIGHT_DENOMINATOR
     else:
       0.Gwei
 
@@ -759,7 +860,12 @@ iterator get_flag_and_inactivity_deltas*(
 
   let
     previous_epoch = get_previous_epoch(state)
-    active_increments = get_active_increments(info)
+    active_increments =
+      when typeof(state).kind >= ConsensusFork.Izar:
+        # [Modified in Izar:EIP8558]
+        get_previous_attesting_increments(state)
+      else:
+        get_active_increments(info)
     penalty_denominator =
       cfg.INACTIVITY_SCORE_BIAS * INACTIVITY_PENALTY_QUOTIENT
     epoch_participation =
@@ -772,16 +878,35 @@ iterator get_flag_and_inactivity_deltas*(
       get_unslashed_participating_increment(info, TIMELY_TARGET_FLAG_INDEX),
       get_unslashed_participating_increment(info, TIMELY_HEAD_FLAG_INDEX)]
 
+  when typeof(state).kind >= ConsensusFork.Izar:
+    # [New in Izar:EIP8558]
+    let orbit = toHashSet(get_attesting_set(state, previous_epoch).orbit)
+    template orbit_candidate_count: untyped =
+      get_attesting_set(state, previous_epoch).orbit_candidate_count
+
   for vidx in state.validators.vindices:
     if not is_eligible_validator(info.validators[vidx]):
       continue
 
-    # Yielding these as a structure with identifiable names rather than
-    # multiple-return-value style creates spurious nimZeroMem calls.
-    yield get_flag_and_inactivity_delta(
-      state, base_reward_per_increment, finality_delay, previous_epoch,
-      active_increments, penalty_denominator, epoch_participation,
-      participating_increments, info, vidx, state.inactivity_scores[vidx])
+    template delta: untyped =
+      get_flag_and_inactivity_delta(
+        state, base_reward_per_increment, finality_delay, previous_epoch,
+        active_increments, penalty_denominator, epoch_participation,
+        participating_increments, info, vidx, state.inactivity_scores[vidx])
+
+    when typeof(state).kind >= ConsensusFork.Izar:
+      var orbit_delta = delta
+      if vidx.uint64 in orbit and not state.validators[vidx].slashed:
+        # Flag rewards and penalties of an unslashed orbit validator are
+        # multiplied, its inactivity penalty is not
+        staticFor i, 1 .. 5:
+          orbit_delta[i] =
+            orbit_delta[i] * orbit_candidate_count div orbit.lenu64
+      yield orbit_delta
+    else:
+      # Yielding these as a structure with identifiable names rather than
+      # multiple-return-value style creates spurious nimZeroMem calls.
+      yield delta
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/beacon-chain.md#rewards-and-penalties-1
 func process_rewards_and_penalties*(
@@ -818,7 +943,12 @@ func process_rewards_and_penalties*(
     return
 
   let
-    total_active_balance = info.balances.current_epoch
+    total_active_balance =
+      when typeof(state).kind >= ConsensusFork.Izar:
+        # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_base_reward_per_increment
+        get_total_active_stake(state)
+      else:
+        info.balances.current_epoch
     base_reward_per_increment = get_base_reward_per_increment(
       total_active_balance)
     finality_delay = get_finality_delay(state)
@@ -842,7 +972,8 @@ func process_rewards_and_penalties*(
     decrease_balance(balance, info.validators[vidx].delta.penalties)
     state.balances.asSeq()[vidx] = balance
 
-from std/heapqueue import HeapQueue, `[]`, len, push, replace
+from std/heapqueue import
+  HeapQueue, `[]`, len, pop, push, pushpop, replace
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.8/specs/phase0/beacon-chain.md#registry-updates
 func process_registry_updates*(
@@ -966,7 +1097,8 @@ func get_adjusted_total_slashing_balance*(
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/altair/beacon-chain.md#slashings
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/bellatrix/beacon-chain.md#slashings
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.7/specs/electra/beacon-chain.md#modified-process_slashings
-func slashing_penalty_applies*(validator: Validator, epoch: Epoch): bool =
+func slashing_penalty_applies*(
+    validator: Validator | izar.Validator, epoch: Epoch): bool =
   validator.slashed and
   epoch + EPOCHS_PER_SLASHINGS_VECTOR div 2 == validator.withdrawable_epoch
 
@@ -975,7 +1107,7 @@ func slashing_penalty_applies*(validator: Validator, epoch: Epoch): bool =
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.4/specs/bellatrix/beacon-chain.md#slashings
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.7/specs/electra/beacon-chain.md#modified-process_slashings
 func get_slashing_penalty*(
-    consensusFork: static ConsensusFork, validator: Validator,
+    consensusFork: static ConsensusFork, validator: Validator | izar.Validator,
     adjusted_total_slashing_balance, total_balance: Gwei): Gwei =
   # Factored out from penalty numerator to avoid uint64 overflow
   const increment = EFFECTIVE_BALANCE_INCREMENT.Gwei
@@ -1017,23 +1149,7 @@ func process_eth1_data_reset*(state: var ForkyBeaconState) =
 
   # Reset eth1 data votes
   if next_epoch mod EPOCHS_PER_ETH1_VOTING_PERIOD == 0:
-    state.eth1_data_votes = default(type state.eth1_data_votes)
-
-# https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/phase0/beacon-chain.md#effective-balances-updates
-# https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.1/specs/electra/beacon-chain.md#updated-process_effective_balance_updates
-func process_effective_balance_updates*(state: var ForkyBeaconState) =
-  # Update effective balances with hysteresis
-  for vidx in state.validators.vindices:
-    let
-      balance = state.balances.item(vidx)
-      effective_balance = state.validators.item(vidx).effective_balance
-
-    if effective_balance_might_update(balance, effective_balance):
-      let new_effective_balance = get_effective_balance_update(
-        typeof(state).kind, balance, effective_balance, vidx.distinctBase)
-      # Protect against unnecessary cache invalidation
-      if new_effective_balance != effective_balance:
-        state.validators.mitem(vidx).effective_balance = new_effective_balance
+    state.eth1_data_votes.reset()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#slashings-balances-updates
 func process_slashings_reset*(state: var ForkyBeaconState) =
@@ -1105,7 +1221,7 @@ func process_sync_committee_updates*(
     state: var (altair.BeaconState | bellatrix.BeaconState |
                 capella.BeaconState | deneb.BeaconState |
                 electra.BeaconState | fulu.BeaconState |
-                gloas.BeaconState | heze.BeaconState | izar.BeaconState)) =
+                gloas.BeaconState | heze.BeaconState)) =
   let next_epoch = get_current_epoch(state) + 1
   if next_epoch.is_sync_committee_period():
     state.current_sync_committee = state.next_sync_committee
@@ -1190,28 +1306,34 @@ from ../validator_bucket_sort import
   BucketSortedValidators, add, findValidatorIndex, sortValidatorBuckets
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.7/specs/electra/beacon-chain.md#new-apply_pending_deposit
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/beacon-chain.md#modified-apply_pending_deposit
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/heze/beacon-chain.md#modified-apply_pending_deposit
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#modified-apply_pending_deposit
 func apply_pending_deposit(
     cfg: RuntimeConfig,
     state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
                 heze.BeaconState | izar.BeaconState),
-    deposit: PendingDeposit, validator_index: Opt[ValidatorIndex]):
-    Result[void, cstring] =
+    deposit: PendingDeposit | PendingValidatorDeposit,
+    validator_index: Opt[ValidatorIndex]): Result[void, cstring] =
   ## Applies ``deposit`` to the ``state``.
   if validator_index.isNone:
-    when typeof(state).kind >= ConsensusFork.Heze:
-      # [New in Heze:EIP8365]
-      # Do not create validators with BLS withdrawal credentials
-      if deposit.withdrawal_credentials.data[0] == BLS_WITHDRAWAL_PREFIX:
-        return ok()
-    # Verify the deposit signature (proof of possession) which is not checked by
-    # the deposit contract
-    let deposit_data = DepositData(
-      pubkey: deposit.pubkey,
-      withdrawal_credentials: deposit.withdrawal_credentials,
-      amount: deposit.amount, signature: deposit.signature)
-    if verify_deposit_signature(cfg.GENESIS_FORK_VERSION, deposit_data):
-      ? add_validator_to_registry(state, deposit_data, deposit_data.amount)
+    when typeof(state).kind >= ConsensusFork.Izar:
+      # [Modified in Izar:EIP8394]
+      add_validator_to_registry(state, deposit)
+    else:
+      when typeof(state).kind >= ConsensusFork.Heze:
+        # [New in Heze:EIP8365]
+        # Do not create validators with BLS withdrawal credentials
+        if deposit.withdrawal_credentials.data[0] == BLS_WITHDRAWAL_PREFIX:
+          if deposit.slot.epoch >= cfg.HEZE_FORK_EPOCH:
+            return ok()
+      let deposit_data = DepositData(
+        pubkey: deposit.pubkey,
+        withdrawal_credentials: deposit.withdrawal_credentials,
+        amount: deposit.amount, signature: deposit.signature)
+      # Verify the deposit signature (proof of possession) which is not checked
+      # by the deposit contract
+      if verify_deposit_signature(cfg.GENESIS_FORK_VERSION, deposit_data):
+        ? add_validator_to_registry(state, deposit_data, deposit_data.amount)
   else:
     # Increase balance
     increase_balance(state, validator_index.get, deposit.amount)
@@ -1221,6 +1343,7 @@ func apply_pending_deposit(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.10/specs/electra/beacon-chain.md#new-process_pending_deposits
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.10/specs/fulu/beacon-chain.md#modified-process_pending_deposits
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#modified-process_pending_deposits
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#modified-process_pending_deposits
 func process_pending_deposits*(
     cfg: RuntimeConfig,
     state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
@@ -1229,19 +1352,27 @@ func process_pending_deposits*(
   let
     next_epoch = get_current_epoch(state) + 1
     available_for_processing = state.deposit_balance_to_consume +
-      (when typeof(state).kind >= ConsensusFork.Gloas:
+      (when typeof(state).kind >= ConsensusFork.Izar:
+        get_activation_churn_limit(cfg, state)
+      elif typeof(state).kind >= ConsensusFork.Gloas:
         get_activation_churn_limit(cfg, state, cache)
       else:
         get_activation_exit_churn_limit(cfg, state, cache))
+  template pending_deposits: untyped =
+    when typeof(state).kind >= ConsensusFork.Izar:
+      # [Modified in Izar:EIP8394]
+      state.pending_validator_deposits
+    else:
+      state.pending_deposits
   var
     processed_amount = 0.Gwei
     next_deposit_index = 0
-    deposits_to_postpone: seq[PendingDeposit]
+    deposits_to_postpone: typeof(pending_deposits.asSeq)
     is_churn_limit_reached = false
     bsv: ref BucketSortedValidators   # initialized when required
   let finalized_slot = start_slot(state.finalized_checkpoint.epoch)
 
-  for deposit in state.pending_deposits:
+  for deposit in pending_deposits:
     when state is electra.BeaconState:
       # Do not process deposit requests if Eth1 bridge deposits are not yet applied.
       if  deposit.slot > GENESIS_SLOT and  # Is deposit request
@@ -1255,8 +1386,13 @@ func process_pending_deposits*(
 
     # Check if number of processed deposits has not reached the limit,
     # otherwise, stop processing.
-    if next_deposit_index >= MAX_PENDING_DEPOSITS_PER_EPOCH:
-      break
+    when typeof(state).kind >= ConsensusFork.Izar:
+      # [Modified in Izar:EIP8558]
+      if next_deposit_index >= MAX_PENDING_DEPOSITS_PER_EPOCH_IZAR:
+        break
+    else:
+      if next_deposit_index >= MAX_PENDING_DEPOSITS_PER_EPOCH:
+        break
 
     # Don't initialize this unless it's going to be used
     if bsv.isNil:
@@ -1305,9 +1441,9 @@ func process_pending_deposits*(
     # Regardless of how the deposit was handled, we move on in the queue.
     next_deposit_index += 1
 
-  state.pending_deposits =
-    typeof(state.pending_deposits).init(
-      state.pending_deposits.asSeq[next_deposit_index..^1] &
+  pending_deposits =
+    typeof(pending_deposits).init(
+      pending_deposits.asSeq[next_deposit_index..^1] &
       deposits_to_postpone)
 
   # Accumulate churn only if the churn limit has been hit.
@@ -1384,15 +1520,6 @@ func process_proposer_lookahead*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.6/specs/gloas/beacon-chain.md#new-get_builder_payment_quorum_threshold
-func get_builder_payment_quorum_threshold(
-    state: gloas.BeaconState | heze.BeaconState | izar.BeaconState,
-    cache: var StateCache): uint64 =
-  ## Calculate the quorum threshold for builder payments.
-  let quorum = (
-    get_total_active_balance(state, cache) div SLOTS_PER_EPOCH * BUILDER_PAYMENT_THRESHOLD_NUMERATOR)
-  uint64(quorum div BUILDER_PAYMENT_THRESHOLD_DENOMINATOR)
-
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-process_builder_pending_payments
 func process_builder_pending_payments*(
     cfg: RuntimeConfig,
@@ -1438,6 +1565,114 @@ proc process_ptc_window*(
     for idx in compute_ptc(state, slot, cache):
       state.ptc_window.data[base_index + slot_offset][i] = uint64(idx)
       inc i
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#new-get_core_entry_churn_limit
+func get_core_entry_churn_limit(
+    cfg: RuntimeConfig, state: izar.BeaconState): Gwei =
+  ## Return the per-epoch churn limit for core entry, rounded to
+  ## ``EFFECTIVE_BALANCE_INCREMENT``.
+  let churn = max(
+    cfg.MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA.Gwei,
+    get_total_core_balance(state) div cfg.CORE_ENTRY_CHURN_LIMIT_QUOTIENT
+  )
+  churn - churn mod EFFECTIVE_BALANCE_INCREMENT.Gwei
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/beacon-chain.md#new-compute_core_indices_and_update_churn
+func compute_core_indices_and_update_churn(
+    cfg: RuntimeConfig, state: var izar.BeaconState, epoch: Epoch,
+    cache: var StateCache): AttestingSetIndices =
+  ## Update ``state.core_entry_balance`` and return the core of ``epoch``.
+  template previous_core: untyped = get_attesting_set(state, epoch - 1).core
+  # Core validators stay while active, slashed ones until their exit epoch
+  var core = newSeqOfCap[uint64](previous_core.len)
+  for index in previous_core:
+    if is_active_validator(state.validators.item(index), epoch):
+      core.add index
+  sort(core)
+
+  # During an inactivity leak no validator enters a non-empty core
+  if is_in_inactivity_leak(get_finality_delay(state)) and core.len > 0:
+    return core
+  var budget =
+    state.core_entry_balance + get_core_entry_churn_limit(cfg, state)
+
+  let seed = get_seed(state, epoch, DOMAIN_ORBIT)
+  var staying = newSeqOfCap[CoreRank](core.len)
+  for index in core:
+    staying.add get_core_rank(state, seed, index.ValidatorIndex)
+  staying.sort(SortOrder.Descending)
+
+  # Unlike the spec, which sorts all eligible validators to get the target core,
+  # only queue the top `CORE_SIZE` ones from outside the core, so that the space
+  # needed doesn't grow with the validator set
+  let is_core_full = staying.lenu64 >= cfg.CORE_SIZE
+  var entrant_queue: HeapQueue[CoreRank]
+  for index in get_non_core_candidates(state, epoch, core):
+    template validator: untyped = state.validators.item(index)
+    if validator.exit_epoch != FAR_FUTURE_EPOCH:
+      continue
+
+    # Avoid hashing for validators that can't displace anyone
+    if  is_core_full and staying.len > 0 and
+        validator.effective_balance < staying[^1].effective_balance:
+      continue
+    let rank = get_core_rank(state, seed, index)
+    if entrant_queue.len.uint64 < cfg.CORE_SIZE:
+      entrant_queue.push rank
+    else:
+      discard entrant_queue.pushpop rank
+  var entrants = newSeqOfCap[CoreRank](entrant_queue.len)
+  while entrant_queue.len > 0:
+    entrants.add entrant_queue.pop()
+
+  # Target validators outside the core enter in rank order while the budget
+  # lasts
+  var
+    admitted: seq[CoreRank]
+    is_entrant_waiting = false
+  for i in countdown(entrants.high, 0):
+    # Each entrant takes a free seat or displaces the lowest-ranked core
+    # validator, which counts twice
+    let displaces = staying.lenu64 + admitted.lenu64 >= cfg.CORE_SIZE
+    if displaces and entrants[i] < staying[^1]:
+      break  # Not in the target core, and neither are the remaining ones
+    var cost = entrants[i].effective_balance
+    if displaces:
+      cost += 2'u64 * staying[^1].effective_balance
+    if cost > budget:
+      is_entrant_waiting = true
+      break
+    if displaces:
+      discard staying.pop()
+    admitted.add entrants[i]
+    budget -= cost
+
+  # The leftover budget is kept only while an entrant waits
+  state.core_entry_balance = if is_entrant_waiting: budget else: 0.Gwei
+
+  staying.add admitted
+  core.setLen(0)
+  for rank in staying:
+    core.add uint64(
+      high(distinctBase(ValidatorIndex)) - rank.index_complement)
+  sort(core)
+  core
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/beacon-chain.md#new-process_attesting_set_update
+func process_attesting_set_update*(
+    cfg: RuntimeConfig, state: var izar.BeaconState, cache: var StateCache) =
+  ## Fix the attesting set of the epoch after next.
+  let epoch = get_current_epoch(state) + MIN_SEED_LOOKAHEAD + 1
+  var core = compute_core_indices_and_update_churn(cfg, state, epoch, cache)
+  let orbit_candidate_count =
+    get_non_core_candidates(state, epoch, core).countIt(true).uint64
+  var orbit =
+    compute_orbit_indices(cfg, state, epoch, core, orbit_candidate_count)
+  state.attesting_sets[int(epoch mod ATTESTING_SET_EPOCHS)] = AttestingSet(
+    epoch: epoch,
+    core: move(core),
+    orbit: move(orbit),
+    orbit_candidate_count: orbit_candidate_count)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/phase0/beacon-chain.md#epoch-processing
 proc process_epoch*(
@@ -1491,12 +1726,24 @@ proc init*(
   info.validators.setLen(state.validators.len())
 
   let previous_epoch = get_previous_epoch(state)
-  for index in 0..<state.validators.len():
-    var flags: set[ParticipationFlag]
-    if is_eligible_validator(state.validators[index], previous_epoch):
-      flags.incl ParticipationFlag.eligible
+  when typeof(state).kind >= ConsensusFork.Izar:
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_eligible_validator_indices
+    for index in 0..<state.validators.len():
+      var flags: set[ParticipationFlag]
+      if  state.validators[index].slashed and
+          previous_epoch + 1 < state.validators[index].withdrawable_epoch:
+        flags.incl ParticipationFlag.eligible
 
-    info.validators[index] = ParticipationInfo(flags: flags)
+      info.validators[index] = ParticipationInfo(flags: flags)
+    for vidx in get_attesting_set_indices(state, previous_epoch):
+      info.validators[vidx].flags.incl ParticipationFlag.eligible
+  else:
+    for index in 0..<state.validators.len():
+      var flags: set[ParticipationFlag]
+      if is_eligible_validator(state.validators[index], previous_epoch):
+        flags.incl ParticipationFlag.eligible
+
+      info.validators[index] = ParticipationInfo(flags: flags)
 
 proc init*(
     T: type altair.EpochInfo,
@@ -1654,8 +1901,7 @@ proc process_epoch*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#modified-process_epoch
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/heze/beacon-chain.md#modified-process_epoch
 proc process_epoch*(
-    cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState |
-                                    izar.BeaconState),
+    cfg: RuntimeConfig, state: var (gloas.BeaconState | heze.BeaconState),
     flags: UpdateFlags, cache: var StateCache, info: var altair.EpochInfo):
     Result[void, cstring] =
   let epoch = get_current_epoch(state)
@@ -1691,6 +1937,46 @@ proc process_epoch*(
   process_sync_committee_updates(state)
   ? process_proposer_lookahead(state, cache)
   process_ptc_window(state, cache) # [New in Gloas:EIP7732]
+  ok()
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_epoch
+proc process_epoch*(
+    cfg: RuntimeConfig, state: var izar.BeaconState,
+    flags: UpdateFlags, cache: var StateCache, info: var altair.EpochInfo):
+    Result[void, cstring] =
+  let epoch = get_current_epoch(state)
+  info.init(state, cache)
+
+  process_justification_and_finalization(state, flags)
+
+  # state.slot hasn't been incremented yet.
+  if strictVerification in flags:
+    # Rule 2/3/4 finalization results in the most pessimal case. The other
+    # three finalization rules finalize more quickly as long as the any of
+    # the finalization rules triggered.
+    if (epoch >= 2 and state.current_justified_checkpoint.epoch + 2 < epoch) or
+       (epoch >= 3 and state.finalized_checkpoint.epoch + 3 < epoch):
+      fatal "The network did not finalize",
+             epoch, finalizedEpoch = state.finalized_checkpoint.epoch
+      quit 1
+
+  process_inactivity_updates(cfg, state, info)
+  process_rewards_and_penalties(cfg, state, info)
+  ? process_registry_updates(cfg, state, cache)
+  process_slashings(state, info.balances.current_epoch)
+  ? process_pending_deposits(cfg, state, cache)
+  ? process_pending_consolidations(cfg, state)
+  ? process_builder_pending_payments(cfg, state, cache)
+  process_effective_balance_updates(state)
+  process_slashings_reset(state)
+  process_randao_mixes_reset(state)
+  ? process_historical_summaries_update(state)
+  process_participation_flag_updates(state)
+  # [Modified in Izar:EIP8390]
+  # Removed `process_sync_committee_updates`
+  ? process_proposer_lookahead(state, cache)
+  process_attesting_set_update(cfg, state, cache)  # [New in Izar:EIP8558]
+  process_ptc_window(state, cache)
   ok()
 
 type
@@ -1732,12 +2018,19 @@ proc get_attestation_rewards*(
   ## balances present in `total_rewards`.
   var info: altair.EpochInfo
   info.init(state, cache)
-  process_justification_and_finalization(state, info.balances, flags)
+  when typeof(state).kind >= ConsensusFork.Izar:
+    debugIzarComment "ideal rewards need Izar weights and orbit scaling"
+    process_justification_and_finalization(state, flags)
+  else:
+    process_justification_and_finalization(state, info.balances, flags)
   process_inactivity_updates(cfg, state, info)
 
   let
-    base_reward_per_increment =
-      get_base_reward_per_increment(info.balances.current_epoch)
+    base_reward_per_increment = get_base_reward_per_increment(
+      when typeof(state).kind >= ConsensusFork.Izar:
+        get_total_active_stake(state)
+      else:
+        info.balances.current_epoch)
     finality_delay = get_finality_delay(state)
     active_increments = get_active_increments(info)
     participating_increments = [

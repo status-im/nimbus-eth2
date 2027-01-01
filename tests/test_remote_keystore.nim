@@ -137,6 +137,7 @@ suite "Remote keystore testing suite":
       check keystore.provenBlockProperties.len == 1
       check keystore.provenBlockProperties[0].fuluIndex == GeneralizedIndex(801)
       check keystore.provenBlockProperties[0].gloasIndex == GeneralizedIndex(22859)
+      check keystore.provenBlockProperties[0].hezeIndex == GeneralizedIndex(22859)
 
   test "Verifying Signer / Many remotes":
     for version in [3]:
@@ -185,3 +186,4 @@ suite "Remote keystore testing suite":
       check keystore.provenBlockProperties.len == 1
       check keystore.provenBlockProperties[0].fuluIndex == GeneralizedIndex(801)
       check keystore.provenBlockProperties[0].gloasIndex == GeneralizedIndex(22859)
+      check keystore.provenBlockProperties[0].hezeIndex == GeneralizedIndex(22859)

@@ -187,13 +187,13 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
           return RestApiResponse.jsonError(Http503, BeaconNodeInSyncError,
                                            $res.error())
         res.get()
-    let epochRef = node.dag.getEpochRef(qhead, qepoch, true).valueOr:
+    let lookahead = node.dag.getEpochProposers(qhead, qepoch, true).valueOr:
       return RestApiResponse.jsonError(Http400, PrunedStateError, $error)
 
     let duties =
       block:
         var res: seq[RestProposerDuty]
-        for i, bp in epochRef.beacon_proposers:
+        for i, bp in lookahead.proposers:
           if i == 0 and qepoch == 0:
             # Fix for https://github.com/status-im/nimbus-eth2/issues/2488
             # Slot(0) at Epoch(0) do not have a proposer.
@@ -210,11 +210,10 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
         res
 
     let optimistic = node.getShufflingOptimistic(
-      epochRef.shufflingRef.attester_dependent_slot,
-      epochRef.shufflingRef.attester_dependent_root)
+      qepoch.attester_dependent_slot, lookahead.dependent_root)
 
     RestApiResponse.jsonResponseWRoot(
-      duties, epochRef.shufflingRef.attester_dependent_root, optimistic)
+      duties, lookahead.dependent_root, optimistic)
 
   # https://ethereum.github.io/beacon-APIs/#/Validator/getSyncCommitteeDuties
   router.api2(MethodPost, "/eth/v1/validator/duties/sync/{epoch}") do (
@@ -314,7 +313,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
     if qSyncPeriod == headSyncPeriod:
       let res = withState(node.dag.headState):
-        when consensusFork >= ConsensusFork.Altair:
+        when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
           produceResponse(indexList,
                           forkyState.data.current_sync_committee.pubkeys.data,
                           forkyState.data.validators.asSeq)
@@ -323,7 +322,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
       return RestApiResponse.jsonResponseWOpt(res, optimistic)
     elif qSyncPeriod == (headSyncPeriod + 1):
       let res = withState(node.dag.headState):
-        when consensusFork >= ConsensusFork.Altair:
+        when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
           produceResponse(indexList,
                           forkyState.data.next_sync_committee.pubkeys.data,
                           forkyState.data.validators.asSeq)
@@ -354,7 +353,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
 
       node.withStateForBlockSlotId(bsi):
         let res = withState(state):
-          when consensusFork >= ConsensusFork.Altair:
+          when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
             produceResponse(indexList,
                             forkyState.data.current_sync_committee.pubkeys.data,
                             forkyState.data.validators.asSeq)
@@ -422,16 +421,15 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
                                             $res.error())
           res.get()
 
-      epochRef = node.dag.getEpochRef(qhead, qepoch, true).valueOr:
+      lookahead = node.dag.getEpochPtcs(qhead, qepoch, true).valueOr:
         return RestApiResponse.jsonError(Http400, PrunedStateError, $error)
-      shufflingRef = epochRef.shufflingRef
 
       duties =
         block:
           var res: seq[RestPtcDuty]
           for slot in qepoch.slots():
             var seen: HashSet[ValidatorIndex]
-            for validator_index in get_ptc(epochRef, slot):
+            for validator_index in lookahead.ptcs[slot.since_epoch_start]:
               if validator_index notin indexList or
                   seen.containsOrIncl(validator_index):
                 continue
@@ -444,11 +442,10 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
           res
 
       optimistic = node.getShufflingOptimistic(
-        shufflingRef.attester_dependent_slot,
-        shufflingRef.attester_dependent_root)
+        qepoch.attester_dependent_slot, lookahead.dependent_root)
 
     RestApiResponse.jsonResponseWRoot(
-      duties, shufflingRef.attester_dependent_root, optimistic)
+      duties, lookahead.dependent_root, optimistic)
 
   router.api2(MethodGet, "/eth/v1/validator/blocks/{slot}") do (
     slot: Slot, randao_reveal: Option[ValidatorSig],
@@ -701,7 +698,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
       return RestApiResponse.jsonError(Http400, InvalidRandaoRevealValue)
 
     withConsensusFork(consensusVersion):
-      when consensusFork >= ConsensusFork.Gloas:
+      when consensusFork in ConsensusFork.Gloas ..< ConsensusFork.Izar:
         let contents = (await node.makeBlockAndMaybeEnvelopeForHeadAndSlot(
             consensusFork, proposer, qrandao, qgraffiti, qhead, qslot,
             qbuilderConfig)).valueOr:
@@ -726,18 +723,14 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
                 blck: ForkedBeaconBlock.init(contents.blck))
 
         if contents.payloadAvailable and not payloadIncluded:
-          when consensusFork >= ConsensusFork.Heze:
-            debugHezeComment "stub: cache produced Heze payload envelope"
-            debugIzarComment "stub: cache produced Izar payload envelope"
-          else:
-            node.producedPayloadContents = Opt.some(
-              gloas.SignedExecutionPayloadEnvelopeContents(
-                signed_execution_payload_envelope:
-                  gloas.SignedExecutionPayloadEnvelope(
-                    message: contents.envelope,
-                    signature: ValidatorSig.infinity()),
-                kzg_proofs: contents.kzg_proofs,
-                blobs: contents.blobs))
+          node.producedPayloadContents(consensusFork) = Opt.some(
+            consensusFork.SignedExecutionPayloadEnvelopeContents(
+              signed_execution_payload_envelope:
+                consensusFork.SignedExecutionPayloadEnvelope(
+                  message: contents.envelope,
+                  signature: ValidatorSig.infinity()),
+              kzg_proofs: contents.kzg_proofs,
+              blobs: contents.blobs))
 
         let response = ProduceBlockResponseV4(
           data: data,
@@ -768,25 +761,31 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
           return RestApiResponse.jsonError(Http400, InvalidBlockRootValueError,
                                            $beacon_block_root.error())
         beacon_block_root.get()
-      consensusFork = node.dag.cfg.consensusForkAtEpoch(qslot.epoch)
 
-      envelope =
-        if node.producedPayloadContents.isSome and
-           node.producedPayloadContents.get.signed_execution_payload_envelope
-             .message.beacon_block_root == qroot:
-          node.producedPayloadContents.get.signed_execution_payload_envelope
-            .message
+    withConsensusFork(node.dag.cfg.consensusForkAtEpoch(qslot.epoch)):
+      when consensusFork >= ConsensusFork.Izar:
+        debugIzarComment "stub: serve produced Izar payload envelope"
+        RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
+      elif consensusFork >= ConsensusFork.Gloas:
+        template produced: untyped = node.producedPayloadContents(consensusFork)
+        let envelope =
+          if produced.isSome and
+              produced.get.signed_execution_payload_envelope
+                .message.beacon_block_root == qroot:
+            produced.get.signed_execution_payload_envelope.message
+          else:
+            return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
+
+        if contentType == sszMediaType:
+          RestApiResponse.sszResponse(
+            envelope, consensusFork, node.hasRestAllowedOrigin)
+        elif contentType == jsonMediaType:
+          RestApiResponse.jsonResponseWVersion(
+            envelope, consensusFork, node.hasRestAllowedOrigin)
         else:
-          return RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
-
-    if contentType == sszMediaType:
-      RestApiResponse.sszResponse(
-        envelope, consensusFork, node.hasRestAllowedOrigin)
-    elif contentType == jsonMediaType:
-      RestApiResponse.jsonResponseWVersion(
-        envelope, consensusFork, node.hasRestAllowedOrigin)
-    else:
-      RestApiResponse.jsonError(Http500, InvalidAcceptError)
+          RestApiResponse.jsonError(Http500, InvalidAcceptError)
+      else:
+        RestApiResponse.jsonError(Http404, EnvelopeNotFoundError)
 
   # https://github.com/ethereum/beacon-APIs/blob/v5.0.0-alpha.2/apis/validator/attestation_data.yaml
   router.api2(MethodGet, "/eth/v1/validator/attestation_data") do (
@@ -1013,6 +1012,7 @@ proc installValidatorApiHandlers*(router: var RestRouter, node: BeaconNode) =
                                              SlotNotInNextWallSlotEpochError)
 
       let subnet_id = compute_subnet_for_attestation(
+        node.dag.cfg.consensusForkAtEpoch(epoch),
         get_committee_count_per_slot(shufflingRef), request.slot,
         request.committee_index)
 

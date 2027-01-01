@@ -9,6 +9,7 @@
 {.used.}
 
 import
+  std/json,
   # Status libraries
   chronicles,
   taskpools,
@@ -24,9 +25,6 @@ import
   ../testutil, ../testdbutil,
   ./fixtures_utils, ./os_ops
 
-from std/json import
-  JsonNode, JsonNodeKind, getBool, getInt, getStr, hasKey, items, len, pairs,
-  `$`, `[]`
 from std/sequtils import mapIt, toSeq
 from std/strutils import contains, rsplit
 from stew/byteutils import fromHex
@@ -61,6 +59,10 @@ type
     opOnGloasExecutionPayload
     opOnHezeExecutionPayload
     opOnPayloadAttestation
+    opOnIzarAttestation
+    opOnIzarAttesterSlashing
+    opOnIzarExecutionPayload
+    opOnIzarPayloadAttestation
     opChecks
 
   BlobData = object
@@ -96,11 +98,19 @@ type
       hezeExecutionPayload: heze.SignedExecutionPayloadEnvelope
     of opOnPayloadAttestation:
       payloadAttestation: gloas.PayloadAttestationMessage
+    of opOnIzarAttestation:
+      izarAtt: izar.Attestation
+    of opOnIzarAttesterSlashing:
+      izarAttesterSlashing: izar.AttesterSlashing
+    of opOnIzarExecutionPayload:
+      izarExecutionPayload: izar.SignedExecutionPayloadEnvelope
+    of opOnIzarPayloadAttestation:
+      izarPayloadAttestation: izar.PayloadAttestationMessage
     of opChecks:
       checks: JsonNode
 
 proc initialLoad(
-    path: string, db: BeaconChainDB,
+    path: string, cfg: RuntimeConfig, db: BeaconChainDB,
     StateType, BlockType: typedesc
 ): tuple[dag: ChainDAGRef, fkChoice: ref ForkChoice] =
   let
@@ -111,7 +121,6 @@ proc initialLoad(
   ChainDAGRef.preInit(db, forkedState[])
 
   let
-    cfg = forkedState[].kind.genesisTestRuntimeConfig
     validatorMonitor = newClone(ValidatorMonitor.init(cfg))
     dag = ChainDAGRef.init(cfg, db, validatorMonitor, {})
     fkChoice = newClone(ForkChoice.init(
@@ -136,7 +145,10 @@ proc loadOps(
         tick: step["tick"].getInt())
     elif step.hasKey"attestation":
       let filename = step["attestation"].getStr()
-      if fork >= ConsensusFork.Electra:
+      if fork >= ConsensusFork.Izar:
+        result.add Operation(kind: opOnIzarAttestation, izarAtt: parseTest(
+          path/filename & ".ssz_snappy", SSZ, izar.Attestation))
+      elif fork >= ConsensusFork.Electra:
         result.add Operation(
           kind: opOnElectraAttestation, electraAtt: parseTest(
             path/filename & ".ssz_snappy", SSZ, electra.Attestation))
@@ -185,7 +197,11 @@ proc loadOps(
           columns: columns)
     elif step.hasKey"attester_slashing":
       let filename = step["attester_slashing"].getStr()
-      if fork >= ConsensusFork.Electra:
+      if fork >= ConsensusFork.Izar:
+        result.add Operation(kind: opOnIzarAttesterSlashing,
+          izarAttesterSlashing: parseTest(
+            path/filename & ".ssz_snappy", SSZ, izar.AttesterSlashing))
+      elif fork >= ConsensusFork.Electra:
         result.add Operation(kind: opOnElectraAttesterSlashing,
           electraAttesterSlashing: parseTest(
             path/filename & ".ssz_snappy", SSZ, electra.AttesterSlashing))
@@ -202,7 +218,12 @@ proc loadOps(
             step["payload_status"]["latest_valid_hash"].getStr()))
     elif step.hasKey"execution_payload":
       let filename = step["execution_payload"].getStr()
-      if fork >= ConsensusFork.Heze:
+      if fork >= ConsensusFork.Izar:
+        result.add Operation(kind: opOnIzarExecutionPayload,
+          izarExecutionPayload: parseTest(
+            path/filename & ".ssz_snappy", SSZ,
+            izar.SignedExecutionPayloadEnvelope))
+      elif fork >= ConsensusFork.Heze:
         result.add Operation(kind: opOnHezeExecutionPayload,
           hezeExecutionPayload: parseTest(
             path/filename & ".ssz_snappy", SSZ,
@@ -219,10 +240,16 @@ proc loadOps(
           step["payload_attestation"].getStr()
         else:
           step["payload_attestation_message"].getStr()
-      result.add Operation(kind: opOnPayloadAttestation,
-        payloadAttestation: parseTest(
-          path/filename & ".ssz_snappy", SSZ,
-          gloas.PayloadAttestationMessage))
+      if fork >= ConsensusFork.Izar:
+        result.add Operation(kind: opOnIzarPayloadAttestation,
+          izarPayloadAttestation: parseTest(
+            path/filename & ".ssz_snappy", SSZ,
+            izar.PayloadAttestationMessage))
+      else:
+        result.add Operation(kind: opOnPayloadAttestation,
+          payloadAttestation: parseTest(
+            path/filename & ".ssz_snappy", SSZ,
+            gloas.PayloadAttestationMessage))
     elif step.hasKey"checks":
       result.add Operation(kind: opChecks,
         checks: step["checks"])
@@ -431,7 +458,7 @@ proc stepChecks(
     elif check == "viable_for_head_roots_and_weights":
       var expected: seq[tuple[root: Eth2Digest, full: bool, weight: int64]]
       for entry in val.items:
-        let payload_status = entry["payload_status"].getInt()
+        let payload_status = entry{"payload_status"}.getInt()
         doAssert payload_status in [0, 1]  # EMPTY or FULL
         expected.add((
           root: Eth2Digest.fromHex(entry["root"].getStr()),
@@ -457,8 +484,9 @@ proc stepChecks(
               if node.bid.slot + 1 == currentSlot: 0'i64
               elif node.bid.root == pa.previousProposerBoostRoot and
                   not pa.isFullNode(node.bid.root, pa.nodes.offset + i):
-                node.weight - pa.previousProposerBoostScore.int64
-              else: node.weight)
+                node.weight - node.pendingWeight -
+                  pa.previousProposerBoostScore.int64
+              else: node.weight - node.pendingWeight)
           doAssert leaf in expected
           inc leaves
         if node.parent.isSome:
@@ -473,17 +501,23 @@ proc stepChecks(
 
 proc doRunTest(
     path: string, fork: ConsensusFork,
-    verifier: var BatchVerifier) {.raises: [KeyError, ValueError].} =
-  let db = withConsensusFork(fork):
-    BeaconChainDB.new(
-      "", consensusFork.genesisTestRuntimeConfig, inMemory = true)
+    verifier: var BatchVerifier) {.raises: [
+      IOError, KeyError, PresetFileError, PresetIncompatibleError,
+      ValueError].} =
+  let
+    cfg =
+      if os_ops.fileExists(path/"config.yaml"):
+        readRuntimeConfig(path/"config.yaml")[0]
+      else:
+        fork.genesisTestRuntimeConfig
+    db = BeaconChainDB.new("", cfg, inMemory = true)
   defer:
     db.close()
 
   let
     stores = withConsensusFork(fork):
       initialLoad(
-        path, db, consensusFork.BeaconState, consensusFork.BeaconBlock)
+        path, cfg, db, consensusFork.BeaconState, consensusFork.BeaconBlock)
     steps = loadOps(path, fork)
 
   # https://github.com/ethereum/consensus-specs/pull/5376 ("Enable FCR tests for
@@ -507,12 +541,11 @@ proc doRunTest(
     if envelope.message.beacon_block_root in gloasBlocks:
       withBlck(gloasBlocks[envelope.message.beacon_block_root]):
         when consensusFork == typeof(envelope).kind:
-          let addRes = stores.dag.addHeadExecutionPayload(
-            forkyBlck, envelope, OptimisticStatus.notValidated)
-          if addRes.isOk:
+          valid = stores.dag.addHeadExecutionPayload(
+            forkyBlck, envelope, OptimisticStatus.notValidated).isOk
+          if valid:
             doAssert stores.fkChoice[].on_execution_payload(
               stores.dag.cfg, stores.dag.timeParams, envelope).isOk
-          valid = addRes.isOk
     doAssert valid == expectValid
 
   for step in steps:
@@ -582,6 +615,41 @@ proc doRunTest(
             valid = stores.fkChoice[].on_payload_attestation_message(
               stores.dag, pa.validator_index, pa.data, time).isOk
       doAssert valid == step.valid
+    of opOnIzarAttestation:
+      let status = stores.fkChoice[].on_attestation(
+        stores.dag, step.izarAtt.data.slot,
+        step.izarAtt.data.beacon_block_root,
+        toSeq(stores.dag.get_attesting_indices(step.izarAtt)),
+        CommitteeIndex(step.izarAtt.data.index), time)
+      doAssert status.isOk == step.valid
+    of opOnIzarAttesterSlashing:
+      withState(state[]):
+        when consensusFork >= ConsensusFork.Izar:
+          let indices = check_attester_slashing(
+            forkyState.data, step.izarAttesterSlashing,
+            flags = stores.dag.updateFlags)
+          if indices.isOk:
+            for idx in indices.get:
+              stores.fkChoice[].process_equivocation(idx)
+          doAssert indices.isOk == step.valid
+        else:
+          raiseAssert "Izar attester slashing on pre-Izar state"
+    of opOnIzarExecutionPayload:
+      stepOnExecutionPayload(step.izarExecutionPayload, step.valid)
+    of opOnIzarPayloadAttestation:
+      let pa = step.izarPayloadAttestation
+      var valid = false
+      withState(stores.dag.headState):
+        when consensusFork >= ConsensusFork.Izar:
+          if pa.validator_index < forkyState.data.validators.lenu64 and
+              verify_payload_attestation_message_signature(
+                forkyState.data.fork, forkyState.data.genesis_validators_root,
+                pa.data,
+                forkyState.data.validators.item(pa.validator_index).pubkey,
+                pa.signature):
+            valid = stores.fkChoice[].on_payload_attestation_message(
+              stores.dag, pa.validator_index, pa.data, time).isOk
+      doAssert valid == step.valid
     of opChecks:
       stepChecks(step.checks, stores.dag, stores.fkChoice, time)
     else:
@@ -639,6 +707,9 @@ template fcSuite(suiteName: static[string], testPathElem: static[string]) =
         continue
       let fork = forkForPathComponent(path).valueOr:
         raiseAssert "Unknown test fork: " & testsPath
+      debugIzarComment "needs fast confirmation"
+      if fork == ConsensusFork.Izar and testPathElem == "fast_confirmation":
+        continue
       for kind, path in walkDir(testsPath, relative = true, checkDir = true):
         let basePath = testsPath/path/"pyspec_tests"
         if kind != pcDir:

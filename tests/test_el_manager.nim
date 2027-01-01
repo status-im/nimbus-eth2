@@ -17,11 +17,13 @@ import
   web3/[primitives, conversions, engine_api_types],
   eth/common/eth_types,
   ../beacon_chain/el/[el_conf, el_manager],
+  ../beacon_chain/gossip_processing/block_processor_light_client,
   ../beacon_chain/spec/[column_map, digest, engine_authentication, forks],
   ../beacon_chain/networking/network_metadata,
   ./testutil
 
 from std/sequtils import allIt
+from ../beacon_chain/gossip_processing/eth2_processor import toValidationResult
 
 proc allocatePort(): Port {.raises: [TransportError].} =
   ## Allocate a free port by using a counter starting from an unused port range

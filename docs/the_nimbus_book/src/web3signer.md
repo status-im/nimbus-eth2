@@ -1,9 +1,9 @@
 # Web3Signer
 
 [Web3Signer](https://docs.web3signer.consensys.io) is a remote signing server developed by Consensys.
-It offers a [standardized REST API](https://consensys.github.io/web3signer/web3signer-eth2.html) allowing the Nimbus beacon node or validator client to operate without storing any validator keys locally.
+It offers a [standardized REST API](https://docs.web3signer.consensys.com/reference/api/eth2) allowing the Nimbus beacon node or validator client to operate without storing any validator keys locally.
 
-You can instruct Nimbus to connect to a Web3Signer instance by supplying the `--web3-signer-url` command-line option. Since Nimbus obtains the list of validator keys automatically through the [`/api/v1/eth2/publicKeys`](https://consensys.github.io/web3signer/web3signer-eth2.html#tag/Public-Key/operation/ETH2_LIST) Web3Signer API endpoint, no further configuration is required.
+You can instruct Nimbus to connect to a Web3Signer instance by supplying the `--web3-signer-url` command-line option. Since Nimbus obtains the list of validator keys automatically through the [`/api/v1/eth2/publicKeys`](https://docs.web3signer.consensys.com/reference/api/eth2/public-key-list) Web3Signer API endpoint, no further configuration is required.
 
 !!! info
     By default, the list of validators will be refreshed once per hour. You can change the number of seconds between two updates with the `--web3-signer-update-interval` command-line option.
@@ -133,7 +133,7 @@ If you are already using a threshold signing setup (e.g. based on Vouch and Dirk
     This functionality is currently considered experimental.
     The described implementation may be incomplete and is subject to change in future releases.
 
-The verifying Web3Signer is an experimental extension to the [Web3Signer protocol](https://consensys.github.io/web3signer/web3signer-eth2.html#tag/Signing/operation/ETH2_SIGN) which allows the remote signer to verify certain details of the signed blocks before creating a signature (for example, the signer may require the signed block to have a particular fee recipient value).
+The verifying Web3Signer is an experimental extension to the [Web3Signer protocol](https://docs.web3signer.consensys.com/reference/api/eth2/sign) which allows the remote signer to verify certain details of the signed blocks before creating a signature (for example, the signer may require the signed block to have a particular fee recipient value).
 
 To enable this use case, the `BLOCK_V2` request type of the `/api/v1/eth2/sign/{identifier}` endpoint is extended with an additional array field named `proofs`. The array consists of objects with the properties `index`, `proof` and `value`, where `index` is an arbitrary [generalized index](https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.3/ssz/merkle-proofs.md#generalized-merkle-tree-index) of any property nested under the block body and `proof` is its corresponding Merkle proof against the block body root included in the request. The `value` property is optional and it is included only when the SSZ hash of the field included in the Merkle proof doesn't match its value.
 

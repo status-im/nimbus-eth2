@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2019-2026 Status Research & Development GmbH
+# Copyright (c) 2019-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -37,11 +37,14 @@ from ../beacon_chain/consensus_object_pools/payload_attestation_pool import
 from ../beacon_chain/consensus_object_pools/sync_committee_msg_pool import
   SyncCommitteeMsgPool, addContribution, addSyncCommitteeMessage, init,
   produceContribution, produceSyncAggregate, pruneData
+from ../beacon_chain/fork_choice/fork_choice import on_execution_payload
 from ../beacon_chain/spec/beaconstate import
   get_beacon_committee, get_beacon_proposer_index, get_committee_count_per_slot,
   get_committee_indices, get_ptc, latest_block_root
 from ../tests/testbcutil import addHeadBlock, willSelectNewHead
-from ../tests/testblockutil import makeAttestationData, MockPrivKeys, `[]`
+from ../tests/testblockutil import
+  BlobsBundle, makeAttestationData, makeExecutionPayloadForSigning,
+  MockPrivKeys, MockXmssPubKeys, `[]`
 
 type Timers = enum
   tBlock = "Process non-epoch slot with block"
@@ -67,7 +70,7 @@ cli do(
   blockRatio {.desc: "ratio of slots with blocks".} = 1.0,
   replay = true
 ):
-  let genesisState = loadGenesis(validators, false)
+  let genesisState = loadGenesis(validators)
   const cfg = getSimulationConfig()
 
   echo "Starting simulation..."
@@ -126,7 +129,10 @@ cli do(
               discard # no longer supported
             else:
               let
-                data = makeAttestationData(updatedState, slot, CommitteeIndex(0), bid.root)
+                data = makeAttestationData(
+                  updatedState, slot,
+                  dag.attestationDataIndex(attestationHead.blck, slot),
+                  bid.root)
                 sig = get_attestation_signature(
                   fork, genesis_validators_root, data, MockPrivKeys[validator_index]
                 )
@@ -274,6 +280,9 @@ cli do(
   # These need to be captured in outer scope due to Nim issue with nested generic procs
   # See: https://github.com/nim-lang/Nim/issues/20811
   let blockRatio = blockRatio
+  var
+    hezeRequests: heze.ExecutionRequests
+    numPQRegistrationRequests = 0'u64
 
   proc proposeBlock(
       consensusFork: static ConsensusFork,
@@ -290,26 +299,47 @@ cli do(
       randao_reveal = get_epoch_signature(
         state.data.fork, state.data.genesis_validators_root, slot.epoch, privKey
       )
+      attestations =
+        when consensusFork >= ConsensusFork.Izar:
+          debugIzarComment "needs Izar attestation pool"
+          newSeq[electra.Attestation]()
+        else:
+          attPool.getAttestationsForBlock(state, cache)
       sync_aggregate = syncCommitteePool[].produceSyncAggregate(dag.head.bid, slot)
+
+      parent_execution_requests =
+        when consensusFork == ConsensusFork.Heze:
+          hezeRequests
+        else:
+          (static(default(consensusFork.ExecutionRequests)))
+      execution_requests =
+        when consensusFork == ConsensusFork.Heze:
+          heze.ExecutionRequests(
+            validator_pq_registrations: makeValidatorPQRegistrations(
+              state.data, numPQRegistrationRequests))
+        else:
+          (static(default(consensusFork.ExecutionRequests)))
+      eps = makeExecutionPayloadForSigning(
+        cfg, consensusFork, state.data,
+        static(default(testblockutil.BlobsBundle)), execution_requests,
+        shouldExtendPayload = true)
 
       epb =
         when consensusFork >= ConsensusFork.Gloas:
           let bid =
             gloas.ExecutionPayloadBid(
-              parent_block_hash: state.data.latest_block_hash,
+              parent_block_hash: eps.executionPayload.parent_hash,
               parent_block_root: hash_tree_root(state.data.latest_block_header),
-              block_hash: hash_tree_root(slot),
-              prev_randao:
-                get_randao_mix(state.data, get_current_epoch(state.data)),
+              block_hash: eps.executionPayload.block_hash,
+              prev_randao: eps.executionPayload.prev_randao,
               fee_recipient: static(default(ExecutionAddress)),
-              gas_limit: 30000000'u64,
+              gas_limit: eps.executionPayload.gas_limit,
               builder_index: BUILDER_INDEX_SELF_BUILD,
               slot: slot,
               value: 0.Gwei,
               execution_payment: 0.Gwei,
               blob_kzg_commitments: default(gloas.KzgCommitments),
-              execution_requests_root:
-                hash_tree_root(default(gloas.ExecutionRequests)))
+              execution_requests_root: hash_tree_root(execution_requests))
           gloas.SignedExecutionPayloadBid(
             message: bid, signature: ValidatorSig.infinity())
         else:
@@ -331,15 +361,16 @@ cli do(
         randao_reveal.toValidatorSig(),
         default(Eth1Data),
         default(GraffitiBytes),
-        attPool.getAttestationsForBlock(state, cache),
+        attestations,
         default(seq[Deposit]),
         default(BeaconBlockValidatorChanges),
         sync_aggregate,
-        default(consensusFork.ExecutionPayloadForSigning),
+        eps,
         {},
-        default(consensusFork.ExecutionRequests),
+        execution_requests,
         epb,
-        payload_attestations
+        payload_attestations,
+        parent_execution_requests
       ).expect("block")
 
     var newBlock = consensusFork.SignedBeaconBlock(message: message)
@@ -348,11 +379,14 @@ cli do(
     newBlock.root = blockRoot
     # Careful, state no longer valid after here because of the await..
     newBlock.signature = withTimerRet(timers[tSignBlock]):
-      get_block_signature(
-        state.data.fork, state.data.genesis_validators_root, newBlock.message.slot,
-        blockRoot, privKey,
-      )
-      .toValidatorSig()
+      when consensusFork >= ConsensusFork.Izar:
+        default(XMSSSignature)
+      else:
+        get_block_signature(
+          state.data.fork, state.data.genesis_validators_root, newBlock.message.slot,
+          blockRoot, privKey,
+        )
+        .toValidatorSig()
 
     # TODO without the OnBlockAdded cast, Nim can't figure out the type (?)
     let onAdded: OnBlockAdded[consensusFork] = proc(
@@ -371,9 +405,48 @@ cli do(
     let added = dag.addHeadBlock(verifier, newBlock, onAdded)
     discard attPool.willSelectNewHead(added[])
     dag.updateHead(added[], quarantine[], [])
+
+    when consensusFork >= ConsensusFork.Gloas:
+      let
+        envelope = consensusFork.ExecutionPayloadEnvelope(
+          payload: eps.executionPayload,
+          execution_requests: execution_requests,
+          builder_index: BUILDER_INDEX_SELF_BUILD,
+          beacon_block_root: blockRoot,
+          parent_beacon_block_root: newBlock.message.parent_root)
+        signedEnvelope = consensusFork.SignedExecutionPayloadEnvelope(
+          message: envelope,
+          signature:
+            when consensusFork >= ConsensusFork.Izar:
+              (static(default(XMSSSignature)))
+            else:
+              get_execution_payload_envelope_signature(
+                state.data.fork, state.data.genesis_validators_root, slot.epoch,
+                envelope, privKey
+              ).toValidatorSig())
+      doAssert envelope.compute_execution_block_hash() ==
+        eps.executionPayload.block_hash
+      doAssert dag.addHeadExecutionPayload(
+        newBlock, signedEnvelope, OptimisticStatus.valid).isOk
+      dag.updateHeadExecutionPayload(full = true, headChanged = true)
+      doAssert attPool.forkChoice.on_execution_payload(
+        cfg, cfg.timeParams, signedEnvelope).isOk
+
+    when consensusFork == ConsensusFork.Heze:
+      doAssert state.data.validator_pq_registrations.lenu64 ==
+        numPQRegistrationRequests
+      numPQRegistrationRequests +=
+        execution_requests.validator_pq_registrations.lenu64
+      hezeRequests = execution_requests
+
     if dag.needStateCachesAndForkChoicePruning():
       dag.pruneStateCachesDAG()
       attPool.prune(dag)
+
+  # Precache generated XMSS pubkeys
+  if Slot(slots).epoch >= cfg.HEZE_FORK_EPOCH:
+    for i in 0'u64 ..< validators:
+      discard MockXmssPubKeys[i]
 
   for i in 0 ..< slots:
     let

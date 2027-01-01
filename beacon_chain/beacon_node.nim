@@ -99,7 +99,8 @@ type
     syncCommitteeMsgPool*: ref SyncCommitteeMsgPool
     lightClientPool*: ref LightClientPool
     validatorChangePool*: ref ValidatorChangePool
-    executionPayloadBidPool*: ref ExecutionPayloadBidPool
+    executionPayloadBidPool*:
+      ref ExecutionPayloadBidPool[gloas.SignedExecutionPayloadBid]
     payloadAttestationPool*: ref PayloadAttestationPool
     elManager*: ELManager
     restServer*: RestServerRef
@@ -132,8 +133,20 @@ type
     lastValidAttestedBlock*: Opt[BlockSlot]
     lastColumnCustodyIndices*: seq[CustodyIndex]
     sentProposerPreferences*: array[2, HashSet[(uint64, Slot)]]
-    producedPayloadContents*: Opt[gloas.SignedExecutionPayloadEnvelopeContents]
+    gloasProducedPayloadContents*:
+      Opt[gloas.SignedExecutionPayloadEnvelopeContents]
+    hezeProducedPayloadContents*:
+      Opt[heze.SignedExecutionPayloadEnvelopeContents]
     shutdownEvent*: AsyncEvent
+
+template producedPayloadContents*(
+    node: BeaconNode, consensusFork: static ConsensusFork): untyped =
+  when consensusFork == ConsensusFork.Heze:
+    node.hezeProducedPayloadContents
+  elif consensusFork == ConsensusFork.Gloas:
+    node.gloasProducedPayloadContents
+  else:
+    {.error: "producedPayloadContents unsupported in " & $consensusFork.}
 
 proc currentSlot*(node: BeaconNode): Slot =
   node.beaconClock.currentSlot
@@ -191,9 +204,13 @@ proc getPayloadBuilderClient*(
 
   let
     pubkey = withState(node.dag.headState):
-      if validator_index >= forkyState.data.validators.lenu64:
-        return err "Validator index too high"
-      forkyState.data.validators.item(validator_index).pubkey
+      when consensusFork < ConsensusFork.Izar:
+        if validator_index >= forkyState.data.validators.lenu64:
+          return err "Validator index too high"
+        forkyState.data.validators.item(validator_index).pubkey
+      else:
+        debugIzarComment "payload builder lookup is keyed by BLS pubkey"
+        return err "Payload builder not available in Izar"
     payloadBuilderAddress = node.getPayloadBuilderAddress(pubkey)
 
   if payloadBuilderAddress.isNone:

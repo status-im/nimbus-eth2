@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2024-2025 Status Research & Development GmbH
+# Copyright (c) 2024-2026 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -65,13 +65,14 @@ proc runGetCustodyGroups(suiteName, path: string) =
 suite "EF - PeerDAS - Networking" & preset():
   const presetPath = SszTestsDir/const_preset
   # foldering to be resolved in alpha 11 release of consensus spec tests
-  block:
-    let basePath =
-      presetPath/"fulu"/"networking"/"get_custody_groups"/"pyspec_tests"
-    for kind, path in walkDir(basePath, relative = true, checkDir = true):
-      runGetCustodyGroups(suiteName, basePath/path)
-  block:
-    let basePath =
-      presetPath/"fulu"/"networking"/"compute_columns_for_custody_group"/"pyspec_tests"
-    for kind, path in walkDir(basePath, relative = true, checkDir = true):
-      runComputeForCustodyGroup(suiteName, basePath/path)
+  for fork in ["fulu", "gloas", "heze", "izar"]:
+    let networkingPath = presetPath/fork/"networking"
+    block:
+      let basePath = networkingPath/"get_custody_groups"/"pyspec_tests"
+      for kind, path in walkDir(basePath, relative = true, checkDir = true):
+        runGetCustodyGroups(suiteName, basePath/path)
+    block:
+      let basePath =
+        networkingPath/"compute_columns_for_custody_group"/"pyspec_tests"
+      for kind, path in walkDir(basePath, relative = true, checkDir = true):
+        runComputeForCustodyGroup(suiteName, basePath/path)

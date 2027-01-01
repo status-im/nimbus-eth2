@@ -54,7 +54,8 @@ func pruneOldEntries(pool: var PayloadAttestationPool, wallTime: BeaconTime) =
     pool.attestations.del(slot)
 
 func isSeen*(
-    pool: PayloadAttestationPool, message: PayloadAttestationMessage
+    pool: PayloadAttestationPool,
+    message: PayloadAttestationMessage | izar.PayloadAttestationMessage
 ): bool =
   pool.attestations.withValue(message.data.slot, slotState):
     return message.validator_index in slotState.seen
@@ -85,6 +86,15 @@ func addPayloadAttestation*(
   entry[].aggregated = Opt.none(PayloadAttestation)
 
   true
+
+func addPayloadAttestation*(
+    pool: var PayloadAttestationPool, message: izar.PayloadAttestationMessage,
+    wallTime: BeaconTime): bool =
+  pool.pruneOldEntries(wallTime)
+
+  not pool.attestations.mgetOrPut(
+    message.data.slot, static(default(PayloadAttestationSlot))).
+      seen.containsOrIncl(message.validator_index)
 
 func aggregateMessages(
     pool: PayloadAttestationPool, slot: Slot,

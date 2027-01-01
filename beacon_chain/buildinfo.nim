@@ -33,9 +33,14 @@ proc gitFolderExists(path: string): bool {.compileTime.} =
 const
   compileYear* = CompileDate[0 ..< 4] # YYYY-MM-DD (UTC)
 
-  GitRevisionOverride {.strdefine.} = ""
-
-  nimFullBanner* = staticExec("nim --version")
+# `nim check` runs `staticExec` in a sandboxed mode that returns an empty
+# string, so default to a placeholder revision instead.
+when defined(nimcheck):
+  const GitRevisionOverride {.strdefine.} = "00000000"
+  const nimFullBanner* = ""
+else:
+  const GitRevisionOverride {.strdefine.} = ""
+  const nimFullBanner* = staticExec("nim --version")
 
 template generateGitRevision*(repoPath: string): untyped =
   # strip: remove spaces
