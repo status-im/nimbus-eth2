@@ -2337,7 +2337,7 @@ proc updateState*(
     if addr(state) != addr(dag.headState):
       # Don't let others find the inconsistent state
       assign(state, dag.headState)
-    cache = StateCache()
+    reset(cache)
     return false
 
   # ...and make sure to load the state cache, if it exists
