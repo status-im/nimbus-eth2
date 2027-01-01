@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -3306,11 +3306,11 @@ proc getEpochPtcs*(
 
 proc getProposerIndex*(
     dag: ChainDAGRef, head: BlockRef, slot: Slot): Opt[ValidatorIndex] =
-  let epochRef = dag.getEpochRef(head.bid, slot.epoch(), false).valueOr:
+  let lookahead = dag.getEpochProposers(head, slot.epoch(), false).valueOr:
     notice "Cannot load EpochRef for given head", head, slot, error
     return Opt.none(ValidatorIndex)
 
-  epochRef.beacon_proposers[slot.since_epoch_start()]
+  lookahead.proposers[slot.since_epoch_start()]
 
 proc getProposerXmssKey*(
     dag: ChainDAGRef, head: BlockRef, slot: Slot):

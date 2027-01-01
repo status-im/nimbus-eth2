@@ -2744,6 +2744,22 @@ suite "Gloas block validity":
           proposer.isSome
           proposer == dag.getProposer(head, slot)
 
+    # Block of the next epoch that is not built on `head`
+    let parent = head.parent
+    check dag.updateState(
+      state[], BlockSlotId.init(parent.bid, lookaheadEpoch.start_slot),
+      false, cache, {})
+    let blck = addTestEngineBlock(
+      cfg, currentFork, state[].gloasData, cache).blck
+    template verifyProposer(proposer_index: uint64): untyped =
+      dag.verifyBlockProposer(
+        parent, blck.message.slot, proposer_index, blck.root, blck.signature,
+        quarantine.latest_sidecar_signatures)
+    check:
+      verifyProposer(blck.message.proposer_index).isOk
+      verifyProposer(blck.message.proposer_index + 1).error.invalid
+      dag.findEpochRef(parent.bid, lookaheadEpoch).isNone
+
 suite "Validators that differ between branches":
   # A queued deposit for a new key with builder credentials becomes a validator
   # when it's processed before Gloas, and a builder if it's still in the queue
