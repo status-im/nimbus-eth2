@@ -51,9 +51,13 @@ const
   defaultSigningNodeRequestTimeout* = 60
   defaultBeaconNode* = "http://127.0.0.1:" & $defaultEth2RestPort
   defaultBeaconNodeUri* = parseUri(defaultBeaconNode)
-  defaultGasLimit* = 60_000_000
   defaultAdminListenAddressDesc* = $defaultAdminListenAddress
   defaultBeaconNodeDesc = $defaultBeaconNode
+
+when not IsGnosisSupported:
+  const defaultGasLimit* = 200_000_000
+else:
+  const defaultGasLimit* = 60_000_000
 
 when defined(windows):
   {.pragma: windowsOnly.}
