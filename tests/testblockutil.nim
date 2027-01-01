@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -19,14 +19,16 @@ import
   ../beacon_chain/spec/[
     beaconstate, helpers, keystore, forks, signatures, state_transition, validator]
 
-from ../beacon_chain/spec/state_transition_block import kzg_commitment_to_versioned_hash
-from ../beacon_chain/spec/datatypes/electra import ExecutionRequests
+from kzg4844 import KzgCommitment, KzgProof
+from stew/assign2 import assign
 
+from ../beacon_chain/spec/state_transition_block import kzg_commitment_to_versioned_hash
 from ../beacon_chain/spec/datatypes/deneb import
   BlobsBundle, Blobs, KzgCommitments, KzgProofs
+from ../beacon_chain/spec/datatypes/electra import ExecutionRequests
 from ../beacon_chain/spec/datatypes/fulu import BlobsBundle
-
-from kzg4844 import KzgCommitment, KzgProof
+from ../beacon_chain/spec/leanxmss/signing import
+  LeanXmssSecretKey, LeanXmssSeed, pubkey, xmss_keygen
 
 # TODO remove this dependency
 from std/random import rand
@@ -34,10 +36,16 @@ from std/random import rand
 type
   MockPrivKeysT = object
   MockPubKeysT = object
+  MockXmssPrivKeysT = object
+  MockXmssPubKeysT = object
 
 const
   MockPrivKeys* = MockPrivKeysT()
   MockPubKeys* = MockPubKeysT()
+  MockXmssPrivKeys* = MockXmssPrivKeysT()
+  MockXmssPubKeys* = MockXmssPubKeysT()
+
+  MOCK_XMSS_LOG_LIFETIME = 4
 
 template graffiti*(input: string): GraffitiBytes =
   GraffitiBytes.init(input)
@@ -79,6 +87,23 @@ proc `[]`*(pk: MockPubKeysT, index: uint64): ValidatorPubKey =
     return key
 
 proc `[]`*(pk: MockPubKeysT, index: ValidatorIndex): ValidatorPubKey =
+  pk[index.uint64]
+
+proc `[]`*(sk: MockXmssPrivKeysT, index: uint64): LeanXmssSecretKey =
+  var cache {.threadvar.}: Table[uint64, LeanXmssSecretKey]
+  cache.withValue(index, key) do:
+    return key[]
+  do:
+    var seed: LeanXmssSeed
+    assign(seed.toOpenArray(24, 31), (index + 1).toBytesBE())
+    let key = xmss_keygen(seed, MOCK_XMSS_LOG_LIFETIME).expect("valid lifetime")
+    cache[index] = key
+    return key
+
+proc `[]`*(pk: MockXmssPubKeysT, index: uint64): XMSSPubkey =
+  XMSSPubkey(data: MockXmssPrivKeys[index].pubkey)
+
+proc `[]`*(pk: MockXmssPubKeysT, index: ValidatorIndex): XMSSPubkey =
   pk[index.uint64]
 
 func negate*(sig: CookedSig): CookedSig =
