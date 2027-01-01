@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -952,7 +952,7 @@ func prune*(cache: var StateCache, epoch: Epoch) =
   block:
     for k in cache.total_active_balance.keys:
       if k < pruneEpoch:
-        drops.add pruneEpoch.start_slot
+        drops.add k.start_slot
     for drop in drops:
       cache.total_active_balance.del drop.epoch
     drops.setLen(0)
@@ -976,9 +976,17 @@ func prune*(cache: var StateCache, epoch: Epoch) =
   block:
     for k in cache.shuffled_active_validator_indices.keys:
       if k < pruneEpoch:
-        drops.add pruneEpoch.start_slot
+        drops.add k.start_slot
     for drop in drops:
       cache.shuffled_active_validator_indices.del drop.epoch
+    drops.setLen(0)
+
+  block:
+    for k in cache.shufflings.keys:
+      if k < pruneEpoch:
+        drops.add k.start_slot
+    for drop in drops:
+      cache.shufflings.del drop.epoch
     drops.setLen(0)
 
   block:

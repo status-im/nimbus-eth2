@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -86,3 +86,34 @@ suite "Spec helpers":
       check:
         res.isOk()
         string.fromBytes(res.get().asSeq()) == testCases[i][1]
+
+  test "StateCache.prune":
+    const
+      pruneEpoch = Epoch(2 * EPOCHS_PER_SYNC_COMMITTEE_PERIOD)
+      epochs = [
+        pruneEpoch - 2, pruneEpoch - 1, pruneEpoch, pruneEpoch + 1,
+        pruneEpoch + 2]
+    var cache: StateCache
+    for epoch in epochs:
+      cache.total_active_balance[epoch] = 1.Gwei
+      cache.total_active_stake[epoch] = 1.Gwei
+      cache.total_core_balance[epoch] = 1.Gwei
+      cache.shuffled_active_validator_indices[epoch] = @[ValidatorIndex(0)]
+      cache.shufflings[epoch] = ShufflingRef(epoch: epoch)
+      cache.beacon_proposer_indices[epoch.start_slot] =
+        Opt.some ValidatorIndex(0)
+      cache.sync_committees[epoch.sync_committee_period] =
+        default(SyncCommitteeCache)
+
+    cache.prune(pruneEpoch + 2)
+
+    for epoch in epochs:
+      let kept = epoch >= pruneEpoch
+      check:
+        (epoch in cache.total_active_balance) == kept
+        (epoch in cache.total_active_stake) == kept
+        (epoch in cache.total_core_balance) == kept
+        (epoch in cache.shuffled_active_validator_indices) == kept
+        (epoch in cache.shufflings) == kept
+        (epoch.start_slot in cache.beacon_proposer_indices) == kept
+        (epoch.sync_committee_period in cache.sync_committees) == kept
