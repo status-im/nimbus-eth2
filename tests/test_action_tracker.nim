@@ -224,5 +224,36 @@ suite "subnet tracker":
       (tracker.ptcSlots[1] and (1'u32 shl 15)) != 0  # Slot 47
       (tracker.ptcSlots[1] and (1'u32 shl 31)) != 0  # Slot 63
 
+  test "should track proposals of validators without attestation duties":
+    const proposalSlot = Epoch(5).start_slot + 7
+    var
+      tracker = ActionTracker.init(
+        default(UInt256), false, EPOCHS_PER_SUBNET_SUBSCRIPTION, SUBNETS_PER_NODE)
+      beaconProposers: array[SLOTS_PER_EPOCH, Opt[ValidatorIndex]]
+    beaconProposers[7] = Opt.some ValidatorIndex(3)
+    # Validator 3 is in none of the committees
+    let shufflingRef = ShufflingRef(epoch: Epoch(5))
+
+    # Known at the start of the node only, it is forgotten
+    tracker.registerValidator(Slot(0), ValidatorIndex(3))
+    tracker.updateSlot(Epoch(4).start_slot)
+    tracker.updateActions(shufflingRef, beaconProposers)
+    check tracker.getNextProposalSlot(proposalSlot - 1) == FAR_FUTURE_SLOT
+
+    # Registered every slot, as the node does for its validators
+    for slot in Slot(0) .. Epoch(4).start_slot:
+      tracker.updateSlot(slot)
+      tracker.registerValidator(slot, ValidatorIndex(3))
+    tracker.updateActions(shufflingRef, beaconProposers)
+    check:
+      tracker.getNextProposalSlot(proposalSlot - 1) == proposalSlot
+      tracker.getNextAttestationSlot(Epoch(4).start_slot) == FAR_FUTURE_SLOT
+
+    # A later duty is not forgotten earlier
+    tracker.registerPTCDuty(Epoch(5).start_slot, ValidatorIndex(3))
+    tracker.registerValidator(Epoch(4).start_slot, ValidatorIndex(3))
+    check tracker.knownValidators.getOrDefault(ValidatorIndex(3)) ==
+      Epoch(5).start_slot
+
   test "should update an epoch that shares its dependent root":
     check updatesAfterGenesis() == (false, true, false)

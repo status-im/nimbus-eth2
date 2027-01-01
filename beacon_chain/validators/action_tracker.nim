@@ -29,7 +29,8 @@ const
     ## registered for duties - once we've forgotten about a validator, we'll
     ## eventually decrease the number of stability subnets we're subscribed to.
     ## Active validators are expected to register for duty every epoch - we use
-    ## 3 epochs here to counter rounding errors and communication delays.
+    ## 3 epochs here to counter rounding errors and communication delays. Those
+    ## of this node are registered every slot, see `registerValidator`.
     ## When known validators decrease, we will keep the stability subnet around
     ## until it "naturally" expires.
 
@@ -86,6 +87,15 @@ type
 
 func hash*(x: AggregatorDuty): Hash =
   hashAllFields(x)
+
+func registerValidator*(
+    tracker: var ActionTracker, slot: Slot, vidx: ValidatorIndex) =
+  ## Keep track of a validator that might have no attestation duties: in Izar,
+  ## those outside of the core and the orbit do not attest, but still propose.
+  tracker.knownValidators.withValue(vidx, lastSeen):
+    lastSeen[] = max(lastSeen[], slot)
+  do:
+    tracker.knownValidators[vidx] = slot
 
 proc registerDuty*(
     tracker: var ActionTracker, slot: Slot, subnet_id: SubnetId,

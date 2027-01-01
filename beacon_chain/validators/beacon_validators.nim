@@ -2228,6 +2228,14 @@ proc registerDuties*(node: BeaconNode, wallSlot: Slot) {.async: (raises: [Cancel
     genesis_validators_root = node.dag.genesis_validators_root
     head = node.dag.head
 
+  # Not all active validators attest in Izar, but all of them might propose
+  withState(node.dag.headState):
+    for idx in node.attachedValidators[].indices():
+      if idx.uint64 < forkyState.data.validators.lenu64 and
+          is_active_validator(
+            forkyState.data.validators.item(idx), wallSlot.epoch):
+        node.consensusManager[].actionTracker.registerValidator(wallSlot, idx)
+
   # Getting the slot signature is expensive but cached - in "normal" cases we'll
   # be getting the duties one slot at a time
   for slot in wallSlot ..< wallSlot + SUBNET_SUBSCRIPTION_LEAD_TIME_SLOTS:
