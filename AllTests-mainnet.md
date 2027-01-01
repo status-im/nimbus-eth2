@@ -189,6 +189,20 @@ AllTests-mainnet
 + Process a block from each fork (without blobs) [Preset: mainnet]                           OK
 + Reverse order block add & get [Preset: mainnet]                                            OK
 ```
+## Block production without an engine payload - gloas
+```diff
++ A builder bid is used after a withheld payload                                             OK
++ No block without an acceptable builder bid                                                 OK
++ No builder bid is used during the payload failsafe                                         OK
++ The best builder bid is used, for any boost factor                                         OK
+```
+## Block production without an engine payload - heze
+```diff
++ A builder bid is used after a withheld payload                                             OK
++ No block without an acceptable builder bid                                                 OK
++ No builder bid is used during the payload failsafe                                         OK
++ The best builder bid is used, for any boost factor                                         OK
+```
 ## Block quarantine
 ```diff
 + Don't re-download unviable blocks                                                          OK
