@@ -1218,8 +1218,7 @@ proc collectExecutionPayloadBids(
 
   let
     # Get highest bid from the pool
-    executionHead = proposalExecutionHead(proposalState[].forky(consensusFork).data)
-    payloadAvailability = node.dag.payloadAvailability(head, executionHead)
+    payloadAvailability = node.dag.payloadAvailability(head, parentBlockHash)
     poolBid =
       if payloadAvailability.isSome:
         node.executionPayloadBidPool[].getHighestBidForProposalState(

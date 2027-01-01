@@ -179,12 +179,14 @@ AllTests-mainnet
 ```
 ## Block production without an engine payload - gloas
 ```diff
++ A builder bid is used after a withheld payload                                             OK
 + No block without an acceptable builder bid                                                 OK
 + No builder bid is used during the payload failsafe                                         OK
 + The best builder bid is used, for any boost factor                                         OK
 ```
 ## Block production without an engine payload - heze
 ```diff
++ A builder bid is used after a withheld payload                                             OK
 + No block without an acceptable builder bid                                                 OK
 + No builder bid is used during the payload failsafe                                         OK
 + The best builder bid is used, for any boost factor                                         OK

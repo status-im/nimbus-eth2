@@ -385,11 +385,12 @@ testSuite()
 
 func makeBid(
     state: gloas.HashedBeaconState | heze.HashedBeaconState, value: Gwei,
+    parentBlockHash: Eth2Digest,
     privkey: ValidatorPrivKey): gloas.SignedExecutionPayloadBid =
   let
     epoch = state.data.slot.epoch
     message = gloas.ExecutionPayloadBid(
-      parent_block_hash: state.data.proposalExecutionHead(),
+      parent_block_hash: parentBlockHash,
       parent_block_root: state.latest_block_root,
       prev_randao: state.data.get_randao_mix(epoch),
       gas_limit: 30_000_000,
@@ -491,11 +492,15 @@ withAll(ConsensusFork):
                 newClone(DynamicFeeRecipientsStore.init()), "",
                 Opt.some default(Eth1Address), defaultGasLimit))
             state = dag.getProposalState(dag.head, slot, cache).expect("state")
+            (blockHash, parentHash) =
+              dag.loadExecutionAndParentBlockHash(dag.head)
+            parentBlockHash =
+              if dag.headPayloadFull: blockHash.get else: parentHash.get
           for value in bids:
             bidPool[].addBid(
               state[].forky(consensusFork).makeBid(
-                value, MockPrivKeys[builderKey]),
-              PayloadAvailability.Timely,
+                value, parentBlockHash, MockPrivKeys[builderKey]),
+              dag.payloadAvailability(dag.head, parentBlockHash).get,
               slot.start_beacon_time(cfg.timeParams))
 
           let res = ? await node.makeBlockAndMaybeEnvelopeForHeadAndSlot(
@@ -521,6 +526,13 @@ withAll(ConsensusFork):
             bid.isOk
             bid.get.builder_index == 0
             bid.get.value == 7.Gwei
+
+      asyncTest "A builder bid is used after a withheld payload":
+        addBlock(revealPayload = false)
+        let bid = await produceBlock(@[5.Gwei, 7.Gwei, 6.Gwei])
+        check:
+          bid.isOk
+          bid.get.value == 7.Gwei
 
       asyncTest "No block without an acceptable builder bid":
         check:
