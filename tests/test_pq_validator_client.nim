@@ -242,7 +242,7 @@ proc testRecord(index: int, xmssNodes = 2, vrfNodes = 64): PqTreeCacheRecord =
     vrfRecord:
       if vrfNodes == 0: @[]
       else: newSeq[byte](VRF_VALUE_SIZE + 8 + VRF_VALUE_SIZE * vrfNodes))
-  record.xmssPubkey.blob[0] = byte(index + 1)
+  record.xmssPubkey.data[0] = byte(index + 1)
   for i in 0 ..< record.xmssTrees.len:
     record.xmssTrees[i] = byte((i + index) mod 251)
   for i in 0 ..< record.vrfRecord.len:
@@ -422,7 +422,7 @@ proc treeCacheTests() =
       check records.len == 2
       for record in records.mitems:
         if record.pubkey == MockPubKeys[ValidatorIndex(0)]:
-          record.xmssPubkey.blob[0] = record.xmssPubkey.blob[0] xor 1
+          record.xmssPubkey.data[0] = record.xmssPubkey.data[0] xor 1
           record.vrfRecord[^1] = record.vrfRecord[^1] xor 1
       writeRecords(path, records)
 

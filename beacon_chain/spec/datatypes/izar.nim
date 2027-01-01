@@ -38,7 +38,7 @@ from ./deneb import Blobs
 from ./heze import
   ValidatorPQRegistrationRequests, BuilderPQRegistrationRequests
 from ./gloas import
-  Builder, SignedExecutionPayloadEnvelope, AggregationBits, AttestingIndices,
+  AggregationBits, AttestingIndices,
   BuilderExitRequests, BuilderPendingPayment, BuilderPendingWithdrawal,
   ConsolidationRequests, DepositRequests, EpochParticipationFlags,
   ExecutionPayload, ExecutionPayloadBid, InactivityScores, KzgCommitments,
@@ -58,9 +58,6 @@ const
   PARTICIPATION_FLAG_WEIGHTS_IZAR*: array[TimelyFlag, uint64] = [
     TIMELY_SOURCE_WEIGHT_IZAR, uint64 altair.TIMELY_TARGET_WEIGHT,
     TIMELY_HEAD_WEIGHT_IZAR]
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#domains
-  DOMAIN_ORBIT* = DomainType([byte 0x12, 0x00, 0x00, 0x00])
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/heze/beacon-chain.md#execution-layer-triggered-requests
   # `VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE` (0x05) and
@@ -514,12 +511,36 @@ type
   SomeIndexedAttestation* = IndexedAttestation
   SomeAttesterSlashing* = AttesterSlashing
 
-  AnyValidator* = Validator | PqValidator
+  # The names of the spec. Those that an earlier fork has as well are not
+  # exported by `forks`, and need the `izar.` prefix
+  Validator* = PqValidator
+  Builder* = PqBuilder
+  SignedBeaconBlockHeader* = PqSignedBeaconBlockHeader
+  ProposerSlashing* = PqProposerSlashing
+  TrustedProposerSlashing* = PqTrustedProposerSlashing
+  SomeProposerSlashing* = PqProposerSlashing
+  SingleAttestation* = PqSingleAttestation
+  PayloadAttestationMessage* = PqPayloadAttestationMessage
+  SignedProposerPreferences* = PqSignedProposerPreferences
+  BuilderDepositRequest* = PqBuilderDepositRequest
+  BuilderDepositRequests* = PqBuilderDepositRequests
+  ExecutionPayloadEnvelope* = PqExecutionPayloadEnvelope
+  TrustedExecutionPayloadEnvelope* = PqTrustedExecutionPayloadEnvelope
+  SignedExecutionPayloadEnvelope* = PqSignedExecutionPayloadEnvelope
+  TrustedSignedExecutionPayloadEnvelope* =
+    PqTrustedSignedExecutionPayloadEnvelope
+
+  AnyValidator* = phase0.Validator | PqValidator
   AnySignedExecutionPayloadEnvelope* =
     gloas.SignedExecutionPayloadEnvelope |
     heze.SignedExecutionPayloadEnvelope |
     PqSignedExecutionPayloadEnvelope
   AnyBuilder* = gloas.Builder | PqBuilder
+
+iterator vindices*(a: HashSeq[PqValidator]): ValidatorIndex =
+  static: doAssert distinctBase(ValidatorIndex) is uint32
+  for i in 0..<a.len.uint32:
+    yield i.ValidatorIndex
 
 func shortLog*(v: SomeBeaconBlock): auto =
   (
@@ -677,7 +698,7 @@ func compute_pq_randao_mix*(
   ## is hashed, not xored, with the secret that the reveal opens.
   var buf {.noinit.}: array[32 + VRF_VALUE_SIZE + 4, byte]
   buf[0 ..< 32] = prev_randao.data
-  buf[32 ..< 32 + VRF_VALUE_SIZE] = randao_reveal[0].blob
+  buf[32 ..< 32 + VRF_VALUE_SIZE] = randao_reveal[0].data
   buf[32 + VRF_VALUE_SIZE ..< buf.len] = distinctBase(DOMAIN_RANDAO)
   eth2digest(buf)
 

@@ -79,7 +79,7 @@ jobs:
         echo "::group::Build Nimbus dependencies"
         ${make_cmd} -j "${ncpu}" USE_SYSTEM_NIM=1 ARCH_OVERRIDE="${PLATFORM}" update
         echo "::endgroup::"
-      test-command: &test |
+      test-command: &build |
         echo "::group::Check that binaries compile (with trace logging enabled)"
         ${make_cmd} -j "${ncpu}" V=1 USE_SYSTEM_NIM=1 deps | filter_cc
         syntax_only_flags=(
@@ -91,15 +91,6 @@ jobs:
           --clang.linkerexe=true
         )
         ${make_cmd} -j "${ncpu}" V=1 USE_SYSTEM_NIM=1 LOG_LEVEL=TRACE NIMFLAGS="${syntax_only_flags[*]} ${NIMFLAGS}" | filter_cc
-        rm -rf build nimcache
-        echo "::endgroup::"
-
-        echo "::group::Get the Ethereum Foundation fixtures"
-        scripts/setup_scenarios.sh fixturesCache
-        echo "::endgroup::"
-
-        echo "::group::Run tests"
-        ${make_cmd} -j "${ncpu}" V=1 USE_SYSTEM_NIM=1 DISABLE_TEST_FIXTURES_SCRIPT=1 test | filter_cc
         echo "::endgroup::"
 
   build-upstream:
@@ -108,6 +99,49 @@ jobs:
       targets: '[{"linux-amd64": ["ubuntu-22.04"]}]'
       nim-versions: '["version-2-4"]'
       concurrency-suffix: upstream
+      install-command: *install
+      test-command: *build
+
+  test:
+    name: 'test (${{ matrix.tests }})'
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [spec_tests, all_tests]
+    uses: status-im/nimbus-common-workflow/.github/workflows/common.yml@a7b20ad8dbee60830223c2f2a86eaf5e1aa696ba  # main
+    with:
+      targets: '[{"linux-amd64": ["ubuntu-22.04"]}, "macos-arm64", {"windows-amd64": "windows-2022"}]'
+      nim-versions: '["./vendor/nimbus-build-system/vendor/Nim"]'
+      concurrency-suffix: test-${{ matrix.tests }}
+      install-command: *install
+      test-command: &test |
+        echo "::group::Get the Ethereum Foundation fixtures"
+        scripts/setup_scenarios.sh fixturesCache
+        echo "::endgroup::"
+
+        echo "::group::Run tests"
+        ${make_cmd} -j "${ncpu}" V=1 USE_SYSTEM_NIM=1 DISABLE_TEST_FIXTURES_SCRIPT=1 "run_${{ matrix.tests }}" | filter_cc
+        echo "::endgroup::"
+
+        # `make test` regenerates the AllTests/ConsensusSpecPreset reports; these must
+        # match the committed ones. Windows skips some tests, so its reports differ.
+        if [[ "${RUNNER_OS}" != 'Windows' ]]; then
+          echo "::group::Check that test reports are up to date"
+          git diff --exit-code --ignore-submodules=all
+          echo "::endgroup::"
+        fi
+
+  test-upstream:
+    name: 'test-upstream (${{ matrix.tests }})'
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [spec_tests, all_tests]
+    uses: status-im/nimbus-common-workflow/.github/workflows/common.yml@a7b20ad8dbee60830223c2f2a86eaf5e1aa696ba  # main
+    with:
+      targets: '[{"linux-amd64": ["ubuntu-22.04"]}]'
+      nim-versions: '["version-2-4"]'
+      concurrency-suffix: test-upstream-${{ matrix.tests }}
       install-command: *install
       test-command: *test
 
@@ -119,8 +153,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {tests: spectests, sanitizer: address}
-          - {tests: alltests, sanitizer: address}
+          - {tests: spec_tests, sanitizer: address}
+          - {tests: all_tests, sanitizer: address}
           - {tests: tsan, sanitizer: thread}
     uses: status-im/nimbus-common-workflow/.github/workflows/common.yml@a7b20ad8dbee60830223c2f2a86eaf5e1aa696ba  # main
     with:
@@ -249,13 +283,8 @@ jobs:
           scripts/setup_scenarios.sh fixturesCache
           echo "::endgroup::"
 
-          if [[ "${tests}" == spectests ]]; then
-            selection=("XML_TEST_BINARIES=\$(XML_TEST_BINARIES_CORE)" TEST_BINARIES=)
-          else
-            selection=(XML_TEST_BINARIES_CORE=)
-          fi
           echo "::group::Run tests"
-          ${make_cmd} -j "${ncpu}" V=1 USE_SYSTEM_NIM=1 CC="${cc_san}" DISABLE_TEST_FIXTURES_SCRIPT=1 "${selection[@]}" test | filter_cc
+          ${make_cmd} -j "${ncpu}" V=1 USE_SYSTEM_NIM=1 CC="${cc_san}" DISABLE_TEST_FIXTURES_SCRIPT=1 "run_${tests}" | filter_cc
           echo "::endgroup::"
         fi
 

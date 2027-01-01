@@ -95,10 +95,9 @@ func createGloasChain(slots: Slice[Slot]): seq[SyncResponseItem] =
   for slot in slots:
     let blck = newClone ForkedSignedBeaconBlock(kind: ConsensusFork.Gloas)
     blck[].gloasData.message.slot = slot
-    let envelope = newClone ForkedSignedExecutionPayloadEnvelope.init(
-      gloas.SignedExecutionPayloadEnvelope(
-        message: gloas.ExecutionPayloadEnvelope(payload: gloas.ExecutionPayload(
-          slot_number: slot))))
+    let envelope = newClone gloas.SignedExecutionPayloadEnvelope(
+      message: gloas.ExecutionPayloadEnvelope(payload: gloas.ExecutionPayload(
+        slot_number: slot)))
     res.add(SyncResponseItem.init(blck, envelope))
   res
 
@@ -2457,6 +2456,44 @@ suite "SyncManager test suite":
 
       await noCancel wait(verifier.verifier, 2.seconds)
 
+      # New head has been received, so queue starts again.
+      sq.reset(sq.startSlot, sq.finalSlot)
+
+      let
+        r61 = sq.pop(Slot(127), peer1)
+        r62 = sq.pop(Slot(127), peer2)
+        r63 = sq.pop(Slot(127), peer3)
+        r64 = sq.pop(Slot(127), peer4)
+        d61 = createChain(r61.data)
+        d62 = createChain(r62.data)
+        d63 = createChain(r63.data)
+        d64 = createChain(r64.data)
+
+      # First range is still being downloaded by 3 peers, so second one waits.
+      let f64 = sq.push(r64, d64)
+      check f64.finished() == false
+
+      # Node got past both ranges by other means, so reset should happen.
+      sq.reset(sq.inpSlot, sq.finalSlot)
+      check:
+        sq.isRelevant(r61) == false
+        sq.isRelevant(r62) == false
+        sq.isRelevant(r63) == false
+        sq.isRelevant(r64) == false
+
+      let
+        f61 = sq.push(r61, d61)
+        f62 = sq.push(r62, d62)
+        f63 = sq.push(r63, d63)
+
+      await noCancel wait(allFutures(f61, f62, f63, f64), 2.seconds)
+
+      check:
+        f61.value.code == SyncProcessError.NoRelevant
+        f62.value.code == SyncProcessError.NoRelevant
+        f63.value.code == SyncProcessError.NoRelevant
+        f64.value.code == SyncProcessError.NoRelevant
+
   asyncTest "[SyncQueue#Forward] Missing parent and exponential rewind " &
             "[3 peers] test":
     let
@@ -2995,7 +3032,7 @@ suite "SyncManager test suite":
     check:
       getShortMap(request, default(seq[ref ForkedSignedBeaconBlock])) ==
         "................................"
-      getShortMap(request, default(seq[ref ForkedSignedExecutionPayloadEnvelope])) ==
+      getShortMap(request, default(seq[ref gloas.SignedExecutionPayloadEnvelope])) ==
         "................................"
       getShortMap(request, blocks) ==
         "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"

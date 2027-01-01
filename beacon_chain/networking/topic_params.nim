@@ -312,6 +312,16 @@ func getAttestationSubnetTopicParams*(
     topicWeight, messageRate, firstMessageDecayTime,
     Opt.some(meshInfo))
 
+func getIzarAttestationTopicParams*(
+    timeParams: TimeParams, attestersCount: uint64): TopicParams =
+  let
+    messageRate = float64(attestersCount) / float64(SLOTS_PER_EPOCH)
+    meshInfo = MeshMessageInfo.init(timeParams.epochsDuration(4), 16.0'f64,
+                                    timeParams.epochsDuration(2))
+  timeParams.topicParams(
+    AttestationTotalWeight, messageRate, timeParams.epochsDuration(1),
+    Opt.some(meshInfo))
+
 func getSyncCommitteeSubnetTopicParams*(
     timeParams: TimeParams, validatorsCount: uint64): TopicParams =
   let
@@ -384,9 +394,10 @@ func getExecutionPayloadBidTopicParams*(timeParams: TimeParams): TopicParams =
     ExecutionPayloadBidWeight, messageRate, timeParams.epochsDuration(20),
     Opt.none(MeshMessageInfo))
 
-func getPayloadAttestationTopicParams*(timeParams: TimeParams): TopicParams =
+func getPayloadAttestationTopicParams*(
+    timeParams: TimeParams, ptcSize: uint64): TopicParams =
   timeParams.topicParams(
-    PayloadAttestationWeight, float64(PTC_SIZE), timeParams.epochsDuration(1),
+    PayloadAttestationWeight, float64(ptcSize), timeParams.epochsDuration(1),
     Opt.none(MeshMessageInfo))
 
 func getProposerPreferencesTopicParams*(timeParams: TimeParams): TopicParams =

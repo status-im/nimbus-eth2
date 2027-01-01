@@ -25,6 +25,7 @@ proc makeTestDB*(
     lightClientDataImportBackfill = true): BeaconChainDB =
   # Blob support requires DENEB_FORK_EPOCH != FAR_FUTURE_EPOCH
   # Data column support requires GLOAS_FORK_EPOCH != FAR_FUTURE_EPOCH
+  # Heze block/state tables require HEZE_FORK_EPOCH != FAR_FUTURE_EPOCH
   var cfg = cfg
   if cfg.CAPELLA_FORK_EPOCH == FAR_FUTURE_EPOCH:
     cfg.CAPELLA_FORK_EPOCH = 90000.Epoch
@@ -36,7 +37,8 @@ proc makeTestDB*(
     cfg.FULU_FORK_EPOCH = 120000.Epoch
   if cfg.GLOAS_FORK_EPOCH == FAR_FUTURE_EPOCH:
     cfg.GLOAS_FORK_EPOCH = 130000.Epoch
-  debugHezeComment "..."
+  if cfg.HEZE_FORK_EPOCH == FAR_FUTURE_EPOCH:
+    cfg.HEZE_FORK_EPOCH = 140000.Epoch
 
   let genState = initGenesisState(cfg, validators.uint64)
 
@@ -123,7 +125,7 @@ proc getLightClientBlockData(
     output: var lcDataFork.LightClientBlockData): Opt[void] =
   dag.getForkedBlock(bid).isErrOr:
     withBlck(value):
-      when consensusFork.hasSyncCommittees and
+      when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar and
           lcDataForkAtConsensusFork(consensusFork) <= lcDataFork:
         output = forkyBlck.toLightClientBlockData(lcDataFork)
         return ok()

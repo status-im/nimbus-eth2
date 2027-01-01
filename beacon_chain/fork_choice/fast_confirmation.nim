@@ -15,7 +15,8 @@ import
 from ../consensus_object_pools/blockchain_dag import
   ForkChoiceInfoOffset, fork_choice_balances,
   slashed, effective_balance, unslashed_balance,
-  getBlockIdAtSlot, getBlockRef, getEpochRef, getShufflingRef
+  getBlockIdAtSlot, getBlockRef, getEpochRef, getShufflingRef,
+  get_fork_choice_balances
 
 from ../spec/beaconstate import latest_block_root
 

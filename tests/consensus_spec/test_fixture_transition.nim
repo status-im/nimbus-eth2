@@ -37,7 +37,7 @@ proc getTransitionInfo(testPath: string): TransitionInfo
 proc runTest(
     AnteBeaconState, PostBeaconState, AnteBeaconBlock, PostBeaconBlock: type,
     cfg: RuntimeConfig, testName, testDir: static[string],
-    suiteName, unitTestName: string, fork_block: int) =
+    suiteName, unitTestName: string, transitionInfo: TransitionInfo) =
   let testPath = testDir / unitTestName
 
   test testName & " - " & unitTestName & preset():
@@ -61,20 +61,23 @@ proc runTest(
         doAssert res.isErr(),
           "We didn't expect this invalid block to be processed"
 
+    let flags: UpdateFlags =
+      if transitionInfo.bls_setting == 2: {skipBlsValidation} else: {}
+
     for i in 0 ..< numBlocks:
-      if i <= fork_block:
+      if i <= transitionInfo.fork_block:
         let
           blck = loadBlock(
             testPath/"blocks_" & $i & ".ssz_snappy", AnteBeaconBlock.kind)
           res = state_transition(
-            cfg, fhPreState[], blck, cache, info, {}, noRollback)
+            cfg, fhPreState[], blck, cache, info, flags, noRollback)
         checkResult(res, i)
       else:
         let
           blck = loadBlock(
             testPath/"blocks_" & $i & ".ssz_snappy", PostBeaconBlock.kind)
           res = state_transition(
-            cfg, fhPreState[], blck, cache, info, {}, noRollback)
+            cfg, fhPreState[], blck, cache, info, flags, noRollback)
         checkResult(res, i)
 
     if hasPostState:
@@ -95,7 +98,7 @@ suite "EF - Altair - Transition " & preset():
     runTest(
       phase0.BeaconState, altair.BeaconState, phase0.SignedBeaconBlock,
       altair.SignedBeaconBlock, cfg, "EF - Altair - Transition", TransitionDir,
-      suiteName, path, transitionInfo.fork_block)
+      suiteName, path, transitionInfo)
 
 suite "EF - Bellatrix - Transition " & preset():
   const TransitionDir =
@@ -108,7 +111,7 @@ suite "EF - Bellatrix - Transition " & preset():
     runTest(
       altair.BeaconState, bellatrix.BeaconState, altair.SignedBeaconBlock,
       bellatrix.SignedBeaconBlock, cfg, "EF - Bellatrix - Transition",
-      TransitionDir, suiteName, path, transitionInfo.fork_block)
+      TransitionDir, suiteName, path, transitionInfo)
 
 suite "EF - Capella - Transition " & preset():
   const TransitionDir =
@@ -121,7 +124,7 @@ suite "EF - Capella - Transition " & preset():
     runTest(
       bellatrix.BeaconState, capella.BeaconState, bellatrix.SignedBeaconBlock,
       capella.SignedBeaconBlock, cfg, "EF - Capella - Transition",
-      TransitionDir, suiteName, path, transitionInfo.fork_block)
+      TransitionDir, suiteName, path, transitionInfo)
 
 suite "EF - Deneb - Transition " & preset():
   const TransitionDir =
@@ -134,7 +137,7 @@ suite "EF - Deneb - Transition " & preset():
     runTest(
       capella.BeaconState, deneb.BeaconState, capella.SignedBeaconBlock,
       deneb.SignedBeaconBlock, cfg, "EF - Deneb - Transition",
-      TransitionDir, suiteName, path, transitionInfo.fork_block)
+      TransitionDir, suiteName, path, transitionInfo)
 
 suite "EF - Electra - Transition " & preset():
   const TransitionDir =
@@ -147,7 +150,7 @@ suite "EF - Electra - Transition " & preset():
     runTest(
       deneb.BeaconState, electra.BeaconState, deneb.SignedBeaconBlock,
       electra.SignedBeaconBlock, cfg, "EF - Electra - Transition",
-      TransitionDir, suiteName, path, transitionInfo.fork_block)
+      TransitionDir, suiteName, path, transitionInfo)
 
 suite "EF - Fulu - Transition " & preset():
   const TransitionDir =
@@ -160,7 +163,7 @@ suite "EF - Fulu - Transition " & preset():
     runTest(
       electra.BeaconState, fulu.BeaconState, electra.SignedBeaconBlock,
       fulu.SignedBeaconBlock, cfg, "EF - Fulu - Transition",
-      TransitionDir, suiteName, path, transitionInfo.fork_block)
+      TransitionDir, suiteName, path, transitionInfo)
 
 suite "EF - Gloas - Transition " & preset():
   const TransitionDir =
@@ -173,7 +176,7 @@ suite "EF - Gloas - Transition " & preset():
     runTest(
       fulu.BeaconState, gloas.BeaconState, fulu.SignedBeaconBlock,
       gloas.SignedBeaconBlock, cfg, "EF - Gloas - Transition",
-      TransitionDir, suiteName, path, transitionInfo.fork_block)
+      TransitionDir, suiteName, path, transitionInfo)
 
 suite "EF - Heze - Transition " & preset():
   const TransitionDir =
@@ -186,4 +189,17 @@ suite "EF - Heze - Transition " & preset():
     runTest(
       gloas.BeaconState, heze.BeaconState, gloas.SignedBeaconBlock,
       heze.SignedBeaconBlock, cfg, "EF - Heze - Transition",
-      TransitionDir, suiteName, path, transitionInfo.fork_block)
+      TransitionDir, suiteName, path, transitionInfo)
+
+suite "EF - Izar - Transition " & preset():
+  const TransitionDir =
+    SszTestsDir/const_preset/"izar"/"transition"/"core"/"pyspec_tests"
+
+  for kind, path in walkDir(TransitionDir, relative = true, checkDir = true):
+    let transitionInfo = getTransitionInfo(TransitionDir / path)
+    var cfg = genesisTestRuntimeConfig(ConsensusFork.Heze)
+    cfg.IZAR_FORK_EPOCH = transitionInfo.fork_epoch.Epoch
+    runTest(
+      heze.BeaconState, izar.BeaconState, heze.SignedBeaconBlock,
+      izar.SignedBeaconBlock, cfg, "EF - Izar - Transition",
+      TransitionDir, suiteName, path, transitionInfo)

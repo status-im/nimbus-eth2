@@ -156,10 +156,16 @@ type
     validatorPool*: ref ValidatorPool
     syncCommitteeMsgPool: ref SyncCommitteeMsgPool
     lightClientPool: ref LightClientPool
-    executionPayloadBidPool*: ref ExecutionPayloadBidPool
+    executionPayloadBidPool*:
+      ref ExecutionPayloadBidPool[gloas.SignedExecutionPayloadBid]
+    izarExecutionPayloadBidPool*:
+      ref ExecutionPayloadBidPool[izar.SignedExecutionPayloadBid]
+      ## Tells which bids have been seen; proposals of Izar take none from it
     payloadAttestationPool*: ref PayloadAttestationPool
     pqAttestationPool*: ref PqAttestationPool
-    seenProposerPreferences*: SeenProposerPreferences
+    seenProposerPreferences*: SeenProposerPreferences[SignedProposerPreferences]
+    izarSeenProposerPreferences*:
+      SeenProposerPreferences[izar.SignedProposerPreferences]
 
     doppelgangerDetection*: DoppelgangerProtection
 
@@ -211,7 +217,8 @@ proc new*(T: type Eth2Processor,
           validatorPool: ref ValidatorPool,
           syncCommitteeMsgPool: ref SyncCommitteeMsgPool,
           lightClientPool: ref LightClientPool,
-          executionPayloadBidPool: ref ExecutionPayloadBidPool,
+          executionPayloadBidPool:
+            ref ExecutionPayloadBidPool[gloas.SignedExecutionPayloadBid],
           payloadAttestationPool: ref PayloadAttestationPool,
           quarantine: ref Quarantine,
           fuluColumnQuarantine: ref FuluColumnQuarantine,
@@ -234,6 +241,9 @@ proc new*(T: type Eth2Processor,
     syncCommitteeMsgPool: syncCommitteeMsgPool,
     lightClientPool: lightClientPool,
     executionPayloadBidPool: executionPayloadBidPool,
+    izarExecutionPayloadBidPool: newClone(
+      ExecutionPayloadBidPool[izar.SignedExecutionPayloadBid].init(
+        executionPayloadBidPool[].dag)),
     payloadAttestationPool: payloadAttestationPool,
     quarantine: quarantine,
     fuluColumnQuarantine: fuluColumnQuarantine,
@@ -500,7 +510,7 @@ proc processDataColumnSidecar*(
 
   let v = await self.dag.validateDataColumnSidecar(
     self.batchCrypto, self.quarantine, self.gloasColumnQuarantine,
-    self.executionPayloadBidPool, dataColumnSidecar, wallTime, subnet_id)
+    dataColumnSidecar, wallTime, subnet_id)
 
   if v.isErr():
     debug "Dropping data column", error = v.error()
@@ -963,16 +973,26 @@ proc processExecutionPayloadBid*(
     builderIndex = signedBid.message.builder_index
     blockRoot = signedBid.message.parent_block_root
 
+  template bidPool: untyped =
+    when typeof(signedBid).kind >= ConsensusFork.Izar:
+      self.izarExecutionPayloadBidPool
+    else:
+      self.executionPayloadBidPool
+  template preferences: untyped =
+    when typeof(signedBid).kind >= ConsensusFork.Izar:
+      self.izarSeenProposerPreferences
+    else:
+      self.seenProposerPreferences
+
   let v = validateExecutionPayloadBid(
-    self.dag, self.attestationPool.forkChoice,
-    self.executionPayloadBidPool, self.seenProposerPreferences,
+    self.dag, self.attestationPool.forkChoice, bidPool, preferences,
     signedBid, wallTime)
   if v.isOk():
     debug "Execution payload bid validated"
 
     let payloadAvailability = v.get
 
-    self.executionPayloadBidPool[].addBid(
+    bidPool[].addBid(
       signedBid, payloadAvailability, wallTime)
 
     when signedBid is gloas.SignedExecutionPayloadBid:
@@ -1064,9 +1084,9 @@ proc processPqAttestation*(
     attestation = shortLog(attestation)
     subnet_id
 
-  let v = self.attestationPool.validatePqAttestation(
+  self.attestationPool.validateAttestation(
       self.envelopeQuarantine, attestation, wallTime, subnet_id,
-      checkSignature).valueOr:
+      checkSignature).isOkOr:
     if src == MsgSource.gossip and
         self.isAheadOfBlock(attestation.data.beacon_block_root, error) and
         self.pqVoteQuarantine.add(
@@ -1079,10 +1099,12 @@ proc processPqAttestation*(
     beacon_attestations_dropped.inc(1, [$error[0]])
     return err(error)
 
-  if checkValidator and (v.attester_index in self.validatorPool[]):
+  # Validation has checked that the index is that of a validator
+  let attester_index = ValidatorIndex(attestation.attester_index)
+  if checkValidator and (attester_index in self.validatorPool[]):
     warn "A validator client has attempted to send an attestation from " &
       "validator that is also managed by the beacon node",
-      validator_index = v.attester_index
+      validator_index = attester_index
     return errReject(
       "An attestation could not be sent from a validator that is " &
         "also managed by the beacon node")
@@ -1090,7 +1112,7 @@ proc processPqAttestation*(
   trace "SingleAttestation validated"
   self.pqAttestationPool[].addSingleAttestation(attestation)
   self.attestationPool[].addForkChoiceVotes(
-    attestation.data.slot, [v.attester_index],
+    attestation.data.slot, [attester_index],
     attestation.data.beacon_block_root,
     CommitteeIndex(attestation.data.index), wallTime)
   beacon_attestations_received.inc()
@@ -1100,7 +1122,7 @@ proc processPqPayloadAttestationMessage*(
     self: ref Eth2Processor, message: PqPayloadAttestationMessage
 ): ValidationRes =
   let wallTime = self.getCurrentBeaconTime()
-  validatePqPayloadAttestationMessage(
+  validatePayloadAttestationMessage(
       self.dag, self.quarantine, self.payloadAttestationPool, message,
       wallTime).isOkOr:
     if self.isAheadOfBlock(message.data.beacon_block_root, error) and
@@ -1169,8 +1191,8 @@ proc processPqProposerPreferences*(
     self: ref Eth2Processor, src: MsgSource,
     signed_preferences: PqSignedProposerPreferences): ValidationRes =
   let wallTime = self.getCurrentBeaconTime()
-  validatePqProposerPreferences(
-      self.dag, self.seenProposerPreferences, signed_preferences,
+  validateProposerPreferences(
+      self.dag, self.izarSeenProposerPreferences, signed_preferences,
       wallTime).isOkOr:
     debug "Dropping proposer preferences", reason = $error
     return err(error)

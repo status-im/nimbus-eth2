@@ -30,8 +30,9 @@ if [[ -n "${CACHE_DIR}" ]]; then
 
 	# Ethereum Foundation test vectors
 	mkdir -p "${CACHE_DIR}/tarballs"
+	TARBALLS_DIR="$(CDPATH= cd -P -- "${CACHE_DIR}/tarballs" && pwd -P)"
 	rm -rf "${SUBREPO_DIR}/tarballs"
-	ln -s "$(pwd -P)/${CACHE_DIR}/tarballs" "${SUBREPO_DIR}"
+	ln -s "${TARBALLS_DIR}" "${SUBREPO_DIR}/tarballs"
 	# (the dir symlink above also takes care of updating the cache)
 fi
 

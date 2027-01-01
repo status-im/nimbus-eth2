@@ -197,7 +197,7 @@ func realizePendingCheckpoints*(
       self.nodes.buf[physicalIdx].checkpoints = unrealized
       let fullIdx = self.findFull(self.nodes.buf[physicalIdx].bid.root)
       if fullIdx >= self.nodes.offset:
-        self.nodes.buf[fullIdx - self.nodes.offset].checkpoints = unrealized                                                                                                   
+        self.nodes.buf[fullIdx - self.nodes.offset].checkpoints = unrealized
     result.justified.updateIfBetter(jIdx, unrealized.justified, idx)
     result.finalized.updateIfBetter(fIdx, unrealized.finalized, idx)
 
@@ -473,7 +473,7 @@ func findHead*(self: var ProtoArray, head: var Eth2Digest,
   # The justified block appears as two payload variants (EMPTY and, if its payload
   # was verified, FULL). Start at PENDING(justified) and expands to both variants:
   # pick the better one, then follow that variant's bestDescendant.
-  # 
+  #
   var
     startIdx = justifiedIdx
     startBestDescendant = justifiedNode.bestDescendant
@@ -558,7 +558,7 @@ func prune*(
   # node sitting after the finalized block. Truncating would keep that stray
   # node while deleting its index entry, breaking the
   # `indices.len + fullBlockIndices.len == nodes.len` invariant.
-  # So we rebuild rather than truncate by buffer position 
+  # So we rebuild rather than truncate by buffer position
   let newOffset = finalizedIdx
   var
     newBuf = newSeqOfCap[ProtoNode](self.nodes.buf.len)
@@ -575,11 +575,9 @@ func prune*(
 
   # Rebuild the index tables, `unrealized`, and the parent/best-child/
   # best-descendant links against the new logical indices of the survivors.
-  # `var` because under refc, `let` aliases the table and `clear` empties both
-  var oldUnrealized = self.unrealized
+  let oldUnrealized = move(self.unrealized)
   self.indices.clear()
   self.fullBlockIndices.clear()
-  self.unrealized.clear()
   for i in 0 ..< newBuf.len:
     let newLogicalIdx = newOffset + i
     newBuf[i].parent = remapIdx(newBuf[i].parent, oldToNew)

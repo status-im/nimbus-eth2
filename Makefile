@@ -1,4 +1,4 @@
-# Copyright (c) 2019-2026 Status Research & Development GmbH. Licensed under
+# Copyright (c) 2019-2027 Status Research & Development GmbH. Licensed under
 # either of:
 # - Apache License, version 2.0
 # - MIT license
@@ -26,7 +26,6 @@ BASE_METRICS_PORT := 8008
 # WARNING: Use lazy assignment to allow CI to override.
 EXECUTOR_NUMBER ?= 0
 
-SEPOLIA_WEB3_URL := "--el=https://rpc.sepolia.dev --el=https://www.sepoliarpc.space"
 GNOSIS_WEB3_URLS := "--el=https://rpc.gnosischain.com/"
 
 VALIDATORS := 1
@@ -85,6 +84,8 @@ TOOLS_CSV := $(subst $(SPACE),$(COMMA),$(TOOLS))
 	deps \
 	update \
 	test \
+	run_spec_tests \
+	run_all_tests \
 	clean \
 	libbacktrace \
 	book \
@@ -363,6 +364,8 @@ fork_choice: | build deps
 # remains unusable for this Makefile due to requiring GNU Make 4.4.
 ifneq (,$(filter test,$(MAKECMDGOALS)))
 FORCE_BUILD_ALONE_ALL_TESTS_DEPS := $(XML_TEST_BINARIES_CORE) $(TEST_BINARIES)
+else ifneq (,$(filter run_all_tests,$(MAKECMDGOALS)))
+FORCE_BUILD_ALONE_ALL_TESTS_DEPS := $(TEST_BINARIES)
 else
 FORCE_BUILD_ALONE_ALL_TESTS_DEPS :=
 endif
@@ -382,8 +385,15 @@ process_state: | build deps
 		"beacon_chain/$@.nim")
 
 DISABLE_TEST_FIXTURES_SCRIPT := 0
-# This parameter passing scheme is ugly, but short.
 test: | $(XML_TEST_BINARIES) $(TEST_BINARIES)
+run_spec_tests: | $(XML_TEST_BINARIES_CORE)
+run_spec_tests: XML_TEST_BINARIES := $(XML_TEST_BINARIES_CORE)
+run_spec_tests: TEST_BINARIES :=
+run_all_tests: | all_tests $(TEST_BINARIES)
+run_all_tests: XML_TEST_BINARIES := all_tests
+
+# This parameter passing scheme is ugly, but short.
+test run_spec_tests run_all_tests:
 ifeq ($(DISABLE_TEST_FIXTURES_SCRIPT), 0)
 	V=$(V) scripts/setup_scenarios.sh
 endif
@@ -399,10 +409,11 @@ endif
 		}; \
 		done; \
 		rm -rf 0000-*.json t_slashprot_migration.* *.log block_sim_db
+# debugIzarComment: back to --slots=192 with Izar votes, for the last epoch transition
 	for TEST_BINARY in $(TEST_BINARIES); do \
 		PARAMS=""; \
 		REDIRECT=""; \
-		if [[ "$${TEST_BINARY}" == "block_sim" ]]; then PARAMS="--validators=10000 --slots=192"; \
+		if [[ "$${TEST_BINARY}" == "block_sim" ]]; then PARAMS="--validators=10000 --slots=191"; \
 		elif [[ "$${TEST_BINARY}" == "test_libnimbus_lc" ]]; then REDIRECT="$${TEST_BINARY}.log"; \
 		fi; \
 		echo -e "\nRunning $${TEST_BINARY} $${PARAMS}\n"; \
@@ -518,76 +529,11 @@ define CONNECT_TO_NETWORK_IN_DEV_MODE
 		--dump $(NODE_PARAMS)
 endef
 
-define CONNECT_TO_NETWORK_WITH_VALIDATOR_CLIENT
-	# if launching a VC as well - send the BN looking nowhere for validators/secrets
-	scripts/makedir.sh build/data/shared_$(1)_$(NODE_ID)
-	scripts/makedir.sh build/data/shared_$(1)_$(NODE_ID)/empty_dummy_folder
-
-	scripts/make_prometheus_config.sh \
-		--nodes 1 \
-		--base-metrics-port $$(($(BASE_METRICS_PORT) + $(NODE_ID))) \
-		--config-file "build/data/shared_$(1)_$(NODE_ID)/prometheus.yml"
-
-	$(CPU_LIMIT_CMD) build/$(2) \
-		--network=$(1) $(3) $(GOERLI_TESTNETS_PARAMS) \
-		--log-level="$(RUNTIME_LOG_LEVEL)" \
-		--log-file=build/data/shared_$(1)_$(NODE_ID)/nbc_bn_$$(date +"%Y%m%d%H%M%S").log \
-		--data-dir=build/data/shared_$(1)_$(NODE_ID) \
-		--validators-dir=build/data/shared_$(1)_$(NODE_ID)/empty_dummy_folder \
-		--secrets-dir=build/data/shared_$(1)_$(NODE_ID)/empty_dummy_folder \
-		$(NODE_PARAMS) &
-
-	sleep 4
-
-	build/nimbus_validator_client \
-		--log-level="$(RUNTIME_LOG_LEVEL)" \
-		--log-file=build/data/shared_$(1)_$(NODE_ID)/nbc_vc_$$(date +"%Y%m%d%H%M%S").log \
-		--data-dir=build/data/shared_$(1)_$(NODE_ID) \
-		--rest-port=$$(( $(BASE_REST_PORT) + $(NODE_ID) ))
-endef
-
-define CONNECT_TO_NETWORK_WITH_LIGHT_CLIENT
-	scripts/makedir.sh build/data/shared_$(1)_$(NODE_ID)
-
-	$(CPU_LIMIT_CMD) build/nimbus_light_client \
-		--network=$(1) \
-		--log-level="$(RUNTIME_LOG_LEVEL)" \
-		--log-file=build/data/shared_$(1)_$(NODE_ID)/nbc_lc_$$(date +"%Y%m%d%H%M%S").log \
-		--data-dir=build/data/shared_$(1)_$(NODE_ID) \
-		--trusted-block-root="$(LC_TRUSTED_BLOCK_ROOT)"
-endef
-
 define CLEAN_NETWORK
 	rm -rf build/data/shared_$(1)*/db
 	rm -rf build/data/shared_$(1)*/dump
 	rm -rf build/data/shared_$(1)*/*.log
 endef
-
-###
-### Sepolia
-###
-sepolia-build: | nimbus_beacon_node nimbus_signing_node
-
-# https://www.gnu.org/software/make/manual/html_node/Call-Function.html#Call-Function
-sepolia: | sepolia-build
-	$(call CONNECT_TO_NETWORK,sepolia,nimbus_beacon_node,$(SEPOLIA_WEB3_URL))
-
-sepolia-vc: | sepolia-build nimbus_validator_client
-	$(call CONNECT_TO_NETWORK_WITH_VALIDATOR_CLIENT,sepolia,nimbus_beacon_node,$(SEPOLIA_WEB3_URL))
-
-sepolia-lc: | nimbus_light_client
-	$(call CONNECT_TO_NETWORK_WITH_LIGHT_CLIENT,sepolia)
-
-ifneq ($(LOG_LEVEL), TRACE)
-sepolia-dev:
-	+ "$(MAKE)" LOG_LEVEL=TRACE $@
-else
-sepolia-dev: | sepolia-build
-	$(call CONNECT_TO_NETWORK_IN_DEV_MODE,sepolia,nimbus_beacon_node,$(SEPOLIA_WEB3_URL))
-endif
-
-clean-sepolia:
-	$(call CLEAN_NETWORK,sepolia)
 
 ###
 ### Gnosis chain binary

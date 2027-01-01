@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2020-2026 Status Research & Development GmbH
+# Copyright (c) 2020-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -285,10 +285,8 @@ proc runVCSlotLoop(
       viableNodes = counts.data[int(RestBeaconNodeStatus.OptSynced)] +
                     counts.data[int(RestBeaconNodeStatus.NotSynced)] +
                     counts.data[int(RestBeaconNodeStatus.Compatible)]
-      # Bad nodes are nodes which can't be used at all.
-      badNodes = counts.data[int(RestBeaconNodeStatus.Offline)] +
-                 counts.data[int(RestBeaconNodeStatus.Online)] +
-                 counts.data[int(RestBeaconNodeStatus.Incompatible)]
+      # All remaining nodes are unavailable for validator requests.
+      badNodes = vc.beaconNodes.len - goodNodes - viableNodes
 
     validator_client_node_counts.set(int64(goodNodes), ["good"])
     validator_client_node_counts.set(int64(viableNodes), ["viable"])

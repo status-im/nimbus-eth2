@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2022-2026 Status Research & Development GmbH
+# Copyright (c) 2022-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -94,16 +94,23 @@ proc runLightClient*(
             if elManager != nil and not payload.block_hash.isZero:
               discard await elManager.newExecutionPayload(forkyBlck.message)
 
-    lightEnvelopeHandler = proc(
+    gloasEnvelopeHandler = proc(
         signedEnvelope: gloas.SignedExecutionPayloadEnvelope
     ): Future[void] {.async: (raises: [CancelledError]).} =
       if elManager != nil and
           not signedEnvelope.message.payload.block_hash.isZero:
         discard await elManager.newExecutionPayload(signedEnvelope.message)
 
+    hezeEnvelopeHandler = proc(
+        signedEnvelope: heze.SignedExecutionPayloadEnvelope
+    ): Future[void] {.async: (raises: [CancelledError]).} =
+      if elManager != nil and
+          not signedEnvelope.message.payload.block_hash.isZero:
+        discard await elManager.newExecutionPayload(signedEnvelope.message)
+
     lightBlockProcessor = initLightBlockProcessor(
-      cfg.timeParams, cfg.gossipClockDisparityDuration,
-      getBeaconTime, lightBlockHandler, lightEnvelopeHandler)
+      cfg.timeParams, cfg.gossipClockDisparityDuration, getBeaconTime,
+      lightBlockHandler, gloasEnvelopeHandler, hezeEnvelopeHandler)
 
     lightClient = createLightClient(
       network, rng, config, cfg, forkDigests, getBeaconTime,
@@ -141,11 +148,15 @@ proc runLightClient*(
         when consensusFork >= ConsensusFork.Gloas:
           network.addValidator(
             getExecutionPayloadTopic(forkDigest), proc (
-                signedEnvelope: gloas.SignedExecutionPayloadEnvelope,
+                signedEnvelope: consensusFork.SignedExecutionPayloadEnvelope,
                 src: PeerId): ValidationResult =
-              toValidationResult(
-                lightBlockProcessor.processExecutionPayloadEnvelope(
-                  signedEnvelope)))
+              when consensusFork >= ConsensusFork.Izar:
+                debugIzarComment "stub: izar envelopes"
+                ValidationResult.Ignore
+              else:
+                toValidationResult(
+                  lightBlockProcessor.processExecutionPayloadEnvelope(
+                    signedEnvelope)))
   lightClient.installMessageValidators()
   waitFor network.startListening()
   waitFor network.start()
@@ -344,6 +355,15 @@ proc runLightClient*(
 
     beacon_slot.set wallSlot.toGaugeValue
     beacon_current_epoch.set wallSlot.epoch.toGaugeValue
+
+    let epoch = wallSlot.epoch
+    if epoch + 1 >= network.forkId.next_fork_epoch:
+      # Update 1 epoch early to block non-fork-ready peers
+      network.updateForkId(epoch, genesis_validators_root)
+
+    # Update nfd field for BPOs
+    network.updateNextForkDigest(
+      cfg.nextForkDigestAtEpoch(forkDigests[], epoch))
 
   proc runOnSlotLoop() {.async.} =
     var

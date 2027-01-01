@@ -467,6 +467,7 @@ func compute_proposer_indices*(
   proposerIndices
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-compute_balance_weighted_selection
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-compute_balance_weighted_selection
 iterator compute_balance_weighted_selection*(
     state: gloas.BeaconState | heze.BeaconState | izar.BeaconState,
     indices: seq[ValidatorIndex], seed: Eth2Digest, size: uint64,
@@ -502,8 +503,9 @@ iterator compute_balance_weighted_selection*(
       weight = effective_balances(next_index) * MAX_RANDOM_VALUE
       random_value = bytes_to_uint64(rv_buf)
       threshold =
-        when state is izar.BeaconState:
-          MAX_EFFECTIVE_BALANCE_IZAR * random_value  # [Modified in Izar:EIP8561]
+        when typeof(state).kind >= ConsensusFork.Izar:
+          # [Modified in Izar:EIP8561]
+          MAX_EFFECTIVE_BALANCE_IZAR * random_value
         else:
           MAX_EFFECTIVE_BALANCE_ELECTRA * random_value
 
@@ -570,6 +572,7 @@ func get_beacon_proposer_index*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.2/specs/fulu/beacon-chain.md#new-get_beacon_proposer_indices
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#modified-get_beacon_proposer_indices
+# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_beacon_proposer_indices
 func get_beacon_proposer_indices*(
     state: electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
            heze.BeaconState | izar.BeaconState,
@@ -652,7 +655,8 @@ iterator get_upcoming_proposal_slots*(
       if slot > state_slot:
         yield slot
 
-func initialize_proposer_lookahead*(state: electra.BeaconState,
+func initialize_proposer_lookahead*(state: electra.BeaconState |
+                                           izar.BeaconState,
                                     cache: var StateCache):
                                     HashArray[Limit ((MIN_SEED_LOOKAHEAD + 1) * SLOTS_PER_EPOCH), uint64] =
   let current_epoch = state.slot.epoch()

@@ -60,7 +60,7 @@ proc counter*(
     record: XmssLeafRecord, pubkey: XMSSPubkey): Result[Opt[XMSSLeafCounter], string] =
   ## The counter of ``pubkey``, none if it has not signed with this record.
   var res = Opt.none(XMSSLeafCounter)
-  let found = record.counters.get(pubkey.blob, proc(data: openArray[byte]) =
+  let found = record.counters.get(pubkey.data, proc(data: openArray[byte]) =
     if data.len == sizeof(uint64):
       res = Opt.some XMSSLeafCounter(
         next_leaf_index: uint64.fromBytesBE(data))
@@ -112,7 +112,7 @@ proc reserve*(
     counter = stored.get
   let leaf_index = ? counter.nextLeaf(leaves)
   record.counters.put(
-      pubkey.blob, counter.next_leaf_index.toBytesBE()).isOkOr:
+      pubkey.data, counter.next_leaf_index.toBytesBE()).isOkOr:
     # Not signed: the leaf is not known to be recorded as used
     counter.next_leaf_index = leaf_index
     return err("cannot write XMSS leaf record: " & error)

@@ -190,7 +190,7 @@ proc vrfTreeTests() =
         key.proof(4096 + 4096).isNone
         key.proof(1'u64 shl 32).isNone
       var tampered = proof
-      tampered[0].blob[0] = tampered[0].blob[0] xor 1
+      tampered[0].data[0] = tampered[0].data[0] xor 1
       check not verifyVrfProof(key.root, 5000, tampered)
 
     test "VRF key loads from its cache only":
@@ -233,8 +233,8 @@ proc legacyKeysTests() =
         pubkey.blob[i] = byte(i + 1)
       let key = compute_legacy_xmss_pubkey(pubkey)
       check:
-        key.blob[0] == 1
-        key.blob[^1] == 40
+        key.data[0] == 1
+        key.data[^1] == 40
 
 import ../beacon_chain/spec/[keystore, pq_seeds]
 
@@ -416,7 +416,7 @@ proc xmssLeafCounterTests() =
         a = default(XMSSPubkey)
         b = block:
           var res: XMSSPubkey
-          res.blob[0] = 1
+          res.data[0] = 1
           res
       try:
         os.removeDir(dir)
@@ -483,7 +483,7 @@ proc xmssLeafCounterTests() =
           db = SqStoreRef.init(dir, XmssLeafRecordName).expect("database")
           table = db.openKvStore("leaf_counters", withoutRowid = true).expect(
             "table")
-        table.put(default(XMSSPubkey).blob, [byte 1, 2, 3]).expect("written")
+        table.put(default(XMSSPubkey).data, [byte 1, 2, 3]).expect("written")
         table.close()
         db.close()
       block:

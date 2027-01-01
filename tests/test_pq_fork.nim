@@ -14,8 +14,8 @@ import
 
 func filledPubkey(fill: byte): XMSSPubkey =
   var res: XMSSPubkey
-  for i in 0 ..< res.blob.len:
-    res.blob[i] = fill
+  for i in 0 ..< res.data.len:
+    res.data[i] = fill
   res
 
 func legacyPubkey(fill: byte): ValidatorPubKey =
@@ -129,7 +129,7 @@ suite "Izar fork":
         validator_index: index, target_index: target_index,
         sweep_threshold: sweep_threshold, slot: slot)
       for i in 0 ..< XMSS_PUBKEY_SIZE:
-        res.pq_data.data[i] = pubkey.blob[i]
+        res.pq_data.data[i] = pubkey.data[i]
       for i in XMSS_PUBKEY_SIZE ..< res.pq_data.data.len:
         res.pq_data.data[i] = vrfFill
       res
@@ -156,8 +156,8 @@ suite "Izar fork":
     var cache: StateCache
     let post = newClone(upgrade_to_izar(defaultRuntimeConfig, pre[], cache))
     var vrfRoot: VRFRoot
-    for i in 0 ..< vrfRoot.blob.len:
-      vrfRoot.blob[i] = 0x20
+    for i in 0 ..< vrfRoot.data.len:
+      vrfRoot.data[i] = 0x20
     check:
       post[].fork.current_version == defaultRuntimeConfig.IZAR_FORK_VERSION
       post[].validators.item(0).pubkey == filledPubkey(0x10)

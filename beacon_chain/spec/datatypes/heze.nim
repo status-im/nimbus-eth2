@@ -125,7 +125,13 @@ type
     message*: TrustedExecutionPayloadEnvelope
     signature*: TrustedSig
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/heze/beacon-chain.md#beaconstate
+  # https://github.com/ethereum/beacon-APIs/blob/e20dfabd6230a3e0de8a8964fee7a4f276e480d6/types/gloas/execution_payload_envelope.yaml#L32-L45
+  SignedExecutionPayloadEnvelopeContents* = object
+    signed_execution_payload_envelope*: SignedExecutionPayloadEnvelope
+    kzg_proofs*: fulu.KzgProofs
+    blobs*: deneb.Blobs
+
+  # https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/beacon-chain.md#beaconstate
   BeaconState* {.sszActiveFields: [
       1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
       1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
@@ -469,6 +475,7 @@ template asTrusted*(
 
 # Helpers to frequently used values
 template slot*(v: ExecutionPayloadEnvelope): Slot = v.payload.slot_number
+template slot*(v: SignedExecutionPayloadEnvelope): Slot = v.message.slot
 
 func shortLog*(v: ExecutionPayloadEnvelope): auto =
   (

@@ -290,8 +290,8 @@ proc formatTests() =
       check:
         keystore.effectiveXmssLifetime == 2
         keystore.effectiveVrfLifetime == 3
-        byteutils.toHex(xmss.pubkey.blob) == prunedXmssPubkey
-        byteutils.toHex(vrf.root.blob) == prunedVrfRoot
+        byteutils.toHex(xmss.pubkey.data) == prunedXmssPubkey
+        byteutils.toHex(vrf.root.data) == prunedVrfRoot
         "010d" & byteutils.toHex(xmss.treeCache()) == prunedXmssCache
         "0102" & byteutils.toHex(vrf.cacheRecord()) == prunedVrfCache
       for (value, replacement) in [
@@ -660,7 +660,7 @@ proc directoryTests() =
           validator.kind == ValidatorKind.Local
           validator.pqAccountSeed.isSome
           not validator.pqKeysFromBlsKey
-          byteutils.toHex(validator.pqKeystorePubkey.get().blob) ==
+          byteutils.toHex(validator.pqKeystorePubkey.get().data) ==
             prunedXmssPubkey
           shortLog(validator) == prunedXmssPubkey[0 ..< 8]
           # Neither the ranges of the network nor its key files are needed
@@ -677,7 +677,7 @@ proc directoryTests() =
         pool.initPqKeys(default(XmssTreeCaches), GENESIS_SLOT)
         check:
           validator.xmssPubkey == validator.pqKeystorePubkey
-          byteutils.toHex(validator.vrfRoot.get().blob) == prunedVrfRoot
+          byteutils.toHex(validator.vrfRoot.get().data) == prunedVrfRoot
           validator.getVrfProof(Slot(7)).isOk
           validator.getVrfProof(Slot(8)).isErr
           keystore.handle.closeLockedFile().isOk

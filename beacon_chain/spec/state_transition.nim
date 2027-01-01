@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -159,6 +159,8 @@ func process_slot*(
 
 func clear_epoch_from_cache(cache: var StateCache, epoch: Epoch) =
   cache.total_active_balance.del epoch
+  cache.total_active_stake.del epoch
+  cache.total_core_balance.del epoch
   cache.shuffled_active_validator_indices.del epoch
 
   for slot in epoch.slots():
@@ -203,21 +205,21 @@ func process_legacy_deposits*(
     var credentials = deposit.withdrawal_credentials
     validatorIndices.withValue(deposit.pubkey, index):
       let validator = pre.validators.item(index[])
-      if has_execution_withdrawal_credential(ConsensusFork.Heze, validator):
+      if has_execution_withdrawal_credential(validator):
         credentials = validator.withdrawal_credentials
     queue_legacy_deposit_refund(post, credentials, deposit.amount)
 
 func xmssPubkeyOf(pq_data: heze.Bytes80): XMSSPubkey =
   ## `XMSSPubkey(pq_data[:40])`
   var pubkey: XMSSPubkey
-  pubkey.blob[0 ..< XMSS_PUBKEY_SIZE] =
+  pubkey.data[0 ..< XMSS_PUBKEY_SIZE] =
     pq_data.data.toOpenArray(0, XMSS_PUBKEY_SIZE - 1)
   pubkey
 
 func vrfRootOf(pq_data: heze.Bytes80): VRFRoot =
   ## `VRFRoot(pq_data[40:])`
   var vrf_root: VRFRoot
-  vrf_root.blob[0 ..< VRF_VALUE_SIZE] =
+  vrf_root.data[0 ..< VRF_VALUE_SIZE] =
     pq_data.data.toOpenArray(XMSS_PUBKEY_SIZE, XMSS_PUBKEY_SIZE + VRF_VALUE_SIZE - 1)
   vrf_root
 
@@ -234,7 +236,7 @@ func get_upgrade_sweep_threshold(
     sweep_threshold =
       if requested < static(MIN_ACTIVATION_BALANCE.Gwei) or
           requested > static(MAX_EFFECTIVE_BALANCE_IZAR.Gwei):
-        get_max_effective_balance(ConsensusFork.Heze, validator)
+        get_max_effective_balance(validator)
       else:
         requested
   max(sweep_threshold, validator.effective_balance)
@@ -252,11 +254,11 @@ func upgrade_validators_to_izar(
     # A validator with BLS withdrawal credentials gets no execution address,
     # and its balance is locked
     var execution_address: ExecutionAddress
-    if has_execution_withdrawal_credential(ConsensusFork.Heze, validator):
+    if has_execution_withdrawal_credential(validator):
       execution_address.data[0 .. 19] =
         validator.withdrawal_credentials.data.toOpenArray(12, 31)
     let version =
-      if has_compounding_withdrawal_credential(ConsensusFork.Heze, validator):
+      if has_compounding_withdrawal_credential(validator):
         COMPOUNDING_VALIDATOR_VERSION
       elif has_eth1_withdrawal_credential(validator):
         ETH1_VALIDATOR_VERSION
@@ -267,7 +269,7 @@ func upgrade_validators_to_izar(
       pubkey: compute_legacy_xmss_pubkey(validator.pubkey),
       execution_address: execution_address,
       max_effective_balance:
-        get_max_effective_balance(ConsensusFork.Heze, validator),
+        get_max_effective_balance(validator),
       effective_balance: validator.effective_balance,
       slashed: validator.slashed,
       activation_eligibility_epoch: validator.activation_eligibility_epoch,
@@ -390,7 +392,7 @@ func get_eligible_builder_pq_registrations(
   for registration in pre.builder_pq_registrations:
     if registration.builder_pubkey in not_exiting_builder_pubkeys:
       result[registration.builder_pubkey] =
-        XMSSPubkey(blob: registration.pq_data.data)
+        XMSSPubkey(data: registration.pq_data.data)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-upgrade_builders_to_izar
 func upgrade_builders_to_izar(
@@ -753,12 +755,12 @@ proc makeBeaconBlockWithRewards*(
     state: var ForkyHashedBeaconState,
     cache: var StateCache,
     proposer_index: ValidatorIndex,
-    randao_reveal: ValidatorSig,
+    randao_reveal: consensusFork.RandaoReveal,
     eth1_data: Eth1Data,
     graffiti: GraffitiBytes,
     attestations:
       seq[phase0.Attestation] | seq[electra.Attestation] |
-      seq[gloas.Attestation],
+      seq[gloas.Attestation] | seq[izar.Attestation],
     deposits: seq[Deposit],
     validator_changes: BeaconBlockValidatorChanges,
     sync_aggregate: SyncAggregate,
@@ -766,7 +768,7 @@ proc makeBeaconBlockWithRewards*(
     verificationFlags: UpdateFlags,
     kzg_commitments: consensusFork.KzgCommitments,
     execution_requests: consensusFork.ExecutionRequests,
-    signed_execution_payload_bid: gloas.SignedExecutionPayloadBid,
+    signed_execution_payload_bid: consensusFork.SignedExecutionPayloadBid,
     payload_attestations: seq[PayloadAttestation],
     parent_execution_requests: consensusFork.ExecutionRequests =
       default(consensusFork.ExecutionRequests)
@@ -784,7 +786,7 @@ proc makeBeaconBlockWithRewards*(
     MaybeBlindedBeaconBlock = consensusFork.BeaconBlock(type(execution_payload))
     MaybeBlindedBlockBody = typeof(declval(MaybeBlindedBeaconBlock).body)
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.2/specs/phase0/validator.md#preparing-for-a-beaconblock
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/phase0/validator.md#preparing-for-a-beaconblock
   var blck = MaybeBlindedBeaconBlock(
     slot: state.data.slot,
     proposer_index: proposer_index.uint64,
@@ -792,27 +794,33 @@ proc makeBeaconBlockWithRewards*(
     body: MaybeBlindedBlockBody(
       randao_reveal: randao_reveal,
       graffiti: graffiti,
-      proposer_slashings:
-        when consensusFork >= ConsensusFork.Gloas:
-          validator_changes.proposer_slashings
-        else:
-          List[ProposerSlashing, Limit MAX_PROPOSER_SLASHINGS](
-            validator_changes.proposer_slashings),
-      attester_slashings:
-        validator_changes.toAttesterSlashings(consensusFork),
       attestations:
-        when consensusFork >= ConsensusFork.Gloas:
+        when consensusFork >= ConsensusFork.Izar:
+          attestations
+        elif consensusFork >= ConsensusFork.Gloas:
           toGloasAttestations(attestations)
         else:
           attestations.toList(),
-      voluntary_exits:
-        when consensusFork >= ConsensusFork.Gloas:
-          validator_changes.voluntary_exits
-        else:
-          List[SignedVoluntaryExit, Limit MAX_VOLUNTARY_EXITS](
-            validator_changes.voluntary_exits),
     ),
   )
+
+  when consensusFork >= ConsensusFork.Izar:
+    debugIzarComment "needs `izar.ProposerSlashing`"
+  else:
+    blck.body.proposer_slashings =
+      when consensusFork >= ConsensusFork.Gloas:
+        validator_changes.proposer_slashings
+      else:
+        List[ProposerSlashing, Limit MAX_PROPOSER_SLASHINGS](
+          validator_changes.proposer_slashings)
+    blck.body.attester_slashings =
+      validator_changes.toAttesterSlashings(consensusFork)
+    blck.body.voluntary_exits =
+      when consensusFork >= ConsensusFork.Gloas:
+        validator_changes.voluntary_exits
+      else:
+        List[SignedVoluntaryExit, Limit MAX_VOLUNTARY_EXITS](
+          validator_changes.voluntary_exits)
 
   when consensusFork < ConsensusFork.Heze:
     blck.body.eth1_data = eth1_data
@@ -822,8 +830,8 @@ proc makeBeaconBlockWithRewards*(
       else:
         List[Deposit, Limit MAX_DEPOSITS](deposits)
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/altair/validator.md#preparing-a-beaconblock
-  when consensusFork >= ConsensusFork.Altair:
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/altair/validator.md#preparing-a-beaconblock
+  when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
     blck.body.sync_aggregate = sync_aggregate
 
   # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/bellatrix/validator.md#block-proposal
@@ -834,10 +842,10 @@ proc makeBeaconBlockWithRewards*(
     else:
       blck.body.execution_payload = execution_payload
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/capella/validator.md#block-proposal
-  when consensusFork >= ConsensusFork.Gloas:
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/capella/validator.md#block-proposal
+  when consensusFork in ConsensusFork.Gloas ..< ConsensusFork.Izar:
     blck.body.bls_to_execution_changes = validator_changes.bls_to_execution_changes
-  elif consensusFork >= ConsensusFork.Capella:
+  elif consensusFork in ConsensusFork.Capella ..< ConsensusFork.Gloas:
     blck.body.bls_to_execution_changes =
       capella.SignedBLSToExecutionChangeList(
         validator_changes.bls_to_execution_changes)
@@ -855,7 +863,7 @@ proc makeBeaconBlockWithRewards*(
     blck.body.signed_execution_payload_bid =
       signed_execution_payload_bid
 
-  when consensusFork >= ConsensusFork.Gloas:
+  when consensusFork in ConsensusFork.Gloas ..< ConsensusFork.Izar:
     blck.body.payload_attestations = payload_attestations
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/validator.md#parent-execution-requests
@@ -876,12 +884,12 @@ proc makeBeaconBlock*[EP: ForkyExecutionPayload | ForkyExecutionPayloadHeader](
     state: var ForkyHashedBeaconState,
     cache: var StateCache,
     proposer_index: ValidatorIndex,
-    randao_reveal: ValidatorSig,
+    randao_reveal: consensusFork.RandaoReveal,
     eth1_data: Eth1Data,
     graffiti: GraffitiBytes,
     attestations:
       seq[phase0.Attestation] | seq[electra.Attestation] |
-      seq[gloas.Attestation],
+      seq[gloas.Attestation] | seq[izar.Attestation],
     deposits: seq[Deposit],
     validator_changes: BeaconBlockValidatorChanges,
     sync_aggregate: SyncAggregate,
@@ -889,7 +897,7 @@ proc makeBeaconBlock*[EP: ForkyExecutionPayload | ForkyExecutionPayloadHeader](
     verificationFlags: UpdateFlags,
     kzg_commitments: consensusFork.KzgCommitments,
     execution_requests: consensusFork.ExecutionRequests,
-    signed_execution_payload_bid: gloas.SignedExecutionPayloadBid,
+    signed_execution_payload_bid: consensusFork.SignedExecutionPayloadBid,
     payload_attestations: seq[PayloadAttestation],
     parent_execution_requests: consensusFork.ExecutionRequests =
       default(consensusFork.ExecutionRequests)
@@ -910,12 +918,12 @@ proc makeBeaconBlock*(
     state: var ForkyHashedBeaconState,
     cache: var StateCache,
     proposer_index: ValidatorIndex,
-    randao_reveal: ValidatorSig,
+    randao_reveal: consensusFork.RandaoReveal,
     eth1_data: Eth1Data,
     graffiti: GraffitiBytes,
     attestations:
       seq[phase0.Attestation] | seq[electra.Attestation] |
-      seq[gloas.Attestation],
+      seq[gloas.Attestation] | seq[izar.Attestation],
     deposits: seq[Deposit],
     validator_changes: BeaconBlockValidatorChanges,
     sync_aggregate: SyncAggregate,
@@ -923,7 +931,7 @@ proc makeBeaconBlock*(
     verificationFlags: UpdateFlags,
     execution_requests: consensusFork.ExecutionRequests =
       default(consensusFork.ExecutionRequests),
-    signed_execution_payload_bid: gloas.SignedExecutionPayloadBid,
+    signed_execution_payload_bid: consensusFork.SignedExecutionPayloadBid,
     payload_attestations: seq[PayloadAttestation],
     parent_execution_requests: consensusFork.ExecutionRequests =
       default(consensusFork.ExecutionRequests)

@@ -9,7 +9,8 @@
 
 import
   kzg4844/[kzg_abi, kzg],
-  ../spec/datatypes/[bellatrix, capella, deneb, electra, fulu, gloas, heze, izar],
+  ../spec/datatypes/[
+    bellatrix, capella, deneb, electra, fulu, gloas, heze, izar],
   ../spec/[eth2_ssz_serialization, state_transition_block],
   web3/engine_api_types
 

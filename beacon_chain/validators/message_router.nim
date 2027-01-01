@@ -371,6 +371,7 @@ proc routeAttestation*(
           attestation = shortLog(attestation)
         return err("Invalid committee index in attestation")
     subnet_id = compute_subnet_for_attestation(
+      router[].dag.cfg.consensusForkAtEpoch(attestation.data.slot.epoch),
       get_committee_count_per_slot(shufflingRef), attestation.data.slot,
       committee_index)
 

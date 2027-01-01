@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -10,7 +10,7 @@
 import
   std/[strformat, strutils],
   results,
-  stew/[assign2, base10, byteutils],
+  stew/[assign2, base10],
   faststreams/textio,
   json_serialization,
   json_serialization/pkg/results,
@@ -18,6 +18,8 @@ import
   ../../consensus_object_pools/block_pools_types,
   ../[forks, keystore],
   ./[rest_keymanager_types, rest_types]
+
+from stew/byteutils import hexToSeqByte
 
 export
   results, json_serialization, results, slashing_protection_common, block_pools_types,
@@ -60,7 +62,6 @@ RestJson.useDefaultSerializationFor(
   BLSToExecutionChange,
   BeaconBlockHeader,
   Builder,
-  BuilderDepositRequest,
   BuilderExitRequest,
   BuilderPendingPayment,
   BuilderPendingWithdrawal,
@@ -329,6 +330,7 @@ RestJson.useDefaultSerializationFor(
   gloas.BeaconBlockBody,
   gloas.BeaconState,
   gloas.BlockContents,
+  gloas.BuilderDepositRequest,
   gloas.DataColumnSidecar,
   gloas.ExecutionPayload,
   gloas.ExecutionPayloadBid,
@@ -386,6 +388,7 @@ RestJson.useDefaultSerializationFor(
   heze.ExecutionPayloadEnvelope,
   heze.ExecutionRequests,
   heze.SignedExecutionPayloadEnvelope,
+  heze.SignedExecutionPayloadEnvelopeContents,
   heze.ValidatorPQRegistration,
   heze.ValidatorPQRegistrationRequest,
   phase0.AggregateAndProof,
@@ -407,13 +410,6 @@ type
 {.pragma: reader, raises: [IOError, SerializationError].}
 {.pragma: writer, raises: [IOError].}
 
-## https://github.com/ethereum/beacon-APIs/blob/v3.1.0/types/primitive.yaml#L57
-proc write0xHex*(w: var RestJsonWriter, value: openArray[byte]) {.writer.} =
-  w.streamElement(s):
-    s.write("\"0x")
-    s.writeHex(value)
-    s.write('"')
-
 # TODO
 # Tuples are widely used in the responses of the REST server
 # If we switch to concrete types there, it would be possible
@@ -430,12 +426,16 @@ proc writeValue*(
     s.writeText(value)
     s.write('"')
 
+func decodeQuoted[T](
+    r: var RestJsonReader, svalue: openArray[char], value: var T
+) {.raises: [SerializationError].} =
+  value = Base10.decode(T, svalue).valueOr:
+    r.raiseUnexpectedValue($error & ": " & svalue.substr())
+
 proc readValue*[T: uint64 | uint32 | uint16 | uint8](
     r: var RestJsonReader, value: var T
 ) {.reader.} =
-  let svalue = r.readValue(string)
-  value = Base10.decode(T, svalue).valueOr:
-    r.raiseUnexpectedValue($error & ": " & svalue)
+  r.decodeQuoted(r.parseStringView(), value)
 
 proc writeValue*(w: var RestJsonWriter, value: ConsensusFork) {.writer.} =
   w.writeValue(value.toString())
@@ -615,19 +615,10 @@ proc writeValue*(
 ) {.writer.} =
   w.write0xHex(toRaw(value))
 
-proc readValue*[T: ValidatorSig | ValidatorPubKey](
-    r: var RestJsonReader, value: var T
+proc readValue*(
+    r: var RestJsonReader, value: var (ValidatorSig | TrustedSig | ValidatorPubKey)
 ) {.reader.} =
-  let hexValue = r.readValue(string)
-  value = T.fromHex(hexValue).valueOr:
-    r.raiseUnexpectedValue($error)
-
-proc readValue*(r: var RestJsonReader, value: var TrustedSig) {.reader.} =
-  let hexValue = r.readValue(string)
-  let sig = ValidatorSig.fromHex(hexValue).valueOr:
-    r.raiseUnexpectedValue($error)
-
-  value = TrustedSig(blob: sig.blob)
+  r.read0xHex(value.blob)
 
 proc readValue*(r: var RestJsonReader, value: var HashedValidatorPubKey) {.reader.} =
   let key = r.readValue(ValidatorPubKey)
@@ -639,24 +630,21 @@ proc writeValue*(w: var RestJsonWriter, value: HashedValidatorPubKey) {.writer.}
 
 proc readValue*(
     r: var RestJsonReader,
-    value: var (Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes40 | heze.Bytes80)
+    value: var (Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes40 |
+                heze.Bytes80 | XMSSSignature | XMSSPubkey | VRFRoot)
 ) {.reader.} =
-  try:
-    hexToByteArray(r.readValue(string), value.data)
-  except ValueError:
-    r.raiseUnexpectedValue(&"{$type(value)} should be a valid hex string")
+  r.read0xHex(value.data)
 
 proc writeValue*(
     w: var RestJsonWriter,
-    value: Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes40 | heze.Bytes80
+    value: Eth2Digest | BloomLogs | Eth1Address | Blob | heze.Bytes40 |
+           heze.Bytes80 | XMSSSignature | TrustedXMSSSignature | XMSSPubkey |
+           VRFRoot
 ) {.writer.} =
   w.write0xHex(value.data)
 
 proc readValue*(r: var RestJsonReader, value: var Blob) {.reader.} =
-  try:
-    hexToByteArray(r.readValue(string), value)
-  except ValueError:
-    r.raiseUnexpectedValue(&"{$type(value)} should be a valid hex string")
+  r.read0xHex(value)
 
 proc writeValue*(w: var RestJsonWriter, value: Blob) {.writer.} =
   w.write0xHex(value)
@@ -672,10 +660,7 @@ proc writeValue*(w: var RestJsonWriter, value: HashArray | HashList) {.writer.} 
 proc readValue*(
     r: var RestJsonReader, value: var (KzgCommitment | KzgProof | KzgCell)
 ) {.reader.} =
-  try:
-    hexToByteArray(r.readValue(string), distinctBase(value.bytes))
-  except ValueError:
-    r.raiseUnexpectedValue(&"{$typeof(value)} should be a valid hex string")
+  r.read0xHex(distinctBase(value.bytes))
 
 proc writeValue*(
     w: var RestJsonWriter, value: KzgCommitment | KzgProof | KzgCell
@@ -690,22 +675,12 @@ proc writeValue*(w: var RestJsonWriter, value: Blobs) {.writer.} =
 proc writeValue*(w: var RestJsonWriter, value: GraffitiBytes) {.writer.} =
   w.write0xHex(distinctBase(value))
 
-proc readValue*(r: var RestJsonReader, value: var GraffitiBytes) {.reader.} =
-  try:
-    value = init(GraffitiBytes, r.readValue(string))
-  except ValueError as err:
-    r.raiseUnexpectedValue err.msg
-
 proc readValue*(
     r: var RestJsonReader,
-    value: var (Version | ForkDigest | DomainType | RestWithdrawalPrefix),
+    value: var (
+      Version | ForkDigest | DomainType | GraffitiBytes | RestWithdrawalPrefix),
 ) {.reader.} =
-  try:
-    hexToByteArray(r.readValue(string), distinctBase(value))
-  except ValueError:
-    r.raiseUnexpectedValue(
-      &"Expected a valid hex string with {distinctBase(value).len()} bytes"
-    )
+  r.read0xHex(distinctBase(value))
 
 template unrecognizedFieldWarning(fieldNameParam, typeNameParam: string) =
   # TODO: There should be a different notification mechanism for informing the
@@ -912,8 +887,12 @@ proc writeValue*(w: var RestJsonWriter, value: Web3SignerRequest) {.writer.} =
     of Web3SignerRequestKind.ExecutionPayloadEnvelope:
       doAssert(value.forkInfo.isSome(), "forkInfo should be set for " & $value.kind)
       # https://github.com/ethereum/remote-signing-api/blob/44e9e0dcc115c91f8b739684f4789a8310476bd9/signing/schemas.yaml#L410-L421
-      w.writeWeb3SignerVersionedField("execution_payload_envelope",
-        ConsensusFork.Gloas, value.executionPayloadEnvelope)
+      if value.executionPayloadEnvelope.kind >= ConsensusFork.Heze:
+        w.writeWeb3SignerVersionedField("execution_payload_envelope",
+          ConsensusFork.Heze, value.executionPayloadEnvelope.hezeData)
+      else:
+        w.writeWeb3SignerVersionedField("execution_payload_envelope",
+          ConsensusFork.Gloas, value.executionPayloadEnvelope.gloasData)
     of Web3SignerRequestKind.PayloadAttestationMessage:
       doAssert(value.forkInfo.isSome(), "forkInfo should be set for " & $value.kind)
       # https://github.com/ethereum/remote-signing-api/blob/44e9e0dcc115c91f8b739684f4789a8310476bd9/signing/schemas.yaml#L448-L459
@@ -947,8 +926,7 @@ type RawWeb3SignerRequest = object
   sync_aggregator_selection_data: Opt[SyncAggregatorSelectionData]
   contribution_and_proof: Opt[ContributionAndProof]
   validator_registration: Opt[Web3SignerValidatorRegistration]
-  execution_payload_envelope:
-    Opt[Web3SignerVersioned[gloas.ExecutionPayloadEnvelope]]
+  execution_payload_envelope: Opt[VersionedData]
   payload_attestation_message:
     Opt[Web3SignerVersioned[gloas.PayloadAttestationData]]
   proposer_preferences: Opt[Web3SignerVersioned[gloas.ProposerPreferences]]
@@ -1089,12 +1067,27 @@ proc readValue*(r: var RestJsonReader, value: var Web3SignerRequest) {.reader.} 
       )
     of Web3SignerRequestKind.ExecutionPayloadEnvelope:
       # https://github.com/ethereum/remote-signing-api/blob/44e9e0dcc115c91f8b739684f4789a8310476bd9/signing/schemas.yaml#L397-L434
+      let versioned = expectedField(execution_payload_envelope)
       Web3SignerRequest(
         kind: Web3SignerRequestKind.ExecutionPayloadEnvelope,
         forkInfo: expectedForkInfo,
         signingRoot: v.signingRoot,
-        executionPayloadEnvelope: expectedVersionedField(
-          execution_payload_envelope, ConsensusFork.Gloas),
+        executionPayloadEnvelope: (
+          case versioned.version
+          of ConsensusFork.Heze:
+            Web3SignerForkedExecutionPayloadEnvelope(
+              kind: ConsensusFork.Heze,
+              hezeData: RestJson.decode(
+                string(versioned.data), heze.ExecutionPayloadEnvelope))
+          of ConsensusFork.Gloas:
+            Web3SignerForkedExecutionPayloadEnvelope(
+              kind: ConsensusFork.Gloas,
+              gloasData: RestJson.decode(
+                string(versioned.data), gloas.ExecutionPayloadEnvelope))
+          else:
+            r.raiseUnexpectedValue(
+              "Unsupported EXECUTION_PAYLOAD_ENVELOPE version: " &
+              versioned.version.toString())),
       )
     of Web3SignerRequestKind.PayloadAttestationMessage:
       # https://github.com/ethereum/remote-signing-api/blob/44e9e0dcc115c91f8b739684f4789a8310476bd9/signing/schemas.yaml#L435-L472
@@ -1494,7 +1487,7 @@ proc writeValue*(w: var RestJsonWriter, value: ValidatorIdent) {.writer.} =
 
 proc writeValue*(
     w: var RestJsonWriter, value: RestBlockSignature) {.writer.} =
-  w.writeValue(to0xHex(distinctBase(value)))
+  w.write0xHex(distinctBase(value))
 
 proc readValue*(
     r: var RestJsonReader, value: var RestBlockSignature) {.reader.} =

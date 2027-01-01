@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -19,14 +19,17 @@ import
   ../beacon_chain/spec/[
     beaconstate, helpers, keystore, forks, signatures, state_transition, validator]
 
-from ../beacon_chain/spec/state_transition_block import kzg_commitment_to_versioned_hash
-from ../beacon_chain/spec/datatypes/electra import ExecutionRequests
+from kzg4844 import KzgCommitment, KzgProof
+from nimcrypto/keccak import update
+from stew/assign2 import assign
 
+from ../beacon_chain/spec/state_transition_block import kzg_commitment_to_versioned_hash
 from ../beacon_chain/spec/datatypes/deneb import
   BlobsBundle, Blobs, KzgCommitments, KzgProofs
+from ../beacon_chain/spec/datatypes/electra import ExecutionRequests
 from ../beacon_chain/spec/datatypes/fulu import BlobsBundle
-
-from kzg4844 import KzgCommitment, KzgProof
+from ../beacon_chain/spec/leanxmss/signing import
+  LeanXmssSecretKey, LeanXmssSeed, pubkey, xmss_keygen
 
 # TODO remove this dependency
 from std/random import rand
@@ -34,16 +37,26 @@ from std/random import rand
 type
   MockPrivKeysT = object
   MockPubKeysT = object
+  MockXmssPrivKeysT = object
+  MockXmssPubKeysT = object
 
 const
   MockPrivKeys* = MockPrivKeysT()
   MockPubKeys* = MockPubKeysT()
+  MockXmssPrivKeys* = MockXmssPrivKeysT()
+  MockXmssPubKeys* = MockXmssPubKeysT()
+
+  MOCK_XMSS_LOG_LIFETIME = 4
+
+  VRF_SUBTREE_DEPTH = 16
 
 template graffiti*(input: string): GraffitiBytes =
   GraffitiBytes.init(input)
 
 template SignedEnvelopeFor(BB: typedesc): typedesc =
-  when BB.kind >= ConsensusFork.Heze:
+  when BB.kind >= ConsensusFork.Izar:
+    izar.SignedExecutionPayloadEnvelope
+  elif BB.kind >= ConsensusFork.Heze:
     heze.SignedExecutionPayloadEnvelope
   else:
     gloas.SignedExecutionPayloadEnvelope
@@ -78,6 +91,71 @@ proc `[]`*(pk: MockPubKeysT, index: uint64): ValidatorPubKey =
 
 proc `[]`*(pk: MockPubKeysT, index: ValidatorIndex): ValidatorPubKey =
   pk[index.uint64]
+
+proc `[]`*(sk: MockXmssPrivKeysT, index: uint64): LeanXmssSecretKey =
+  var cache {.threadvar.}: Table[uint64, LeanXmssSecretKey]
+  cache.withValue(index, key) do:
+    return key[]
+  do:
+    var seed: LeanXmssSeed
+    assign(seed.toOpenArray(24, 31), (index + 1).toBytesBE())
+    let key = xmss_keygen(seed, MOCK_XMSS_LOG_LIFETIME).expect("valid lifetime")
+    cache[index] = key
+    return key
+
+proc `[]`*(pk: MockXmssPubKeysT, index: uint64): XMSSPubkey =
+  XMSSPubkey(data: MockXmssPrivKeys[index].pubkey)
+
+proc `[]`*(pk: MockXmssPubKeysT, index: ValidatorIndex): XMSSPubkey =
+  pk[index.uint64]
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/tests/core/pyspec/eth_consensus_specs/test/helpers/keys.py
+func vrf_hash(left, right: VRFRoot): VRFRoot =
+  let hash = withShake256:
+    h.update(left.data)
+    h.update(right.data)
+  VRFRoot(data: hash)
+
+func get_vrf_secret(slot: uint64): VRFRoot =
+  let hash = withShake256:
+    h.update("vrf secret")
+    h.update(uint_to_bytes(slot))
+  VRFRoot(data: hash)
+
+proc get_vrf_subtree_node(height: int, index: uint64): VRFRoot =
+  var levels {.threadvar.}: seq[seq[VRFRoot]]
+  if levels.len == 0:
+    levels.add (0'u64 ..< 1'u64 shl VRF_SUBTREE_DEPTH).mapIt(
+      VRFRoot(data: compute_vrf_leaf(get_vrf_secret(it), it)))
+    while levels[^1].len > 1:
+      levels.add (0 ..< levels[^1].len div 2).mapIt(
+        vrf_hash(levels[^1][2 * it], levels[^1][2 * it + 1]))
+  levels[height][index]
+
+func get_vrf_upper_branch(index: uint64, height: int): VRFRoot =
+  let hash = withShake256:
+    h.update("vrf node")
+    h.update(uint_to_bytes(index))
+    h.update(uint_to_bytes(height.uint64))
+  VRFRoot(data: hash)
+
+proc get_vrf_root*(index: uint64): VRFRoot =
+  var node = get_vrf_subtree_node(VRF_SUBTREE_DEPTH, 0)
+  for height in VRF_SUBTREE_DEPTH ..< VRF_TREE_DEPTH:
+    node = vrf_hash(node, get_vrf_upper_branch(index, height))
+  node
+
+proc get_vrf_proof*(index: ValidatorIndex, slot: Slot): VRFProof =
+  doAssert slot.uint64 < 1'u64 shl VRF_SUBTREE_DEPTH
+  var proof: VRFProof
+  proof[0] = get_vrf_secret(slot.uint64)
+  for height in 0 ..< VRF_TREE_DEPTH:
+    proof[height + 1] =
+      if height < VRF_SUBTREE_DEPTH:
+        get_vrf_subtree_node(height, (slot.uint64 shr height) xor 1)
+      else:
+        get_vrf_upper_branch(index.uint64, height)
+  proof
 
 func negate*(sig: CookedSig): CookedSig =
   var res: blscurve.Signature
@@ -147,11 +225,14 @@ func signBlock(
     slot = blck.slot
     root = hash_tree_root(blck)
     signature =
-      if skipBlsValidation notin flags:
-        get_block_signature(fork, genesis_validators_root, slot, root, privKey)
-        .toValidatorSig()
+      when ForkyBeaconBlock.kind >= ConsensusFork.Izar:
+        default(XMSSSignature)
       else:
-        ValidatorSig()
+        if skipBlsValidation notin flags:
+          get_block_signature(fork, genesis_validators_root, slot, root, privKey)
+          .toValidatorSig()
+        else:
+          ValidatorSig()
   ForkyBeaconBlock.kind.SignedBeaconBlock(message: blck, signature: signature, root: root)
 
 from eth/eip1559 import EIP1559_INITIAL_BASE_FEE, calcEip1599BaseFee
@@ -161,6 +242,7 @@ func makeExecutionPayloadForSigning*(
     consensusFork: static ConsensusFork,
     state: ForkyBeaconState,
     blobsBundle: testblockutil.BlobsBundle,
+    executionRequests: consensusFork.ExecutionRequests,
     shouldExtendPayload: bool,
 ): consensusFork.ExecutionPayloadForSigning =
   ## Construct an execution payload that is sufficiently valid to pass consensus
@@ -244,10 +326,9 @@ func makeExecutionPayloadForSigning*(
   let parent_root = state.latest_block_root(ZERO_HASH)
   payload.block_hash =
     when consensusFork >= ConsensusFork.Electra:
-      let emptyRequestsHash = computeRequestsHash(default(electra.ExecutionRequests))
       compute_execution_block_hash(
-        consensusFork, payload, parent_root, requestsHash = Opt.some emptyRequestsHash
-      )
+        consensusFork, payload, parent_root,
+        requestsHash = Opt.some computeRequestsHash(executionRequests))
     else:
       compute_execution_block_hash(
         consensusFork, payload, parent_root
@@ -286,16 +367,16 @@ proc addTestEngineBlock*(
     should_extend_payload: bool = true,
 ): EngineBlock[consensusFork.SignedBeaconBlock] =
   # Create and add a block to state - state will advance by one slot!
-  when consensusFork == ConsensusFork.Izar:
-    raiseAssert "PQ test blocks are not supported"
-  else:
-    let
-      gloasFlags =
-        if should_extend_payload: {skipApplyParentExecutionPayload} else: {}
-      proposer_index = get_beacon_proposer_index(state.data, cache, state.data.slot)
-        .expect("valid proposer index")
-      privKey = MockPrivKeys[proposer_index]
-      randao_reveal =
+  let
+    gloasFlags =
+      if should_extend_payload: {skipApplyParentExecutionPayload} else: {}
+    proposer_index = get_beacon_proposer_index(state.data, cache, state.data.slot)
+      .expect("valid proposer index")
+    privKey = MockPrivKeys[proposer_index]
+    randao_reveal =
+      when consensusFork >= ConsensusFork.Izar:
+        get_vrf_proof(proposer_index, state.data.slot)
+      else:
         if skipBlsValidation notin flags:
           get_epoch_signature(
             state.data.fork, state.data.genesis_validators_root, state.data.slot.epoch,
@@ -305,111 +386,127 @@ proc addTestEngineBlock*(
         else:
           ValidatorSig()
 
-      eth1_data =
-        when consensusFork < ConsensusFork.Heze:
-          # Keep deposit counts internally consistent.
-          Eth1Data(
-            deposit_root: eth1_data.deposit_root,
-            deposit_count: state.data.eth1_deposit_index + deposits.lenu64,
-            block_hash: eth1_data.block_hash,
-          )
-        else:
-          default(Eth1Data)
-
-      eps =
-        when consensusFork >= ConsensusFork.Bellatrix:
-          if consensusFork >= ConsensusFork.Gloas or
-              state.data.slot > cfg.lastPremergeSlotInTestCfg:
-            makeExecutionPayloadForSigning(
-              cfg, consensusFork, state.data, blobs_bundle,
-              should_extend_payload)
-          else:
-            default(consensusFork.ExecutionPayloadForSigning)
-        else:
-          default(bellatrix.ExecutionPayloadForSigning)
-
-      execution_requests = block:
-        let requests = default(consensusFork.ExecutionRequests)
-        when consensusFork >= ConsensusFork.Gloas:
-          if should_extend_payload:
-            apply_parent_execution_payload(
-              cfg, state.data, requests, cache
-            ).expect("apply_parent_execution_payload")
-        requests
-
-      attestations =
-        when consensusFork >= ConsensusFork.Electra: electraAttestations else: attestations
-
-      signed_execution_payload_bid =
-        when consensusFork >= ConsensusFork.Gloas:
-          gloas.SignedExecutionPayloadBid(
-            message: gloas.ExecutionPayloadBid(
-              builder_index: BUILDER_INDEX_SELF_BUILD,
-              slot: state.data.slot,
-              block_hash: eps.executionPayload.block_hash,
-              parent_block_hash: eps.executionPayload.parent_hash,
-              parent_block_root: state.latest_block_root,
-              prev_randao: get_randao_mix(state.data, get_current_epoch(state.data)),
-              gas_limit: eps.executionPayload.gas_limit,
-              execution_requests_root: hash_tree_root(execution_requests),
-              value: 0.Gwei),
-            signature: ValidatorSig.infinity())
-        else:
-          default(gloas.SignedExecutionPayloadBid)
-
-      message = makeBeaconBlock(
-          cfg,
-          consensusFork,
-          state,
-          cache,
-          proposer_index,
-          randao_reveal,
-          eth1_data,
-          graffiti,
-          attestations,
-          deposits,
-          validator_changes,
-          sync_aggregate,
-          eps,
-          verificationFlags = {skipBlsValidation} + gloasFlags,
-          execution_requests = execution_requests,
-          signed_execution_payload_bid = signed_execution_payload_bid,
-          payload_attestations = @[]
+    eth1_data =
+      when consensusFork < ConsensusFork.Heze:
+        # Keep deposit counts internally consistent.
+        Eth1Data(
+          deposit_root: eth1_data.deposit_root,
+          deposit_count: state.data.eth1_deposit_index + deposits.lenu64,
+          block_hash: eth1_data.block_hash,
         )
-        .expect("block")
+      else:
+        default(Eth1Data)
 
-      blck = signBlock(
-        state.data.fork, state.data.genesis_validators_root,
-        message, privKey, flags
-      )
-
-      envelope =
-        when consensusFork >= ConsensusFork.Gloas:
-          let msg = consensusFork.ExecutionPayloadEnvelope(
-            payload: eps.executionPayload,
-            execution_requests: execution_requests,
-            builder_index: BUILDER_INDEX_SELF_BUILD,
-            beacon_block_root: blck.root,
-            parent_beacon_block_root: message.parent_root,
-          )
-          consensusFork.SignedExecutionPayloadEnvelope(
-            message: msg,
-            signature: get_execution_payload_envelope_signature(
-              state.data.fork,
-              state.data.genesis_validators_root,
-              state.data.slot.epoch,
-              msg,
-              privKey,
-            ).toValidatorSig(),
-          )
+    eps =
+      when consensusFork >= ConsensusFork.Bellatrix:
+        if consensusFork >= ConsensusFork.Gloas or
+            state.data.slot > cfg.lastPremergeSlotInTestCfg:
+          makeExecutionPayloadForSigning(
+            cfg, consensusFork, state.data, blobs_bundle,
+            static(default(consensusFork.ExecutionRequests)),
+            should_extend_payload)
         else:
-          default(gloas.SignedExecutionPayloadEnvelope)
+          default(consensusFork.ExecutionPayloadForSigning)
+      else:
+        default(bellatrix.ExecutionPayloadForSigning)
 
-    EngineBlock[consensusFork.SignedBeaconBlock](
-      blck: blck,
-      envelope: envelope,
-      blobsBundle: blobs_bundle,
+    execution_requests = block:
+      let requests = default(consensusFork.ExecutionRequests)
+      when consensusFork >= ConsensusFork.Gloas:
+        if should_extend_payload:
+          apply_parent_execution_payload(
+            cfg, state.data, requests, cache
+          ).expect("apply_parent_execution_payload")
+      requests
+
+    attestations =
+      when consensusFork >= ConsensusFork.Izar:
+        debugIzarComment "needs Izar attestation pool"
+        newSeq[izar.Attestation]()
+      elif consensusFork >= ConsensusFork.Electra:
+        electraAttestations
+      else:
+        attestations
+
+    signed_execution_payload_bid =
+      when consensusFork >= ConsensusFork.Gloas:
+        consensusFork.SignedExecutionPayloadBid(
+          message: gloas.ExecutionPayloadBid(
+            builder_index: BUILDER_INDEX_SELF_BUILD,
+            slot: state.data.slot,
+            block_hash: eps.executionPayload.block_hash,
+            parent_block_hash: eps.executionPayload.parent_hash,
+            parent_block_root: state.latest_block_root,
+            prev_randao: get_randao_mix(state.data, get_current_epoch(state.data)),
+            gas_limit: eps.executionPayload.gas_limit,
+            execution_requests_root: hash_tree_root(execution_requests),
+            value: 0.Gwei),
+          signature:
+            when consensusFork >= ConsensusFork.Izar:
+              (static(default(XMSSSignature)))
+            else:
+              ValidatorSig.infinity())
+      else:
+        default(gloas.SignedExecutionPayloadBid)
+
+    message = makeBeaconBlock(
+        cfg,
+        consensusFork,
+        state,
+        cache,
+        proposer_index,
+        randao_reveal,
+        eth1_data,
+        graffiti,
+        attestations,
+        deposits,
+        validator_changes,
+        sync_aggregate,
+        eps,
+        verificationFlags = {skipBlsValidation} + gloasFlags,
+        execution_requests = execution_requests,
+        signed_execution_payload_bid = signed_execution_payload_bid,
+        payload_attestations = @[]
+      )
+      .expect("block")
+
+    blck = signBlock(
+      state.data.fork, state.data.genesis_validators_root,
+      message, privKey, flags
     )
+
+    envelope =
+      when consensusFork >= ConsensusFork.Gloas:
+        let msg = consensusFork.ExecutionPayloadEnvelope(
+          payload: eps.executionPayload,
+          execution_requests: execution_requests,
+          builder_index: BUILDER_INDEX_SELF_BUILD,
+          beacon_block_root: blck.root,
+          parent_beacon_block_root: message.parent_root,
+        )
+        consensusFork.SignedExecutionPayloadEnvelope(
+          message: msg,
+          signature:
+            when consensusFork >= ConsensusFork.Izar:
+              debugIzarComment "needs xmss_sign"
+              default(XMSSSignature)
+            else:
+              get_execution_payload_envelope_signature(
+                state.data.fork,
+                state.data.genesis_validators_root,
+                state.data.slot.epoch,
+                msg,
+                privKey,
+              ).toValidatorSig(),
+        )
+      else:
+        default(gloas.SignedExecutionPayloadEnvelope)
+
+  EngineBlock[consensusFork.SignedBeaconBlock](
+    blck: blck,
+    envelope: envelope,
+    blobsBundle: blobs_bundle,
+  )
 
 proc addTestBlock*(
     state: var ForkedHashedBeaconState,
@@ -434,14 +531,11 @@ proc addTestBlock*(
         "can advance 1")
 
   withState(state):
-    when consensusFork == ConsensusFork.Izar:
-      raiseAssert "PQ test blocks are not supported"
-    else:
-      ForkedSignedBeaconBlock.init(
-        addTestEngineBlock(
-          cfg, consensusFork, forkyState, cache, eth1_data, attestations,
-          electraAttestations, deposits, validator_changes, sync_aggregate,
-          graffiti, flags, blobs_bundle, should_extend_payload).blck)
+    ForkedSignedBeaconBlock.init(
+      addTestEngineBlock(
+        cfg, consensusFork, forkyState, cache, eth1_data, attestations,
+        electraAttestations, deposits, validator_changes, sync_aggregate,
+        graffiti, flags, blobs_bundle, should_extend_payload).blck)
 
 proc makeTestBlock*(
     state: ForkedHashedBeaconState,
@@ -719,7 +813,7 @@ proc makeSyncAggregate(
   let
     syncCommittee =
       withState(state):
-        when consensusFork.hasSyncCommittees:
+        when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
           if (forkyState.data.slot + 1).is_sync_committee_period():
             forkyState.data.next_sync_committee
           else:
@@ -737,12 +831,6 @@ proc makeSyncAggregate(
     rng = HmacDrbgContext.new()
     syncCommitteePool = newClone(SyncCommitteeMsgPool.init(rng, cfg))
 
-  type
-    Aggregator = object
-      subcommitteeIdx: SyncSubcommitteeIndex
-      validatorIdx: ValidatorIndex
-      selectionProof: ValidatorSig
-
   let
     minActiveParticipants =
       if syncCommitteeRatio >= 2.0 / 3: # Ensure supermajority is hit
@@ -751,7 +839,7 @@ proc makeSyncAggregate(
         0
     maxActiveParticipants = (syncCommitteeRatio * SYNC_COMMITTEE_SIZE).int
   var
-    aggregators: seq[Aggregator]
+    messageSignatures: Table[ValidatorIndex, CookedSig]
     numActiveParticipants = 0
   for subcommitteeIdx in SyncSubcommitteeIndex:
     let
@@ -771,15 +859,6 @@ proc makeSyncAggregate(
                 res = i
                 break
             res.ValidatorIndex
-        selectionProofSig = get_sync_committee_selection_proof(
-          fork, genesis_validators_root,
-          slot, subcommitteeIdx,
-          MockPrivKeys[validatorIdx])
-      if is_sync_committee_aggregator(selectionProofSig.toValidatorSig):
-        aggregators.add Aggregator(
-          subcommitteeIdx: subcommitteeIdx,
-          validatorIdx: validatorIdx,
-          selectionProof: selectionProofSig.toValidatorSig)
 
       if numActiveParticipants >= minActiveParticipants and
           rand(1.0) > syncCommitteeRatio:
@@ -794,10 +873,15 @@ proc makeSyncAggregate(
       if positions.len == 0:
         continue
 
-      let signature = get_sync_committee_message_signature(
-        fork, genesis_validators_root,
-        slot, latest_block_id.root,
-        MockPrivKeys[validatorIdx])
+      let signature = messageSignatures.withValue(validatorIdx, signature):
+        signature[]
+      do:
+        let signature = get_sync_committee_message_signature(
+          fork, genesis_validators_root,
+          slot, latest_block_id.root,
+          MockPrivKeys[validatorIdx])
+        messageSignatures[validatorIdx] = signature
+        signature
       syncCommitteePool[].addSyncCommitteeMessage(
         slot,
         latest_block_id,
@@ -805,26 +889,6 @@ proc makeSyncAggregate(
         signature,
         subcommitteeIdx,
         positions)
-
-  for aggregator in aggregators:
-    var contribution: SyncCommitteeContribution
-    if syncCommitteePool[].produceContribution(
-        slot, latest_block_id, aggregator.subcommitteeIdx, contribution):
-      let
-        contributionAndProof = ContributionAndProof(
-          aggregator_index: uint64 aggregator.validatorIdx,
-          contribution: contribution,
-          selection_proof: aggregator.selectionProof)
-        contributionSig = get_contribution_and_proof_signature(
-          fork, genesis_validators_root,
-          contributionAndProof,
-          MockPrivKeys[aggregator.validatorIdx])
-        signedContributionAndProof = SignedContributionAndProof(
-          message: contributionAndProof,
-          signature: contributionSig.toValidatorSig)
-      syncCommitteePool[].addContribution(
-        signedContributionAndProof,
-        latest_block_id, contribution.signature.load.get)
 
   syncCommitteePool[].produceSyncAggregate(latest_block_id, slot + 1)
 

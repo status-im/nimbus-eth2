@@ -1,5 +1,5 @@
 # nimbus_signing_node
-# Copyright (c) 2021-2026 Status Research & Development GmbH
+# Copyright (c) 2021-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -365,10 +365,18 @@ proc installApiHandlers*(node: SigningNodeRef) =
         # payload.
         let
           forkInfo = request.forkInfo.get()
-          msg = request.executionPayloadEnvelope
-        signatureResponse(Http200, get_execution_payload_envelope_signature(
-          forkInfo.fork, forkInfo.genesis_validators_root, msg.slot.epoch,
-          msg, validator.data.privateKey).toHex())
+          signature =
+            if request.executionPayloadEnvelope.kind >= ConsensusFork.Heze:
+              let msg = request.executionPayloadEnvelope.hezeData
+              get_execution_payload_envelope_signature(
+                forkInfo.fork, forkInfo.genesis_validators_root, msg.slot.epoch,
+                msg, validator.data.privateKey).toHex()
+            else:
+              let msg = request.executionPayloadEnvelope.gloasData
+              get_execution_payload_envelope_signature(
+                forkInfo.fork, forkInfo.genesis_validators_root, msg.slot.epoch,
+                msg, validator.data.privateKey).toHex()
+        signatureResponse(Http200, signature)
       of Web3SignerRequestKind.PayloadAttestationMessage:
         # https://github.com/ethereum/remote-signing-api/blob/44e9e0dcc115c91f8b739684f4789a8310476bd9/signing/schemas.yaml#L1069-L1073
         # The data component of a PayloadAttestationMessage, signed by a PTC

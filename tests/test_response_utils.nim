@@ -229,13 +229,12 @@ func createGloasEnvelope(
     slot: Slot,
     root: Eth2Digest,
     parentRoot: Eth2Digest
-): ref ForkedSignedExecutionPayloadEnvelope =
-  newClone ForkedSignedExecutionPayloadEnvelope.init(
-    gloas.SignedExecutionPayloadEnvelope(
-      message: gloas.ExecutionPayloadEnvelope(
-        beacon_block_root: root,
-        parent_beacon_block_root: parentRoot,
-        payload: gloas.ExecutionPayload(slot_number: slot))))
+): ref gloas.SignedExecutionPayloadEnvelope =
+  newClone gloas.SignedExecutionPayloadEnvelope(
+    message: gloas.ExecutionPayloadEnvelope(
+      beacon_block_root: root,
+      parent_beacon_block_root: parentRoot,
+      payload: gloas.ExecutionPayload(slot_number: slot)))
 
 func createFuluItem(
     slot: Slot,
@@ -308,8 +307,8 @@ func createGloasBlockChain(
 
 func createGloasEnvelopeChain(
     items: openArray[GloasEnvelopeChainItem]
-): seq[ref ForkedSignedExecutionPayloadEnvelope] =
-  var res: seq[ref ForkedSignedExecutionPayloadEnvelope]
+): seq[ref gloas.SignedExecutionPayloadEnvelope] =
+  var res: seq[ref gloas.SignedExecutionPayloadEnvelope]
   for item in items:
     let
       blockRoot = createDigest(item.root)
@@ -355,7 +354,7 @@ func compareBlock(a, b: ref ForkedSignedBeaconBlock): bool =
     return false
   true
 
-func compareEnvelope(a, b: ref ForkedSignedExecutionPayloadEnvelope): bool =
+func compareEnvelope(a, b: ref gloas.SignedExecutionPayloadEnvelope): bool =
   if isNil(a) and isNil(b):
     return true
   if isNil(a) and not(isNil(b)) or (isNil(b) and not(isNil(a))):
@@ -969,7 +968,7 @@ suite "Response utilities test suite":
       check:
         checkResponse(
           SyncRange.init(Slot(100)..Slot(104)),
-          default(seq[ref ForkedSignedExecutionPayloadEnvelope])).isOk() == true
+          default(seq[ref gloas.SignedExecutionPayloadEnvelope])).isOk() == true
         checkResponse(
           SyncRange.init(Slot(100)..Slot(104)),
           [e1, e2, e3, e4, e5]).isOk() == true
@@ -1066,7 +1065,7 @@ suite "Response utilities test suite":
         checkResponse(roots, [e1]).isOk()
         checkResponse(roots, [e3]).isOk()
         checkResponse(roots, [e5]).isOk()
-        checkResponse(roots, default(seq[ref ForkedSignedExecutionPayloadEnvelope])).isOk()
+        checkResponse(roots, default(seq[ref gloas.SignedExecutionPayloadEnvelope])).isOk()
 
     block:
       let roots = [

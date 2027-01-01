@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -12,7 +12,7 @@
 import
   # Status libraries
   stew/[byteutils, endians2, objects],
-  nimcrypto/sha2,
+  nimcrypto/[keccak, sha2],
   chronicles,
   eth/common/[eth_types, eth_types_rlp],
   eth/rlp, eth/trie/ordered_trie,
@@ -106,22 +106,31 @@ func is_withdrawable_validator*(validator: AnyValidator, epoch: Epoch): bool =
   epoch >= validator.withdrawable_epoch
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.0/specs/phase0/beacon-chain.md#get_active_validator_indices
-iterator get_active_validator_indices*(state: ForkyBeaconState, epoch: Epoch):
-    ValidatorIndex =
+iterator get_active_validator_indices*(
+    state: phase0.BeaconState | altair.BeaconState | bellatrix.BeaconState |
+           capella.BeaconState | deneb.BeaconState | electra.BeaconState |
+           fulu.BeaconState | gloas.BeaconState | heze.BeaconState,
+    epoch: Epoch): ValidatorIndex =
   for vidx in state.validators.vindices:
     if is_active_validator(state.validators[vidx], epoch):
       yield vidx
 
-func get_active_validator_indices*(state: ForkyBeaconState, epoch: Epoch):
-    seq[ValidatorIndex] =
+func get_active_validator_indices*(
+    state: phase0.BeaconState | altair.BeaconState | bellatrix.BeaconState |
+           capella.BeaconState | deneb.BeaconState | electra.BeaconState |
+           fulu.BeaconState | gloas.BeaconState | heze.BeaconState,
+    epoch: Epoch): seq[ValidatorIndex] =
   ## Return the sequence of active validator indices at ``epoch``.
   var res = newSeqOfCap[ValidatorIndex](state.validators.len)
   for vidx in get_active_validator_indices(state, epoch):
     res.add vidx
   res
 
-func get_active_validator_indices_len*(state: ForkyBeaconState, epoch: Epoch):
-    uint64 =
+func get_active_validator_indices_len*(
+    state: phase0.BeaconState | altair.BeaconState | bellatrix.BeaconState |
+           capella.BeaconState | deneb.BeaconState | electra.BeaconState |
+           fulu.BeaconState | gloas.BeaconState | heze.BeaconState,
+    epoch: Epoch): uint64 =
   for vidx in state.validators.vindices:
     if is_active_validator(state.validators.item(vidx), epoch):
       inc result
@@ -210,6 +219,26 @@ func bytes_to_uint64*(data: openArray[byte]): uint64 =
 
 func uint_to_bytes*(x: uint64): array[8, byte] = toBytesLE(x)
 func uint_to_bytes*(x: uint32): array[4, byte] = toBytesLE(x)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#new-shake256
+template withShake256*(body: untyped): array[40, byte] =
+  block:
+    var
+      h {.inject.}: keccak.shake256
+      res {.noinit.}: array[40, byte]
+    init(h)
+    body
+    xof(h)
+    discard output(h, res)
+    res
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#new-compute_vrf_leaf
+func compute_vrf_leaf*(secret: VRFRoot, index: uint64): array[40, byte] =
+  ## Return the leaf at ``index`` of a VRF tree, which commits to ``secret``.
+  withShake256:
+    h.update(VRF_LEAF_DOMAIN)
+    h.update(secret.data)
+    h.update(uint_to_bytes(index))
 
 # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.7/specs/phase0/beacon-chain.md#compute_domain
 func compute_domain*(
@@ -425,21 +454,31 @@ func is_merge_transition_complete*(
 func verify_block_body_operation_limits*(
     body: gloas.SomeBeaconBlockBody | heze.SomeBeaconBlockBody
 ): Result[void, cstring] =
+  when typeof(body).kind >= ConsensusFork.Izar:
+    # [Modified in Izar:EIP8558]
+    const max_attestations = MAX_ATTESTATIONS_IZAR
+  else:
+    const max_attestations = MAX_ATTESTATIONS_ELECTRA
+
   if body.proposer_slashings.lenu64 > MAX_PROPOSER_SLASHINGS:
     return err("too many proposer slashings")
   if body.attester_slashings.lenu64 > MAX_ATTESTER_SLASHINGS_ELECTRA:
     return err("too many attester slashings")
-  if body.attestations.lenu64 > MAX_ATTESTATIONS_ELECTRA:
+  if body.attestations.lenu64 > max_attestations:
     return err("too many attestations")
-  if body.voluntary_exits.lenu64 > MAX_VOLUNTARY_EXITS:
-    return err("too many voluntary exits")
-  if body.bls_to_execution_changes.lenu64 > MAX_BLS_TO_EXECUTION_CHANGES:
-    return err("too many bls to execution changes")
-  if body.payload_attestations.lenu64 > MAX_PAYLOAD_ATTESTATIONS:
-    return err("too many payload attestations")
+  when typeof(body).kind < ConsensusFork.Izar:
+    if body.voluntary_exits.lenu64 > MAX_VOLUNTARY_EXITS:
+      return err("too many voluntary exits")
+    if body.bls_to_execution_changes.lenu64 > MAX_BLS_TO_EXECUTION_CHANGES:
+      return err("too many bls to execution changes")
+    if body.payload_attestations.lenu64 > MAX_PAYLOAD_ATTESTATIONS:
+      return err("too many payload attestations")
   ok()
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-verify_execution_requests_limits
+# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/p2p-interface.md#modified-verify_execution_requests_limits
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#new-legacybuilderdepositrequests
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#new-validatordepositrequests
 func verify_execution_requests_limits*(
     execution_requests: gloas.ExecutionRequests | heze.ExecutionRequests |
                         izar.ExecutionRequests

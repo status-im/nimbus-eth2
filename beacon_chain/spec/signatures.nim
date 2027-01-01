@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -29,15 +29,40 @@
 import
   ./datatypes/[phase0, altair, bellatrix, izar], ./helpers, ./eth2_merkleization
 
+from stew/assign2 import assign
 from ./datatypes/capella import BLSToExecutionChange, SignedBLSToExecutionChange
+from ./leanxmss/signing import LeanXmssSecretKey, xmss_sign
+from ./leanxmss/verification import LeanXmssMessage
 
 export phase0, altair
 
-template withTrust(sig: SomeSig, body: untyped): bool =
-  when sig is TrustedSig:
+template withTrust(
+    sig: SomeSig | SomeXMSSSignature | seq[SomeXMSSSignature],
+    body: untyped): bool =
+  when sig is TrustedSig | TrustedXMSSSignature | seq[TrustedXMSSSignature]:
     true
   else:
     body
+
+func toXmssMessage(signing_root: Eth2Digest): LeanXmssMessage =
+  # padded with zero bytes to the 40 bytes that leanXMSS signs
+  var message: LeanXmssMessage
+  assign(message.toOpenArray(0, 31), signing_root.data)
+  message
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#new-xmss_sign
+func xmss_sign(
+    privkey: LeanXmssSecretKey, leaf_index: uint64,
+    signing_root: Eth2Digest): Result[XMSSSignature, cstring] =
+  ok XMSSSignature(
+    data: ? privkey.xmss_sign(leaf_index, signing_root.toXmssMessage))
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#new-xmss_verify
+func xmss_verify(
+    pubkey: XMSSPubkey, signing_root: Eth2Digest,
+    signature: XMSSSignature): bool =
+  {.noSideEffect.}:
+    verifyAnyLeaf(pubkey, signing_root.data, signature)
 
 func getDepositMessage(depositData: DepositData): DepositMessage =
   DepositMessage(
@@ -105,6 +130,17 @@ func get_block_signature*(
 
   blsSign(privkey, signing_root.data)
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/validator.md#signature
+func get_block_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest, slot: Slot,
+    root: Eth2Digest,
+    privkey: LeanXmssSecretKey, leaf_index: uint64):
+    Result[XMSSSignature, cstring] =
+  let signing_root = compute_block_signing_root(
+    fork, genesis_validators_root, slot, root)
+
+  xmss_sign(privkey, leaf_index, signing_root)
+
 proc verify_block_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest, slot: Slot,
     blck: Eth2Digest | SomeForkyBeaconBlock | BeaconBlockHeader,
@@ -115,6 +151,15 @@ proc verify_block_signature*(
         fork, genesis_validators_root, slot, blck)
 
     blsVerify(pubkey, signing_root.data, signature)
+
+func verify_block_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest, slot: Slot,
+    blck: Eth2Digest | izar.SomeBeaconBlock | BeaconBlockHeader,
+    pubkey: XMSSPubkey, signature: SomeXMSSSignature): bool =
+  withTrust(signature):
+    let signing_root = compute_block_signing_root(
+      fork, genesis_validators_root, slot, blck)
+    xmss_verify(pubkey, signing_root, signature)
 
 func compute_aggregate_and_proof_signing_root*(
     fork: Fork, genesis_validators_root: Eth2Digest,
@@ -169,6 +214,17 @@ func get_attestation_signature*(
 
   blsSign(privkey, signing_root.data)
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/validator.md#signature-1
+func get_attestation_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest,
+    attestation_data: AttestationData,
+    privkey: LeanXmssSecretKey, leaf_index: uint64):
+    Result[XMSSSignature, cstring] =
+  let signing_root = compute_attestation_signing_root(
+    fork, genesis_validators_root, attestation_data)
+
+  xmss_sign(privkey, leaf_index, signing_root)
+
 proc verify_attestation_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     attestation_data: AttestationData,
@@ -178,6 +234,28 @@ proc verify_attestation_signature*(
       fork, genesis_validators_root, attestation_data)
 
     blsFastAggregateVerify(pubkeys, signing_root.data, signature)
+
+func verify_attestation_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest,
+    attestation_data: AttestationData,
+    pubkeys: seq[XMSSPubkey], signature: seq[SomeXMSSSignature]): bool =
+  withTrust(signature):
+    if len(pubkeys) == 0 or len(signature) != len(pubkeys):
+      return false
+    let signing_root = compute_attestation_signing_root(
+      fork, genesis_validators_root, attestation_data)
+    for i in 0 ..< len(pubkeys):
+      if not xmss_verify(pubkeys[i], signing_root, signature[i]):
+        return false
+    true
+
+func verify_attestation_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest,
+    attestation_data: AttestationData,
+    pubkey: XMSSPubkey, signature: XMSSSignature): bool =
+  let signing_root = compute_attestation_signing_root(
+    fork, genesis_validators_root, attestation_data)
+  xmss_verify(pubkey, signing_root, signature)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.0-alpha.0/specs/electra/beacon-chain.md#new-is_valid_deposit_signature
 func compute_deposit_signing_root(
@@ -470,6 +548,16 @@ func get_execution_payload_bid_signature*(
     fork, genesis_validators_root, epoch, msg)
   blsSign(privkey, signing_root.data)
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/builder.md#constructing-the-signedexecutionpayloadbid
+func get_execution_payload_bid_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest,
+    epoch: Epoch, msg: gloas.ExecutionPayloadBid,
+    privkey: LeanXmssSecretKey, leaf_index: uint64):
+    Result[XMSSSignature, cstring] =
+  let signing_root = compute_execution_payload_bid_signing_root(
+    fork, genesis_validators_root, epoch, msg)
+  xmss_sign(privkey, leaf_index, signing_root)
+
 proc verify_execution_payload_bid_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     epoch: Epoch, msg: gloas.ExecutionPayloadBid,
@@ -500,6 +588,16 @@ func get_execution_payload_envelope_signature*(
     fork, genesis_validators_root, epoch, msg)
   blsSign(privkey, signing_root.data)
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/builder.md#constructing-the-signedexecutionpayloadenvelope
+func get_execution_payload_envelope_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
+    msg: izar.ExecutionPayloadEnvelope,
+    privkey: LeanXmssSecretKey, leaf_index: uint64):
+    Result[XMSSSignature, cstring] =
+  let signing_root = compute_execution_payload_envelope_signing_root(
+    fork, genesis_validators_root, epoch, msg)
+  xmss_sign(privkey, leaf_index, signing_root)
+
 proc verify_execution_payload_envelope_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
     msg: gloas.ExecutionPayloadEnvelope | gloas.TrustedExecutionPayloadEnvelope |
@@ -509,6 +607,15 @@ proc verify_execution_payload_envelope_signature*(
     let signing_root = compute_execution_payload_envelope_signing_root(
       fork, genesis_validators_root, epoch, msg)
     blsVerify(pubkey, signing_root.data, signature)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/beacon-chain.md#modified-verify_execution_payload_envelope_signature
+func verify_execution_payload_envelope_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
+    msg: izar.ExecutionPayloadEnvelope | izar.TrustedExecutionPayloadEnvelope,
+    pubkey: XMSSPubkey, signature: XMSSSignature): bool =
+  let signing_root = compute_execution_payload_envelope_signing_root(
+    fork, genesis_validators_root, epoch, msg)
+  xmss_verify(pubkey, signing_root, signature)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.6.1/specs/gloas/validator.md#constructing-a-payload-attestation
 func compute_payload_attestation_message_signing_root*(
@@ -528,6 +635,16 @@ func get_payload_attestation_message_signature*(
     fork, genesis_validators_root, data)
   blsSign(privkey, signing_root.data)
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/validator.md#constructing-the-payloadattestationmessage
+func get_payload_attestation_message_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest,
+    data: PayloadAttestationData,
+    privkey: LeanXmssSecretKey, leaf_index: uint64):
+    Result[XMSSSignature, cstring] =
+  let signing_root = compute_payload_attestation_message_signing_root(
+    fork, genesis_validators_root, data)
+  xmss_sign(privkey, leaf_index, signing_root)
+
 proc verify_payload_attestation_message_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     data: PayloadAttestationData,
@@ -536,7 +653,15 @@ proc verify_payload_attestation_message_signature*(
     fork, genesis_validators_root, data)
   blsVerify(pubkey, signing_root.data, signature)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/validator.md#broadcasting-signedproposerpreferences
+func verify_payload_attestation_message_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest,
+    data: PayloadAttestationData,
+    pubkey: XMSSPubkey, signature: XMSSSignature): bool =
+  let signing_root = compute_payload_attestation_message_signing_root(
+    fork, genesis_validators_root, data)
+  xmss_verify(pubkey, signing_root, signature)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/validator.md#broadcasting-signedproposerpreferences
 func compute_proposer_preferences_signing_root*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     data: ProposerPreferences): Eth2Digest =
@@ -554,6 +679,16 @@ func get_proposer_preferences_signature*(
     fork, genesis_validators_root, data)
   blsSign(privkey, signing_root.data)
 
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/validator.md#broadcasting-signedproposerpreferences
+func get_proposer_preferences_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest,
+    data: ProposerPreferences,
+    privkey: LeanXmssSecretKey, leaf_index: uint64):
+    Result[XMSSSignature, cstring] =
+  let signing_root = compute_proposer_preferences_signing_root(
+    fork, genesis_validators_root, data)
+  xmss_sign(privkey, leaf_index, signing_root)
+
 proc verify_proposer_preferences_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
     data: ProposerPreferences,
@@ -561,6 +696,14 @@ proc verify_proposer_preferences_signature*(
   let signing_root = compute_proposer_preferences_signing_root(
     fork, genesis_validators_root, data)
   blsVerify(pubkey, signing_root.data, signature)
+
+func verify_proposer_preferences_signature*(
+    fork: Fork, genesis_validators_root: Eth2Digest,
+    data: ProposerPreferences,
+    pubkey: XMSSPubkey, signature: XMSSSignature): bool =
+  let signing_root = compute_proposer_preferences_signing_root(
+    fork, genesis_validators_root, data)
+  xmss_verify(pubkey, signing_root, signature)
 
 # https://github.com/ethereum/builder-specs/blob/5aef563dc3532a5009fef02bae97ca563ec28e5b/specs/gloas/builder.md#signing
 func compute_builder_request_auth*(
@@ -598,16 +741,6 @@ func get_block_signature*(
     fork, genesis_validators_root, slot, root)
   privkey.sign(leaf_index, signing_root.data)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-verify_block_signature
-func verify_block_signature*(
-    fork: Fork, genesis_validators_root: Eth2Digest, slot: Slot,
-    blck: Eth2Digest | SomeForkyBeaconBlock | BeaconBlockHeader,
-    pubkey: XMSSPubkey, signature: XMSSSignature): bool =
-  let signing_root = compute_block_signing_root(
-    fork, genesis_validators_root, slot, blck)
-  {.noSideEffect.}:
-    verifyAnyLeaf(pubkey, signing_root.data, signature)
-
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#signature-1
 func get_attestation_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
@@ -616,15 +749,6 @@ func get_attestation_signature*(
   let signing_root = compute_attestation_signing_root(
     fork, genesis_validators_root, attestation_data)
   privkey.sign(leaf_index, signing_root.data)
-
-func verify_attestation_signature*(
-    fork: Fork, genesis_validators_root: Eth2Digest,
-    attestation_data: AttestationData,
-    pubkey: XMSSPubkey, signature: XMSSSignature): bool =
-  let signing_root = compute_attestation_signing_root(
-    fork, genesis_validators_root, attestation_data)
-  {.noSideEffect.}:
-    verifyAnyLeaf(pubkey, signing_root.data, signature)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/builder.md#constructing-the-signedexecutionpayloadbid
 func get_execution_payload_bid_signature*(
@@ -654,16 +778,6 @@ func get_execution_payload_envelope_signature*(
     fork, genesis_validators_root, epoch, msg)
   privkey.sign(leaf_index, signing_root.data)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-verify_execution_payload_envelope_signature
-func verify_execution_payload_envelope_signature*(
-    fork: Fork, genesis_validators_root: Eth2Digest, epoch: Epoch,
-    msg: PqExecutionPayloadEnvelope | PqTrustedExecutionPayloadEnvelope,
-    pubkey: XMSSPubkey, signature: XMSSSignature): bool =
-  let signing_root = compute_execution_payload_envelope_signing_root(
-    fork, genesis_validators_root, epoch, msg)
-  {.noSideEffect.}:
-    verifyAnyLeaf(pubkey, signing_root.data, signature)
-
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#constructing-the-payloadattestationmessage
 func get_payload_attestation_message_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
@@ -673,15 +787,6 @@ func get_payload_attestation_message_signature*(
     fork, genesis_validators_root, data)
   privkey.sign(leaf_index, signing_root.data)
 
-func verify_payload_attestation_message_signature*(
-    fork: Fork, genesis_validators_root: Eth2Digest,
-    data: PayloadAttestationData,
-    pubkey: XMSSPubkey, signature: XMSSSignature): bool =
-  let signing_root = compute_payload_attestation_message_signing_root(
-    fork, genesis_validators_root, data)
-  {.noSideEffect.}:
-    verifyAnyLeaf(pubkey, signing_root.data, signature)
-
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#broadcasting-signedproposerpreferences
 func get_proposer_preferences_signature*(
     fork: Fork, genesis_validators_root: Eth2Digest,
@@ -690,12 +795,3 @@ func get_proposer_preferences_signature*(
   let signing_root = compute_proposer_preferences_signing_root(
     fork, genesis_validators_root, data)
   privkey.sign(leaf_index, signing_root.data)
-
-func verify_proposer_preferences_signature*(
-    fork: Fork, genesis_validators_root: Eth2Digest,
-    data: ProposerPreferences,
-    pubkey: XMSSPubkey, signature: XMSSSignature): bool =
-  let signing_root = compute_proposer_preferences_signing_root(
-    fork, genesis_validators_root, data)
-  {.noSideEffect.}:
-    verifyAnyLeaf(pubkey, signing_root.data, signature)

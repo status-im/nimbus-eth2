@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -196,7 +196,7 @@ func pqKeystorePubkey*(v: AttachedValidator): Opt[XMSSPubkey] =
   ## its local name, see `pqLocalKey`.
   if v.kind == ValidatorKind.Local and v.data.kind == KeystoreKind.Local and
       v.data.pqKey.isSome:
-    Opt.some XMSSPubkey(blob: distinctBase(v.data.pqKey.get.pubkey))
+    Opt.some XMSSPubkey(data: distinctBase(v.data.pqKey.get.pubkey))
   else:
     Opt.none(XMSSPubkey)
 
@@ -679,7 +679,9 @@ proc forkIndex(
   elif fork == ConsensusFork.Gloas or fork == ConsensusFork.Izar:
     prop.gloasIndex
   elif fork == ConsensusFork.Heze:
-    debugHezeComment "add hezeIndex to ProvenProperty"
+    prop.hezeIndex
+  elif fork == ConsensusFork.Izar:
+    debugIzarComment "add izarIndex to ProvenProperty"
     prop.gloasIndex
   else:
     static: raiseAssert "Unknown fork " & $fork
@@ -968,13 +970,8 @@ proc getExecutionPayloadEnvelopeSignature*(v: AttachedValidator, fork: Fork,
         fork, genesis_validators_root, slot.epoch, envelope,
         v.data.privateKey).toValidatorSig())
   of ValidatorKind.Remote:
-    when typeof(envelope).kind >= ConsensusFork.Heze:
-      debugHezeComment "remote signing of Heze execution payload envelopes"
-      SignatureResult.err(
-        "Remote signing of Heze execution payload envelopes not supported")
-    else:
-      await v.signData(
-        Web3SignerRequest.init(fork, genesis_validators_root, envelope))
+    await v.signData(
+      Web3SignerRequest.init(fork, genesis_validators_root, envelope))
 
 proc getProposerPreferencesSignature*(v: AttachedValidator, fork: Fork,
                               genesis_validators_root: Eth2Digest,
@@ -1193,7 +1190,7 @@ func vrfRecordRoot(record: openArray[byte]): Opt[VRFRoot] =
   if record.len <= VRF_VALUE_SIZE:
     return Opt.none(VRFRoot)
   var root: VRFRoot
-  root.blob[0 ..< VRF_VALUE_SIZE] = record.toOpenArray(0, VRF_VALUE_SIZE - 1)
+  root.data[0 ..< VRF_VALUE_SIZE] = record.toOpenArray(0, VRF_VALUE_SIZE - 1)
   Opt.some root
 
 const PQ_MAX_HASHED_INDICES = 1'u64 shl 24
@@ -1248,7 +1245,7 @@ proc checkPqKeystore(
     return err("the keys are pruned, which is for devnets only, see " &
       "--allow-devnet-pruning")
   let
-    named = XMSSPubkey(blob: distinctBase(key.pubkey))
+    named = XMSSPubkey(data: distinctBase(key.pubkey))
     param = xmssPublicParam(xmssSeed, ranges.xmss)
   if param != Opt.some(named.publicParam):
     return err("the public parameter of the leanXMSS key in the keystore is " &
@@ -1338,8 +1335,8 @@ proc initPqKeys*(
       # of another key is not used. Else there may be one next to the keystore
       let
         key = item.keystore.get
-        named = XMSSPubkey(blob: distinctBase(key.pubkey))
-        namedRoot = VRFRoot(blob: distinctBase(key.vrfRoot))
+        named = XMSSPubkey(data: distinctBase(key.pubkey))
+        namedRoot = VRFRoot(data: distinctBase(key.vrfRoot))
       if cache.pubkey != named or
           not cache.trees.isCacheOver(item.ranges.xmss, xmssSize):
         cache.trees =
@@ -1450,8 +1447,8 @@ proc initPqKeys*(
       # ERC-8519: a keystore that names other keys than those of its seed is
       # refused. The tool that made it computed them wrongly
       let
-        named = XMSSPubkey(blob: distinctBase(item.keystore.get.pubkey))
-        namedRoot = VRFRoot(blob: distinctBase(item.keystore.get.vrfRoot))
+        named = XMSSPubkey(data: distinctBase(item.keystore.get.pubkey))
+        namedRoot = VRFRoot(data: distinctBase(item.keystore.get.vrfRoot))
       if named != key.pubkey or namedRoot != vrf.root:
         error "The keys of the seed in the keystore are not those that the " &
           "keystore names, not using the keystore",
@@ -1565,7 +1562,7 @@ proc savePqTreeCache*(pool: var ValidatorPool) =
         pubkey: validator.pubkey, xmssPubkey: validator.pqKeys.xmss.pubkey,
         xmssTrees: validator.pqKeys.xmss.treeCache(),
         vrfRecord:
-          @(validator.pqKeys.vrf.root.blob) & validator.pqKeys.vrf.cacheRecord())
+          @(validator.pqKeys.vrf.root.data) & validator.pqKeys.vrf.cacheRecord())
     ).isOkOr:
       writer.abandon()
       warn "Unable to write trees of PQ validator keys",

@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2021-2026 Status Research & Development GmbH
+# Copyright (c) 2021-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -26,8 +26,12 @@ from stew/staticfor import staticFor
 export
   extras, block_id, eth2_merkleization, eth2_ssz_serialization, forks_light_client,
   presets,
-  phase0, altair, bellatrix, capella, deneb, electra, fulu, gloas, heze, izar,
+  phase0, altair, bellatrix, capella, deneb, electra, fulu, gloas, heze,
   bellatrix_mev, capella_mev, deneb_mev, electra_mev, fulu_mev, gloas_mev
+export izar except
+  Builder, PayloadAttestationMessage, ProposerSlashing, SignedBeaconBlockHeader,
+  SignedExecutionPayloadBid, SignedProposerPreferences, SingleAttestation,
+  SomeProposerSlashing, Validator
 
 # This file contains helpers for dealing with forks - we have two ways we can
 # deal with forks:
@@ -234,6 +238,16 @@ type
     electra.SignedAggregateAndProof |
     gloas.SignedAggregateAndProof
 
+  SomeForkyProposerSlashing* =
+    phase0.SomeProposerSlashing |
+    izar.SomeProposerSlashing
+
+  SomeForkyAttesterSlashing* =
+    phase0.SomeAttesterSlashing |
+    electra.SomeAttesterSlashing |
+    gloas.SomeAttesterSlashing |
+    izar.SomeAttesterSlashing
+
   ForkyAttestation* =
     phase0.Attestation |
     electra.SingleAttestation |
@@ -304,6 +318,17 @@ type
     of ConsensusFork.Phase0 .. ConsensusFork.Deneb:
       discard
 
+  Web3SignerForkedExecutionPayloadEnvelope* = object
+    case kind*: ConsensusFork
+    of ConsensusFork.Izar .. ConsensusFork.high:
+      discard
+    of ConsensusFork.Heze:
+      hezeData*: heze.ExecutionPayloadEnvelope
+    of ConsensusFork.Gloas:
+      gloasData*: gloas.ExecutionPayloadEnvelope
+    of ConsensusFork.Phase0 .. ConsensusFork.Fulu:
+      discard
+
   ForkySignedBeaconBlock* =
     phase0.SignedBeaconBlock |
     altair.SignedBeaconBlock |
@@ -327,24 +352,6 @@ type
     of ConsensusFork.Gloas:     gloasData*:     gloas.SignedBeaconBlock
     of ConsensusFork.Izar:      izarData*:        izar.SignedBeaconBlock
     of ConsensusFork.Heze:      hezeData*:      heze.SignedBeaconBlock
-
-  ForkedSignedExecutionPayloadEnvelope* = object
-    ## An execution payload envelope from req/resp, whose type depends on the
-    ## fork of its context bytes
-    case kind*: ConsensusFork
-    of ConsensusFork.Izar: izarData*: PqSignedExecutionPayloadEnvelope
-    of ConsensusFork.Heze: hezeData*: heze.SignedExecutionPayloadEnvelope
-    else: gloasData*: gloas.SignedExecutionPayloadEnvelope
-
-  ForkedEnvelopePayloadView* = object
-    slot_number*: Slot
-
-  ForkedEnvelopeMessageView* = object
-    ## The fields shared by the envelope messages of all forks
-    payload*: ForkedEnvelopePayloadView
-    builder_index*: uint64
-    beacon_block_root*: Eth2Digest
-    parent_beacon_block_root*: Eth2Digest
 
   ForkySignedBlindedBeaconBlock* =
     phase0.SignedBeaconBlock |
@@ -459,6 +466,8 @@ template kind*(
       phase0.TrustedBeaconBlockBody |
       phase0.SigVerifiedSignedBeaconBlock |
       phase0.TrustedSignedBeaconBlock |
+      phase0.SomeProposerSlashing |
+      phase0.SomeAttesterSlashing |
       phase0.AggregateAndProof |
       phase0.SignedAggregateAndProof]): ConsensusFork =
   ConsensusFork.Phase0
@@ -538,6 +547,8 @@ template kind*(
       electra.TrustedBeaconBlockBody |
       electra.SigVerifiedSignedBeaconBlock |
       electra.TrustedSignedBeaconBlock |
+      electra.SomeAttesterSlashing |
+      electra.SingleAttestation |
       electra.AggregateAndProof |
       electra.SignedAggregateAndProof |
       electra_mev.SignedBlindedBeaconBlock]): ConsensusFork =
@@ -574,33 +585,16 @@ template kind*(
       gloas.TrustedBeaconBlockBody |
       gloas.SigVerifiedSignedBeaconBlock |
       gloas.TrustedSignedBeaconBlock |
+      gloas.SomeAttesterSlashing |
+      gloas.PayloadAttestationMessage |
       gloas.SignedExecutionPayloadBid |
+      gloas.SignedProposerPreferences |
       gloas.AggregateAndProof |
       gloas.SignedExecutionPayloadEnvelope |
       gloas.TrustedSignedExecutionPayloadEnvelope |
       gloas.ExecutionPayloadEnvelope |
       gloas.TrustedExecutionPayloadEnvelope]): ConsensusFork =
   ConsensusFork.Gloas
-
-template kind*(
-    x: typedesc[
-      izar.BeaconState |
-      izar.HashedBeaconState |
-      izar.BeaconBlock |
-      izar.SignedBeaconBlock |
-      izar.SigVerifiedBeaconBlock |
-      izar.TrustedBeaconBlock |
-      izar.BeaconBlockBody |
-      izar.SigVerifiedBeaconBlockBody |
-      izar.TrustedBeaconBlockBody |
-      izar.SigVerifiedSignedBeaconBlock |
-      izar.TrustedSignedBeaconBlock |
-      izar.SignedExecutionPayloadBid |
-      izar.PqSignedExecutionPayloadEnvelope |
-      izar.PqTrustedSignedExecutionPayloadEnvelope |
-      izar.PqExecutionPayloadEnvelope |
-      izar.PqTrustedExecutionPayloadEnvelope]): ConsensusFork =
-  ConsensusFork.Izar
 
 template kind*(
     x: typedesc[
@@ -620,6 +614,31 @@ template kind*(
       heze.ExecutionPayloadEnvelope |
       heze.TrustedExecutionPayloadEnvelope]): ConsensusFork =
   ConsensusFork.Heze
+
+template kind*(
+    x: typedesc[
+      izar.BeaconState |
+      izar.HashedBeaconState |
+      izar.BeaconBlock |
+      izar.SignedBeaconBlock |
+      izar.SigVerifiedBeaconBlock |
+      izar.TrustedBeaconBlock |
+      izar.BeaconBlockBody |
+      izar.SigVerifiedBeaconBlockBody |
+      izar.TrustedBeaconBlockBody |
+      izar.SigVerifiedSignedBeaconBlock |
+      izar.TrustedSignedBeaconBlock |
+      izar.SomeProposerSlashing |
+      izar.SomeAttesterSlashing |
+      izar.SingleAttestation |
+      izar.PayloadAttestationMessage |
+      izar.SignedExecutionPayloadBid |
+      izar.SignedProposerPreferences |
+      izar.SignedExecutionPayloadEnvelope |
+      izar.TrustedSignedExecutionPayloadEnvelope |
+      izar.ExecutionPayloadEnvelope |
+      izar.TrustedExecutionPayloadEnvelope]): ConsensusFork =
+  ConsensusFork.Izar
 
 template BeaconState*(kind: static ConsensusFork): typedesc =
   when kind == ConsensusFork.Heze:
@@ -772,7 +791,7 @@ template ExecutionPayloadForSigning*(kind: static ConsensusFork): typedesc =
     {.error: "ExecutionPayloadForSigning unsupported in " & $kind.}
 
 template ExecutionRequests*(kind: static ConsensusFork): typedesc =
-  when kind == ConsensusFork.Izar:
+  when kind >= ConsensusFork.Izar:
     izar.ExecutionRequests
   elif kind >= ConsensusFork.Heze:
     heze.ExecutionRequests
@@ -802,6 +821,15 @@ template SignedExecutionPayloadEnvelope*(
   else:
     {.error: "SignedExecutionPayloadEnvelope unsupported in " & $kind.}
 
+template SignedExecutionPayloadEnvelopeContents*(
+    kind: static ConsensusFork): typedesc =
+  when kind == ConsensusFork.Heze:
+    heze.SignedExecutionPayloadEnvelopeContents
+  elif kind == ConsensusFork.Gloas:
+    gloas.SignedExecutionPayloadEnvelopeContents
+  else:
+    {.error: "SignedExecutionPayloadEnvelopeContents unsupported in " & $kind.}
+
 template TrustedSignedExecutionPayloadEnvelope*(
     kind: static ConsensusFork): typedesc =
   when kind == ConsensusFork.Izar:
@@ -813,17 +841,23 @@ template TrustedSignedExecutionPayloadEnvelope*(
   else:
     {.error: "TrustedSignedExecutionPayloadEnvelope unsupported in " & $kind.}
 
+template RandaoReveal*(kind: static ConsensusFork): typedesc =
+  when kind >= ConsensusFork.Izar:
+    izar.VRFProof
+  else:
+    ValidatorSig
+
+template SignedExecutionPayloadBid*(kind: static ConsensusFork): typedesc =
+  when kind >= ConsensusFork.Izar:
+    izar.SignedExecutionPayloadBid
+  else:
+    gloas.SignedExecutionPayloadBid
+
 template KzgCommitments*(kind: static ConsensusFork): typedesc =
   when kind >= ConsensusFork.Gloas:
     gloas.KzgCommitments
   else:
     deneb.KzgCommitments
-
-template SignedExecutionPayloadBid*(kind: static ConsensusFork): typedesc =
-  when kind == ConsensusFork.Izar:
-    izar.SignedExecutionPayloadBid
-  else:
-    gloas.SignedExecutionPayloadBid
 
 template BlindedBeaconBlock*(kind: static ConsensusFork): auto =
   when kind == ConsensusFork.Fulu:
@@ -965,7 +999,6 @@ template PayloadAttributes*(
     {.error: "PayloadAttributes unsupported in " & $kind.}
 
 # `eth2_merkleization` cannot import `forks` (circular), so the check is here
-debugHezeComment "actually verify this"
 static: doAssert ConsensusFork.high == ConsensusFork.Izar,
   "eth2_merkleization has been checked and `hash_tree_root` is up to date"
 
@@ -1189,13 +1222,12 @@ func state_roots*(state: ForkedHashedBeaconState): lent HashArray[Limit SLOTS_PE
 func historical_roots*(state: ForkedHashedBeaconState): lent HashList[Eth2Digest, Limit HISTORICAL_ROOTS_LIMIT] =
   (block: withState(state): addr forkyState.data.historical_roots)[]
 
-func validators*(state: ForkedHashedBeaconState): lent seq[Validator] =
-  (block:
-    withState(state):
-      when consensusFork == ConsensusFork.Izar:
-        raiseAssert "PQ validators are `izar.Validator`, use `withState`"
-      else:
-        addr forkyState.data.validators.asSeq)[]
+func validators*(state: ForkedHashedBeaconState): lent seq[phase0.Validator] =
+  (block: withState(state):
+    when consensusFork >= ConsensusFork.Izar:
+      raiseAssert "Izar validators are `izar.Validator`, use `withState`"
+    else:
+      addr forkyState.data.validators.asSeq)[]
 
 func validatorsLen*(state: ForkedHashedBeaconState): uint64 =
   ## Number of validators, whatever the validator type of the fork
@@ -1352,51 +1384,6 @@ template asTrusted*(
     x: ForkedSignedBeaconBlock): ForkedTrustedSignedBeaconBlock =
   isomorphicCast[ForkedTrustedSignedBeaconBlock](x)
 
-func init*(
-    T: type ForkedSignedExecutionPayloadEnvelope,
-    envelope: gloas.SignedExecutionPayloadEnvelope): T =
-  T(kind: ConsensusFork.Gloas, gloasData: envelope)
-
-func init*(
-    T: type ForkedSignedExecutionPayloadEnvelope,
-    envelope: heze.SignedExecutionPayloadEnvelope): T =
-  T(kind: ConsensusFork.Heze, hezeData: envelope)
-
-func init*(
-    T: type ForkedSignedExecutionPayloadEnvelope,
-    envelope: PqSignedExecutionPayloadEnvelope): T =
-  T(kind: ConsensusFork.Izar, izarData: envelope)
-
-func message*(
-    envelope: ForkedSignedExecutionPayloadEnvelope): ForkedEnvelopeMessageView =
-  template view(m: untyped): ForkedEnvelopeMessageView =
-    ForkedEnvelopeMessageView(
-      payload: ForkedEnvelopePayloadView(slot_number: m.payload.slot_number),
-      builder_index: m.builder_index,
-      beacon_block_root: m.beacon_block_root,
-      parent_beacon_block_root: m.parent_beacon_block_root)
-  case envelope.kind
-  of ConsensusFork.Izar: view(envelope.izarData.message)
-  of ConsensusFork.Heze: view(envelope.hezeData.message)
-  else: view(envelope.gloasData.message)
-
-func slot*(envelope: ForkedSignedExecutionPayloadEnvelope): Slot =
-  case envelope.kind
-  of ConsensusFork.Izar: envelope.izarData.message.payload.slot_number
-  of ConsensusFork.Heze: envelope.hezeData.message.payload.slot_number
-  else: envelope.gloasData.message.payload.slot_number
-
-template forky*(
-    envelope: ForkedSignedExecutionPayloadEnvelope,
-    consensusFork: static ConsensusFork): untyped =
-  ## The envelope of ``consensusFork``, which must match ``envelope.kind``.
-  when consensusFork == ConsensusFork.Izar:
-    envelope.izarData
-  elif consensusFork == ConsensusFork.Heze:
-    envelope.hezeData
-  else:
-    envelope.gloasData
-
 template withBlck*(
     x: ForkedBeaconBlock | ForkedSignedBeaconBlock |
        ForkedTrustedSignedBeaconBlock | ForkedSignedBlindedBeaconBlock,
@@ -1411,21 +1398,6 @@ func hash_tree_root*(x: Web3SignerForkedBeaconBlock): Eth2Digest =
   hash_tree_root(x.data)
 
 func hash_tree_root*(_: Opt[auto]) {.error.}
-
-func signature*(x: ForkedSignedBeaconBlock | ForkedSignedBlindedBeaconBlock): ValidatorSig =
-  withBlck(x):
-    when forkyBlck.signature is XMSSSignature:
-      # [Modified in Izar] XMSS signatures; use `withBlck` to access them
-      default(ValidatorSig)
-    else:
-      forkyBlck.signature
-
-func signature*(x: ForkedTrustedSignedBeaconBlock): TrustedSig =
-  withBlck(x):
-    when forkyBlck.signature is XMSSSignature:
-      default(TrustedSig)
-    else:
-      forkyBlck.signature
 
 func root*(x: SomeForkedSignedBeaconBlock): lent Eth2Digest =
   (block: withBlck(x): addr forkyBlck.root)[]
@@ -1569,9 +1541,10 @@ template toBeaconBlockHeader*(
 
 func toSignedBeaconBlockHeader*(
     signedBlock: SomeForkySignedBeaconBlock |
-                 deneb_mev.SignedBlindedBeaconBlock): SignedBeaconBlockHeader =
+                 deneb_mev.SignedBlindedBeaconBlock
+): phase0.SignedBeaconBlockHeader =
   ## Reduce a given `SignedBeaconBlock` to its `SignedBeaconBlockHeader`.
-  SignedBeaconBlockHeader(
+  phase0.SignedBeaconBlockHeader(
     message: signedBlock.message.toBeaconBlockHeader(),
     signature: signedBlock.signature)
 
@@ -1723,7 +1696,8 @@ static:
   for consensusFork in ConsensusFork:
     withConsensusFork(consensusFork):
       const lcDataFork = lcDataForkAtConsensusFork(consensusFork)
-      when lcDataFork > LightClientDataFork.None:
+      when lcDataFork > LightClientDataFork.None and
+          consensusFork < ConsensusFork.Izar:
         template check(gindex, T: untyped, path: varargs[untyped]): untyped =
           doAssert gindex == consensusFork.T.get_generalized_index(path)
 
@@ -1804,15 +1778,15 @@ func readSszForkedSignedBeaconBlock*(
     ForkedSignedBeaconBlock {.raises: [SerializationError].} =
   ## Helper to read a header from bytes when it's not certain what kind of block
   ## it is
-  # `SignedBeaconBlock` starts with the offset of `message`, whose first field
-  # is the slot. The offset depends on the signature size (BLS or XMSS).
-  if data.len() < 4:
+  if data.len() < offsetSize:
     raise (ref MalformedSszError)(msg: "Incomplete SignedBeaconBlock header")
-  let messageOffset = int(uint32.fromBytesLE(data.toOpenArray(0, 3)))
-  if messageOffset < 4 or data.len() < messageOffset + 8:
+  let messageOffset = SSZ.decode(data.toOpenArray(0, offsetSize - 1), uint32)
+  if messageOffset.uint64 + sizeof(Slot).uint64 > data.lenu64:
     raise (ref MalformedSszError)(msg: "Incomplete SignedBeaconBlock header")
-  let slot = Slot(uint64.fromBytesLE(
-    data.toOpenArray(messageOffset, messageOffset + 7)))
+  let
+    slotStart = messageOffset.int
+    slot = SSZ.decode(
+      data.toOpenArray(slotStart, slotStart + sizeof(Slot) - 1), Slot)
 
   # TODO https://github.com/nim-lang/Nim/issues/19357
   result = ForkedSignedBeaconBlock(

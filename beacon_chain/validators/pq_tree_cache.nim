@@ -77,7 +77,7 @@ func isVrfRecordLen(len: int): bool =
 func encodeHeader(record: PqTreeCacheRecord): array[headerSize, byte] =
   var res: array[headerSize, byte]
   res[0 ..< pubkeySize] = record.pubkey.blob
-  res[pubkeySize ..< pubkeySize + XMSS_PUBKEY_SIZE] = record.xmssPubkey.blob
+  res[pubkeySize ..< pubkeySize + XMSS_PUBKEY_SIZE] = record.xmssPubkey.data
   res[headerSize - 8 ..< headerSize - 4] =
     uint32(record.xmssTrees.len).toBytesLE()
   res[headerSize - 4 ..< headerSize] =
@@ -114,7 +114,7 @@ proc readRecord(file: File): Opt[PqTreeCacheRecord] =
     vrfRecord: ? file.readExact(vrfLen))
   record.pubkey.blob[0 ..< pubkeySize] =
     header.toOpenArray(0, pubkeySize - 1)
-  record.xmssPubkey.blob[0 ..< XMSS_PUBKEY_SIZE] =
+  record.xmssPubkey.data[0 ..< XMSS_PUBKEY_SIZE] =
     header.toOpenArray(pubkeySize, pubkeySize + XMSS_PUBKEY_SIZE - 1)
   let stored = ? file.readExact(digestSize)
   if stored != @(digest(header, record).data):

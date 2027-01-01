@@ -231,7 +231,10 @@ proc validateValidatorChangeMessage(
 proc validateValidatorChangeMessage(
     cfg: RuntimeConfig, state: ForkyBeaconState,
     msg: SignedVoluntaryExit): bool =
-  check_voluntary_exit(cfg, state, msg, {}).isOk
+  when typeof(state).kind >= ConsensusFork.Izar:
+    false
+  else:
+    check_voluntary_exit(cfg, state, msg, {}).isOk
 proc validateValidatorChangeMessage(
     cfg: RuntimeConfig, state: ForkyBeaconState,
     msg: SignedBLSToExecutionChange): bool =
@@ -302,7 +305,7 @@ proc getBeaconBlockValidatorChanges*(
       res.voluntary_exits, MAX_VOLUNTARY_EXITS)
 
   # Credential changes (can be combined with exit)
-  when typeof(state).kind >= ConsensusFork.Capella:
+  when typeof(state).kind in ConsensusFork.Capella .. ConsensusFork.Heze:
     block:
       var indices: HashSet[uint64]
       # Prioritize those from API

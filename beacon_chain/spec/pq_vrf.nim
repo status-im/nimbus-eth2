@@ -41,7 +41,7 @@ const
 type
   VRFValue* = object
     ## 40 bytes of a VRF tree: a secret, a leaf, a node or its root
-    blob*: array[VRF_VALUE_SIZE, byte]
+    data*: array[VRF_VALUE_SIZE, byte]
 
   VRFRoot* = VRFValue
 
@@ -91,7 +91,7 @@ func shake256*(data: openArray[byte]): VRFValue =
   ctx.init()
   ctx.update(data)
   ctx.xof()
-  discard ctx.output(result.blob)
+  discard ctx.output(result.data)
   ctx.clear()
 
 # ----------------------------------------------------------------------------
@@ -148,7 +148,7 @@ proc newVrfKeys*(
       res[i] = Opt.none(VrfKeyRef)
     else:
       var root: VRFRoot
-      root.blob[0 ..< VRF_VALUE_SIZE] = roots.toOpenArray(
+      root.data[0 ..< VRF_VALUE_SIZE] = roots.toOpenArray(
         VRF_VALUE_SIZE * i, VRF_VALUE_SIZE * (i + 1) - 1)
       res[i] = Opt.some VrfKeyRef(key: keys[i], root: root)
   res
@@ -164,7 +164,7 @@ proc newVrfKey*(
     return Opt.none(VrfKeyRef)
   var
     seedArr: array[32, byte]
-    rootArr = root.blob
+    rootArr = root.data
   seedArr[0 ..< 32] = seed
   let key = leanvrf_key_from_cache(
     addr seedArr[0], addr rootArr[0], unsafeAddr cache[0], csize_t(cache.len))
@@ -190,7 +190,7 @@ proc newVrfKeysFromCaches*(
     keys = newSeq[LeanVrfKeyPtr](seeds.len)
   for i in 0 ..< seeds.len:
     flatSeeds[32 * i ..< 32 * (i + 1)] = seeds[i]
-    flatRoots[VRF_VALUE_SIZE * i ..< VRF_VALUE_SIZE * (i + 1)] = roots[i].blob
+    flatRoots[VRF_VALUE_SIZE * i ..< VRF_VALUE_SIZE * (i + 1)] = roots[i].data
     if caches[i].len > 0:
       cachePtrs[i] = unsafeAddr caches[i][0]
       cacheLens[i] = csize_t(caches[i].len)
@@ -220,7 +220,7 @@ proc proof*(key: VrfKeyRef, slot: uint64): Opt[VRFProofArray] =
   if slot > high(uint32).uint64:
     return Opt.none(VRFProofArray)
   var res: VRFProofArray
-  if leanvrf_proof(key.key, uint32(slot), addr res[0].blob[0]) != 1:
+  if leanvrf_proof(key.key, uint32(slot), addr res[0].data[0]) != 1:
     return Opt.none(VRFProofArray)
   Opt.some res
 
@@ -232,35 +232,35 @@ func verifyVrfProof*(
   ## ``slot``, whose low 32 bits choose the path.
   static: doAssert sizeof(VRFProofArray) == VRF_PROOF_SIZE
   var
-    rootArr = root.blob
+    rootArr = root.data
     proofArr = proof
   {.noSideEffect.}:
-    leanvrf_verify(addr rootArr[0], slot, addr proofArr[0].blob[0]) == 1
+    leanvrf_verify(addr rootArr[0], slot, addr proofArr[0].data[0]) == 1
 
 # ----------------------------------------------------------------------------
 # Conversions, SSZ, JSON
 
-func `==`*(a, b: VRFValue): bool = a.blob == b.blob
+func `==`*(a, b: VRFValue): bool = a.data == b.data
 
 func isZero*(x: VRFValue): bool =
-  for b in x.blob:
+  for b in x.data:
     if b != 0:
       return false
   true
 
 func toHex*(x: VRFValue): string =
-  "0x" & byteutils.toHex(x.blob)
+  "0x" & byteutils.toHex(x.data)
 
 func `$`*(x: VRFValue): string = x.toHex()
 
 func shortLog*(x: VRFValue): string =
-  byteutils.toHex(x.blob.toOpenArray(0, 3))
+  byteutils.toHex(x.data.toOpenArray(0, 3))
 
 func fromRaw*(T: type VRFValue, bytes: openArray[byte]): Result[T, cstring] =
   var res: T
   if bytes.len != VRF_VALUE_SIZE:
     return err("vrf: incorrect length")
-  res.blob[0 ..< VRF_VALUE_SIZE] = bytes
+  res.data[0 ..< VRF_VALUE_SIZE] = bytes
   ok res
 
 func fromHex*(T: type VRFValue, hexStr: string): Result[T, cstring] =
@@ -271,13 +271,13 @@ func fromHex*(T: type VRFValue, hexStr: string): Result[T, cstring] =
       return err("vrf: invalid hex")
   T.fromRaw(bytes)
 
-template toSszType*(v: VRFValue): auto = v.blob
+template toSszType*(v: VRFValue): auto = v.data
 
 func fromSszBytes*(
     T: type VRFValue, bytes: openArray[byte]): T {.raises: [SszError].} =
   if bytes.len != VRF_VALUE_SIZE:
     raiseIncorrectSize VRFValue
-  result.blob[0 ..< bytes.len] = bytes
+  result.data[0 ..< bytes.len] = bytes
 
 proc writeValue*(
     writer: var JsonWriter, value: VRFValue) {.raises: [IOError].} =

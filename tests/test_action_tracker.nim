@@ -47,7 +47,7 @@ suite "subnet tracker":
       default(UInt256), false, EPOCHS_PER_SUBNET_SUBSCRIPTION, SUBNETS_PER_NODE)
 
     check:
-      tracker.stabilitySubnets(Slot(0)).countOnes() == 2
+      tracker.stabilitySubnets(ConsensusFork.Heze, Slot(0)).countOnes() == 2
       tracker.aggregateSubnets(Slot(0)).countOnes() == 0
 
     tracker.registerDuty(Slot(0), SubnetId(0), ValidatorIndex(0), true)
@@ -83,7 +83,7 @@ suite "subnet tracker":
       SUBNET_SUBSCRIPTION_LEAD_TIME_SLOTS + KNOWN_VALIDATOR_DECAY + 1))
 
     check:
-      tracker.stabilitySubnets(Slot(0)).countOnes() == 2
+      tracker.stabilitySubnets(ConsensusFork.Heze, Slot(0)).countOnes() == 2
       tracker.aggregateSubnets(Slot(0)).countOnes() == 0
 
   test "should use runtime stability subnet parameters":
@@ -103,11 +103,11 @@ suite "subnet tracker":
 
     let
       subnets64 =
-        tracker64.stabilitySubnets(Epoch(64).start_slot())
+        tracker64.stabilitySubnets(ConsensusFork.Heze, Epoch(64).start_slot())
       subnets256 =
-        tracker256.stabilitySubnets(Epoch(64).start_slot())
+        tracker256.stabilitySubnets(ConsensusFork.Heze, Epoch(64).start_slot())
       subnetsZero =
-        trackerZero.stabilitySubnets(Epoch(64).start_slot())
+        trackerZero.stabilitySubnets(ConsensusFork.Heze, Epoch(64).start_slot())
 
     check:
       subnets64.countOnes() == 1
@@ -163,8 +163,20 @@ suite "subnet tracker":
       subnetsPerNode = SUBNETS_PER_NODE)
 
     check:
-      tracker.stabilitySubnets(Slot(0)).countOnes() == 64  # All 64 subnets
+      tracker.stabilitySubnets(ConsensusFork.Heze, Slot(0)).countOnes() == 64  # All 64 subnets
       tracker.aggregateSubnets(Slot(0)).countOnes() == 0
+
+  test "should subscribe to the only attestation subnet in Izar":
+    for subscribeAllAttnets in [false, true]:
+      let
+        tracker = ActionTracker.init(
+          default(UInt256), subscribeAllAttnets, EPOCHS_PER_SUBNET_SUBSCRIPTION,
+          SUBNETS_PER_NODE)
+        subnets = tracker.stabilitySubnets(ConsensusFork.Izar, Slot(0))
+
+      check:
+        subnets.countOnes() == 1
+        subnets[0]
 
   test "should register and prune PTC duties":
     var tracker = ActionTracker.init(

@@ -445,7 +445,7 @@ suite "Payload attestation pool" & preset():
     let
       aggregated = pool[].getAggregatedPayloadAttestation(
         ptcSlot, (b2.root, true, true))
-      tally = attPool[].forkChoice.backend.mgetPtcTally(b2.root, ptcSlot)
+      tally = attPool[].forkChoice.backend.getPtcTally(b2.root)
     check aggregated.isSome()
     for i, validator_index in attestedPtc:
       check:

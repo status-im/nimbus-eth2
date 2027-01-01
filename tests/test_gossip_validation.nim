@@ -112,7 +112,8 @@ suite "Gossip validation " & preset():
           dag.headState, att_1_0.data.slot.epoch, cache)
 
       subnet = compute_subnet_for_attestation(
-        committees_per_slot, att_1_0.data.slot, 0.CommitteeIndex)
+        cfg.consensusForkAtEpoch(att_1_0.data.slot.epoch), committees_per_slot,
+        att_1_0.data.slot, 0.CommitteeIndex)
 
       beaconTime = att_1_0.data.slot.start_beacon_time(cfg.timeParams)
 
@@ -544,3 +545,42 @@ suite "Gossip validation - Fulu":
     check:
       added.isOk()
       validate(b2).error()[0] == ValidationResult.Ignore  # From quarantine
+
+suite "Gossip validation - Gloas":
+  test "validateExecutionPayload - Block waits for its parent":
+    # genesis <- b1 <- b2
+    let
+      cfg = genesisTestRuntimeConfig(ConsensusFork.Gloas)
+      validatorMonitor = newClone(ValidatorMonitor.init(cfg))
+      dag = ChainDAGRef.init(
+        cfg, cfg.makeTestDB(SLOTS_PER_EPOCH * 3), validatorMonitor, {})
+      quarantine = newClone(Quarantine.init(cfg))
+      envQuarantine = newClone(EnvelopeQuarantine.init())
+      state = assignClone(dag.headState)
+    var cache: StateCache
+    let
+      b1 = addTestBlock(state[], cache, cfg = cfg).gloasData
+      b2 = addTestBlock(state[], cache, cfg = cfg).gloasData
+      wallTime = b2.message.slot.start_beacon_time(cfg.timeParams)
+
+    var envelope: gloas.SignedExecutionPayloadEnvelope
+    envelope.message.beacon_block_root = b2.root
+    envelope.message.payload.slot_number = b2.message.slot
+
+    template validate(): untyped =
+      dag.validateExecutionPayload(
+        quarantine, envQuarantine, envelope, wallTime)
+
+    check:
+      dag.validateBeaconBlock(
+        quarantine, envQuarantine, b2, wallTime, {}
+      ).error()[0] == ValidationResult.Ignore  # Orphan, no b1
+      quarantine[].checkOrphan(b2.root)
+      validate().error()[0] == ValidationResult.Ignore
+      envQuarantine[].hasOrphan(b2.root)  # Processed after its block
+
+    discard quarantine[].addUnviable(b2.root, UnviableKind.Invalid)
+    envQuarantine[] = EnvelopeQuarantine.init()
+    check:
+      validate().error()[0] == ValidationResult.Reject
+      not envQuarantine[].hasOrphan(b2.root)

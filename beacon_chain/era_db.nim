@@ -15,6 +15,8 @@ import
   ./spec/[beaconstate, forks, signatures_batch],
   ./consensus_object_pools/block_dag # TODO move to somewhere else to avoid circular deps
 
+from stew/objects import isZeroMemory
+
 export results, forks, era
 
 const hasThreadSupport = compileOption("threads")
@@ -243,25 +245,43 @@ proc verify*(f: EraFile, cfg: RuntimeConfig): Result[Eth2Digest, string] =
           return err("Block slot does not match era index")
         if blck[].root != state[].get_block_root_at_slot(blck[].slot):
           return err("Block does not match state")
-        # PQ blocks carry XMSS signatures, which era verification skips
-        if slot > GENESIS_SLOT and state[].kind != ConsensusFork.Izar:
+        if slot > GENESIS_SLOT:
+          let proposer = blck[].proposer_index
+          if state[].kind >= ConsensusFork.Izar and
+              blck[].kind >= ConsensusFork.Izar:
+            template izarState: untyped = state[].izarData.data
+            template izarBlck: untyped = blck[].izarData
+            if proposer >= izarState.validators.lenu64:
+              return err("Invalid proposer in block")
+            if not verify_block_signature(
+                cfg.forkAtEpoch(slot.epoch), izarState.genesis_validators_root,
+                slot, izarBlck.root, izarState.validators.item(proposer).pubkey,
+                izarBlck.signature):
+              return err("Invalid block signature")
+            continue
+
           let
-            proposer = blck[].proposer_index
             key = withState(state[]):
-              if proposer >= forkyState.data.validators.lenu64:
-                return err("Invalid proposer in block")
-              when consensusFork == ConsensusFork.Izar:
-                default(ValidatorPubKey)
+              when consensusFork >= ConsensusFork.Izar:
+                debugIzarComment "pre-Izar blocks need BLS keys"
+                return err("Pre-Izar block signatures can't be verified")
               else:
+                if proposer >= forkyState.data.validators.lenu64:
+                  return err("Invalid proposer in block")
                 forkyState.data.validators.item(proposer).pubkey
+            signature = withBlck(blck[]):
+              when consensusFork >= ConsensusFork.Izar:
+                return err("Izar block in pre-Izar era")
+              else:
+                forkyBlck.signature
             cooked = key.load()
-            sig = blck[].signature.load()
+            sig = signature.load()
 
           if cooked.isNone():
             return err("Cannot load proposer key")
           if sig.isNone():
             warn "Signature invalid",
-              sig = blck[].signature, blck = shortLog(blck[])
+              sig = signature, blck = shortLog(blck[])
             return err("Cannot load block signature")
 
           # Batch-verification more than doubles total verification speed
@@ -271,8 +291,9 @@ proc verify*(f: EraFile, cfg: RuntimeConfig): Result[Eth2Digest, string] =
               blck[].root, cooked.get(), sig.get())
 
         else: # slot == GENESIS_SLOT:
-          if blck[].signature != default(type(blck[].signature)):
-            return err("Genesis slot signature not empty")
+          withBlck(blck[]):
+            if not forkyBlck.signature.isZeroMemory:
+              return err("Genesis slot signature not empty")
 
     if sigs.len > 0 and not batchVerify(verifier, sigs):
       return err("Invalid block signature")
@@ -524,7 +545,6 @@ iterator getBlockIds*(
   while true:
     # `case` ensures we're on a fork for which the `PartialBeaconState`
     # definition is consistent
-    debugHezeComment "actually do this"
     case db.cfg.consensusForkAtEpoch(slot.epoch)
     of ConsensusFork.Phase0 .. ConsensusFork.Izar:
       let stateSlot = (slot.era() + 1).start_slot()

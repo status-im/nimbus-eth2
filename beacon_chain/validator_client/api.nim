@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2021-2026 Status Research & Development GmbH
+# Copyright (c) 2021-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -1872,6 +1872,24 @@ proc getPqValidator*(
 
     raise (ref ValidatorApiError)(
       msg: "Failed to get validator's information", data: failures)
+func checkAttestationData(
+    data: AttestationData,
+    slot: Slot
+): Result[void, string] =
+  ## Sanity check attestation data received from a beacon node before it
+  ## reaches slashing protection. A source/target pair that does not match the
+  ## requested slot would be recorded in the slashing protection database and
+  ## could block all later honest attestations (or trip its int64 asserts).
+  if data.slot != slot:
+    return err("Attestation data slot " & $data.slot &
+               " does not match requested slot " & $slot)
+  if data.target.epoch != slot.epoch():
+    return err("Attestation data target epoch " & $data.target.epoch &
+               " does not match slot epoch " & $slot.epoch())
+  if data.source.epoch > data.target.epoch:
+    return err("Attestation data source epoch " & $data.source.epoch &
+               " is greater than target epoch " & $data.target.epoch)
+  ok()
 
 proc produceAttestationData*(
     vc: ValidatorClientRef,
@@ -1906,7 +1924,12 @@ proc produceAttestationData*(
             handleUnexpectedData()
             ApiResponse[ProduceAttestationDataResponse].err($res.error)
           else:
-            ApiResponse[ProduceAttestationDataResponse].ok(res.get())
+            let check = checkAttestationData(res.get().data, slot)
+            if check.isErr():
+              handleUnexpectedData(check.error)
+              ApiResponse[ProduceAttestationDataResponse].err(check.error)
+            else:
+              ApiResponse[ProduceAttestationDataResponse].ok(res.get())
         of 400:
           handle400()
           ApiResponse[ProduceAttestationDataResponse].err(ResponseInvalidError)
@@ -1950,7 +1973,12 @@ proc produceAttestationData*(
             handleUnexpectedData()
             ApiResponse[ProduceAttestationDataResponse].err($res.error)
           else:
-            ApiResponse[ProduceAttestationDataResponse].ok(res.get())
+            let check = checkAttestationData(res.get().data, slot)
+            if check.isErr():
+              handleUnexpectedData(check.error)
+              ApiResponse[ProduceAttestationDataResponse].err(check.error)
+            else:
+              ApiResponse[ProduceAttestationDataResponse].ok(res.get())
         of 400:
           handle400()
           ApiResponse[ProduceAttestationDataResponse].err(ResponseInvalidError)
@@ -1986,9 +2014,12 @@ proc produceAttestationData*(
         of 200:
           let res = decodeBytes(ProduceAttestationDataResponse, response.data,
                                 response.contentType)
-          if res.isOk(): return res.get().data
-
-          handleUnexpectedData()
+          if res.isOk():
+            let check = checkAttestationData(res.get().data, slot)
+            if check.isOk(): return res.get().data
+            handleUnexpectedData(check.error)
+          else:
+            handleUnexpectedData()
           false
         of 400:
           handle400()
@@ -3273,13 +3304,15 @@ proc produceBlockV4*(
 
 proc getExecutionPayloadEnvelope*(
     vc: ValidatorClientRef,
+    consensusFork: static ConsensusFork,
     slot: Slot,
     beacon_block_root: Eth2Digest
-): Future[Opt[gloas.ExecutionPayloadEnvelope]] {.
+): Future[Opt[consensusFork.ExecutionPayloadEnvelope]] {.
    async: (raises: [CancelledError, ValidatorApiError]).} =
   const
     RequestName = "getExecutionPayloadEnvelope"
     strategy = ApiStrategyKind.Priority
+  type EnvelopeType = consensusFork.ExecutionPayloadEnvelope
 
   var failures: seq[ApiNodeFailure]
 
@@ -3303,24 +3336,24 @@ proc getExecutionPayloadEnvelope*(
           if response.contentType.isSome() and
              response.contentType.get().mediaType == OctetStreamMediaType:
             try:
-              Result[gloas.ExecutionPayloadEnvelope, string].ok(
-                SSZ.decode(response.data, gloas.ExecutionPayloadEnvelope))
+              Result[EnvelopeType, string].ok(
+                SSZ.decode(response.data, EnvelopeType))
             except CatchableError as exc:
-              Result[gloas.ExecutionPayloadEnvelope, string].err(exc.msg)
+              Result[EnvelopeType, string].err(exc.msg)
           else:
             let jsonRes = decodeBytes(
-              DataVersionEnclosedObject[gloas.ExecutionPayloadEnvelope],
+              DataVersionEnclosedObject[EnvelopeType],
               response.data, response.contentType)
             if jsonRes.isOk():
-              Result[gloas.ExecutionPayloadEnvelope, string].ok(jsonRes.get().data)
+              Result[EnvelopeType, string].ok(jsonRes.get().data)
             else:
-              Result[gloas.ExecutionPayloadEnvelope, string].err($jsonRes.error)
+              Result[EnvelopeType, string].err($jsonRes.error)
         if res.isOk():
           return Opt.some(res.get())
         handleUnexpectedData()
         false
       of 404:
-        return Opt.none(gloas.ExecutionPayloadEnvelope)
+        return Opt.none(EnvelopeType)
       of 400:
         handle400()
         false
@@ -3348,7 +3381,9 @@ template publishExecutionPayloadEnvelopeRequest(
 proc publishExecutionPayloadEnvelope*(
     vc: ValidatorClientRef,
     payload: gloas.SignedExecutionPayloadEnvelope |
+             heze.SignedExecutionPayloadEnvelope |
              gloas.SignedExecutionPayloadEnvelopeContents |
+             heze.SignedExecutionPayloadEnvelopeContents |
              PqSignedExecutionPayloadEnvelopeContents,
     consensusFork: ConsensusFork,
     strategy: ApiStrategyKind

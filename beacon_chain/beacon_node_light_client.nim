@@ -49,15 +49,21 @@ proc initLightClient*(
               discard await node.elManager.newExecutionPayload(
                 forkyBlck.message)
 
-    lightEnvelopeHandler = proc(
+    gloasEnvelopeHandler = proc(
         signedEnvelope: gloas.SignedExecutionPayloadEnvelope
     ): Future[void] {.async: (raises: [CancelledError]).} =
       if not signedEnvelope.message.payload.block_hash.isZero:
         discard await node.elManager.newExecutionPayload(signedEnvelope.message)
 
+    hezeEnvelopeHandler = proc(
+        signedEnvelope: heze.SignedExecutionPayloadEnvelope
+    ): Future[void] {.async: (raises: [CancelledError]).} =
+      if not signedEnvelope.message.payload.block_hash.isZero:
+        discard await node.elManager.newExecutionPayload(signedEnvelope.message)
+
     lightBlockProcessor = initLightBlockProcessor(
-      cfg.timeParams, cfg.gossipClockDisparityDuration,
-      getBeaconTime, lightBlockHandler, lightEnvelopeHandler)
+      cfg.timeParams, cfg.gossipClockDisparityDuration, getBeaconTime,
+      lightBlockHandler, gloasEnvelopeHandler, hezeEnvelopeHandler)
 
     shouldInhibitSync = proc(): bool =
       if isNil(node.syncOverseer):

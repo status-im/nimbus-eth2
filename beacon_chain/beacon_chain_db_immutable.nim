@@ -21,6 +21,7 @@ from ./spec/datatypes/gloas import
   Builder, BuilderPendingPayment, BuilderPendingWithdrawal, ExecutionPayloadBid
 from ./spec/datatypes/heze import
   BuilderPQRegistrations, ValidatorPQRegistrations
+from ./spec/datatypes/izar import AttestingSet, PendingValidatorDeposit
 
 type
   # https://github.com/ethereum/consensus-specs/blob/v1.4.0/specs/phase0/beacon-chain.md#beaconstate

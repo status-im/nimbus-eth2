@@ -55,9 +55,17 @@ declareCounter beacon_data_column_sidecars_dropped_queue_full,
 type
   ValidationError* = (ValidationResult, cstring)
 
-  SeenProposerPreferences* =
-    array[MIN_SEED_LOOKAHEAD + 2,
-      array[SLOTS_PER_EPOCH, Table[Eth2Digest, SignedProposerPreferences]]]
+  SeenProposerPreferences*[T] =
+    array[MIN_SEED_LOOKAHEAD + 2, array[SLOTS_PER_EPOCH, Table[Eth2Digest, T]]]
+
+func getProposerPreferences*(
+    seen: SeenProposerPreferences, dependent_root: Eth2Digest,
+    proposal_slot: Slot): Opt[ProposerPreferences] =
+  seen[proposal_slot.epoch.uint64 mod (MIN_SEED_LOOKAHEAD + 2)][
+      proposal_slot.uint64 mod SLOTS_PER_EPOCH].withValue(
+      dependent_root, signed_preferences):
+    return Opt.some(signed_preferences.message)
+  Opt.none(ProposerPreferences)
 
 template errIgnore*(msg: cstring): untyped =
   err((ValidationResult.Ignore, msg))
@@ -195,11 +203,13 @@ func check_aggregation_count(
   ok()
 
 func check_attestation_subnet(
-    shufflingRef: ShufflingRef, slot: Slot, committee_index: CommitteeIndex,
-    subnet_id: SubnetId): Result[void, ValidationError] =
+    consensusFork: ConsensusFork, shufflingRef: ShufflingRef, slot: Slot,
+    committee_index: CommitteeIndex, subnet_id: SubnetId):
+    Result[void, ValidationError] =
   let
     expectedSubnet = compute_subnet_for_attestation(
-      get_committee_count_per_slot(shufflingRef), slot, committee_index)
+      consensusFork, get_committee_count_per_slot(shufflingRef), slot,
+      committee_index)
 
   if expectedSubnet != subnet_id:
     return errReject("Attestation not on the correct subnet")
@@ -375,7 +385,9 @@ proc validateDataColumnSidecar*(
 
   # Cache the verified (block_root, signature) pair for future fast-path checks
   quarantine.latest_sidecar_signatures.put(
-    (block_root, data_column_sidecar[].signed_block_header.signature), ())
+    (block_root,
+     eth2digest(data_column_sidecar[].signed_block_header.signature.toRaw())),
+    ())
 
   # [REJECT] The sidecar is valid as verified by
   # verify_data_column_sidecar_kzg_proofs
@@ -415,13 +427,12 @@ proc validateDataColumnSidecar*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#modified-data_column_sidecar_subnet_id
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/p2p-interface.md#modified-data_column_sidecar_subnet_id
 proc validateDataColumnSidecar*(
     dag: ChainDAGRef,
     batchCrypto: ref BatchCrypto,
     quarantine: ref Quarantine,
     gloasColumnQuarantine: ref GloasColumnQuarantine,
-    executionPayloadBidPool: ref ExecutionPayloadBidPool,
     data_column_sidecar: ref gloas.DataColumnSidecar,
     wallTime: BeaconTime, subnet_id: uint64
 ): Future[Result[void, ValidationError]] {.async: (raises: [CancelledError]).} =
@@ -526,14 +537,6 @@ proc validateDataColumnSidecar*(
 template validateBeaconBlockPerFork(
     dag: ChainDAGRef, _: ref Quarantine, _: ref EnvelopeQuarantine,
     signed_beacon_block: fulu.SignedBeaconBlock, _: BlockRef): untyped =
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/p2p-interface.md#modified-beacon_block
-  # [New in Fulu:EIP8560]
-  # [REJECT] The block contains no attester slashings
-  if signed_beacon_block.message.slot.epoch >=
-        dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH and
-      signed_beacon_block.message.body.attester_slashings.len > 0:
-    return dag.checkedReject("BeaconBlock: block contains attester slashings")
-
   # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/bellatrix/p2p-interface.md#modified-beacon_block
   # If the execution is enabled for the block -- i.e.
   # is_execution_enabled(state, block.body) then validate the following:
@@ -617,12 +620,6 @@ template validateBeaconBlockPerFork(
       discard quarantine[].addOrphan(dag.finalizedHead.slot, signed_beacon_block)
       return errIgnore("BeaconBlock: parent payload is not verified")
 
-  # [New in Fulu:EIP8560]
-  # [REJECT] The block contains no attester slashings
-  if blck.slot.epoch >= dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH and
-      blck.body.attester_slashings.len > 0:
-    return dag.checkedReject("BeaconBlock: block contains attester slashings")
-
   # [REJECT] The length of KZG commitments is less than or equal to the
   # limitation defined in the consensus layer -- i.e. validate that
   # `len(bid.blob_kzg_commitments) <= max_blobs_per_block`.
@@ -664,9 +661,10 @@ template validateBeaconBlockPerFork(
     verify_block_body_operation_limits(blck.body).isOkOr:
       return dag.checkedReject(error)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#beacon_block
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/bellatrix/p2p-interface.md#modified-beacon_block
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#modified-beacon_block
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/phase0/p2p-interface.md#beacon_block
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/bellatrix/p2p-interface.md#modified-beacon_block
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/p2p-interface.md#modified-beacon_block
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/p2p-interface.md#modified-beacon_block
 proc validateBeaconBlock*(
     dag: ChainDAGRef, quarantine: ref Quarantine,
     envelopeQuarantine: ref EnvelopeQuarantine,
@@ -675,19 +673,6 @@ proc validateBeaconBlock*(
   # In general, checks are ordered from cheap to expensive. Especially, crypto
   # verification could be quite a bit more expensive than the rest. This is an
   # externally easy-to-invoke function by tossing network packets at the node.
-
-  # [IGNORE] The block is not from a future slot (with a
-  # MAXIMUM_GOSSIP_CLOCK_DISPARITY allowance) -- i.e. validate that
-  # signed_beacon_block.message.slot <= current_slot (a client MAY queue future
-  # blocks for processing at the appropriate slot).
-  if dag.cfg.is_future_slot(signed_beacon_block.message.slot, wallTime):
-    return errIgnore("BeaconBlock: block is from a future slot")
-
-  # [IGNORE] The block is from a slot greater than the latest finalized slot --
-  # i.e. validate that signed_beacon_block.message.slot >
-  # compute_start_slot_at_epoch(state.finalized_checkpoint.epoch)
-  if not (signed_beacon_block.message.slot > dag.finalizedHead.slot):
-    return errIgnore("BeaconBlock: block is not from a slot greater than the latest finalized slot")
 
   # [IGNORE] The block is the first block with valid signature received for the
   # proposer for the slot, signed_beacon_block.message.slot.
@@ -723,6 +708,42 @@ proc validateBeaconBlock*(
   if proposerSlotKey in quarantine.seenProposerSlots:
     return errIgnore("BeaconBlock: " &
       "block is not the first valid block for this slot and proposer")
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/fulu/p2p-interface.md#modified-beacon_block
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/p2p-interface.md#modified-beacon_block
+  when typeof(signed_beacon_block).kind >= ConsensusFork.Fulu:
+    # [New in Fulu:EIP8560]
+    # [REJECT] The block contains no attester slashings
+    if signed_beacon_block.message.slot.epoch >=
+          dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH and
+        signed_beacon_block.message.body.attester_slashings.len > 0:
+      return dag.checkedReject("BeaconBlock: block contains attester slashings")
+
+  # [IGNORE] The block is not from a future slot (with a
+  # MAXIMUM_GOSSIP_CLOCK_DISPARITY allowance) -- i.e. validate that
+  # signed_beacon_block.message.slot <= current_slot (a client MAY queue future
+  # blocks for processing at the appropriate slot).
+  if dag.cfg.is_future_slot(signed_beacon_block.message.slot, wallTime):
+    return errIgnore("BeaconBlock: block is from a future slot")
+
+  # [IGNORE] The block is from a slot greater than the latest finalized slot --
+  # i.e. validate that signed_beacon_block.message.slot >
+  # compute_start_slot_at_epoch(state.finalized_checkpoint.epoch)
+  if not (signed_beacon_block.message.slot > dag.finalizedHead.slot):
+    return errIgnore("BeaconBlock: block is not from a slot greater than the latest finalized slot")
+
+  when typeof(signed_beacon_block).kind >= ConsensusFork.Izar:
+    # [New in Izar:EIP8558]
+    # [REJECT] The block's signature counts are within the limits
+    if not has_valid_signature_counts(signed_beacon_block.message.body):
+      return dag.checkedReject("BeaconBlock: too many signatures")
+
+    # [New in Izar:EIP8558]
+    # [REJECT] Each attestation has one signature for each set aggregation bit
+    for attestation in signed_beacon_block.message.body.attestations:
+      if attestation.signature.len != attestation.aggregation_bits.countOnes():
+        return dag.checkedReject(
+          "BeaconBlock: attestation has the wrong number of signatures")
 
   # [IGNORE] The block's parent (defined by block.parent_root) has been seen
   # (via both gossip and non-gossip sources) (a client MAY queue blocks for
@@ -837,7 +858,8 @@ proc validateBeaconBlock*(
   # Cache the verified (block_root, signature) pair for future fast-path checks
   quarantine.seenProposerSlots.put(proposerSlotKey, ())
   quarantine.latest_sidecar_signatures.put(
-    (signed_beacon_block.root, signed_beacon_block.signature.sigKey), ())
+    (signed_beacon_block.root,
+     eth2digest(signed_beacon_block.signature.toRaw())), ())
 
   ok()
 
@@ -887,8 +909,8 @@ proc validateExecutionPayload*(
   # sources) (MAY be queued until block is retrieved)
   # [REJECT] The envelope's block passes validation
   let blckRef = dag.getBlockRef(envelope.beacon_block_root).valueOr:
-    if envelope.beacon_block_root in quarantine.unviable or
-        quarantine[].checkOrphan(envelope.beacon_block_root):
+    # A block in the quarantine waits for its parent and has not failed
+    if envelope.beacon_block_root in quarantine.unviable:
       return dag.checkedReject(
         "ExecutionPayload: envelope's block failed validation")
     # No matching block can exist: blocks [IGNORE] future slots.
@@ -1086,25 +1108,13 @@ proc validateExecutionPayload*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/electra/p2p-interface.md#modified-beacon_attestation_subnet_id
-proc validateAttestation*(
+proc check_single_attestation(
     pool: ref AttestationPool,
-    batchCrypto: ref BatchCrypto,
     envelopeQuarantine: ref EnvelopeQuarantine,
-    attestation: SingleAttestation,
-    wallTime: BeaconTime,
-    subnet_id: SubnetId,
-    checkSignature: bool,
-): Future[
-    Result[
-      tuple[
-        attester_index: ValidatorIndex,
-        beacon_committee_len, index_in_committee: int,
-        sig: CookedSig,
-      ],
-      ValidationError,
-    ]
-] {.async: (raises: [CancelledError]).} =
+    attestation: SingleAttestation | izar.SingleAttestation,
+    wallTime: BeaconTime):
+    Result[tuple[target: BlockSlot, validator_index: ValidatorIndex],
+      ValidationError] =
   # Some of the checks below have been reordered compared to the spec, to
   # perform the cheap checks first - in particular, we want to avoid loading
   # an `EpochRef` and checking signatures.
@@ -1121,6 +1131,13 @@ proc validateAttestation*(
   # https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.2/specs/deneb/p2p-interface.md#beacon_attestation_subnet_id
   # modifies this for Deneb and newer forks.
   ?pool.dag.cfg.check_propagation_slot_range(slot, wallTime)
+
+  when typeof(attestation).kind >= ConsensusFork.Izar:
+    # [New in Izar:EIP8530]
+    # [IGNORE] The attestation is for the upgrade epoch or later
+    if attestation.data.target.epoch < pool.dag.cfg.IZAR_FORK_EPOCH:
+      return errIgnore(
+        "SingleAttestation: attestation epoch is before the izar upgrade")
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/p2p-interface.md#modified-beacon_attestation_subnet_id
   if consensusFork >= ConsensusFork.Gloas:
@@ -1139,27 +1156,18 @@ proc validateAttestation*(
     return pool.checkedResult(error)
 
   if consensusFork >= ConsensusFork.Gloas:
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-verify_attestation_payload_status
+    # https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/p2p-interface.md#new-verify_attestation_payload_status
     # [REJECT] For same-slot attestations, the payload cannot yet be present
     if blck.bid.slot == attestation.data.slot:
       if not (attestation.data.index == 0):
         return pool.checkedReject(
           "SingleAttestation: same-slot attestation must attest with index 0")
     if attestation.data.index == 1:
-      template block_root: untyped = attestation.data.beacon_block_root
       # [REJECT] The attested execution payload is processed and invalid
-      if block_root in envelopeQuarantine[].unviable or
+      if attestation.data.beacon_block_root in envelopeQuarantine[].unviable or
           blck.optimisticStatus == OptimisticStatus.invalidated:
         return pool.checkedReject(
           "SingleAttestation: attested payload is invalid")
-      # [IGNORE] The corresponding execution payload envelope has been seen and verified
-      if not pool.dag.db.containsExecutionPayloadEnvelope(block_root) and
-          not envelopeQuarantine[].hasOrphan(block_root):
-        return errIgnore(
-          "SingleAttestation: execution payload envelope has not been seen")
-      # [IGNORE] The attested execution payload is optimistic
-      if blck.isNotValidated():
-        return errIgnore("SingleAttestation: attested payload is optimistic")
   else:
     # [REJECT] attestation.data.index == 0
     if not (attestation.data.index == 0):
@@ -1177,6 +1185,140 @@ proc validateAttestation*(
       pool.nextAttestationEpoch[validator_index].subnet >
         attestation.data.target.epoch:
     return errIgnore("SingleAttestation: Validator has already voted in epoch")
+
+  if consensusFork >= ConsensusFork.Gloas and attestation.data.index == 1:
+    template block_root: untyped = attestation.data.beacon_block_root
+    # [IGNORE] The corresponding execution payload envelope has been seen and verified
+    if not pool.dag.db.containsExecutionPayloadEnvelope(block_root) and
+        not envelopeQuarantine[].hasOrphan(block_root):
+      return errIgnore(
+        "SingleAttestation: execution payload envelope has not been seen")
+    # [IGNORE] The attested execution payload is optimistic
+    if blck.isNotValidated():
+      return errIgnore("SingleAttestation: attested payload is optimistic")
+
+  ok((target, validator_index))
+
+func check_single_attestation_committee(
+    pool: ref AttestationPool, shufflingRef: ShufflingRef,
+    attestation: SingleAttestation | izar.SingleAttestation,
+    validator_index: ValidatorIndex, subnet_id: SubnetId):
+    Result[tuple[beacon_committee_len, index_in_committee: int],
+      ValidationError] =
+  # [REJECT] The committee index is within the expected range -- i.e.
+  # data.index < get_committee_count_per_slot(state, data.target.epoch).
+  let committee_index = shufflingRef.get_committee_index(attestation.committee_index).valueOr:
+    return
+      pool.checkedReject("SingleAttestation: committee index not within expected range")
+
+  # [REJECT] The attester is a member of the committee -- i.e.
+  # attestation.attester_index in
+  # get_beacon_committee(state, attestation.data.slot, index).
+  let
+    beacon_committee =
+      get_beacon_committee(shufflingRef, attestation.data.slot, committee_index)
+    index_in_committee = find(beacon_committee, validator_index)
+  if index_in_committee < 0:
+    return
+      pool.checkedReject("SingleAttestation: attester index not in beacon committee")
+
+  # [REJECT] The attestation is for the correct subnet -- i.e.
+  # compute_subnet_for_attestation(committees_per_slot,
+  # attestation.data.slot, attestation.data.index) == subnet_id, where
+  # committees_per_slot = get_committee_count_per_slot(state,
+  # attestation.data.target.epoch), which may be pre-computed along with the
+  # committee information for the signature check.
+  block:
+    let v = check_attestation_subnet(
+      typeof(attestation).kind, shufflingRef, attestation.data.slot,
+      committee_index, subnet_id
+    )
+    if v.isErr(): # [REJECT]
+      return pool.checkedReject(v.error)
+
+  ok((beacon_committee.len, index_in_committee))
+
+func registerSubnetVote(
+    pool: ref AttestationPool, validator_index: ValidatorIndex, epoch: Epoch) =
+  # Only valid attestations go in the list, which keeps validator_index
+  # in range
+  if not (pool.nextAttestationEpoch.lenu64 > validator_index.uint64):
+    pool.nextAttestationEpoch.setLen(validator_index.int + 1)
+  pool.nextAttestationEpoch[validator_index].subnet = epoch + 1
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/p2p-interface.md#modified-beacon_attestation_subnet_id
+proc validateAttestation*(
+    pool: ref AttestationPool,
+    envelopeQuarantine: ref EnvelopeQuarantine,
+    attestation: izar.SingleAttestation,
+    wallTime: BeaconTime,
+    subnet_id: SubnetId,
+    checkSignature = true): Result[void, ValidationError] =
+  let (target, validator_index) = ?pool.check_single_attestation(
+    envelopeQuarantine, attestation, wallTime)
+
+  # [Modified in Izar:EIP8530]
+  # [REJECT] The attestation signature is valid
+  var sigchecked = false
+  template doSigCheck(): untyped =
+    let pubkey = withState(pool.dag.headState):
+      when consensusFork >= ConsensusFork.Izar:
+        if validator_index.uint64 >= forkyState.data.validators.lenu64:
+          return errIgnore(
+            "SingleAttestation: validator is not in the head state")
+        forkyState.data.validators.item(validator_index).pubkey
+      else:
+        return errIgnore("SingleAttestation: head state is pre-izar")
+
+    sigchecked = true
+    if checkSignature and not verify_attestation_signature(
+        pool.dag.forkAtEpoch(attestation.data.target.epoch),
+        pool.dag.genesis_validators_root, attestation.data, pubkey,
+        attestation.signature):
+      return pool.checkedReject("SingleAttestation: invalid signature")
+
+  let shufflingRef = pool.dag.findShufflingRef(
+      target.blck.bid, target.slot.epoch).valueOr:
+    # getShufflingRef might be slow here, so first try to eliminate by
+    # signature check
+    doSigCheck()
+    pool.dag.getShufflingRef(target.blck, target.slot.epoch, false).valueOr:
+      # Target is verified - shouldn't happen
+      warn "No shuffling for SingleAttestation - report bug",
+        attestation = shortLog(attestation), target = shortLog(target)
+      return errIgnore("SingleAttestation: no shuffling")
+
+  discard ?pool.check_single_attestation_committee(
+    shufflingRef, attestation, validator_index, subnet_id)
+
+  if not sigchecked:
+    doSigCheck()
+
+  pool.registerSubnetVote(validator_index, attestation.data.target.epoch)
+
+  ok()
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/electra/p2p-interface.md#modified-beacon_attestation_subnet_id
+proc validateAttestation*(
+    pool: ref AttestationPool,
+    batchCrypto: ref BatchCrypto,
+    envelopeQuarantine: ref EnvelopeQuarantine,
+    attestation: SingleAttestation,
+    wallTime: BeaconTime,
+    subnet_id: SubnetId,
+    checkSignature: bool,
+): Future[
+    Result[
+      tuple[
+        attester_index: ValidatorIndex,
+        beacon_committee_len, index_in_committee: int,
+        sig: CookedSig,
+      ],
+      ValidationError,
+    ]
+] {.async: (raises: [CancelledError]).} =
+  let (target, validator_index) = ?pool.check_single_attestation(
+    envelopeQuarantine, attestation, wallTime)
 
   # [REJECT] The signature of `attestation` is valid.
   # In the spec, is_valid_indexed_attestation is used to verify the signature -
@@ -1223,35 +1365,9 @@ proc validateAttestation*(
         attestation = shortLog(attestation), target = shortLog(target)
       return errIgnore("SingleAttestation: no shuffling")
 
-  # [REJECT] The committee index is within the expected range -- i.e.
-  # data.index < get_committee_count_per_slot(state, data.target.epoch).
-  let committee_index = shufflingRef.get_committee_index(attestation.committee_index).valueOr:
-    return
-      pool.checkedReject("SingleAttestation: committee index not within expected range")
-
-  # [REJECT] The attester is a member of the committee -- i.e.
-  # attestation.attester_index in
-  # get_beacon_committee(state, attestation.data.slot, index).
-  let
-    beacon_committee =
-      get_beacon_committee(shufflingRef, attestation.data.slot, committee_index)
-    index_in_committee = find(beacon_committee, validator_index)
-  if index_in_committee < 0:
-    return
-      pool.checkedReject("SingleAttestation: attester index not in beacon committee")
-
-  # [REJECT] The attestation is for the correct subnet -- i.e.
-  # compute_subnet_for_attestation(committees_per_slot,
-  # attestation.data.slot, attestation.data.index) == subnet_id, where
-  # committees_per_slot = get_committee_count_per_slot(state,
-  # attestation.data.target.epoch), which may be pre-computed along with the
-  # committee information for the signature check.
-  block:
-    let v = check_attestation_subnet(
-      shufflingRef, attestation.data.slot, committee_index, subnet_id
-    )
-    if v.isErr(): # [REJECT]
-      return pool.checkedReject(v.error)
+  let (beacon_committee_len, index_in_committee) =
+    ?pool.check_single_attestation_committee(
+      shufflingRef, attestation, validator_index, subnet_id)
 
   # In the spec, is_valid_indexed_attestation is used to verify the signature -
   # here, we do a batch verification instead
@@ -1260,13 +1376,9 @@ proc validateAttestation*(
     # signature check was skipped, so do it now.
     doSigCheck()
 
-  # Only valid attestations go in the list, which keeps validator_index
-  # in range
-  if not (pool.nextAttestationEpoch.lenu64 > validator_index.uint64):
-    pool.nextAttestationEpoch.setLen(validator_index.int + 1)
-  pool.nextAttestationEpoch[validator_index].subnet = attestation.data.target.epoch + 1
+  pool.registerSubnetVote(validator_index, attestation.data.target.epoch)
 
-  ok((validator_index, beacon_committee.len, index_in_committee, sig))
+  ok((validator_index, beacon_committee_len, index_in_committee, sig))
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/electra/p2p-interface.md#modified-beacon_aggregate_and_proof
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#modified-beacon_aggregate_and_proof
@@ -1516,9 +1628,8 @@ proc validateBlsToExecutionChange*(
     when consensusFork < ConsensusFork.Capella:
       return errIgnore(
         "SignedBLSToExecutionChange: can't validate against pre-Capella state")
-    elif consensusFork == ConsensusFork.Izar:
-      # [Modified in Izar] `BLSToExecutionChange` is disabled
-      return pool.checkedReject("SignedBLSToExecutionChange: not a PQ topic")
+    elif consensusFork >= ConsensusFork.Izar:
+      return errIgnore("SignedBLSToExecutionChange: removed in Izar")
     else:
       let res = check_bls_to_execution_change(
         pool.dag.cfg.GENESIS_FORK_VERSION, forkyState.data, signed_address_change,
@@ -1549,12 +1660,12 @@ proc validateBlsToExecutionChange*(
 
   return ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#attester_slashing
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/p2p-interface.md#modified-attester_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/phase0/p2p-interface.md#attester_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/fulu/p2p-interface.md#modified-attester_slashing
 proc validateAttesterSlashing*(
     pool: ValidatorChangePool,
-    attester_slashing:
-      electra.AttesterSlashing | gloas.AttesterSlashing | izar.AttesterSlashing,
+    attester_slashing: electra.AttesterSlashing | gloas.AttesterSlashing |
+                       izar.AttesterSlashing,
     wallTime: BeaconTime): Result[void, ValidationError] =
   # [New in Fulu:EIP8560]
   # [IGNORE] The current epoch is before ATTESTER_SLASHINGS_DISABLED_EPOCH
@@ -1585,24 +1696,22 @@ proc validateAttesterSlashing*(
     return pool.checkedReject(attester_slashing_validity.error)
 
   # Send notification about new attester slashing via callback
-  when typeof(attester_slashing) is izar.AttesterSlashing:
-    # The event stream has no PQ attester slashings
-    discard
-  else:
-    if not(isNil(pool.onAttesterSlashingReceived)):
-      when typeof(attester_slashing) is gloas.AttesterSlashing:
-        pool.onAttesterSlashingReceived(attester_slashing)
-      else:
-        pool.onAttesterSlashingReceived(
-          upgrade_attester_slashing_to_gloas(attester_slashing))
+  if not(isNil(pool.onAttesterSlashingReceived)):
+    when typeof(attester_slashing).kind >= ConsensusFork.Izar:
+      debugIzarComment "event stream needs `izar.AttesterSlashing`"
+    elif typeof(attester_slashing).kind >= ConsensusFork.Gloas:
+      pool.onAttesterSlashingReceived(attester_slashing)
+    else:
+      pool.onAttesterSlashingReceived(
+        upgrade_attester_slashing_to_gloas(attester_slashing))
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#proposer_slashing
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-proposer_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/phase0/p2p-interface.md#proposer_slashing
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/p2p-interface.md#modified-proposer_slashing
 proc validateProposerSlashing*(
     pool: ValidatorChangePool,
-    proposer_slashing: ProposerSlashing | PqProposerSlashing):
+    proposer_slashing: ProposerSlashing | izar.ProposerSlashing):
     Result[void, ValidationError] =
   # Not from spec; the rest of NBC wouldn't have correctly processed it either.
   if proposer_slashing.signed_header_1.message.proposer_index > int.high.uint64:
@@ -1631,11 +1740,10 @@ proc validateProposerSlashing*(
     return pool.checkedReject(proposer_slashing_validity.error)
 
   # Send notification about new proposer slashing via callback
-  when proposer_slashing is PqProposerSlashing:
-    # The event stream has no PQ proposer slashings
-    discard
-  else:
-    if not(isNil(pool.onProposerSlashingReceived)):
+  if not(isNil(pool.onProposerSlashingReceived)):
+    when typeof(proposer_slashing).kind >= ConsensusFork.Izar:
+      debugIzarComment "event stream needs `izar.ProposerSlashing`"
+    else:
       pool.onProposerSlashingReceived(proposer_slashing)
 
   ok()
@@ -1661,39 +1769,38 @@ proc validateVoluntaryExit*(
     return pool.checkedReject("VoluntaryExit: validator index out of range")
 
   withState(pool.dag.headState):
-    when consensusFork == ConsensusFork.Izar:
-      # [Modified in Izar] The `voluntary_exit` topic is removed
-      return pool.checkedReject("VoluntaryExit: not a PQ topic")
+    let
+      validator = addr forkyState.data.validators.item(
+        voluntary_exit.validator_index)
+      current_epoch = get_current_epoch(forkyState.data)
+
+    # [IGNORE] The validator has not already initiated exit
+    if validator[].exit_epoch != FAR_FUTURE_EPOCH:
+      return errIgnore("VoluntaryExit: validator has already initiated exit")
+
+    # [REJECT] The validator is active
+    if not is_active_validator(validator[], current_epoch):
+      return pool.checkedReject("VoluntaryExit: validator is not active")
+
+    # [REJECT] The validator has been active long enough
+    if current_epoch <
+        validator[].activation_epoch + pool.dag.cfg.SHARD_COMMITTEE_PERIOD:
+      return pool.checkedReject(
+        "VoluntaryExit: validator has not been active long enough")
+
+    when consensusFork >= ConsensusFork.Electra:
+      # [New in Electra:EIP7251]
+      # [IGNORE] The validator has no pending partial withdrawals
+      if get_pending_balance_to_withdraw(
+          forkyState.data,
+          voluntary_exit.validator_index.ValidatorIndex) != Gwei(0):
+        return errIgnore(
+          "VoluntaryExit: validator has pending partial withdrawals")
+
+    # [REJECT] The signature is valid
+    when consensusFork >= ConsensusFork.Izar:
+      return errIgnore("VoluntaryExit: removed in Izar")
     else:
-      let
-        validator = addr forkyState.data.validators.item(
-          voluntary_exit.validator_index)
-        current_epoch = get_current_epoch(forkyState.data)
-
-      # [IGNORE] The validator has not already initiated exit
-      if validator[].exit_epoch != FAR_FUTURE_EPOCH:
-        return errIgnore("VoluntaryExit: validator has already initiated exit")
-
-      # [REJECT] The validator is active
-      if not is_active_validator(validator[], current_epoch):
-        return pool.checkedReject("VoluntaryExit: validator is not active")
-
-      # [REJECT] The validator has been active long enough
-      if current_epoch <
-          validator[].activation_epoch + pool.dag.cfg.SHARD_COMMITTEE_PERIOD:
-        return pool.checkedReject(
-          "VoluntaryExit: validator has not been active long enough")
-
-      when consensusFork >= ConsensusFork.Electra:
-        # [New in Electra:EIP7251]
-        # [IGNORE] The validator has no pending partial withdrawals
-        if get_pending_balance_to_withdraw(
-            forkyState.data,
-            voluntary_exit.validator_index.ValidatorIndex) != Gwei(0):
-          return errIgnore(
-            "VoluntaryExit: validator has pending partial withdrawals")
-
-      # [REJECT] The signature is valid
       let voluntary_exit_fork = consensusFork.voluntary_exit_signature_fork(
         forkyState.data.fork, pool.dag.cfg.CAPELLA_FORK_VERSION)
       if not verify_voluntary_exit_signature(
@@ -2016,15 +2123,20 @@ proc validateLightClientOptimisticUpdate*(
   pool.latestForwardedOptimisticSlot = attested_slot
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-execution_payload_bid
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-execution_payload_bid
-proc validateExecutionPayloadBid*(
+template PreferencesType(T: type gloas.SignedExecutionPayloadBid): type =
+  gloas.SignedProposerPreferences
+template PreferencesType(T: type izar.SignedExecutionPayloadBid): type =
+  izar.SignedProposerPreferences
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/p2p-interface.md#new-execution_payload_bid
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/p2p-interface.md#modified-execution_payload_bid
+proc validateExecutionPayloadBid*[
+    T: gloas.SignedExecutionPayloadBid | izar.SignedExecutionPayloadBid](
     dag: ChainDAGRef,
     forkChoice: var ForkChoice,
-    executionPayloadBidPool: ref ExecutionPayloadBidPool,
-    seenProposerPreferences: var SeenProposerPreferences,
-    signed_execution_payload_bid:
-      gloas.SignedExecutionPayloadBid | izar.SignedExecutionPayloadBid,
+    executionPayloadBidPool: ref ExecutionPayloadBidPool[T],
+    seenProposerPreferences: var SeenProposerPreferences[PreferencesType(T)],
+    signed_execution_payload_bid: T,
     wallTime: BeaconTime): Result[PayloadAvailability, ValidationError] =
   ## A bid of Izar differs in the key of its builder and in its
   ## signature, which are of leanXMSS.
@@ -2104,8 +2216,10 @@ proc validateExecutionPayloadBid*(
         addr dag.headState
 
   withState(state[]):
-    when consensusFork >= ConsensusFork.Gloas and
-        (consensusFork == ConsensusFork.Izar) == isPqBid:
+    when (consensusFork >= ConsensusFork.Izar) !=
+        (T.kind >= ConsensusFork.Izar):
+      errIgnore("ExecutionPayloadBid: bid and state forks do not match")
+    elif consensusFork >= ConsensusFork.Gloas:
       # [REJECT] The builder index is valid
       if bid.builder_index >= forkyState.data.builders.lenu64:
         return dag.checkedReject("ExecutionPayloadBid: builder index out of range")
@@ -2148,15 +2262,8 @@ proc validateExecutionPayloadBid*(
           "ExecutionPayloadBid: builder cannot cover bid value")
 
       # [IGNORE] The matching proposer preferences have been seen
-      let bidDependentRoot = dag.get_dependent_root(parentBlck.bid, bid.slot)
-      let
-        seenBucket = uint64(bid.slot.epoch()) mod (MIN_SEED_LOOKAHEAD + 2)
-        seenKey = uint64(bid.slot) mod SLOTS_PER_EPOCH
-      var seenPref: ProposerPreferences
-      seenProposerPreferences[seenBucket][seenKey].withValue(
-          bidDependentRoot, pref):
-        seenPref = pref[].message
-      do:
+      let seenPref = seenProposerPreferences.getProposerPreferences(
+          dag.get_dependent_root(parentBlck.bid, bid.slot), bid.slot).valueOr:
         return errIgnore("ExecutionPayloadBid: matching proposer preferences have not been seen")
 
       # [IGNORE] The bid's fee recipient matches the proposer's preference
@@ -2188,20 +2295,17 @@ proc validateExecutionPayloadBid*(
               consensusFork, executionParent.root).valueOr:
             return errIgnore("ExecutionPayloadBid: bid's parent block hash is not a known execution payload")
 
-          # [IGNORE] The parent's payload does not try to exit the builder.
-          # A payload before Izar cannot name the leanXMSS key of a
-          # builder of a PQ bid, nor the other way around.
-          when (consensusFork == ConsensusFork.Izar) == isPqBid:
-            if executionParent.root == bid.parent_block_root and
-                parentPayload.message.execution_requests.builder_exits.anyIt(
-                  (when isPqBid:
-                    # [Modified in Izar:EIP8530] `Bytes48(XMSS_DEPOSIT_PREFIX +
-                    # builder.pubkey)`
-                    it.pubkey == toDepositPubkey(builder[].pubkey)
-                  else:
-                    it.pubkey == builder[].pubkey) and
-                  it.source_address == builder[].execution_address):
-              return errIgnore("ExecutionPayloadBid: builder may exit")
+          # [IGNORE] The parent's payload does not try to exit the builder
+          if executionParent.root == bid.parent_block_root and
+              parentPayload.message.execution_requests.builder_exits.anyIt(
+                (when T.kind >= ConsensusFork.Izar:
+                  # [Modified in Izar:EIP8530]
+                  not is_legacy_pubkey(it.pubkey) and
+                    it.pubkey.blob.toOpenArray(8, 47) == builder[].pubkey.data
+                else:
+                  it.pubkey == builder[].pubkey) and
+                it.source_address == builder[].execution_address):
+            return errIgnore("ExecutionPayloadBid: builder may exit")
 
           # [IGNORE] The bid's gas limit is compatible with the proposer's
           # target gas limit
@@ -2229,23 +2333,26 @@ proc validateExecutionPayloadBid*(
       dag.checkedReject(
         "ExecutionPayloadBid: only valid for Gloas fork or later")
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/gloas/p2p-interface.md#new-payload_attestation_message
-proc validatePayloadAttestationMessage*(
+proc check_payload_attestation_message(
     dag: ChainDAGRef,
     quarantine: ref Quarantine,
     payloadAttestationPool: ref PayloadAttestationPool,
-    batchCrypto: ref BatchCrypto,
-    payload_attestation_message: PayloadAttestationMessage,
-    wallTime: BeaconTime,
-    checkSignature: bool = true
-): Future[Result[
-     void, ValidationError]] {.async: (raises: [CancelledError]).} =
+    payload_attestation_message:
+      PayloadAttestationMessage | izar.PayloadAttestationMessage,
+    wallTime: BeaconTime): Result[ValidatorIndex, ValidationError] =
   template data: untyped = payload_attestation_message.data
 
-  # [REJECT] The payload attestation's slot is at or after the Gloas fork
-  if data.slot.epoch < dag.cfg.GLOAS_FORK_EPOCH:
-    return dag.checkedReject($PayloadAttestationMessage &
-      ": payload attestation's slot is pre-gloas")
+  when typeof(payload_attestation_message).kind >= ConsensusFork.Izar:
+    # [Modified in Izar:EIP8530]
+    # [REJECT] The payload attestation's slot is at or after the Izar fork
+    if data.slot.epoch < dag.cfg.IZAR_FORK_EPOCH:
+      return dag.checkedReject($PayloadAttestationMessage &
+        ": payload attestation's slot is pre-izar")
+  else:
+    # [REJECT] The payload attestation's slot is at or after the Gloas fork
+    if data.slot.epoch < dag.cfg.GLOAS_FORK_EPOCH:
+      return dag.checkedReject($PayloadAttestationMessage &
+        ": payload attestation's slot is pre-gloas")
 
   # [IGNORE] The payload attestation's slot is for the current slot
   dag.cfg.check_slot_exact(data.slot, wallTime).isOkOr:
@@ -2288,6 +2395,58 @@ proc validatePayloadAttestationMessage*(
     return dag.checkedReject($PayloadAttestationMessage &
       ": validator is not in the payload timeliness committee")
 
+  ok(vidx)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/p2p-interface.md#modified-payload_attestation_message
+proc validatePayloadAttestationMessage*(
+    dag: ChainDAGRef,
+    quarantine: ref Quarantine,
+    payloadAttestationPool: ref PayloadAttestationPool,
+    payload_attestation_message: izar.PayloadAttestationMessage,
+    wallTime: BeaconTime): Result[void, ValidationError] =
+  template data: untyped = payload_attestation_message.data
+
+  let
+    vidx = ? dag.check_payload_attestation_message(
+      quarantine, payloadAttestationPool, payload_attestation_message, wallTime)
+    pubkey = withState(dag.headState):
+      when consensusFork >= ConsensusFork.Izar:
+        if vidx.uint64 >= forkyState.data.validators.lenu64:
+          return errIgnore($PayloadAttestationMessage &
+            ": validator is not in the head state")
+        forkyState.data.validators.item(vidx).pubkey
+      else:
+        return errIgnore($PayloadAttestationMessage &
+          ": head state is pre-izar")
+
+  # [Modified in Izar:EIP8530]
+  # [REJECT] The signature is valid
+  if not verify_payload_attestation_message_signature(
+      dag.forkAtEpoch(data.slot.epoch), dag.genesis_validators_root, data,
+      pubkey, payload_attestation_message.signature):
+    return dag.checkedReject($PayloadAttestationMessage &
+      ": invalid payload attestation signature")
+
+  ok()
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/p2p-interface.md#new-payload_attestation_message
+proc validatePayloadAttestationMessage*(
+    dag: ChainDAGRef,
+    quarantine: ref Quarantine,
+    payloadAttestationPool: ref PayloadAttestationPool,
+    batchCrypto: ref BatchCrypto,
+    payload_attestation_message: PayloadAttestationMessage,
+    wallTime: BeaconTime,
+    checkSignature: bool = true
+): Future[Result[
+     void, ValidationError]] {.async: (raises: [CancelledError]).} =
+  template data: untyped = payload_attestation_message.data
+
+  let vidx = dag.check_payload_attestation_message(
+      quarantine, payloadAttestationPool, payload_attestation_message,
+      wallTime).valueOr:
+    return err(error)
+
   # [REJECT] The signature is valid
   if checkSignature:
     let senderPubKey = dag.validatorKey(vidx).valueOr:
@@ -2314,11 +2473,13 @@ proc validatePayloadAttestationMessage*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-proposer_preferences
-proc validateProposerPreferences*(
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/p2p-interface.md#new-proposer_preferences
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/p2p-interface.md#modified-proposer_preferences
+proc validateProposerPreferences*[
+    T: SignedProposerPreferences | izar.SignedProposerPreferences](
     dag: ChainDAGRef,
-    seen: var SeenProposerPreferences,
-    signed_preferences: SignedProposerPreferences,
+    seen: var SeenProposerPreferences[T],
+    signed_preferences: T,
     wallTime: BeaconTime): Result[void, ValidationError] =
   template preferences: untyped = signed_preferences.message
 
@@ -2327,6 +2488,14 @@ proc validateProposerPreferences*(
   # [IGNORE] The proposal epoch is after the Gloas upgrade
   if proposalEpoch < dag.cfg.GLOAS_FORK_EPOCH:
     return errIgnore("ProposerPreferences: proposal epoch is pre-gloas")
+
+  when typeof(signed_preferences).kind >= ConsensusFork.Izar:
+    # [New in Izar:EIP8530]
+    # [IGNORE] The proposal epoch is not the upgrade epoch
+    if proposalEpoch == dag.cfg.IZAR_FORK_EPOCH and
+        dag.cfg.IZAR_FORK_EPOCH != GENESIS_EPOCH:
+      return errIgnore(
+        "ProposerPreferences: proposal epoch is the upgrade epoch")
 
   # [IGNORE] The proposal slot has not started yet
   if preferences.proposal_slot.start_beacon_time(dag.timeParams) +
@@ -2369,15 +2538,27 @@ proc validateProposerPreferences*(
   # [REJECT] The validator is the proposer for the given slot in the proposer lookahead
   let proposer = dag.computeProposerFromMemory(
       preferences.dependent_root, preferences.proposal_slot).valueOr:
-    dag.getProposer(dependentRef, preferences.proposal_slot).valueOr:
+    dag.getProposerIndex(dependentRef, preferences.proposal_slot).valueOr:
       return errIgnore("ProposerPreferences: unable to compute proposer")
   if proposer.uint64 != preferences.validator_index:
     return dag.checkedReject(
       "ProposerPreferences: validator is not the proposer for the given slot")
 
+  # [Modified in Izar:EIP8530]
   # [REJECT] The signature is valid
-  let pubkey = dag.validatorKey(preferences.validator_index).valueOr:
-    return dag.checkedReject("ProposerPreferences: invalid validator index")
+  let pubkey =
+    when typeof(signed_preferences).kind >= ConsensusFork.Izar:
+      withState(dag.headState):
+        when consensusFork >= ConsensusFork.Izar:
+          if proposer.uint64 >= forkyState.data.validators.lenu64:
+            return errIgnore(
+              "ProposerPreferences: validator is not in the head state")
+          forkyState.data.validators.item(proposer).pubkey
+        else:
+          return errIgnore("ProposerPreferences: head state is pre-izar")
+    else:
+      dag.validatorKey(preferences.validator_index).valueOr:
+        return dag.checkedReject("ProposerPreferences: invalid validator index")
   if not verify_proposer_preferences_signature(
       dag.forkAtEpoch(proposalEpoch), dag.genesis_validators_root, preferences,
       pubkey, signed_preferences.signature):
@@ -2385,215 +2566,4 @@ proc validateProposerPreferences*(
       "ProposerPreferences: invalid proposer preferences signature")
 
   seen[bucket][slotInEpoch][preferences.dependent_root] = signed_preferences
-  ok()
-
-# PQ
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md
-#
-# PQ messages carry XMSS signatures, which are verified directly: they cannot
-# join BLS batches.
-
-proc checkPqAttestationPayloadStatus(
-    pool: ref AttestationPool, envelopeQuarantine: ref EnvelopeQuarantine,
-    data: AttestationData, blck: BlockRef): Result[void, ValidationError] =
-  ## `verify_attestation_payload_status`
-  if blck.bid.slot == data.slot and data.index != 0:
-    return pool.checkedReject(
-      "Attestation: same-slot attestation must attest with index 0")
-  if data.index == 1:
-    if data.beacon_block_root in envelopeQuarantine[].unviable or
-        blck.optimisticStatus == OptimisticStatus.invalidated:
-      return pool.checkedReject("Attestation: attested payload is invalid")
-    if not pool.dag.db.containsExecutionPayloadEnvelope(
-          data.beacon_block_root) and
-        not envelopeQuarantine[].hasOrphan(data.beacon_block_root):
-      return errIgnore(
-        "Attestation: execution payload envelope has not been seen")
-    if blck.isNotValidated():
-      return errIgnore("Attestation: attested payload is optimistic")
-  ok()
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-beacon_attestation_subnet_id
-proc validatePqAttestation*(
-    pool: ref AttestationPool, envelopeQuarantine: ref EnvelopeQuarantine,
-    attestation: PqSingleAttestation, wallTime: BeaconTime,
-    subnet_id: SubnetId, checkSignature: bool
-): Result[
-    tuple[attester_index: ValidatorIndex, committee: seq[ValidatorIndex]],
-    ValidationError] =
-  let slot = check_attestation_slot_target(attestation.data).valueOr:
-    return pool.checkedReject(error)
-  ? pool.dag.cfg.check_propagation_slot_range(slot, wallTime)
-
-  # [IGNORE] The attestation is for the upgrade epoch or later
-  if attestation.data.target.epoch < pool.dag.cfg.IZAR_FORK_EPOCH:
-    return errIgnore("SingleAttestation: epoch is before the Izar upgrade")
-
-  # [REJECT] The attestation's data index is 0 or 1
-  if not (attestation.data.index < 2):
-    return pool.checkedReject("SingleAttestation: index must be < 2")
-
-  # The attested block is not after the attestation, so that its state holds
-  # the attesting set of the target epoch
-
-  let (blck, target) = check_beacon_and_target_block(
-      pool[], attestation.data).valueOr:
-    return pool.checkedResult(error)
-  ? pool.checkPqAttestationPayloadStatus(
-    envelopeQuarantine, attestation.data, blck)
-
-  let validator_index = ValidatorIndex.init(attestation.attester_index).valueOr:
-    return errReject("SingleAttestation: attester index too high")
-
-  # [IGNORE] No other valid attestation seen for this target epoch and validator
-  if (pool.nextAttestationEpoch.lenu64 > validator_index.uint64) and
-      pool.nextAttestationEpoch[validator_index].subnet >
-        attestation.data.target.epoch:
-    return errIgnore("SingleAttestation: Validator has already voted in epoch")
-
-  let shufflingRef =
-    pool.dag.getShufflingRef(target.blck, target.slot.epoch, false).valueOr:
-      return errIgnore("SingleAttestation: no shuffling")
-
-  let committee_index = shufflingRef.get_committee_index(
-      attestation.committee_index).valueOr:
-    return pool.checkedReject(
-      "SingleAttestation: committee index not within expected range")
-
-  if compute_subnet_for_attestation_pq(
-      get_committee_count_per_slot(shufflingRef), attestation.data.slot,
-      committee_index) != subnet_id:
-    return pool.checkedReject("SingleAttestation: wrong subnet")
-
-  let committee =
-    get_beacon_committee(shufflingRef, attestation.data.slot, committee_index)
-  if find(committee, validator_index) < 0:
-    return pool.checkedReject(
-      "SingleAttestation: attester index not in beacon committee")
-
-  # [REJECT] The attestation signature is valid
-  if checkSignature:
-    let pubkey = pool.dag.pqValidatorKey(validator_index).valueOr:
-      return errIgnore("SingleAttestation: cannot find validator pubkey")
-    if not verify_attestation_signature(
-        pool.dag.forkAtEpoch(attestation.data.target.epoch),
-        pool.dag.genesis_validators_root, attestation.data, pubkey,
-        attestation.signature):
-      return pool.checkedReject("SingleAttestation: invalid signature")
-
-  if not (pool.nextAttestationEpoch.lenu64 > validator_index.uint64):
-    pool.nextAttestationEpoch.setLen(validator_index.int + 1)
-  pool.nextAttestationEpoch[validator_index].subnet =
-    attestation.data.target.epoch + 1
-
-  ok((validator_index, committee))
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-payload_attestation_message
-proc validatePqPayloadAttestationMessage*(
-    dag: ChainDAGRef, quarantine: ref Quarantine,
-    payloadAttestationPool: ref PayloadAttestationPool,
-    message: PqPayloadAttestationMessage,
-    wallTime: BeaconTime): Result[void, ValidationError] =
-  template data: untyped = message.data
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-payload_attestation_message
-  if data.slot.epoch < dag.cfg.IZAR_FORK_EPOCH:
-    return dag.checkedReject("PayloadAttestationMessage: slot is pre-pq")
-  dag.cfg.check_slot_exact(data.slot, wallTime).isOkOr:
-    return err(error)
-
-  let vidx = ValidatorIndex.init(message.validator_index).valueOr:
-    return dag.checkedReject(
-      "PayloadAttestationMessage: validator index out of range")
-  if payloadAttestationPool[].isSeen(PayloadAttestationMessage(
-      validator_index: message.validator_index, data: data)):
-    return errIgnore("PayloadAttestationMessage: already seen")
-
-  let attestedBlck = dag.getBlockRef(data.beacon_block_root).valueOr:
-    return quarantine[].addMissingValid(
-      data.beacon_block_root, "PayloadAttestationMessage: block")
-  if attestedBlck.bid.slot != data.slot:
-    return errIgnore(
-      "PayloadAttestationMessage: block is not at the assigned slot")
-
-  let epochRef = dag.findEpochRef(attestedBlck.bid, data.slot.epoch).valueOr:
-    return errIgnore("PayloadAttestationMessage: unknown PTC")
-  var present = false
-  for idx in epochRef.get_ptc(data.slot):
-    if idx == vidx:
-      present = true
-      break
-  if not present:
-    return dag.checkedReject(
-      "PayloadAttestationMessage: validator is not in the PTC")
-
-  let pubkey = dag.pqValidatorKey(vidx).valueOr:
-    return dag.checkedReject("PayloadAttestationMessage: unknown validator")
-  if not verify_payload_attestation_message_signature(
-      dag.forkAtEpoch(data.slot.epoch), dag.genesis_validators_root, data,
-      pubkey, message.signature):
-    return dag.checkedReject("PayloadAttestationMessage: invalid signature")
-
-  ok()
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-proposer_preferences
-proc validatePqProposerPreferences*(
-    dag: ChainDAGRef, seen: var SeenProposerPreferences,
-    signed_preferences: PqSignedProposerPreferences,
-    wallTime: BeaconTime): Result[void, ValidationError] =
-  template preferences: untyped = signed_preferences.message
-
-  let proposalEpoch = preferences.proposal_slot.epoch
-  if proposalEpoch < dag.cfg.GLOAS_FORK_EPOCH:
-    return errIgnore("ProposerPreferences: proposal epoch is pre-gloas")
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-proposer_preferences
-  # [IGNORE] The proposers of the upgrade epoch are drawn by the upgrade
-  if proposalEpoch == dag.cfg.IZAR_FORK_EPOCH and
-      dag.cfg.IZAR_FORK_EPOCH != GENESIS_EPOCH:
-    return errIgnore("ProposerPreferences: proposal epoch is the upgrade epoch")
-  if preferences.proposal_slot.start_beacon_time(dag.timeParams) +
-      dag.cfg.gossipClockDisparityDuration < wallTime:
-    return errIgnore("ProposerPreferences: proposal slot has already started")
-
-  let lookaheadEpoch =
-    if proposalEpoch <= MIN_SEED_LOOKAHEAD: GENESIS_EPOCH
-    else: proposalEpoch - MIN_SEED_LOOKAHEAD
-  if dag.cfg.is_future_slot(lookaheadEpoch.start_slot, wallTime):
-    return errIgnore(
-      "ProposerPreferences: proposer for the proposal slot is not yet known")
-
-  let
-    bucket = proposalEpoch.uint64 mod (MIN_SEED_LOOKAHEAD + 2)
-    slotInEpoch = preferences.proposal_slot.uint64 mod SLOTS_PER_EPOCH
-  if preferences.dependent_root in seen[bucket][slotInEpoch]:
-    return errIgnore("ProposerPreferences: already seen")
-
-  let dependentRef = dag.getBlockRef(preferences.dependent_root).valueOr:
-    return errIgnore("ProposerPreferences: dependent block has not been seen")
-  if dependentRef.slot > proposalEpoch.attester_dependent_slot:
-    return dag.checkedReject(
-      "ProposerPreferences: dependent block is after the dependent slot")
-  if not dag.is_valid_dependent_root(
-      preferences.dependent_root, lookaheadEpoch):
-    return errIgnore(
-      "ProposerPreferences: dependent block is not a possible dependent block")
-
-  let proposer = dag.getProposer(
-      dependentRef, preferences.proposal_slot).valueOr:
-    return errIgnore("ProposerPreferences: unable to compute proposer")
-  if proposer.uint64 != preferences.validator_index:
-    return dag.checkedReject(
-      "ProposerPreferences: validator is not the proposer for the given slot")
-
-  let pubkey = dag.pqValidatorKey(preferences.validator_index).valueOr:
-    return dag.checkedReject("ProposerPreferences: invalid validator index")
-  if not verify_proposer_preferences_signature(
-      dag.forkAtEpoch(proposalEpoch), dag.genesis_validators_root, preferences,
-      pubkey, signed_preferences.signature):
-    return dag.checkedReject(
-      "ProposerPreferences: invalid proposer preferences signature")
-
-  # Bid validation only needs the message; the cache holds Gloas messages
-  seen[bucket][slotInEpoch][preferences.dependent_root] =
-    SignedProposerPreferences(message: preferences)
   ok()

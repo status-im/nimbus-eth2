@@ -22,11 +22,17 @@ AllTests-mainnet
 + Fork choice returns block with attestation                                                 OK
 + Fork choice returns latest block with no attestations                                      OK
 + Invalid block weight does not propagate to ancestors                                       OK
++ Pruning retains unrealized checkpoints of remaining blocks                                 OK
 + Simple add and get with electra nonzero committee [Preset: mainnet]                        OK
 + Trying to add a block twice tags the second as an error                                    OK
 + Trying to add a duplicate block from an old pruned epoch is tagged as an error             OK
 + Votes that cancel out are skipped [Preset: mainnet]                                        OK
 + Working with electra aggregates [Preset: mainnet]                                          OK
+```
+## Attestation pool genesis payload status [Preset: mainnet]
+```diff
++ Build on Gloas genesis block as empty                                                      OK
++ Build on genesis block before Gloas as full                                                OK
 ```
 ## Attestation pool gloas processing [Preset: mainnet]
 ```diff
@@ -161,6 +167,7 @@ AllTests-mainnet
 + Gloas columns arriving during payload import are persisted [Preset: mainnet]               OK
 + Gloas consecutive blocks accumulate missing envelopes [Preset: mainnet]                    OK
 + Gloas envelope added twice is a duplicate [Preset: mainnet]                                OK
++ Gloas proposal fcU follows the signed proposer preferences [Preset: mainnet]               OK
 + Gloas reverse order blocks with missing parent [Preset: mainnet]                           OK
 + Invalidate block root [Preset: mainnet]                                                    OK
 + Invalidate existing block root [Preset: mainnet]                                           OK
@@ -174,6 +181,7 @@ AllTests-mainnet
 ```diff
 + Don't re-download unviable blocks                                                          OK
 + Keep downloading parent chain even if we hit missing limit                                 OK
++ Keep new orphans after a reorg                                                             OK
 + No new missing/orphans while processing                                                    OK
 + Recursive missing parent                                                                   OK
 + Unviable smoke test                                                                        OK
@@ -354,6 +362,21 @@ AllTests-mainnet
 + Networking - Compute Columns for Custody Group - mainnet/fulu/networking/compute_columns_f OK
 + Networking - Compute Columns for Custody Group - mainnet/fulu/networking/compute_columns_f OK
 + Networking - Compute Columns for Custody Group - mainnet/fulu/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/gloas/networking/compute_columns_ OK
++ Networking - Compute Columns for Custody Group - mainnet/gloas/networking/compute_columns_ OK
++ Networking - Compute Columns for Custody Group - mainnet/gloas/networking/compute_columns_ OK
++ Networking - Compute Columns for Custody Group - mainnet/gloas/networking/compute_columns_ OK
++ Networking - Compute Columns for Custody Group - mainnet/gloas/networking/compute_columns_ OK
++ Networking - Compute Columns for Custody Group - mainnet/heze/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/heze/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/heze/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/heze/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/heze/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/izar/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/izar/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/izar/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/izar/networking/compute_columns_f OK
++ Networking - Compute Columns for Custody Group - mainnet/izar/networking/compute_columns_f OK
 + Networking - Get Custody Groups - mainnet/fulu/networking/get_custody_groups/pyspec_tests/ OK
 + Networking - Get Custody Groups - mainnet/fulu/networking/get_custody_groups/pyspec_tests/ OK
 + Networking - Get Custody Groups - mainnet/fulu/networking/get_custody_groups/pyspec_tests/ OK
@@ -365,6 +388,39 @@ AllTests-mainnet
 + Networking - Get Custody Groups - mainnet/fulu/networking/get_custody_groups/pyspec_tests/ OK
 + Networking - Get Custody Groups - mainnet/fulu/networking/get_custody_groups/pyspec_tests/ OK
 + Networking - Get Custody Groups - mainnet/fulu/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/gloas/networking/get_custody_groups/pyspec_tests OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/heze/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
++ Networking - Get Custody Groups - mainnet/izar/networking/get_custody_groups/pyspec_tests/ OK
 ```
 ## EIP-7594 Unit Tests
 ```diff
@@ -471,6 +527,10 @@ AllTests-mainnet
 + Malformed era file names are rejected                                                      OK
 + eraFileName round-trips through fromEraFile                                                OK
 ```
+## Error responses
+```diff
++ Response codes that are not in the specification                                           OK
+```
 ## Eth2 specific discovery tests
 ```diff
 + Attestation subnet query                                                                   OK
@@ -538,6 +598,16 @@ AllTests-mainnet
 + load capella state                                                                         OK
 + load deneb block                                                                           OK
 + load deneb state                                                                           OK
++ load electra block                                                                         OK
++ load electra state                                                                         OK
++ load fulu block                                                                            OK
++ load fulu state                                                                            OK
++ load gloas block                                                                           OK
++ load gloas state                                                                           OK
++ load heze block                                                                            OK
++ load heze state                                                                            OK
++ load izar block                                                                            OK
++ load izar state                                                                            OK
 + load phase0 block                                                                          OK
 + load phase0 state                                                                          OK
 + should raise on unknown data                                                               OK
@@ -627,6 +697,10 @@ AllTests-mainnet
 ```diff
 + validateBeaconBlock - Proposer equivocation                                                OK
 ```
+## Gossip validation - Gloas
+```diff
++ validateExecutionPayload - Block waits for its parent                                      OK
+```
 ## Graffiti management [Beacon Node] [Preset: mainnet]
 ```diff
 + Configuring the graffiti [Beacon Node] [Preset: mainnet]                                   OK
@@ -696,6 +770,12 @@ AllTests-mainnet
 ```diff
 + Heze upgrades to Izar at its epoch, then processes epochs                                  OK
 ```
+## Izar proposer keys
+```diff
++ Backfill from an Izar checkpoint                                                           OK
++ Backfill of blocks before Izar stops without BLS keys                                      OK
++ First Izar proposers while the head is from before Izar                                    OK
+```
 ## Key splitting
 ```diff
 + k < n                                                                                      OK
@@ -728,10 +808,13 @@ AllTests-mainnet
 + Altair at genesis                                                                          OK
 + Empty epochs after genesis                                                                 OK
 + Init from checkpoint                                                                       OK
++ Init from checkpoint - Incomplete periods                                                  OK
 + Light client Req/Resp is not served once PQ is scheduled                                   OK
 + Light client sync                                                                          OK
 + Pre-Altair                                                                                 OK
++ Reorg into later period                                                                    OK
 + Restart with backfill import                                                               OK
++ Restart with low sync committee participation                                              OK
 ```
 ## Light client block data [Preset: mainnet]
 ```diff
@@ -880,6 +963,12 @@ AllTests-mainnet
 + Sync committee selection proof signatures                                                  OK
 + Sync committee signed contribution and proof signatures                                    OK
 + Voluntary exit signatures                                                                  OK
++ XMSS attestation signatures                                                                OK
++ XMSS block signatures                                                                      OK
++ XMSS execution payload bid signatures                                                      OK
++ XMSS execution payload envelope signatures                                                 OK
++ XMSS payload attestation message signatures                                                OK
++ XMSS proposer preferences message signatures                                               OK
 + execution payload bid signatures                                                           OK
 + execution payload envelope signatures                                                      OK
 + payload attestation message signatures                                                     OK
@@ -1207,6 +1296,11 @@ AllTests-mainnet
 + sumByValidator orders validators by their first position                                   OK
 + sumByValidator sums the rewards of a validator with several positions                      OK
 ```
+## REST API utilities - validator status
+```diff
++ Balance does not matter before the withdrawable epoch                                      OK
++ Withdrawal status follows the balance, not the effective balance                           OK
+```
 ## REST encoding and decoding
 ```diff
 + Blob                                                                                       OK
@@ -1217,6 +1311,7 @@ AllTests-mainnet
 + BuilderConfig round-trip                                                                   OK
 + DenebSignedBlockContents decoding                                                          OK
 + GloasProducedBlockContents round-trip                                                      OK
++ JSON hex prefix and length                                                                 OK
 + JustificationBits                                                                          OK
 + KzgCommitment                                                                              OK
 + KzgProof                                                                                   OK
@@ -1372,7 +1467,9 @@ AllTests-mainnet
 ```
 ## Starting states
 ```diff
++ Checkpoint with missed epoch                                                               OK
 + Checkpoint with missed epoch start slot                                                    OK
++ Checkpoint with multiple missed epochs                                                     OK
 + Starting state without block                                                               OK
 ```
 ## State history
@@ -1539,6 +1636,14 @@ AllTests-mainnet
 + incremental construction                                                                   OK
 + one-shot construction                                                                      OK
 ```
+## Validators that differ between branches
+```diff
++ Blocks, side branch first                                                                  OK
++ Blocks, side branch last                                                                   OK
++ Only between the fork and its finalization                                                 OK
++ Same index, different validators                                                           OK
++ States with validators of another branch are not loaded                                    OK
+```
 ## Zero signature sanity checks
 ```diff
 + SSZ serialization roundtrip of SignedBeaconBlockHeader                                     OK
@@ -1644,6 +1749,34 @@ AllTests-mainnet
 + Vote for unknown block                                                                     OK
 + Vote in previous epoch                                                                     OK
 ```
+## leanXMSS generated vectors
+```diff
++ Consensus spec keys and signatures                                                         OK
++ Digests                                                                                    OK
++ Keys, caches and signatures                                                                OK
+```
+## leanXMSS hashing
+```diff
++ Batches match nimcrypto                                                                    OK
++ Batches of chains                                                                          OK
++ Digits and their sum                                                                       OK
++ Randomizers wrap around                                                                    OK
+```
+## leanXMSS keys and signatures
+```diff
++ Erased keys                                                                                OK
++ Every byte of a signature matters                                                          OK
++ Invalid caches                                                                             OK
++ Lifetime                                                                                   OK
++ Search for randomizers                                                                     OK
+```
+## leanXMSS reference vectors
+```diff
++ Key with all 2^32 leaves                                                                   OK
++ Reference signer                                                                           OK
++ Rejected signatures                                                                        OK
++ Specification                                                                              OK
+```
 ## lookupCgcFromPeer testing suite
 ```diff
 + Metadata cgc below CUSTODY_REQUIREMENT, valid ENR cgc                                      OK
@@ -1683,16 +1816,13 @@ AllTests-mainnet
 + Save [REMOTE] keystore after [REMOTE] keystore with different id                           OK
 + Save [REMOTE] keystore after [REMOTE] keystore with same id                                OK
 ```
-## state diff tests [Preset: mainnet]
-```diff
-+ random slot differences [Preset: mainnet]                                                  OK
-```
 ## subnet tracker
 ```diff
 + should register and prune PTC duties                                                       OK
 + should register stability subnets on attester duties                                       OK
 + should register sync committee duties                                                      OK
 + should subscribe to all subnets when flag is enabled                                       OK
++ should subscribe to the only attestation subnet in Izar                                    OK
 + should track PTC duties in slot bitmaps                                                    OK
 + should track proposals of validators without attestation duties                            OK
 + should update an epoch that shares its dependent root                                      OK

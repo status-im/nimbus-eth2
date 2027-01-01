@@ -4709,6 +4709,36 @@ ConsensusSpecPreset-mainnet
 ```
 ## EF - Izar - Transition  [Preset: mainnet]
 ```diff
++ EF - Izar - Transition - non_empty_historical_roots [Preset: mainnet]                      OK
++ EF - Izar - Transition - normal_transition [Preset: mainnet]                               OK
++ EF - Izar - Transition - simple_transition [Preset: mainnet]                               OK
++ EF - Izar - Transition - transition_earlier_forks_at_genesis [Preset: mainnet]             OK
++ EF - Izar - Transition - transition_exited_builder_with_more_payments_than_a_payload_pays  OK
++ EF - Izar - Transition - transition_exited_builder_with_payment_behind_refunds [Preset: ma OK
++ EF - Izar - Transition - transition_full_last_pre_fork_payload [Preset: mainnet]           OK
++ EF - Izar - Transition - transition_full_last_pre_fork_payload_registration_ignored [Prese OK
++ EF - Izar - Transition - transition_full_last_pre_fork_payload_with_pq_key_change [Preset: OK
++ EF - Izar - Transition - transition_invalid_attestation_targeting_epoch_before_upgrade [Pr OK
++ EF - Izar - Transition - transition_missing_first_post_block [Preset: mainnet]             OK
++ EF - Izar - Transition - transition_missing_last_pre_fork_block [Preset: mainnet]          OK
++ EF - Izar - Transition - transition_only_blocks_post_fork [Preset: mainnet]                OK
++ EF - Izar - Transition - transition_partial_withdrawal_of_pre_fork_voter [Preset: mainnet] OK
++ EF - Izar - Transition - transition_randomized_state [Preset: mainnet]                     OK
++ EF - Izar - Transition - transition_slashing_of_pre_fork_voter [Preset: mainnet]           OK
++ EF - Izar - Transition - transition_with_activation_at_fork_epoch [Preset: mainnet]        OK
++ EF - Izar - Transition - transition_with_attester_slashing_right_after_fork [Preset: mainn OK
++ EF - Izar - Transition - transition_with_attester_slashing_right_before_fork [Preset: main OK
++ EF - Izar - Transition - transition_with_btec_right_before_fork [Preset: mainnet]          OK
++ EF - Izar - Transition - transition_with_finality [Preset: mainnet]                        OK
++ EF - Izar - Transition - transition_with_leaking_at_fork [Preset: mainnet]                 OK
++ EF - Izar - Transition - transition_with_leaking_pre_fork [Preset: mainnet]                OK
++ EF - Izar - Transition - transition_with_no_attestations_until_after_fork [Preset: mainnet OK
++ EF - Izar - Transition - transition_with_non_empty_activation_queue [Preset: mainnet]      OK
++ EF - Izar - Transition - transition_with_proposer_slashing_right_after_fork [Preset: mainn OK
++ EF - Izar - Transition - transition_with_proposer_slashing_right_before_fork [Preset: main OK
++ EF - Izar - Transition - transition_with_random_half_participation [Preset: mainnet]       OK
++ EF - Izar - Transition - transition_with_random_three_quarters_participation [Preset: main OK
++ EF - Izar - Transition - transition_with_unregistered [Preset: mainnet]                    OK
 + [Invalid] EF - Izar - Transition - transition_invalid_attestation_targeting_epoch_before_u OK
 + [Valid]   EF - Izar - Transition - non_empty_historical_roots [Preset: mainnet]            OK
 + [Valid]   EF - Izar - Transition - normal_transition [Preset: mainnet]                     OK
@@ -6237,8 +6267,19 @@ ConsensusSpecPreset-mainnet
 + EF - altair - Rewards - full_random_without_leak_and_current_exit_0 [Preset: mainnet]      OK
 + EF - altair - Rewards - half_full [Preset: mainnet]                                        OK
 + EF - altair - Rewards - half_full_leak [Preset: mainnet]                                   OK
++ EF - altair - Rewards - half_zero_half_random_inactivity_scores [Preset: mainnet]          OK
++ EF - altair - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: mainnet]  OK
 + EF - altair - Rewards - quarter_full [Preset: mainnet]                                     OK
 + EF - altair - Rewards - quarter_full_leak [Preset: mainnet]                                OK
++ EF - altair - Rewards - random_high_inactivity_scores [Preset: mainnet]                    OK
++ EF - altair - Rewards - random_high_inactivity_scores_leaking [Preset: mainnet]            OK
++ EF - altair - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: mainnet]   OK
++ EF - altair - Rewards - random_inactivity_scores_0 [Preset: mainnet]                       OK
++ EF - altair - Rewards - random_inactivity_scores_1 [Preset: mainnet]                       OK
++ EF - altair - Rewards - random_inactivity_scores_leaking_0 [Preset: mainnet]               OK
++ EF - altair - Rewards - random_inactivity_scores_leaking_1 [Preset: mainnet]               OK
++ EF - altair - Rewards - random_inactivity_scores_low_balances_0 [Preset: mainnet]          OK
++ EF - altair - Rewards - random_inactivity_scores_low_balances_1 [Preset: mainnet]          OK
 + EF - altair - Rewards - some_very_low_effective_balances_that_attested [Preset: mainnet]   OK
 + EF - altair - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: mainn OK
 + EF - altair - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: main OK
@@ -6464,8 +6505,19 @@ ConsensusSpecPreset-mainnet
 + EF - bellatrix - Rewards - full_random_without_leak_and_current_exit_0 [Preset: mainnet]   OK
 + EF - bellatrix - Rewards - half_full [Preset: mainnet]                                     OK
 + EF - bellatrix - Rewards - half_full_leak [Preset: mainnet]                                OK
++ EF - bellatrix - Rewards - half_zero_half_random_inactivity_scores [Preset: mainnet]       OK
++ EF - bellatrix - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: mainne OK
 + EF - bellatrix - Rewards - quarter_full [Preset: mainnet]                                  OK
 + EF - bellatrix - Rewards - quarter_full_leak [Preset: mainnet]                             OK
++ EF - bellatrix - Rewards - random_high_inactivity_scores [Preset: mainnet]                 OK
++ EF - bellatrix - Rewards - random_high_inactivity_scores_leaking [Preset: mainnet]         OK
++ EF - bellatrix - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: mainnet OK
++ EF - bellatrix - Rewards - random_inactivity_scores_0 [Preset: mainnet]                    OK
++ EF - bellatrix - Rewards - random_inactivity_scores_1 [Preset: mainnet]                    OK
++ EF - bellatrix - Rewards - random_inactivity_scores_leaking_0 [Preset: mainnet]            OK
++ EF - bellatrix - Rewards - random_inactivity_scores_leaking_1 [Preset: mainnet]            OK
++ EF - bellatrix - Rewards - random_inactivity_scores_low_balances_0 [Preset: mainnet]       OK
++ EF - bellatrix - Rewards - random_inactivity_scores_low_balances_1 [Preset: mainnet]       OK
 + EF - bellatrix - Rewards - some_very_low_effective_balances_that_attested [Preset: mainnet OK
 + EF - bellatrix - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: ma OK
 + EF - bellatrix - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: m OK
@@ -6694,8 +6746,19 @@ ConsensusSpecPreset-mainnet
 + EF - capella - Rewards - full_random_without_leak_and_current_exit_0 [Preset: mainnet]     OK
 + EF - capella - Rewards - half_full [Preset: mainnet]                                       OK
 + EF - capella - Rewards - half_full_leak [Preset: mainnet]                                  OK
++ EF - capella - Rewards - half_zero_half_random_inactivity_scores [Preset: mainnet]         OK
++ EF - capella - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: mainnet] OK
 + EF - capella - Rewards - quarter_full [Preset: mainnet]                                    OK
 + EF - capella - Rewards - quarter_full_leak [Preset: mainnet]                               OK
++ EF - capella - Rewards - random_high_inactivity_scores [Preset: mainnet]                   OK
++ EF - capella - Rewards - random_high_inactivity_scores_leaking [Preset: mainnet]           OK
++ EF - capella - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: mainnet]  OK
++ EF - capella - Rewards - random_inactivity_scores_0 [Preset: mainnet]                      OK
++ EF - capella - Rewards - random_inactivity_scores_1 [Preset: mainnet]                      OK
++ EF - capella - Rewards - random_inactivity_scores_leaking_0 [Preset: mainnet]              OK
++ EF - capella - Rewards - random_inactivity_scores_leaking_1 [Preset: mainnet]              OK
++ EF - capella - Rewards - random_inactivity_scores_low_balances_0 [Preset: mainnet]         OK
++ EF - capella - Rewards - random_inactivity_scores_low_balances_1 [Preset: mainnet]         OK
 + EF - capella - Rewards - some_very_low_effective_balances_that_attested [Preset: mainnet]  OK
 + EF - capella - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: main OK
 + EF - capella - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: mai OK
@@ -6936,8 +6999,19 @@ ConsensusSpecPreset-mainnet
 + EF - deneb - Rewards - full_random_without_leak_and_current_exit_0 [Preset: mainnet]       OK
 + EF - deneb - Rewards - half_full [Preset: mainnet]                                         OK
 + EF - deneb - Rewards - half_full_leak [Preset: mainnet]                                    OK
++ EF - deneb - Rewards - half_zero_half_random_inactivity_scores [Preset: mainnet]           OK
++ EF - deneb - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: mainnet]   OK
 + EF - deneb - Rewards - quarter_full [Preset: mainnet]                                      OK
 + EF - deneb - Rewards - quarter_full_leak [Preset: mainnet]                                 OK
++ EF - deneb - Rewards - random_high_inactivity_scores [Preset: mainnet]                     OK
++ EF - deneb - Rewards - random_high_inactivity_scores_leaking [Preset: mainnet]             OK
++ EF - deneb - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: mainnet]    OK
++ EF - deneb - Rewards - random_inactivity_scores_0 [Preset: mainnet]                        OK
++ EF - deneb - Rewards - random_inactivity_scores_1 [Preset: mainnet]                        OK
++ EF - deneb - Rewards - random_inactivity_scores_leaking_0 [Preset: mainnet]                OK
++ EF - deneb - Rewards - random_inactivity_scores_leaking_1 [Preset: mainnet]                OK
++ EF - deneb - Rewards - random_inactivity_scores_low_balances_0 [Preset: mainnet]           OK
++ EF - deneb - Rewards - random_inactivity_scores_low_balances_1 [Preset: mainnet]           OK
 + EF - deneb - Rewards - some_very_low_effective_balances_that_attested [Preset: mainnet]    OK
 + EF - deneb - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: mainne OK
 + EF - deneb - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: mainn OK
@@ -7258,8 +7332,19 @@ ConsensusSpecPreset-mainnet
 + EF - electra - Rewards - full_random_without_leak_and_current_exit_0 [Preset: mainnet]     OK
 + EF - electra - Rewards - half_full [Preset: mainnet]                                       OK
 + EF - electra - Rewards - half_full_leak [Preset: mainnet]                                  OK
++ EF - electra - Rewards - half_zero_half_random_inactivity_scores [Preset: mainnet]         OK
++ EF - electra - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: mainnet] OK
 + EF - electra - Rewards - quarter_full [Preset: mainnet]                                    OK
 + EF - electra - Rewards - quarter_full_leak [Preset: mainnet]                               OK
++ EF - electra - Rewards - random_high_inactivity_scores [Preset: mainnet]                   OK
++ EF - electra - Rewards - random_high_inactivity_scores_leaking [Preset: mainnet]           OK
++ EF - electra - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: mainnet]  OK
++ EF - electra - Rewards - random_inactivity_scores_0 [Preset: mainnet]                      OK
++ EF - electra - Rewards - random_inactivity_scores_1 [Preset: mainnet]                      OK
++ EF - electra - Rewards - random_inactivity_scores_leaking_0 [Preset: mainnet]              OK
++ EF - electra - Rewards - random_inactivity_scores_leaking_1 [Preset: mainnet]              OK
++ EF - electra - Rewards - random_inactivity_scores_low_balances_0 [Preset: mainnet]         OK
++ EF - electra - Rewards - random_inactivity_scores_low_balances_1 [Preset: mainnet]         OK
 + EF - electra - Rewards - some_very_low_effective_balances_that_attested [Preset: mainnet]  OK
 + EF - electra - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: main OK
 + EF - electra - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: mai OK
@@ -7601,8 +7686,19 @@ ConsensusSpecPreset-mainnet
 + EF - fulu - Rewards - full_random_without_leak_and_current_exit_0 [Preset: mainnet]        OK
 + EF - fulu - Rewards - half_full [Preset: mainnet]                                          OK
 + EF - fulu - Rewards - half_full_leak [Preset: mainnet]                                     OK
++ EF - fulu - Rewards - half_zero_half_random_inactivity_scores [Preset: mainnet]            OK
++ EF - fulu - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: mainnet]    OK
 + EF - fulu - Rewards - quarter_full [Preset: mainnet]                                       OK
 + EF - fulu - Rewards - quarter_full_leak [Preset: mainnet]                                  OK
++ EF - fulu - Rewards - random_high_inactivity_scores [Preset: mainnet]                      OK
++ EF - fulu - Rewards - random_high_inactivity_scores_leaking [Preset: mainnet]              OK
++ EF - fulu - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: mainnet]     OK
++ EF - fulu - Rewards - random_inactivity_scores_0 [Preset: mainnet]                         OK
++ EF - fulu - Rewards - random_inactivity_scores_1 [Preset: mainnet]                         OK
++ EF - fulu - Rewards - random_inactivity_scores_leaking_0 [Preset: mainnet]                 OK
++ EF - fulu - Rewards - random_inactivity_scores_leaking_1 [Preset: mainnet]                 OK
++ EF - fulu - Rewards - random_inactivity_scores_low_balances_0 [Preset: mainnet]            OK
++ EF - fulu - Rewards - random_inactivity_scores_low_balances_1 [Preset: mainnet]            OK
 + EF - fulu - Rewards - some_very_low_effective_balances_that_attested [Preset: mainnet]     OK
 + EF - fulu - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: mainnet OK
 + EF - fulu - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: mainne OK
@@ -7953,8 +8049,19 @@ ConsensusSpecPreset-mainnet
 + EF - gloas - Rewards - full_random_without_leak_and_current_exit_0 [Preset: mainnet]       OK
 + EF - gloas - Rewards - half_full [Preset: mainnet]                                         OK
 + EF - gloas - Rewards - half_full_leak [Preset: mainnet]                                    OK
++ EF - gloas - Rewards - half_zero_half_random_inactivity_scores [Preset: mainnet]           OK
++ EF - gloas - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: mainnet]   OK
 + EF - gloas - Rewards - quarter_full [Preset: mainnet]                                      OK
 + EF - gloas - Rewards - quarter_full_leak [Preset: mainnet]                                 OK
++ EF - gloas - Rewards - random_high_inactivity_scores [Preset: mainnet]                     OK
++ EF - gloas - Rewards - random_high_inactivity_scores_leaking [Preset: mainnet]             OK
++ EF - gloas - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: mainnet]    OK
++ EF - gloas - Rewards - random_inactivity_scores_0 [Preset: mainnet]                        OK
++ EF - gloas - Rewards - random_inactivity_scores_1 [Preset: mainnet]                        OK
++ EF - gloas - Rewards - random_inactivity_scores_leaking_0 [Preset: mainnet]                OK
++ EF - gloas - Rewards - random_inactivity_scores_leaking_1 [Preset: mainnet]                OK
++ EF - gloas - Rewards - random_inactivity_scores_low_balances_0 [Preset: mainnet]           OK
++ EF - gloas - Rewards - random_inactivity_scores_low_balances_1 [Preset: mainnet]           OK
 + EF - gloas - Rewards - some_very_low_effective_balances_that_attested [Preset: mainnet]    OK
 + EF - gloas - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: mainne OK
 + EF - gloas - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: mainn OK
@@ -8306,8 +8413,19 @@ ConsensusSpecPreset-mainnet
 + EF - heze - Rewards - full_random_without_leak_and_current_exit_0 [Preset: mainnet]        OK
 + EF - heze - Rewards - half_full [Preset: mainnet]                                          OK
 + EF - heze - Rewards - half_full_leak [Preset: mainnet]                                     OK
++ EF - heze - Rewards - half_zero_half_random_inactivity_scores [Preset: mainnet]            OK
++ EF - heze - Rewards - half_zero_half_random_inactivity_scores_leaking [Preset: mainnet]    OK
 + EF - heze - Rewards - quarter_full [Preset: mainnet]                                       OK
 + EF - heze - Rewards - quarter_full_leak [Preset: mainnet]                                  OK
++ EF - heze - Rewards - random_high_inactivity_scores [Preset: mainnet]                      OK
++ EF - heze - Rewards - random_high_inactivity_scores_leaking [Preset: mainnet]              OK
++ EF - heze - Rewards - random_high_inactivity_scores_leaking_8_epochs [Preset: mainnet]     OK
++ EF - heze - Rewards - random_inactivity_scores_0 [Preset: mainnet]                         OK
++ EF - heze - Rewards - random_inactivity_scores_1 [Preset: mainnet]                         OK
++ EF - heze - Rewards - random_inactivity_scores_leaking_0 [Preset: mainnet]                 OK
++ EF - heze - Rewards - random_inactivity_scores_leaking_1 [Preset: mainnet]                 OK
++ EF - heze - Rewards - random_inactivity_scores_low_balances_0 [Preset: mainnet]            OK
++ EF - heze - Rewards - random_inactivity_scores_low_balances_1 [Preset: mainnet]            OK
 + EF - heze - Rewards - some_very_low_effective_balances_that_attested [Preset: mainnet]     OK
 + EF - heze - Rewards - some_very_low_effective_balances_that_attested_leak [Preset: mainnet OK
 + EF - heze - Rewards - some_very_low_effective_balances_that_did_not_attest [Preset: mainne OK

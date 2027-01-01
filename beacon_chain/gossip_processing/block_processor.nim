@@ -717,7 +717,8 @@ proc verifyEnvelope(
   let builderKey =
     withState(dag.headState):
       when consensusFork >= ConsensusFork.Gloas and
-          consensusFork != ConsensusFork.Izar:
+          (consensusFork >= ConsensusFork.Izar) ==
+            (typeof(signedEnvelope).kind >= ConsensusFork.Izar):
         if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
           forkyState.data.validators.item(
             signedBlock.message.proposer_index).pubkey
@@ -1133,7 +1134,6 @@ proc addBlock*(
         let parent = dag.getBlockRef(blck.message.parent_root)
         if parent.isSome and parent.get.slot != GENESIS_SLOT and
             parent.get.slot.epoch >= dag.cfg.GLOAS_FORK_EPOCH and
-            parent.get.root notin self.envelopeQuarantine[].missing and
             not dag.db.containsExecutionPayloadEnvelope(parent.get.root):
           self.envelopeQuarantine[].addMissing(parent.get.root)
 

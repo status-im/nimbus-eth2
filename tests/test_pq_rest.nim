@@ -16,21 +16,21 @@ import
 
 func testPubkey(fill: byte): XMSSPubkey =
   var res: XMSSPubkey
-  for i in 0 ..< res.blob.len:
-    res.blob[i] = fill
+  for i in 0 ..< res.data.len:
+    res.data[i] = fill
   res
 
 func testSignature(fill: byte): XMSSSignature =
   var res: XMSSSignature
-  for i in 0 ..< res.blob.len:
-    res.blob[i] = fill + byte(i mod 7)
+  for i in 0 ..< res.data.len:
+    res.data[i] = fill + byte(i mod 7)
   res
 
 func testVrfProof(): VRFProof =
   var res: VRFProof
   for i in 0 ..< res.len:
-    for j in 0 ..< res[i].blob.len:
-      res[i].blob[j] = byte((i * res[i].blob.len + j) mod 251)
+    for j in 0 ..< res[i].data.len:
+      res[i].data[j] = byte((i * res[i].data.len + j) mod 251)
   res
 
 func testAttestationData(): AttestationData =
@@ -186,7 +186,7 @@ proc restEncodingTests() =
         SSZ.decode(SSZ.encode(attestation), izar.Attestation) == attestation
         # [Modified in Izar:EIP8558] One signature for each attester
         node["signature"].len == 2
-        node["signature"][0].getStr() == "0x" & toHex(testSignature(5).blob)
+        node["signature"][0].getStr() == "0x" & toHex(testSignature(5).data)
 
     test "Produced block":
       var contents = PqProducedBlockContents()

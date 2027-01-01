@@ -130,13 +130,12 @@ let
   testStates = block:
     var res: array[ConsensusFork, seq[ref ForkedHashedBeaconState]]
     for consensusFork in ConsensusFork:
+      if consensusFork >= ConsensusFork.Izar:
+        debugIzarComment "needs the Izar state transition"
+        continue
       res[consensusFork] = cfg.getTestStates(consensusFork)
     res
-debugHezeComment "..."
-# A PQ state comes from PQ genesis: without EIP-8483 registrations, upgrading
-# to PQ exits every validator, so there are no PQ states to test here
-doAssert ConsensusFork.Izar == high(ConsensusFork)
-doAssert testStates.toOpenArray(0, testStates.len - 3).allIt(it.len > 8)
+doAssert testStates.toOpenArray(0, testStates.len - 2).allIt(it.len > 8)
 
 suite "Beacon chain DB" & preset():
   test "empty database" & preset():

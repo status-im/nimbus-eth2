@@ -201,7 +201,7 @@ To change the number of validators and nodes:
 make VALIDATORS=192 NODES=6 USER_NODES=1 local-testnet-minimal
 ```
 
-If you’d like to see the nodes running on separated sub-terminals inside one big window, install [Multitail](https://www.vanheusden.com/multitail/) (if you're on a Mac, follow the instructions [here](https://brewinstall.org/Install-multitail-on-Mac-with-Brew/)), then:
+If you’d like to see the nodes running on separated sub-terminals inside one big window, install [Multitail](https://www.vanheusden.com/multitail/) (if you're on a Mac, install it with [Homebrew](https://formulae.brew.sh/formula/multitail)), then:
 
 
 ```
@@ -234,14 +234,14 @@ Experiment with changing the number of slots, validators, etc. to get different 
 
 The most important options are:
 
-- `slots`: the number of slots to run the simulation for (default 192)
-- `validators`: the number of validators (default 6400)
-- `attesterRatio`: the expected fraction of attesters that actually do their work for every slot (default 0.73)
+- `slots`: the number of slots to run the simulation for (default 191)
+- `validators`: the number of validators (default 16000)
+- `attesterRatio`: the expected fraction of attesters that actually do their work for every slot (default 0.82)
 
-For example, to run the block simulator for 384 slots, with 20,000 validators, and an average of 66% of attesters doing their work every slot, run:
+For example, to run the block simulator for 191 slots, with 20,000 validators, and an average of 75% of attesters doing their work every slot, run:
 
 ```
-build/block_sim --slots=384 --validators=20000 --attesterRatio=0.66
+build/block_sim --slots=191 --validators=20000 --attesterRatio=0.75
 ```
 
 ## Sync from a specific peer

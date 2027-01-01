@@ -27,7 +27,7 @@ const
     ## Limit space and cpu usage on signature verification
 
 type
-  OrphanCacheKey = (Eth2Digest, uint64, ValidatorSig)
+  OrphanCacheKey = (Eth2Digest, uint64, Eth2Digest)
   OrphanRecord = object
     trusted: bool
       ## It is set to true when there is source from gossip validated, by root
@@ -63,18 +63,11 @@ type
       ## This asynchronous event is triggered when a new orphaned block is added
       ## to the quarantine.
 
-func orphanSigKey(signature: ValidatorSig): ValidatorSig = signature
-
-func orphanSigKey(signature: XMSSSignature): ValidatorSig =
-  var res: ValidatorSig
-  res.blob[0 ..< 32] = eth2digest(signature.blob).data
-  res
-
 template toOrphanCacheKey(
     envelope: ForkySignedExecutionPayloadEnvelope): OrphanCacheKey =
   (
     envelope.message.beacon_block_root,
-    envelope.message.builder_index, envelope.signature.orphanSigKey,
+    envelope.message.builder_index, eth2digest(envelope.signature.toRaw()),
   )
 
 template withEnvelope(record: OrphanRecord, body: untyped): untyped =

@@ -13,17 +13,17 @@ import
   ./[fork_choice_types, proto_array]
 
 from ../spec/datatypes/gloas import
-  ExecutionPayloadBid, PAYLOAD_TIMELY_THRESHOLD,
-  DATA_AVAILABILITY_TIMELY_THRESHOLD
+  DATA_AVAILABILITY_THRESHOLD_DENOMINATOR, ExecutionPayloadBid,
+  PAYLOAD_TIMELY_THRESHOLD_DENOMINATOR
 
 func mgetPtcTally*(
-    self: var ForkChoiceBackend, root: Eth2Digest,
-    slot: Slot): ptr PtcVoteTally =
+    self: var ForkChoiceBackend, root: Eth2Digest, slot: Slot,
+    ptc_size: uint64): ptr PtcVoteTally =
   template bucket: untyped = self.ptc_votes[int(slot mod 2'u64)]
   if bucket.slot != slot:
     bucket.slot = slot
     bucket.tallies.clear()
-  addr bucket.tallies.mgetOrPut(root, PtcVoteTally())
+  addr bucket.tallies.mgetOrPut(root, PtcVoteTally(ptc_size: ptc_size))
 
 func getPtcTally*(self: var ForkChoiceBackend, root: Eth2Digest): PtcVoteTally =
   for bucket in self.ptc_votes.mitems:
@@ -31,15 +31,7 @@ func getPtcTally*(self: var ForkChoiceBackend, root: Eth2Digest): PtcVoteTally =
       return tally[]
   default(PtcVoteTally)
 
-func threshold(tally: PtcVoteTally, ptc_size_threshold: uint64): uint64 =
-  ## `ptc_size // 2`: the threshold of a PTC of `PTC_SIZE`, or that of the
-  ## PTC the votes of ``tally`` are of.
-  if tally.ptc_size == 0 or tally.ptc_size == PTC_SIZE.int:
-    ptc_size_threshold
-  else:
-    tally.ptc_size.uint64 div 2
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-payload_timeliness
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/fork-choice.md#new-payload_timeliness
 func payload_timeliness*(
     self: var ForkChoiceBackend, root: Eth2Digest, timely: bool): bool =
   # Return whether the execution payload for the beacon block with root ``root``
@@ -55,9 +47,9 @@ func payload_timeliness*(
   for i in 0 ..< tally.voted.len:
     if tally.voted[i] and tally.present[i] == timely:
       inc count
-  count > tally.threshold(PAYLOAD_TIMELY_THRESHOLD)
+  count > tally.ptc_size div PAYLOAD_TIMELY_THRESHOLD_DENOMINATOR
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-payload_data_availability
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/fork-choice.md#new-payload_data_availability
 func payload_data_availability*(
     self: var ForkChoiceBackend, root: Eth2Digest, available: bool): bool =
   # Return whether the blob data for the beacon block with root ``root`` is
@@ -73,35 +65,44 @@ func payload_data_availability*(
   for i in 0 ..< tally.voted.len:
     if tally.voted[i] and tally.available[i] == available:
       inc count
-  count > tally.threshold(DATA_AVAILABILITY_TIMELY_THRESHOLD)
+  count > tally.ptc_size div DATA_AVAILABILITY_THRESHOLD_DENOMINATOR
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-should_extend_payload
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork-choice.md#new-has_payload_vote_margin
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/fork-choice.md#new-has_payload_vote_margin
 func has_payload_vote_margin(
     tally: PtcVoteTally, votes: BitArray[int PTC_SIZE]): bool =
-  ## Whether the votes in favor exceed those against by more than
-  ## ``PROPOSER_SCORE_BOOST`` percent of the PTC.
-  var score = 0
+  ## Return whether the votes in favor exceed those against by more than
+  ## ``PROPOSER_SCORE_BOOST`` percent of ``votes``.
+  var score = 0'i64
   for i in 0 ..< tally.ptc_size:
-    if tally.voted[i]:
-      if votes[i]: inc score else: dec score
-  score > tally.ptc_size * PROPOSER_SCORE_BOOST.int div 100
+    if not tally.voted[i]:
+      continue
+    if votes[i]:
+      inc score
+    else:
+      dec score
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork-choice.md#modified-should_extend_payload
+  score > (tally.ptc_size * PROPOSER_SCORE_BOOST div 100).int64
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/fork-choice.md#new-should_extend_payload
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/fork-choice.md#modified-should_extend_payload
 func should_extend_payload*(
-    self: var ForkChoiceBackend, root: Eth2Digest): bool =
+    self: var ForkChoiceBackend, cfg: RuntimeConfig, root: Eth2Digest): bool =
+  let slot = self.proto_array.slot(root).valueOr:
+    return false
   if root notin self.proto_array.fullBlockIndices:
     return false
-  if not (self.payload_timeliness(root, timely = true) and
-      self.payload_data_availability(root, available = true)):
-    return false
-  let tally = self.getPtcTally(root)
-  if tally.isPq:
-    # [New in Izar:EIP8558] Blocks carry no PTC votes, so a PTC member can
-    # equivocate: the PTC overrules the proposer only with a margin
-    return has_payload_vote_margin(tally, tally.present) and
-      has_payload_vote_margin(tally, tally.available)
-  true
+  let
+    tally = self.getPtcTally(root)
+    is_izar = slot.epoch >= cfg.IZAR_FORK_EPOCH
+    payload_is_timely =
+      self.payload_timeliness(root, timely = true) and
+      # [New in Izar:EIP8558]
+      (not is_izar or tally.has_payload_vote_margin(tally.present))
+    payload_data_is_available =
+      self.payload_data_availability(root, available = true) and
+      # [New in Izar:EIP8558]
+      (not is_izar or tally.has_payload_vote_margin(tally.available))
+  payload_is_timely and payload_data_is_available
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-should_build_on_full
 func should_build_on_full*(
@@ -125,8 +126,8 @@ proc should_build_on_full*(
   if head.slot.epoch < dag.cfg.GLOAS_FORK_EPOCH:
     return true
   if head.slot == GENESIS_SLOT:
-    # The bid of a Gloas genesis state commits to no payload: build on it as
-    # empty, i.e. on the bid's `parent_block_hash`
+    # A Gloas genesis block has no payload. Its bid has an empty `block_hash`,
+    # and the EL genesis block as `parent_block_hash`: build on the latter
     return false
   self.backend.should_build_on_full(head.root, full, wallSlot)
 
@@ -185,7 +186,7 @@ proc is_head_weak(
 
   head_weight < reorg_threshold
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/fork-choice.md#new-should_apply_proposer_boost
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/fork-choice.md#new-should_apply_proposer_boost
 proc should_apply_proposer_boost*(
     self: var ForkChoice, dag: ChainDAGRef): bool =
   template proposer_root: untyped = self.checkpoints.proposer_boost_root
@@ -212,7 +213,7 @@ proc should_apply_proposer_boost*(
   # there are no early equivocations
   let parentBlck = dag.getBlockRef(parent_node.bid.root).valueOr:
     return true
-  let parentProposer = dag.getProposer(
+  let parentProposer = dag.getProposerIndex(
       parentBlck, parent_node.bid.slot).valueOr:
     return true
 
@@ -220,13 +221,15 @@ proc should_apply_proposer_boost*(
     if root == parent_node.bid.root: continue
     let candBlck = dag.getBlockRef(root).valueOr: continue
     if candBlck.slot != parent_node.bid.slot: continue
-    let candProposer = dag.getProposer(candBlck, candBlck.slot).valueOr: continue
+    let candProposer = dag.getProposerIndex(candBlck, candBlck.slot).valueOr:
+      continue
     if candProposer == parentProposer:
       return false
 
   true
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.4/specs/gloas/fork-choice.md#new-on_payload_attestation_message
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/gloas/fork-choice.md#new-on_payload_attestation_message
+# https://github.com/ethereum/consensus-specs/blob/v1.7.4/specs/izar/fork-choice.md#modified-on_payload_attestation_message
 proc on_payload_attestation_message*(
     self: var ForkChoice,
     dag: ChainDAGRef,
@@ -271,9 +274,8 @@ proc on_payload_attestation_message*(
   for ptc_index, vidx in enumerate(epochRef.get_ptc(slot)):
     if vidx == valIdx:
       if tally.isNil:
-        tally = self.backend.mgetPtcTally(beacon_block_root, slot)
-        tally.ptc_size = epochRef.ptc[slot.since_epoch_start].len
-        tally.isPq = epochRef.shufflingRef.isPq
+        tally = self.backend.mgetPtcTally(
+          beacon_block_root, slot, epochRef.ptc_size)
       tally.voted[ptc_index] = true
       tally.present[ptc_index] = data.payload_present
       tally.available[ptc_index] = data.blob_data_available

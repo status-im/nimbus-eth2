@@ -576,8 +576,7 @@ proc registerEpochInfo*(
             validator = id
 
 
-      when state isnot phase0.BeaconState and state isnot izar.BeaconState:
-        # altair+, except PQ which has no sync committees
+      when typeof(state).kind in ConsensusFork.Altair ..< ConsensusFork.Izar:
         # Indicates the number of sync committee signatures that made it into
         # a sync aggregate in the current_epoch (state.epoch - 1).
         # Note: Unlike attestations, sync committee signatures must be included in the
@@ -628,17 +627,16 @@ proc registerEpochInfo*(
 
 proc registerState*(self: var ValidatorMonitor, state: ForkyBeaconState) =
   # Update indices for the validators we're monitoring
-  # TODO PQ: monitors are keyed by BLS public key; PQ validators are not
-  #      discovered from the state
-  when state isnot izar.BeaconState:
-    for v in self.knownValidators..<state.validators.len:
+  for v in self.knownValidators..<state.validators.len:
+    when typeof(state).kind < ConsensusFork.Izar:
       self.monitors.withValue(state.validators[v].pubkey, monitor):
         monitor[][].index = Opt.some(ValidatorIndex(v))
         self.indices[uint64(v)] = monitor[]
 
         info "Started monitoring validator",
-          validator = monitor[][].id, pubkey = state.validators[v].pubkey,
-          index = v
+          validator = monitor[][].id, pubkey = state.validators[v].pubkey, index = v
+    else:
+      debugIzarComment "monitors are keyed by BLS pubkey"
 
   self.knownValidators = state.validators.len
 

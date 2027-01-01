@@ -112,9 +112,16 @@ proc submitSignedBeaconBlockPlain*(
   meth: MethodPost, connection: {Dedicated, Close}.}
   ## https://github.com/ethereum/builder-specs/blob/78a5546d9d8253beabf7db8baf988a58abdec87f/apis/builder/beacon_blocks.yaml
 
+proc submitSignedBeaconBlockPlain*(
+    body: heze.SignedBeaconBlock,
+): RestPlainResponse {.
+  rest, endpoint: "/eth/v1/builder/beacon_blocks",
+  meth: MethodPost, connection: {Dedicated, Close}.}
+  ## https://github.com/ethereum/builder-specs/blob/78a5546d9d8253beabf7db8baf988a58abdec87f/apis/builder/beacon_blocks.yaml
+
 proc submitSignedBeaconBlock*(
     client: RestClientRef,
-    body: gloas.SignedBeaconBlock,
+    body: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
 ): Future[RestPlainResponse] {.
   async: (raises: [CancelledError, RestEncodingError, RestDnsResolveError,
                    RestCommunicationError], raw: true).} =

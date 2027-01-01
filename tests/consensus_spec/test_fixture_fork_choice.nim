@@ -9,6 +9,7 @@
 {.used.}
 
 import
+  std/json,
   # Status libraries
   chronicles,
   taskpools,
@@ -24,9 +25,6 @@ import
   ../testutil, ../testdbutil,
   ./fixtures_utils, ./os_ops
 
-from std/json import
-  JsonNode, JsonNodeKind, getBool, getInt, getStr, hasKey, items, len, pairs,
-  `$`, `[]`, `{}`
 from std/sequtils import mapIt, toSeq
 from std/strutils import contains, rsplit
 from stew/byteutils import fromHex
@@ -63,10 +61,10 @@ type
     opOnGloasExecutionPayload
     opOnHezeExecutionPayload
     opOnPayloadAttestation
-    opOnPqAttestation
-    opOnPqAttesterSlashing
-    opOnPqExecutionPayload
-    opOnPqPayloadAttestation
+    opOnIzarAttestation
+    opOnIzarAttesterSlashing
+    opOnIzarExecutionPayload
+    opOnIzarPayloadAttestation
     opChecks
 
   BlobData = object
@@ -102,14 +100,14 @@ type
       hezeExecutionPayload: heze.SignedExecutionPayloadEnvelope
     of opOnPayloadAttestation:
       payloadAttestation: gloas.PayloadAttestationMessage
-    of opOnPqAttestation:
-      pqAtt: izar.Attestation
-    of opOnPqAttesterSlashing:
-      pqAttesterSlashing: izar.AttesterSlashing
-    of opOnPqExecutionPayload:
-      pqExecutionPayload: PqSignedExecutionPayloadEnvelope
-    of opOnPqPayloadAttestation:
-      pqPayloadAttestation: PqPayloadAttestationMessage
+    of opOnIzarAttestation:
+      izarAtt: izar.Attestation
+    of opOnIzarAttesterSlashing:
+      izarAttesterSlashing: izar.AttesterSlashing
+    of opOnIzarExecutionPayload:
+      izarExecutionPayload: izar.SignedExecutionPayloadEnvelope
+    of opOnIzarPayloadAttestation:
+      izarPayloadAttestation: izar.PayloadAttestationMessage
     of opChecks:
       checks: JsonNode
 
@@ -149,10 +147,9 @@ proc loadOps(
         tick: step["tick"].getInt())
     elif step.hasKey"attestation":
       let filename = step["attestation"].getStr()
-      if fork == ConsensusFork.Izar:
-        result.add Operation(
-          kind: opOnPqAttestation, pqAtt: parseTest(
-            path/filename & ".ssz_snappy", SSZ, izar.Attestation))
+      if fork >= ConsensusFork.Izar:
+        result.add Operation(kind: opOnIzarAttestation, izarAtt: parseTest(
+          path/filename & ".ssz_snappy", SSZ, izar.Attestation))
       elif fork >= ConsensusFork.Electra:
         result.add Operation(
           kind: opOnElectraAttestation, electraAtt: parseTest(
@@ -202,9 +199,9 @@ proc loadOps(
           columns: columns)
     elif step.hasKey"attester_slashing":
       let filename = step["attester_slashing"].getStr()
-      if fork == ConsensusFork.Izar:
-        result.add Operation(kind: opOnPqAttesterSlashing,
-          pqAttesterSlashing: parseTest(
+      if fork >= ConsensusFork.Izar:
+        result.add Operation(kind: opOnIzarAttesterSlashing,
+          izarAttesterSlashing: parseTest(
             path/filename & ".ssz_snappy", SSZ, izar.AttesterSlashing))
       elif fork >= ConsensusFork.Electra:
         result.add Operation(kind: opOnElectraAttesterSlashing,
@@ -223,11 +220,11 @@ proc loadOps(
             step["payload_status"]["latest_valid_hash"].getStr()))
     elif step.hasKey"execution_payload":
       let filename = step["execution_payload"].getStr()
-      if fork == ConsensusFork.Izar:
-        result.add Operation(kind: opOnPqExecutionPayload,
-          pqExecutionPayload: parseTest(
+      if fork >= ConsensusFork.Izar:
+        result.add Operation(kind: opOnIzarExecutionPayload,
+          izarExecutionPayload: parseTest(
             path/filename & ".ssz_snappy", SSZ,
-            PqSignedExecutionPayloadEnvelope))
+            izar.SignedExecutionPayloadEnvelope))
       elif fork >= ConsensusFork.Heze:
         result.add Operation(kind: opOnHezeExecutionPayload,
           hezeExecutionPayload: parseTest(
@@ -245,11 +242,11 @@ proc loadOps(
           step["payload_attestation"].getStr()
         else:
           step["payload_attestation_message"].getStr()
-      if fork == ConsensusFork.Izar:
-        result.add Operation(kind: opOnPqPayloadAttestation,
-          pqPayloadAttestation: parseTest(
+      if fork >= ConsensusFork.Izar:
+        result.add Operation(kind: opOnIzarPayloadAttestation,
+          izarPayloadAttestation: parseTest(
             path/filename & ".ssz_snappy", SSZ,
-            PqPayloadAttestationMessage))
+            izar.PayloadAttestationMessage))
       else:
         result.add Operation(kind: opOnPayloadAttestation,
           payloadAttestation: parseTest(
@@ -564,12 +561,11 @@ proc doRunTest(
     if envelope.message.beacon_block_root in gloasBlocks:
       withBlck(gloasBlocks[envelope.message.beacon_block_root]):
         when consensusFork == typeof(envelope).kind:
-          let addRes = stores.dag.addHeadExecutionPayload(
-            forkyBlck, envelope, payloadStatus)
-          if addRes.isOk:
+          valid = stores.dag.addHeadExecutionPayload(
+            forkyBlck, envelope, payloadStatus).isOk
+          if valid:
             doAssert stores.fkChoice[].on_execution_payload(
               stores.dag.cfg, stores.dag.timeParams, envelope).isOk
-          valid = addRes.isOk
     doAssert valid == expectValid
 
   # The spec runs the fast confirmation rule at the start of a slot, after the
@@ -577,7 +573,7 @@ proc doRunTest(
   # they reach a node before it: move them to the end of their slot
   # https://github.com/ethereum/consensus-specs/blob/v1.7.5/tests/formats/fast_confirmation/README.md#on_fast_confirmation-execution
   const attestationOps = {
-    opOnPhase0Attestation, opOnElectraAttestation, opOnPqAttestation}
+    opOnPhase0Attestation, opOnElectraAttestation, opOnIzarAttestation}
   var order: seq[tuple[index: int, nextTick: Opt[int]]]
   var next = 0
   while next < steps.len:
@@ -614,13 +610,13 @@ proc doRunTest(
         toSeq(stores.dag.get_attesting_indices(step.electraAtt)),
         CommitteeIndex(step.electraAtt.data.index), time)
       doAssert status.isOk == step.valid
-    of opOnPqAttestation:
+    of opOnIzarAttestation:
       # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork-choice.md#modified-validate_on_attestation
       let
-        indices = toSeq(stores.dag.get_attesting_indices(step.pqAtt))
+        indices = toSeq(stores.dag.get_attesting_indices(step.izarAtt))
         status = stores.fkChoice[].on_attestation(
-          stores.dag, step.pqAtt.data.slot, step.pqAtt.data.beacon_block_root,
-          indices, CommitteeIndex(step.pqAtt.data.index), time)
+          stores.dag, step.izarAtt.data.slot, step.izarAtt.data.beacon_block_root,
+          indices, CommitteeIndex(step.izarAtt.data.index), time)
       doAssert (status.isOk and indices.len > 0) == step.valid
     of opOnBlock:
       withBlck(step.blck):
@@ -646,21 +642,21 @@ proc doRunTest(
         for idx in indices.get:
           stores.fkChoice[].process_equivocation(idx)
       doAssert indices.isOk == step.valid
-    of opOnPqAttesterSlashing:
+    of opOnIzarAttesterSlashing:
       let indices = check_attester_slashing(
-        state[], step.pqAttesterSlashing, flags = stores.dag.updateFlags)
+        state[], step.izarAttesterSlashing, flags = stores.dag.updateFlags)
       if indices.isOk:
         for idx in indices.get:
           stores.fkChoice[].process_equivocation(idx)
       doAssert indices.isOk == step.valid
     of opInvalidateHash:
       invalidatedHashes[step.invalidatedHash] = step.latestValidHash
-    of opOnPqExecutionPayload:
-      stepOnExecutionPayload(step.pqExecutionPayload, step.valid)
-    of opOnPqPayloadAttestation:
+    of opOnIzarExecutionPayload:
+      stepOnExecutionPayload(step.izarExecutionPayload, step.valid)
+    of opOnIzarPayloadAttestation:
       # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork-choice.md#modified-on_payload_attestation_message
       # This suite has no gossip layer, which is what checks the signature
-      template pa: untyped = step.pqPayloadAttestation
+      template pa: untyped = step.izarPayloadAttestation
       let
         dag = stores.dag
         pubkey = dag.pqValidatorKey(pa.validator_index)

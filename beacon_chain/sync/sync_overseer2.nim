@@ -163,11 +163,11 @@ func slimLog(blck: ForkedSignedBeaconBlock): string =
     ",root:" & shortLog(blck.root()) &
     ",parent_root:" & shortLog(blck.parent_root()) & ")"
 
-func slimLog(envelope: ref ForkedSignedExecutionPayloadEnvelope): string =
-  let message = envelope[].message
-  $message.payload.slot_number & "@" &
-  shortLog(message.beacon_block_root) & ">" &
-  shortLog(message.parent_beacon_block_root)
+func slimLog[E: ForkySignedExecutionPayloadEnvelope](
+    envelope: ref E): string =
+  $envelope.message.payload.slot_number & "@" &
+  shortLog(envelope.message.beacon_block_root) & ">" &
+  shortLog(envelope.message.parent_beacon_block_root)
 
 func slimLog(blocks: openArray[ref ForkedSignedBeaconBlock]): string =
   "[" & blocks.mapIt(slimLog(it[])).join(",") & "]"
@@ -175,7 +175,8 @@ func slimLog(blocks: openArray[ref ForkedSignedBeaconBlock]): string =
 func slimLog(blocks: openArray[ForkedSignedBeaconBlock]): string =
   "[" & blocks.mapIt(slimLog(it)).join(",") & "]"
 
-func slimLog(es: openArray[ref ForkedSignedExecutionPayloadEnvelope]): string =
+func slimLog[E: ForkySignedExecutionPayloadEnvelope](
+    es: openArray[ref E]): string =
   "[" & es.mapIt(slimLog(it)).join(",") & "]"
 
 proc getEaSlotLog(peer: Peer): string =
@@ -275,7 +276,7 @@ func getMissingColumnsLog(
           res.add(shortLog(forkyBlck.root) & ":" & $map)
           missingCount += float(len(map))
           totalCount += blocksColumnsCount
-      elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Izar:
+      elif consensusFork >= ConsensusFork.Gloas:
         if len(forkyBlck.message.body.signed_execution_payload_bid.
                message.blob_kzg_commitments) > 0:
           let map =
@@ -332,10 +333,8 @@ func getSidecarsHorizon(
   withConsensusFork(fork):
     when consensusFork < ConsensusFork.Fulu:
       raiseAssert "Incorrect fork"
-    elif consensusFork <= ConsensusFork.Izar:
-      dag.cfg.MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS * SLOTS_PER_EPOCH
     else:
-      raiseAssert "Unsupported fork"
+      dag.cfg.MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS * SLOTS_PER_EPOCH
 
 proc getColumnsHorizon(overseer: SyncOverseerRef2): Epoch =
   let
@@ -437,7 +436,7 @@ func getMissingIndicesLog(
       shortLog(default(ColumnMap))
     elif consensusFork == ConsensusFork.Fulu:
       overseer.getMissingIndicesLog(forkyBlck)
-    elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Izar:
+    elif consensusFork >= ConsensusFork.Gloas:
       overseer.getMissingIndicesLog(forkyBlck)
     else:
       raiseAssert "Unsupported fork"
@@ -549,7 +548,7 @@ proc createQueues(
         default(ColumnMap)
       elif consensusFork == ConsensusFork.Fulu:
         overseer.fuluColumnQuarantine[].getMissingColumnsMap(bid.root)
-      elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Izar:
+      elif consensusFork >= ConsensusFork.Gloas:
         overseer.gloasColumnQuarantine[].getMissingColumnsMap(bid.root)
       else:
         raiseAssert "Unsupported fork!"
@@ -600,7 +599,7 @@ proc createQueues(
                 MsgSource.sync, forkyBlck,
                 Opt.some(default(fulu.DataColumnSidecarsForImport)),
                 maybeFinalized = maybeFinalized)).mapErr(toSyncVerifierError)
-        elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Izar:
+        elif consensusFork >= ConsensusFork.Gloas:
           if overseer.shouldGetColumns(forkyBlck.message.slot):
             # TODO (cheatfate): templates does not support `var` arguments.
             let res =
@@ -610,10 +609,11 @@ proc createQueues(
                 overseer.bblockBuffer.add(item)
             if res.isOk():
               let payloadLog =
-                if isNil(item.signedEnvelope):
+                if isNil(item.forkyEnvelope(consensusFork)):
                   "not available"
                 else:
-                  shortLog(item.signedEnvelope[].message.beacon_block_root)
+                  shortLog(item.forkyEnvelope(consensusFork)[].message.
+                    beacon_block_root)
               debug "Block and payload buffered",
                 fork = consensusFork,
                 bid = shortLog(forkyBlck.toBlockId()),
@@ -636,20 +636,20 @@ proc createQueues(
                     forkyBlck, Opt.some(default(gloas.DataColumnSidecars)),
                     maybeFinalized = maybeFinalized))
 
-            if bres.isErr() or isNil(item.signedEnvelope):
+            if bres.isErr() or isNil(item.forkyEnvelope(consensusFork)):
               return bres.mapErr(toSyncVerifierError)
 
             # In this case `addPayload` must not return
             # `MissingSidecars`, `InvalidSidecars` or `MissingEnvelope`.
             if commitmentsLen > 0:
               (await overseer.blockProcessor.addPayload(
-                forkyBlck, item.signedEnvelope[].forky(consensusFork),
+                forkyBlck, item.forkyEnvelope(consensusFork)[],
                 Opt.none(gloas.DataColumnSidecars),
                 maybeFinalized = maybeFinalized)).
                 mapErr(toSyncVerifierError)
             else:
               (await overseer.blockProcessor.addPayload(
-                forkyBlck, item.signedEnvelope[].forky(consensusFork),
+                forkyBlck, item.forkyEnvelope(consensusFork)[],
                 Opt.some(default(gloas.DataColumnSidecars)),
                 maybeFinalized = maybeFinalized)).
                 mapErr(toSyncVerifierError)
@@ -712,7 +712,7 @@ proc createQueues(
           (await overseer.blockProcessor.addBlock(
             MsgSource.sync, forkyBlck, cres,
             maybeFinalized = maybeFinalized)).mapErr(toSyncVerifierError)
-      elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Izar:
+      elif consensusFork >= ConsensusFork.Gloas:
         let
           commitmentsLen =
             len(forkyBlck.message.body.signed_execution_payload_bid.
@@ -724,10 +724,10 @@ proc createQueues(
                   overseer.gloasColumnQuarantine[].popSidecarsOrCount(
                     forkyBlck.root, false)
                 if res.isErr():
-                  if isNil(item.signedEnvelope) and (res.error == 0):
+                  if isNil(item.forkyEnvelope(consensusFork)) and (res.error == 0):
                     Opt.none(seq[ref gloas.DataColumnSidecar])
                   else:
-                    if isNil(item.signedEnvelope):
+                    if isNil(item.forkyEnvelope(consensusFork)):
                       # Missing envelope
                       debug "Block verification failed because the envelope " &
                         "is missing",
@@ -764,11 +764,11 @@ proc createQueues(
           # In case if sidecars present, we are in backfill mode and block's
           # slot is already present in ERA files, we going to verify sidecars
           # and envelope only.
-          if isNil(item.signedEnvelope) and (commitmentsLen == 0):
+          if isNil(item.forkyEnvelope(consensusFork)) and (commitmentsLen == 0):
             # Block does not have envelope and sidecars.
             return ok()
           return (await overseer.blockProcessor.addPayload(
-            forkyBlck, item.signedEnvelope[].forky(consensusFork), cres,
+            forkyBlck, item.forkyEnvelope(consensusFork)[], cres,
             maybeFinalized = maybeFinalized)).mapErr(toSyncVerifierError)
 
         let res = await overseer.blockProcessor.addBlock(
@@ -783,13 +783,13 @@ proc createQueues(
           if res.error != VerifierError.Duplicate:
             return res.mapErr(toSyncVerifierError)
 
-        if isNil(item.signedEnvelope):
+        if isNil(item.forkyEnvelope(consensusFork)):
           # Block does not have envelope and sidecars.
           return res.mapErr(toSyncVerifierError)
 
         let pres =
           await overseer.blockProcessor.addPayload(
-            forkyBlck, item.signedEnvelope[].forky(consensusFork), cres,
+            forkyBlck, item.forkyEnvelope(consensusFork)[], cres,
             maybeFinalized = maybeFinalized)
 
         if pres.isOk():
@@ -870,6 +870,11 @@ proc updateQueues(
       lastSlot = checkpoint.epoch.start_slot()
       old_forward_blocks_queue = shortLog(overseer.fqueue)
       old_forward_sidecars_queue = shortLog(overseer.fsqueue)
+
+    # Finality got past the blocks queue, start again.
+    if overseer.fqueue.inpSlot < dag.finalizedHead.slot:
+      overseer.fqueue.reset(dag.finalizedHead.slot, lastSlot)
+      overseer.fsqueue.reset(overseer.getForwardSidecarStartSlot(), lastSlot)
 
     # Blocks queue
     if overseer.fqueue.running() or overseer.fsqueue.running():
@@ -1392,6 +1397,25 @@ proc getMissingBlocksRequest(
 
   res
 
+proc clearImportedPayload(
+    overseer: SyncOverseerRef2,
+    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
+                 izar.SignedBeaconBlock
+): bool =
+  let blck =
+    overseer.consensusManager.dag.getBlockRef(signedBlock.root).valueOr:
+      return false
+  if blck.optimisticStatus == OptimisticStatus.missing:
+    return false
+
+  overseer.blockQuarantine[].remove(signedBlock)
+  overseer.missingSidecars.excl(signedBlock.root)
+  overseer.missingEnvelopes.excl(signedBlock.root)
+  overseer.sdag.getRootEntry(signedBlock.root).isErrOr:
+    value.flags.excl(DagEntryFlag.MissingSidecars)
+    value.flags.excl(DagEntryFlag.MissingEnvelope)
+  true
+
 proc getMissingColumnsBlocksAndRequest(
     overseer: SyncOverseerRef2,
     peer: Peer,
@@ -1463,7 +1487,9 @@ proc getMissingColumnsBlocksAndRequest(
               break
             if bres.columnBlocksCount() >= peerEntry.maxBlocksPerRequest:
               break
-      elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Izar:
+      elif consensusFork >= ConsensusFork.Gloas:
+        if overseer.clearImportedPayload(forkyBlck):
+          continue
         let
           blockRoot = forkyBlck.root
           request =
@@ -1513,6 +1539,13 @@ proc payloadNotIncluded(
         bid.slot mod SLOTS_PER_HISTORICAL_ROOT]
     else:
       false
+
+func acceptsFork(
+    request: BlocksAndEnvelopeRequest, blck: ForkedSignedBeaconBlock): bool =
+  ## An envelopes by root request holds blocks of a single fork, because the
+  ## type of the requested envelopes depends on it.
+  (blck.kind >= ConsensusFork.Gloas) and
+    ((len(request.blocks) == 0) or (request.blocks[0].kind == blck.kind))
 
 proc getMissingEnvelopeBlocksAndRequest(
     overseer: SyncOverseerRef2,
@@ -1566,7 +1599,7 @@ proc getMissingEnvelopeBlocksAndRequest(
     if notIncluded(signedBlock.toBlockId()):
       continue
 
-    if bid.root notin duplicates:
+    if (bid.root notin duplicates) and bres.acceptsFork(signedBlock):
       if overseer.sdag.downloadAvailable(bid.root, DagEntity.Envelopes):
         overseer.sdag.useDownload(bid.root, DagEntity.Envelopes)
         duplicates.incl(bid.root)
@@ -1597,7 +1630,7 @@ proc getMissingEnvelopeBlocksAndRequest(
     if notIncluded(bid):
       continue
 
-    if bid.root notin duplicates:
+    if (bid.root notin duplicates) and bres.acceptsFork(signedBlock):
       if overseer.sdag.downloadAvailable(bid.root, DagEntity.Envelopes):
         overseer.sdag.useDownload(bid.root, DagEntity.Envelopes)
         duplicates.incl(bid.root)
@@ -1899,7 +1932,7 @@ proc doRootSyncStep(
         withBlck(signedBlock[]):
           when consensusFork < ConsensusFork.Gloas:
             false
-          elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Izar:
+          elif consensusFork >= ConsensusFork.Gloas:
             true
           else:
             raiseAssert "Unsupported fork!"
@@ -1922,7 +1955,7 @@ proc doRootSyncStep(
               overseer.missingSidecars.excl(forkyBlck.root)
               when consensusFork == ConsensusFork.Fulu:
                 overseer.fuluColumnQuarantine[].remove(forkyBlck.root)
-              elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Izar:
+              elif consensusFork >= ConsensusFork.Gloas:
                 overseer.gloasColumnQuarantine[].remove(forkyBlck.root)
                 overseer.gloasEnvelopeQuarantine[].remove(forkyBlck.root)
             debug "Block verification NOT passed", reason = $res.error
@@ -1949,7 +1982,7 @@ proc doRootSyncStep(
               overseer.missingSidecars.excl(forkyBlck.root)
               when consensusFork == ConsensusFork.Fulu:
                 overseer.fuluColumnQuarantine[].remove(forkyBlck.root)
-              elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Izar:
+              elif consensusFork >= ConsensusFork.Gloas:
                 overseer.gloasColumnQuarantine[].remove(forkyBlck.root)
                 overseer.gloasEnvelopeQuarantine[].remove(forkyBlck.root)
             debug "Block is unviable",
@@ -2131,7 +2164,7 @@ proc handleEnvelopeVerificationErrors(
     reason: SyncVerifierError,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
                  izar.SignedBeaconBlock,
-    signedEnvelope: AnySignedExecutionPayloadEnvelope,
+    signedEnvelope: ForkySignedExecutionPayloadEnvelope,
     sidecars: Opt[gloas.DataColumnSidecars]
 ) =
   let
@@ -2195,7 +2228,7 @@ proc doGloasEnvelopeVerification(
     entry: SyncDagEntryRef,
     signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
                  izar.SignedBeaconBlock,
-    signedEnvelope: AnySignedExecutionPayloadEnvelope
+    signedEnvelope: ForkySignedExecutionPayloadEnvelope
 ): Future[void] {.async: (raises: [CancelledError]).} =
   let
     dag = overseer.consensusManager.dag
@@ -2210,6 +2243,12 @@ proc doGloasEnvelopeVerification(
         else:
           let sres = overseer.gloasColumnQuarantine[].popSidecars(bid.root)
           if sres.isNone():
+            if overseer.clearImportedPayload(signedBlock):
+              entry.restoreDownload(DagEntity.Sidecars)
+              entry.restoreDownload(DagEntity.Envelopes)
+              debug "Envelope and sidecars by root processor response",
+                reason = "already imported", bid = shortLog(bid)
+              return
             debug "Envelope and sidecars by root processor response",
               reason = SyncVerifierError.MissingSidecars, bid = shortLog(bid),
               missing_sidecars = overseer.getMissingIndicesLog(signedBlock)
@@ -2219,6 +2258,7 @@ proc doGloasEnvelopeVerification(
             entry.restoreDownload(DagEntity.Sidecars)
             entry.restoreDownload(DagEntity.Envelopes)
             entry.flags.incl(DagEntryFlag.MissingSidecars)
+            overseer.missingSidecars.incl(bid.root)
             return
           sres
       else:
@@ -2374,7 +2414,7 @@ proc doRootSidecarsSyncStep(
           overseer.blockQuarantine[].remove(forkyBlck)
           entry.flags.excl(DagEntryFlag.MissingSidecars)
           overseer.missingSidecars.excl(forkyBlck.root)
-      elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Izar:
+      elif consensusFork >= ConsensusFork.Gloas:
         let entry = overseer.sdag.getRootEntry(forkyBlck.root).valueOr:
           continue
         if DagEntryFlag.MissingEnvelope notin entry.flags:
@@ -2428,49 +2468,65 @@ proc doRootEnvelopeSyncStep(
   debug "Preparing envelopes by root for peer",
     roots = shortLog(request.roots), roots_count = len(request.roots)
 
-  let
-    envelopes =
-      (await executionPayloadEnvelopesByRoot(peer,
-        BlockRootsList request.roots,
-        maxResponseItems = len(request.roots))).valueOr:
-          debug "Envelopes by root request failed", reason = error
+  let records =
+    withConsensusFork(request.blocks[0].kind):
+      when consensusFork >= ConsensusFork.Gloas:
+        let
+          response =
+            when consensusFork >= ConsensusFork.Izar:
+              await executionPayloadEnvelopesByRootIzar(peer,
+                BlockRootsList request.roots,
+                maxResponseItems = len(request.roots))
+            elif consensusFork >= ConsensusFork.Heze:
+              await executionPayloadEnvelopesByRootHeze(peer,
+                BlockRootsList request.roots,
+                maxResponseItems = len(request.roots))
+            else:
+              await executionPayloadEnvelopesByRoot(peer,
+                BlockRootsList request.roots,
+                maxResponseItems = len(request.roots))
+          envelopes = response.valueOr:
+            debug "Envelopes by root request failed", reason = error
+            for root in request.roots:
+              overseer.sdag.restoreDownload(root, DagEntity.Envelopes)
+            if rsrcUnavailable(error):
+              # Other peers are asked instead
+              peerEntry.setEnvelopesUnavailable()
+              return true
+            peer.updateScore(PeerScoreNoValues)
+            return false
+
+        debug "Received envelopes by root on request",
+          envelopes = slimLog(envelopes.asSeq()),
+          envelopes_count = len(envelopes)
+
+        checkResponse(request.roots, envelopes.asSeq()).isOkOr:
+          debug "Incorrect envelopes by root received",
+            envelopes = slimLog(envelopes.asSeq()),
+            envelopes_count = len(envelopes), reason = $error
+          peer.updateScore(PeerScoreBadResponse)
           for root in request.roots:
             overseer.sdag.restoreDownload(root, DagEntity.Envelopes)
-          if rsrcUnavailable(error):
-            # Other peers are asked instead
-            peerEntry.setEnvelopesUnavailable()
-            return true
-          peer.updateScore(PeerScoreNoValues)
           return false
 
-  debug "Received envelopes by root on request",
-    envelopes = slimLog(envelopes.asSeq()), envelopes_count = len(envelopes)
+        if len(envelopes) == 0:
+          # A payload can be withheld, in which case its envelope does not
+          # exist and an honest peer has nothing to return: the peer is not
+          # penalised. The download slots of the roots stay taken, so that each
+          # root is requested again only after `ConcurrentDownloadTime`, not on
+          # the next iteration of every peer.
+          debug "Empty response received for envelopes by root request"
+          return true
 
-  checkResponse(request.roots, envelopes.asSeq()).isOkOr:
-    debug "Incorrect envelopes by root received",
-      envelopes = slimLog(envelopes.asSeq()), envelopes_count = len(envelopes),
-      reason = $error
-    peer.updateScore(PeerScoreBadResponse)
-    for root in request.roots:
-      overseer.sdag.restoreDownload(root, DagEntity.Envelopes)
-    return false
+        if len(envelopes) < len(request.roots):
+          # Number of received sidecars is less than number of requested.
+          peerEntry.decreaseEnvelopesCount()
+        else:
+          peerEntry.increaseEnvelopesCount(consensusFork)
 
-  if len(envelopes) == 0:
-    # A payload can be withheld, in which case its envelope does not exist
-    # and an honest peer has nothing to return: the peer is not penalised.
-    # The download slots of the roots stay taken, so that each root is
-    # requested again only after `ConcurrentDownloadTime`, not on the next
-    # iteration of every peer.
-    debug "Empty response received for envelopes by root request"
-    return true
-
-  if len(envelopes) < len(request.roots):
-    # Number of received sidecars is less than number of requested.
-    peerEntry.decreaseEnvelopesCount()
-  else:
-    peerEntry.increaseEnvelopesCount(ConsensusFork.Gloas)
-
-  let records = toResponse(request.blocks, envelopes.asSeq())
+        toResponse(request.blocks, envelopes.asSeq())
+      else:
+        raiseAssert "Unsupported fork!"
 
   debug "Preparing envelope verification",
     records = shortLog(records), records_count = len(records)
@@ -2481,18 +2537,19 @@ proc doRootEnvelopeSyncStep(
     withBlck(record.signedBlock):
       when consensusFork < ConsensusFork.Gloas:
         discard
-      elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Izar:
+      elif consensusFork >= ConsensusFork.Gloas:
         let bres = await overseer.verifyBlock(forkyBlck, maybeFinalized = false)
         if bres.isOk() or (bres.error == SyncVerifierError.Duplicate):
           debug "Envelope block verification response",
             reason = "ok", bid = shortLog(forkyBlck.toBlockId())
           let entry = overseer.sdag.getRootEntry(forkyBlck.root).valueOr:
-            if not(isNil(record.signedEnvelope)):
+            if not(isNil(record.forkyEnvelope(consensusFork))):
               overseer.gloasEnvelopeQuarantine[].addOrphan(
-                dag.finalizedHead.slot, record.signedEnvelope[].forky(consensusFork))
+                dag.finalizedHead.slot,
+                record.forkyEnvelope(consensusFork)[])
             continue
 
-          if record.signedEnvelope.isNil():
+          if record.forkyEnvelope(consensusFork).isNil():
             entry.flags.excl(DagEntryFlag.MissingEnvelope)
             entry.flags.excl(DagEntryFlag.MissingSidecars)
             entry.restoreDownload(DagEntity.Sidecars)
@@ -2502,14 +2559,14 @@ proc doRootEnvelopeSyncStep(
             continue
 
           await overseer.doGloasEnvelopeVerification(
-            peer, entry, forkyBlck, record.signedEnvelope[].forky(consensusFork))
+            peer, entry, forkyBlck, record.forkyEnvelope(consensusFork)[])
         else:
           debug "Envelope block verification response",
             reason = bres.error, bid = shortLog(forkyBlck.toBlockId())
-          if not(isNil(record.signedEnvelope)):
+          if not(isNil(record.forkyEnvelope(consensusFork))):
             peer.updateScore(PeerScoreGoodValues)
             overseer.gloasEnvelopeQuarantine[].addOrphan(
-              dag.finalizedHead.slot, record.signedEnvelope[].forky(consensusFork))
+              dag.finalizedHead.slot, record.forkyEnvelope(consensusFork)[])
           let entry = overseer.sdag.getRootEntry(forkyBlck.root).valueOr:
             continue
           entry.restoreDownload(DagEntity.Sidecars)
@@ -2606,22 +2663,32 @@ proc doRangeSyncStep(
       withConsensusFork(consensusFork):
         when consensusFork < ConsensusFork.Gloas:
           toResponse(blocks.asSeq())
-        elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Izar:
+        elif consensusFork >= ConsensusFork.Gloas:
           let
-            payloads =
-              (await executionPayloadEnvelopesByRange(
-                peer, request.data.slot, request.data.count,
-                maxResponseItems = int(request.data.count))).valueOr:
-                  debug "Failed to get payloads range from peer", reason = error
-                  overseer.tbsqueue(direction).push(request)
-                  if rsrcUnavailable(error):
-                    # The range is left to peers that have its envelopes;
-                    # `ResourceUnavailable` is not critical for backfilling.
-                    peerEntry.setEnvelopesUnavailable()
-                    return true
-                  else:
-                    peer.updateScore(PeerScoreNoValues)
-                    return false
+            response =
+              when consensusFork >= ConsensusFork.Izar:
+                await executionPayloadEnvelopesByRangeIzar(
+                  peer, request.data.slot, request.data.count,
+                  maxResponseItems = int(request.data.count))
+              elif consensusFork >= ConsensusFork.Heze:
+                await executionPayloadEnvelopesByRangeHeze(
+                  peer, request.data.slot, request.data.count,
+                  maxResponseItems = int(request.data.count))
+              else:
+                await executionPayloadEnvelopesByRange(
+                  peer, request.data.slot, request.data.count,
+                  maxResponseItems = int(request.data.count))
+            payloads = response.valueOr:
+              debug "Failed to get payloads range from peer", reason = error
+              overseer.tbsqueue(direction).push(request)
+              if rsrcUnavailable(error):
+                # The range is left to peers that have its envelopes;
+                # `ResourceUnavailable` is not critical for backfilling.
+                peerEntry.setEnvelopesUnavailable()
+                return true
+              else:
+                peer.updateScore(PeerScoreNoValues)
+                return false
 
           debug "Received payloads range on request",
             payloads_count = len(payloads),
@@ -2717,7 +2784,7 @@ proc peekBackfillRange(
 
   for i in startIndex .. endIndex:
     withConsensusFork(dag.cfg.consensusForkAtEpoch(bids[i].slot.epoch())):
-      when consensusFork in ConsensusFork.Fulu .. ConsensusFork.Izar:
+      when consensusFork >= ConsensusFork.Fulu:
         let signedBlock = dag.getForkedBlock(bids[i]).valueOr:
           continue
         res.add(SyncResponseItem.init(newClone signedBlock.asSigned(), nil))
@@ -2804,7 +2871,7 @@ proc checkPeerColumnSidecars(
                 else:
                   overseer.fuluColumnQuarantine[].getMissingColumnsMap(
                     forkyBlck.root)
-              elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Izar:
+              elif consensusFork >= ConsensusFork.Gloas:
                 if len(forkyBlck.message.body.signed_execution_payload_bid.
                        message.blob_kzg_commitments) == 0:
                   ColumnMap()
@@ -3247,7 +3314,7 @@ proc doRangeSidecarsStep(
 
           peerEntry.setWorking()
 
-        elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Izar:
+        elif consensusFork >= ConsensusFork.Gloas:
           let pdata =
             overseer.checkPeerColumnSidecars(
               peer, items, request, direction).valueOr:
@@ -3323,7 +3390,7 @@ proc doRangeSidecarsStep(
         withConsensusFork(fork):
           when consensusFork == ConsensusFork.Fulu:
             overseer.fuluColumnQuarantine[].remove(item.signedBlock[].root)
-          elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Izar:
+          elif consensusFork >= ConsensusFork.Gloas:
             overseer.gloasColumnQuarantine[].remove(item.signedBlock[].root)
           else:
             raiseAssert("Unsupported fork!")
@@ -3760,7 +3827,7 @@ proc gossipMonitoringLoop(
                   else:
                     false
               (forkyBlck.toBlockId(), res, false)
-            elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Izar:
+            else:
               let res =
                 if len(forkyBlck.message.body.signed_execution_payload_bid.
                   message.blob_kzg_commitments) == 0:
@@ -3772,8 +3839,6 @@ proc gossipMonitoringLoop(
                   else:
                     false
               (forkyBlck.toBlockId(), res, true)
-            else:
-              raiseAssert "Unsupported fork"
 
       let src =
         if missingSidecars:
@@ -4131,7 +4196,7 @@ proc doLateBlockProcessing(
 
   logScope:
     bid = shortLog(bid)
-    fork = ConsensusFork.Gloas
+    fork = typeof(gloasBlock).kind
 
   if pres.isErr():
     debug "Late block processor response", reason = pres.error
@@ -4211,14 +4276,6 @@ proc doLateBlockProcessing(
     dagSrc)
 
   eres
-
-proc doLateBlockProcessing(
-    overseer: SyncOverseerRef2,
-    pqBlock: izar.SignedBeaconBlock,
-    src: BlocksSource
-): Future[bool] {.async: (raises: [CancelledError]).} =
-  # TODO PQ: late block processing of PQ blocks and envelopes
-  false
 
 proc checkData(
     overseer: SyncOverseerRef2,
@@ -4520,7 +4577,7 @@ proc debugRootSyncJsonDump*(overseer: SyncOverseerRef2): string =
         elif consensusFork == ConsensusFork.Fulu:
           $(overseer.fuluColumnQuarantine[].getMissingColumnsMap(
             entry.blockId.root))
-        elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Izar:
+        elif consensusFork >= ConsensusFork.Gloas:
           $(overseer.gloasColumnQuarantine[].getMissingColumnsMap(
             entry.blockId.root))
         else:

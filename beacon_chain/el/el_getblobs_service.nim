@@ -39,7 +39,7 @@ declareCounter beacon_engine_getblobs_requests,
 
 declareHistogram beacon_engine_getblobs_duration_seconds,
   "Time(s) taken by engine_getBlobs, including timeouts",
-  buckets = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 0.75, 1.0, Inf],
+  buckets = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, Inf],
   labels = ["trigger"]
 
 declareCounter beacon_engine_getblobs_skipped,
@@ -251,14 +251,12 @@ proc attemptGetBlobs*(
         self.fuluColumnQuarantine[].popSidecarsForImport(forkyBlck.root)
 
       self.blockProcessor.enqueueBlock(MsgSource.gossip, forkyBlck, sidecarsOpt)
-    elif consensusFork == ConsensusFork.Heze:
-      debugHezeComment "EL engine_getBlobs dispatch not yet wired for Heze"
     else:
       discard
 
 proc getCustodyCellsV4(
     self: GetBlobsServiceRef,
-    blck: gloas.SignedBeaconBlock,
+    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock,
     custody: ColumnMap
 ): Future[Opt[CustodyCells]] {.async: (raises: [CancelledError]).} =
   let
@@ -295,8 +293,9 @@ proc getCustodyCellsV4(
 
 proc attemptGetBlobs*(
     self: GetBlobsServiceRef,
-    blck: gloas.SignedBeaconBlock) {.async: (raises: [CancelledError]).} =
-  ## Gloas variant: invoked directly with the gossiped block, because Gloas
+    blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock
+) {.async: (raises: [CancelledError]).} =
+  ## Gloas+ variant: invoked directly with the gossiped block, because Gloas+
   ## blocks don't sit in the sidecarless quarantine — they're enqueued
   ## immediately with `noSidecars`, and the column sidecars are needed by the
   ## envelope flow rather than by block processing. We populate
@@ -466,8 +465,10 @@ proc consumeBlockGossip(
         withBlck(event.blck):
           when consensusFork == ConsensusFork.Fulu:
             await self.attemptGetBlobs(forkyBlck.root)
-          elif consensusFork == ConsensusFork.Gloas:
+          elif consensusFork in ConsensusFork.Gloas .. ConsensusFork.Heze:
             await self.attemptGetBlobs(forkyBlck)
+          elif consensusFork == ConsensusFork.Izar:
+            debugIzarComment "EL engine_getBlobs dispatch not yet wired for Izar"
           else:
             discard
   except AsyncEventQueueFullError:

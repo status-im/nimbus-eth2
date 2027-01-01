@@ -46,11 +46,17 @@ const
 type
   XMSSPubkey* = object
     ## A leanXMSS public key, the public parameter followed by the Merkle root.
-    blob*: array[XMSS_PUBKEY_SIZE, byte]
+    data*: array[XMSS_PUBKEY_SIZE, byte]
 
   XMSSSignature* = object
     ## A leanXMSS signature, prefixed by its leaf index (u32 big-endian).
-    blob*: array[XMSS_SIGNATURE_SIZE, byte]
+    data*: array[XMSS_SIGNATURE_SIZE, byte]
+
+  TrustedXMSSSignature* = object
+    ## An `XMSSSignature` that has been verified, as `TrustedSig` is for BLS
+    data*: array[XMSS_SIGNATURE_SIZE, byte]
+
+  SomeXMSSSignature* = XMSSSignature | TrustedXMSSSignature
 
   XMSSLeafIndex* = uint64
 
@@ -244,7 +250,7 @@ proc newXMSSSecretKey*(
     pubkey: XMSSPubkey
   seedArr[0 ..< 32] = seed
   let key = leanxmss_key_gen(
-    addr seedArr[0], leaves.first, leaves.last, addr pubkey.blob[0])
+    addr seedArr[0], leaves.first, leaves.last, addr pubkey.data[0])
   if key == nil:
     return Opt.none(XMSSSecretKeyRef)
   Opt.some XMSSSecretKeyRef(key: key, pubkey: pubkey)
@@ -271,7 +277,7 @@ proc newXMSSSecretKeys*(
       res[i] = Opt.none(XMSSSecretKeyRef)
     else:
       var pubkey: XMSSPubkey
-      pubkey.blob[0 ..< XMSS_PUBKEY_SIZE] = pubkeys.toOpenArray(
+      pubkey.data[0 ..< XMSS_PUBKEY_SIZE] = pubkeys.toOpenArray(
         XMSS_PUBKEY_SIZE * i, XMSS_PUBKEY_SIZE * (i + 1) - 1)
       res[i] = Opt.some XMSSSecretKeyRef(key: keys[i], pubkey: pubkey)
   res
@@ -280,7 +286,7 @@ func publicParam*(pubkey: XMSSPubkey): array[XMSS_PUBLIC_PARAM_SIZE, byte] =
   ## The public parameter of `pubkey`, its first half.
   var res: array[XMSS_PUBLIC_PARAM_SIZE, byte]
   res[0 ..< XMSS_PUBLIC_PARAM_SIZE] =
-    pubkey.blob.toOpenArray(0, XMSS_PUBLIC_PARAM_SIZE - 1)
+    pubkey.data.toOpenArray(0, XMSS_PUBLIC_PARAM_SIZE - 1)
   res
 
 proc xmssPublicParam*(
@@ -310,7 +316,7 @@ proc newXMSSSecretKey*(
     return Opt.none(XMSSSecretKeyRef)
   var
     seedArr: array[32, byte]
-    pk = pubkey.blob
+    pk = pubkey.data
   seedArr[0 ..< 32] = seed
   let key = leanxmss_key_from_cache(
     addr seedArr[0], addr pk[0], unsafeAddr cache[0], csize_t(cache.len))
@@ -338,7 +344,7 @@ proc newXMSSSecretKeysFromCaches*(
   for i in 0 ..< seeds.len:
     flatSeeds[32 * i ..< 32 * (i + 1)] = seeds[i]
     flatPubkeys[XMSS_PUBKEY_SIZE * i ..< XMSS_PUBKEY_SIZE * (i + 1)] =
-      pubkeys[i].blob
+      pubkeys[i].data
     if caches[i].len > 0:
       cachePtrs[i] = unsafeAddr caches[i][0]
       cacheLens[i] = csize_t(caches[i].len)
@@ -404,7 +410,7 @@ proc sign*(
     leaf = toLeanLeaf(leaf_index).valueOr:
       return Opt.none(XMSSSignature)
   var sig: XMSSSignature
-  if leanxmss_sign(key.key, unsafeAddr msg[0], leaf, addr sig.blob[0]) != 1:
+  if leanxmss_sign(key.key, unsafeAddr msg[0], leaf, addr sig.data[0]) != 1:
     return Opt.none(XMSSSignature)
   Opt.some sig
 
@@ -420,7 +426,7 @@ proc xmssSignTask(task: ptr XmssSignTask) {.nimcall.} =
   # Runs in a taskpool thread: no GC
   task[].ok.store(leanxmss_sign(
     task[].key, addr task[].message[0], task[].leaf,
-    addr task[].signature.blob[0]) == 1)
+    addr task[].signature.data[0]) == 1)
   discard task[].signal.fireSync()
 
 proc spawnXmssSignTask(tp: Taskpool, task: ptr XmssSignTask) =
@@ -488,7 +494,7 @@ proc signAsync*(
 
 func getLeafIndex*(signature: XMSSSignature): XMSSLeafIndex =
   ## `xmss.GetLeafIndex(signature)`
-  uint32.fromBytesBE(signature.blob.toOpenArray(0, 3)).uint64
+  uint32.fromBytesBE(signature.data.toOpenArray(0, 3)).uint64
 
 proc verifyAnyLeaf*(
     pubkey: XMSSPubkey, message: openArray[byte],
@@ -497,10 +503,10 @@ proc verifyAnyLeaf*(
   ## for `message`, a 32-byte signing root or its 40-byte padding, at the
   ## leaf it embeds.
   var
-    pk = pubkey.blob
+    pk = pubkey.data
     msg = toXmssMessage(message).valueOr:
       return false
-    sig = signature.blob
+    sig = signature.data
   {.noSideEffect.}:
     leanxmss_verify(addr pk[0], addr msg[0], addr sig[0]) == 1
 
@@ -517,35 +523,35 @@ func verify*(
 # Conversions, SSZ, JSON
 
 func isZero*(x: XMSSSignature | XMSSPubkey): bool =
-  for b in x.blob:
+  for b in x.data:
     if b != 0:
       return false
   true
 
-func `==`*(a, b: XMSSPubkey): bool = a.blob == b.blob
-func `==`*(a, b: XMSSSignature): bool = a.blob == b.blob
+func `==`*(a, b: XMSSPubkey): bool = a.data == b.data
+func `==`*(a, b: XMSSSignature): bool = a.data == b.data
 
-func hash*(x: XMSSPubkey): Hash = hash(x.blob)
-func hash*(x: XMSSSignature): Hash = hash(x.blob.toOpenArray(0, 63))
+func hash*(x: XMSSPubkey): Hash = hash(x.data)
+func hash*(x: XMSSSignature): Hash = hash(x.data.toOpenArray(0, 63))
 
 func toHex*(x: XMSSPubkey | XMSSSignature): string =
-  "0x" & byteutils.toHex(x.blob)
+  "0x" & byteutils.toHex(x.data)
 
 func `$`*(x: XMSSPubkey | XMSSSignature): string = x.toHex()
 
 func shortLog*(x: XMSSPubkey): string =
-  byteutils.toHex(x.blob.toOpenArray(0, 3))
+  byteutils.toHex(x.data.toOpenArray(0, 3))
 
 func shortLog*(x: XMSSSignature): string =
   "leaf:" & $x.getLeafIndex() & "/" &
-    byteutils.toHex(x.blob.toOpenArray(4, 7))
+    byteutils.toHex(x.data.toOpenArray(4, 7))
 
 func fromRaw*[T: XMSSPubkey | XMSSSignature](
     _: type T, bytes: openArray[byte]): Result[T, cstring] =
   var res: T
-  if bytes.len != sizeof(res.blob):
+  if bytes.len != sizeof(res.data):
     return err("xmss: incorrect length")
-  res.blob[0 ..< bytes.len] = bytes
+  res.data[0 ..< bytes.len] = bytes
   ok res
 
 func fromHex*[T: XMSSPubkey | XMSSSignature](
@@ -560,24 +566,26 @@ func fromHex*[T: XMSSPubkey | XMSSSignature](
 func toXMSSPubkey*(data: openArray[byte]): XMSSPubkey =
   ## Unchecked conversion from 40 bytes.
   doAssert data.len == XMSS_PUBKEY_SIZE
-  result.blob[0 ..< XMSS_PUBKEY_SIZE] = data
+  result.data[0 ..< XMSS_PUBKEY_SIZE] = data
 
 func toSha256Digest*(data: openArray[byte]): array[32, byte] =
   sha256.digest(data).data
 
-template toSszType*(v: XMSSPubkey | XMSSSignature): auto = v.blob
+template toRaw*(v: XMSSPubkey | SomeXMSSSignature): auto = v.data
+
+template toSszType*(v: XMSSPubkey | XMSSSignature): auto = v.data
 
 func fromSszBytes*(
     T: type XMSSPubkey, bytes: openArray[byte]): T {.raises: [SszError].} =
   if bytes.len != XMSS_PUBKEY_SIZE:
     raiseIncorrectSize XMSSPubkey
-  result.blob[0 ..< bytes.len] = bytes
+  result.data[0 ..< bytes.len] = bytes
 
 func fromSszBytes*(
     T: type XMSSSignature, bytes: openArray[byte]): T {.raises: [SszError].} =
   if bytes.len != XMSS_SIGNATURE_SIZE:
     raiseIncorrectSize XMSSSignature
-  result.blob[0 ..< bytes.len] = bytes
+  result.data[0 ..< bytes.len] = bytes
 
 {.pragma: serializationRaises, raises: [SerializationError, IOError].}
 

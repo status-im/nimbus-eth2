@@ -26,6 +26,7 @@ import
 from ssz_serialization/proofs import get_generalized_index
 from ./datatypes/fulu import BeaconBlockBody
 from ./datatypes/gloas import BeaconBlockBody
+from ./datatypes/heze import BeaconBlockBody
 
 from std/algorithm import binarySearch
 from std/math import `^`
@@ -210,6 +211,7 @@ type
     description*: Option[string]
     fuluIndex*: GeneralizedIndex
     gloasIndex*: GeneralizedIndex
+    hezeIndex*: GeneralizedIndex
 
   KeystoreData* = object
     version*: uint64
@@ -892,7 +894,8 @@ func parseProvenBlockProperty*(
     ProvenProperty(
       path: propertyPath,
       fuluIndex: fulu.BeaconBlockBody.gindexOrZero(pathArgs),
-      gloasIndex: gloas.BeaconBlockBody.gindexOrZero(pathArgs))
+      gloasIndex: gloas.BeaconBlockBody.gindexOrZero(pathArgs),
+      hezeIndex: heze.BeaconBlockBody.gindexOrZero(pathArgs))
 
   case propertyPath
   of ".execution_payload.fee_recipient":
@@ -901,6 +904,8 @@ func parseProvenBlockProperty*(
       fuluIndex: fulu.BeaconBlockBody.gindexOrZero(
         "execution_payload", "fee_recipient"),
       gloasIndex: gloas.BeaconBlockBody.gindexOrZero(
+        "signed_execution_payload_bid", "message", "fee_recipient"),
+      hezeIndex: heze.BeaconBlockBody.gindexOrZero(
         "signed_execution_payload_bid", "message", "fee_recipient"))
     ok res
   of ".graffiti":
@@ -916,12 +921,14 @@ static:
     ProvenProperty(
       path: ".execution_payload.fee_recipient",
       fuluIndex: 801.GeneralizedIndex,
-      gloasIndex: 22859.GeneralizedIndex)
+      gloasIndex: 22859.GeneralizedIndex,
+      hezeIndex: 22859.GeneralizedIndex)
   doAssert parseProvenBlockProperty(".graffiti").get ==
     ProvenProperty(
       path: ".graffiti",
       fuluIndex: 18.GeneralizedIndex,
-      gloasIndex: 41.GeneralizedIndex)
+      gloasIndex: 41.GeneralizedIndex,
+      hezeIndex: 41.GeneralizedIndex)
 
 proc readValue*(reader: var JsonReader, value: var RemoteKeystore)
                {.raises: [SerializationError, IOError].} =
