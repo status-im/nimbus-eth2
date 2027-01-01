@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2021-2026 Status Research & Development GmbH
+# Copyright (c) 2021-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -484,12 +484,12 @@ proc revealPayloadEnvelopeContents(
     slot: Slot,
     blockRoot: Eth2Digest,
     fork: Fork,
-    consensusFork: ConsensusFork,
-    envelope: gloas.ExecutionPayloadEnvelope,
+    envelope: gloas.ExecutionPayloadEnvelope | heze.ExecutionPayloadEnvelope,
     kzg_proofs: fulu.KzgProofs,
     blobs: deneb.Blobs,
     validator: AttachedValidator
 ) {.async: (raises: [CancelledError]).} =
+  const consensusFork = typeof(envelope).kind
   let
     signature =
       (await validator.getExecutionPayloadEnvelopeSignature(
@@ -497,9 +497,10 @@ proc revealPayloadEnvelopeContents(
           warn "Unable to sign execution payload envelope", reason = error
           return
 
-    contents = gloas.SignedExecutionPayloadEnvelopeContents(
-      signed_execution_payload_envelope: gloas.SignedExecutionPayloadEnvelope(
-        message: envelope, signature: signature),
+    contents = consensusFork.SignedExecutionPayloadEnvelopeContents(
+      signed_execution_payload_envelope:
+        consensusFork.SignedExecutionPayloadEnvelope(
+          message: envelope, signature: signature),
       kzg_proofs: kzg_proofs,
       blobs: blobs)
     accepted =
@@ -563,14 +564,9 @@ proc publishBlockV4(
           slot, fork, genesisRoot, vindex, validator,
           forkyContents.`block`, response.builderUrl)).valueOr:
           return
-        when consensusFork >= ConsensusFork.Heze:
-          debugHezeComment "stub: reveal Heze payload envelope contents"
-          discard blockRoot
-        else:
-          await vc.revealPayloadEnvelopeContents(
-            slot, blockRoot, fork, consensusFork,
-            forkyContents.execution_payload_envelope,
-            forkyContents.kzg_proofs, forkyContents.blobs, validator)
+        await vc.revealPayloadEnvelopeContents(
+          slot, blockRoot, fork, forkyContents.execution_payload_envelope,
+          forkyContents.kzg_proofs, forkyContents.blobs, validator)
       else:
         warn "produceBlockV4 returned a pre-Gloas block"
   of false:
