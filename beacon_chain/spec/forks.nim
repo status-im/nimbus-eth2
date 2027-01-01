@@ -847,6 +847,18 @@ template TrustedSignedExecutionPayloadEnvelope*(
   else:
     {.error: "TrustedSignedExecutionPayloadEnvelope unsupported in " & $kind.}
 
+template RandaoReveal*(kind: static ConsensusFork): typedesc =
+  when kind >= ConsensusFork.Izar:
+    izar.VRFProof
+  else:
+    ValidatorSig
+
+template SignedExecutionPayloadBid*(kind: static ConsensusFork): typedesc =
+  when kind >= ConsensusFork.Izar:
+    izar.SignedExecutionPayloadBid
+  else:
+    gloas.SignedExecutionPayloadBid
+
 template KzgCommitments*(kind: static ConsensusFork): typedesc =
   when kind >= ConsensusFork.Gloas:
     gloas.KzgCommitments
