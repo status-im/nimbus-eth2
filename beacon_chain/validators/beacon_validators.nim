@@ -491,13 +491,13 @@ proc proposeBlockAux(
       when fork in [ConsensusFork.Heze, ConsensusFork.Izar]:
         await node.getExecutionPayload(
           fork, head, state, validator_index, validator.pubkey,
-          shouldExtendPayload,
+          Opt.none(ProposerPreferences), shouldExtendPayload,
         )
       elif fork == ConsensusFork.Gloas:
         # Fetch only engine payload for now
         await node.getExecutionPayload(
           fork, head, state, validator_index, validator.pubkey,
-          shouldExtendPayload,
+          Opt.none(ProposerPreferences), shouldExtendPayload,
         )
       elif fork == ConsensusFork.Fulu:
         # Fetch both builder and engine payloads then use the better one to

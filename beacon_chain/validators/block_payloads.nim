@@ -403,10 +403,10 @@ proc getSeenProposerPreferences*(
     node.dag.get_dependent_root(parent, proposalSlot), proposalSlot)
 
 proc getProposerPreferences(
-    node: BeaconNode, parent: BlockId, proposalSlot: Slot,
-    proposerPubkey: ValidatorPubKey,
+    node: BeaconNode, preferences: Opt[ProposerPreferences],
+    proposalSlot: Slot, proposerPubkey: ValidatorPubKey,
     proposerIndex: Opt[ValidatorIndex]): ProposerPreferences =
-  node.getSeenProposerPreferences(parent, proposalSlot).valueOr:
+  preferences.valueOr:
     debugHezeComment "rm fee and gas fallback"
     ProposerPreferences(
       fee_recipient: node.consensusManager[].getFeeRecipient(
@@ -420,6 +420,7 @@ proc getExecutionPayload*(
     proposalState: ref ForkedHashedBeaconState,
     validator_index: ValidatorIndex,
     validator_pubkey: ValidatorPubKey,
+    preferences: Opt[ProposerPreferences],
     should_extend_payload: bool,
 ): Future[Opt[EngineBid[consensusFork]]] {.async: (raises: [CancelledError]).} =
   # https://github.com/ethereum/consensus-specs/blob/v1.3.0/specs/bellatrix/validator.md#executionpayload
@@ -431,7 +432,7 @@ proc getExecutionPayload*(
   when consensusFork >= ConsensusFork.Gloas:
     let
       preferences = node.getProposerPreferences(
-        head.bid, slot, validator_pubkey, Opt.some(validator_index))
+        preferences, slot, validator_pubkey, Opt.some(validator_index))
       feeRecipient = preferences.fee_recipient
   else:
     debugHezeComment "rm pre-Gloas fee recipient"
@@ -640,7 +641,8 @@ proc checkProposerPreferences(
   checkProposerPreferences(
     bid,
     node.getProposerPreferences(
-      parentBlck.bid, bid.slot, proposerPubkey, proposerIndex),
+      node.getSeenProposerPreferences(parentBlck.bid, bid.slot), bid.slot,
+      proposerPubkey, proposerIndex),
     parent_gas_limit)
 
 proc getBuilderExecutionPayloadBid(
@@ -875,7 +877,7 @@ proc collectBids*(
 
     enginePayloadFut = node.getExecutionPayload(
       consensusFork, head, proposalState, validator_index, validator_pubkey,
-      false,
+      Opt.none(ProposerPreferences), false,
     )
 
   # getBuilderBid times out after BUILDER_PROPOSAL_DELAY_TOLERANCE, with 1 more
@@ -1206,7 +1208,7 @@ proc makeBlockAndMaybeEnvelopeForHeadAndSlot*(
 
   let engineBidOpt = await node.getExecutionPayload(
     consensusFork, head, state, validator_index, proposerKey,
-    shouldExtendPayload)
+    node.getSeenProposerPreferences(head.bid, slot), shouldExtendPayload)
   if engineBidOpt.isNone:
     for fut in builderFuts:
       fut.cancelSoon()

@@ -1767,10 +1767,12 @@ proc onSlotEnd(node: BeaconNode, slot: Slot) {.async.} =
         # earlier - the risk is that fork choice changes again before the proposal
         # but this risk should be small - this function also prepares the
         # clearance state for the most likely block to be arriving next
+        var preferences = node.getSeenProposerPreferences(head.bid, nextSlot)
+        preferences.isErrOr:
+          if ValidatorIndex(value.validator_index) in node.attachedValidators[]:
+            preferences.reset()
         node.consensusManager.prepareNextSlot(
-          nextSlot, node.getSeenProposerPreferences(head.bid, nextSlot),
-          sleepAsync(nextSlotCutoff.offset)
-        )
+          nextSlot, preferences, sleepAsync(nextSlotCutoff.offset))
       else:
         nil
     else:
