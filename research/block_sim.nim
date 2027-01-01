@@ -44,7 +44,8 @@ from ../beacon_chain/spec/beaconstate import
 from ../tests/testbcutil import addHeadBlock, willSelectNewHead
 from ../tests/testblockutil import
   BlobsBundle, makeAttestationData, makeExecutionPayloadForSigning,
-  MockPrivKeys, MockXmssPubKeys, `[]`
+  MockPrivKeys, MockXmssPrivKeys, MockXmssPubKeys, get_vrf_proof, get_vrf_root,
+  `[]`
 
 type Timers = enum
   tBlock = "Process non-epoch slot with block"
@@ -58,7 +59,8 @@ type Timers = enum
 
 # TODO confutils is an impenetrable black box. how can a help text be added here?
 cli do(
-  slots = SLOTS_PER_EPOCH * 7,
+  # debugIzarComment: back to `SLOTS_PER_EPOCH * 7` with Izar votes
+  slots = SLOTS_PER_EPOCH * 6 - 1,
   validators = SLOTS_PER_EPOCH * 500,
   attesterRatio {.desc: "ratio of validators that attest in each round".} = 0.82,
   syncCommitteeRatio {.
@@ -281,8 +283,15 @@ cli do(
   # See: https://github.com/nim-lang/Nim/issues/20811
   let blockRatio = blockRatio
   var
-    hezeRequests: heze.ExecutionRequests
+    parentPQRegistrations: heze.ValidatorPQRegistrationRequests
     numPQRegistrationRequests = 0'u64
+    xmssLeafCounters = newSeq[uint64](validators)
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/validator.md#new-get_next_xmss_leaf_index
+  func get_next_xmss_leaf_index(validator_index: ValidatorIndex): uint64 =
+    let leaf_index = xmssLeafCounters[validator_index]
+    xmssLeafCounters[validator_index] += 1
+    leaf_index
 
   proc proposeBlock(
       consensusFork: static ConsensusFork,
@@ -295,21 +304,30 @@ cli do(
     let
       slot = state.data.slot
       proposerIdx = get_beacon_proposer_index(state.data, cache, slot).get()
-      privKey = MockPrivKeys[proposerIdx]
-      randao_reveal = get_epoch_signature(
-        state.data.fork, state.data.genesis_validators_root, slot.epoch, privKey
-      )
+      privKey =
+        when consensusFork >= ConsensusFork.Izar:
+          MockXmssPrivKeys[proposerIdx.uint64]
+        else:
+          MockPrivKeys[proposerIdx]
+      randao_reveal =
+        when consensusFork >= ConsensusFork.Izar:
+          get_vrf_proof(proposerIdx, slot)
+        else:
+          get_epoch_signature(
+            state.data.fork, state.data.genesis_validators_root, slot.epoch,
+            privKey).toValidatorSig()
       attestations =
         when consensusFork >= ConsensusFork.Izar:
           debugIzarComment "needs Izar attestation pool"
-          newSeq[electra.Attestation]()
+          newSeq[izar.Attestation]()
         else:
           attPool.getAttestationsForBlock(state, cache)
       sync_aggregate = syncCommitteePool[].produceSyncAggregate(dag.head.bid, slot)
 
       parent_execution_requests =
-        when consensusFork == ConsensusFork.Heze:
-          hezeRequests
+        when consensusFork >= ConsensusFork.Heze:
+          consensusFork.ExecutionRequests(
+            validator_pq_registrations: parentPQRegistrations)
         else:
           (static(default(consensusFork.ExecutionRequests)))
       execution_requests =
@@ -340,8 +358,11 @@ cli do(
               execution_payment: 0.Gwei,
               blob_kzg_commitments: default(gloas.KzgCommitments),
               execution_requests_root: hash_tree_root(execution_requests))
-          gloas.SignedExecutionPayloadBid(
-            message: bid, signature: ValidatorSig.infinity())
+          when consensusFork >= ConsensusFork.Izar:
+            izar.SignedExecutionPayloadBid(message: bid)
+          else:
+            gloas.SignedExecutionPayloadBid(
+              message: bid, signature: ValidatorSig.infinity())
         else:
           default(gloas.SignedExecutionPayloadBid)
 
@@ -358,7 +379,7 @@ cli do(
         state,
         cache,
         proposerIdx,
-        randao_reveal.toValidatorSig(),
+        randao_reveal,
         default(Eth1Data),
         default(GraffitiBytes),
         attestations,
@@ -380,7 +401,10 @@ cli do(
     # Careful, state no longer valid after here because of the await..
     newBlock.signature = withTimerRet(timers[tSignBlock]):
       when consensusFork >= ConsensusFork.Izar:
-        default(XMSSSignature)
+        get_block_signature(
+          state.data.fork, state.data.genesis_validators_root, newBlock.message.slot,
+          blockRoot, privKey, get_next_xmss_leaf_index(proposerIdx)
+        ).expect("unused leaf")
       else:
         get_block_signature(
           state.data.fork, state.data.genesis_validators_root, newBlock.message.slot,
@@ -418,7 +442,10 @@ cli do(
           message: envelope,
           signature:
             when consensusFork >= ConsensusFork.Izar:
-              (static(default(XMSSSignature)))
+              get_execution_payload_envelope_signature(
+                state.data.fork, state.data.genesis_validators_root, slot.epoch,
+                envelope, privKey, get_next_xmss_leaf_index(proposerIdx)
+              ).expect("unused leaf")
             else:
               get_execution_payload_envelope_signature(
                 state.data.fork, state.data.genesis_validators_root, slot.epoch,
@@ -437,7 +464,9 @@ cli do(
         numPQRegistrationRequests
       numPQRegistrationRequests +=
         execution_requests.validator_pq_registrations.lenu64
-      hezeRequests = execution_requests
+
+    when consensusFork >= ConsensusFork.Heze:
+      parentPQRegistrations = execution_requests.validator_pq_registrations
 
     if dag.needStateCachesAndForkChoicePruning():
       dag.pruneStateCachesDAG()
@@ -445,12 +474,14 @@ cli do(
 
   # Precache generated XMSS pubkeys
   if Slot(slots).epoch >= cfg.HEZE_FORK_EPOCH:
+    discard get_vrf_root(0)
     for i in 0'u64 ..< validators:
       discard MockXmssPubKeys[i]
 
   for i in 0 ..< slots:
     let
       slot = Slot(i + 1)
+      consensusFork = cfg.consensusForkAtEpoch(slot.epoch)
       t = if slot.is_epoch: tEpoch else: tBlock
 
     if blockRatio > 0.0:
@@ -464,13 +495,14 @@ cli do(
           else:
             raiseAssert "Unsupported fork " & $consensusFork
 
-    if attesterRatio > 0.0:
+    if attesterRatio > 0.0 and consensusFork < ConsensusFork.Izar:
+      debugIzarComment "needs Izar attestation pool"
       withTimer(timers[tAttest]):
         handleAttestations(slot)
-    if syncCommitteeRatio > 0.0:
+    if syncCommitteeRatio > 0.0 and consensusFork < ConsensusFork.Izar:
       withTimer(timers[tSyncCommittees]):
         handleSyncCommitteeActions(slot)
-    if payloadAttestationRatio > 0.0:
+    if payloadAttestationRatio > 0.0 and consensusFork < ConsensusFork.Izar:
       withTimer(timers[tPayloadAttestations]):
         handlePayloadAttestations(slot)
 

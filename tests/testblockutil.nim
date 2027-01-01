@@ -20,6 +20,7 @@ import
     beaconstate, helpers, keystore, forks, signatures, state_transition, validator]
 
 from kzg4844 import KzgCommitment, KzgProof
+from nimcrypto/keccak import update
 from stew/assign2 import assign
 
 from ../beacon_chain/spec/state_transition_block import kzg_commitment_to_versioned_hash
@@ -46,6 +47,8 @@ const
   MockXmssPubKeys* = MockXmssPubKeysT()
 
   MOCK_XMSS_LOG_LIFETIME = 4
+
+  VRF_SUBTREE_DEPTH = 16
 
 template graffiti*(input: string): GraffitiBytes =
   GraffitiBytes.init(input)
@@ -105,6 +108,54 @@ proc `[]`*(pk: MockXmssPubKeysT, index: uint64): XMSSPubkey =
 
 proc `[]`*(pk: MockXmssPubKeysT, index: ValidatorIndex): XMSSPubkey =
   pk[index.uint64]
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/tests/core/pyspec/eth_consensus_specs/test/helpers/keys.py
+func vrf_hash(left, right: VRFRoot): VRFRoot =
+  let hash = withShake256:
+    h.update(left.data)
+    h.update(right.data)
+  VRFRoot(data: hash)
+
+func get_vrf_secret(slot: uint64): VRFRoot =
+  let hash = withShake256:
+    h.update("vrf secret")
+    h.update(uint_to_bytes(slot))
+  VRFRoot(data: hash)
+
+proc get_vrf_subtree_node(height: int, index: uint64): VRFRoot =
+  var levels {.threadvar.}: seq[seq[VRFRoot]]
+  if levels.len == 0:
+    levels.add (0'u64 ..< 1'u64 shl VRF_SUBTREE_DEPTH).mapIt(
+      VRFRoot(data: compute_vrf_leaf(get_vrf_secret(it), it)))
+    while levels[^1].len > 1:
+      levels.add (0 ..< levels[^1].len div 2).mapIt(
+        vrf_hash(levels[^1][2 * it], levels[^1][2 * it + 1]))
+  levels[height][index]
+
+func get_vrf_upper_branch(index: uint64, height: int): VRFRoot =
+  let hash = withShake256:
+    h.update("vrf node")
+    h.update(uint_to_bytes(index))
+    h.update(uint_to_bytes(height.uint64))
+  VRFRoot(data: hash)
+
+proc get_vrf_root*(index: uint64): VRFRoot =
+  var node = get_vrf_subtree_node(VRF_SUBTREE_DEPTH, 0)
+  for height in VRF_SUBTREE_DEPTH ..< VRF_TREE_DEPTH:
+    node = vrf_hash(node, get_vrf_upper_branch(index, height))
+  node
+
+proc get_vrf_proof*(index: ValidatorIndex, slot: Slot): VRFProof =
+  doAssert slot.uint64 < 1'u64 shl VRF_SUBTREE_DEPTH
+  var proof: VRFProof
+  proof[0] = get_vrf_secret(slot.uint64)
+  for height in 0 ..< VRF_TREE_DEPTH:
+    proof[height + 1] =
+      if height < VRF_SUBTREE_DEPTH:
+        get_vrf_subtree_node(height, (slot.uint64 shr height) xor 1)
+      else:
+        get_vrf_upper_branch(index.uint64, height)
+  proof
 
 func negate*(sig: CookedSig): CookedSig =
   var res: blscurve.Signature
@@ -323,14 +374,17 @@ proc addTestEngineBlock*(
       .expect("valid proposer index")
     privKey = MockPrivKeys[proposer_index]
     randao_reveal =
-      if skipBlsValidation notin flags:
-        get_epoch_signature(
-          state.data.fork, state.data.genesis_validators_root, state.data.slot.epoch,
-          privKey,
-        )
-        .toValidatorSig()
+      when consensusFork >= ConsensusFork.Izar:
+        get_vrf_proof(proposer_index, state.data.slot)
       else:
-        ValidatorSig()
+        if skipBlsValidation notin flags:
+          get_epoch_signature(
+            state.data.fork, state.data.genesis_validators_root, state.data.slot.epoch,
+            privKey,
+          )
+          .toValidatorSig()
+        else:
+          ValidatorSig()
 
     eth1_data =
       when consensusFork < ConsensusFork.Heze:
@@ -366,11 +420,17 @@ proc addTestEngineBlock*(
       requests
 
     attestations =
-      when consensusFork >= ConsensusFork.Electra: electraAttestations else: attestations
+      when consensusFork >= ConsensusFork.Izar:
+        debugIzarComment "needs Izar attestation pool"
+        newSeq[izar.Attestation]()
+      elif consensusFork >= ConsensusFork.Electra:
+        electraAttestations
+      else:
+        attestations
 
     signed_execution_payload_bid =
       when consensusFork >= ConsensusFork.Gloas:
-        gloas.SignedExecutionPayloadBid(
+        consensusFork.SignedExecutionPayloadBid(
           message: gloas.ExecutionPayloadBid(
             builder_index: BUILDER_INDEX_SELF_BUILD,
             slot: state.data.slot,
@@ -381,7 +441,11 @@ proc addTestEngineBlock*(
             gas_limit: eps.executionPayload.gas_limit,
             execution_requests_root: hash_tree_root(execution_requests),
             value: 0.Gwei),
-          signature: ValidatorSig.infinity())
+          signature:
+            when consensusFork >= ConsensusFork.Izar:
+              (static(default(XMSSSignature)))
+            else:
+              ValidatorSig.infinity())
       else:
         default(gloas.SignedExecutionPayloadBid)
 
