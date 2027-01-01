@@ -931,6 +931,12 @@ AllTests-mainnet
 + Sync committee selection proof signatures                                                  OK
 + Sync committee signed contribution and proof signatures                                    OK
 + Voluntary exit signatures                                                                  OK
++ XMSS attestation signatures                                                                OK
++ XMSS block signatures                                                                      OK
++ XMSS execution payload bid signatures                                                      OK
++ XMSS execution payload envelope signatures                                                 OK
++ XMSS payload attestation message signatures                                                OK
++ XMSS proposer preferences message signatures                                               OK
 + execution payload bid signatures                                                           OK
 + execution payload envelope signatures                                                      OK
 + payload attestation message signatures                                                     OK

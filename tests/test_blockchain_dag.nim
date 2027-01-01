@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -29,9 +29,6 @@ from ../beacon_chain/spec/datatypes/capella import
   SignedBLSToExecutionChangeList
 from ./consensus_spec/fixtures_utils import genesisTestRuntimeConfig
 from ./testbcutil import addHeadBlock
-from ../beacon_chain/spec/leanxmss/signing import
-  LeanXmssMessage, LeanXmssSecretKey, LeanXmssSeed, pubkey, xmss_keygen,
-  xmss_sign
 
 const
   nilPhase0Callback = OnBlockAdded[ConsensusFork.Phase0](nil)
@@ -3212,13 +3209,6 @@ suite "Izar proposer keys":
         var cfg = genesisTestRuntimeConfig(ConsensusFork.Heze)
         cfg.IZAR_FORK_EPOCH = izarEpoch
         cfg
-      keys = block:
-        var keys: seq[LeanXmssSecretKey]
-        for i in 0'u64 ..< numValidators:
-          var seed: LeanXmssSeed
-          seed[0] = byte(i + 1)
-          keys.add xmss_keygen(seed, 2).expect("key")
-        keys
       genesis = initGenesisState(cfg, numValidators)
     var
       taskpool = Taskpool.new()
@@ -3233,12 +3223,11 @@ suite "Izar proposer keys":
       state.data.latest_execution_payload_bid.block_hash.data[0] = 1
       state.data.latest_block_header.body_root = hash_tree_root(
         get_initial_beacon_block(state).message.body)
-      for i, key in keys:
+      for i in 0'u64 ..< numValidators:
         var registration = heze.ValidatorPQRegistration(
-          validator_index: i.uint64, target_index: i.uint64,
-          slot: GENESIS_SLOT)
-        let pubkey = key.pubkey
-        assign(registration.pq_data.data.toOpenArray(0, 39), pubkey)
+          validator_index: i, target_index: i, slot: GENESIS_SLOT)
+        let pubkey = MockXmssPubKeys[i]
+        assign(registration.pq_data.data.toOpenArray(0, 39), pubkey.data)
         check state.data.validator_pq_registrations.add registration
       state.root = hash_tree_root(state.data)
 
@@ -3247,14 +3236,12 @@ suite "Izar proposer keys":
       ChainDAGRef.preInit(db, state)
       init(ChainDAGRef, cfg, db, newClone(ValidatorMonitor.init(cfg)), {})
 
-    func sign(
+    proc sign(
         dag: ChainDAGRef, slot: Slot, root: Eth2Digest,
         signer: uint64): XMSSSignature =
-      let signingRoot = compute_block_signing_root(
-        dag.forkAtEpoch(slot.epoch), dag.genesis_validators_root, slot, root)
-      var message: LeanXmssMessage
-      assign(message.toOpenArray(0, 31), signingRoot.data)
-      XMSSSignature(data: keys[signer].xmss_sign(0, message).expect("signed"))
+      get_block_signature(
+        dag.forkAtEpoch(slot.epoch), dag.genesis_validators_root, slot, root,
+        MockXmssPrivKeys[signer], 0).expect("signed")
 
   teardown:
     taskpool.shutdown()
@@ -3291,7 +3278,7 @@ suite "Izar proposer keys":
         proposer.isSome
         proposer.get.index ==
           get_beacon_proposer_index(upgraded[], cache, izarSlot + i).get
-        proposer.get.pubkey.data == keys[proposer.get.index.int].pubkey
+        proposer.get.pubkey == MockXmssPubKeys[proposer.get.index]
 
     # The proposer check of gossip
     let
@@ -3342,8 +3329,8 @@ suite "Izar proposer keys":
       dag.headState.kind == ConsensusFork.Izar
       dag.backfill.parent_root == blck.root
       dag.xmssValidatorKey(numValidators).isNone
-    for i, key in keys:
-      check dag.xmssValidatorKey(i.uint64).get.data == key.pubkey
+    for i in 0'u64 ..< numValidators:
+      check dag.xmssValidatorKey(i).get == MockXmssPubKeys[i]
 
     blck.signature = dag.sign(blck.message.slot, blck.root, other)
     check:

@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2026 Status Research & Development GmbH
+# Copyright (c) 2026-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -10,7 +10,7 @@
 ## leanXMSS key generation and signing.
 
 import
-  results, stew/endians2, taskpools/taskpools,
+  results, stew/endians2,
   ./keccak_batch, ./primitives
 
 from std/atomics import Atomic, fetchAdd, moRelaxed
@@ -18,6 +18,13 @@ from nimcrypto/utils import burnMem
 
 export
   results, LeanXmssSeed, LeanXmssPubkey, LeanXmssMessage, LeanXmssSignature
+
+const hasThreadSupport = compileOption("threads")
+
+when hasThreadSupport:
+  import taskpools/taskpools
+else:
+  type Taskpool = ref object
 
 const
   CACHED_LEVEL = 10
@@ -251,20 +258,21 @@ proc xmss_keygen*(
     return err("leanXMSS: lifetime exceeds 2^32 leaves")
 
   let key = LeanXmssSecretKey.init(seed, logLifetime)
-  var
-    work = KeygenWork(
-      param: key.param,
-      seed: seed,
-      height: subtreeHeight(logLifetime),
-      count: cacheLen(logLifetime),
-      nodes: addr key.upper[0])
-    helpers: seq[Flowvar[bool]]
-  if taskpool != nil:
-    for _ in 1 ..< min(taskpool.numThreads, work.count):
-      helpers.add taskpool.spawn hashSubtrees(addr work)
+  var work = KeygenWork(
+    param: key.param,
+    seed: seed,
+    height: subtreeHeight(logLifetime),
+    count: cacheLen(logLifetime),
+    nodes: addr key.upper[0])
+  when hasThreadSupport:
+    var helpers: seq[Flowvar[bool]]
+    if taskpool != nil:
+      for _ in 1 ..< min(taskpool.numThreads, work.count):
+        helpers.add taskpool.spawn hashSubtrees(addr work)
   discard hashSubtrees(addr work)
-  for helper in helpers.mitems:
-    discard sync(move(helper))
+  when hasThreadSupport:
+    for helper in helpers.mitems:
+      discard sync(move(helper))
   burnMem(work.seed)
 
   key.hashUpperLevels()
