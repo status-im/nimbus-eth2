@@ -39,6 +39,18 @@ AllTests-mainnet
 + EL-invalid payload only invalidates the FULL variant                                       OK
 + Stored payload envelopes are replayed into fork choice on restart                          OK
 ```
+## Attestation pool izar processing [Preset: mainnet]
+```diff
++ Can add and retrieve simple izar attestations [Preset: mainnet]                            OK
++ Committees without votes are left out [Preset: mainnet]                                    OK
++ Orbit signature limit [Preset: mainnet]                                                    OK
++ Signature limit [Preset: mainnet]                                                          OK
++ Signatures verify in the order of the validators [Preset: mainnet]                         OK
++ The data with the most votes goes first [Preset: mainnet]                                  OK
++ Votes of the previous epoch [Preset: mainnet]                                              OK
++ Votes that a block cannot include are skipped [Preset: mainnet]                            OK
++ Votes that are on chain are skipped [Preset: mainnet]                                      OK
+```
 ## Backfill
 ```diff
 + Backfill to genesis                                                                        OK

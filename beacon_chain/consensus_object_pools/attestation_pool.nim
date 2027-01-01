@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -17,10 +17,11 @@ import
   ../fork_choice/fork_choice,
   ../beacon_clock
 
-from std/algorithm import sort
-from std/sequtils import anyIt, keepItIf
+from std/algorithm import SortOrder, binarySearch, sort
+from std/sequtils import anyIt, keepItIf, mapIt
 from ../fork_choice/proto_array import onPayloadVerified
-from ../spec/beaconstate import check_attestation, dependent_root
+from ../spec/beaconstate import
+  check_attestation, check_attestation_data, dependent_root
 from ../spec/state_transition_epoch import compute_unrealized_finality
 
 export blockchain_dag, fork_choice
@@ -67,6 +68,14 @@ type
     ## voted on different states - this map keeps track of each vote keyed by
     ## getAttestationCandidateKey()
 
+  IzarVote = object
+    pubkey: XMSSPubkey
+    signature: XMSSSignature
+
+  IzarVotes = object
+    data: AttestationData
+    votes: Table[uint64, ref IzarVote]
+
   AttestationPool* = object
     ## The attestation pool keeps track of all attestations that potentially
     ## could be added to a block during block production.
@@ -77,6 +86,8 @@ type
     candidates: array[ATTESTATION_LOOKBACK.int, AttestationTable] ## \
       ## We keep one item per slot such that indexing matches slot number
       ## together with startingSlot
+
+    izarCandidates: array[ATTESTATION_LOOKBACK.int, Table[Eth2Digest, IzarVotes]]
 
     startingSlot: Slot
       ## Generally, we keep attestations only until a slot has been finalized -
@@ -282,9 +293,11 @@ proc updateCurrent(pool: var AttestationPool, wallSlot: Slot) =
     # In case many slots passed since the last update, avoid iterating over
     # the same indices over and over
     pool.candidates.reset()
+    pool.izarCandidates.reset()
   else:
     for i in pool.startingSlot..newStartingSlot:
       pool.candidates[i.uint64 mod pool.candidates.lenu64].reset()
+      pool.izarCandidates[i.uint64 mod pool.izarCandidates.lenu64].reset()
 
   pool.startingSlot = newStartingSlot
 
@@ -543,6 +556,32 @@ proc addAttestation*(
     # Send notification about new attestation via callback.
     if not(isNil(pool.onSingleAttestationAdded)):
       pool.onSingleAttestationAdded(attestation)
+
+proc addAttestation*(
+    pool: var AttestationPool, attestation: izar.SingleAttestation,
+    pubkey: XMSSPubkey, wallTime: BeaconTime) =
+  updateCurrent(pool, wallTime.slotOrZero(pool.dag.timeParams))
+
+  let
+    candidateIdx = pool.candidateIdx(attestation.data.slot).valueOr:
+      debug "Skipping old attestation for block production",
+        attestation = shortLog(attestation), startingSlot = pool.startingSlot
+      return
+    attester_index = ValidatorIndex.init(attestation.attester_index).expect(
+      "Gossip validation requires this")
+
+  template candidate: untyped =
+    pool.izarCandidates[candidateIdx].mgetOrPut(
+      hash_tree_root(attestation.data), IzarVotes(data: attestation.data))
+  if candidate.votes.hasKeyOrPut(attestation.attester_index, (ref IzarVote)(
+      pubkey: pubkey, signature: attestation.signature)):
+    return
+
+  pool.addForkChoiceVotes(
+    attestation.data.slot, [attester_index], attestation.data.beacon_block_root,
+    CommitteeIndex(attestation.data.index), wallTime)
+
+  debugIzarComment "event stream needs `izar.SingleAttestation`"
 
 func covers*(
     pool: var AttestationPool,
@@ -873,6 +912,115 @@ proc getAttestationsForBlock*(
     packingDur.toFloatSeconds())
 
   res
+
+func compute_attestation_from_group(
+    state: izar.BeaconState, entry: IzarVotes,
+    attester_indices: openArray[uint64], cache: var StateCache):
+    izar.Attestation =
+  var attestation = izar.Attestation(
+    aggregation_bits: gloas.AggregationBits.init(0), data: entry.data)
+  for committee_index in get_committee_indices(
+      get_committee_count_per_slot(state, entry.data.slot.epoch, cache)):
+    let committee =
+      get_beacon_committee(state, entry.data.slot, committee_index, cache)
+    if committee.anyIt(attester_indices.binarySearch(it.uint64) >= 0):
+      attestation.committee_bits[committee_index.int] = true
+      for validator_index in committee:
+        attestation.aggregation_bits.add(
+          attester_indices.binarySearch(validator_index.uint64) >= 0)
+
+  attestation.signature =
+    attester_indices.mapIt(entry.votes.getOrDefault(it).signature)
+  move(attestation)
+
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/validator.md#attestations
+proc getAttestationsForBlock*(
+    pool: var AttestationPool, state: izar.HashedBeaconState,
+    cache: var StateCache): seq[izar.Attestation] =
+  if state.data.slot < MIN_ATTESTATION_INCLUSION_DELAY:
+    return @[]
+
+  let
+    maxAttestationSlot = state.data.slot - MIN_ATTESTATION_INCLUSION_DELAY
+    startPackingTick = Moment.now()
+
+  type Candidate = tuple[entry: ptr IzarVotes, attesters: seq[uint64]]
+  var candidates: seq[Candidate]
+  for i in 0'u64 .. min(ATTESTATION_LOOKBACK - 1, maxAttestationSlot.uint64):
+    let
+      slot = maxAttestationSlot - i
+      candidateIdx = pool.candidateIdx(slot).valueOr:
+        continue
+
+    for entry in pool.izarCandidates[candidateIdx].mvalues:
+      if check_attestation_data(state.data, entry.data).isErr:
+        continue
+
+      template participation: untyped =
+        if slot.epoch == get_current_epoch(state.data):
+          state.data.current_epoch_participation
+        else:
+          state.data.previous_epoch_participation
+
+      var attesters: seq[uint64]
+      for committee_index in get_committee_indices(
+          get_committee_count_per_slot(state.data, slot.epoch, cache)):
+        for _, validator_index in get_beacon_committee(
+            state.data, slot, committee_index, cache):
+          if participation[validator_index] != ParticipationFlags(0):
+            continue
+          entry.votes.withValue(validator_index.uint64, vote):
+            if vote[].pubkey ==
+                state.data.validators.item(validator_index).pubkey:
+              attesters.add validator_index.uint64
+
+      if attesters.len > 0:
+        candidates.add((addr entry, move(attesters)))
+
+  candidates.sort(
+    func(x, y: Candidate): int =
+      cmp(
+        (x.attesters.len, x.entry[].data.slot),
+        (y.attesters.len, y.entry[].data.slot)),
+    SortOrder.Descending)
+
+  var
+    attestations: seq[izar.Attestation]
+    signature_count = 0'u64
+    orbit_signature_count = 0'u64
+  for candidate in candidates:
+    if attestations.lenu64 == MAX_ATTESTATIONS_IZAR or
+        signature_count == MAX_ATTESTATION_SIGNATURES_PER_BLOCK:
+      break
+
+    template orbit: untyped =
+      get_attesting_set(state.data, candidate.entry[].data.slot.epoch).orbit
+    var group: seq[uint64]
+    for attester_index in candidate.attesters:
+      if signature_count == MAX_ATTESTATION_SIGNATURES_PER_BLOCK:
+        break
+      let is_orbit = orbit.binarySearch(attester_index) >= 0
+      if is_orbit and
+          orbit_signature_count == MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK:
+        continue
+      group.add attester_index
+      signature_count += 1
+      if is_orbit:
+        orbit_signature_count += 1
+
+    if group.len > 0:
+      group.sort()
+      attestations.add compute_attestation_from_group(
+        state.data, candidate.entry[], group, cache)
+
+  let packingDur = Moment.now() - startPackingTick
+  debug "Packed attestations for block",
+    newBlockSlot = state.data.slot, packingDur,
+    totalCandidates = candidates.len, attestations = attestations.len
+  attestation_pool_block_attestation_packing_time.set(
+    packingDur.toFloatSeconds())
+
+  move(attestations)
 
 func bestValidation(aggregates: openArray[Validation]): (int, int) =
   # Look for best validation based on number of votes in the aggregate

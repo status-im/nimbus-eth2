@@ -407,11 +407,10 @@ endif
 		}; \
 		done; \
 		rm -rf 0000-*.json t_slashprot_migration.* *.log block_sim_db
-# debugIzarComment: back to --slots=192 with Izar votes, for the last epoch transition
 	for TEST_BINARY in $(TEST_BINARIES); do \
 		PARAMS=""; \
 		REDIRECT=""; \
-		if [[ "$${TEST_BINARY}" == "block_sim" ]]; then PARAMS="--validators=10000 --slots=191"; \
+		if [[ "$${TEST_BINARY}" == "block_sim" ]]; then PARAMS="--validators=10000 --slots=192"; \
 		elif [[ "$${TEST_BINARY}" == "test_libnimbus_lc" ]]; then REDIRECT="$${TEST_BINARY}.log"; \
 		fi; \
 		echo -e "\nRunning $${TEST_BINARY} $${PARAMS}\n"; \

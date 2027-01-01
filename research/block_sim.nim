@@ -38,6 +38,7 @@ from ../beacon_chain/consensus_object_pools/sync_committee_msg_pool import
   SyncCommitteeMsgPool, addContribution, addSyncCommitteeMessage, init,
   produceContribution, produceSyncAggregate, pruneData
 from ../beacon_chain/fork_choice/fork_choice import on_execution_payload
+from ../beacon_chain/spec/leanxmss/signing import LeanXmssSecretKey
 from ../beacon_chain/spec/beaconstate import
   get_beacon_committee, get_beacon_proposer_index, get_committee_count_per_slot,
   get_committee_indices, get_ptc, latest_block_root
@@ -57,10 +58,23 @@ type Timers = enum
   tReplay = "Replay all produced blocks"
   tPayloadAttestations = "Produce payload attestations"
 
+type AttestationSigningTask = object
+  fork: Fork
+  genesis_validators_root: Eth2Digest
+  privKey: LeanXmssSecretKey
+  leaf_index: uint64
+  attestation: izar.SingleAttestation
+
+func signAttestation(task: ptr AttestationSigningTask): bool =
+  task[].attestation.signature = get_attestation_signature(
+      task[].fork, task[].genesis_validators_root, task[].attestation.data,
+      task[].privKey, task[].leaf_index).valueOr:
+    return false
+  true
+
 # TODO confutils is an impenetrable black box. how can a help text be added here?
 cli do(
-  # debugIzarComment: back to `SLOTS_PER_EPOCH * 7` with Izar votes
-  slots = SLOTS_PER_EPOCH * 6 - 1,
+  slots = SLOTS_PER_EPOCH * 7,
   validators = SLOTS_PER_EPOCH * 500,
   attesterRatio {.desc: "ratio of validators that attest in each round".} = 0.82,
   syncCommitteeRatio {.
@@ -108,9 +122,16 @@ cli do(
     timers: array[Timers, RunningStat]
     attesters: RunningStat
     r = initRand(1)
+    xmssLeafCounters = newSeq[uint64](validators)
   let tmpState = assignClone(dag.headState)
 
   let replayState = assignClone(dag.headState)
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/validator.md#new-get_next_xmss_leaf_index
+  func get_next_xmss_leaf_index(validator_index: ValidatorIndex): uint64 =
+    let leaf_index = xmssLeafCounters[validator_index]
+    xmssLeafCounters[validator_index] += 1
+    leaf_index
 
   proc handleAttestations(slot: Slot) =
     let attestationHead = dag.head.atSlot(slot)
@@ -121,6 +142,7 @@ cli do(
         genesis_validators_root = dag.genesis_validators_root
         committees_per_slot =
           get_committee_count_per_slot(updatedState, slot.epoch, cache)
+      var signingTasks: seq[AttestationSigningTask]
 
       for committee_index in get_committee_indices(committees_per_slot):
         let committee = get_beacon_committee(updatedState, slot, committee_index, cache)
@@ -129,6 +151,19 @@ cli do(
           if rand(r, 1.0) <= attesterRatio:
             if tmpState.kind < ConsensusFork.Electra:
               discard # no longer supported
+            elif tmpState.kind >= ConsensusFork.Izar:
+              signingTasks.add AttestationSigningTask(
+                fork: fork,
+                genesis_validators_root: genesis_validators_root,
+                privKey: MockXmssPrivKeys[validator_index.uint64],
+                leaf_index: get_next_xmss_leaf_index(validator_index),
+                attestation: izar.SingleAttestation(
+                  committee_index: committee_index.uint64,
+                  attester_index: validator_index.uint64,
+                  data: makeAttestationData(
+                    updatedState, slot,
+                    dag.attestationDataIndex(attestationHead.blck, slot),
+                    bid.root)))
             else:
               let
                 data = makeAttestationData(
@@ -152,6 +187,16 @@ cli do(
                 index_in_committee,
                 sig,
                 data.slot.start_beacon_time(cfg.timeParams))
+
+      var signed: seq[Flowvar[bool]]
+      for task in signingTasks.mitems:
+        signed.add taskpool.spawn signAttestation(addr task)
+      for i, res in signed.mpairs:
+        doAssert sync(move(res))
+        template attestation: untyped = signingTasks[i].attestation
+        attPool.addAttestation(
+          attestation, MockXmssPubKeys[attestation.attester_index],
+          slot.start_beacon_time(cfg.timeParams))
     do:
       raiseAssert "withUpdatedState failed"
 
@@ -285,13 +330,6 @@ cli do(
   var
     parentPQRegistrations: heze.ValidatorPQRegistrationRequests
     numPQRegistrationRequests = 0'u64
-    xmssLeafCounters = newSeq[uint64](validators)
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/validator.md#new-get_next_xmss_leaf_index
-  func get_next_xmss_leaf_index(validator_index: ValidatorIndex): uint64 =
-    let leaf_index = xmssLeafCounters[validator_index]
-    xmssLeafCounters[validator_index] += 1
-    leaf_index
 
   proc proposeBlock(
       consensusFork: static ConsensusFork,
@@ -316,12 +354,7 @@ cli do(
           get_epoch_signature(
             state.data.fork, state.data.genesis_validators_root, slot.epoch,
             privKey).toValidatorSig()
-      attestations =
-        when consensusFork >= ConsensusFork.Izar:
-          debugIzarComment "needs Izar attestation pool"
-          newSeq[izar.Attestation]()
-        else:
-          attPool.getAttestationsForBlock(state, cache)
+      attestations = attPool.getAttestationsForBlock(state, cache)
       sync_aggregate = syncCommitteePool[].produceSyncAggregate(dag.head.bid, slot)
 
       parent_execution_requests =
@@ -495,8 +528,7 @@ cli do(
           else:
             raiseAssert "Unsupported fork " & $consensusFork
 
-    if attesterRatio > 0.0 and consensusFork < ConsensusFork.Izar:
-      debugIzarComment "needs Izar attestation pool"
+    if attesterRatio > 0.0:
       withTimer(timers[tAttest]):
         handleAttestations(slot)
     if syncCommitteeRatio > 0.0 and consensusFork < ConsensusFork.Izar:
