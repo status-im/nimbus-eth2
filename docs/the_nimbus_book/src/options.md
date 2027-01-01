@@ -134,7 +134,7 @@ The following options are available:
      --validator-monitor-details  Publish detailed metrics for each validator individually - may incur significant
                                overhead with large numbers of validators [=false].
      --suggested-fee-recipient  Suggested fee recipient.
-     --suggested-gas-limit     Suggested gas limit [=60000000].
+     --suggested-gas-limit     Suggested gas limit [=200000000].
      --payload-builder         Enable external payload builder [=false].
      --payload-builder-url     Payload builder URL.
                                Repeat --payload-builder-url=<url> to add multiple builder URLs.
