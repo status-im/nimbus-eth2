@@ -188,24 +188,24 @@ proc advance_slot(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork.md#new-process_legacy_deposits
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/fork.md#new-process_legacy_deposits
 func process_legacy_deposits*(
-    pre: heze.BeaconState, validators: openArray[PqValidator]):
-    seq[PendingDeposit] =
-  ## The pending deposits after the upgrade. A deposit for a validator names
-  ## its XMSS public key. Another deposit that names an XMSS public key is not
-  ## valid before the upgrade, and is dropped.
+    pre: heze.BeaconState, post: var izar.BeaconState) =
+  ## Refund the pending deposits. Heze ignores the withdrawal credentials of a
+  ## top-up, so its refund goes to the execution address of the validator, if
+  ## it has one.
+  if pre.pending_deposits.len == 0:
+    return
   var validatorIndices: Table[ValidatorPubKey, int]
   for i, validator in pre.validators:
     validatorIndices[validator.pubkey] = i
   for deposit in pre.pending_deposits:
-    var upgraded = deposit
+    var credentials = deposit.withdrawal_credentials
     validatorIndices.withValue(deposit.pubkey, index):
-      upgraded.pubkey = toDepositPubkey(validators[index[]].pubkey)
-    do:
-      if not is_legacy_pubkey(deposit.pubkey):
-        continue
-    result.add upgraded
+      let validator = pre.validators.item(index[])
+      if has_execution_withdrawal_credential(ConsensusFork.Heze, validator):
+        credentials = validator.withdrawal_credentials
+    queue_legacy_deposit_refund(post, credentials, deposit.amount)
 
 func xmssPubkeyOf(pq_data: heze.Bytes80): XMSSPubkey =
   ## `XMSSPubkey(pq_data[:40])`
@@ -243,7 +243,8 @@ func get_upgrade_sweep_threshold(
 func upgrade_validators_to_izar(
     pre: heze.BeaconState, is_legacy: var seq[bool]): seq[PqValidator] =
   ## The validators with the keys of their finalized registrations. A
-  ## validator without one gets keys derived from its BLS public key.
+  ## validator without one gets an XMSS public key derived from its BLS public
+  ## key and a zero VRF root.
   ## ``is_legacy`` is `is_legacy_validator` of each: whether it has the derived
   ## XMSS public key, which a registration may name as well.
   result = newSeqOfCap[PqValidator](pre.validators.len)
@@ -254,10 +255,16 @@ func upgrade_validators_to_izar(
     if has_execution_withdrawal_credential(ConsensusFork.Heze, validator):
       execution_address.data[0 .. 19] =
         validator.withdrawal_credentials.data.toOpenArray(12, 31)
+    let version =
+      if has_compounding_withdrawal_credential(ConsensusFork.Heze, validator):
+        COMPOUNDING_VALIDATOR_VERSION
+      elif has_eth1_withdrawal_credential(validator):
+        ETH1_VALIDATOR_VERSION
+      else:
+        BLS_VALIDATOR_VERSION
     result.add PqValidator(
-      version: 0,
+      version: version,
       pubkey: compute_legacy_xmss_pubkey(validator.pubkey),
-      vrf_root: compute_legacy_vrf_root(validator.pubkey),
       execution_address: execution_address,
       max_effective_balance:
         get_max_effective_balance(ConsensusFork.Heze, validator),
@@ -282,6 +289,7 @@ func upgrade_validators_to_izar(
       pubkey = xmssPubkeyOf(registration.pq_data)
     is_legacy[index] = pubkey ==
       compute_legacy_xmss_pubkey(pre.validators.item(index).pubkey)
+    result[index].version = PQ_VALIDATOR_VERSION
     result[index].pubkey = pubkey
     result[index].vrf_root = vrfRootOf(registration.pq_data)
     result[index].max_effective_balance =
@@ -436,6 +444,7 @@ func upgrade_to_izar*(
   ## builder those of its registration; one without takes the legacy key
   ## derived from its BLS public key, and is exited. Consolidations into a
   ## registered validator are applied without churn, up to its sweep threshold.
+  ## Pending deposits are refunded.
   let epoch = get_current_epoch(pre)
   var is_legacy: seq[bool]
   let
@@ -473,13 +482,13 @@ func upgrade_to_izar*(
     next_withdrawal_index: pre.next_withdrawal_index,
     next_withdrawal_validator_index: pre.next_withdrawal_validator_index,
     historical_summaries: pre.historical_summaries,
-    deposit_balance_to_consume: pre.deposit_balance_to_consume,
+    # [Modified in Izar:EIP8394] The queue of validator deposits starts empty,
+    # without accumulated churn
+    deposit_balance_to_consume: 0.Gwei,
     exit_balance_to_consume: pre.exit_balance_to_consume,
     earliest_exit_epoch: pre.earliest_exit_epoch,
     consolidation_balance_to_consume: pre.consolidation_balance_to_consume,
     earliest_consolidation_epoch: pre.earliest_consolidation_epoch,
-    pending_deposits: HashSeq[PendingDeposit].init(
-      process_legacy_deposits(pre, validators)),
     builders: HashSeq[PqBuilder].init(builders),
     next_withdrawal_builder_index: pre.next_withdrawal_builder_index,
     execution_payload_availability: pre.execution_payload_availability,
@@ -493,8 +502,10 @@ func upgrade_to_izar*(
       pre.pending_partial_withdrawals.asSeq.filterIt(
         not is_legacy[it.validator_index]))
   initiate_legacy_validator_exits(cfg, pre, post[], is_legacy)
-  process_effective_balance_updates(post[])
   process_builder_payments(pre, post[], registered_builders, quorum)
+  # Refunds come after the payouts to builders
+  process_legacy_deposits(pre, post[])
+  process_effective_balance_updates(post[])
 
   # [Modified in Izar] Each committee of the window keeps its first
   # `PTC_SIZE_IZAR` members

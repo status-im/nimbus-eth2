@@ -742,6 +742,14 @@ type
               "record, separated by commas; all slots by default"
         name: "telemetry-attestation-slots" .}: Option[string]
 
+      allowDevnetPruning* {.
+        hidden
+        desc: "Use ERC-8519 keystores whose post-quantum keys are pruned to " &
+              "fewer than 2^32 leaves or slots, as those of a devnet are. " &
+              "Without it, such keystores are refused"
+        defaultValue: false
+        name: "allow-devnet-pruning" .}: bool
+
       pqSeedMnemonicFile* {.
         hidden
         desc: "File with the mnemonic that the post-quantum keys of local " &
@@ -1271,6 +1279,14 @@ type
             "network are built over; by default, `vrf_slots` of the `.json` " &
             "file of the genesis tooling"
       name: "pq-vrf-slots" .}: Option[string]
+
+    allowDevnetPruning* {.
+      hidden
+      desc: "Use ERC-8519 keystores whose post-quantum keys are pruned to " &
+            "fewer than 2^32 leaves or slots, as those of a devnet are. " &
+            "Without it, such keystores are refused"
+      defaultValue: false
+      name: "allow-devnet-pruning" .}: bool
 
     pqSeedMnemonicFile* {.
       hidden

@@ -141,9 +141,13 @@ proc fetchXmssTreeCaches(node: BeaconNode): Future[XmssTreeCaches] {.
   ## the genesis tooling (`--xmss-cache-url`, `--vrf-cache-url`), whose record
   ## `i` is that of validator `i`. A validator without a usable cache is left
   ## out: its trees are hashed instead. Learns the ranges of the PQ keys of the
-  ## network first, without which no key can be derived.
+  ## network first, without which the keys of validators without an ERC-8519
+  ## keystore cannot be derived.
   var res: XmssTreeCaches
   if node.dag.cfg.IZAR_FORK_EPOCH == FAR_FUTURE_EPOCH:
+    return res
+  res = node.attachedValidators[].loadPqTreeCache()
+  if not node.attachedValidators[].needsPqKeyRanges:
     return res
   let files = pqKeyFiles(node.config.xmssCacheUrl, node.config.pqVrfCacheUrl())
   if node.attachedValidators[].pqKeyRanges.isNone:
@@ -154,7 +158,6 @@ proc fetchXmssTreeCaches(node: BeaconNode): Future[XmssTreeCaches] {.
     node.attachedValidators[].pqKeyRanges = Opt.some ranges
   let ranges = node.attachedValidators[].pqKeyRanges.get
 
-  res = node.attachedValidators[].loadPqTreeCache()
   if files.xmss.isNone and files.vrf.isNone:
     return res
 
@@ -204,7 +207,7 @@ proc attachPqValidators*(node: BeaconNode, xmssCaches: XmssTreeCaches) =
           if attached[].vrfRoot != Opt.some(pqValidator.vrf_root):
             # Its RANDAO reveals would not verify: every proposal is invalid
             error "VRF root of PQ validator does not match its VRF key; " &
-              "see --pq-vrf-slots", validator = shortLog(attached[]),
+              "see --pq-vrf-slots, or vrf_log_lifetime of its keystore", validator = shortLog(attached[]),
               index = vidx, vrf_root = shortLog(pqValidator.vrf_root),
               derived = shortLog(attached[].vrfRoot.get(default(VRFRoot)))
 
@@ -1012,10 +1015,13 @@ proc buildPqBlock*(
   var packingStats: PqPackingStats
   let
     attestations = node.pqAttestationPool[].getAttestationsForBlock(
-      pqState.data, cache[], validatorChanges.attester_slashings,
-      packingStats)
+      pqState.data, cache[], packingStats)
     attestationsDur = Moment.now() - attestationsTick
   if orbit:
+    var slashingSignatures = 0
+    for slashing in validatorChanges.attester_slashings:
+      slashingSignatures += slashing.attestation_1.attesting_indices.len +
+        slashing.attestation_2.attesting_indices.len
     packing = Opt.some OrbitPacking(
       started: packingStarted, selectionCut: packingStarted,
       finished: telemetry().now(),
@@ -1023,8 +1029,8 @@ proc buildPqBlock*(
       eligibleOrbit: packingStats.eligibleOrbit,
       selectedCore: packingStats.selectedCore,
       selectedOrbit: packingStats.selectedOrbit,
-      slashingSelected: packingStats.slashingSignatures,
-      ordinaryLimit: packingStats.signatureBudget)
+      slashingSelected: slashingSignatures,
+      ordinaryLimit: MAX_ATTESTATION_SIGNATURES_PER_BLOCK.int)
   let
     verificationFlags =
       if shouldExtendPayload: {skipApplyParentExecutionPayload} else: {}

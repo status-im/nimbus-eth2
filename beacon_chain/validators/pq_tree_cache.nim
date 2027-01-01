@@ -10,7 +10,7 @@
 ## Local file of the trees of the PQ keys of local validators.
 ##
 ## A node signs with the trees it has hashed: one level of the tree of each
-## leanXMSS key and one layer of each VRF tree, the caches of leanVM. Hashing
+## leanXMSS key and one layer of each VRF tree, their caches. Hashing
 ## them takes seconds per key, minutes for hundreds of keys, during which the
 ## validators do no duties. The caches are therefore written to a file once
 ## hashed, and read from it when the node starts again.
@@ -37,9 +37,9 @@ const
     ## The cache of a key over every leaf index
   VRF_MAX_RECORD_SIZE* = vrfRecordSize((0'u32, high(uint32)))
 
-  magic = "NPQTREE4"
-    ## The files of `NPQTREE3` and before hold the trees of leanVM 0.24 keys
-    ## and earlier, which no key of leanVM 0.25 has: they are not read
+  magic = "NPQTREE5"
+    ## The files of `NPQTREE4` and before hold another level of the trees of
+    ## leanXMSS keys: they are not read
   pubkeySize = sizeof(ValidatorPubKey().blob)
   headerSize = pubkeySize + XMSS_PUBKEY_SIZE + 2 * sizeof(uint32)
   digestSize = sizeof(Eth2Digest().data)

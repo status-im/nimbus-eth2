@@ -21,7 +21,7 @@ import
   nimcrypto/[sha2, rijndael, pbkdf2, bcmode, hash, hmac, scrypt],
   # Local modules
   libp2p/crypto/crypto as lcrypto,
-  ./datatypes/base, ./[ssz_codec, signatures]
+  ./datatypes/base, ./[pq_seeds, ssz_codec, signatures]
 
 from ssz_serialization/proofs import get_generalized_index
 from ./datatypes/fulu import BeaconBlockBody
@@ -139,18 +139,31 @@ type
   PqKeystorePubkey* = distinct array[40, byte]
     ## A leanXMSS public key as an ERC-8519 keystore names it
 
+  PqKeystoreVrfRoot* = distinct array[40, byte]
+    ## The root of a VRF tree as an ERC-8519 keystore names it
+
+  PqLogLifetime* = distinct uint8
+    ## The indices `0 .. 2^b - 1` that a tree of an ERC-8519 keystore covers,
+    ## as `b`, which is at most 32
+
   PqKeystoreSeed* = array[32, byte]
     ## The secret of an ERC-8519 keystore: an ERC-8517 account seed
 
-  # https://github.com/ethereum/ERCs/blob/master/ERCS/erc-8519.md
+  # https://github.com/ethereum/ERCs/blob/6604c3ba0df34ad6c5be614cdf0027e63d8e1fed/ERCS/erc-8519.md
   PqKeystore* = object
     ## The keystore of the account seed that the post-quantum keys of a
-    ## validator are expanded from: an ERC-2335 keystore with a 64-byte
-    ## decryption key, AES-256 and the version `5`.
+    ## validator or builder are expanded from: an ERC-2335 keystore with a
+    ## 64-byte decryption key, AES-256 and the version `5`, whose checksum
+    ## covers the public fields as well.
     crypto*: Crypto
     description*: Option[string]
     scheme*: string
+    chain_id*: uint64
+    role*: uint64
+    xmss_log_lifetime*: Option[PqLogLifetime]
+    vrf_log_lifetime*: Option[PqLogLifetime]
     pubkey*: PqKeystorePubkey
+    vrf_root*: Option[PqKeystoreVrfRoot]
     path*: KeyPath
     uuid*: string
     version*: int
@@ -160,9 +173,17 @@ type
     version*: int
 
   PqKeystoreKey* = object
-    ## What an ERC-8519 keystore gives once decrypted
+    ## What the ERC-8519 keystore of a validator gives once decrypted
     seed*: PqKeystoreSeed
     pubkey*: PqKeystorePubkey
+    vrfRoot*: PqKeystoreVrfRoot
+    chainId*: uint64
+      ## The `DEPOSIT_CHAIN_ID` of the network that the keys are for
+    xmssLogLifetime*: uint8
+    vrfLogLifetime*: uint8
+    cachePath*: string
+      ## Path of the caches next to the keystore without their extension,
+      ## see `pqXmssCacheSuffix`; empty when there are none to look for
 
   KeystoreKind* = enum
     Local, Remote
@@ -279,6 +300,9 @@ const
 
   pqKeystoreVersion* = 5
   pqKeystoreScheme* = "leanxmss"
+  pqMaxLogLifetime* = 32'u8
+  pqXmssCacheSuffix* = ".xmsscache"
+  pqVrfCacheSuffix* = ".vrfcache"
   pqKeyLen = 64
     ## Decryption key of an ERC-8519 keystore: the AES-256 key followed by
     ## the key of the checksum
@@ -615,6 +639,69 @@ func `==`*(a, b: PqKeystorePubkey): bool {.borrow.}
 
 func toHex*(pubkey: PqKeystorePubkey): string =
   ncrutils.toHex(distinctBase pubkey, {HexFlags.LowerCase})
+
+proc readValue*(r: var JsonReader, value: var PqKeystoreVrfRoot)
+               {.raises: [SerializationError, IOError].} =
+  let s = r.readValue(string)
+  if s.len != 80 or not allCharsInSet(s, {'0'..'9', 'a'..'f'}):
+    r.raiseUnexpectedValue(
+      "The VRF root must be 80 lowercase hexadecimal characters")
+  let bytes = ncrutils.fromHex(s)
+  if bytes.len != 40:
+    r.raiseUnexpectedValue(
+      "The VRF root must be 80 lowercase hexadecimal characters")
+  var res: array[40, byte]
+  res[0 ..< 40] = bytes
+  value = PqKeystoreVrfRoot res
+
+func `==`*(a, b: PqKeystoreVrfRoot): bool {.borrow.}
+
+func toHex*(root: PqKeystoreVrfRoot): string =
+  ncrutils.toHex(distinctBase root, {HexFlags.LowerCase})
+
+func `==`*(a, b: PqLogLifetime): bool {.borrow.}
+
+func toLogLifetime(number: JsonNumber[string]): Opt[PqLogLifetime] =
+  ## The integer from 0 to 32 that ``number`` is exactly, as `32`, `32.0` and
+  ## `3.2e1` are.
+  var
+    digits = (number.integer & number.fraction).strip(
+      trailing = false, chars = {'0'})
+    exponent = 0
+  let significant = digits.strip(leading = false, chars = {'0'})
+  if significant.len == 0:
+    # Zero, whatever its exponent and sign
+    return Opt.some PqLogLifetime(0)
+  if number.sign == JsonSign.Neg:
+    return Opt.none(PqLogLifetime)
+  let exponentDigits = number.exponent.strip(trailing = false, chars = {'0'})
+  if exponentDigits.len > 4:
+    # No number of the few digits that a JSON number may have is in range
+    return Opt.none(PqLogLifetime)
+  for c in exponentDigits:
+    exponent = exponent * 10 + (ord(c) - ord('0'))
+  if number.expSign == JsonSign.Neg:
+    exponent = -exponent
+  # `significant * 10^exponent` is the number
+  exponent += digits.len - significant.len - number.fraction.len
+  if exponent < 0 or significant.len + exponent > 2:
+    return Opt.none(PqLogLifetime)
+  var res = 0
+  for c in significant:
+    res = res * 10 + (ord(c) - ord('0'))
+  for _ in 0 ..< exponent:
+    res = res * 10
+  if res > int(pqMaxLogLifetime):
+    return Opt.none(PqLogLifetime)
+  Opt.some PqLogLifetime(res)
+
+proc readValue*(r: var JsonReader, value: var PqLogLifetime)
+               {.raises: [SerializationError, IOError].} =
+  const expected = "The log lifetime must be an integer from 0 to 32"
+  if r.tokKind != JsonValueKind.Number:
+    r.raiseUnexpectedValue(expected)
+  value = toLogLifetime(r.parseNumber(string)).valueOr:
+    r.raiseUnexpectedValue(expected)
 
 proc readValue*[T: SimpleHexEncodedTypes](r: var JsonReader, value: var T) {.
      raises: [SerializationError, IOError].} =
@@ -1303,7 +1390,65 @@ proc decryptKeystore*(keystore: JsonString,
   decryptKeystore(keystore, password, nil)
 
 # ERC-8519: keystore of the account seed of the post-quantum keys
-# https://github.com/ethereum/ERCs/blob/master/ERCS/erc-8519.md
+# https://github.com/ethereum/ERCs/blob/6604c3ba0df34ad6c5be614cdf0027e63d8e1fed/ERCS/erc-8519.md
+
+func effectiveXmssLifetime*(keystore: PqKeystore): uint8 =
+  ## The leaves of the leanXMSS key, those of the full tree by default.
+  uint8(keystore.xmss_log_lifetime.get(PqLogLifetime pqMaxLogLifetime))
+
+func effectiveVrfLifetime*(keystore: PqKeystore): uint8 =
+  ## The slots of the VRF tree, those of the full tree by default.
+  uint8(keystore.vrf_log_lifetime.get(PqLogLifetime pqMaxLogLifetime))
+
+func checkFields(keystore: PqKeystore): Result[void, string] =
+  ## Whether the fields of ``keystore`` are those of its role.
+  if keystore.version != pqKeystoreVersion:
+    return err("Keystore version " & $keystore.version & " is not " &
+      $pqKeystoreVersion)
+  if keystore.scheme != pqKeystoreScheme:
+    return err("Unknown keystore scheme '" & keystore.scheme & "'")
+  if keystore.chain_id < 1 or keystore.chain_id >= HARDENED_OFFSET:
+    return err("Keystore chain ID is not in [1, 2**31)")
+  case keystore.role
+  of ROLE_VALIDATOR:
+    if keystore.vrf_root.isNone:
+      return err("Validator keystore has no VRF root")
+  of ROLE_BUILDER:
+    if keystore.vrf_root.isSome or keystore.vrf_log_lifetime.isSome:
+      return err("Builder keystore has a field of a VRF tree")
+  else:
+    return err("Unsupported keystore role " & $keystore.role)
+  ok()
+
+func checkPath(keystore: PqKeystore): Result[void, string] =
+  ## Whether the path of ``keystore``, when it is known, is one of its network
+  ## and role. The checksum does not cover the path.
+  if string(keystore.path).len == 0:
+    return ok()
+  let path = parse_account_path(string keystore.path).valueOr:
+    return err($error)
+  if path.chain_id != keystore.chain_id or path.role != keystore.role:
+    return err("Keystore path is not one of the keystore's network and role")
+  ok()
+
+func pqChecksum(keystore: PqKeystore, key: openArray[byte]): Sha256Digest =
+  ## The checksum of ``keystore`` for ``key``, the second half of its
+  ## decryption key.
+  var ctx: sha256
+  ctx.init()
+  ctx.update(key)
+  ctx.update(keystore.crypto.cipher.params.iv.bytes)
+  ctx.update(keystore.crypto.cipher.message.bytes)
+  ctx.update(distinctBase keystore.pubkey)
+  if keystore.vrf_root.isSome:
+    ctx.update(distinctBase keystore.vrf_root.get)
+  ctx.update(uint32(keystore.chain_id).toBytesBE())
+  ctx.update(uint32(keystore.role).toBytesBE())
+  ctx.update(uint32(keystore.effectiveXmssLifetime).toBytesBE())
+  if keystore.role == ROLE_VALIDATOR:
+    ctx.update(uint32(keystore.effectiveVrfLifetime).toBytesBE())
+  result = ctx.finish()
+  ctx.clear()
 
 func getPqDecryptionKey(crypto: Crypto, password: KeystorePass,
                         decKey: var seq[byte]): DecryptionStatus =
@@ -1344,18 +1489,19 @@ func getPqDecryptionKey(crypto: Crypto, password: KeystorePass,
     return DecryptionStatus.InvalidKeystore
   DecryptionStatus.Success
 
-func decryptPqCryptoField(crypto: Crypto, decKey: openArray[byte],
+func decryptPqCryptoField(keystore: PqKeystore, decKey: openArray[byte],
                           outSecret: var seq[byte]): DecryptionStatus =
   ## The secret of an ERC-8519 keystore: the checksum is over the second half
   ## of the decryption key, the first half is the AES-256 key.
+  template crypto: untyped = keystore.crypto
   if crypto.cipher.function != aes256CtrCipher or
       crypto.cipher.message.bytes.len == 0 or len(decKey) != pqKeyLen:
     return DecryptionStatus.InvalidKeystore
   let valid =
     case crypto.checksum.function
     of sha256Checksum:
-      crypto.checksum.message == shaChecksum(
-        decKey.toOpenArray(32, 63), crypto.cipher.message.bytes)
+      crypto.checksum.message ==
+        keystore.pqChecksum(decKey.toOpenArray(32, 63))
   if not valid:
     return DecryptionStatus.InvalidPassword
 
@@ -1370,12 +1516,9 @@ proc decryptPqKeystore*(keystore: PqKeystore,
                         password: KeystorePass,
                         cache: KeystoreCacheRef): KsResult[PqKeystoreSeed] =
   ## The account seed that ``keystore`` holds. The caller checks that the
-  ## leanXMSS key of the seed is the `pubkey` of the keystore.
-  if keystore.version != pqKeystoreVersion:
-    return err("Keystore version " & $keystore.version & " is not " &
-      $pqKeystoreVersion)
-  if keystore.scheme != pqKeystoreScheme:
-    return err("Unknown keystore scheme '" & keystore.scheme & "'")
+  ## keystore is of its network and role, and that the leanXMSS key and the
+  ## VRF root of the seed are those that the keystore names.
+  ? keystore.checkFields()
 
   var secret: seq[byte]
   defer: burnMem(secret)
@@ -1389,7 +1532,10 @@ proc decryptPqKeystore*(keystore: PqKeystore,
       let kres = getPqDecryptionKey(keystore.crypto, password, decKey)
       if kres != DecryptionStatus.Success:
         return err($kres)
-      let dres = decryptPqCryptoField(keystore.crypto, decKey, secret)
+      let dres = decryptPqCryptoField(keystore, decKey, secret)
+      if dres == DecryptionStatus.InvalidPassword:
+        # The two cannot be told apart
+        return err("Invalid password, or the keystore was modified")
       if dres != DecryptionStatus.Success:
         return err($dres)
       cache.setCachedKey(keystore.crypto, password, decKey)
@@ -1398,11 +1544,13 @@ proc decryptPqKeystore*(keystore: PqKeystore,
       var decKey = res.get()
       defer: burnMem(decKey)
 
-      let dres = decryptPqCryptoField(keystore.crypto, decKey, secret)
+      let dres = decryptPqCryptoField(keystore, decKey, secret)
       if dres == DecryptionStatus.Success:
         break
 
       cache.destroyCacheKey(keystore.crypto, password)
+
+  ? keystore.checkPath()
 
   var seed: PqKeystoreSeed
   if secret.len != seed.len:

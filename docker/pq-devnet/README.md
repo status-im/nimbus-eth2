@@ -1,34 +1,35 @@
 # PQ devnet image and Kurtosis network
 
-Tooling for the PQ (post-quantum) devnet prototype, consensus-specs `v1.7.3`
-(orb-devnet-1). All of it is the Izar fork (`specs/izar`), which follows Heze:
+Tooling for the PQ (post-quantum) devnet prototype, consensus-specs `v1.7.5`
+with the core size sweep of
+[orb-devnet-2](https://notes.ethereum.org/@ethpandaops/orb-devnet-2)
+(commit `3da78e0f1886539ed991758d1f278d6370a19f4d`). All of it is the Izar fork (`specs/izar`), which follows Heze:
 XMSS keys with execution addresses and sweep thresholds in place of withdrawal
 credentials, a maximum effective balance of 8192 ETH, no sync committee, and
 the attesting sets of a core and an orbit (EIP-8558) with one XMSS signature
 per attester. The separate `pq` feature fork of earlier versions of the specs
 is part of Izar since: a network config has `IZAR_FORK_VERSION` and
-`IZAR_FORK_EPOCH`, and `PQ_FORK_*` is gone. The devnet schedules Gloas at 0,
-Heze at 1, and Izar at 10. Attester slashings are disabled from
-`ATTESTER_SLASHINGS_DISABLED_EPOCH` until Izar (EIP-8560): a config that leaves
-it out has that of the preset, 501248 for mainnet. The database of a node that
-ran an earlier version of this branch cannot be used. The branch of
+`IZAR_FORK_EPOCH`, and `PQ_FORK_*` is gone. The devnet has all forks at
+genesis. Attester slashings are disabled from
+`ATTESTER_SLASHINGS_DISABLED_EPOCH` (EIP-8560), which is 0 on the devnet: a
+config that leaves it out has that of the preset, 501248 for mainnet. The
+database of a node that ran an earlier version of this branch cannot be used.
+The branch of orb-devnet-1 is `orb-devnet-1`, that of
 orb-devnet-0 (PQ, with the migration, at genesis on leanVM 0.24) is
 `orb-devnet-0`, and that of pq-devnet-2 is `pq-devnet-2`.
 
 - `Dockerfile`: an image with the beacon node, which signs and verifies with
-  leanXMSS in its own process. `beacon_chain/pq/leanxmss_ffi` pins leanVM to
-  the `bindings-v0.25.0` tag (`PROTOCOL_VERSION` 12: 160-bit leanXMSS with the
-  `leanXMSS:160-v1` context, 40-byte public keys of the public parameter
-  followed by the root, big-endian leaf indices in 2264-byte signatures,
-  leanVRF over SHAKE256), the format of the EIP-8483 system contracts and of
-  the standalone verifier: the keys and signatures of 0.24 and earlier are
-  not those of 0.25.
-  Building needs Rust 1.99 or
-  later. The beacon node is the host build.
-- `build-image.sh`: builds `nimbus-eth2/orb-devnet-1`. Run `make nimbus_beacon_node`
+  leanXMSS in its own process. `beacon_chain/pq/leanxmss_ffi` pins
+  `eth-xmss-vrf` to the revision that the devnet names
+  (`9fecc3ce987f890132b48a9708e29dfa5fb3d0dd`, v0.7.0). Its public keys,
+  signatures and leanVRF proofs are those of leanVM 0.25, which it replaces:
+  40-byte public keys of the public parameter followed by the root,
+  2264-byte signatures with big-endian leaf indices, leanVRF over SHAKE256.
+  Building needs Rust 1.88 or later. The beacon node is the host build.
+- `build-image.sh`: builds `nimbus-eth2/orb-devnet-2`. Run `make nimbus_beacon_node`
   first, then either the script or, from the repository root,
-  `docker build -f docker/pq-devnet/Dockerfile -t nimbus-eth2/orb-devnet-1 .`.
-  The image of the devnet itself, `ethpandaops/nimbus-eth2:orb-devnet-1`, is
+  `docker build -f docker/pq-devnet/Dockerfile -t nimbus-eth2/orb-devnet-2 .`.
+  The image of the devnet itself, `ethpandaops/nimbus-eth2:orb-devnet-2`, is
   built from this branch by ethpandaops.
   The host build targets the host CPU (`-march=native`); build the node with
   `NIMFLAGS="-d:disableMarchNative"` for an image to run elsewhere. Such a
@@ -37,7 +38,7 @@ orb-devnet-0 (PQ, with the migration, at genesis on leanVM 0.24) is
   it, and `-d:leanXmssRustFlags=...` sets other Rust compiler flags.
 - `network.yaml`, `launch.sh`: still the interop network of orb-devnet-0:
   the `pq-orb` ethereum-package takes PQ at genesis only and has no Izar
-  fork, so it cannot run the schedule of orb-devnet-1 yet, and a config
+  fork, so it cannot run orb-devnet-2 yet, and a config
   without `IZAR_FORK_EPOCH` is refused by this branch. Run them with
   `nimbus-eth2/orb-devnet-0` built from the `orb-devnet-0` branch. They
   describe the interop network of orb-devnet-0 on the
@@ -51,7 +52,8 @@ orb-devnet-0 (PQ, with the migration, at genesis on leanVM 0.24) is
 
 A leanXMSS key is one tree of 2**32 leaves and a leanVRF key one of 2**32
 slots, but a key covers a range of them only: the leaves it signs at and the
-slots it reveals RANDAO for. The public key and the VRF root depend on the
+slots it reveals RANDAO for. A range of leaves starts at 0 and its length is a
+power of two, the lifetime of the key. The public key and the VRF root depend on the
 range, so every client of a network has to derive its keys over the ranges
 the genesis tooling used. `eth2-val-tools pq-keys` writes them to
 `<name>.json` (`xmss_leaves` and `vrf_slots`, each `first:last`) beside the
@@ -62,8 +64,8 @@ of the mnemonic.
 or an `http(s)` URL; one of them is enough, the other files are found beside
 it. The node reads the ranges from `<name>.json`, fetches the records of its
 own validators with range requests and loads their keys in milliseconds: an
-XMSS record holds the nodes of the tree at level 10 over the range of the
-key (1288 bytes for 65536 leaves), a VRF record the root and one layer of
+XMSS record holds the nodes of the tree at level 13 over the range of the
+key (168 bytes for 65536 leaves), a VRF record the root and one layer of
 the tree (41008 bytes for 2**20 slots). A key whose record is missing or
 does not match it has its trees hashed at startup, about a second per key on
 all cores for the ranges of a devnet. `--pq-xmss-leaves` and
@@ -98,11 +100,21 @@ attestations of its block from them, one per attestation data with a
 signature for each attester, those that earn a new flag first, within the
 signatures that a block holds, of which at most
 `MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK` are of the orbit. The attesting
-set of an epoch, its core of the `CORE_SIZE` validators of the highest
-effective balance (entered within a churn) and its orbit of `ORBIT_SIZE`
-drawn from the rest, is computed `ATTESTING_SET_EPOCHS` ahead; its members
+set of an epoch, its core of validators of the highest effective balance and
+its orbit of `ORBIT_SIZE` drawn from the rest, is computed `ATTESTING_SET_EPOCHS` ahead; its members
 are the active validators of the epoch for duties, rewards and
 justification, which counts the votes of the core.
+
+With `CORE_SIZE_CYCLE_EPOCHS` at 1 the core has `CORE_SIZE` validators, who
+enter it within a churn. Above 1 the network measures core sizes: the core
+grows from `CORE_SIZE` to `CORE_SIZE_MAX` in that many levels of equal steps
+and starts over, and each level selects a new core, without the churn, and
+keeps it for `CORE_SIZE_HOLD_EPOCHS`. On orb-devnet-2 that is 4096 to 19456
+validators in 16 levels of 2 epochs, so 160 to 640 votes are due in a slot.
+These are the values of the mainnet preset of this branch. Building with
+`-d:izarCoreSizeSweep=false` selects those of `v1.7.5`, a core of 5120, which
+`make consensus_spec_tests_mainnet` does because the reference tests of the
+release have them. Never run such a build on the devnet.
 
 Proposer and attester slashings are validated on their gossip topics and on
 the pool endpoints of the REST API, and go into the next block the node
@@ -111,16 +123,30 @@ names one of the validators it runs. Bids of builders are validated and passed
 on, but a proposal always carries the payload of the node's own execution
 client.
 
-On pq-devnet-2 the seeds of the PQ keys of a validator come from a mnemonic
-(ERC-8517) and no longer from its BLS key, and a validator is handed to a
-node as an ERC-8519 keystore, which holds its account seed. The beacon node
-and the validator client load such keystores from `--validators-dir` with no
-other option: a directory named `0x<leanXMSS public key>` that holds the
-keystore as `keystore.json`, and its password in the file of the same name in
-`--secrets-dir`. This is the layout of the `nimbus-keys` directory that the
-ethereum-package makes of the output of `eth2-val-tools pq-keys`. A keystore
-is refused when its `scheme` is not `leanxmss`, or when the key of its seed
-is not the public key it names.
+The seeds of the PQ keys of a validator come from a mnemonic (ERC-8517), and a
+validator is handed to a node as an ERC-8519 keystore (version 5), which holds
+its account seed. The beacon node and the validator client load such keystores
+from `--validators-dir`: a directory named `0x<leanXMSS public key>` that holds
+the keystore as `keystore.json`, and its password in the file of the same name
+in `--secrets-dir`.
+
+The keystore names its chain ID, role, leanXMSS public key and VRF root, and
+for a key over a part of the leaves or slots, the `xmss_log_lifetime` and
+`vrf_log_lifetime`; the checksum covers them all. Its keys need neither the
+cache files of the network nor `--pq-xmss-leaves` and `--pq-vrf-slots`. A
+keystore is refused when:
+
+- its role is not that of a validator, or its chain ID is not the
+  `DEPOSIT_CHAIN_ID` of the network;
+- its keys do not cover the full ranges, unless the node runs with
+  `--allow-devnet-pruning`, which the keys of a devnet need;
+- its public key or VRF root is not that of its seed;
+- its keys cover 2**24 leaves or slots or more and there is no usable cache:
+  the node does not hash trees of that size.
+
+The caches of its trees are beside the keystore as `keystore.xmsscache` and
+`keystore.vrfcache`. One that is missing, or does not match the key, is hashed
+anew.
 
 A validator of such a keystore has no BLS key. Where a validator is named by
 one (log lines, the keymanager API, the slashing protection database), it has
@@ -145,7 +171,7 @@ versions is no longer read.
 Validators with BLS keystores still work. `--pq-seed-mnemonic-file` names a
 file with the mnemonic of their keys: the validator whose BLS key is at index
 `i` of the mnemonic (ERC-2334) uses the account
-`m/5326/3600/<chain ID>/0/<i>`, on the chain ID that is the
+`m/5326/3600/<chain ID>/0/<i>/0`, on the chain ID that is the
 `DEPOSIT_CHAIN_ID` of the network. The node finds `i` by deriving the BLS
 keys of the mnemonic from `--pq-seed-account-min` (0 by default) up to
 `--pq-seed-account-max`, which takes a few milliseconds per account: give the

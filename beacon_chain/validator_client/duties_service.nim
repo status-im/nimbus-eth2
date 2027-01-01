@@ -80,7 +80,7 @@ func isIzarEpoch(vc: ValidatorClientRef, epoch: Epoch): bool =
   vc.isIzarScheduled() and len(vc.forks) > 0 and vc.isPastIzarFork(epoch)
 
 proc fetchPqXmssCaches(
-    vc: ValidatorClientRef, files: PqKeyFiles, ranges: PqKeyRanges
+    vc: ValidatorClientRef, files: PqKeyFiles
 ): Future[XmssTreeCaches] {.async: (raises: [CancelledError]).} =
   ## The caches of the PQ keys of the local validators: those the validator
   ## client wrote when it last ran, and for the others, their records in the
@@ -91,6 +91,8 @@ proc fetchPqXmssCaches(
   ## without the trees.
   var res = vc.attachedValidators[].loadPqTreeCache()
   if files.xmss.isNone and files.vrf.isNone:
+    return res
+  let ranges = vc.attachedValidators[].pqKeyRanges.valueOr:
     return res
   var
     params: Table[ValidatorPubKey, array[XMSS_PUBLIC_PARAM_SIZE, byte]]
@@ -144,20 +146,22 @@ proc derivePqKeys(
       warn "Remote validators cannot do duties in Izar, skipping",
            validator = validatorLog(validator)
 
-  if vc.config.pqSeedMnemonicFile.isSome and pool[].pqSeedSource.isNone:
+  if pool[].pqChainId.isNone:
     # The network of the keys is that of the beacon nodes
-    var chainId = Opt.none(uint64)
     for node in vc.beaconNodes:
       let value = Base10.decode(
           uint64, node.config.getOrDefault("DEPOSIT_CHAIN_ID", "")).valueOr:
         continue
-      chainId = Opt.some value
+      pool[].pqChainId = Opt.some value
       break
-    if chainId.isNone:
+    if pool[].pqChainId.isNone:
       # Not known before a beacon node has answered
       return
+  pool[].pqAllowPruning = vc.config.allowDevnetPruning
+
+  if vc.config.pqSeedMnemonicFile.isSome and pool[].pqSeedSource.isNone:
     let seedSource = loadPqSeedSource(
-        string vc.config.pqSeedMnemonicFile.get, chainId.get,
+        string vc.config.pqSeedMnemonicFile.get, pool[].pqChainId.get,
         vc.config.pqSeedAccountMin, vc.config.pqSeedAccountMax).valueOr:
       if not vc.pqSeedSourceLogged:
         vc.pqSeedSourceLogged = true
@@ -175,15 +179,18 @@ proc derivePqKeys(
     return
 
   let files = pqKeyFiles(vc.config.xmssCacheUrl, vc.config.pqVrfCacheUrl())
-  if pool[].pqKeyRanges.isNone:
-    let ranges = (await fetchPqKeyRanges(
-        files, vc.config.pqXmssLeaves, vc.config.pqVrfSlots)).valueOr:
+  if pool[].pqKeyRanges.isNone and pool[].needsPqKeyRanges:
+    let ranges = await fetchPqKeyRanges(
+      files, vc.config.pqXmssLeaves, vc.config.pqVrfSlots)
+    if ranges.isOk():
+      pool[].pqKeyRanges = Opt.some ranges.get()
+    else:
       if not vc.pqKeyRangesLogged:
         vc.pqKeyRangesLogged = true
-        error "PQ validator keys cannot be derived, the validators cannot " &
-              "do duties", reason = error
-      return
-    pool[].pqKeyRanges = Opt.some ranges
+        error "PQ validator keys cannot be derived, the validators without " &
+              "an ERC-8519 keystore cannot do duties", reason = ranges.error
+      if not pool[].hasPqKeystores:
+        return
 
   if pool[].xmssLeafRecord.isNil:
     # An XMSS key must never sign two messages at one leaf, across restarts
@@ -197,8 +204,7 @@ proc derivePqKeys(
   if len(pool[].pqTreeCachePath) == 0:
     pool[].pqTreeCachePath = vc.config.validatorsDir() / PqTreeCacheName
 
-  let xmssCaches =
-    await vc.fetchPqXmssCaches(files, pool[].pqKeyRanges.get)
+  let xmssCaches = await vc.fetchPqXmssCaches(files)
   pool[].initPqKeys(xmssCaches, vc.currentSlot())
   pool[].savePqTreeCache()
 

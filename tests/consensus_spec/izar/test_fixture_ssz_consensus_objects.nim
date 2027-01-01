@@ -80,8 +80,9 @@ const
     "AttestingIndices", "AttestingSetIndices", "BlobKZGCommitments",
     "BuilderDepositRequests", "BuilderExitRequests",
     "BuilderPQRegistrationRequests", "CellsBitList", "ConsolidationRequests",
-    "DataColumn", "KZGProofs", "ProposerSlashings", "Transactions",
-    "ValidatorPQRegistrationRequests", "WithdrawalRequests", "Withdrawals"]
+    "DataColumn", "KZGProofs", "LegacyBuilderDepositRequests", "ProposerSlashings", "Transactions",
+    "ValidatorDepositRequests", "ValidatorPQRegistrationRequests",
+    "WithdrawalRequests", "Withdrawals"]
 
 proc checkType(
     sszType, path: string, hash: SSZHashTreeRoot
@@ -97,7 +98,7 @@ proc checkType(
   of "BeaconState": checkSSZ(izar.BeaconState, path, hash)
   of "Builder": checkSSZ(PqBuilder, path, hash)
   of "BuilderDepositRequest":
-    checkSSZ(gloas.BuilderDepositRequest, path, hash)
+    checkSSZ(PqBuilderDepositRequest, path, hash)
   of "BuilderExitRequest": checkSSZ(gloas.BuilderExitRequest, path, hash)
   of "BuilderPendingPayment": checkSSZ(BuilderPendingPayment, path, hash)
   of "BuilderPQRegistrationRequest":
@@ -125,6 +126,8 @@ proc checkType(
   of "HistoricalBatch": checkSSZ(HistoricalBatch, path, hash)
   of "HistoricalSummary": checkSSZ(HistoricalSummary, path, hash)
   of "IndexedAttestation": checkSSZ(izar.IndexedAttestation, path, hash)
+  of "LegacyBuilderDepositRequest":
+    checkSSZ(LegacyBuilderDepositRequest, path, hash)
   of "MatrixEntry": checkSSZ(MatrixEntry, path, hash)
   of "NewPayloadRequest": checkSSZ(PqNewPayloadRequest, path, hash)
   of "PartialDataColumnGroupID":
@@ -137,9 +140,10 @@ proc checkType(
   of "PayloadAttestationMessage":
     checkSSZ(PqPayloadAttestationMessage, path, hash)
   of "PendingConsolidation": checkSSZ(PendingConsolidation, path, hash)
-  of "PendingDeposit": checkSSZ(PendingDeposit, path, hash)
   of "PendingPartialWithdrawal":
     checkSSZ(PendingPartialWithdrawal, path, hash)
+  of "PendingValidatorDeposit":
+    checkSSZ(PendingValidatorDeposit, path, hash)
   of "PowBlock": checkSSZ(PowBlock, path, hash)
   of "ProposerPreferences": checkSSZ(ProposerPreferences, path, hash)
   of "ProposerSlashing": checkSSZ(PqProposerSlashing, path, hash)
@@ -155,6 +159,8 @@ proc checkType(
   of "SigningData": checkSSZ(SigningData, path, hash)
   of "SingleAttestation": checkSSZ(PqSingleAttestation, path, hash)
   of "Validator": checkSSZ(PqValidator, path, hash)
+  of "ValidatorDepositRequest":
+    checkSSZ(ValidatorDepositRequest, path, hash)
   of "ValidatorPQRegistrationRequest":
     checkSSZ(heze.ValidatorPQRegistrationRequest, path, hash)
   of "Withdrawal": checkSSZ(Withdrawal, path, hash)

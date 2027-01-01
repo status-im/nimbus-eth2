@@ -26,7 +26,7 @@ import
 
 from std/json import
   JsonNode, JsonNodeKind, getBool, getInt, getStr, hasKey, items, len, pairs,
-  `$`, `[]`
+  `$`, `[]`, `{}`
 from std/sequtils import mapIt, toSeq
 from std/strutils import contains, rsplit
 from stew/byteutils import fromHex
@@ -446,6 +446,17 @@ proc stepChecks(
     elif check == "confirmed_root":
       doAssert fkChoice.backend.confirmed.root ==
         Eth2Digest.fromHex(val.getStr())
+    elif check == "safe_execution_block_hash":
+      let
+        safe = fkChoice[].retrieve_fast_confirmed_bid()
+        hashes = dag.loadExecutionAndParentBlockHash(safe)
+        safeHash =
+          if dag.cfg.consensusForkAtEpoch(safe.slot.epoch) >=
+              ConsensusFork.Gloas:
+            hashes.parentHash
+          else:
+            hashes.blockHash
+      doAssert safeHash == Opt.some(Eth2Digest.fromHex(val.getStr()))
     elif check == "payload_timeliness_vote" or
          check == "payload_data_availability_vote":
       # `votes` is ordered by PTC position; a `null` position cast no vote
@@ -464,7 +475,7 @@ proc stepChecks(
     elif check == "viable_for_head_roots_and_weights":
       var expected: seq[tuple[root: Eth2Digest, full: bool, weight: int64]]
       for entry in val.items:
-        let payload_status = entry["payload_status"].getInt()
+        let payload_status = entry{"payload_status"}.getInt()
         doAssert payload_status in [0, 1]  # EMPTY or FULL
         expected.add((
           root: Eth2Digest.fromHex(entry["root"].getStr()),
@@ -490,8 +501,9 @@ proc stepChecks(
               if node.bid.slot + 1 == currentSlot: 0'i64
               elif node.bid.root == pa.previousProposerBoostRoot and
                   not pa.isFullNode(node.bid.root, pa.nodes.offset + i):
-                node.weight - pa.previousProposerBoostScore.int64
-              else: node.weight)
+                node.weight - node.pendingWeight -
+                  pa.previousProposerBoostScore.int64
+              else: node.weight - node.pendingWeight)
           doAssert leaf in expected
           inc leaves
         if node.parent.isSome:
@@ -541,20 +553,47 @@ proc doRunTest(
   let state = newClone(stores.dag.headState)
   var stateCache = StateCache()
 
+  let payloadStatus =
+    if "fast_confirmation" in path:
+      # Nimbus does not confirm blocks before the EL validated their payloads
+      OptimisticStatus.valid
+    else:
+      OptimisticStatus.notValidated
   template stepOnExecutionPayload(envelope: untyped, expectValid: bool) =
     var valid = false
     if envelope.message.beacon_block_root in gloasBlocks:
       withBlck(gloasBlocks[envelope.message.beacon_block_root]):
         when consensusFork == typeof(envelope).kind:
           let addRes = stores.dag.addHeadExecutionPayload(
-            forkyBlck, envelope, OptimisticStatus.notValidated)
+            forkyBlck, envelope, payloadStatus)
           if addRes.isOk:
             doAssert stores.fkChoice[].on_execution_payload(
               stores.dag.cfg, stores.dag.timeParams, envelope).isOk
           valid = addRes.isOk
     doAssert valid == expectValid
 
-  for step in steps:
+  # The spec runs the fast confirmation rule at the start of a slot, after the
+  # attestations of the previous one. The tests have them after the tick, while
+  # they reach a node before it: move them to the end of their slot
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/tests/formats/fast_confirmation/README.md#on_fast_confirmation-execution
+  const attestationOps = {
+    opOnPhase0Attestation, opOnElectraAttestation, opOnPqAttestation}
+  var order: seq[tuple[index: int, nextTick: Opt[int]]]
+  var next = 0
+  while next < steps.len:
+    let index = next
+    inc next
+    if "fast_confirmation" in path and steps[index].kind == opOnTick:
+      while next < steps.len and steps[next].kind in attestationOps:
+        order.add (next, Opt.some(steps[index].tick))
+        inc next
+    order.add (index, Opt.none(int))
+
+  for (index, nextTick) in order:
+    template step: untyped = steps[index]
+    if nextTick.isSome:
+      time = BeaconTime(
+        ns_since_genesis: nextTick.get.seconds.nanoseconds - 1)
     case step.kind
     of opOnTick:
       time = BeaconTime(ns_since_genesis: step.tick.seconds.nanoseconds)
@@ -681,14 +720,25 @@ proc runTest(
     "basic_is_head_root"
   ]
 
+  # These tests are generated without BLS, and deposit a validator with a dummy
+  # signature. Nimbus rightly does not add it, so that the state roots differ.
+  # The deposits of Izar have no signature to check here.
+  const SKIP_DUMMY_DEPOSIT_SIGNATURE = [
+    "compute_committee_weight_between_slots_matches_fork_choice_weight_inactive_in_balance_source",
+    "is_one_confirmed_fails_inactive_attester_not_in_balance_source",
+    "is_one_confirmed_fails_recently_activated_validator_voting_in_empty_slot",
+    "is_one_confirmed_passes_inactive_non_attester_not_in_balance_source",
+    "will_current_target_be_justified_fails_with_new_validator_activated_in_head_state",
+    "will_no_conflicting_checkpoint_be_justified_fails_with_new_validator_activated_in_head_state"]
+
   test suiteName & " - " & path.relativeTestPathComponent():
     when defined(windows):
       # Some test files have very long paths
       skip()
     else:
-      if suiteName == "Fast Confirmation":
-        skip()  # TODO
-      elif os_ops.splitPath(path).tail in SKIP:
+      if os_ops.splitPath(path).tail in SKIP or (
+          fork in ConsensusFork.Electra .. ConsensusFork.Heze and
+          os_ops.splitPath(path).tail in SKIP_DUMMY_DEPOSIT_SIGNATURE):
         skip()
       else:
         var verifier = BatchVerifier.init(rng, taskpool)

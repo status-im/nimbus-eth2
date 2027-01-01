@@ -8,7 +8,7 @@
 {.push raises: [], gcsafe.}
 
 # Minimal preset - Izar
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/presets/minimal/izar.yaml
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/presets/minimal/izar.yaml
 const
   # Misc
   # ---------------------------------------------------------------
@@ -30,9 +30,17 @@ const
   MAX_ATTESTATIONS_IZAR*: uint64 = 16
   # [customized] 2**7 (= 128) signatures
   MAX_ATTESTATION_SIGNATURES_PER_BLOCK*: uint64 = 128
-  # [customized] 2**6 (= 64) signatures
-  MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK*: uint64 = 64
   # [customized] 2**4 (= 16) signatures
   MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK*: uint64 = 16
-  # [customized] 2**5 (= 32) attester slashings
-  MAX_ATTESTER_SLASHINGS_IZAR*: uint64 = 32
+
+  # Execution requests
+  # ---------------------------------------------------------------
+  # 2**6 (= 64)
+  MAX_LEGACY_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD*: uint64 = 64
+  # 2**6 (= 64)
+  MAX_VALIDATOR_DEPOSIT_REQUESTS_PER_PAYLOAD*: uint64 = 64
+
+  # Pending deposits processing
+  # ---------------------------------------------------------------
+  # 2**7 (= 128) pending deposits
+  MAX_PENDING_DEPOSITS_PER_EPOCH_IZAR*: uint64 = 128

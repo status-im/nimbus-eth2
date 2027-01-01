@@ -34,7 +34,7 @@ const
   knownHandlers = [
     "attestation", "attester_slashing", "block_header",
     "builder_deposit_request", "builder_exit_request",
-    "consolidation_request", "deposit_request", "execution_payload_bid",
+    "consolidation_request", "execution_payload_bid",
     "parent_execution_payload", "proposer_slashing", "randao",
     "withdrawal_request", "withdrawals"]
 
@@ -149,7 +149,7 @@ proc runOperationsTests() {.raises: [OSError].} =
     process_builder_deposit_request(
       cfg, state, parseTest(
         testDir/"builder_deposit_request.ssz_snappy", SSZ,
-        gloas.BuilderDepositRequest))
+        PqBuilderDepositRequest))
     Result[void, cstring].ok()
 
   runCases("builder_exit_request", "Builder Exit Request"):
@@ -165,11 +165,6 @@ proc runOperationsTests() {.raises: [OSError].} =
         testDir/"consolidation_request.ssz_snappy", SSZ, ConsolidationRequest),
       cache)
     Result[void, cstring].ok()
-
-  runCases("deposit_request", "Deposit Request"):
-    process_deposit_request(
-      cfg, state, parseTest(
-        testDir/"deposit_request.ssz_snappy", SSZ, DepositRequest), {})
 
   runCases("execution_payload_bid", "Execution Payload Bid"):
     let res = process_execution_payload_bid(

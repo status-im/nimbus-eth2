@@ -69,25 +69,15 @@ type
     messages: seq[GossipMessage]
 
 const SKIP = [
-  # Finalized checkpoint root that is not a known block
-  "gossip_beacon_aggregate_and_proof__ignore_finalized_not_ancestor",
-  "gossip_beacon_attestation__ignore_finalized_not_ancestor",
+  # Blocks that conflict with the finalized checkpoint are pruned, so that their
+  # descendants have an unknown parent and are ignored
   "gossip_beacon_block__reject_finalized_checkpoint_not_ancestor",
   "gossip_data_column_sidecar__reject_non_ancestor_finalized_checkpoint",
   # Gloas state before Gloas fork epoch
   "gossip_proposer_preferences__ignore_pre_gloas_epoch",
   "gossip_proposer_preferences__valid_at_gloas_fork_epoch",
   # Invalid parent's execution payload status is not tracked
-  "gossip_beacon_block__reject_parent_consensus_failed_execution_not_verified",
-  # Block payload envelope is referenced by meta.yaml but not provided
-  "gossip_execution_payload_bid__ignore_parent_block_hash_unknown",
-  # Parent state is not advanced to the bid's slot
-  "gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch",
-  # The anchor state is epochs after its block, which `ChainDAGRef` cannot
-  # be initialized from
-  "gossip_beacon_attestation__ignore_target_older_than_head_state_holds",
-  "gossip_beacon_attestation__ignore_two_epochs_back_within_clock_disparity",
-  "gossip_beacon_attestation__valid_two_epochs_after_head_state"]
+  "gossip_beacon_block__reject_parent_consensus_failed_execution_not_verified"]
 
 func toValidationResult(expected: string): ValidationResult =
   case expected
@@ -144,12 +134,20 @@ proc initDag(
         consensusFork.genesisTestRuntimeConfig
     db = BeaconChainDB.new("", cfg, inMemory = true)
     state = loadForkedState(path/"state.ssz_snappy", consensusFork)
+    stateFork = state[].fork
 
   let blck = loadBlock(path/meta.blocks[0].name & ".ssz_snappy", consensusFork)
   doAssert blck.message.state_root == state[].root,
     "Anchor block state root must match anchor state"
 
   withState(state[]):
+    # Some anchor states don't have the anchor block applied
+    if forkyState.data.latest_block_header.slot != blck.message.slot:
+      forkyState.data.latest_block_header =
+        blck.message.toBeaconBlockHeader()
+    # Some anchor states are from before the fork of their slot
+    forkyState.data.fork.current_version =
+      cfg.forkVersionAtEpoch(forkyState.data.slot.epoch)
     db.putBlock(blck.asTrusted())
     db.putState(forkyState.root, forkyState.data)
     db.putStateRoot(blck.root, forkyState.data.slot, forkyState.root)
@@ -157,8 +155,12 @@ proc initDag(
   db.putHeadBlocks(@[blck.root])
   db.putTailBlock(blck.root)
 
-  let validatorMonitor = newClone(ValidatorMonitor.init(cfg))
-  ChainDAGRef.init(cfg, db, validatorMonitor, {})
+  let
+    validatorMonitor = newClone(ValidatorMonitor.init(cfg))
+    dag = ChainDAGRef.init(cfg, db, validatorMonitor, {})
+  withState(dag.headState):
+    forkyState.data.fork = stateFork
+  dag
 
 func addBlockRef(dag: ChainDAGRef, root: Eth2Digest, slot: Slot) =
   if dag.getBlockRef(root).isErr():

@@ -443,6 +443,11 @@ proc validateDataColumnSidecar*(
   if dag.cfg.is_future_slot(data_column_sidecar[].slot, wallTime):
     return errIgnore("DataColumnSidecar: sidecar is from a future slot")
 
+  # [IGNORE] The sidecar is from a slot greater than the latest finalized slot
+  if not (data_column_sidecar[].slot > dag.finalizedHead.slot):
+    return errIgnore(
+      "DataColumnSidecar: sidecar is not from a slot greater than the latest finalized slot")
+
   # [IGNORE] A block for the sidecar has been seen (via gossip or non-gossip
   # sources) (MAY be queued until block is retrieved)
   # (SHOULD queue at least one sidecar per peer per subnet)
@@ -614,10 +619,9 @@ template validateBeaconBlockPerFork(
 
   # [New in Fulu:EIP8560]
   # [REJECT] The block contains no attester slashings
-  when typeof(signed_beacon_block).kind < ConsensusFork.Izar:
-    if blck.slot.epoch >= dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH and
-        blck.body.attester_slashings.len > 0:
-      return dag.checkedReject("BeaconBlock: block contains attester slashings")
+  if blck.slot.epoch >= dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH and
+      blck.body.attester_slashings.len > 0:
+    return dag.checkedReject("BeaconBlock: block contains attester slashings")
 
   # [REJECT] The length of KZG commitments is less than or equal to the
   # limitation defined in the consensus layer -- i.e. validate that
@@ -627,8 +631,10 @@ template validateBeaconBlockPerFork(
     return dag.checkedReject("BeaconBlock: too many blob kzg commitments")
 
   when typeof(signed_beacon_block).kind == ConsensusFork.Izar:
-    # The attestation and attester slashing limits of the SSZ types of the
-    # spec; the execution requests of a PQ block have none
+    # The limits of the progressive lists of the SSZ types of the spec
+    verify_execution_requests_limits(
+        blck.body.parent_execution_requests).isOkOr:
+      return dag.checkedReject(error)
     verify_block_body_operation_limits(blck.body).isOkOr:
       return dag.checkedReject(error)
     # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-beacon_block
@@ -643,15 +649,6 @@ template validateBeaconBlockPerFork(
         return dag.checkedReject(
           "BeaconBlock: attestation has the wrong number of signatures")
 
-    # [New in Izar:EIP8558]
-    # [REJECT] Each attester slashing has one signature for each attesting index
-    for attester_slashing in blck.body.attester_slashings:
-      template hasSignatureCount(attestation: untyped): bool =
-        attestation.signature.len == attestation.attesting_indices.len
-      if not attester_slashing.attestation_1.hasSignatureCount() or
-          not attester_slashing.attestation_2.hasSignatureCount():
-        return dag.checkedReject(
-          "BeaconBlock: attester slashing has the wrong number of signatures")
   else:
     # [REJECT] The counts of `block.body.parent_execution_requests` are within
     # their respective limits.
@@ -1125,6 +1122,12 @@ proc validateAttestation*(
   # modifies this for Deneb and newer forks.
   ?pool.dag.cfg.check_propagation_slot_range(slot, wallTime)
 
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/p2p-interface.md#modified-beacon_attestation_subnet_id
+  if consensusFork >= ConsensusFork.Gloas:
+    # [REJECT] The attestation's data index is 0 or 1
+    if not (attestation.data.index < 2):
+      return pool.checkedReject("SingleAttestation: index must be < 2 in Gloas")
+
   # The block being voted for (attestation.data.beacon_block_root) has been seen
   # (via both gossip and non-gossip sources) (a client MAY queue attestations
   # for processing once block is retrieved).
@@ -1135,12 +1138,7 @@ proc validateAttestation*(
       pool[], attestation.data).valueOr:
     return pool.checkedResult(error)
 
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#modified-beacon_attestation_subnet_id
   if consensusFork >= ConsensusFork.Gloas:
-    # [REJECT] attestation.data.index < 2
-    if not (attestation.data.index < 2):
-      return pool.checkedReject("SingleAttestation: index must be < 2 in Gloas")
-
     # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-verify_attestation_payload_status
     # [REJECT] For same-slot attestations, the payload cannot yet be present
     if blck.bid.slot == attestation.data.slot:
@@ -1553,7 +1551,6 @@ proc validateBlsToExecutionChange*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#attester_slashing
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/p2p-interface.md#modified-attester_slashing
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-attester_slashing
 proc validateAttesterSlashing*(
     pool: ValidatorChangePool,
     attester_slashing:
@@ -1561,22 +1558,9 @@ proc validateAttesterSlashing*(
     wallTime: BeaconTime): Result[void, ValidationError] =
   # [New in Fulu:EIP8560]
   # [IGNORE] The current epoch is before ATTESTER_SLASHINGS_DISABLED_EPOCH
-  # [Modified in Izar:EIP8560]
-  # [IGNORE] Attester slashings are not disabled in the current epoch
   template cfg: untyped = pool.dag.cfg
-  if not cfg.is_future_epoch(
-        cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH, wallTime) and
-      cfg.is_future_epoch(cfg.IZAR_FORK_EPOCH, wallTime):
+  if not cfg.is_future_epoch(cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH, wallTime):
     return errIgnore("AttesterSlashing: attester slashings are disabled")
-
-  when typeof(attester_slashing) is izar.AttesterSlashing:
-    # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md#modified-attester_slashing
-    # [REJECT] The slashing fits the signatures a block has for slashings
-    if attester_slashing.attestation_1.attesting_indices.lenu64 +
-        attester_slashing.attestation_2.attesting_indices.lenu64 >
-        MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK:
-      return pool.checkedReject(
-        "AttesterSlashing: too many attester slashing signatures")
 
   # [IGNORE] At least one index in the intersection has not yet been seen
   if pool.isSeen(attester_slashing):
@@ -2097,7 +2081,29 @@ proc validateExecutionPayloadBid*(
     return errIgnore("ExecutionPayloadBid: " &
       "bid is not compatible with the current head branch")
 
-  withState(dag.headState):
+  # The builder is that of the parent's state at the slot of the bid. Only an
+  # epoch transition changes a builder between blocks: it can activate one and
+  # drop its pending payments. A bid on a block other than the head uses the
+  # head's state, so that bids cannot make the node replay other branches.
+  let
+    bidEpoch = bid.slot.epoch()
+    state =
+      if parentBlck == dag.head and bidEpoch > dag.headState.get_current_epoch():
+        let isAdvanced = withState(dag.clearanceState):
+          forkyState.latest_block_root == parentBlck.root and
+            forkyState.data.get_current_epoch() == bidEpoch
+        if not isAdvanced:
+          var cache: StateCache
+          let bsi = BlockSlotId.init(parentBlck.bid, bidEpoch.start_slot())
+          dag.loadStateCache(cache, bsi.bid, parentBlck.slot.epoch())
+          if not dag.updateState(dag.clearanceState, bsi, false, cache, {}):
+            return errIgnore(
+              "ExecutionPayloadBid: cannot get the state of the bid's slot")
+        addr dag.clearanceState
+      else:
+        addr dag.headState
+
+  withState(state[]):
     when consensusFork >= ConsensusFork.Gloas and
         (consensusFork == ConsensusFork.Izar) == isPqBid:
       # [REJECT] The builder index is valid
@@ -2391,8 +2397,6 @@ proc checkPqAttestationPayloadStatus(
     pool: ref AttestationPool, envelopeQuarantine: ref EnvelopeQuarantine,
     data: AttestationData, blck: BlockRef): Result[void, ValidationError] =
   ## `verify_attestation_payload_status`
-  if not (data.index < 2):
-    return pool.checkedReject("Attestation: index must be < 2")
   if blck.bid.slot == data.slot and data.index != 0:
     return pool.checkedReject(
       "Attestation: same-slot attestation must attest with index 0")
@@ -2425,11 +2429,12 @@ proc validatePqAttestation*(
   if attestation.data.target.epoch < pool.dag.cfg.IZAR_FORK_EPOCH:
     return errIgnore("SingleAttestation: epoch is before the Izar upgrade")
 
-  # [IGNORE] The head state holds the attesting set of the target epoch: the
-  # clock disparity admits a target two epochs before the head state's
-  if attestation.data.target.epoch + 1 < pool.dag.head.slot.epoch:
-    return errIgnore(
-      "SingleAttestation: epoch is older than the previous epoch of the head")
+  # [REJECT] The attestation's data index is 0 or 1
+  if not (attestation.data.index < 2):
+    return pool.checkedReject("SingleAttestation: index must be < 2")
+
+  # The attested block is not after the attestation, so that its state holds
+  # the attesting set of the target epoch
 
   let (blck, target) = check_beacon_and_target_block(
       pool[], attestation.data).valueOr:

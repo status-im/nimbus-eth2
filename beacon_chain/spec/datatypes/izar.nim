@@ -39,7 +39,6 @@ from ./heze import
   ValidatorPQRegistrationRequests, BuilderPQRegistrationRequests
 from ./gloas import
   Builder, SignedExecutionPayloadEnvelope, AggregationBits, AttestingIndices,
-  BuilderDepositRequests,
   BuilderExitRequests, BuilderPendingPayment, BuilderPendingWithdrawal,
   ConsolidationRequests, DepositRequests, EpochParticipationFlags,
   ExecutionPayload, ExecutionPayloadBid, InactivityScores, KzgCommitments,
@@ -50,11 +49,6 @@ export json_serialization, base, xmss, pq_vrf
 const
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#misc
   XMSS_KEY_LEAVES*: uint64 = 1'u64 shl 32
-
-  # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#legacy-domains
-  LEGACY_XMSS_PUBKEY_DOMAIN*: byte = 0x00
-  LEGACY_VRF_ROOT_DOMAIN*: byte = 0x01
-  LEGACY_DEPOSIT_PUBKEY_DOMAIN*: byte = 0x02
 
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#incentivization-weights
   TIMELY_SOURCE_WEIGHT_IZAR*: uint64 = 15
@@ -197,7 +191,7 @@ type
   AttestingSet* = object
     epoch*: Epoch
     core*: AttestingSetIndices
-      ## Ordered by core rank
+      ## Ordered by index
     orbit*: AttestingSetIndices
       ## Ordered by index
     orbit_candidate_count*: uint64
@@ -206,9 +200,56 @@ type
   AttestingSets* = HashArray[Limit ATTESTING_SET_EPOCHS, AttestingSet]
     ## Indexed by epoch modulo `ATTESTING_SET_EPOCHS`
 
-  # The type of Heze: its PQ registration requests are kept for those of a Heze
-  # payload that the first Izar block applies, and are otherwise not processed
-  ExecutionRequests* = heze.ExecutionRequests
+  # https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#builderdepositrequest
+  # [Modified in Izar:EIP8394]
+  PqBuilderDepositRequest* = object
+    pubkey*: XMSSPubkey
+    execution_address*: ExecutionAddress
+    amount*: Gwei
+
+  # https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#validatordepositrequest
+  # [New in Izar:EIP8394]
+  ValidatorDepositRequest* = object
+    pubkey*: XMSSPubkey
+    vrf_root*: VRFRoot
+    execution_address*: ExecutionAddress
+    max_effective_balance*: Gwei
+    amount*: Gwei
+
+  # https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#pendingvalidatordeposit
+  # [New in Izar:EIP8394]
+  PendingValidatorDeposit* = object
+    pubkey*: XMSSPubkey
+    vrf_root*: VRFRoot
+    execution_address*: ExecutionAddress
+    max_effective_balance*: Gwei
+    amount*: Gwei
+    slot*: Slot
+
+  # https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#legacybuilderdepositrequest
+  # [New in Izar:EIP8394] The builder deposit request of before Izar
+  LegacyBuilderDepositRequest* = gloas.BuilderDepositRequest
+
+  LegacyBuilderDepositRequests* = seq[LegacyBuilderDepositRequest]
+  ValidatorDepositRequests* = seq[ValidatorDepositRequest]
+  PqBuilderDepositRequests* = seq[PqBuilderDepositRequest]
+
+  # https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#executionrequests
+  # The PQ registration requests are kept for those of a Heze payload that the
+  # first Izar block applies, and are otherwise not processed
+  ExecutionRequests* {.sszActiveFields: [1, 1, 1, 1, 1, 1, 1, 1, 1].} = object
+    deposits*: DepositRequests
+    withdrawals*: WithdrawalRequests
+    consolidations*: ConsolidationRequests
+    # [Modified in Izar:EIP8394]
+    legacy_builder_deposits*: LegacyBuilderDepositRequests
+    builder_exits*: BuilderExitRequests
+    validator_pq_registrations*: ValidatorPQRegistrationRequests
+    builder_pq_registrations*: BuilderPQRegistrationRequests
+    # [New in Izar:EIP8394]
+    validator_deposits*: ValidatorDepositRequests
+    # [New in Izar:EIP8394]
+    builder_deposits*: PqBuilderDepositRequests
 
   # The envelope of Heze, which has an XMSS signature in Izar
   PqExecutionPayloadEnvelope* {.sszActiveFields: [1, 1, 1, 1, 1].} = object
@@ -243,8 +284,8 @@ type
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#beaconstate
   BeaconState* {.sszActiveFields: [
       1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 1, 1, 1, 1, 0, 0, 1, 1].} = object
+      1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1,
+      1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1].} = object
     # Versioning
     genesis_time*: uint64
     genesis_validators_root*: Eth2Digest
@@ -313,7 +354,8 @@ type
     earliest_exit_epoch*: Epoch
     consolidation_balance_to_consume*: Gwei
     earliest_consolidation_epoch*: Epoch
-    pending_deposits*: HashSeq[PendingDeposit]
+    # [Modified in Izar:EIP8394]
+    # Removed `pending_deposits`
     pending_partial_withdrawals*: HashSeq[PendingPartialWithdrawal]
     pending_consolidations*: HashSeq[PendingConsolidation]
 
@@ -345,6 +387,8 @@ type
     # [New in Izar:EIP8558]
     attesting_sets*: AttestingSets
     core_entry_balance*: Gwei
+    # [New in Izar:EIP8394]
+    pending_validator_deposits*: HashSeq[PendingValidatorDeposit]
 
   # TODO Careful, not nil analysis is broken / incomplete and the semantics will
   #      likely change in future versions of the language:

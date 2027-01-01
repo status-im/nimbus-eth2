@@ -939,6 +939,8 @@ proc init*(
 
   if metadata.cfg.IZAR_FORK_EPOCH != FAR_FUTURE_EPOCH:
     validatorPool[].pqTaskpool = taskpool
+    validatorPool[].pqChainId = Opt.some metadata.cfg.DEPOSIT_CHAIN_ID
+    validatorPool[].pqAllowPruning = config.allowDevnetPruning
     validatorPool[].pqTreeCachePath =
       config.validatorsDir() / PqTreeCacheName
     if config.pqSeedMnemonicFile.isSome:
@@ -2424,7 +2426,13 @@ proc recordTelemetryContexts(node: BeaconNode) =
       node.dag.cfg)),
     fullVersionStr, MAX_ATTESTATION_SIGNATURES_PER_BLOCK,
     MAX_ORBIT_ATTESTATION_SIGNATURES_PER_BLOCK,
-    MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK)
+    # No signature limit of their own: what the slashings of a block may carry
+    if max(node.dag.cfg.IZAR_FORK_EPOCH, node.dag.head.slot.epoch) >=
+        node.dag.cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH:
+      0'u64
+    else:
+      2 * MAX_ATTESTER_SLASHINGS_ELECTRA * MAX_COMMITTEES_PER_SLOT *
+        MAX_VALIDATORS_PER_COMMITTEE)
 
 type StopFuture = Future[void].Raising([CancelledError])
 

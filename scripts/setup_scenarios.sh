@@ -37,7 +37,7 @@ fi
 
 pushd "${SUBREPO_DIR}"
 # The submodule names an earlier release than `SPEC_VERSION`
-CONSENSUS_TEST_VECTOR_VERSIONS="${CONSENSUS_TEST_VECTOR_VERSIONS:-v1.7.3}" \
+CONSENSUS_TEST_VECTOR_VERSIONS="${CONSENSUS_TEST_VECTOR_VERSIONS:-v1.7.5}" \
   ./download_test_vectors.sh
 ./download_slashing_interchange_tests.sh
 popd

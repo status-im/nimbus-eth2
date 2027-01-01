@@ -325,10 +325,12 @@ TEST_BINARIES := \
 .PHONY: $(TEST_BINARIES) $(XML_TEST_BINARIES) force_build_alone_all_tests
 
 # Preset-dependent tests
+# The reference tests have the core size of the release, not the sweep of
+# orb-devnet-2, which `tests/test_pq_core_size.nim` covers
 consensus_spec_tests_mainnet: | build deps
 	+$(call compile_nim_program,$@,\
 		"tests/consensus_spec/consensus_spec_tests_preset.nim",\
-		-d:const_preset=mainnet $(TEST_MODULES_FLAGS))
+		-d:const_preset=mainnet -d:izarCoreSizeSweep=false $(TEST_MODULES_FLAGS))
 
 consensus_spec_tests_minimal: | build deps
 	+$(call compile_nim_program,$@,\

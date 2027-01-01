@@ -17,8 +17,8 @@
 ##
 ## https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#vrf-tree
 ##
-## The trees are leanVM's `lean_vrf`, through the library of `xmss`. A devnet
-## key is built over a range of slots (`vrf_slots` of the genesis tooling),
+## The trees are those of the `eth-xmss-vrf` crate, through the library of
+## `xmss`. A devnet key is built over a range of slots (`vrf_slots` of the genesis tooling),
 ## and every subtree without a slot of the range is a surrogate: its root is
 ## not that of the full tree, which takes `2^32` leaves to hash. Proofs of
 ## such a tree verify as those of a full one.
@@ -104,7 +104,7 @@ proc `=destroy`*(x: var VrfKey) =
 
 proc `=copy`*(dest: var VrfKey, src: VrfKey) {.error.}
 
-func vrfCachedLevel(slots: VrfSlotRange): int =
+func vrfCachedLevel*(slots: VrfSlotRange): int =
   ## The height of the layer that the cache of a key over ``slots`` stores:
   ## half that of the range's subtree, rounded up.
   let count = uint64(slots.last - slots.first) + 1

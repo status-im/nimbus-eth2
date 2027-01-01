@@ -11,16 +11,19 @@
 ##
 ## A tree of nodes is built from a seed, usually the BIP-39 seed of a
 ## mnemonic, by hardened derivation with HMAC-SHA512. The key of the node at
-## `m/5326/3600/<chain_id>/<role>/<account>` is the account seed of one
-## validator or builder on one network, and the seed of its leanXMSS key and
-## that of its VRF tree are expanded from it:
+## `m/5326/3600/<chain_id>/<role>/<account>/<generation>` is the account seed
+## of one generation of a validator or builder on one network, and the seed of
+## its leanXMSS key and that of its VRF tree are expanded from it. The first
+## keys of an account are those of generation `0`; each replacement takes the
+## next one.
 ##
 ##   xmss_seed = HKDF-Expand(account_seed, "leanXMSS key", 32)
 ##   vrf_seed  = HKDF-Expand(account_seed, "VRF key", 32)
 ##
-## https://github.com/ethereum/ERCs/blob/master/ERCS/erc-8517.md
+## https://github.com/ethereum/ERCs/blob/7bfb439981cf7b719c8879552f9e0ccd34a02e9c/ERCS/erc-8517.md
 
 import
+  std/strutils,
   results,
   stew/[byteutils, endians2],
   nimcrypto/[hash, hmac, sha2]
@@ -44,6 +47,13 @@ type
     ## A node of the tree of a seed
     key*: PqSeed
     chain_code*: PqSeed
+
+  PqAccountPath* = object
+    ## The path of the account seed of a validator or builder
+    chain_id*: uint64
+    role*: uint64
+    account*: uint64
+    generation*: uint64
 
 func init(T: type PqSeedNode, digest: MDigest[512]): PqSeedNode =
   var res: PqSeedNode
@@ -83,16 +93,47 @@ func derive_role_node*(
   ok node
 
 func derive_account_seed*(
-    role_node: PqSeedNode, account: uint64): Result[PqSeed, cstring] =
-  ## The account seed of ``account`` under ``role_node``.
-  ok (? derive_child_node(role_node, account)).key
+    role_node: PqSeedNode, account, generation: uint64):
+    Result[PqSeed, cstring] =
+  ## The account seed of ``generation`` of ``account`` under ``role_node``.
+  let account_node = ? derive_child_node(role_node, account)
+  ok (? derive_child_node(account_node, generation)).key
 
 func derive_account_seed*(
-    seed: openArray[byte], chain_id, role, account: uint64):
+    seed: openArray[byte], chain_id, role, account, generation: uint64):
     Result[PqSeed, cstring] =
-  ## The account seed at `m/5326/3600/<chain_id>/<role>/<account>` of
-  ## ``seed``.
-  derive_account_seed(? derive_role_node(seed, chain_id, role), account)
+  ## The account seed at
+  ## `m/5326/3600/<chain_id>/<role>/<account>/<generation>` of ``seed``.
+  derive_account_seed(
+    ? derive_role_node(seed, chain_id, role), account, generation)
+
+func parsePathIndex(value: string): Opt[uint64] =
+  ## An index of a path, in decimal digits.
+  if value.len == 0 or value.len > 10:
+    return Opt.none(uint64)
+  var res = 0'u64
+  for c in value:
+    if c notin {'0' .. '9'}:
+      return Opt.none(uint64)
+    res = res * 10 + uint64(ord(c) - ord('0'))
+  if res >= HARDENED_OFFSET:
+    return Opt.none(uint64)
+  Opt.some res
+
+func parse_account_path*(path: string): Result[PqAccountPath, cstring] =
+  ## The parts of `m/5326/3600/<chain_id>/<role>/<account>/<generation>`.
+  let parts = path.split('/')
+  if parts.len != 7 or parts[0] != "m":
+    return err("ERC-8517: not the path of an account and its generation")
+  var indices: array[6, uint64]
+  for i in 0 ..< indices.len:
+    indices[i] = parsePathIndex(parts[i + 1]).valueOr:
+      return err("ERC-8517: invalid index in path")
+  if indices[0] != PQ_PURPOSE or indices[1] != COIN_TYPE:
+    return err("ERC-8517: path of another purpose")
+  ok PqAccountPath(
+    chain_id: indices[2], role: indices[3], account: indices[4],
+    generation: indices[5])
 
 func hkdfExpand32(prk: PqSeed, info: string): PqSeed =
   ## The first block of the expand step of HKDF (RFC 5869) with SHA-256,

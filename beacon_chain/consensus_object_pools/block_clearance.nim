@@ -328,7 +328,7 @@ proc addHeadBlockWithParent*(
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/fulu/fork-choice.md#modified-on_block
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/gloas/fork-choice.md#modified-on_block
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/fork-choice.md#modified-on_block
-  when typeof(signedBlock).kind in ConsensusFork.Fulu .. ConsensusFork.Heze:
+  when typeof(signedBlock).kind >= ConsensusFork.Fulu:
     # [New in Fulu:EIP8560]
     # Attester slashings are disabled
     if signedBlock.message.slot.epoch >=
@@ -658,7 +658,7 @@ proc addHeadExecutionPayload*(
       dag.forkAtEpoch(envelopeSlot.epoch),
       dag.clearanceState.forky(consensusFork),
       signedEnvelope,
-      dag.genesis_validators_root).isOkOr:
+      dag.genesis_validators_root, dag.updateFlags).isOkOr:
     debug "Envelope verification failed", reason = error
     return err(PayloadVerifierError.Invalid)
 

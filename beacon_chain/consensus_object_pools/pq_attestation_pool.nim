@@ -33,8 +33,6 @@ type
       ## Single attestations that could have gone in the block
     selectedCore*, selectedOrbit*: int
       ## Signatures that went in
-    slashingSignatures*: int
-    signatureBudget*: int
 
   PqAttestationGroup = object
     data: AttestationData
@@ -76,11 +74,10 @@ proc prune*(pool: var PqAttestationPool, wallSlot: Slot) =
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/validator.md#attestations
 proc getAttestationsForBlock*(
     pool: PqAttestationPool, state: izar.BeaconState, cache: var StateCache,
-    attester_slashings: openArray[izar.AttesterSlashing],
     stats: var PqPackingStats): seq[izar.Attestation] =
   ## `compute_block_attestations`: the attestations of a block on ``state``,
-  ## made from the single attestations of the pool, within the signatures that
-  ## the block's ``attester_slashings`` leave.
+  ## made from the single attestations of the pool, with up to
+  ## `MAX_ATTESTATION_SIGNATURES_PER_BLOCK` signatures.
   ##
   ## The single attestations are taken in order of the reward they bring
   ## (validator.md):
@@ -123,15 +120,8 @@ proc getAttestationsForBlock*(
       get_committee_count_per_slot(state, target_epoch, cache)
     var candidate = Candidate(data: data, data_root: data_root)
     for attester_index, single in group.singles:
-      if single.committee_index >= committees_per_slot:
-        continue
-      var in_committee = false
-      for _, validator_index in get_beacon_committee(
-          state, data.slot, CommitteeIndex(single.committee_index), cache):
-        if validator_index.uint64 == attester_index:
-          in_committee = true
-          break
-      if not in_committee:
+      if single.committee_index >= committees_per_slot or
+          attester_index >= state.validators.lenu64:
         continue
       let participation =
         if target_epoch == current_epoch:
@@ -143,14 +133,25 @@ proc getAttestationsForBlock*(
         if not participation.has_flag(flag):
           earns = true
           break
-      if earns:
-        candidate.attesters.add single
-        if state.has_attesting_set(target_epoch) and
-            state.get_attesting_set(target_epoch).orbit.binarySearch(
-              attester_index) >= 0:
-          inc stats.eligibleOrbit
-        else:
-          inc stats.eligibleCore
+      if not earns:
+        continue
+      # After the cheaper check: at a large core size, the pool holds tens of
+      # thousands of single attestations, most of them included already
+      var in_committee = false
+      for _, validator_index in get_beacon_committee(
+          state, data.slot, CommitteeIndex(single.committee_index), cache):
+        if validator_index.uint64 == attester_index:
+          in_committee = true
+          break
+      if not in_committee:
+        continue
+      candidate.attesters.add single
+      if state.has_attesting_set(target_epoch) and
+          state.get_attesting_set(target_epoch).orbit.binarySearch(
+            attester_index) >= 0:
+        inc stats.eligibleOrbit
+      else:
+        inc stats.eligibleCore
     if candidate.attesters.len == 0:
       continue
 
@@ -180,25 +181,12 @@ proc getAttestationsForBlock*(
       if result != 0: return)
 
   # `group_single_attestations`
-  var slashing_signature_count = 0'u64
-  for attester_slashing in attester_slashings:
-    slashing_signature_count +=
-      attester_slashing.attestation_1.attesting_indices.lenu64 +
-      attester_slashing.attestation_2.attesting_indices.lenu64
-  let signature_budget =
-    if slashing_signature_count >= MAX_ATTESTATION_SIGNATURES_PER_BLOCK:
-      0'u64
-    else:
-      MAX_ATTESTATION_SIGNATURES_PER_BLOCK - slashing_signature_count
-  stats.slashingSignatures = slashing_signature_count.int
-  stats.signatureBudget = signature_budget.int
-
   var
     res: seq[izar.Attestation]
     signature_count = 0'u64
     orbit_signature_count = 0'u64
   for candidate in candidates:
-    if signature_count == signature_budget or
+    if signature_count == MAX_ATTESTATION_SIGNATURES_PER_BLOCK or
         res.lenu64 == MAX_ATTESTATIONS_IZAR:
       break
     # The attesters of the lowest indices, as the spec takes them in the
@@ -207,7 +195,7 @@ proc getAttestationsForBlock*(
     let epoch = candidate.data.slot.epoch
     var group: seq[PqSingleAttestation]
     for single in candidate.attesters:
-      if signature_count == signature_budget:
+      if signature_count == MAX_ATTESTATION_SIGNATURES_PER_BLOCK:
         break
       let is_orbit =
         state.has_attesting_set(epoch) and
@@ -257,7 +245,7 @@ proc getAttestationsForBlock*(
   res
 
 proc getAttestationsForBlock*(
-    pool: PqAttestationPool, state: izar.BeaconState, cache: var StateCache,
-    attester_slashings: openArray[izar.AttesterSlashing]): seq[izar.Attestation] =
+    pool: PqAttestationPool, state: izar.BeaconState,
+    cache: var StateCache): seq[izar.Attestation] =
   var stats: PqPackingStats
-  pool.getAttestationsForBlock(state, cache, attester_slashings, stats)
+  pool.getAttestationsForBlock(state, cache, stats)

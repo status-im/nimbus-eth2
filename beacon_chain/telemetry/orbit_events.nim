@@ -96,9 +96,9 @@ proc recordOrbitContext*(
         "thread of the event loop, without waits. It reads the pool as it " &
         "is when it starts, which is the selection cut. Every single " &
         "attestation of the pool is assessed (scope snapshot): eligible are " &
-        "those of an attester of the committee that earn it a flag. No " &
-        "signatures are reserved for attester slashings: those of the " &
-        "block take their part of the limit")),
+        "those of an attester of the committee that earn it a flag. " &
+        "Attester slashings have a list of their own and reserve no " &
+        "ordinary signatures")),
       ("verification", hook("available",
         "verifyPqBlockAttestations, from block_clearance before the import " &
         "of a PQ block: the checks of the attestations of the block, with " &

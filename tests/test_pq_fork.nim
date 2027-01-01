@@ -25,29 +25,60 @@ func legacyPubkey(fill: byte): ValidatorPubKey =
     res.blob[i] = fill
   res
 
-func pendingDeposit(pubkey: ValidatorPubKey): PendingDeposit =
-  PendingDeposit(
-    pubkey: pubkey, amount: MIN_ACTIVATION_BALANCE.Gwei, slot: GENESIS_SLOT)
-
 suite "Izar fork":
-  test "Pending deposit with the XMSS prefix is dropped":
-    # A key of 16 zero bytes followed by 32 bytes is no compressed BLS key.
-    # The fork keeps only the pending deposits that name a BLS key.
-    #
-    #     pre : [0^16 ++ K, legacy]
-    #     post: [legacy]
-    let pre = (ref heze.BeaconState)()
-    let legacy = pendingDeposit(legacyPubkey(0xaa'u8))
+  test "Pending deposits are refunded":
+    # The refunds are withdrawals of builder payments to the execution address
+    # of the credentials, or for the top-up of a validator, of the validator's
+    let
+      pre = (ref heze.BeaconState)()
+      post = (ref izar.BeaconState)()
+    func credentials(prefix, fill: byte): Eth2Digest =
+      var res: Eth2Digest
+      res.data[0] = prefix
+      for i in 12 ..< 32:
+        res.data[i] = fill
+      res
+    func address(fill: byte): ExecutionAddress =
+      var res: ExecutionAddress
+      for b in res.data.mitems:
+        b = fill
+      res
+    func deposit(
+        pubkey: byte, credentials: Eth2Digest, amount: uint64): PendingDeposit =
+      PendingDeposit(
+        pubkey: legacyPubkey(pubkey), withdrawal_credentials: credentials,
+        amount: amount.Gwei, slot: GENESIS_SLOT)
     check:
-      pre[].pending_deposits.add pendingDeposit(
-        toDepositPubkey(filledPubkey(0x42)))
-      pre[].pending_deposits.add legacy
-
-    # No validator exists, so the legacy deposit keeps its BLS key.
-    let deposits = process_legacy_deposits(pre[], [])
+      pre[].validators.add Validator(
+        pubkeyData: HashedValidatorPubKey.init(legacyPubkey(0xa1)),
+        withdrawal_credentials:
+          credentials(COMPOUNDING_WITHDRAWAL_PREFIX, 0x51))
+      pre[].validators.add Validator(
+        pubkeyData: HashedValidatorPubKey.init(legacyPubkey(0xa2)),
+        withdrawal_credentials: credentials(BLS_WITHDRAWAL_PREFIX, 0x52))
+      pre[].pending_deposits.add deposit(
+        0xa0, credentials(ETH1_ADDRESS_WITHDRAWAL_PREFIX, 0x41), 1)
+      # No execution address to refund
+      pre[].pending_deposits.add deposit(
+        0xa0, credentials(BLS_WITHDRAWAL_PREFIX, 0x42), 2)
+      # A top-up, whose credentials Heze ignores
+      pre[].pending_deposits.add deposit(
+        0xa1, credentials(ETH1_ADDRESS_WITHDRAWAL_PREFIX, 0x43), 3)
+      pre[].pending_deposits.add deposit(
+        0xa2, credentials(ETH1_ADDRESS_WITHDRAWAL_PREFIX, 0x44), 4)
+    process_legacy_deposits(pre[], post[])
+    let refunds = post[].builder_pending_withdrawals
     check:
-      deposits.len == 1
-      deposits[0] == legacy
+      refunds.len == 3
+      refunds[0] == BuilderPendingWithdrawal(
+        fee_recipient: address(0x41), amount: 1.Gwei,
+        builder_index: BUILDER_INDEX_DEPOSIT_REFUND)
+      refunds[1] == BuilderPendingWithdrawal(
+        fee_recipient: address(0x51), amount: 3.Gwei,
+        builder_index: BUILDER_INDEX_DEPOSIT_REFUND)
+      refunds[2] == BuilderPendingWithdrawal(
+        fee_recipient: address(0x44), amount: 4.Gwei,
+        builder_index: BUILDER_INDEX_DEPOSIT_REFUND)
 
   test "Validators take the keys of their finalized Heze registrations":
     # Four validators, of which:

@@ -507,12 +507,18 @@ func decodePqPayloadRequests(
       of DEPOSIT_REQUEST_TYPE: decodeInto(deposits)
       of WITHDRAWAL_REQUEST_TYPE: decodeInto(withdrawals)
       of CONSOLIDATION_REQUEST_TYPE: decodeInto(consolidations)
-      of BUILDER_DEPOSIT_REQUEST_TYPE: decodeInto(builder_deposits)
+      # [Modified in Izar:EIP8394]
+      of LEGACY_BUILDER_DEPOSIT_REQUEST_TYPE:
+        decodeInto(legacy_builder_deposits)
       of BUILDER_EXIT_REQUEST_TYPE: decodeInto(builder_exits)
       of VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE:
         decodeInto(validator_pq_registrations)
       of BUILDER_PQ_REGISTRATION_REQUEST_TYPE:
         decodeInto(builder_pq_registrations)
+      # [New in Izar:EIP8394]
+      of VALIDATOR_DEPOSIT_REQUEST_TYPE: decodeInto(validator_deposits)
+      # [New in Izar:EIP8394]
+      of BUILDER_DEPOSIT_REQUEST_TYPE_IZAR: decodeInto(builder_deposits)
       else:
         return err("Execution layer invalid request type")
 
@@ -1223,7 +1229,7 @@ proc getParentExecutionRequests*(
     elif parentEpoch >= node.dag.cfg.HEZE_FORK_EPOCH:
       let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
         ConsensusFork.Heze, parentId.root)
-      ok(envelope.message.execution_requests)
+      ok(envelope.message.execution_requests.toIzarExecutionRequests())
     else:
       let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
         ConsensusFork.Gloas, parentId.root)
@@ -1232,7 +1238,7 @@ proc getParentExecutionRequests*(
         deposits: requests.deposits,
         withdrawals: requests.withdrawals,
         consolidations: requests.consolidations,
-        builder_deposits: requests.builder_deposits,
+        legacy_builder_deposits: requests.builder_deposits,
         builder_exits: requests.builder_exits))
   elif consensusFork == ConsensusFork.Heze:
     if parentEpoch >= node.dag.cfg.HEZE_FORK_EPOCH:

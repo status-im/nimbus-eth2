@@ -187,9 +187,10 @@ func init*(T: type KeystoreData,
   )
 
 func init(T: type KeystoreData, seed: PqKeystoreSeed, keystore: PqKeystore,
-          handle: FileLockHandle): T {.raises: [].} =
-  ## The validator of an ERC-8519 keystore, whose keys are expanded from
-  ## ``seed``. It has no BLS key: the one here is its local name.
+          keystorePath: string, handle: FileLockHandle): T {.raises: [].} =
+  ## The validator of the ERC-8519 keystore at ``keystorePath``, whose keys
+  ## are expanded from ``seed``. It has no BLS key: the one here is its local
+  ## name.
   let privateKey = pqLocalKey(seed)
   KeystoreData(
     kind: KeystoreKind.Local,
@@ -200,7 +201,14 @@ func init(T: type KeystoreData, seed: PqKeystoreSeed, keystore: PqKeystore,
     handle: handle,
     version: uint64(keystore.version),
     pubkey: privateKey.toPubKey().toPubKey(),
-    pqKey: Opt.some(PqKeystoreKey(seed: seed, pubkey: keystore.pubkey))
+    pqKey: Opt.some(PqKeystoreKey(
+      seed: seed,
+      pubkey: keystore.pubkey,
+      vrfRoot: keystore.vrf_root.get(default(PqKeystoreVrfRoot)),
+      chainId: keystore.chain_id,
+      xmssLogLifetime: keystore.effectiveXmssLifetime,
+      vrfLogLifetime: keystore.effectiveVrfLifetime,
+      cachePath: keystorePath.changeFileExt("")))
   )
 
 func init(T: type KeystoreData, keystore: RemoteKeystore,
@@ -481,11 +489,13 @@ proc loadRemoteKeystoreImpl(validatorsDir,
 proc decryptPqKeystoreChecked(
     keystore: PqKeystore, password: KeystorePass,
     cache: KeystoreCacheRef): KsResult[PqKeystoreSeed] =
-  ## The account seed of ``keystore``. Whether its leanXMSS key is the one
-  ## that the keystore names cannot be told before the range of leaves of
-  ## the network's keys is known: the key is compared once derived, see
-  ## `initPqKeys`.
-  decryptPqKeystore(keystore, password, cache)
+  ## The account seed of ``keystore``, which has to be that of a validator.
+  ## Whether it is of the network of the node, and its keys are those that the
+  ## keystore names, is checked when they are derived, see `initPqKeys`.
+  let seed = ? decryptPqKeystore(keystore, password, cache)
+  if keystore.role != ROLE_VALIDATOR:
+    return err("The keystore is that of a builder")
+  ok seed
 
 proc loadPqKeystoreImpl(
     buffer, keystorePath, passphrasePath, validatorsDir, secretsDir,
@@ -515,7 +525,7 @@ proc loadPqKeystoreImpl(
         error "Failed to decrypt keystore", key_path = keystorePath,
               secure_path = passphrasePath, reason = error
         return Opt.none(KeystoreData)
-    return Opt.some(KeystoreData.init(seed, keystore, handle))
+    return Opt.some(KeystoreData.init(seed, keystore, keystorePath, handle))
 
   if nonInteractive:
     error "Unable to load validator key store. Please ensure matching " &
@@ -537,7 +547,7 @@ proc loadPqKeystoreImpl(
     ).valueOr:
       return Opt.none(KeystoreData)
 
-  Opt.some(KeystoreData.init(seed, keystore, handle))
+  Opt.some(KeystoreData.init(seed, keystore, keystorePath, handle))
 
 proc loadLocalKeystoreImpl(validatorsDir, secretsDir, keyName: string,
                            nonInteractive: bool,

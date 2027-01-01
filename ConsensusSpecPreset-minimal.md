@@ -4058,7 +4058,7 @@ ConsensusSpecPreset-minimal
 + EF - Heze - Transition - normal_transition [Preset: minimal]                               OK
 + EF - Heze - Transition - simple_transition [Preset: minimal]                               OK
 + EF - Heze - Transition - transition_attestation_from_previous_fork_with_new_range [Preset: OK
-+ EF - Heze - Transition - transition_bls_deposit_queued_before_fork_is_skipped [Preset: min OK
++ EF - Heze - Transition - transition_bls_deposit_queued_before_fork_is_applied [Preset: min OK
 + EF - Heze - Transition - transition_builder_bid_signed_from_pre_fork_head [Preset: minimal OK
 + EF - Heze - Transition - transition_builder_bid_signed_with_pre_fork_version [Preset: mini OK
 + EF - Heze - Transition - transition_full_last_pre_fork_payload [Preset: minimal]           OK
@@ -4095,11 +4095,14 @@ ConsensusSpecPreset-minimal
 ## EF - Izar - Epoch Processing - Attesting set update [Preset: minimal]
 ```diff
 + Attesting set update - budget_resets_once_every_entrant_enters [Preset: minimal]           OK
++ Attesting set update - core_sorted_by_validator_index [Preset: minimal]                    OK
 + Attesting set update - displacement_short_of_twice_displaced_balance_waits [Preset: minima OK
 + Attesting set update - entry_budget_accumulates_while_entrant_waits [Preset: minimal]      OK
++ Attesting set update - entry_budget_with_exit_churn_at_minimum [Preset: minimal]           OK
 + Attesting set update - exiting_candidate_does_not_enter_core [Preset: minimal]             OK
 + Attesting set update - larger_candidate_replaces_smallest_core_validator [Preset: minimal] OK
 + Attesting set update - larger_entrant_waits_for_churn_over_freed_seat [Preset: minimal]    OK
++ Attesting set update - leak_keeps_core_sorted_by_validator_index [Preset: minimal]         OK
 + Attesting set update - leak_refills_emptied_core [Preset: minimal]                         OK
 + Attesting set update - no_core_entry_during_inactivity_leak [Preset: minimal]              OK
 + Attesting set update - orbit_drawn_uniformly_from_candidates_outside_core [Preset: minimal OK
@@ -4182,6 +4185,23 @@ ConsensusSpecPreset-minimal
 + Participation flag updates - random_genesis [Preset: minimal]                              OK
 + Participation flag updates - slightly_larger_random [Preset: minimal]                      OK
 ```
+## EF - Izar - Epoch Processing - Pending consolidations [Preset: minimal]
+```diff
++ Pending consolidations - all_consolidation_cases_together [Preset: minimal]                OK
++ Pending consolidations - basic_pending_consolidation [Preset: minimal]                     OK
++ Pending consolidations - consolidation_not_yet_withdrawable_validator [Preset: minimal]    OK
++ Pending consolidations - consolidation_outside_attesting_set [Preset: minimal]             OK
++ Pending consolidations - pending_consolidation_balance_computation_compounding [Preset: mi OK
++ Pending consolidations - pending_consolidation_balance_computation_eth1 [Preset: minimal]  OK
++ Pending consolidations - pending_consolidation_compounding_creds [Preset: minimal]         OK
++ Pending consolidations - pending_consolidation_future_epoch [Preset: minimal]              OK
++ Pending consolidations - pending_consolidation_source_balance_greater_than_max_effective [ OK
++ Pending consolidations - pending_consolidation_source_balance_greater_than_max_effective_c OK
++ Pending consolidations - pending_consolidation_source_balance_less_than_max_effective [Pre OK
++ Pending consolidations - pending_consolidation_source_balance_less_than_max_effective_comp OK
++ Pending consolidations - pending_consolidation_with_pending_deposit [Preset: minimal]      OK
++ Pending consolidations - skip_consolidation_when_source_slashed [Preset: minimal]          OK
+```
 ## EF - Izar - Epoch Processing - Pending deposits [Preset: minimal]
 ```diff
 + Pending deposits - apply_pending_deposit_compounding_withdrawal_credentials_max [Preset: m OK
@@ -4199,13 +4219,10 @@ ConsensusSpecPreset-minimal
 + Pending deposits - apply_pending_deposit_top_up__less_effective_balance [Preset: minimal]  OK
 + Pending deposits - apply_pending_deposit_top_up__min_activation_balance [Preset: minimal]  OK
 + Pending deposits - apply_pending_deposit_under_min_activation [Preset: minimal]            OK
-+ Pending deposits - new_bls_withdrawal_credentials_consumes_churn [Preset: minimal]         OK
-+ Pending deposits - new_bls_withdrawal_credentials_count_toward_deposit_limit [Preset: mini OK
-+ Pending deposits - new_bls_withdrawal_credentials_invalid_signature [Preset: minimal]      OK
-+ Pending deposits - new_bls_withdrawal_credentials_valid_signature [Preset: minimal]        OK
-+ Pending deposits - new_validator_bls_named_deposit_gets_legacy_key [Preset: minimal]       OK
-+ Pending deposits - new_validator_bls_named_deposits_other_credentials [Preset: minimal]    OK
++ Pending deposits - deposit_churn_is_share_of_core_stake [Preset: minimal]                  OK
++ Pending deposits - deposit_churn_minimum [Preset: minimal]                                 OK
 + Pending deposits - new_validator_deposit_consumes_churn [Preset: minimal]                  OK
++ Pending deposits - pending_deposits_per_epoch_limit [Preset: minimal]                      OK
 + Pending deposits - process_pending_deposits_balance_above_churn [Preset: minimal]          OK
 + Pending deposits - process_pending_deposits_balance_equal_churn [Preset: minimal]          OK
 + Pending deposits - process_pending_deposits_mixture_of_skipped_and_above_churn [Preset: mi OK
@@ -4217,7 +4234,6 @@ ConsensusSpecPreset-minimal
 + Pending deposits - process_pending_deposits_scaled_churn [Preset: minimal]                 OK
 + Pending deposits - process_pending_deposits_skipped_deposit_exiting_validator [Preset: min OK
 + Pending deposits - process_pending_deposits_withdrawable_validator_not_churned [Preset: mi OK
-+ Pending deposits - repeat_deposit_to_new_legacy_validator_is_postponed [Preset: minimal]   OK
 + Pending deposits - top_up_deposit_names_xmss_pubkey [Preset: minimal]                      OK
 + Pending deposits - top_up_exited_validator_postponed [Preset: minimal]                     OK
 + Pending deposits - top_up_withdrawable_validator_applied_without_churn [Preset: minimal]   OK
@@ -4227,9 +4243,6 @@ ConsensusSpecPreset-minimal
 ```
 ## EF - Izar - Epoch Processing - Pending deposits churn [Preset: minimal]
 ```diff
-+ Pending deposits churn - activation_churn__equal_to_cap [Preset: minimal]                  OK
-+ Pending deposits churn - activation_churn__greater_than_cap [Preset: minimal]              OK
-+ Pending deposits churn - activation_churn__less_than_cap [Preset: minimal]                 OK
 + Pending deposits churn - deposit_above_activation_churn_not_processed [Preset: minimal]    OK
 ```
 ## EF - Izar - Epoch Processing - Proposer lookahead [Preset: minimal]
@@ -4317,10 +4330,12 @@ ConsensusSpecPreset-minimal
 + EF - Izar - Fork - fork_builders_not_registered [Preset: minimal]                          OK
 + EF - Izar - Fork - fork_carries_exit_and_consolidation_queues [Preset: minimal]            OK
 + EF - Izar - Fork - fork_consolidations_fill_target_to_max_effective_balance [Preset: minim OK
++ EF - Izar - Fork - fork_core_sorted_by_validator_index [Preset: minimal]                   OK
 + EF - Izar - Fork - fork_drops_unfinalized_registrations [Preset: minimal]                  OK
 + EF - Izar - Fork - fork_epoch_before_not_rewarded_for_attesting [Preset: minimal]          OK
 + EF - Izar - Fork - fork_exiting_validator_not_registered [Preset: minimal]                 OK
 + EF - Izar - Fork - fork_keeps_unfinalized_builder_registrations [Preset: minimal]          OK
++ EF - Izar - Fork - fork_legacy_vrf_root_zero [Preset: minimal]                             OK
 + EF - Izar - Fork - fork_many_next_epoch [Preset: minimal]                                  OK
 + EF - Izar - Fork - fork_next_epoch [Preset: minimal]                                       OK
 + EF - Izar - Fork - fork_next_epoch_keeps_core_against_larger_activation [Preset: minimal]  OK
@@ -4329,6 +4344,7 @@ ConsensusSpecPreset-minimal
 + EF - Izar - Fork - fork_no_consolidations [Preset: minimal]                                OK
 + EF - Izar - Fork - fork_no_registrations [Preset: minimal]                                 OK
 + EF - Izar - Fork - fork_partially_registered [Preset: minimal]                             OK
++ EF - Izar - Fork - fork_pending_bls_withdrawal_credentials [Preset: minimal]               OK
 + EF - Izar - Fork - fork_pending_consolidation_ignores_slashed_source [Preset: minimal]     OK
 + EF - Izar - Fork - fork_pending_consolidation_not_registered [Preset: minimal]             OK
 + EF - Izar - Fork - fork_pending_consolidation_without_pq_consolidations [Preset: minimal]  OK
@@ -4336,6 +4352,7 @@ ConsensusSpecPreset-minimal
 + EF - Izar - Fork - fork_pending_new_validator_deposit_xmss_pubkey [Preset: minimal]        OK
 + EF - Izar - Fork - fork_pending_top_up_deposit [Preset: minimal]                           OK
 + EF - Izar - Fork - fork_pending_top_up_deposit_not_registered [Preset: minimal]            OK
++ EF - Izar - Fork - fork_pending_top_up_refunded_to_validator [Preset: minimal]             OK
 + EF - Izar - Fork - fork_pq_consolidation_ignores_consolidating_target [Preset: minimal]    OK
 + EF - Izar - Fork - fork_pq_consolidation_ignores_exiting_source [Preset: minimal]          OK
 + EF - Izar - Fork - fork_pq_consolidation_ignores_exiting_target [Preset: minimal]          OK
@@ -4349,12 +4366,16 @@ ConsensusSpecPreset-minimal
 + EF - Izar - Fork - fork_random_large_validator_set [Preset: minimal]                       OK
 + EF - Izar - Fork - fork_random_low_balances [Preset: minimal]                              OK
 + EF - Izar - Fork - fork_random_misc_balances [Preset: minimal]                             OK
++ EF - Izar - Fork - fork_registered_builder_payments_kept [Preset: minimal]                 OK
 + EF - Izar - Fork - fork_registrations_out_of_index_order [Preset: minimal]                 OK
 + EF - Izar - Fork - fork_slashed_validator_not_registered [Preset: minimal]                 OK
 + EF - Izar - Fork - fork_slashed_validator_not_registered_late_withdrawable [Preset: minima OK
++ EF - Izar - Fork - fork_sweep_threshold_below_effective_balance_raised [Preset: minimal]   OK
 + EF - Izar - Fork - fork_unregistered_builder_payment_paid [Preset: minimal]                OK
 + EF - Izar - Fork - fork_unregistered_exited_validator_keeps_exit [Preset: minimal]         OK
 + EF - Izar - Fork - fork_unregistered_scheduled_validator_not_in_core [Preset: minimal]     OK
++ EF - Izar - Fork - fork_unregistered_validator_withdrawable_at_fork_epoch [Preset: minimal OK
++ EF - Izar - Fork - fork_validator_versions [Preset: minimal]                               OK
 + EF - Izar - Fork - fork_waiting_registered_validator_keeps_waiting [Preset: minimal]       OK
 ```
 ## EF - Izar - Operations - Attestation  [Preset: minimal]
@@ -4478,16 +4499,8 @@ ConsensusSpecPreset-minimal
 ```
 ## EF - Izar - Operations - Builder Deposit Request  [Preset: minimal]
 ```diff
-+ [Valid]   EF - Izar - Operations - Builder Deposit Request - bls_named_deposit_creates_exi OK
-+ [Valid]   EF - Izar - Operations - Builder Deposit Request - bls_named_deposit_for_key_tak OK
-+ [Valid]   EF - Izar - Operations - Builder Deposit Request - bls_named_deposit_tops_up_its OK
-+ [Valid]   EF - Izar - Operations - Builder Deposit Request - bls_named_deposit_with_other_ OK
-+ [Valid]   EF - Izar - Operations - Builder Deposit Request - new_builder_deposit_ignores_s OK
 + [Valid]   EF - Izar - Operations - Builder Deposit Request - new_builder_gets_the_key_its_ OK
 + [Valid]   EF - Izar - Operations - Builder Deposit Request - new_builder_with_all_zero_key OK
-+ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
-+ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
-+ [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
 + [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
 + [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
 + [Valid]   EF - Izar - Operations - Builder Deposit Request - process_builder_deposit_reque OK
@@ -4523,13 +4536,25 @@ ConsensusSpecPreset-minimal
 ```
 ## EF - Izar - Operations - Consolidation Request  [Preset: minimal]
 ```diff
++ [Valid]   EF - Izar - Operations - Consolidation Request - basic_consolidation_in_current_ OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - basic_consolidation_in_new_cons OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - basic_consolidation_source_has_ OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - basic_consolidation_target_has_ OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - basic_consolidation_with_compou OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - basic_consolidation_with_excess OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - basic_consolidation_with_insuff OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - basic_consolidation_with_preexi OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - consolidation                   OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_balance_larger_th OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_balance_through_t OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_bls_source_pubkey OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_bls_target_pubkey OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_churn_is_share_of OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_churn_limit_balan OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_from_target_addre OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_ignored_with_smal OK
++ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_outside_attesting OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_over_target_sweep OK
-+ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_to_target_at_min_ OK
-+ [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_to_target_sweep_t OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - consolidation_xmss_pubkey_with_ OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_exceed_pending_consol OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_exited_source         OK
@@ -4541,32 +4566,12 @@ ConsensusSpecPreset-minimal
 + [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_source_has_pending_wi OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_source_not_active_lon OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_source_pubkey_is_targ OK
-+ [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_target_with_eth1_cred OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_unknown_source_pubkey OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - incorrect_unknown_target_pubkey OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - self_consolidation_is_ignored   OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - switch_to_compounding_exited_so OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - switch_to_compounding_inactive_ OK
 + [Valid]   EF - Izar - Operations - Consolidation Request - switch_to_compounding_unknown_s OK
-```
-## EF - Izar - Operations - Deposit Request  [Preset: minimal]
-```diff
-+ [Valid]   EF - Izar - Operations - Deposit Request - bls_deposit_request_is_ignored        OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request__builder_cred OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request__builder_pubk OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request__builder_pubk OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_eth1_credenti OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_extra_gwei    OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_greater_than_ OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_invalid_sig   OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_max_effective OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_min_activatio OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_pending_depos OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_top_up_invali OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_top_up_min_ac OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_top_up_still_ OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - process_deposit_request_undefined_cre OK
-+ [Valid]   EF - Izar - Operations - Deposit Request - xmss_deposit_request                  OK
 ```
 ## EF - Izar - Operations - Execution Payload Bid  [Preset: minimal]
 ```diff
@@ -4592,6 +4597,7 @@ ConsensusSpecPreset-minimal
 ```
 ## EF - Izar - Operations - Parent Execution Payload  [Preset: minimal]
 ```diff
++ [Invalid] EF - Izar - Operations - Parent Execution Payload - pre_fork_parent_cannot_inclu OK
 + [Invalid] EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - deposit_requests_greater_tha OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - max_builder_deposit_requests OK
@@ -4599,11 +4605,12 @@ ConsensusSpecPreset-minimal
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - max_consolidation_requests   OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - max_withdrawal_requests      OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_builder_pq_re OK
-+ [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_deposit_proce OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_late_registra OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_legacy_deposi OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_registered_va OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_xmss_deposits OK
++ [Valid]   EF - Izar - Operations - Parent Execution Payload - parent_payload_xmss_top_ups_ OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - pre_fork_parent_requests     OK
-+ [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
 + [Valid]   EF - Izar - Operations - Parent Execution Payload - process_parent_execution_pay OK
@@ -4676,6 +4683,7 @@ ConsensusSpecPreset-minimal
 + [Valid]   EF - Izar - Operations - Withdrawal Request - basic_withdrawal_request_with_comp OK
 + [Valid]   EF - Izar - Operations - Withdrawal Request - basic_withdrawal_request_with_firs OK
 + [Valid]   EF - Izar - Operations - Withdrawal Request - basic_withdrawal_request_with_full OK
++ [Valid]   EF - Izar - Operations - Withdrawal Request - exit_churn_is_share_of_core_stake  OK
 + [Valid]   EF - Izar - Operations - Withdrawal Request - full_exit_request                  OK
 + [Valid]   EF - Izar - Operations - Withdrawal Request - full_exit_request_bls_pubkey_ignor OK
 + [Valid]   EF - Izar - Operations - Withdrawal Request - full_exit_request_has_partial_with OK
@@ -4706,10 +4714,9 @@ ConsensusSpecPreset-minimal
 ## EF - Izar - Operations - Withdrawals  [Preset: minimal]
 ```diff
 + [Valid]   EF - Izar - Operations - Withdrawals - all_builder_withdrawals_zero_balance      OK
-+ [Valid]   EF - Izar - Operations - Withdrawals - builder_and_pending_leave_room_for_sweep  OK
-+ [Valid]   EF - Izar - Operations - Withdrawals - builder_max_minus_one_plus_one_regular    OK
 + [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_after_pending_withdrawal    OK
 + [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_index_wrap_around           OK
++ [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_leaves_pending_payments     OK
 + [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_not_withdrawable_skipped    OK
 + [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_withdrawals_limit           OK
 + [Valid]   EF - Izar - Operations - Withdrawals - builder_sweep_zero_balance_skipped        OK
@@ -4719,15 +4726,15 @@ ConsensusSpecPreset-minimal
 + [Valid]   EF - Izar - Operations - Withdrawals - builder_withdrawals_processed_order       OK
 + [Valid]   EF - Izar - Operations - Withdrawals - builder_zero_withdrawal_amount            OK
 + [Valid]   EF - Izar - Operations - Withdrawals - compounding_validator_partial_withdrawal  OK
-+ [Valid]   EF - Izar - Operations - Withdrawals - duplicate_builder_index_in_pending_withdr OK
 + [Valid]   EF - Izar - Operations - Withdrawals - early_return_empty_parent_block           OK
 + [Valid]   EF - Izar - Operations - Withdrawals - empty_parent_preserves_populated_expected OK
 + [Valid]   EF - Izar - Operations - Withdrawals - full_pending_withdrawals_but_first_skippe OK
 + [Valid]   EF - Izar - Operations - Withdrawals - full_pending_withdrawals_but_first_skippe OK
 + [Valid]   EF - Izar - Operations - Withdrawals - full_pending_withdrawals_but_first_skippe OK
++ [Valid]   EF - Izar - Operations - Withdrawals - legacy_refunds_leave_room_for_partial_wit OK
++ [Valid]   EF - Izar - Operations - Withdrawals - legacy_refunds_share_builder_withdrawal_l OK
 + [Valid]   EF - Izar - Operations - Withdrawals - maximum_withdrawals_per_payload_limit     OK
 + [Valid]   EF - Izar - Operations - Withdrawals - multiple_builder_sweep_withdrawals        OK
-+ [Valid]   EF - Izar - Operations - Withdrawals - multiple_builder_withdrawals              OK
 + [Valid]   EF - Izar - Operations - Withdrawals - no_builders_max_pending_with_sweep_spillo OK
 + [Valid]   EF - Izar - Operations - Withdrawals - no_builders_no_pending_max_sweep_withdraw OK
 + [Valid]   EF - Izar - Operations - Withdrawals - partially_withdrawable_validator_compound OK
@@ -4884,6 +4891,7 @@ ConsensusSpecPreset-minimal
 +   Testing    ForkData                                                                      OK
 +   Testing    HistoricalSummary                                                             OK
 +   Testing    IndexedAttestation                                                            OK
++   Testing    LegacyBuilderDepositRequest                                                   OK
 +   Testing    MatrixEntry                                                                   OK
 +   Testing    NewPayloadRequest                                                             OK
 +   Testing    PartialDataColumnGroupID                                                      OK
@@ -4892,8 +4900,8 @@ ConsensusSpecPreset-minimal
 +   Testing    PayloadAttestationData                                                        OK
 +   Testing    PayloadAttestationMessage                                                     OK
 +   Testing    PendingConsolidation                                                          OK
-+   Testing    PendingDeposit                                                                OK
 +   Testing    PendingPartialWithdrawal                                                      OK
++   Testing    PendingValidatorDeposit                                                       OK
 +   Testing    PowBlock                                                                      OK
 +   Testing    ProposerPreferences                                                           OK
 +   Testing    ProposerSlashing                                                              OK
@@ -4905,6 +4913,7 @@ ConsensusSpecPreset-minimal
 +   Testing    SigningData                                                                   OK
 +   Testing    SingleAttestation                                                             OK
 +   Testing    Validator                                                                     OK
++   Testing    ValidatorDepositRequest                                                       OK
 +   Testing    ValidatorPQRegistrationRequest                                                OK
 +   Testing    Withdrawal                                                                    OK
 +   Testing    WithdrawalRequest                                                             OK
@@ -4912,11 +4921,7 @@ ConsensusSpecPreset-minimal
 ## EF - Izar - Sanity - Blocks  [Preset: minimal]
 ```diff
 + [Invalid] EF - Izar - Sanity - Blocks - invalid_all_zeroed_sig [Preset: minimal]           OK
-+ [Invalid] EF - Izar - Sanity - Blocks - invalid_attestation_and_slashing_signatures_over_l OK
 + [Invalid] EF - Izar - Sanity - Blocks - invalid_attestation_signatures_over_limit [Preset: OK
-+ [Invalid] EF - Izar - Sanity - Blocks - invalid_attester_slashing_signatures_one_over_limi OK
-+ [Invalid] EF - Izar - Sanity - Blocks - invalid_attester_slashing_signatures_over_limit [P OK
-+ [Invalid] EF - Izar - Sanity - Blocks - invalid_duplicate_attester_slashing_same_block [Pr OK
 + [Invalid] EF - Izar - Sanity - Blocks - invalid_duplicate_proposer_slashings_same_block [P OK
 + [Invalid] EF - Izar - Sanity - Blocks - invalid_incorrect_block_sig [Preset: minimal]      OK
 + [Invalid] EF - Izar - Sanity - Blocks - invalid_incorrect_proposer_index_sig_from_expected OK
@@ -4931,11 +4936,9 @@ ConsensusSpecPreset-minimal
 + [Invalid] EF - Izar - Sanity - Blocks - invalid_withdrawal_fail_second_block_payload_isnt_ OK
 + [Invalid] EF - Izar - Sanity - Blocks - process_parent_execution_payload__wrong_execution_ OK
 + [Valid]   EF - Izar - Sanity - Blocks - attestation [Preset: minimal]                      OK
-+ [Valid]   EF - Izar - Sanity - Blocks - attestation_and_slashing_signatures_at_limit [Pres OK
 + [Valid]   EF - Izar - Sanity - Blocks - attestation_signatures_at_limit [Preset: minimal]  OK
 + [Valid]   EF - Izar - Sanity - Blocks - attestations_after_missed_slot_use_applied_parent_ OK
 + [Valid]   EF - Izar - Sanity - Blocks - attester_slashing [Preset: minimal]                OK
-+ [Valid]   EF - Izar - Sanity - Blocks - attester_slashings_of_one_validator_at_count_limit OK
 + [Valid]   EF - Izar - Sanity - Blocks - balance_driven_status_transitions [Preset: minimal OK
 + [Valid]   EF - Izar - Sanity - Blocks - builder_payment_after_missed_epochs [Preset: minim OK
 + [Valid]   EF - Izar - Sanity - Blocks - builder_payment_removed_when_proposer_slashes_itse OK
@@ -4963,8 +4966,6 @@ ConsensusSpecPreset-minimal
 + [Valid]   EF - Izar - Sanity - Blocks - missed_payload_next_block_without_withdrawals_unsa OK
 + [Valid]   EF - Izar - Sanity - Blocks - missed_payload_recovery_resumes_with_remaining_wit OK
 + [Valid]   EF - Izar - Sanity - Blocks - missed_payload_recovery_resumes_without_remaining_ OK
-+ [Valid]   EF - Izar - Sanity - Blocks - multiple_attester_slashings_no_overlap [Preset: mi OK
-+ [Valid]   EF - Izar - Sanity - Blocks - multiple_attester_slashings_partial_overlap [Prese OK
 + [Valid]   EF - Izar - Sanity - Blocks - multiple_different_proposer_slashings_same_block [ OK
 + [Valid]   EF - Izar - Sanity - Blocks - orbit_attestation_signatures_at_limit [Preset: min OK
 + [Valid]   EF - Izar - Sanity - Blocks - outside_attesting_set_proposes_blocks [Preset: min OK
@@ -4980,6 +4981,8 @@ ConsensusSpecPreset-minimal
 ## EF - Izar - Sanity - Slots  [Preset: minimal]
 ```diff
 + EF - Izar - Slots - balance_change_affects_proposer [Preset: minimal]                      OK
++ EF - Izar - Slots - consolidation_from_core_ranks_target_into_core [Preset: minimal]       OK
++ EF - Izar - Slots - consolidation_into_core_validator_without_entry_budget [Preset: minima OK
 + EF - Izar - Slots - double_empty_epoch [Preset: minimal]                                   OK
 + EF - Izar - Slots - effective_decrease_balance_updates_lookahead [Preset: minimal]         OK
 + EF - Izar - Slots - empty_epoch [Preset: minimal]                                          OK
@@ -4991,6 +4994,7 @@ ConsensusSpecPreset-minimal
 + EF - Izar - Slots - multiple_pending_deposits_same_pubkey_compounding [Preset: minimal]    OK
 + EF - Izar - Slots - multiple_pending_deposits_same_pubkey_different_signature [Preset: min OK
 + EF - Izar - Slots - over_epoch_boundary [Preset: minimal]                                  OK
++ EF - Izar - Slots - pending_consolidation [Preset: minimal]                                OK
 + EF - Izar - Slots - pending_deposit_extra_gwei [Preset: minimal]                           OK
 + EF - Izar - Slots - slots_1 [Preset: minimal]                                              OK
 + EF - Izar - Slots - slots_2 [Preset: minimal]                                              OK
@@ -5004,18 +5008,21 @@ ConsensusSpecPreset-minimal
 + [Valid]   EF - Izar - Transition - normal_transition [Preset: minimal]                     OK
 + [Valid]   EF - Izar - Transition - simple_transition [Preset: minimal]                     OK
 + [Valid]   EF - Izar - Transition - transition_earlier_forks_at_genesis [Preset: minimal]   OK
++ [Valid]   EF - Izar - Transition - transition_exited_builder_with_more_payments_than_a_pay OK
++ [Valid]   EF - Izar - Transition - transition_exited_builder_with_payment_behind_refunds [ OK
 + [Valid]   EF - Izar - Transition - transition_full_last_pre_fork_payload [Preset: minimal] OK
 + [Valid]   EF - Izar - Transition - transition_full_last_pre_fork_payload_registration_igno OK
 + [Valid]   EF - Izar - Transition - transition_full_last_pre_fork_payload_with_pq_key_chang OK
 + [Valid]   EF - Izar - Transition - transition_missing_first_post_block [Preset: minimal]   OK
 + [Valid]   EF - Izar - Transition - transition_missing_last_pre_fork_block [Preset: minimal OK
 + [Valid]   EF - Izar - Transition - transition_only_blocks_post_fork [Preset: minimal]      OK
++ [Valid]   EF - Izar - Transition - transition_partial_withdrawal_of_pre_fork_voter [Preset OK
 + [Valid]   EF - Izar - Transition - transition_randomized_state [Preset: minimal]           OK
++ [Valid]   EF - Izar - Transition - transition_slashing_of_pre_fork_voter [Preset: minimal] OK
 + [Valid]   EF - Izar - Transition - transition_with_activation_at_fork_epoch [Preset: minim OK
 + [Valid]   EF - Izar - Transition - transition_with_attester_slashing_right_after_fork [Pre OK
 + [Valid]   EF - Izar - Transition - transition_with_attester_slashing_right_before_fork [Pr OK
 + [Valid]   EF - Izar - Transition - transition_with_btec_right_before_fork [Preset: minimal OK
-+ [Valid]   EF - Izar - Transition - transition_with_deposit_request_right_after_fork [Prese OK
 + [Valid]   EF - Izar - Transition - transition_with_finality [Preset: minimal]              OK
 + [Valid]   EF - Izar - Transition - transition_with_full_withdrawal_request_right_after_for OK
 + [Valid]   EF - Izar - Transition - transition_with_leaking_at_fork [Preset: minimal]       OK
@@ -5049,6 +5056,8 @@ ConsensusSpecPreset-minimal
 + Light client - Data collection - minimal/fulu/light_client/data_collection/pyspec_tests/li OK
 + Light client - Data collection - minimal/gloas/light_client/data_collection/pyspec_tests/l OK
 + Light client - Data collection - minimal/gloas/light_client/data_collection/pyspec_tests/l OK
++ Light client - Data collection - minimal/heze/light_client/data_collection/pyspec_tests/li OK
++ Light client - Data collection - minimal/heze/light_client/data_collection/pyspec_tests/li OK
 ```
 ## EF - Light client - Single merkle proof [Preset: minimal]
 ```diff
@@ -5079,6 +5088,9 @@ ConsensusSpecPreset-minimal
 + Light client - Single merkle proof - minimal/gloas/light_client/single_merkle_proof/Beacon OK
 + Light client - Single merkle proof - minimal/gloas/light_client/single_merkle_proof/Beacon OK
 + Light client - Single merkle proof - minimal/heze/light_client/single_merkle_proof/BeaconB OK
++ Light client - Single merkle proof - minimal/heze/light_client/single_merkle_proof/BeaconS OK
++ Light client - Single merkle proof - minimal/heze/light_client/single_merkle_proof/BeaconS OK
++ Light client - Single merkle proof - minimal/heze/light_client/single_merkle_proof/BeaconS OK
 ```
 ## EF - Light client - Sync [Preset: minimal]
 ```diff
@@ -5141,6 +5153,11 @@ ConsensusSpecPreset-minimal
 + Light client - Sync - minimal/gloas/light_client/sync/pyspec_tests/light_client_sync       OK
 + Light client - Sync - minimal/gloas/light_client/sync/pyspec_tests/light_client_sync_no_fo OK
 + Light client - Sync - minimal/gloas/light_client/sync/pyspec_tests/supply_sync_committee_f OK
++ Light client - Sync - minimal/heze/light_client/sync/pyspec_tests/advance_finality_without OK
++ Light client - Sync - minimal/heze/light_client/sync/pyspec_tests/empty_epochs_after_genes OK
++ Light client - Sync - minimal/heze/light_client/sync/pyspec_tests/light_client_sync        OK
++ Light client - Sync - minimal/heze/light_client/sync/pyspec_tests/light_client_sync_no_for OK
++ Light client - Sync - minimal/heze/light_client/sync/pyspec_tests/supply_sync_committee_fr OK
 ```
 ## EF - Light client - Update ranking [Preset: minimal]
 ```diff
@@ -5151,6 +5168,7 @@ ConsensusSpecPreset-minimal
 + Light client - Update ranking - minimal/electra/light_client/update_ranking/pyspec_tests/u OK
 + Light client - Update ranking - minimal/fulu/light_client/update_ranking/pyspec_tests/upda OK
 + Light client - Update ranking - minimal/gloas/light_client/update_ranking/pyspec_tests/upd OK
++ Light client - Update ranking - minimal/heze/light_client/update_ranking/pyspec_tests/upda OK
 ```
 ## EF - Merkle proof [Preset: minimal]
 ```diff
@@ -5170,6 +5188,7 @@ ConsensusSpecPreset-minimal
 ## EF - Networking - Gossip - Attester Slashing [Preset: minimal]
 ```diff
 + fulu - gossip_attester_slashing__ignore_already_seen                                       OK
++ fulu - gossip_attester_slashing__ignore_at_activation_epoch                                OK
 + fulu - gossip_attester_slashing__ignore_empty_attesting_indices_1                          OK
 + fulu - gossip_attester_slashing__ignore_empty_attesting_indices_2                          OK
 + fulu - gossip_attester_slashing__ignore_not_slashable_data                                 OK
@@ -5183,7 +5202,9 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_attester_slashing__reject_unsorted_indices_1                                 OK
 + fulu - gossip_attester_slashing__reject_unsorted_indices_2                                 OK
 + fulu - gossip_attester_slashing__valid                                                     OK
++ fulu - gossip_attester_slashing__valid_before_activation_epoch                             OK
 + gloas - gossip_attester_slashing__ignore_already_seen                                      OK
++ gloas - gossip_attester_slashing__ignore_at_activation_epoch                               OK
 + gloas - gossip_attester_slashing__ignore_empty_attesting_indices_1                         OK
 + gloas - gossip_attester_slashing__ignore_empty_attesting_indices_2                         OK
 + gloas - gossip_attester_slashing__ignore_not_slashable_data                                OK
@@ -5197,7 +5218,9 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_attester_slashing__reject_unsorted_indices_1                                OK
 + gloas - gossip_attester_slashing__reject_unsorted_indices_2                                OK
 + gloas - gossip_attester_slashing__valid                                                    OK
++ gloas - gossip_attester_slashing__valid_before_activation_epoch                            OK
 + heze - gossip_attester_slashing__ignore_already_seen                                       OK
++ heze - gossip_attester_slashing__ignore_at_activation_epoch                                OK
 + heze - gossip_attester_slashing__ignore_empty_attesting_indices_1                          OK
 + heze - gossip_attester_slashing__ignore_empty_attesting_indices_2                          OK
 + heze - gossip_attester_slashing__ignore_not_slashable_data                                 OK
@@ -5211,29 +5234,23 @@ ConsensusSpecPreset-minimal
 + heze - gossip_attester_slashing__reject_unsorted_indices_1                                 OK
 + heze - gossip_attester_slashing__reject_unsorted_indices_2                                 OK
 + heze - gossip_attester_slashing__valid                                                     OK
++ heze - gossip_attester_slashing__valid_before_activation_epoch                             OK
 + izar - gossip_attester_slashing__ignore_already_seen                                       OK
++ izar - gossip_attester_slashing__ignore_at_activation_epoch                                OK
 + izar - gossip_attester_slashing__ignore_empty_attesting_indices_1                          OK
-+ izar - gossip_attester_slashing__reject_duplicate_index_1                                  OK
-+ izar - gossip_attester_slashing__reject_duplicate_index_2                                  OK
-+ izar - gossip_attester_slashing__reject_index_out_of_range_1                               OK
-+ izar - gossip_attester_slashing__reject_index_out_of_range_2                               OK
-+ izar - gossip_attester_slashing__reject_index_out_of_range_2_before_unsorted_indices_1     OK
-+ izar - gossip_attester_slashing__reject_invalid_signature_1                                OK
-+ izar - gossip_attester_slashing__reject_invalid_signature_1_before_2                       OK
-+ izar - gossip_attester_slashing__reject_invalid_signature_2                                OK
++ izar - gossip_attester_slashing__ignore_empty_attesting_indices_2                          OK
++ izar - gossip_attester_slashing__ignore_not_slashable_data                                 OK
++ izar - gossip_attester_slashing__ignore_valid                                              OK
++ izar - gossip_attester_slashing__reject_attesting_index_out_of_range_1                     OK
++ izar - gossip_attester_slashing__reject_attesting_index_out_of_range_2                     OK
++ izar - gossip_attester_slashing__reject_invalid_attestation_1                              OK
++ izar - gossip_attester_slashing__reject_invalid_attestation_2                              OK
 + izar - gossip_attester_slashing__reject_no_slashable_validators                            OK
-+ izar - gossip_attester_slashing__reject_no_slashable_validators_before_invalid_signature   OK
 + izar - gossip_attester_slashing__reject_not_slashable_data                                 OK
-+ izar - gossip_attester_slashing__reject_one_signature_extra_1                              OK
-+ izar - gossip_attester_slashing__reject_one_signature_extra_2                              OK
-+ izar - gossip_attester_slashing__reject_one_signature_short_1                              OK
-+ izar - gossip_attester_slashing__reject_one_signature_short_2                              OK
-+ izar - gossip_attester_slashing__reject_too_many_signatures                                OK
 + izar - gossip_attester_slashing__reject_unsorted_indices_1                                 OK
 + izar - gossip_attester_slashing__reject_unsorted_indices_2                                 OK
-+ izar - gossip_attester_slashing__reject_unsorted_indices_2_before_invalid_signature_1      OK
-+ izar - gossip_attester_slashing__reject_wrong_signature_count_1_before_unsorted_indices_2  OK
 + izar - gossip_attester_slashing__valid                                                     OK
++ izar - gossip_attester_slashing__valid_before_activation_epoch                             OK
 ```
 ## EF - Networking - Gossip - BLS To Execution Change [Preset: minimal]
 ```diff
@@ -5266,11 +5283,12 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_beacon_aggregate_and_proof__accepts_last_slot_one_millisecond_before_slot_st OK
 + fulu - gossip_beacon_aggregate_and_proof__accepts_last_slot_when_epoch_window_closes       OK
 + fulu - gossip_beacon_aggregate_and_proof__accepts_one_millisecond_before_slot_start        OK
++ fulu - gossip_beacon_aggregate_and_proof__committee_from_attested_block_branch             OK
 + fulu - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregate                    OK
 + fulu - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregator                   OK
 + fulu - gossip_beacon_aggregate_and_proof__ignore_block_not_seen                            OK
 + fulu - gossip_beacon_aggregate_and_proof__ignore_far_future_slot                           OK
-  fulu - gossip_beacon_aggregate_and_proof__ignore_finalized_not_ancestor                    Skip
++ fulu - gossip_beacon_aggregate_and_proof__ignore_finalized_not_ancestor                    OK
 + fulu - gossip_beacon_aggregate_and_proof__ignore_same_data_root_without_superset           OK
 + fulu - gossip_beacon_aggregate_and_proof__ignores_first_slot_after_epoch_window_closes     OK
 + fulu - gossip_beacon_aggregate_and_proof__ignores_first_slot_before_epoch_window_opens     OK
@@ -5291,6 +5309,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_beacon_aggregate_and_proof__reject_target_not_ancestor                       OK
 + fulu - gossip_beacon_aggregate_and_proof__reject_zero_committees                           OK
 + fulu - gossip_beacon_aggregate_and_proof__valid                                            OK
++ fulu - gossip_beacon_aggregate_and_proof__valid_target_epoch_after_empty_epochs            OK
 + fulu - gossip_beacon_aggregate_and_proof__valid_two_aggregators_same_data                  OK
 + fulu - gossip_beacon_aggregate_and_proof__valid_within_clock_disparity                     OK
 + gloas - gossip_beacon_aggregate_and_proof__accept_same_data_for_disjoint_committees        OK
@@ -5301,11 +5320,12 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_aggregate_and_proof__accepts_last_slot_one_millisecond_before_slot_s OK
 + gloas - gossip_beacon_aggregate_and_proof__accepts_last_slot_when_epoch_window_closes      OK
 + gloas - gossip_beacon_aggregate_and_proof__accepts_one_millisecond_before_slot_start       OK
++ gloas - gossip_beacon_aggregate_and_proof__committee_from_attested_block_branch            OK
 + gloas - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregate                   OK
 + gloas - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregator                  OK
 + gloas - gossip_beacon_aggregate_and_proof__ignore_block_not_seen                           OK
 + gloas - gossip_beacon_aggregate_and_proof__ignore_far_future_slot                          OK
-  gloas - gossip_beacon_aggregate_and_proof__ignore_finalized_not_ancestor                   Skip
++ gloas - gossip_beacon_aggregate_and_proof__ignore_finalized_not_ancestor                   OK
 + gloas - gossip_beacon_aggregate_and_proof__ignore_payload_envelope_unseen                  OK
 + gloas - gossip_beacon_aggregate_and_proof__ignore_payload_pending_el_validation            OK
 + gloas - gossip_beacon_aggregate_and_proof__ignore_payload_status_without_envelope          OK
@@ -5332,6 +5352,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_aggregate_and_proof__reject_zero_committees                          OK
 + gloas - gossip_beacon_aggregate_and_proof__valid                                           OK
 + gloas - gossip_beacon_aggregate_and_proof__valid_payload_validated                         OK
++ gloas - gossip_beacon_aggregate_and_proof__valid_target_epoch_after_empty_epochs           OK
 + gloas - gossip_beacon_aggregate_and_proof__valid_two_aggregators_same_data                 OK
 + gloas - gossip_beacon_aggregate_and_proof__valid_within_clock_disparity                    OK
 + heze - gossip_beacon_aggregate_and_proof__accept_same_data_for_disjoint_committees         OK
@@ -5342,11 +5363,12 @@ ConsensusSpecPreset-minimal
 + heze - gossip_beacon_aggregate_and_proof__accepts_last_slot_one_millisecond_before_slot_st OK
 + heze - gossip_beacon_aggregate_and_proof__accepts_last_slot_when_epoch_window_closes       OK
 + heze - gossip_beacon_aggregate_and_proof__accepts_one_millisecond_before_slot_start        OK
++ heze - gossip_beacon_aggregate_and_proof__committee_from_attested_block_branch             OK
 + heze - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregate                    OK
 + heze - gossip_beacon_aggregate_and_proof__ignore_already_seen_aggregator                   OK
 + heze - gossip_beacon_aggregate_and_proof__ignore_block_not_seen                            OK
 + heze - gossip_beacon_aggregate_and_proof__ignore_far_future_slot                           OK
-  heze - gossip_beacon_aggregate_and_proof__ignore_finalized_not_ancestor                    Skip
++ heze - gossip_beacon_aggregate_and_proof__ignore_finalized_not_ancestor                    OK
 + heze - gossip_beacon_aggregate_and_proof__ignore_payload_envelope_unseen                   OK
 + heze - gossip_beacon_aggregate_and_proof__ignore_payload_pending_el_validation             OK
 + heze - gossip_beacon_aggregate_and_proof__ignore_payload_status_without_envelope           OK
@@ -5373,6 +5395,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_beacon_aggregate_and_proof__reject_zero_committees                           OK
 + heze - gossip_beacon_aggregate_and_proof__valid                                            OK
 + heze - gossip_beacon_aggregate_and_proof__valid_payload_validated                          OK
++ heze - gossip_beacon_aggregate_and_proof__valid_target_epoch_after_empty_epochs            OK
 + heze - gossip_beacon_aggregate_and_proof__valid_two_aggregators_same_data                  OK
 + heze - gossip_beacon_aggregate_and_proof__valid_within_clock_disparity                     OK
 ```
@@ -5385,9 +5408,10 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_beacon_attestation__accepts_last_slot_one_millisecond_before_slot_start      OK
 + fulu - gossip_beacon_attestation__accepts_last_slot_when_epoch_window_closes               OK
 + fulu - gossip_beacon_attestation__accepts_one_millisecond_before_slot_start                OK
++ fulu - gossip_beacon_attestation__committee_from_attested_block_branch                     OK
 + fulu - gossip_beacon_attestation__ignore_already_seen                                      OK
 + fulu - gossip_beacon_attestation__ignore_block_not_seen                                    OK
-  fulu - gossip_beacon_attestation__ignore_finalized_not_ancestor                            Skip
++ fulu - gossip_beacon_attestation__ignore_finalized_not_ancestor                            OK
 + fulu - gossip_beacon_attestation__ignores_first_slot_after_epoch_window_closes             OK
 + fulu - gossip_beacon_attestation__ignores_first_slot_before_epoch_window_opens             OK
 + fulu - gossip_beacon_attestation__ignores_last_slot_after_epoch_window_closes              OK
@@ -5400,6 +5424,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_beacon_attestation__reject_target_not_ancestor                               OK
 + fulu - gossip_beacon_attestation__reject_wrong_subnet                                      OK
 + fulu - gossip_beacon_attestation__valid                                                    OK
++ fulu - gossip_beacon_attestation__valid_target_epoch_after_empty_epochs                    OK
 + fulu - gossip_beacon_attestation__valid_within_clock_disparity                             OK
 + gloas - gossip_beacon_attestation__accepts_at_slot_start                                   OK
 + gloas - gossip_beacon_attestation__accepts_first_slot_when_epoch_window_closes             OK
@@ -5408,9 +5433,10 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_attestation__accepts_last_slot_one_millisecond_before_slot_start     OK
 + gloas - gossip_beacon_attestation__accepts_last_slot_when_epoch_window_closes              OK
 + gloas - gossip_beacon_attestation__accepts_one_millisecond_before_slot_start               OK
++ gloas - gossip_beacon_attestation__committee_from_attested_block_branch                    OK
 + gloas - gossip_beacon_attestation__ignore_already_seen                                     OK
 + gloas - gossip_beacon_attestation__ignore_block_not_seen                                   OK
-  gloas - gossip_beacon_attestation__ignore_finalized_not_ancestor                           Skip
++ gloas - gossip_beacon_attestation__ignore_finalized_not_ancestor                           OK
 + gloas - gossip_beacon_attestation__ignore_payload_envelope_unseen                          OK
 + gloas - gossip_beacon_attestation__ignore_payload_pending_el_validation                    OK
 + gloas - gossip_beacon_attestation__ignore_payload_status_without_envelope                  OK
@@ -5421,6 +5447,8 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_attestation__reject_block_failed_validation                          OK
 + gloas - gossip_beacon_attestation__reject_committee_index_out_of_range                     OK
 + gloas - gossip_beacon_attestation__reject_data_index_too_high                              OK
++ gloas - gossip_beacon_attestation__reject_data_index_too_high_block_pending                OK
++ gloas - gossip_beacon_attestation__reject_data_index_too_high_block_unseen                 OK
 + gloas - gossip_beacon_attestation__reject_epoch_mismatch                                   OK
 + gloas - gossip_beacon_attestation__reject_invalid_signature                                OK
 + gloas - gossip_beacon_attestation__reject_payload_failed_el_validation                     OK
@@ -5430,6 +5458,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_attestation__valid                                                   OK
 + gloas - gossip_beacon_attestation__valid_payload_validated                                 OK
 + gloas - gossip_beacon_attestation__valid_same_slot_index_zero                              OK
++ gloas - gossip_beacon_attestation__valid_target_epoch_after_empty_epochs                   OK
 + gloas - gossip_beacon_attestation__valid_within_clock_disparity                            OK
 + heze - gossip_beacon_attestation__accepts_at_slot_start                                    OK
 + heze - gossip_beacon_attestation__accepts_first_slot_when_epoch_window_closes              OK
@@ -5438,9 +5467,10 @@ ConsensusSpecPreset-minimal
 + heze - gossip_beacon_attestation__accepts_last_slot_one_millisecond_before_slot_start      OK
 + heze - gossip_beacon_attestation__accepts_last_slot_when_epoch_window_closes               OK
 + heze - gossip_beacon_attestation__accepts_one_millisecond_before_slot_start                OK
++ heze - gossip_beacon_attestation__committee_from_attested_block_branch                     OK
 + heze - gossip_beacon_attestation__ignore_already_seen                                      OK
 + heze - gossip_beacon_attestation__ignore_block_not_seen                                    OK
-  heze - gossip_beacon_attestation__ignore_finalized_not_ancestor                            Skip
++ heze - gossip_beacon_attestation__ignore_finalized_not_ancestor                            OK
 + heze - gossip_beacon_attestation__ignore_payload_envelope_unseen                           OK
 + heze - gossip_beacon_attestation__ignore_payload_pending_el_validation                     OK
 + heze - gossip_beacon_attestation__ignore_payload_status_without_envelope                   OK
@@ -5451,6 +5481,8 @@ ConsensusSpecPreset-minimal
 + heze - gossip_beacon_attestation__reject_block_failed_validation                           OK
 + heze - gossip_beacon_attestation__reject_committee_index_out_of_range                      OK
 + heze - gossip_beacon_attestation__reject_data_index_too_high                               OK
++ heze - gossip_beacon_attestation__reject_data_index_too_high_block_pending                 OK
++ heze - gossip_beacon_attestation__reject_data_index_too_high_block_unseen                  OK
 + heze - gossip_beacon_attestation__reject_epoch_mismatch                                    OK
 + heze - gossip_beacon_attestation__reject_invalid_signature                                 OK
 + heze - gossip_beacon_attestation__reject_payload_failed_el_validation                      OK
@@ -5460,6 +5492,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_beacon_attestation__valid                                                    OK
 + heze - gossip_beacon_attestation__valid_payload_validated                                  OK
 + heze - gossip_beacon_attestation__valid_same_slot_index_zero                               OK
++ heze - gossip_beacon_attestation__valid_target_epoch_after_empty_epochs                    OK
 + heze - gossip_beacon_attestation__valid_within_clock_disparity                             OK
 + izar - gossip_beacon_attestation__accepts_at_slot_start                                    OK
 + izar - gossip_beacon_attestation__accepts_first_slot_when_epoch_window_closes              OK
@@ -5468,15 +5501,17 @@ ConsensusSpecPreset-minimal
 + izar - gossip_beacon_attestation__accepts_last_slot_one_millisecond_before_slot_start      OK
 + izar - gossip_beacon_attestation__accepts_last_slot_when_epoch_window_closes               OK
 + izar - gossip_beacon_attestation__accepts_one_millisecond_before_slot_start                OK
-+ izar - gossip_beacon_attestation__committee_from_head_state_not_checkpoint_state           OK
++ izar - gossip_beacon_attestation__committee_from_attested_block_branch                     OK
++ izar - gossip_beacon_attestation__committee_from_attested_block_not_checkpoint_state       OK
 + izar - gossip_beacon_attestation__ignore_already_seen                                      OK
 + izar - gossip_beacon_attestation__ignore_block_not_seen                                    OK
-  izar - gossip_beacon_attestation__ignore_finalized_not_ancestor                            Skip
++ izar - gossip_beacon_attestation__ignore_epoch_before_upgrade                              OK
++ izar - gossip_beacon_attestation__ignore_finalized_not_ancestor                            OK
 + izar - gossip_beacon_attestation__ignore_payload_envelope_unseen                           OK
 + izar - gossip_beacon_attestation__ignore_payload_pending_el_validation                     OK
 + izar - gossip_beacon_attestation__ignore_payload_status_without_envelope                   OK
-  izar - gossip_beacon_attestation__ignore_target_older_than_head_state_holds                Skip
-  izar - gossip_beacon_attestation__ignore_two_epochs_back_within_clock_disparity            Skip
++ izar - gossip_beacon_attestation__ignore_target_older_than_head_state_holds                OK
++ izar - gossip_beacon_attestation__ignore_two_epochs_back_within_clock_disparity            OK
 + izar - gossip_beacon_attestation__ignores_first_slot_after_epoch_window_closes             OK
 + izar - gossip_beacon_attestation__ignores_first_slot_before_epoch_window_opens             OK
 + izar - gossip_beacon_attestation__ignores_last_slot_after_epoch_window_closes              OK
@@ -5484,6 +5519,9 @@ ConsensusSpecPreset-minimal
 + izar - gossip_beacon_attestation__reject_block_failed_validation                           OK
 + izar - gossip_beacon_attestation__reject_committee_index_out_of_range                      OK
 + izar - gossip_beacon_attestation__reject_data_index_too_high                               OK
++ izar - gossip_beacon_attestation__reject_data_index_too_high_block_pending                 OK
++ izar - gossip_beacon_attestation__reject_data_index_too_high_block_unseen                  OK
++ izar - gossip_beacon_attestation__reject_epoch_mismatch                                    OK
 + izar - gossip_beacon_attestation__reject_invalid_signature                                 OK
 + izar - gossip_beacon_attestation__reject_payload_failed_el_validation                      OK
 + izar - gossip_beacon_attestation__reject_same_slot_with_payload                            OK
@@ -5492,8 +5530,9 @@ ConsensusSpecPreset-minimal
 + izar - gossip_beacon_attestation__valid                                                    OK
 + izar - gossip_beacon_attestation__valid_payload_validated                                  OK
 + izar - gossip_beacon_attestation__valid_same_slot_index_zero                               OK
++ izar - gossip_beacon_attestation__valid_target_epoch_after_empty_epochs                    OK
 + izar - gossip_beacon_attestation__valid_target_one_epoch_before_head_state                 OK
-  izar - gossip_beacon_attestation__valid_two_epochs_after_head_state                        Skip
++ izar - gossip_beacon_attestation__valid_two_epochs_after_head_state                        OK
 + izar - gossip_beacon_attestation__valid_within_clock_disparity                             OK
 ```
 ## EF - Networking - Gossip - Beacon Block [Preset: minimal]
@@ -5506,6 +5545,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_beacon_block__ignore_parent_not_seen                                         OK
 + fulu - gossip_beacon_block__ignore_slot_not_greater_than_finalized                         OK
 + fulu - gossip_beacon_block__reject_attester_slashing                                       OK
++ fulu - gossip_beacon_block__reject_attester_slashing_at_activation_epoch                   OK
   fulu - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                       Skip
 + fulu - gossip_beacon_block__reject_incorrect_execution_payload_timestamp                   OK
 + fulu - gossip_beacon_block__reject_invalid_proposer_index                                  OK
@@ -5516,6 +5556,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_beacon_block__reject_too_many_kzg_commitments                                OK
 + fulu - gossip_beacon_block__reject_wrong_proposer_index                                    OK
 + fulu - gossip_beacon_block__valid_at_blob_parameters_limit                                 OK
++ fulu - gossip_beacon_block__valid_attester_slashing_before_activation_epoch                OK
 + fulu - gossip_beacon_block__valid_block                                                    OK
 + fulu - gossip_beacon_block__valid_execution_enabled                                        OK
 + fulu - gossip_beacon_block__valid_parent_execution_verified_valid                          OK
@@ -5530,6 +5571,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_block__ignore_parent_payload_not_verified                            OK
 + gloas - gossip_beacon_block__ignore_slot_not_greater_than_finalized                        OK
 + gloas - gossip_beacon_block__reject_attester_slashing                                      OK
++ gloas - gossip_beacon_block__reject_attester_slashing_at_activation_epoch                  OK
 + gloas - gossip_beacon_block__reject_bid_not_on_parent_execution_head                       OK
 + gloas - gossip_beacon_block__reject_bid_parent_root_mismatch                               OK
   gloas - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                      Skip
@@ -5542,6 +5584,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_beacon_block__reject_too_many_kzg_commitments                               OK
 + gloas - gossip_beacon_block__reject_wrong_proposer_index                                   OK
 + gloas - gossip_beacon_block__valid_at_blob_parameters_limit                                OK
++ gloas - gossip_beacon_block__valid_attester_slashing_before_activation_epoch               OK
 + gloas - gossip_beacon_block__valid_block                                                   OK
 + gloas - gossip_beacon_block__valid_execution_enabled                                       OK
 + gloas - gossip_beacon_block__valid_max_attestations                                        OK
@@ -5566,6 +5609,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_beacon_block__ignore_parent_payload_not_verified                             OK
 + heze - gossip_beacon_block__ignore_slot_not_greater_than_finalized                         OK
 + heze - gossip_beacon_block__reject_attester_slashing                                       OK
++ heze - gossip_beacon_block__reject_attester_slashing_at_activation_epoch                   OK
 + heze - gossip_beacon_block__reject_bid_not_on_parent_execution_head                        OK
 + heze - gossip_beacon_block__reject_bid_parent_root_mismatch                                OK
   heze - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                       Skip
@@ -5578,6 +5622,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_beacon_block__reject_too_many_kzg_commitments                                OK
 + heze - gossip_beacon_block__reject_wrong_proposer_index                                    OK
 + heze - gossip_beacon_block__valid_at_blob_parameters_limit                                 OK
++ heze - gossip_beacon_block__valid_attester_slashing_before_activation_epoch                OK
 + heze - gossip_beacon_block__valid_block                                                    OK
 + heze - gossip_beacon_block__valid_execution_enabled                                        OK
 + heze - gossip_beacon_block__valid_max_attestations                                         OK
@@ -5604,10 +5649,8 @@ ConsensusSpecPreset-minimal
 + izar - gossip_beacon_block__ignore_slot_not_greater_than_finalized                         OK
 + izar - gossip_beacon_block__reject_attestation_one_signature_extra                         OK
 + izar - gossip_beacon_block__reject_attestation_one_signature_short                         OK
-+ izar - gossip_beacon_block__reject_attester_slashing_one_signature_extra_1                 OK
-+ izar - gossip_beacon_block__reject_attester_slashing_one_signature_extra_2                 OK
-+ izar - gossip_beacon_block__reject_attester_slashing_one_signature_short_1                 OK
-+ izar - gossip_beacon_block__reject_attester_slashing_one_signature_short_2                 OK
++ izar - gossip_beacon_block__reject_attester_slashing                                       OK
++ izar - gossip_beacon_block__reject_attester_slashing_at_activation_epoch                   OK
 + izar - gossip_beacon_block__reject_bid_not_on_parent_execution_head                        OK
 + izar - gossip_beacon_block__reject_bid_parent_root_mismatch                                OK
   izar - gossip_beacon_block__reject_finalized_checkpoint_not_ancestor                       Skip
@@ -5621,7 +5664,7 @@ ConsensusSpecPreset-minimal
 + izar - gossip_beacon_block__reject_wrong_proposer_index                                    OK
 + izar - gossip_beacon_block__valid_at_blob_parameters_limit                                 OK
 + izar - gossip_beacon_block__valid_attestation_signatures                                   OK
-+ izar - gossip_beacon_block__valid_attester_slashing_signatures                             OK
++ izar - gossip_beacon_block__valid_attester_slashing_before_activation_epoch                OK
 + izar - gossip_beacon_block__valid_block                                                    OK
 + izar - gossip_beacon_block__valid_execution_enabled                                        OK
 + izar - gossip_beacon_block__valid_max_attestations                                         OK
@@ -5662,6 +5705,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_data_column_sidecar__ignore_already_seen                                    OK
 + gloas - gossip_data_column_sidecar__ignore_block_unseen                                    OK
 + gloas - gossip_data_column_sidecar__ignore_future_slot                                     OK
++ gloas - gossip_data_column_sidecar__ignore_not_later_than_finalized_slot                   OK
 + gloas - gossip_data_column_sidecar__reject_block_failed_validation                         OK
 + gloas - gossip_data_column_sidecar__reject_invalid_kzg_proofs                              OK
 + gloas - gossip_data_column_sidecar__reject_invalid_sidecar                                 OK
@@ -5674,6 +5718,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_data_column_sidecar__ignore_already_seen                                     OK
 + heze - gossip_data_column_sidecar__ignore_block_unseen                                     OK
 + heze - gossip_data_column_sidecar__ignore_future_slot                                      OK
++ heze - gossip_data_column_sidecar__ignore_not_later_than_finalized_slot                    OK
 + heze - gossip_data_column_sidecar__reject_block_failed_validation                          OK
 + heze - gossip_data_column_sidecar__reject_invalid_kzg_proofs                               OK
 + heze - gossip_data_column_sidecar__reject_invalid_sidecar                                  OK
@@ -5686,6 +5731,7 @@ ConsensusSpecPreset-minimal
 + izar - gossip_data_column_sidecar__ignore_already_seen                                     OK
 + izar - gossip_data_column_sidecar__ignore_block_unseen                                     OK
 + izar - gossip_data_column_sidecar__ignore_future_slot                                      OK
++ izar - gossip_data_column_sidecar__ignore_not_later_than_finalized_slot                    OK
 + izar - gossip_data_column_sidecar__reject_block_failed_validation                          OK
 + izar - gossip_data_column_sidecar__reject_invalid_kzg_proofs                               OK
 + izar - gossip_data_column_sidecar__reject_invalid_sidecar                                  OK
@@ -5712,7 +5758,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_execution_payload_bid__ignore_not_highest_value                             OK
 + gloas - gossip_execution_payload_bid__ignore_on_head_parent_for_head_slot                  OK
 + gloas - gossip_execution_payload_bid__ignore_on_head_parent_timely_head                    OK
-  gloas - gossip_execution_payload_bid__ignore_parent_block_hash_unknown                     Skip
++ gloas - gossip_execution_payload_bid__ignore_parent_block_hash_unknown                     OK
 + gloas - gossip_execution_payload_bid__ignore_parent_block_unknown                          OK
 + gloas - gossip_execution_payload_bid__ignore_parent_state_unavailable                      OK
 + gloas - gossip_execution_payload_bid__ignore_preferences_not_seen                          OK
@@ -5744,7 +5790,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_execution_payload_bid__valid_on_head_parent_uses_parent_randao              OK
 + gloas - gossip_execution_payload_bid__valid_parent_exit_unknown_pubkey                     OK
 + gloas - gossip_execution_payload_bid__valid_parent_exit_wrong_source_address               OK
-  gloas - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch           Skip
++ gloas - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch           OK
 + gloas - gossip_execution_payload_bid__valid_slot_at_upper_disparity                        OK
 + gloas - gossip_execution_payload_bid__valid_zero_value_first_bid                           OK
 + heze - gossip_execution_payload_bid__ignore_before_payload_attestation_due                 OK
@@ -5761,7 +5807,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_execution_payload_bid__ignore_not_highest_value                              OK
 + heze - gossip_execution_payload_bid__ignore_on_head_parent_for_head_slot                   OK
 + heze - gossip_execution_payload_bid__ignore_on_head_parent_timely_head                     OK
-  heze - gossip_execution_payload_bid__ignore_parent_block_hash_unknown                      Skip
++ heze - gossip_execution_payload_bid__ignore_parent_block_hash_unknown                      OK
 + heze - gossip_execution_payload_bid__ignore_parent_block_unknown                           OK
 + heze - gossip_execution_payload_bid__ignore_parent_state_unavailable                       OK
 + heze - gossip_execution_payload_bid__ignore_preferences_not_seen                           OK
@@ -5793,7 +5839,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_execution_payload_bid__valid_on_head_parent_uses_parent_randao               OK
 + heze - gossip_execution_payload_bid__valid_parent_exit_unknown_pubkey                      OK
 + heze - gossip_execution_payload_bid__valid_parent_exit_wrong_source_address                OK
-  heze - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch            Skip
++ heze - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch            OK
 + heze - gossip_execution_payload_bid__valid_slot_at_upper_disparity                         OK
 + heze - gossip_execution_payload_bid__valid_zero_value_first_bid                            OK
 + izar - gossip_execution_payload_bid__ignore_before_payload_attestation_due                 OK
@@ -5810,7 +5856,7 @@ ConsensusSpecPreset-minimal
 + izar - gossip_execution_payload_bid__ignore_not_highest_value                              OK
 + izar - gossip_execution_payload_bid__ignore_on_head_parent_for_head_slot                   OK
 + izar - gossip_execution_payload_bid__ignore_on_head_parent_timely_head                     OK
-  izar - gossip_execution_payload_bid__ignore_parent_block_hash_unknown                      Skip
++ izar - gossip_execution_payload_bid__ignore_parent_block_hash_unknown                      OK
 + izar - gossip_execution_payload_bid__ignore_parent_block_unknown                           OK
 + izar - gossip_execution_payload_bid__ignore_parent_state_unavailable                       OK
 + izar - gossip_execution_payload_bid__ignore_preferences_not_seen                           OK
@@ -5842,7 +5888,7 @@ ConsensusSpecPreset-minimal
 + izar - gossip_execution_payload_bid__valid_on_head_parent_uses_parent_randao               OK
 + izar - gossip_execution_payload_bid__valid_parent_exit_unknown_pubkey                      OK
 + izar - gossip_execution_payload_bid__valid_parent_exit_wrong_source_address                OK
-  izar - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch            Skip
++ izar - gossip_execution_payload_bid__valid_requires_state_advanced_across_epoch            OK
 + izar - gossip_execution_payload_bid__valid_slot_at_upper_disparity                         OK
 + izar - gossip_execution_payload_bid__valid_zero_value_first_bid                            OK
 ```
@@ -5949,6 +5995,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_payload_attestation_message__ignore_not_current_slot                        OK
 + gloas - gossip_payload_attestation_message__ignore_slot_outside_lower_disparity            OK
 + gloas - gossip_payload_attestation_message__ignore_slot_outside_upper_disparity            OK
++ gloas - gossip_payload_attestation_message__ptc_from_attested_block_branch                 OK
 + gloas - gossip_payload_attestation_message__reject_block_failed_validation                 OK
 + gloas - gossip_payload_attestation_message__reject_invalid_signature                       OK
 + gloas - gossip_payload_attestation_message__reject_validator_index_out_of_range            OK
@@ -5962,6 +6009,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_payload_attestation_message__ignore_not_current_slot                         OK
 + heze - gossip_payload_attestation_message__ignore_slot_outside_lower_disparity             OK
 + heze - gossip_payload_attestation_message__ignore_slot_outside_upper_disparity             OK
++ heze - gossip_payload_attestation_message__ptc_from_attested_block_branch                  OK
 + heze - gossip_payload_attestation_message__reject_block_failed_validation                  OK
 + heze - gossip_payload_attestation_message__reject_invalid_signature                        OK
 + heze - gossip_payload_attestation_message__reject_validator_index_out_of_range             OK
@@ -5975,6 +6023,7 @@ ConsensusSpecPreset-minimal
 + izar - gossip_payload_attestation_message__ignore_not_current_slot                         OK
 + izar - gossip_payload_attestation_message__ignore_slot_outside_lower_disparity             OK
 + izar - gossip_payload_attestation_message__ignore_slot_outside_upper_disparity             OK
++ izar - gossip_payload_attestation_message__ptc_from_attested_block_branch                  OK
 + izar - gossip_payload_attestation_message__reject_block_failed_validation                  OK
 + izar - gossip_payload_attestation_message__reject_invalid_signature                        OK
 + izar - gossip_payload_attestation_message__reject_validator_index_out_of_range             OK
@@ -6119,6 +6168,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_sync_committee_contribution_and_proof__valid                                 OK
 + fulu - gossip_sync_committee_contribution_and_proof__valid_at_period_boundary              OK
 + fulu - gossip_sync_committee_contribution_and_proof__valid_non_superset_contribution       OK
++ fulu - gossip_sync_committee_contribution_and_proof__valid_pre_fork_head_state             OK
 + gloas - gossip_sync_committee_contribution_and_proof__ignore_duplicate_aggregator          OK
 + gloas - gossip_sync_committee_contribution_and_proof__ignore_future_slot                   OK
 + gloas - gossip_sync_committee_contribution_and_proof__ignore_past_slot                     OK
@@ -6134,6 +6184,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_sync_committee_contribution_and_proof__valid                                OK
 + gloas - gossip_sync_committee_contribution_and_proof__valid_at_period_boundary             OK
 + gloas - gossip_sync_committee_contribution_and_proof__valid_non_superset_contribution      OK
++ gloas - gossip_sync_committee_contribution_and_proof__valid_pre_fork_head_state            OK
 + heze - gossip_sync_committee_contribution_and_proof__ignore_duplicate_aggregator           OK
 + heze - gossip_sync_committee_contribution_and_proof__ignore_future_slot                    OK
 + heze - gossip_sync_committee_contribution_and_proof__ignore_past_slot                      OK
@@ -6149,6 +6200,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_sync_committee_contribution_and_proof__valid                                 OK
 + heze - gossip_sync_committee_contribution_and_proof__valid_at_period_boundary              OK
 + heze - gossip_sync_committee_contribution_and_proof__valid_non_superset_contribution       OK
++ heze - gossip_sync_committee_contribution_and_proof__valid_pre_fork_head_state             OK
 ```
 ## EF - Networking - Gossip - Sync Committee Message [Preset: minimal]
 ```diff
@@ -6161,6 +6213,7 @@ ConsensusSpecPreset-minimal
 + fulu - gossip_sync_committee_message__reject_validator_index_out_of_range                  OK
 + fulu - gossip_sync_committee_message__reject_wrong_subnet                                  OK
 + fulu - gossip_sync_committee_message__valid                                                OK
++ fulu - gossip_sync_committee_message__valid_pre_fork_head_state                            OK
 + gloas - gossip_sync_committee_message__ignore_duplicate                                    OK
 + gloas - gossip_sync_committee_message__ignore_far_future_slot                              OK
 + gloas - gossip_sync_committee_message__ignore_future_slot                                  OK
@@ -6170,6 +6223,7 @@ ConsensusSpecPreset-minimal
 + gloas - gossip_sync_committee_message__reject_validator_index_out_of_range                 OK
 + gloas - gossip_sync_committee_message__reject_wrong_subnet                                 OK
 + gloas - gossip_sync_committee_message__valid                                               OK
++ gloas - gossip_sync_committee_message__valid_pre_fork_head_state                           OK
 + heze - gossip_sync_committee_message__ignore_duplicate                                     OK
 + heze - gossip_sync_committee_message__ignore_far_future_slot                               OK
 + heze - gossip_sync_committee_message__ignore_future_slot                                   OK
@@ -6179,6 +6233,7 @@ ConsensusSpecPreset-minimal
 + heze - gossip_sync_committee_message__reject_validator_index_out_of_range                  OK
 + heze - gossip_sync_committee_message__reject_wrong_subnet                                  OK
 + heze - gossip_sync_committee_message__valid                                                OK
++ heze - gossip_sync_committee_message__valid_pre_fork_head_state                            OK
 ```
 ## EF - Networking - Gossip - Voluntary Exit [Preset: minimal]
 ```diff
@@ -8692,6 +8747,7 @@ ConsensusSpecPreset-minimal
 + Pending deposits - bls_withdrawal_credentials_top_up_invalid_signature [Preset: minimal]   OK
 + Pending deposits - bls_withdrawal_credentials_top_up_valid_signature [Preset: minimal]     OK
 + Pending deposits - ineffective_deposit_with_current_fork_version [Preset: minimal]         OK
++ Pending deposits - new_bls_withdrawal_credentials_by_deposit_slot [Preset: minimal]        OK
 + Pending deposits - new_bls_withdrawal_credentials_consumes_churn [Preset: minimal]         OK
 + Pending deposits - new_bls_withdrawal_credentials_count_toward_deposit_limit [Preset: mini OK
 + Pending deposits - new_bls_withdrawal_credentials_invalid_signature [Preset: minimal]      OK
@@ -9171,1692 +9227,1692 @@ ConsensusSpecPreset-minimal
 ```
 ## Fast Confirmation
 ```diff
-  Fast Confirmation - minimal/altair/fast_confirmation/basic/pyspec_tests/fast_confirm_an_ep Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/basic/pyspec_tests/fast_confirm_with_ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/basic/pyspec_tests/fast_confirm_with_ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_sl Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_sl Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_hea Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/ffg/pyspec_tests/will_current_target_ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/compute Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/compute Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/compute Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_conf Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/reconfirmation/pyspec_tests/reconfirm Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/reconfirmation/pyspec_tests/reconfirm Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/reconfirmation/pyspec_tests/reconfirm Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restar Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restar Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restar Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restar Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_ Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/revert_finality/pyspec_tests/fcr_no_r Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/revert_finality/pyspec_tests/fcr_no_r Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/revert_finality/pyspec_tests/fcr_rese Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/revert_finality/pyspec_tests/fcr_reve Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/revert_finality/pyspec_tests/fcr_reve Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/revert_finality/pyspec_tests/fcr_reve Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/revert_finality/pyspec_tests/fcr_reve Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/revert_finality/pyspec_tests/reset_to Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/variables/pyspec_tests/current_slot_h Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/variables/pyspec_tests/fcr_invariants Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/variables/pyspec_tests/gu_snapshot_in Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/variables/pyspec_tests/observed_justi Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/variables/pyspec_tests/observed_justi Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/variables/pyspec_tests/observed_justi Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/variables/pyspec_tests/observed_justi Skip
-  Fast Confirmation - minimal/altair/fast_confirmation/variables/pyspec_tests/slot_head_vari Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/basic/pyspec_tests/fast_confirm_an Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/basic/pyspec_tests/fast_confirm_wi Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/basic/pyspec_tests/fast_confirm_wi Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/empty_slots/pyspec_tests/fcr_empty Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/empty_slots/pyspec_tests/fcr_empty Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/empty_slots/pyspec_tests/fcr_handl Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/empty_slots/pyspec_tests/fcr_handl Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_ Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/ffg/pyspec_tests/will_current_targ Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/ffg/pyspec_tests/will_no_conflicti Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/comp Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/comp Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/comp Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_c Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/reconfirmation/pyspec_tests/reconf Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/reconfirmation/pyspec_tests/reconf Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/reconfirmation/pyspec_tests/reconf Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/restart_gu/pyspec_tests/fcr_no_res Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/restart_gu/pyspec_tests/fcr_no_res Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/restart_gu/pyspec_tests/fcr_no_res Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/restart_gu/pyspec_tests/fcr_no_res Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/restart_gu/pyspec_tests/fcr_restar Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/restart_gu/pyspec_tests/fcr_restar Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/revert_finality/pyspec_tests/fcr_n Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/revert_finality/pyspec_tests/fcr_n Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/revert_finality/pyspec_tests/fcr_r Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/revert_finality/pyspec_tests/fcr_r Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/revert_finality/pyspec_tests/fcr_r Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/revert_finality/pyspec_tests/fcr_r Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/revert_finality/pyspec_tests/fcr_r Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/revert_finality/pyspec_tests/reset Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/variables/pyspec_tests/current_slo Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/variables/pyspec_tests/fcr_invaria Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/variables/pyspec_tests/gu_snapshot Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/variables/pyspec_tests/observed_ju Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/variables/pyspec_tests/observed_ju Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/variables/pyspec_tests/observed_ju Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/variables/pyspec_tests/observed_ju Skip
-  Fast Confirmation - minimal/bellatrix/fast_confirmation/variables/pyspec_tests/slot_head_v Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/basic/pyspec_tests/fast_confirm_an_e Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/basic/pyspec_tests/fast_confirm_with Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/basic/pyspec_tests/fast_confirm_with Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_s Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_s Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/empty_slots/pyspec_tests/fcr_handles Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/empty_slots/pyspec_tests/fcr_handles Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_he Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/ffg/pyspec_tests/will_current_target Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/ffg/pyspec_tests/will_no_conflicting Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/comput Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/comput Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/comput Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_con Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/reconfirmation/pyspec_tests/reconfir Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/reconfirmation/pyspec_tests/reconfir Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/reconfirmation/pyspec_tests/reconfir Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/restart_gu/pyspec_tests/fcr_no_resta Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/restart_gu/pyspec_tests/fcr_no_resta Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/restart_gu/pyspec_tests/fcr_no_resta Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/restart_gu/pyspec_tests/fcr_no_resta Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/revert_finality/pyspec_tests/fcr_no_ Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/revert_finality/pyspec_tests/fcr_no_ Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/revert_finality/pyspec_tests/fcr_res Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/revert_finality/pyspec_tests/fcr_rev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/revert_finality/pyspec_tests/fcr_rev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/revert_finality/pyspec_tests/fcr_rev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/revert_finality/pyspec_tests/fcr_rev Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/revert_finality/pyspec_tests/reset_t Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/variables/pyspec_tests/current_slot_ Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/variables/pyspec_tests/fcr_invariant Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/variables/pyspec_tests/gu_snapshot_i Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/variables/pyspec_tests/observed_just Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/variables/pyspec_tests/observed_just Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/variables/pyspec_tests/observed_just Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/variables/pyspec_tests/observed_just Skip
-  Fast Confirmation - minimal/capella/fast_confirmation/variables/pyspec_tests/slot_head_var Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/basic/pyspec_tests/fast_confirm_an_epo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/basic/pyspec_tests/fast_confirm_with_a Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/basic/pyspec_tests/fast_confirm_with_l Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_m Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_s Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_head Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/ffg/pyspec_tests/will_current_target_b Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_c Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_confi Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/reconfirmation/pyspec_tests/reconfirma Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/reconfirmation/pyspec_tests/reconfirma Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/reconfirmation/pyspec_tests/reconfirma Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_t Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_t Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/revert_finality/pyspec_tests/fcr_no_re Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/revert_finality/pyspec_tests/fcr_no_re Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/revert_finality/pyspec_tests/fcr_reset Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/revert_finality/pyspec_tests/fcr_rever Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/revert_finality/pyspec_tests/fcr_rever Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/revert_finality/pyspec_tests/fcr_rever Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/revert_finality/pyspec_tests/fcr_rever Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/revert_finality/pyspec_tests/reset_to_ Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/variables/pyspec_tests/current_slot_he Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/variables/pyspec_tests/fcr_invariants_ Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/variables/pyspec_tests/gu_snapshot_ini Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/variables/pyspec_tests/observed_justif Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/variables/pyspec_tests/observed_justif Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/variables/pyspec_tests/observed_justif Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/variables/pyspec_tests/observed_justif Skip
-  Fast Confirmation - minimal/deneb/fast_confirmation/variables/pyspec_tests/slot_head_varia Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/basic/pyspec_tests/fast_confirm_an_e Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/basic/pyspec_tests/fast_confirm_with Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/basic/pyspec_tests/fast_confirm_with Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_s Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_s Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/empty_slots/pyspec_tests/fcr_handles Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/empty_slots/pyspec_tests/fcr_handles Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_he Skip
++ Fast Confirmation - minimal/altair/fast_confirmation/basic/pyspec_tests/fast_confirm_an_ep OK
++ Fast Confirmation - minimal/altair/fast_confirmation/basic/pyspec_tests/fast_confirm_with_ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/basic/pyspec_tests/fast_confirm_with_ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/current_epoch/pyspec_tests/fcr_curren OK
++ Fast Confirmation - minimal/altair/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_sl OK
++ Fast Confirmation - minimal/altair/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_sl OK
++ Fast Confirmation - minimal/altair/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_hea OK
++ Fast Confirmation - minimal/altair/fast_confirmation/ffg/pyspec_tests/will_current_target_ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/compute OK
++ Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/compute OK
++ Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/compute OK
++ Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_conf OK
++ Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/previous_epoch/pyspec_tests/fcr_previ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/reconfirmation/pyspec_tests/reconfirm OK
++ Fast Confirmation - minimal/altair/fast_confirmation/reconfirmation/pyspec_tests/reconfirm OK
++ Fast Confirmation - minimal/altair/fast_confirmation/reconfirmation/pyspec_tests/reconfirm OK
++ Fast Confirmation - minimal/altair/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restar OK
++ Fast Confirmation - minimal/altair/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restar OK
++ Fast Confirmation - minimal/altair/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restar OK
++ Fast Confirmation - minimal/altair/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restar OK
++ Fast Confirmation - minimal/altair/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_ OK
++ Fast Confirmation - minimal/altair/fast_confirmation/revert_finality/pyspec_tests/fcr_no_r OK
++ Fast Confirmation - minimal/altair/fast_confirmation/revert_finality/pyspec_tests/fcr_no_r OK
++ Fast Confirmation - minimal/altair/fast_confirmation/revert_finality/pyspec_tests/fcr_rese OK
++ Fast Confirmation - minimal/altair/fast_confirmation/revert_finality/pyspec_tests/fcr_reve OK
++ Fast Confirmation - minimal/altair/fast_confirmation/revert_finality/pyspec_tests/fcr_reve OK
++ Fast Confirmation - minimal/altair/fast_confirmation/revert_finality/pyspec_tests/fcr_reve OK
++ Fast Confirmation - minimal/altair/fast_confirmation/revert_finality/pyspec_tests/fcr_reve OK
++ Fast Confirmation - minimal/altair/fast_confirmation/revert_finality/pyspec_tests/reset_to OK
++ Fast Confirmation - minimal/altair/fast_confirmation/variables/pyspec_tests/current_slot_h OK
++ Fast Confirmation - minimal/altair/fast_confirmation/variables/pyspec_tests/fcr_invariants OK
++ Fast Confirmation - minimal/altair/fast_confirmation/variables/pyspec_tests/gu_snapshot_in OK
++ Fast Confirmation - minimal/altair/fast_confirmation/variables/pyspec_tests/observed_justi OK
++ Fast Confirmation - minimal/altair/fast_confirmation/variables/pyspec_tests/observed_justi OK
++ Fast Confirmation - minimal/altair/fast_confirmation/variables/pyspec_tests/observed_justi OK
++ Fast Confirmation - minimal/altair/fast_confirmation/variables/pyspec_tests/observed_justi OK
++ Fast Confirmation - minimal/altair/fast_confirmation/variables/pyspec_tests/slot_head_vari OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/basic/pyspec_tests/fast_confirm_an OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/basic/pyspec_tests/fast_confirm_wi OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/basic/pyspec_tests/fast_confirm_wi OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/current_epoch/pyspec_tests/fcr_cur OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/empty_slots/pyspec_tests/fcr_empty OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/empty_slots/pyspec_tests/fcr_empty OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/empty_slots/pyspec_tests/fcr_handl OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/empty_slots/pyspec_tests/fcr_handl OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_ OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/ffg/pyspec_tests/will_current_targ OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/ffg/pyspec_tests/will_no_conflicti OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/comp OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/comp OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/comp OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_c OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/is_one_confirmed/pyspec_tests/is_o OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/previous_epoch/pyspec_tests/fcr_pr OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/reconfirmation/pyspec_tests/reconf OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/reconfirmation/pyspec_tests/reconf OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/reconfirmation/pyspec_tests/reconf OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/restart_gu/pyspec_tests/fcr_no_res OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/restart_gu/pyspec_tests/fcr_no_res OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/restart_gu/pyspec_tests/fcr_no_res OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/restart_gu/pyspec_tests/fcr_no_res OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/restart_gu/pyspec_tests/fcr_restar OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/restart_gu/pyspec_tests/fcr_restar OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/revert_finality/pyspec_tests/fcr_n OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/revert_finality/pyspec_tests/fcr_n OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/revert_finality/pyspec_tests/fcr_r OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/revert_finality/pyspec_tests/fcr_r OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/revert_finality/pyspec_tests/fcr_r OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/revert_finality/pyspec_tests/fcr_r OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/revert_finality/pyspec_tests/fcr_r OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/revert_finality/pyspec_tests/reset OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/variables/pyspec_tests/current_slo OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/variables/pyspec_tests/fcr_invaria OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/variables/pyspec_tests/gu_snapshot OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/variables/pyspec_tests/observed_ju OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/variables/pyspec_tests/observed_ju OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/variables/pyspec_tests/observed_ju OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/variables/pyspec_tests/observed_ju OK
++ Fast Confirmation - minimal/bellatrix/fast_confirmation/variables/pyspec_tests/slot_head_v OK
++ Fast Confirmation - minimal/capella/fast_confirmation/basic/pyspec_tests/fast_confirm_an_e OK
++ Fast Confirmation - minimal/capella/fast_confirmation/basic/pyspec_tests/fast_confirm_with OK
++ Fast Confirmation - minimal/capella/fast_confirmation/basic/pyspec_tests/fast_confirm_with OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/capella/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_s OK
++ Fast Confirmation - minimal/capella/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_s OK
++ Fast Confirmation - minimal/capella/fast_confirmation/empty_slots/pyspec_tests/fcr_handles OK
++ Fast Confirmation - minimal/capella/fast_confirmation/empty_slots/pyspec_tests/fcr_handles OK
++ Fast Confirmation - minimal/capella/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_he OK
++ Fast Confirmation - minimal/capella/fast_confirmation/ffg/pyspec_tests/will_current_target OK
++ Fast Confirmation - minimal/capella/fast_confirmation/ffg/pyspec_tests/will_no_conflicting OK
++ Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/comput OK
++ Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/comput OK
++ Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/comput OK
++ Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_con OK
++ Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/capella/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/reconfirmation/pyspec_tests/reconfir OK
++ Fast Confirmation - minimal/capella/fast_confirmation/reconfirmation/pyspec_tests/reconfir OK
++ Fast Confirmation - minimal/capella/fast_confirmation/reconfirmation/pyspec_tests/reconfir OK
++ Fast Confirmation - minimal/capella/fast_confirmation/restart_gu/pyspec_tests/fcr_no_resta OK
++ Fast Confirmation - minimal/capella/fast_confirmation/restart_gu/pyspec_tests/fcr_no_resta OK
++ Fast Confirmation - minimal/capella/fast_confirmation/restart_gu/pyspec_tests/fcr_no_resta OK
++ Fast Confirmation - minimal/capella/fast_confirmation/restart_gu/pyspec_tests/fcr_no_resta OK
++ Fast Confirmation - minimal/capella/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts OK
++ Fast Confirmation - minimal/capella/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts OK
++ Fast Confirmation - minimal/capella/fast_confirmation/revert_finality/pyspec_tests/fcr_no_ OK
++ Fast Confirmation - minimal/capella/fast_confirmation/revert_finality/pyspec_tests/fcr_no_ OK
++ Fast Confirmation - minimal/capella/fast_confirmation/revert_finality/pyspec_tests/fcr_res OK
++ Fast Confirmation - minimal/capella/fast_confirmation/revert_finality/pyspec_tests/fcr_rev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/revert_finality/pyspec_tests/fcr_rev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/revert_finality/pyspec_tests/fcr_rev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/revert_finality/pyspec_tests/fcr_rev OK
++ Fast Confirmation - minimal/capella/fast_confirmation/revert_finality/pyspec_tests/reset_t OK
++ Fast Confirmation - minimal/capella/fast_confirmation/variables/pyspec_tests/current_slot_ OK
++ Fast Confirmation - minimal/capella/fast_confirmation/variables/pyspec_tests/fcr_invariant OK
++ Fast Confirmation - minimal/capella/fast_confirmation/variables/pyspec_tests/gu_snapshot_i OK
++ Fast Confirmation - minimal/capella/fast_confirmation/variables/pyspec_tests/observed_just OK
++ Fast Confirmation - minimal/capella/fast_confirmation/variables/pyspec_tests/observed_just OK
++ Fast Confirmation - minimal/capella/fast_confirmation/variables/pyspec_tests/observed_just OK
++ Fast Confirmation - minimal/capella/fast_confirmation/variables/pyspec_tests/observed_just OK
++ Fast Confirmation - minimal/capella/fast_confirmation/variables/pyspec_tests/slot_head_var OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/basic/pyspec_tests/fast_confirm_an_epo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/basic/pyspec_tests/fast_confirm_with_a OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/basic/pyspec_tests/fast_confirm_with_l OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_m OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_s OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_head OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/ffg/pyspec_tests/will_current_target_b OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_c OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_confi OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/reconfirmation/pyspec_tests/reconfirma OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/reconfirmation/pyspec_tests/reconfirma OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/reconfirmation/pyspec_tests/reconfirma OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_t OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_t OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/revert_finality/pyspec_tests/fcr_no_re OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/revert_finality/pyspec_tests/fcr_no_re OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/revert_finality/pyspec_tests/fcr_reset OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/revert_finality/pyspec_tests/fcr_rever OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/revert_finality/pyspec_tests/fcr_rever OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/revert_finality/pyspec_tests/fcr_rever OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/revert_finality/pyspec_tests/fcr_rever OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/revert_finality/pyspec_tests/reset_to_ OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/variables/pyspec_tests/current_slot_he OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/variables/pyspec_tests/fcr_invariants_ OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/variables/pyspec_tests/gu_snapshot_ini OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/variables/pyspec_tests/observed_justif OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/variables/pyspec_tests/observed_justif OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/variables/pyspec_tests/observed_justif OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/variables/pyspec_tests/observed_justif OK
++ Fast Confirmation - minimal/deneb/fast_confirmation/variables/pyspec_tests/slot_head_varia OK
++ Fast Confirmation - minimal/electra/fast_confirmation/basic/pyspec_tests/fast_confirm_an_e OK
++ Fast Confirmation - minimal/electra/fast_confirmation/basic/pyspec_tests/fast_confirm_with OK
++ Fast Confirmation - minimal/electra/fast_confirmation/basic/pyspec_tests/fast_confirm_with OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/current_epoch/pyspec_tests/fcr_curre OK
++ Fast Confirmation - minimal/electra/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_s OK
++ Fast Confirmation - minimal/electra/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_s OK
++ Fast Confirmation - minimal/electra/fast_confirmation/empty_slots/pyspec_tests/fcr_handles OK
++ Fast Confirmation - minimal/electra/fast_confirmation/empty_slots/pyspec_tests/fcr_handles OK
++ Fast Confirmation - minimal/electra/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_he OK
   Fast Confirmation - minimal/electra/fast_confirmation/ffg/pyspec_tests/will_current_target Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/ffg/pyspec_tests/will_current_target Skip
++ Fast Confirmation - minimal/electra/fast_confirmation/ffg/pyspec_tests/will_current_target OK
++ Fast Confirmation - minimal/electra/fast_confirmation/ffg/pyspec_tests/will_no_conflicting OK
   Fast Confirmation - minimal/electra/fast_confirmation/ffg/pyspec_tests/will_no_conflicting Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/ffg/pyspec_tests/will_no_conflicting Skip
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/comput OK
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/comput OK
   Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/comput Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/comput Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/comput Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/comput Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_con Skip
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/comput OK
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_con OK
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
   Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
   Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
   Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/reconfirmation/pyspec_tests/reconfir Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/reconfirmation/pyspec_tests/reconfir Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/reconfirmation/pyspec_tests/reconfir Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/restart_gu/pyspec_tests/fcr_no_resta Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/restart_gu/pyspec_tests/fcr_no_resta Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/restart_gu/pyspec_tests/fcr_no_resta Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/restart_gu/pyspec_tests/fcr_no_resta Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/revert_finality/pyspec_tests/fcr_no_ Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/revert_finality/pyspec_tests/fcr_no_ Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/revert_finality/pyspec_tests/fcr_res Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/revert_finality/pyspec_tests/fcr_rev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/revert_finality/pyspec_tests/fcr_rev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/revert_finality/pyspec_tests/fcr_rev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/revert_finality/pyspec_tests/fcr_rev Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/revert_finality/pyspec_tests/reset_t Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/variables/pyspec_tests/current_slot_ Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/variables/pyspec_tests/fcr_invariant Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/variables/pyspec_tests/gu_snapshot_i Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/variables/pyspec_tests/observed_just Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/variables/pyspec_tests/observed_just Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/variables/pyspec_tests/observed_just Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/variables/pyspec_tests/observed_just Skip
-  Fast Confirmation - minimal/electra/fast_confirmation/variables/pyspec_tests/slot_head_var Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/basic/pyspec_tests/fast_confirm_an_epoc Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/basic/pyspec_tests/fast_confirm_with_as Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/basic/pyspec_tests/fast_confirm_with_lo Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slot Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slot Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_mu Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_si Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_head_ Skip
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/electra/fast_confirmation/is_one_confirmed/pyspec_tests/is_one OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/previous_epoch/pyspec_tests/fcr_prev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/reconfirmation/pyspec_tests/reconfir OK
++ Fast Confirmation - minimal/electra/fast_confirmation/reconfirmation/pyspec_tests/reconfir OK
++ Fast Confirmation - minimal/electra/fast_confirmation/reconfirmation/pyspec_tests/reconfir OK
++ Fast Confirmation - minimal/electra/fast_confirmation/restart_gu/pyspec_tests/fcr_no_resta OK
++ Fast Confirmation - minimal/electra/fast_confirmation/restart_gu/pyspec_tests/fcr_no_resta OK
++ Fast Confirmation - minimal/electra/fast_confirmation/restart_gu/pyspec_tests/fcr_no_resta OK
++ Fast Confirmation - minimal/electra/fast_confirmation/restart_gu/pyspec_tests/fcr_no_resta OK
++ Fast Confirmation - minimal/electra/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts OK
++ Fast Confirmation - minimal/electra/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts OK
++ Fast Confirmation - minimal/electra/fast_confirmation/revert_finality/pyspec_tests/fcr_no_ OK
++ Fast Confirmation - minimal/electra/fast_confirmation/revert_finality/pyspec_tests/fcr_no_ OK
++ Fast Confirmation - minimal/electra/fast_confirmation/revert_finality/pyspec_tests/fcr_res OK
++ Fast Confirmation - minimal/electra/fast_confirmation/revert_finality/pyspec_tests/fcr_rev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/revert_finality/pyspec_tests/fcr_rev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/revert_finality/pyspec_tests/fcr_rev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/revert_finality/pyspec_tests/fcr_rev OK
++ Fast Confirmation - minimal/electra/fast_confirmation/revert_finality/pyspec_tests/reset_t OK
++ Fast Confirmation - minimal/electra/fast_confirmation/variables/pyspec_tests/current_slot_ OK
++ Fast Confirmation - minimal/electra/fast_confirmation/variables/pyspec_tests/fcr_invariant OK
++ Fast Confirmation - minimal/electra/fast_confirmation/variables/pyspec_tests/gu_snapshot_i OK
++ Fast Confirmation - minimal/electra/fast_confirmation/variables/pyspec_tests/observed_just OK
++ Fast Confirmation - minimal/electra/fast_confirmation/variables/pyspec_tests/observed_just OK
++ Fast Confirmation - minimal/electra/fast_confirmation/variables/pyspec_tests/observed_just OK
++ Fast Confirmation - minimal/electra/fast_confirmation/variables/pyspec_tests/observed_just OK
++ Fast Confirmation - minimal/electra/fast_confirmation/variables/pyspec_tests/slot_head_var OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/basic/pyspec_tests/fast_confirm_an_epoc OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/basic/pyspec_tests/fast_confirm_with_as OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/basic/pyspec_tests/fast_confirm_with_lo OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slot OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slot OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_mu OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_si OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_head_ OK
   Fast Confirmation - minimal/fulu/fast_confirmation/ffg/pyspec_tests/will_current_target_be Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/ffg/pyspec_tests/will_current_target_be Skip
++ Fast Confirmation - minimal/fulu/fast_confirmation/ffg/pyspec_tests/will_current_target_be OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_ch OK
   Fast Confirmation - minimal/fulu/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_ch Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_ch Skip
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c OK
   Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_confir Skip
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_confir OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
   Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
   Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
   Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_to Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_to Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/revert_finality/pyspec_tests/fcr_no_res Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/revert_finality/pyspec_tests/fcr_no_res Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/revert_finality/pyspec_tests/fcr_resets Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/revert_finality/pyspec_tests/fcr_revert Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/revert_finality/pyspec_tests/fcr_revert Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/revert_finality/pyspec_tests/fcr_revert Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/revert_finality/pyspec_tests/fcr_revert Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/revert_finality/pyspec_tests/reset_to_f Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/variables/pyspec_tests/current_slot_hea Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/variables/pyspec_tests/fcr_invariants_m Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/variables/pyspec_tests/gu_snapshot_init Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/variables/pyspec_tests/observed_justifi Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/variables/pyspec_tests/observed_justifi Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/variables/pyspec_tests/observed_justifi Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/variables/pyspec_tests/observed_justifi Skip
-  Fast Confirmation - minimal/fulu/fast_confirmation/variables/pyspec_tests/slot_head_variab Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/basic/pyspec_tests/fast_confirm_an_epo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/basic/pyspec_tests/fast_confirm_with_a Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/basic/pyspec_tests/fast_confirm_with_l Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_m Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_s Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_head Skip
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_to OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_to OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/revert_finality/pyspec_tests/fcr_no_res OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/revert_finality/pyspec_tests/fcr_no_res OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/revert_finality/pyspec_tests/fcr_resets OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/revert_finality/pyspec_tests/fcr_revert OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/revert_finality/pyspec_tests/fcr_revert OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/revert_finality/pyspec_tests/fcr_revert OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/revert_finality/pyspec_tests/fcr_revert OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/revert_finality/pyspec_tests/reset_to_f OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/variables/pyspec_tests/current_slot_hea OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/variables/pyspec_tests/fcr_invariants_m OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/variables/pyspec_tests/gu_snapshot_init OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/variables/pyspec_tests/observed_justifi OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/variables/pyspec_tests/observed_justifi OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/variables/pyspec_tests/observed_justifi OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/variables/pyspec_tests/observed_justifi OK
++ Fast Confirmation - minimal/fulu/fast_confirmation/variables/pyspec_tests/slot_head_variab OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/basic/pyspec_tests/fast_confirm_an_epo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/basic/pyspec_tests/fast_confirm_with_a OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/basic/pyspec_tests/fast_confirm_with_l OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/current_epoch/pyspec_tests/fcr_current OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_m OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_s OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_head OK
   Fast Confirmation - minimal/gloas/fast_confirmation/ffg/pyspec_tests/will_current_target_b Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/ffg/pyspec_tests/will_current_target_b Skip
++ Fast Confirmation - minimal/gloas/fast_confirmation/ffg/pyspec_tests/will_current_target_b OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_c OK
   Fast Confirmation - minimal/gloas/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_c Skip
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ OK
   Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/empty_sl Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/empty_sl Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_confi Skip
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/compute_ OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/empty_sl OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/empty_sl OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_confi OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
   Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
   Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
   Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/reconfirmation/pyspec_tests/reconfirma Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/reconfirmation/pyspec_tests/reconfirma Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/reconfirmation/pyspec_tests/reconfirma Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_t Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_t Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/revert_finality/pyspec_tests/fcr_no_re Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/revert_finality/pyspec_tests/fcr_no_re Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/revert_finality/pyspec_tests/fcr_reset Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/revert_finality/pyspec_tests/fcr_rever Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/revert_finality/pyspec_tests/fcr_rever Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/revert_finality/pyspec_tests/fcr_rever Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/revert_finality/pyspec_tests/fcr_rever Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/revert_finality/pyspec_tests/reset_to_ Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/current_slot_he Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/fcr_invariants_ Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/gu_snapshot_ini Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/observed_justif Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/observed_justif Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/observed_justif Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/observed_justif Skip
-  Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/slot_head_varia Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/basic/pyspec_tests/fast_confirm_an_epoc Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/basic/pyspec_tests/fast_confirm_with_as Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/basic/pyspec_tests/fast_confirm_with_lo Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slot Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slot Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_mu Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_si Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_head_ Skip
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_c OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/previous_epoch/pyspec_tests/fcr_previo OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/reconfirmation/pyspec_tests/reconfirma OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/reconfirmation/pyspec_tests/reconfirma OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/reconfirmation/pyspec_tests/reconfirma OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_t OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_t OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/revert_finality/pyspec_tests/fcr_no_re OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/revert_finality/pyspec_tests/fcr_no_re OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/revert_finality/pyspec_tests/fcr_reset OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/revert_finality/pyspec_tests/fcr_rever OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/revert_finality/pyspec_tests/fcr_rever OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/revert_finality/pyspec_tests/fcr_rever OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/revert_finality/pyspec_tests/fcr_rever OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/revert_finality/pyspec_tests/reset_to_ OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/current_slot_he OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/fcr_invariants_ OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/gu_snapshot_ini OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/observed_justif OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/observed_justif OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/observed_justif OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/observed_justif OK
++ Fast Confirmation - minimal/gloas/fast_confirmation/variables/pyspec_tests/slot_head_varia OK
++ Fast Confirmation - minimal/heze/fast_confirmation/basic/pyspec_tests/fast_confirm_an_epoc OK
++ Fast Confirmation - minimal/heze/fast_confirmation/basic/pyspec_tests/fast_confirm_with_as OK
++ Fast Confirmation - minimal/heze/fast_confirmation/basic/pyspec_tests/fast_confirm_with_lo OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slot OK
++ Fast Confirmation - minimal/heze/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slot OK
++ Fast Confirmation - minimal/heze/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_mu OK
++ Fast Confirmation - minimal/heze/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_si OK
++ Fast Confirmation - minimal/heze/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_head_ OK
   Fast Confirmation - minimal/heze/fast_confirmation/ffg/pyspec_tests/will_current_target_be Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/ffg/pyspec_tests/will_current_target_be Skip
++ Fast Confirmation - minimal/heze/fast_confirmation/ffg/pyspec_tests/will_current_target_be OK
++ Fast Confirmation - minimal/heze/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_ch OK
   Fast Confirmation - minimal/heze/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_ch Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_ch Skip
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c OK
   Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/empty_slo Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/empty_slo Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_confir Skip
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/empty_slo OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/empty_slo OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_confir OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
   Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
   Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
   Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_to Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_to Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_no_res Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_no_res Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_resets Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_revert Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_revert Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_revert Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_revert Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/reset_to_f Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/current_slot_hea Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/fcr_invariants_m Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/gu_snapshot_init Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/observed_justifi Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/observed_justifi Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/observed_justifi Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/observed_justifi Skip
-  Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/slot_head_variab Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/basic/pyspec_tests/fast_confirm_an_epoc Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/basic/pyspec_tests/fast_confirm_with_as Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/basic/pyspec_tests/fast_confirm_with_lo Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slot Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slot Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_mu Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_si Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_head_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/ffg/pyspec_tests/will_current_target_be Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/ffg/pyspec_tests/will_current_target_be Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_ch Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_ch Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/empty_slo Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/empty_slo Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_confir Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_to Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_to Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/revert_finality/pyspec_tests/fcr_no_res Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/revert_finality/pyspec_tests/fcr_no_res Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/revert_finality/pyspec_tests/fcr_resets Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/revert_finality/pyspec_tests/fcr_revert Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/revert_finality/pyspec_tests/fcr_revert Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/revert_finality/pyspec_tests/fcr_revert Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/revert_finality/pyspec_tests/fcr_revert Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/revert_finality/pyspec_tests/reset_to_f Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/variables/pyspec_tests/current_slot_hea Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/variables/pyspec_tests/fcr_invariants_m Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/variables/pyspec_tests/gu_snapshot_init Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/variables/pyspec_tests/observed_justifi Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/variables/pyspec_tests/observed_justifi Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/variables/pyspec_tests/observed_justifi Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/variables/pyspec_tests/observed_justifi Skip
-  Fast Confirmation - minimal/izar/fast_confirmation/variables/pyspec_tests/slot_head_variab Skip
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/heze/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/heze/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat OK
++ Fast Confirmation - minimal/heze/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat OK
++ Fast Confirmation - minimal/heze/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat OK
++ Fast Confirmation - minimal/heze/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ OK
++ Fast Confirmation - minimal/heze/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_to OK
++ Fast Confirmation - minimal/heze/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_to OK
++ Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_no_res OK
++ Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_no_res OK
++ Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_resets OK
++ Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_revert OK
++ Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_revert OK
++ Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_revert OK
++ Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/fcr_revert OK
++ Fast Confirmation - minimal/heze/fast_confirmation/revert_finality/pyspec_tests/reset_to_f OK
++ Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/current_slot_hea OK
++ Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/fcr_invariants_m OK
++ Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/gu_snapshot_init OK
++ Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/observed_justifi OK
++ Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/observed_justifi OK
++ Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/observed_justifi OK
++ Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/observed_justifi OK
++ Fast Confirmation - minimal/heze/fast_confirmation/variables/pyspec_tests/slot_head_variab OK
++ Fast Confirmation - minimal/izar/fast_confirmation/basic/pyspec_tests/fast_confirm_an_epoc OK
++ Fast Confirmation - minimal/izar/fast_confirmation/basic/pyspec_tests/fast_confirm_with_as OK
++ Fast Confirmation - minimal/izar/fast_confirmation/basic/pyspec_tests/fast_confirm_with_lo OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/current_epoch/pyspec_tests/fcr_current_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slot OK
++ Fast Confirmation - minimal/izar/fast_confirmation/empty_slots/pyspec_tests/fcr_empty_slot OK
++ Fast Confirmation - minimal/izar/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_mu OK
++ Fast Confirmation - minimal/izar/fast_confirmation/empty_slots/pyspec_tests/fcr_handles_si OK
++ Fast Confirmation - minimal/izar/fast_confirmation/empty_slots/pyspec_tests/fcr_slot_head_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/ffg/pyspec_tests/will_current_target_be OK
++ Fast Confirmation - minimal/izar/fast_confirmation/ffg/pyspec_tests/will_current_target_be OK
++ Fast Confirmation - minimal/izar/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_ch OK
++ Fast Confirmation - minimal/izar/fast_confirmation/ffg/pyspec_tests/will_no_conflicting_ch OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/compute_c OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/empty_slo OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/empty_slo OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_confir OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/is_one_confirmed/pyspec_tests/is_one_co OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/previous_epoch/pyspec_tests/fcr_previou OK
++ Fast Confirmation - minimal/izar/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat OK
++ Fast Confirmation - minimal/izar/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat OK
++ Fast Confirmation - minimal/izar/fast_confirmation/reconfirmation/pyspec_tests/reconfirmat OK
++ Fast Confirmation - minimal/izar/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/restart_gu/pyspec_tests/fcr_no_restart_ OK
++ Fast Confirmation - minimal/izar/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_to OK
++ Fast Confirmation - minimal/izar/fast_confirmation/restart_gu/pyspec_tests/fcr_restarts_to OK
++ Fast Confirmation - minimal/izar/fast_confirmation/revert_finality/pyspec_tests/fcr_no_res OK
++ Fast Confirmation - minimal/izar/fast_confirmation/revert_finality/pyspec_tests/fcr_no_res OK
++ Fast Confirmation - minimal/izar/fast_confirmation/revert_finality/pyspec_tests/fcr_resets OK
++ Fast Confirmation - minimal/izar/fast_confirmation/revert_finality/pyspec_tests/fcr_revert OK
++ Fast Confirmation - minimal/izar/fast_confirmation/revert_finality/pyspec_tests/fcr_revert OK
++ Fast Confirmation - minimal/izar/fast_confirmation/revert_finality/pyspec_tests/fcr_revert OK
++ Fast Confirmation - minimal/izar/fast_confirmation/revert_finality/pyspec_tests/fcr_revert OK
++ Fast Confirmation - minimal/izar/fast_confirmation/revert_finality/pyspec_tests/reset_to_f OK
++ Fast Confirmation - minimal/izar/fast_confirmation/variables/pyspec_tests/current_slot_hea OK
++ Fast Confirmation - minimal/izar/fast_confirmation/variables/pyspec_tests/fcr_invariants_m OK
++ Fast Confirmation - minimal/izar/fast_confirmation/variables/pyspec_tests/gu_snapshot_init OK
++ Fast Confirmation - minimal/izar/fast_confirmation/variables/pyspec_tests/observed_justifi OK
++ Fast Confirmation - minimal/izar/fast_confirmation/variables/pyspec_tests/observed_justifi OK
++ Fast Confirmation - minimal/izar/fast_confirmation/variables/pyspec_tests/observed_justifi OK
++ Fast Confirmation - minimal/izar/fast_confirmation/variables/pyspec_tests/observed_justifi OK
++ Fast Confirmation - minimal/izar/fast_confirmation/variables/pyspec_tests/slot_head_variab OK
 ```
 ## ForkChoice
 ```diff
@@ -10868,6 +10924,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/altair/fork_choice/get_head/pyspec_tests/discard_equivocations_slashe OK
 + ForkChoice - minimal/altair/fork_choice/get_head/pyspec_tests/filtered_block_tree          OK
 + ForkChoice - minimal/altair/fork_choice/get_head/pyspec_tests/genesis                      OK
++ ForkChoice - minimal/altair/fork_choice/get_head/pyspec_tests/justified_checkpoint_state_e OK
 + ForkChoice - minimal/altair/fork_choice/get_head/pyspec_tests/proposer_boost_correct_head  OK
 + ForkChoice - minimal/altair/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_slas OK
 + ForkChoice - minimal/altair/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier_we OK
@@ -10919,6 +10976,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/bellatrix/fork_choice/get_head/pyspec_tests/discard_equivocations_sla OK
 + ForkChoice - minimal/bellatrix/fork_choice/get_head/pyspec_tests/filtered_block_tree       OK
 + ForkChoice - minimal/bellatrix/fork_choice/get_head/pyspec_tests/genesis                   OK
++ ForkChoice - minimal/bellatrix/fork_choice/get_head/pyspec_tests/justified_checkpoint_stat OK
 + ForkChoice - minimal/bellatrix/fork_choice/get_head/pyspec_tests/proposer_boost_correct_he OK
 + ForkChoice - minimal/bellatrix/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_s OK
 + ForkChoice - minimal/bellatrix/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier OK
@@ -10974,6 +11032,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/capella/fork_choice/get_head/pyspec_tests/discard_equivocations_slash OK
 + ForkChoice - minimal/capella/fork_choice/get_head/pyspec_tests/filtered_block_tree         OK
 + ForkChoice - minimal/capella/fork_choice/get_head/pyspec_tests/genesis                     OK
++ ForkChoice - minimal/capella/fork_choice/get_head/pyspec_tests/justified_checkpoint_state_ OK
 + ForkChoice - minimal/capella/fork_choice/get_head/pyspec_tests/proposer_boost_correct_head OK
 + ForkChoice - minimal/capella/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_sla OK
 + ForkChoice - minimal/capella/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier_w OK
@@ -11025,6 +11084,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/deneb/fork_choice/get_head/pyspec_tests/discard_equivocations_slashed OK
 + ForkChoice - minimal/deneb/fork_choice/get_head/pyspec_tests/filtered_block_tree           OK
 + ForkChoice - minimal/deneb/fork_choice/get_head/pyspec_tests/genesis                       OK
++ ForkChoice - minimal/deneb/fork_choice/get_head/pyspec_tests/justified_checkpoint_state_ef OK
 + ForkChoice - minimal/deneb/fork_choice/get_head/pyspec_tests/proposer_boost_correct_head   OK
 + ForkChoice - minimal/deneb/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_slash OK
 + ForkChoice - minimal/deneb/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier_wei OK
@@ -11082,6 +11142,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/electra/fork_choice/get_head/pyspec_tests/discard_equivocations_slash OK
 + ForkChoice - minimal/electra/fork_choice/get_head/pyspec_tests/filtered_block_tree         OK
 + ForkChoice - minimal/electra/fork_choice/get_head/pyspec_tests/genesis                     OK
++ ForkChoice - minimal/electra/fork_choice/get_head/pyspec_tests/justified_checkpoint_state_ OK
 + ForkChoice - minimal/electra/fork_choice/get_head/pyspec_tests/proposer_boost_correct_head OK
 + ForkChoice - minimal/electra/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_sla OK
 + ForkChoice - minimal/electra/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier_w OK
@@ -11139,6 +11200,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/fulu/fork_choice/get_head/pyspec_tests/discard_equivocations_slashed_ OK
 + ForkChoice - minimal/fulu/fork_choice/get_head/pyspec_tests/filtered_block_tree            OK
 + ForkChoice - minimal/fulu/fork_choice/get_head/pyspec_tests/genesis                        OK
++ ForkChoice - minimal/fulu/fork_choice/get_head/pyspec_tests/justified_checkpoint_state_eff OK
 + ForkChoice - minimal/fulu/fork_choice/get_head/pyspec_tests/proposer_boost_correct_head    OK
 + ForkChoice - minimal/fulu/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_slashe OK
 + ForkChoice - minimal/fulu/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier_weig OK
@@ -11161,6 +11223,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/new_finalized_slot_is_justifie OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/not_pull_up_current_epoch_bloc OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_act OK
++ ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_bef OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root       OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_before_finalized      OK
 + ForkChoice - minimal/fulu/fork_choice/on_block/pyspec_tests/on_block_checkpoints           OK
@@ -11216,6 +11279,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/gloas/fork_choice/get_head/pyspec_tests/genesis                       OK
 + ForkChoice - minimal/gloas/fork_choice/get_head/pyspec_tests/get_head_empty_payload_tiebre OK
 + ForkChoice - minimal/gloas/fork_choice/get_head/pyspec_tests/get_head_full_payload_tiebrea OK
++ ForkChoice - minimal/gloas/fork_choice/get_head/pyspec_tests/justified_checkpoint_state_ef OK
 + ForkChoice - minimal/gloas/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_slash OK
 + ForkChoice - minimal/gloas/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier_wei OK
 + ForkChoice - minimal/gloas/fork_choice/get_head/pyspec_tests/split_tie_breaker_no_attestat OK
@@ -11241,6 +11305,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/not_pull_up_current_epoch_blo OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_accepts_proposer_sla OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_ac OK
++ ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_be OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root      OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_before_finalized     OK
 + ForkChoice - minimal/gloas/fork_choice/on_block/pyspec_tests/on_block_checkpoints          OK
@@ -11312,6 +11377,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/genesis                        OK
 + ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/get_head_empty_payload_tiebrea OK
 + ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/get_head_full_payload_tiebreak OK
++ ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/justified_checkpoint_state_eff OK
 + ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_slashe OK
 + ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier_weig OK
 + ForkChoice - minimal/heze/fork_choice/get_head/pyspec_tests/split_tie_breaker_no_attestati OK
@@ -11337,6 +11403,7 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/not_pull_up_current_epoch_bloc OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_accepts_proposer_slas OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_act OK
++ ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_bef OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root       OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_before_finalized      OK
 + ForkChoice - minimal/heze/fork_choice/on_block/pyspec_tests/on_block_checkpoints           OK
@@ -11407,8 +11474,11 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/izar/fork_choice/get_head/pyspec_tests/genesis                        OK
 + ForkChoice - minimal/izar/fork_choice/get_head/pyspec_tests/get_head_empty_payload_tiebrea OK
 + ForkChoice - minimal/izar/fork_choice/get_head/pyspec_tests/get_head_full_payload_tiebreak OK
++ ForkChoice - minimal/izar/fork_choice/get_head/pyspec_tests/head_weak_despite_orbit_equivo OK
++ ForkChoice - minimal/izar/fork_choice/get_head/pyspec_tests/justified_checkpoint_state_eff OK
 + ForkChoice - minimal/izar/fork_choice/get_head/pyspec_tests/orbit_votes_carry_no_weight    OK
 + ForkChoice - minimal/izar/fork_choice/get_head/pyspec_tests/proposer_boost_excludes_slashe OK
++ ForkChoice - minimal/izar/fork_choice/get_head/pyspec_tests/proposer_boost_from_core_stake OK
 + ForkChoice - minimal/izar/fork_choice/get_head/pyspec_tests/shorter_chain_but_heavier_weig OK
 + ForkChoice - minimal/izar/fork_choice/get_head/pyspec_tests/split_tie_breaker_no_attestati OK
 + ForkChoice - minimal/izar/fork_choice/get_head/pyspec_tests/voting_source_beyond_two_epoch OK
@@ -11432,6 +11502,8 @@ ConsensusSpecPreset-minimal
 + ForkChoice - minimal/izar/fork_choice/on_block/pyspec_tests/new_finalized_slot_is_justifie OK
 + ForkChoice - minimal/izar/fork_choice/on_block/pyspec_tests/not_pull_up_current_epoch_bloc OK
 + ForkChoice - minimal/izar/fork_choice/on_block/pyspec_tests/on_block_accepts_proposer_slas OK
++ ForkChoice - minimal/izar/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_act OK
++ ForkChoice - minimal/izar/fork_choice/on_block/pyspec_tests/on_block_attester_slashing_bef OK
 + ForkChoice - minimal/izar/fork_choice/on_block/pyspec_tests/on_block_bad_parent_root       OK
 + ForkChoice - minimal/izar/fork_choice/on_block/pyspec_tests/on_block_before_finalized      OK
 + ForkChoice - minimal/izar/fork_choice/on_block/pyspec_tests/on_block_checkpoints           OK
@@ -11440,6 +11512,7 @@ ConsensusSpecPreset-minimal
   ForkChoice - minimal/izar/fork_choice/on_block/pyspec_tests/on_block_future_block          Skip
 + ForkChoice - minimal/izar/fork_choice/on_block/pyspec_tests/on_block_parent_full_accepts_v OK
 + ForkChoice - minimal/izar/fork_choice/on_block/pyspec_tests/on_block_parent_full_rejects_u OK
++ ForkChoice - minimal/izar/fork_choice/on_block/pyspec_tests/on_block_rejects_attester_slas OK
 + ForkChoice - minimal/izar/fork_choice/on_block/pyspec_tests/on_block_with_attester_slashin OK
 + ForkChoice - minimal/izar/fork_choice/on_block/pyspec_tests/proposer_boost                 OK
 + ForkChoice - minimal/izar/fork_choice/on_block/pyspec_tests/proposer_boost_is_first_block  OK

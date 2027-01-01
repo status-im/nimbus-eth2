@@ -441,7 +441,8 @@ func verify_block_body_operation_limits*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/p2p-interface.md#new-verify_execution_requests_limits
 func verify_execution_requests_limits*(
-    execution_requests: gloas.ExecutionRequests | heze.ExecutionRequests
+    execution_requests: gloas.ExecutionRequests | heze.ExecutionRequests |
+                        izar.ExecutionRequests
 ): Result[void, cstring] =
   ## Verify that each execution request count is within its limit.
   if execution_requests.withdrawals.lenu64 >
@@ -465,7 +466,44 @@ func verify_execution_requests_limits*(
     if execution_requests.builder_pq_registrations.lenu64 >
         MAX_BUILDER_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD:
       return err("too many builder PQ registration requests")
+  when execution_requests is izar.ExecutionRequests:
+    # [New in Izar:EIP8394]
+    if execution_requests.legacy_builder_deposits.lenu64 >
+        MAX_LEGACY_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD:
+      return err("too many legacy builder deposit requests")
+    # [New in Izar:EIP8394]
+    if execution_requests.validator_deposits.lenu64 >
+        MAX_VALIDATOR_DEPOSIT_REQUESTS_PER_PAYLOAD:
+      return err("too many validator deposit requests")
   ok()
+
+func toIzarExecutionRequests*(
+    requests: heze.ExecutionRequests): izar.ExecutionRequests =
+  ## The requests of a Heze payload as the first Izar block carries them: its
+  ## builder deposits are legacy ones from then on.
+  izar.ExecutionRequests(
+    deposits: requests.deposits,
+    withdrawals: requests.withdrawals,
+    consolidations: requests.consolidations,
+    legacy_builder_deposits: requests.builder_deposits,
+    builder_exits: requests.builder_exits,
+    validator_pq_registrations: requests.validator_pq_registrations,
+    builder_pq_registrations: requests.builder_pq_registrations)
+
+func toHezeExecutionRequests*(
+    requests: izar.ExecutionRequests): Result[heze.ExecutionRequests, cstring] =
+  ## The inverse of `toIzarExecutionRequests`
+  if requests.validator_deposits.len != 0 or
+      requests.builder_deposits.len != 0:
+    return err("Izar deposit requests in pre-fork parent payload")
+  ok heze.ExecutionRequests(
+    deposits: requests.deposits,
+    withdrawals: requests.withdrawals,
+    consolidations: requests.consolidations,
+    builder_deposits: requests.legacy_builder_deposits,
+    builder_exits: requests.builder_exits,
+    validator_pq_registrations: requests.validator_pq_registrations,
+    builder_pq_registrations: requests.builder_pq_registrations)
 
 func verify_block_body_operation_limits*(
     body: izar.SomeBeaconBlockBody): Result[void, cstring] =
@@ -473,7 +511,7 @@ func verify_block_body_operation_limits*(
   ## not bound; `has_valid_signature_counts` bounds its signatures.
   if body.proposer_slashings.lenu64 > MAX_PROPOSER_SLASHINGS:
     return err("too many proposer slashings")
-  if body.attester_slashings.lenu64 > MAX_ATTESTER_SLASHINGS_IZAR:
+  if body.attester_slashings.lenu64 > MAX_ATTESTER_SLASHINGS_ELECTRA:
     return err("too many attester slashings")
   if body.attestations.lenu64 > MAX_ATTESTATIONS_IZAR:
     return err("too many attestations")
@@ -579,7 +617,8 @@ func computeRequestsHash*(
 # [Modified in Gloas:EIP8282] also commits to builder deposit/exit requests
 # [Modified in Heze:EIP8483] also commits to PQ registration requests
 func computeRequestsHash*(
-    requests: gloas.ExecutionRequests | heze.ExecutionRequests): EthHash32 =
+    requests: gloas.ExecutionRequests | heze.ExecutionRequests |
+              izar.ExecutionRequests): EthHash32 =
 
   template individualHash(requestType, requestList): Digest =
     computeDigest:
@@ -601,10 +640,18 @@ func computeRequestsHash*(
         VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE
       doAssert VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE <
         BUILDER_PQ_REGISTRATION_REQUEST_TYPE
+      doAssert BUILDER_PQ_REGISTRATION_REQUEST_TYPE <
+        VALIDATOR_DEPOSIT_REQUEST_TYPE
+      doAssert VALIDATOR_DEPOSIT_REQUEST_TYPE <
+        BUILDER_DEPOSIT_REQUEST_TYPE_IZAR
     mixInRequests(DEPOSIT_REQUEST_TYPE, requests.deposits)
     mixInRequests(WITHDRAWAL_REQUEST_TYPE, requests.withdrawals)
     mixInRequests(CONSOLIDATION_REQUEST_TYPE, requests.consolidations)
-    mixInRequests(BUILDER_DEPOSIT_REQUEST_TYPE, requests.builder_deposits)
+    when requests is izar.ExecutionRequests:
+      mixInRequests(
+        LEGACY_BUILDER_DEPOSIT_REQUEST_TYPE, requests.legacy_builder_deposits)
+    else:
+      mixInRequests(BUILDER_DEPOSIT_REQUEST_TYPE, requests.builder_deposits)
     mixInRequests(BUILDER_EXIT_REQUEST_TYPE, requests.builder_exits)
     when requests isnot gloas.ExecutionRequests:
       mixInRequests(
@@ -613,6 +660,11 @@ func computeRequestsHash*(
       mixInRequests(
         BUILDER_PQ_REGISTRATION_REQUEST_TYPE,
         requests.builder_pq_registrations)
+    when requests is izar.ExecutionRequests:
+      mixInRequests(
+        VALIDATOR_DEPOSIT_REQUEST_TYPE, requests.validator_deposits)
+      mixInRequests(
+        BUILDER_DEPOSIT_REQUEST_TYPE_IZAR, requests.builder_deposits)
 
   requestsHash.to(EthHash32)
 

@@ -321,25 +321,15 @@ proc getPqBeaconBlockValidatorChanges*(
     state: izar.BeaconState): PqBeaconBlockValidatorChanges =
   ## The slashings for a block on `state`. Voluntary exits and credential
   ## changes are not in a block of Izar.
-  ## The attester slashings come first, with at most
-  ## `MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK` signatures in all: those
-  ## that do not fit are left for a later block.
   var
     res: PqBeaconBlockValidatorChanges
     indices: HashSet[uint64]
-  getValidatorChangeMessagesForBlock(
-    pool.pq_attester_slashings, cfg, state, indices,
-    res.attester_slashings, MAX_ATTESTER_SLASHINGS_IZAR)
-  var
-    attester_slashings: seq[izar.AttesterSlashing]
-    signature_count = 0'u64
-  for attester_slashing in res.attester_slashings:
-    let count = attester_slashing.attestation_1.attesting_indices.lenu64 +
-      attester_slashing.attestation_2.attesting_indices.lenu64
-    if signature_count + count <= MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK:
-      signature_count += count
-      attester_slashings.add attester_slashing
-  res.attester_slashings = attester_slashings
+  # A block with attester slashings is invalid from
+  # `ATTESTER_SLASHINGS_DISABLED_EPOCH`
+  if state.slot.epoch < cfg.ATTESTER_SLASHINGS_DISABLED_EPOCH:
+    getValidatorChangeMessagesForBlock(
+      pool.pq_attester_slashings, cfg, state, indices,
+      res.attester_slashings, MAX_ATTESTER_SLASHINGS_ELECTRA)
   getValidatorChangeMessagesForBlock(
     pool.pq_proposer_slashings, cfg, state, indices,
     res.proposer_slashings, MAX_PROPOSER_SLASHINGS)

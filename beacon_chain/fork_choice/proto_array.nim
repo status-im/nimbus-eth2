@@ -122,6 +122,17 @@ func node*(self: ProtoArray, root: Eth2Digest): Opt[ProtoNode] =
 func isFullNode*(self: ProtoArray, root: Eth2Digest, idx: Index): bool =
   self.findFull(root) == idx
 
+func buildsOnFull*(self: ProtoArray, root: Eth2Digest): bool =
+  ## Whether the block builds on the payload of its parent block
+  let
+    node = self.nodes[self.find(root)].valueOr:
+      return false
+    parentIdx = node.parent.valueOr:
+      return false
+    parent = self.nodes[parentIdx].valueOr:
+      return false
+  self.isFullNode(parent.bid.root, parentIdx)
+
 # Forward declarations
 # ----------------------------------------------------------------------
 
@@ -564,7 +575,8 @@ func prune*(
 
   # Rebuild the index tables, `unrealized`, and the parent/best-child/
   # best-descendant links against the new logical indices of the survivors.
-  let oldUnrealized = self.unrealized
+  # `var` because under refc, `let` aliases the table and `clear` empties both
+  var oldUnrealized = self.unrealized
   self.indices.clear()
   self.fullBlockIndices.clear()
   self.unrealized.clear()

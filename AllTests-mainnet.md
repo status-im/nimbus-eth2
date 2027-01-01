@@ -448,6 +448,7 @@ AllTests-mainnet
 ```
 ## Engine API conversions
 ```diff
++ Izar execution requests are ordered by type, without empty ones                            OK
 + Roundtrip engine RPC V1 and bellatrix ExecutionPayload representations                     OK
 + Roundtrip engine RPC V2 and capella ExecutionPayload representations                       OK
 + Roundtrip engine RPC V3 and deneb ExecutionPayload representations                         OK
@@ -669,9 +670,19 @@ AllTests-mainnet
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
 ```
+## Izar core size sweep
+```diff
++ Core size of each epoch                                                                    OK
++ Core sizes that cannot be used are refused                                                 OK
++ Cores are held for a size level, and orbits are not                                        OK
++ Exiting validators are not selected for the next size level                                OK
++ Initialization at the last epoch of a size level                                           OK
++ One size level keeps the core at CORE_SIZE                                                 OK
++ Scheduled votes per slot of orb-devnet-2                                                   OK
+```
 ## Izar fork
 ```diff
-+ Pending deposit with the XMSS prefix is dropped                                            OK
++ Pending deposits are refunded                                                              OK
 + Validators take the keys of their finalized Heze registrations                             OK
 ```
 ## Izar fork shuffling
@@ -965,15 +976,20 @@ AllTests-mainnet
 ## PQ key seeds (ERC-8517)
 ```diff
 + Accounts of a devnet mnemonic                                                              OK
-+ Largest chain ID and account                                                               OK
++ Generations of an account have keys of their own                                           OK
++ Largest chain ID, account and generation                                                   OK
 + Master node                                                                                OK
++ Paths of accounts                                                                          OK
 + Roles and networks have keys of their own                                                  OK
 + Validator accounts                                                                         OK
 + Values out of range are refused                                                            OK
 ```
 ## PQ keystore (ERC-8519)
 ```diff
++ Builder test vector                                                                        OK
++ Context of the checksum                                                                    OK
 + Decryption key cache                                                                       OK
++ Fields out of range are refused                                                            OK
 + Key derivation parameters out of range are refused                                         OK
 + Key layout of ERC-2335 is refused                                                          OK
 + Local name of a validator without a BLS key                                                OK
@@ -981,21 +997,25 @@ AllTests-mainnet
 + Other key derivation parameters are those of the keystore                                  OK
 + PBKDF2 test vector                                                                         OK
 + Password is normalised                                                                     OK
-+ Public key of the test vectors is that of their seed                                       OK
++ Path of another account format, network or role is refused                                 OK
 + Public key with a prefix or in upper case, and an unknown path                             OK
++ Public parameter of the test vectors is that of their seed                                 OK
 + Readers of ERC-2335 keystores refuse the format                                            OK
 + Scrypt test vector                                                                         OK
++ Test vector of a pruned key                                                                OK
 + Unknown scheme and other versions are refused                                              OK
 + Version of a keystore file                                                                 OK
 + Wrong password and modified ciphertext are refused                                         OK
 ```
 ## PQ keystore directories
 ```diff
-+ Keys are not derived before their leaves are known                                         OK
++ Keys over the full ranges are not hashed for want of a cache                               OK
 + Keystore and its password are loaded                                                       OK
 + Keystore directories are listed                                                            OK
++ Keystore of a builder is not loaded                                                        OK
 + Keystore of an unknown scheme is refused                                                   OK
-+ Keystore that names another public key is not signed with                                  OK
++ Keystore that is not for the node is not signed with                                       OK
++ Keystore that names other keys is not signed with                                          OK
 + Keystore with another password is not loaded                                               OK
 + Keystore without its password is not loaded                                                OK
 + Validator signs with the keys of the seed in its keystore                                  OK
@@ -1009,15 +1029,16 @@ AllTests-mainnet
 ```diff
 + Key loads from its tree cache                                                              OK
 + Keys made in a batch are the keys made one by one                                          OK
-+ Public parameter is the second half of the public key                                      OK
++ Leaves by log lifetime                                                                     OK
++ Public parameter is the first half of the public key                                       OK
 + Sign and verify inside the range of the key                                                OK
++ Signing around the end of a subtree of the cached level                                    OK
 + Signing in a thread gives the same signatures                                              OK
 + Tree cache of another key is refused                                                       OK
 ```
 ## PQ legacy keys
 ```diff
-+ An XMSS key in a deposit follows an 8-byte prefix                                          OK
-+ Keys of validators that did not register are derived with keccak256                        OK
++ Key of a validator that did not register is the start of its BLS key                       OK
 ```
 ## PQ state transition
 ```diff

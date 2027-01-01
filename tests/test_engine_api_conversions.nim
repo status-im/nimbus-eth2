@@ -12,6 +12,7 @@ import
   unittest2,
   ../beacon_chain/el/engine_api_conversions,
   ../beacon_chain/spec/datatypes/base,
+  ../beacon_chain/spec/eth2_ssz_serialization,
   ./testutil
 
 from eth/common/base import FixedBytes
@@ -27,6 +28,9 @@ from ../beacon_chain/spec/datatypes/deneb import ExecutionPayload
 from ../beacon_chain/spec/datatypes/electra import
   ConsolidationRequest, DepositRequest, WithdrawalRequest
 from ../beacon_chain/spec/datatypes/gloas import ExecutionPayload
+from ../beacon_chain/spec/datatypes/izar import
+  ExecutionRequests, LegacyBuilderDepositRequest, PqBuilderDepositRequest,
+  ValidatorDepositRequest
 from ../beacon_chain/spec/digest import Eth2Digest
 from ../beacon_chain/spec/presets import
   MAX_BYTES_PER_TRANSACTION, MAX_EXTRA_DATA_BYTES, MAX_TRANSACTIONS_PER_PAYLOAD
@@ -2179,3 +2183,20 @@ suite "Engine API conversions":
       check:
         execution_payload == asConsensusType(
           asEngineExecutionPayload(execution_payload))
+
+  test "Izar execution requests are ordered by type, without empty ones":
+    var requests: izar.ExecutionRequests
+    check asEngineExecutionRequests(requests).len == 0
+    requests.builder_deposits = @[PqBuilderDepositRequest(amount: 8.Gwei)]
+    requests.validator_deposits = @[
+      ValidatorDepositRequest(amount: 7.Gwei),
+      ValidatorDepositRequest(amount: 9.Gwei)]
+    requests.legacy_builder_deposits = @[default(LegacyBuilderDepositRequest)]
+    requests.withdrawals = @[WithdrawalRequest(amount: 1.Gwei)]
+    let encoded = asEngineExecutionRequests(requests)
+    check:
+      encoded.len == 4
+      encoded[0] == @[1'u8] & SSZ.encode(requests.withdrawals)
+      encoded[1] == @[3'u8] & SSZ.encode(requests.legacy_builder_deposits)
+      encoded[2] == @[7'u8] & SSZ.encode(requests.validator_deposits)
+      encoded[3] == @[8'u8] & SSZ.encode(requests.builder_deposits)

@@ -170,28 +170,13 @@ func is_legacy_pubkey*(pubkey: ValidatorPubKey): bool =
       return true
   false
 
-func legacyKey(data: openArray[byte]): array[XMSS_PUBKEY_SIZE, byte] =
-  ## `keccak256(data) + Bytes8()`
-  static: doAssert XMSS_PUBKEY_SIZE == 40 and VRF_VALUE_SIZE == 40
-  var res: array[XMSS_PUBKEY_SIZE, byte]
-  res[0 ..< 32] = keccak256(data).data
-  res
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-compute_legacy_xmss_pubkey
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#new-compute_legacy_xmss_pubkey
 func compute_legacy_xmss_pubkey*(pubkey: ValidatorPubKey): XMSSPubkey =
   ## Return the XMSS public key derived from the BLS public key ``pubkey``.
-  var buf: array[RawPubKeySize + 1, byte]
-  buf[0 ..< RawPubKeySize] = pubkey.blob
-  buf[RawPubKeySize] = LEGACY_XMSS_PUBKEY_DOMAIN
-  XMSSPubkey(blob: legacyKey(buf))
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-compute_legacy_vrf_root
-func compute_legacy_vrf_root*(pubkey: ValidatorPubKey): VRFRoot =
-  ## Return the VRF root derived from the BLS public key ``pubkey``.
-  var buf: array[RawPubKeySize + 1, byte]
-  buf[0 ..< RawPubKeySize] = pubkey.blob
-  buf[RawPubKeySize] = LEGACY_VRF_ROOT_DOMAIN
-  VRFRoot(blob: legacyKey(buf))
+  var res: XMSSPubkey
+  res.blob[0 ..< XMSS_PUBKEY_SIZE] =
+    pubkey.blob.toOpenArray(0, XMSS_PUBKEY_SIZE - 1)
+  res
 
 func xmssPubkeyFromRequest*(pubkey: ValidatorPubKey): XMSSPubkey =
   ## `XMSSPubkey(pubkey[8:])`
@@ -200,83 +185,44 @@ func xmssPubkeyFromRequest*(pubkey: ValidatorPubKey): XMSSPubkey =
     pubkey.blob.toOpenArray(XMSS_DEPOSIT_PREFIX_LEN, RawPubKeySize - 1)
   res
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-compute_deposit_pubkey
-func compute_deposit_pubkey*(
-    pubkey: ValidatorPubKey, withdrawal_credentials: Eth2Digest): XMSSPubkey =
-  ## Return the XMSS public key that a deposit naming ``pubkey`` with
-  ## ``withdrawal_credentials`` is for. The key of a legacy deposit depends on
-  ## its credentials, so that a deposit to a BLS key cannot top up a validator
-  ## or builder with other credentials.
-  if is_legacy_pubkey(pubkey):
-    var buf: array[RawPubKeySize + 32 + 1, byte]
-    buf[0 ..< RawPubKeySize] = pubkey.blob
-    buf[RawPubKeySize ..< RawPubKeySize + 32] = withdrawal_credentials.data
-    buf[RawPubKeySize + 32] = LEGACY_DEPOSIT_PUBKEY_DOMAIN
-    XMSSPubkey(blob: legacyKey(buf))
-  else:
-    xmssPubkeyFromRequest(pubkey)
-
-func compute_deposit_vrf_root*(deposit: PendingDeposit): VRFRoot =
-  ## `VRFRoot(deposit.signature[:40])` for an XMSS deposit
-  if is_legacy_pubkey(deposit.pubkey):
-    compute_legacy_vrf_root(deposit.pubkey)
-  else:
-    var res: VRFRoot
-    res.blob[0 ..< VRF_VALUE_SIZE] =
-      deposit.signature.blob.toOpenArray(0, VRF_VALUE_SIZE - 1)
-    res
-
 func toDepositPubkey*(pubkey: XMSSPubkey): ValidatorPubKey =
   ## `Bytes48(XMSS_DEPOSIT_PREFIX + pubkey)`
   var res: ValidatorPubKey
   res.blob[XMSS_DEPOSIT_PREFIX_LEN ..< RawPubKeySize] = pubkey.blob
   res
 
-func execution_address_of(withdrawal_credentials: Eth2Digest): ExecutionAddress =
-  ## `ExecutionAddress(withdrawal_credentials[12:])`
-  var res: ExecutionAddress
-  res.data[0 .. 19] = withdrawal_credentials.data.toOpenArray(12, 31)
-  res
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-get_validator_from_deposit
-func get_validator_from_deposit*(
-    pubkey: XMSSPubkey, vrf_root: VRFRoot,
-    withdrawal_credentials: Eth2Digest, amount: Gwei): PqValidator =
-  # [New in Izar:EIP8148:EIP8561] The sweep threshold that the credentials
-  # request, in increments, when in range
-  let
-    increments = uint16.fromBytesLE(
-      withdrawal_credentials.data.toOpenArray(1, 2))
-    requested_threshold =
-      Gwei(increments.uint64 * EFFECTIVE_BALANCE_INCREMENT.uint64)
-    sweep_threshold =
-      if requested_threshold < MIN_ACTIVATION_BALANCE.Gwei or
-          requested_threshold > MAX_EFFECTIVE_BALANCE_IZAR.Gwei:
-        MAX_EFFECTIVE_BALANCE_IZAR.Gwei
-      else:
-        requested_threshold
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#modified-get_validator_from_deposit
+func get_validator_from_deposit*(deposit: PendingValidatorDeposit): PqValidator =
+  # [New in Izar:EIP8148:EIP8561] The sweep threshold, when in range
+  let max_effective_balance =
+    if deposit.max_effective_balance < MIN_ACTIVATION_BALANCE.Gwei or
+        deposit.max_effective_balance > MAX_EFFECTIVE_BALANCE_IZAR.Gwei:
+      MAX_EFFECTIVE_BALANCE_IZAR.Gwei
+    else:
+      deposit.max_effective_balance -
+        deposit.max_effective_balance mod static(
+          Gwei(EFFECTIVE_BALANCE_INCREMENT))
   PqValidator(
-    version: 0,
-    pubkey: pubkey,
-    vrf_root: vrf_root,
-    execution_address: execution_address_of(withdrawal_credentials),
-    max_effective_balance: sweep_threshold,
+    version: PQ_VALIDATOR_VERSION,
+    pubkey: deposit.pubkey,
+    vrf_root: deposit.vrf_root,
+    execution_address: deposit.execution_address,
+    max_effective_balance: max_effective_balance,
     activation_eligibility_epoch: FAR_FUTURE_EPOCH,
     activation_epoch: FAR_FUTURE_EPOCH,
     exit_epoch: FAR_FUTURE_EPOCH,
     withdrawable_epoch: FAR_FUTURE_EPOCH,
     effective_balance: min(
-      amount - amount mod static(Gwei(EFFECTIVE_BALANCE_INCREMENT)),
-      sweep_threshold))
+      deposit.amount -
+        deposit.amount mod static(Gwei(EFFECTIVE_BALANCE_INCREMENT)),
+      max_effective_balance))
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-add_validator_to_registry
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#modified-add_validator_to_registry
 func add_validator_to_registry*(
-    state: var izar.BeaconState, pubkey: XMSSPubkey, vrf_root: VRFRoot,
-    withdrawal_credentials: Eth2Digest, amount: Gwei) =
+    state: var izar.BeaconState, deposit: PendingValidatorDeposit) =
   # `get_index_for_new_validator` is `len(state.validators)`
-  state.validators.add get_validator_from_deposit(
-    pubkey, vrf_root, withdrawal_credentials, amount)
-  state.balances.add amount
+  state.validators.add get_validator_from_deposit(deposit)
+  state.balances.add deposit.amount
   state.previous_epoch_participation.add ParticipationFlags(0)
   state.current_epoch_participation.add ParticipationFlags(0)
   state.inactivity_scores.add(0'u64)
@@ -411,6 +357,22 @@ func settle_builder_payment*(
 
   ok()
 
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#new-queue_legacy_deposit_refund
+func queue_legacy_deposit_refund*(
+    state: var izar.BeaconState, credentials: Eth2Digest, amount: Gwei) =
+  ## Queue the full amount to the execution address in the withdrawal
+  ## credentials. Deposits with credentials that do not have one get no refund.
+  if credentials.data[0] notin [
+      ETH1_ADDRESS_WITHDRAWAL_PREFIX, COMPOUNDING_WITHDRAWAL_PREFIX,
+      BUILDER_WITHDRAWAL_PREFIX]:
+    return
+  var fee_recipient: ExecutionAddress
+  fee_recipient.data[0 .. 19] = credentials.data.toOpenArray(12, 31)
+  state.builder_pending_withdrawals.add BuilderPendingWithdrawal(
+    fee_recipient: fee_recipient,
+    amount: amount,
+    builder_index: BUILDER_INDEX_DEPOSIT_REFUND)
+
 func get_total_active_balance*(state: ForkyBeaconState, cache: var StateCache): Gwei
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.7/specs/electra/beacon-chain.md#new-get_balance_churn_limit
@@ -440,7 +402,7 @@ func get_activation_exit_churn_limit*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-get_activation_churn_limit
 func get_activation_churn_limit*(
     cfg: RuntimeConfig,
-    state: gloas.BeaconState | heze.BeaconState | izar.BeaconState,
+    state: gloas.BeaconState | heze.BeaconState,
     cache: var StateCache): Gwei =
   ## Per-epoch churn limit for activations, rounded to
   ## ``EFFECTIVE_BALANCE_INCREMENT``.
@@ -454,7 +416,7 @@ func get_activation_churn_limit*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.12/specs/gloas/beacon-chain.md#new-get_exit_churn_limit
 func get_exit_churn_limit*(
     cfg: RuntimeConfig,
-    state: gloas.BeaconState | heze.BeaconState | izar.BeaconState,
+    state: gloas.BeaconState | heze.BeaconState,
     cache: var StateCache): Gwei =
   ## Per-epoch churn limit for exits, rounded to
   ## ``EFFECTIVE_BALANCE_INCREMENT``.
@@ -476,12 +438,50 @@ func get_consolidation_churn_limit*(
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/beacon-chain.md#modified-get_consolidation_churn_limit
 func get_consolidation_churn_limit*(
     cfg: RuntimeConfig,
-    state: gloas.BeaconState | heze.BeaconState | izar.BeaconState,
+    state: gloas.BeaconState | heze.BeaconState,
     cache: var StateCache): Gwei =
   ## Per-epoch churn limit reserved for consolidations (EIP-7251).
   let churn =
     get_total_active_balance(state, cache) div
     cfg.CONSOLIDATION_CHURN_LIMIT_QUOTIENT
+  churn - churn mod EFFECTIVE_BALANCE_INCREMENT.Gwei
+
+func get_total_core_balance*(state: izar.BeaconState): Gwei
+
+func core_balance_churn_limit(
+    cfg: RuntimeConfig, state: izar.BeaconState, quotient: uint64): Gwei =
+  ## A per-epoch churn limit that is a share of the stake of the core, on
+  ## which the weak subjectivity period depends
+  let churn = max(
+    cfg.MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA.Gwei,
+    get_total_core_balance(state) div quotient)
+  churn - churn mod EFFECTIVE_BALANCE_INCREMENT.Gwei
+
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#modified-get_activation_churn_limit
+func get_activation_churn_limit*(
+    cfg: RuntimeConfig, state: izar.BeaconState, _: var StateCache): Gwei =
+  ## Per-epoch churn limit for activations. It has no fixed maximum.
+  core_balance_churn_limit(
+    cfg, state, cfg.ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR)
+
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#modified-get_exit_churn_limit
+func get_exit_churn_limit*(
+    cfg: RuntimeConfig, state: izar.BeaconState, _: var StateCache): Gwei =
+  ## Per-epoch churn limit for exits.
+  core_balance_churn_limit(cfg, state, cfg.CHURN_LIMIT_QUOTIENT_GLOAS)
+
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#new-get_core_entry_churn_limit
+func get_core_entry_churn_limit*(
+    cfg: RuntimeConfig, state: izar.BeaconState): Gwei =
+  ## Per-epoch churn limit for core entry.
+  core_balance_churn_limit(cfg, state, cfg.CORE_ENTRY_CHURN_LIMIT_QUOTIENT)
+
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#modified-get_consolidation_churn_limit
+func get_consolidation_churn_limit*(
+    cfg: RuntimeConfig, state: izar.BeaconState, _: var StateCache): Gwei =
+  ## Per-epoch churn limit reserved for consolidations (EIP-7251).
+  let churn =
+    get_total_core_balance(state) div cfg.CONSOLIDATION_CHURN_LIMIT_QUOTIENT
   churn - churn mod EFFECTIVE_BALANCE_INCREMENT.Gwei
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.0/specs/electra/beacon-chain.md#new-compute_exit_epoch_and_update_churn
@@ -904,8 +904,8 @@ func toAttestingSetIndices(
 func compute_orbit_indices*(
     cfg: RuntimeConfig, state: izar.BeaconState, epoch: Epoch,
     orbit_candidates: openArray[ValidatorIndex]): seq[ValidatorIndex] =
-  ## Return ``ORBIT_SIZE`` validators of ``orbit_candidates``, the candidates
-  ## outside the core, drawn uniformly without replacement, in the order of
+  ## Draw up to ``ORBIT_SIZE`` of ``orbit_candidates``, the candidates outside
+  ## the core, uniformly without replacement, and return them in the order of
   ## their indices.
   let
     seed = get_seed(state, epoch, DOMAIN_ORBIT)
@@ -932,12 +932,59 @@ func makeAttestingSet(
       cfg, state, epoch, orbit_candidates).toAttestingSetIndices(),
     orbit_candidate_count: orbit_candidates.lenu64)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-compute_core_indices_and_update_churn
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#new-compute_core_size
+func compute_core_size*(cfg: RuntimeConfig, epoch: Epoch): uint64 =
+  ## Return the target core size for the attesting set of ``epoch``. With more
+  ## than one size level, the core grows from ``CORE_SIZE`` to
+  ## ``CORE_SIZE_MAX`` and starts over. `readRuntimeConfig` checks the values.
+  if cfg.CORE_SIZE_CYCLE_EPOCHS <= 1:
+    return cfg.CORE_SIZE
+
+  let
+    phase = (epoch.uint64 div cfg.CORE_SIZE_HOLD_EPOCHS) mod
+      cfg.CORE_SIZE_CYCLE_EPOCHS
+    span_per_slot = (cfg.CORE_SIZE_MAX - cfg.CORE_SIZE) div SLOTS_PER_EPOCH
+    extra_per_slot =
+      span_per_slot * phase div (cfg.CORE_SIZE_CYCLE_EPOCHS - 1)
+  cfg.CORE_SIZE + extra_per_slot * SLOTS_PER_EPOCH
+
+func starts_core_size_hold(cfg: RuntimeConfig, epoch: Epoch): bool =
+  ## Whether ``epoch`` is the first of its size level, which selects a new core
+  cfg.CORE_SIZE_CYCLE_EPOCHS > 1 and
+    epoch.uint64 mod cfg.CORE_SIZE_HOLD_EPOCHS == 0
+
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#new-compute_ranked_core
+func compute_ranked_core*(
+    cfg: RuntimeConfig, state: izar.BeaconState,
+    epoch: Epoch): seq[ValidatorIndex] =
+  ## Select the highest-ranked eligible validators for the core of ``epoch``,
+  ## in the order of their indices.
+  var eligible: seq[ValidatorIndex]
+  for index in get_attesting_candidates(state, epoch):
+    if state.validators.item(index).exit_epoch == FAR_FUTURE_EPOCH:
+      eligible.add index
+  var core = sortedByCoreRank(
+    state, get_seed(state, epoch, DOMAIN_ORBIT), eligible)
+  let core_size = compute_core_size(cfg, epoch)
+  if core.lenu64 > core_size:
+    core.setLen(core_size)
+  core.sort()
+  core
+
+func markCore(
+    state: izar.BeaconState, core: openArray[ValidatorIndex]): seq[bool] =
+  ## Which validators are in ``core``
+  var is_core = newSeq[bool](state.validators.len)
+  for index in core:
+    is_core[index.int] = true
+  is_core
+
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#new-compute_core_indices_and_update_churn
 func compute_core_indices_and_update_churn(
     cfg: RuntimeConfig, state: var izar.BeaconState, epoch: Epoch,
     is_core: var seq[bool]): seq[ValidatorIndex] =
   ## Update ``state.core_entry_balance`` and return the core of ``epoch``,
-  ## in rank order. ``is_core`` marks its members.
+  ## in the order of their indices. ``is_core`` marks its members.
   is_core.setLen(state.validators.len)
 
   # Core validators stay while active, slashed ones until their exit epoch
@@ -952,20 +999,12 @@ func compute_core_indices_and_update_churn(
   let finality_delay =
     get_previous_epoch(state) - state.finalized_checkpoint.epoch
   if finality_delay > MIN_EPOCHS_TO_INACTIVITY_PENALTY and core.len > 0:
+    core.sort()
     return core
 
-  # `get_core_entry_churn_limit` is `get_exit_churn_limit`, of the effective
-  # balances that `process_effective_balance_updates` just set
-  var total_active_balance = 0.Gwei
-  for index in get_active_validator_indices(state, get_current_epoch(state)):
-    total_active_balance += state.validators.item(index).effective_balance
-  total_active_balance =
-    max(EFFECTIVE_BALANCE_INCREMENT.Gwei, total_active_balance)
-  var budget = state.core_entry_balance + (block:
-    let churn = max(
-      cfg.MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA.Gwei,
-      total_active_balance div cfg.CHURN_LIMIT_QUOTIENT_GLOAS)
-    churn - churn mod EFFECTIVE_BALANCE_INCREMENT.Gwei)
+  # Of the effective balances that `process_effective_balance_updates` just set
+  var budget =
+    state.core_entry_balance + get_core_entry_churn_limit(cfg, state)
 
   # The target core is the top of the core and the non-exiting candidates
   let seed = get_seed(state, epoch, DOMAIN_ORBIT)
@@ -1009,17 +1048,28 @@ func compute_core_indices_and_update_churn(
   state.core_entry_balance =
     if admitted.len < entrants.len: budget else: 0.Gwei
   staying.add admitted
-  sortedByCoreRank(state, seed, staying)
+  staying.sort()
+  staying
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-process_attesting_set_update
 func process_attesting_set_update*(
     cfg: RuntimeConfig, state: var izar.BeaconState, cache: var StateCache) =
   ## Fix the attesting set of the epoch after next.
   let epoch = get_current_epoch(state) + MIN_SEED_LOOKAHEAD + 1
-  var is_core: seq[bool]
-  let
+  var
+    is_core: seq[bool]
+    core: seq[ValidatorIndex]
+  if cfg.CORE_SIZE_CYCLE_EPOCHS <= 1:
     core = compute_core_indices_and_update_churn(cfg, state, epoch, is_core)
-    attesting_set = makeAttestingSet(cfg, state, epoch, core, is_core)
+  else:
+    core =
+      if cfg.starts_core_size_hold(epoch) or
+          not state.has_attesting_set(epoch - 1):
+        compute_ranked_core(cfg, state, epoch)
+      else:
+        state.get_attesting_set(epoch - 1).core.mapIt(ValidatorIndex(it))
+    is_core = state.markCore(core)
+  let attesting_set = makeAttestingSet(cfg, state, epoch, core, is_core)
   state.attesting_sets.mitem(epoch mod ATTESTING_SET_EPOCHS) = attesting_set
 
   # A shuffling of `epoch` from before its attesting set was fixed is empty
@@ -1039,21 +1089,16 @@ func initialize_attesting_sets*(
     state.attesting_sets.mitem(previous_epoch mod ATTESTING_SET_EPOCHS) =
       AttestingSet(epoch: previous_epoch)
 
-  var eligible: seq[ValidatorIndex]
-  for index in get_attesting_candidates(state, epoch):
-    if state.validators.item(index).exit_epoch == FAR_FUTURE_EPOCH:
-      eligible.add index
-  var upgrade_core = sortedByCoreRank(
-    state, get_seed(state, epoch, DOMAIN_ORBIT), eligible)
-  if upgrade_core.lenu64 > cfg.CORE_SIZE:
-    upgrade_core.setLen(cfg.CORE_SIZE)
-  var is_core = newSeq[bool](state.validators.len)
-  for index in upgrade_core:
-    is_core[index.int] = true
-
+  # The next epoch keeps the core, unless a new size level starts with it
+  var
+    core = compute_ranked_core(cfg, state, epoch)
+    is_core = state.markCore(core)
   for next_epoch in [epoch, epoch + 1]:
+    if next_epoch != epoch and cfg.starts_core_size_hold(next_epoch):
+      core = compute_ranked_core(cfg, state, next_epoch)
+      is_core = state.markCore(core)
     state.attesting_sets.mitem(next_epoch mod ATTESTING_SET_EPOCHS) =
-      makeAttestingSet(cfg, state, next_epoch, upgrade_core, is_core)
+      makeAttestingSet(cfg, state, next_epoch, core, is_core)
     cache.shuffled_active_validator_indices.del next_epoch
     cache.total_active_balance.del next_epoch
 
@@ -1728,22 +1773,10 @@ proc check_attestation*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_attester_slashing_signature_count
-func get_attester_slashing_signature_count*(
-    body: izar.SomeBeaconBlockBody): uint64 =
-  ## Return the number of signatures that the attester slashings of ``body``
-  ## carry, in both indexed attestations of each.
-  var res = 0'u64
-  for attester_slashing in body.attester_slashings:
-    res += attester_slashing.attestation_1.attesting_indices.lenu64 +
-      attester_slashing.attestation_2.attesting_indices.lenu64
-  res
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-get_attestation_signature_count
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#new-get_attestation_signature_count
 func get_attestation_signature_count*(body: izar.SomeBeaconBlockBody): uint64 =
-  ## Return the number of attestation signatures that ``body`` carries, in its
-  ## attestations and its attester slashings.
-  var res = get_attester_slashing_signature_count(body)
+  ## Return the number of signatures that the attestations of ``body`` carry.
+  var res = 0'u64
   for attestation in body.attestations:
     res += attestation.aggregation_bits.countOnes().uint64
   res
@@ -1767,12 +1800,9 @@ proc get_orbit_attestation_signature_count*(
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-has_valid_signature_counts
 func has_valid_signature_counts*(body: izar.SomeBeaconBlockBody): bool =
-  ## Check that ``body`` carries no more attestation signatures, and no more
-  ## attester slashing signatures, than a block can.
-  get_attestation_signature_count(body) <=
-      MAX_ATTESTATION_SIGNATURES_PER_BLOCK and
-    get_attester_slashing_signature_count(body) <=
-      MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK
+  ## Check that ``body`` carries no more attestation signatures than a block
+  ## can.
+  get_attestation_signature_count(body) <= MAX_ATTESTATION_SIGNATURES_PER_BLOCK
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-beta.2/specs/capella/beacon-chain.md#new-process_bls_to_execution_change
 proc check_bls_to_execution_change*(
@@ -2403,7 +2433,13 @@ func get_builder_withdrawals(
     withdrawal_index: WithdrawalIndex, prior_withdrawals: seq[Withdrawal],
     extra_pending = Opt.none(BuilderPendingWithdrawal)):
     (seq[Withdrawal], WithdrawalIndex, uint64) =
-  const withdrawals_limit = MAX_WITHDRAWALS_PER_PAYLOAD - 1
+  const withdrawals_limit =
+    when state is izar.BeaconState:
+      # [Modified in Izar:EIP8394] Leave room for other withdrawals, as refunds
+      # of legacy deposits could take nearly all of a payload
+      MAX_WITHDRAWALS_PER_PAYLOAD div 2
+    else:
+      MAX_WITHDRAWALS_PER_PAYLOAD - 1
 
   # Safe: prior_withdrawals is always empty when called from get_expected_withdrawals
   doAssert len(prior_withdrawals) <= withdrawals_limit
@@ -2541,6 +2577,10 @@ func get_builder_balance_after_withdrawals(
   balance
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.3/specs/gloas/beacon-chain.md#new-get_builders_sweep_withdrawals
+func get_pending_balance_to_withdraw_for_builder*(
+    state: gloas.BeaconState | heze.BeaconState | izar.BeaconState,
+    builder_index: BuilderIndex): Gwei
+
 func get_builders_sweep_withdrawals(
     state: gloas.BeaconState | heze.BeaconState | izar.BeaconState,
     withdrawal_index: WithdrawalIndex, prior_withdrawals: seq[Withdrawal]):
@@ -2568,8 +2608,16 @@ func get_builders_sweep_withdrawals(
 
     let builder = state.builders.item(builder_index)
     if builder.withdrawable_epoch <= epoch:
-      let balance = get_builder_balance_after_withdrawals(
-        state, builder_index, all_withdrawals)
+      when state is izar.BeaconState:
+        # [Modified in Izar:EIP8394] Leave enough balance for the payments of
+        # the builder that are pending, whether or not in this payload
+        var balance = builder.balance
+        decrease_balance(
+          balance,
+          get_pending_balance_to_withdraw_for_builder(state, builder_index))
+      else:
+        let balance = get_builder_balance_after_withdrawals(
+          state, builder_index, all_withdrawals)
       if balance > 0.Gwei:
         withdrawals.add(Withdrawal(
             index: withdrawal_index,

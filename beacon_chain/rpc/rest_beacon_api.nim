@@ -2247,7 +2247,10 @@ proc installBeaconApiHandlers*(router: var RestRouter, node: BeaconNode) =
       return withState(state):
         when consensusFork >= ConsensusFork.Electra:
           RestApiResponse.jsonResponseFinalizedWVersion(
-            forkyState.data.pending_deposits,
+            (when consensusFork >= ConsensusFork.Izar:
+              forkyState.data.pending_validator_deposits
+            else:
+              forkyState.data.pending_deposits),
             node.getStateOptimistic(state),
             node.dag.isFinalized(bslot.bid),
             consensusFork, node.hasRestAllowedOrigin)

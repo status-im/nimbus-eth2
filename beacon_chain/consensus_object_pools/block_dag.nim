@@ -305,6 +305,30 @@ func executionValid*(blck: BlockRef): bool =
       return false
     parent.optimisticStatus == OptimisticStatus.valid
 
+func beaconBlockExecutionValid*(blck: BlockRef): bool =
+  ## Whether the execution payloads that the beacon block depends on are valid.
+  ## Since Gloas, these do not include its own payload, which its child can build
+  ## on or not:
+  ## https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/optimistic-sync.md#modified-is_optimistic
+  if blck.optimisticStatus == OptimisticStatus.valid:
+    return true
+  if blck.executionParentHash.isNone or
+      blck.executionParentHash.unsafeGet == static(default(Eth2Digest)):
+    # Not loaded, or before Gloas
+    return blck.executionValid
+
+  var cur = blck.parent
+  while cur != nil:
+    if cur.slot == GENESIS_SLOT:
+      # Builds on the execution payload of genesis
+      return true
+    if cur.executionBlockHash.isNone:
+      return false
+    if cur.executionBlockHash == blck.executionParentHash:
+      return cur.optimisticStatus == OptimisticStatus.valid
+    cur = cur.parent
+  false
+
 func isNotValidated*(blck: BlockRef): bool =
   blck.optimisticStatus in
     {OptimisticStatus.notValidated, OptimisticStatus.missing}

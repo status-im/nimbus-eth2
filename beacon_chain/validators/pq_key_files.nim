@@ -14,7 +14,8 @@
 ## - `<name>.json`: the ranges the keys are built over, as in
 ##   `{"leanvm":"0.25","xmss_leaves":"0:65535","vrf_slots":"0:1048575"}`
 ## - `<name>.xmss`: per account, the cache of its leanXMSS key
-##   (`--xmss-cache-url`)
+##   (`--xmss-cache-url`), at level 13 of the tree: the level-10 caches of
+##   leanVM 0.25 and before are not read
 ## - `<name>.vrf`: per account, the root of its VRF key followed by the cache
 ##   of the key (`--vrf-cache-url`)
 ##
@@ -22,6 +23,9 @@
 ## that of the validator of index `i`, as the accounts of a devnet mnemonic
 ## are its validators in order; a record that turns out not to be that of
 ## the local key is not used, and the key's trees are hashed instead.
+##
+## The caches of a validator with an ERC-8519 keystore are not read from here
+## but from the files next to the keystore, see `initPqKeys`.
 
 import
   std/[algorithm, options, sequtils, strutils, tables, uri],
@@ -147,6 +151,8 @@ proc fetchPqKeyRanges*(
   if xmss.isNone or vrf.isNone:
     return err("ranges of PQ keys not known: set --pq-xmss-leaves and " &
       "--pq-vrf-slots, or --xmss-cache-url next to a <name>.json")
+  if not xmss.get.isXmssLifetime:
+    return err("leaves " & $xmss.get & " of XMSS keys are not 0:2^b-1")
   ok PqKeyRanges(xmss: xmss.get, vrf: vrf.get)
 
 func toRuns*(indices: openArray[uint64]): seq[PqKeyFileRun] =

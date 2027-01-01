@@ -16,7 +16,7 @@ import
 
 const
   # A small range, so that the tests hash few one-time keys
-  leaves: XMSSLeafRange = (1000'u32, 1000'u32 + 2047)
+  leaves: XMSSLeafRange = (0'u32, 2047'u32)
 
 proc leanXmssTests() =
   suite "PQ leanXMSS":
@@ -38,18 +38,46 @@ proc leanXmssTests() =
         verify(key.pubkey, leaf, toXmssMessage(msg).get(), sig)
         key.sign(leaf, msg.toOpenArray(0, 30)).isNone
         # Outside the range
-        key.sign(999, msg).isNone
-        key.sign(1000 + 2048, msg).isNone
-        newXMSSSecretKey(toSha256Digest("seed".toBytes), (5'u32, 4'u32)).isNone
+        key.sign(2048, msg).isNone
+      # The leaves of a key are `0 .. 2^b - 1`
+      for range in [
+          (5'u32, 4'u32), (0'u32, 2'u32), (1'u32, 2'u32), (8'u32, 15'u32)]:
+        check:
+          not range.isXmssLifetime
+          newXMSSSecretKey(toSha256Digest("seed".toBytes), range).isNone
+          xmssPublicParam(toSha256Digest("seed".toBytes), range).isNone
 
-    test "Public parameter is the second half of the public key":
+    test "Leaves by log lifetime":
+      check:
+        lifetimeRange(0) == (0'u32, 0'u32)
+        lifetimeRange(16) == (0'u32, 65535'u32)
+        lifetimeRange(32) == (0'u32, high(uint32))
+      for b in 0'u8 .. 32'u8:
+        check lifetimeRange(b).isXmssLifetime
+
+    test "Signing around the end of a subtree of the cached level":
+      # The next subtree is hashed ahead in the background, which changes
+      # nothing about the signatures
+      let
+        range = lifetimeRange(14)
+        key = newXMSSSecretKey(toSha256Digest("seed".toBytes), range).expect(
+          "key")
+        msg = toSha256Digest("message".toBytes)
+        boundary = 1'u64 shl XMSS_CACHED_LEVEL
+      key.prepare(0)
+      key.prepare(1'u64 shl 40)
+      for leaf in [0'u64, boundary - 1000, boundary - 1, boundary,
+          boundary + 1, 2 * boundary - 1]:
+        check verify(key.pubkey, leaf, msg, key.sign(leaf, msg).expect("sig"))
+
+    test "Public parameter is the first half of the public key":
       let
         seed = toSha256Digest("seed".toBytes)
         key = newXMSSSecretKey(seed, leaves).expect("key")
       check:
         xmssPublicParam(seed, leaves) == Opt.some(key.pubkey.publicParam)
         # A key over another range is another key
-        xmssPublicParam(seed, (1000'u32, 1000'u32 + 2048)) !=
+        xmssPublicParam(seed, lifetimeRange(12)) !=
           Opt.some(key.pubkey.publicParam)
         xmssPublicParam(toSha256Digest("other".toBytes), leaves) !=
           Opt.some(key.pubkey.publicParam)
@@ -61,15 +89,15 @@ proc leanXmssTests() =
         key = newXMSSSecretKey(seed, leaves).expect("key")
         msg = toSha256Digest("message".toBytes)
         cache = key.treeCache()
-      # The layout of the records of the `.xmss` file of the genesis tooling
       check:
         cache.len == xmssCacheSize(leaves)
-        xmssCacheSize((0'u32, 65535'u32)) == 1288
+        xmssCacheSize(lifetimeRange(16)) == 8 + 20 * 8
+        xmssCacheSize(lifetimeRange(32)) == 10485770 - 2
       let loaded = newXMSSSecretKey(seed, key.pubkey, cache).expect("loaded")
       check:
         loaded.pubkey == key.pubkey
         loaded.leaves == leaves
-      for leaf in [1000'u64, 2500, 3047]:
+      for leaf in [0'u64, 1500, 2047]:
         let sig = loaded.sign(leaf, msg).expect("sig")
         check:
           verify(key.pubkey, leaf, msg, sig)
@@ -93,7 +121,7 @@ proc leanXmssTests() =
       check:
         # Beyond the leaves of a key
         waitFor(key.signAsync(1'u64 shl 32, msg, taskpool)).isNone
-        waitFor(key.signAsync(999, msg, taskpool)).isNone
+        waitFor(key.signAsync(2048, msg, taskpool)).isNone
         # Without a thread to spare, in place
         waitFor(key.signAsync(1009, msg, nil)) == key.sign(1009, msg)
       taskpool.shutdown()
@@ -139,7 +167,7 @@ proc vrfTreeTests() =
   suite "PQ VRF tree":
     test "VRF root matches the shared test vector":
       # The test vector of Lighthouse's orb-devnet-0 VRF tree (leanVM
-      # bindings-v0.24.0-beta.1, whose VRF keys 0.25.0 keeps): seed `[9; 32]` over
+      # bindings-v0.24.0-beta.1, whose VRF keys are kept since): seed `[9; 32]` over
       # the slots `0..=1023`
       var seed: array[32, byte]
       for b in seed.mitems: b = 9
@@ -199,45 +227,14 @@ import ../beacon_chain/spec/beaconstate
 
 proc legacyKeysTests() =
   suite "PQ legacy keys":
-    test "Keys of validators that did not register are derived with keccak256":
-      # A BLS public key of 48 bytes of 9: each key is the keccak256 of it with
-      # the domain byte of the key appended, followed by 8 zero bytes. A legacy
-      # deposit key also hashes the withdrawal credentials, here 0x01 ones with
-      # an address of 20 bytes of 0xaa
-      var
-        pubkey: ValidatorPubKey
-        withdrawal_credentials: Eth2Digest
-      for i in 0 ..< pubkey.blob.len:
-        pubkey.blob[i] = 9
-      withdrawal_credentials.data[0] = ETH1_ADDRESS_WITHDRAWAL_PREFIX
-      for i in 12 ..< 32:
-        withdrawal_credentials.data[i] = 0xaa
-      check:
-        compute_legacy_xmss_pubkey(pubkey).toHex() ==
-          "0xa1fc67d0715e7a9d5ef9500cb48db0a97e6ea75ae0f415534ac6278103275930" &
-          "0000000000000000"
-        compute_legacy_vrf_root(pubkey).toHex() ==
-          "0x90ed2a255339d9034607dd7db88e076707bd8e4f1362f17d2f8a931a012b9e1e" &
-          "0000000000000000"
-        is_legacy_pubkey(pubkey)
-        compute_deposit_pubkey(pubkey, withdrawal_credentials).toHex() ==
-          "0xe297bf8ad5ede158d84c48195119a18c92436d39d9cea7c478c5edfbeb2e27b6" &
-          "0000000000000000"
-        # A deposit to the same BLS key with other credentials is for another
-        # key, so it cannot top up the validator
-        compute_deposit_pubkey(pubkey, ZERO_HASH) !=
-          compute_deposit_pubkey(pubkey, withdrawal_credentials)
-
-    test "An XMSS key in a deposit follows an 8-byte prefix":
+    test "Key of a validator that did not register is the start of its BLS key":
       var pubkey: ValidatorPubKey
-      for i in 8 ..< pubkey.blob.len:
-        pubkey.blob[i] = byte(i)
-      let key = compute_deposit_pubkey(pubkey, ZERO_HASH)
+      for i in 0 ..< pubkey.blob.len:
+        pubkey.blob[i] = byte(i + 1)
+      let key = compute_legacy_xmss_pubkey(pubkey)
       check:
-        not is_legacy_pubkey(pubkey)
-        key.blob[0] == 8
-        key.blob[^1] == 47
-        key.toDepositPubkey() == pubkey
+        key.blob[0] == 1
+        key.blob[^1] == 40
 
 import ../beacon_chain/spec/[keystore, pq_seeds]
 
@@ -248,10 +245,11 @@ proc keySeedsTests() =
         "3495531f09a6987599d18264c1e1c92f2cf141630c7a3c4ab7c81b2f001698e7463b04"
       hoodiChainId = 560048'u64
 
-    proc accountSeed(seed: string, chainId, role, account: uint64): string {.
+    proc accountSeed(
+        seed: string, chainId, role, account, generation: uint64): string {.
         raises: [ValueError].} =
       derive_account_seed(
-        hexToSeqByte(seed), chainId, role, account).get().toHex()
+        hexToSeqByte(seed), chainId, role, account, generation).get().toHex()
 
     test "Master node":
       let master = derive_master_node(hexToSeqByte(trezorSeed)).get()
@@ -263,63 +261,87 @@ proc keySeedsTests() =
 
     test "Validator accounts":
       let account0 = derive_account_seed(
-        hexToSeqByte(trezorSeed), 1, ROLE_VALIDATOR, 0).get()
+        hexToSeqByte(trezorSeed), 1, ROLE_VALIDATOR, 0, 0).get()
       check:
         account0.toHex() ==
-          "78897286a417216b2c8fed7023496767bff03e25ce194c3c8123ab1a93feaed1"
+          "ee1d40066f53bd0d20a88ab57c1280de92664310e9d761cbbdaeca74a4f423ee"
         derive_xmss_seed(account0).toHex() ==
-          "aa81fb7ad2abaadad451a643181480e0c96b3edbfd71a09aea5fe5032072227e"
+          "ba3b36677abd2e43ea745ce0e5edb213f30ed7d9e57d12af13108bfca66f4143"
         derive_vrf_seed(account0).toHex() ==
-          "e5048c4e07939596458c5b78ce63143c8ba44d228254ab5d8e8325349d740b42"
+          "e1519a65ee50baa9d450c011348cc35676a172de941b5f38b627e104001ede12"
 
       let account1 = derive_account_seed(
-        hexToSeqByte(trezorSeed), 1, ROLE_VALIDATOR, 1).get()
+        hexToSeqByte(trezorSeed), 1, ROLE_VALIDATOR, 1, 0).get()
       check:
         account1.toHex() ==
-          "6f2f82f43e691d722ec3b2c3c6acd4e27e171089c32147e5b9287d18be9c34c1"
+          "608358cb660b25413ae950b20d1b48a247e48b4639cb367d9d7e0864949217ac"
         derive_xmss_seed(account1).toHex() ==
-          "635f163bd9e56ed4bfd6728a222848d9b165dc239f14addaa92f0831549555bb"
+          "c8d90e161986b65ba4006bde8028cdb6d6e4a48fa7d5deaea918a41024d93da4"
         derive_vrf_seed(account1).toHex() ==
-          "8d3511f06d95a8e1a6ec04693bb5ad23c6315981472872529f70ef95795f528b"
+          "0456e2076e24bd7881540204d23594b8531e75fdbcd63e03013b56b90efc3149"
+
+    test "Generations of an account have keys of their own":
+      let next = derive_account_seed(
+        hexToSeqByte(trezorSeed), 1, ROLE_VALIDATOR, 0, 1).get()
+      check:
+        next.toHex() ==
+          "43068227ffb4a0eccf2aa741137bcfce1def34d269be0061751daabdf7e4572e"
+        derive_xmss_seed(next).toHex() ==
+          "8d256532b45f1ce581becdb15f4f91c2044bc79d2414d8a0326bdc337c4c51cc"
+        derive_vrf_seed(next).toHex() ==
+          "b233521492f5a56d01591f0b6ed089747049dd5eee459c581a55858051ee273d"
+
+    test "Paths of accounts":
+      check:
+        parse_account_path("m/5326/3600/560048/1/7/2").get() == PqAccountPath(
+          chain_id: 560048, role: ROLE_BUILDER, account: 7, generation: 2)
+        parse_account_path("m/5326/3600/1/0/2147483647/0").isOk()
+      for path in [
+          "", "m", "m/5326/3600/1/0/0", "m/5326/3600/1/0/0/0/0",
+          "m/12381/3600/1/0/0/0", "m/5326/3601/1/0/0/0",
+          "m/5326/3600/1/0/2147483648/0", "m/5326/3600/1/0/0/2147483648",
+          "m/5326/3600/1/0/-1/0", "m/5326/3600/1/0//0", "m/5326/3600/1/0/0/0'",
+          "M/5326/3600/1/0/0/0", "m/5326/3600/1/0/18446744073709551616/0"]:
+        check parse_account_path(path).isErr()
 
     test "Roles and networks have keys of their own":
       let builder = derive_account_seed(
-        hexToSeqByte(trezorSeed), 1, ROLE_BUILDER, 0).get()
+        hexToSeqByte(trezorSeed), 1, ROLE_BUILDER, 0, 0).get()
       check:
         builder.toHex() ==
-          "c7e588290de2bacb01c12a2fdab2e5cb7d92d3eaa0ca7dd4964cc5dadc0004c6"
+          "470b58a1f4c83393bb23a1624580572e97498ee71db90638020242ba5e32dfb8"
         derive_xmss_seed(builder).toHex() ==
-          "00d635c0a0c0ff0790158dde24c629ccfdf0e91ee5d3d871fc902a470b68c203"
+          "52789e0af71ff8a311bb238c676102c07041405c3459462593751183b1914791"
 
       let hoodi = derive_account_seed(
-        hexToSeqByte(trezorSeed), hoodiChainId, ROLE_VALIDATOR, 0).get()
+        hexToSeqByte(trezorSeed), hoodiChainId, ROLE_VALIDATOR, 0, 0).get()
       check:
         hoodi.toHex() ==
-          "0c605f1757ec93579bd21b36fc405485831805b12c83f7192a6d8e2e2288f029"
+          "18a45e80de0890e3fd960d7c292d99d1f1e47c2f718ca3519a3882765a58374e"
         derive_xmss_seed(hoodi).toHex() ==
-          "0e3230b57757ab5f11b934431ddf1e487ef36d66bbd334b00aec0e70f95345ea"
+          "77b9c9d51131b2838a1925b1a96b13a8d4365ab2d7422d2ce09cad8b0164101a"
         derive_vrf_seed(hoodi).toHex() ==
-          "170aed89e7a5927d5d51f4879f26c35f20fc09fdc4d921bae4e9decd336b8e53"
+          "895afc24e4eb57281c848149244f667446b10ad73f327e0eb5e60471563b4fed"
 
-    test "Largest chain ID and account":
+    test "Largest chain ID, account and generation":
       const seed =
         "3141592653589793238462643383279502884197169399375105820974944592"
       let
         master = derive_master_node(hexToSeqByte(seed)).get()
         account = derive_account_seed(
           hexToSeqByte(seed), HARDENED_OFFSET - 1, ROLE_VALIDATOR,
-          HARDENED_OFFSET - 1).get()
+          HARDENED_OFFSET - 1, HARDENED_OFFSET - 1).get()
       check:
         master.key.toHex() ==
           "4c6871abf495324e1cc4cf7822d24dcfca7e268cd86fb81c79447a3bfe33d433"
         master.chain_code.toHex() ==
           "3f1a9d39e9ecb890cc8f41786055e60eef457d02d00c3f330379057556eb5965"
         account.toHex() ==
-          "467efb6bfc0ee03abf8895395464b3b44600de04dd19d1454ca105ddccc3d0c6"
+          "ee80d82949019113c4bac1dc6179d02ab0dcf2c2a57cf22a7e34af531d97097e"
         derive_xmss_seed(account).toHex() ==
-          "3379ba16de185155bdb07f291453a6bd7892c2ec2bd18ee4133d849a38b29ca6"
+          "a25e5720b4f13345f1dff03ef8ecb7498fe88160f0789260a253b24464345d24"
         derive_vrf_seed(account).toHex() ==
-          "44c79c2244df1d8e6b4b30393e223681ed1e6f60c8d74640a63dcd7841b49ca6"
+          "835f93ded2fcbf3503f479e018dcaa9a0746e637696a2c2b9530131665701239"
 
     test "Values out of range are refused":
       let seed = hexToSeqByte(trezorSeed)
@@ -327,12 +349,16 @@ proc keySeedsTests() =
         derive_master_node(seed.toOpenArray(0, 14)).isErr()
         derive_master_node(seed & @[0'u8]).isErr()
         derive_master_node(seed.toOpenArray(0, 15)).isOk()
-        derive_account_seed(seed, 0, ROLE_VALIDATOR, 0).isErr()
-        derive_account_seed(seed, HARDENED_OFFSET, ROLE_VALIDATOR, 0).isErr()
-        derive_account_seed(seed, 1, 2, 0).isErr()
-        derive_account_seed(seed, 1, ROLE_VALIDATOR, HARDENED_OFFSET).isErr()
-        accountSeed(trezorSeed, 1, ROLE_VALIDATOR, 0) !=
-          accountSeed(trezorSeed, 2, ROLE_VALIDATOR, 0)
+        derive_account_seed(seed, 0, ROLE_VALIDATOR, 0, 0).isErr()
+        derive_account_seed(
+          seed, HARDENED_OFFSET, ROLE_VALIDATOR, 0, 0).isErr()
+        derive_account_seed(seed, 1, 2, 0, 0).isErr()
+        derive_account_seed(
+          seed, 1, ROLE_VALIDATOR, HARDENED_OFFSET, 0).isErr()
+        derive_account_seed(
+          seed, 1, ROLE_VALIDATOR, 0, HARDENED_OFFSET).isErr()
+        accountSeed(trezorSeed, 1, ROLE_VALIDATOR, 0, 0) !=
+          accountSeed(trezorSeed, 2, ROLE_VALIDATOR, 0, 0)
 
     test "Accounts of a devnet mnemonic":
       # Accounts 0 and 1 of the validators of a devnet with chain ID 3151908
@@ -345,21 +371,21 @@ proc keySeedsTests() =
       check validateMnemonic(mnemonic, validated)
       let
         seed = seq[byte](getSeed(validated, KeystorePass.init ""))
-        account0 = derive_account_seed(seed, chainId, ROLE_VALIDATOR, 0).get()
-        account1 = derive_account_seed(seed, chainId, ROLE_VALIDATOR, 1).get()
+        account0 = derive_account_seed(seed, chainId, ROLE_VALIDATOR, 0, 0).get()
+        account1 = derive_account_seed(seed, chainId, ROLE_VALIDATOR, 1, 0).get()
       check:
         account0.toHex() ==
-          "55fbb215782cdb01ef92bcbdea7b437a5515b505513175c63c89155c75204f8e"
+          "08ff642e4873042f298490810603a8818db998a1fd82c0a8caa0686251c638d5"
         derive_xmss_seed(account0).toHex() ==
-          "b4d657dc50d99079133fae51fcc31fad26ec6b0c015fa5935996a3cebe3f92ce"
+          "f4bba5841818d70d819165f08be97dca2b8c04d0521ae32f99e2dae850fe395e"
         derive_vrf_seed(account0).toHex() ==
-          "8f08bcd86f555c7254b14cb2f9b35afaea02a09eb79e7c60b59d11ec9f5ca9fa"
+          "0e9cfb3775e75f766d2bd88b80e60547a18d20d7d242bb9056243d21936eec5c"
         account1.toHex() ==
-          "fd3783c0cad0af04cbca453c255fae510bb581569e125798d321be01fb45de13"
+          "b4bac393b3e092e32f58782aee23825531d5eb32c0772522c9831388845e966e"
         derive_xmss_seed(account1).toHex() ==
-          "b6903608efa51df64db66792d6000d31fc2d5b95e1f7ed53a8dc203bc1838cb1"
+          "709b985b39c3ea2633cb64b3705a85d6dfe67f056d3e46ba7860f52c421dfd9e"
         derive_vrf_seed(account1).toHex() ==
-          "7982f43ebd688c15a05996ac701abbf8968821a2753ec5d66f30b68971d2292d"
+          "51ba069682a45b11a149e8dca3f084d373e12fdd517e06a845071fbf5570ded7"
 
 import
   std/os,
@@ -402,17 +428,17 @@ proc xmssLeafCounterTests() =
         var ca, cb: XMSSLeafCounter
         check:
           record.counter(a).get().isNone()
-          record.reserve(a, leaves, ca).get() == 1000
-          record.reserve(a, leaves, ca).get() == 1001
-          record.reserve(b, leaves, cb).get() == 1000
-          record.counter(a).get() == Opt.some XMSSLeafCounter(next_leaf_index: 1002)
+          record.reserve(a, leaves, ca).get() == 0
+          record.reserve(a, leaves, ca).get() == 1
+          record.reserve(b, leaves, cb).get() == 0
+          record.counter(a).get() == Opt.some XMSSLeafCounter(next_leaf_index: 2)
         record.close()
       block:
         # A counter in memory that is behind the record, as after a restart,
         # continues from the record
         let record = XmssLeafRecord.init(dir).expect("record")
         var ca: XMSSLeafCounter
-        check record.reserve(a, leaves, ca).get() == 1002
+        check record.reserve(a, leaves, ca).get() == 2
         record.close()
       try:
         os.removeDir(dir)

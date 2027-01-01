@@ -9,15 +9,15 @@
 
 ## leanXMSS signatures for Izar.
 ##
-## The scheme comes from leanVM's `lean_xmss` crate, pinned to the revision
-## shared by the whole devnet (see `beacon_chain/pq/leanxmss_ffi`), through a
-## small C ABI static library.
+## The scheme comes from the `eth-xmss-vrf` crate, pinned to the revision that
+## the devnet targets (see `beacon_chain/pq/leanxmss_ffi`), through a small C
+## ABI static library.
 ##
 ## https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-xmss_sign
 ##
-## A key is built over a range of leaf indices, both ends included, as the
-## keys of a devnet are (`xmss_leaves` of the genesis tooling): a key pruned
-## to a range is another key than the full one, with another public key.
+## A key is built over the leaf indices `0 .. 2^b - 1`, where `b` is its log
+## lifetime: a key pruned to fewer leaves than the `2^32` of the full tree, as
+## the keys of a devnet are, is another key with another public key.
 
 import
   std/[atomics, hashes, os],
@@ -37,12 +37,15 @@ const
     ## signs, see `compute_signing_root`
   XMSS_PUBLIC_PARAM_SIZE* = 20
 
-  XMSS_CACHED_LEVEL = 10
-    ## The level of the tree that the cache of a key stores
+  XMSS_LOG_LIFETIME* = 32
+    ## The height of the tree, whatever the leaves a key is pruned to
+  XMSS_CACHED_LEVEL* = 13
+    ## The level of the tree that the cache of a key stores, that of the
+    ## caches next to ERC-8519 keystores
 
 type
   XMSSPubkey* = object
-    ## A leanXMSS public key, the Merkle root followed by the public parameter.
+    ## A leanXMSS public key, the public parameter followed by the Merkle root.
     blob*: array[XMSS_PUBKEY_SIZE, byte]
 
   XMSSSignature* = object
@@ -97,8 +100,7 @@ const
     # ones, a signature takes 340 ms where it takes 110 ms with AVX2 and 70 ms
     # with AVX-512. As for the C code, a native build targets the build
     # host; a portable one (`-d:disableMarchNative`) targets x86-64-v3, the
-    # AVX2 machines that producing PQ aggregates needs anyway, and
-    # `xmssCpuSupport` reports a CPU that lacks it before any of that code
+    # AVX2 machines, and `xmssCpuSupport` reports a CPU that lacks it before any of that code
     # runs.
     when leanXmssRustFlags.len > 0:
       leanXmssRustFlags
@@ -185,6 +187,8 @@ proc leanxmss_key_from_cache_many(
 proc leanxmss_key_cache(
   key: LeanXmssKeyPtr, cache_out: ptr byte,
   capacity: csize_t): csize_t {.importc, cdecl.}
+proc leanxmss_key_prepare(
+  key: LeanXmssKeyPtr, leaf_index: uint32) {.importc, cdecl.}
 proc leanxmss_key_leaves(
   key: LeanXmssKeyPtr, first_out, last_out: ptr uint32) {.importc, cdecl.}
 proc leanxmss_sign(
@@ -210,10 +214,20 @@ func isValid*(leaves: XMSSLeafRange): bool =
 func `$`*(leaves: XMSSLeafRange): string =
   $leaves.first & ":" & $leaves.last
 
+func lifetimeRange*(log_lifetime: uint8): XMSSLeafRange =
+  ## The indices `0 .. 2^b - 1` of a tree of log lifetime ``log_lifetime``,
+  ## which is at most 32.
+  (0'u32, uint32((1'u64 shl min(log_lifetime, XMSS_LOG_LIFETIME)) - 1))
+
+func isXmssLifetime*(leaves: XMSSLeafRange): bool =
+  ## Whether ``leaves`` are `0 .. 2^b - 1` for some `b`: no leanXMSS key is
+  ## built over other leaves.
+  let count = leaves.last.uint64 + 1
+  leaves.first == 0 and (count and (count - 1)) == 0
+
 func xmssCacheSize*(leaves: XMSSLeafRange): int =
   ## The size of the cache of a key over ``leaves``: its range, then the
-  ## nodes of its tree at the cached level. A record of the `.xmss` file of
-  ## the genesis tooling has this size.
+  ## nodes of its tree at the cached level.
   8 + XMSS_PUBLIC_PARAM_SIZE * int(
     (leaves.last shr XMSS_CACHED_LEVEL) -
       (leaves.first shr XMSS_CACHED_LEVEL) + 1)
@@ -221,7 +235,8 @@ func xmssCacheSize*(leaves: XMSSLeafRange): int =
 proc newXMSSSecretKey*(
     seed: openArray[byte], leaves: XMSSLeafRange): Opt[XMSSSecretKeyRef] =
   ## Expands the 32-byte seed into the key over ``leaves``, hashing every
-  ## one-time key of the range: seconds for `2^16` leaves.
+  ## one-time key of the range: under a second for `2^16` leaves. None for
+  ## leaves that are not `isXmssLifetime`.
   if seed.len != 32 or not leaves.isValid:
     return Opt.none(XMSSSecretKeyRef)
   var
@@ -262,8 +277,7 @@ proc newXMSSSecretKeys*(
   res
 
 func publicParam*(pubkey: XMSSPubkey): array[XMSS_PUBLIC_PARAM_SIZE, byte] =
-  ## The public parameter of `pubkey`, its first half (leanVM 0.25 keys are
-  ## P ‖ root).
+  ## The public parameter of `pubkey`, its first half.
   var res: array[XMSS_PUBLIC_PARAM_SIZE, byte]
   res[0 ..< XMSS_PUBLIC_PARAM_SIZE] =
     pubkey.blob.toOpenArray(0, XMSS_PUBLIC_PARAM_SIZE - 1)
@@ -289,8 +303,7 @@ proc newXMSSSecretKey*(
     seed: openArray[byte], pubkey: XMSSPubkey,
     cache: openArray[byte]): Opt[XMSSSecretKeyRef] =
   ## Loads the secret key of the 32-byte `seed` from `cache`, the `treeCache`
-  ## of the key with public key `pubkey` (or a record of the `.xmss` file of
-  ## the genesis tooling), in milliseconds. The cache starts with the key's
+  ## of the key with public key `pubkey`, in milliseconds. The cache starts with the key's
   ## range and holds no secret; it need not be trusted: a cache that is not
   ## that of the key is refused.
   if seed.len != 32 or cache.len == 0:
@@ -347,6 +360,13 @@ proc treeCache*(key: XMSSSecretKeyRef): seq[byte] =
   if leanxmss_key_cache(key.key, addr res[0], len) != len:
     return @[]
   res
+
+proc prepare*(key: XMSSSecretKeyRef, leaf_index: XMSSLeafIndex) =
+  ## Have what signing at ``leaf_index`` and the leaves after it needs hashed
+  ## in the background: without it, the first signature of a key takes a few
+  ## tenths of a second longer. Signing goes on to do so for later leaves.
+  if leaf_index <= high(uint32).uint64:
+    leanxmss_key_prepare(key.key, uint32(leaf_index))
 
 proc leaves*(key: XMSSSecretKeyRef): XMSSLeafRange =
   ## The leaf indices that `key` signs at.

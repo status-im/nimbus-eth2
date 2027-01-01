@@ -223,10 +223,20 @@ proc installConfigApiHandlers*(router: var RestRouter, node: BeaconNode) =
             Base10.toString(uint64(cfg.IZAR_FORK_EPOCH)),
           UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY:
             Base10.toString(cfg.UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY),
+          ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR:
+            Base10.toString(cfg.ACTIVATION_CHURN_LIMIT_QUOTIENT_IZAR),
           CORE_SIZE:
             Base10.toString(cfg.CORE_SIZE),
+          CORE_SIZE_MAX:
+            Base10.toString(cfg.CORE_SIZE_MAX),
+          CORE_SIZE_CYCLE_EPOCHS:
+            Base10.toString(cfg.CORE_SIZE_CYCLE_EPOCHS),
+          CORE_SIZE_HOLD_EPOCHS:
+            Base10.toString(cfg.CORE_SIZE_HOLD_EPOCHS),
           ORBIT_SIZE:
             Base10.toString(cfg.ORBIT_SIZE),
+          CORE_ENTRY_CHURN_LIMIT_QUOTIENT:
+            Base10.toString(cfg.CORE_ENTRY_CHURN_LIMIT_QUOTIENT),
 
           SECONDS_PER_SLOT:
             Base10.toString(uint64(cfg.timeParams.SLOT_DURATION.seconds)),

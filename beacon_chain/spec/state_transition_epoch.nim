@@ -1358,15 +1358,17 @@ from ../validator_bucket_sort import
 func apply_pending_deposit(
     cfg: RuntimeConfig,
     state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
-                heze.BeaconState | izar.BeaconState),
+                heze.BeaconState),
     deposit: PendingDeposit, validator_index: Opt[ValidatorIndex]):
     Result[void, cstring] =
   ## Applies ``deposit`` to the ``state``.
   if validator_index.isNone:
     when typeof(state).kind >= ConsensusFork.Heze:
       # [New in Heze:EIP8365]
-      # Do not create validators with BLS withdrawal credentials
-      if deposit.withdrawal_credentials.data[0] == BLS_WITHDRAWAL_PREFIX:
+      # Do not create validators with BLS withdrawal credentials, other than
+      # those of deposits from before the fork
+      if deposit.withdrawal_credentials.data[0] == BLS_WITHDRAWAL_PREFIX and
+          deposit.slot.epoch >= cfg.HEZE_FORK_EPOCH:
         return ok()
     # Verify the deposit signature (proof of possession) which is not checked by
     # the deposit contract
@@ -1388,7 +1390,7 @@ func apply_pending_deposit(
 func process_pending_deposits*(
     cfg: RuntimeConfig,
     state: var (electra.BeaconState | fulu.BeaconState | gloas.BeaconState |
-                heze.BeaconState | izar.BeaconState),
+                heze.BeaconState),
     cache: var StateCache): Result[void, cstring] =
   let
     next_epoch = get_current_epoch(state) + 1
@@ -1990,32 +1992,16 @@ func findValidatorIndex(
       return Opt.some vidx
   Opt.none(ValidatorIndex)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-apply_pending_deposit
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#modified-apply_pending_deposit
 func apply_pending_deposit(
-    cfg: RuntimeConfig, state: var izar.BeaconState, deposit: PendingDeposit,
-    pubkey: XMSSPubkey, validator_index: Opt[ValidatorIndex]) =
-  ## Applies ``deposit``, which is for ``pubkey``, to the ``state`` without
-  ## creating validators with BLS withdrawal credentials. Deposits carry no
-  ## signature, so a deposit for a new validator is not verified.
+    state: var izar.BeaconState, deposit: PendingValidatorDeposit,
+    validator_index: Opt[ValidatorIndex]) =
+  ## Applies ``deposit`` to the ``state``. Deposits carry no signature, so a
+  ## deposit for a new validator is not verified.
   if validator_index.isSome:
     increase_balance(state, validator_index.get, deposit.amount)
-    return
-
-  # Do not create validators with BLS withdrawal credentials
-  if deposit.withdrawal_credentials.data[0] == BLS_WITHDRAWAL_PREFIX:
-    return
-
-  let index = state.validators.lenu64
-  add_validator_to_registry(
-    state, pubkey,
-    compute_deposit_vrf_root(deposit), deposit.withdrawal_credentials,
-    deposit.amount)
-  # [New in Izar] The validator of a legacy deposit is exited at once
-  if is_legacy_pubkey(deposit.pubkey):
-    let epoch = get_current_epoch(state)
-    state.validators.mitem(index).exit_epoch = epoch
-    state.validators.mitem(index).withdrawable_epoch =
-      epoch + cfg.MIN_VALIDATOR_WITHDRAWABILITY_DELAY
+  else:
+    add_validator_to_registry(state, deposit)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_pending_deposits
 func process_pending_deposits*(
@@ -2029,23 +2015,19 @@ func process_pending_deposits*(
   var
     processed_amount = 0.Gwei
     next_deposit_index = 0
-    deposits_to_postpone: seq[PendingDeposit]
+    deposits_to_postpone: seq[PendingValidatorDeposit]
     is_churn_limit_reached = false
 
-  for deposit in state.pending_deposits:
+  for deposit in state.pending_validator_deposits:
     if deposit.slot > finalized_slot:
       break
-    if next_deposit_index >= MAX_PENDING_DEPOSITS_PER_EPOCH:
+    if next_deposit_index.uint64 >= MAX_PENDING_DEPOSITS_PER_EPOCH_IZAR:
       break
 
     var
       is_validator_exited = false
       is_validator_withdrawn = false
-    # [New in Izar:EIP8530]
-    let
-      pubkey = compute_deposit_pubkey(
-        deposit.pubkey, deposit.withdrawal_credentials)
-      index = state.findValidatorIndex(pubkey)
+    let index = state.findValidatorIndex(deposit.pubkey)
     if index.isSome:
       let validator = state.validators.item(index.get)
       is_validator_exited = validator.exit_epoch < FAR_FUTURE_EPOCH
@@ -2054,7 +2036,7 @@ func process_pending_deposits*(
     if is_validator_withdrawn:
       # Deposited balance will never become active. Increase balance but do
       # not consume churn
-      apply_pending_deposit(cfg, state, deposit, pubkey, index)
+      apply_pending_deposit(state, deposit, index)
     elif is_validator_exited:
       # Validator is exiting, postpone the deposit until after withdrawable
       # epoch
@@ -2065,13 +2047,13 @@ func process_pending_deposits*(
       if is_churn_limit_reached:
         break
       processed_amount += deposit.amount
-      apply_pending_deposit(cfg, state, deposit, pubkey, index)
+      apply_pending_deposit(state, deposit, index)
 
     next_deposit_index += 1
 
-  state.pending_deposits =
-    typeof(state.pending_deposits).init(
-      state.pending_deposits.asSeq[next_deposit_index..^1] &
+  state.pending_validator_deposits =
+    typeof(state.pending_validator_deposits).init(
+      state.pending_validator_deposits.asSeq[next_deposit_index..^1] &
       deposits_to_postpone)
 
   if is_churn_limit_reached:

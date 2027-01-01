@@ -910,9 +910,8 @@ template gossipMaxSize(cfg: RuntimeConfig, T: untyped): uint32 =
     ).compute_max_data_column_sidecar_size() <= MAX_PAYLOAD_SIZE
     cfg.compute_max_data_column_sidecar_size().uint32
   # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/p2p-interface.md
-  # An attester slashing of PQ carries a signature for each attesting index,
-  # of which a block holds `MAX_ATTESTER_SLASHING_SIGNATURES_PER_BLOCK`: the
-  # gossip limit is that of any message
+  # An attester slashing of PQ carries a signature for each attesting index:
+  # the gossip limit is that of any message
   elif T is izar.AttesterSlashing:
     MAX_PAYLOAD_SIZE.uint32
   elif T is izar.SignedExecutionPayloadBid:

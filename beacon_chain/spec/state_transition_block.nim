@@ -1636,9 +1636,13 @@ func apply_withdrawals(
   for withdrawal in withdrawals:
     # [Modified in Gloas:EIP7732]
     if is_builder_index(withdrawal.validator_index):
+      let builder_index =
+        convert_validator_index_to_builder_index(withdrawal.validator_index)
+      when state is izar.BeaconState:
+        # [Modified in Izar:EIP8394] Legacy deposits fund their own refunds
+        if builder_index == BUILDER_INDEX_DEPOSIT_REFUND:
+          continue
       let
-        builder_index =
-          convert_validator_index_to_builder_index(withdrawal.validator_index)
         builder_balance = addr state.builders.mitem(builder_index).balance
       builder_balance[] =
         builder_balance[] - min(withdrawal.amount, builder_balance[])
@@ -1973,7 +1977,8 @@ proc verify_execution_payload_envelope*(
     state: gloas.HashedBeaconState | heze.HashedBeaconState,
     signed_envelope: gloas.SignedExecutionPayloadEnvelope |
                      heze.SignedExecutionPayloadEnvelope,
-    genesis_validators_root: Eth2Digest): Result[void, cstring] =
+    genesis_validators_root: Eth2Digest,
+    flags: UpdateFlags = {}): Result[void, cstring] =
   static: doAssert typeof(signed_envelope).kind == typeof(state).kind
   template envelope: auto = signed_envelope.message
   template payload: auto = envelope.payload
@@ -1993,7 +1998,8 @@ proc verify_execution_payload_envelope*(
       state.data.builders.item(builderIndex).pubkey
 
   # Verify signature
-  if not verify_execution_payload_envelope_signature(
+  if skipBlsValidation notin flags and
+      not verify_execution_payload_envelope_signature(
       fork, genesis_validators_root,
       payload.slot_number.epoch,
       envelope, pubkey, signed_envelope.signature):
@@ -2098,8 +2104,8 @@ proc process_block*(
 # PQ block processing
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#block-processing
 #
-# Execution layer requests name validators and builders by 8 zero bytes
-# followed by their XMSS public key. Registries are searched linearly, as in
+# Withdrawal, consolidation and builder exit requests name validators and
+# builders by 8 zero bytes followed by their XMSS public key. Registries are searched linearly, as in
 # the spec; the devnet registries are small.
 
 func findValidatorIndex(
@@ -2148,24 +2154,16 @@ proc process_randao*(
 
   ok()
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_deposit_request
-func process_deposit_request*(
-    cfg: RuntimeConfig, state: var izar.BeaconState,
-    deposit_request: DepositRequest,
-    flags: UpdateFlags): Result[void, cstring] =
-  # [New in Izar:EIP8530] A deposit to a BLS key is ignored
-  if is_legacy_pubkey(deposit_request.pubkey):
-    return ok()
-
-  if state.pending_deposits.add(PendingDeposit(
-      pubkey: deposit_request.pubkey,
-      withdrawal_credentials: deposit_request.withdrawal_credentials,
-      amount: deposit_request.amount,
-      signature: deposit_request.signature,
-      slot: state.slot)):
-    ok()
-  else:
-    err("process_deposit_request: couldn't add deposit to pending_deposits")
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#new-process_validator_deposit_request
+func process_validator_deposit_request*(
+    state: var izar.BeaconState, request: ValidatorDepositRequest) =
+  state.pending_validator_deposits.add PendingValidatorDeposit(
+    pubkey: request.pubkey,
+    vrf_root: request.vrf_root,
+    execution_address: request.execution_address,
+    max_effective_balance: request.max_effective_balance,
+    amount: request.amount,
+    slot: state.slot)
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_withdrawal_request
 func process_withdrawal_request*(
@@ -2266,14 +2264,6 @@ func process_consolidation_request*(
       consolidation_request.source_address:
     return
 
-  # [New in Izar] The target holds the consolidated balance below its sweep
-  # threshold
-  let consolidated_balance =
-    state.balances.item(source_index) + state.balances.item(target_index)
-  if consolidated_balance > target_validator.max_effective_balance +
-      static(Gwei(EFFECTIVE_BALANCE_INCREMENT)):
-    return
-
   let current_epoch = get_current_epoch(state)
   if not is_active_validator(source_validator, current_epoch):
     return
@@ -2297,35 +2287,18 @@ func process_consolidation_request*(
   discard state.pending_consolidations.add(PendingConsolidation(
     source_index: source_index.uint64, target_index: target_index.uint64))
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#modified-process_builder_deposit_request
+# https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/specs/izar/beacon-chain.md#modified-process_builder_deposit_request
 func process_builder_deposit_request*(
     cfg: RuntimeConfig, state: var izar.BeaconState,
-    request: gloas.BuilderDepositRequest) =
-  if not is_builder_withdrawal_credential(request.withdrawal_credentials):
+    request: PqBuilderDepositRequest) =
+  let builder_index = state.findBuilderIndex(request.pubkey).valueOr:
+    discard add_builder_to_registry(
+      state, request.pubkey, PAYLOAD_BUILDER_VERSION,
+      request.execution_address, request.amount, state.slot)
     return
 
-  # [Modified in Izar:EIP8530]
-  let pubkey = compute_deposit_pubkey(
-    request.pubkey, request.withdrawal_credentials)
-
-  let builder_index = state.findBuilderIndex(pubkey).valueOr:
-    let new_index = add_builder_to_registry(
-      state, pubkey, PAYLOAD_BUILDER_VERSION,
-      builder_execution_address(request.withdrawal_credentials),
-      request.amount, state.slot)
-    # [New in Izar]
-    if is_legacy_pubkey(request.pubkey):
-      initiate_builder_exit(cfg, state, new_index)
-    return
-
+  # If exited and swept, reset the withdrawable epoch
   let builder = state.builders.item(builder_index)
-
-  # [New in Izar:EIP8530] A legacy deposit tops up only a builder with its own
-  # address
-  if is_legacy_pubkey(request.pubkey) and builder.execution_address !=
-      builder_execution_address(request.withdrawal_credentials):
-    return
-
   if builder.withdrawable_epoch != FAR_FUTURE_EPOCH and
       builder.balance == 0.Gwei:
     state.builders.mitem(builder_index).withdrawable_epoch =
@@ -2380,16 +2353,24 @@ proc apply_parent_execution_payload*(
       amount: parent_bid.value,
       builder_index: parent_bid.builder_index))
 
+  # [Modified in Izar:EIP8394]
   for op in requests.deposits:
-    ? process_deposit_request(cfg, state, op, {})
+    queue_legacy_deposit_refund(state, op.withdrawal_credentials, op.amount)
   for op in requests.withdrawals:
     process_withdrawal_request(cfg, state, op, cache)
   for op in requests.consolidations:
     process_consolidation_request(cfg, state, op, cache)
-  for op in requests.builder_deposits:
-    process_builder_deposit_request(cfg, state, op)
+  # [Modified in Izar:EIP8394]
+  for op in requests.legacy_builder_deposits:
+    queue_legacy_deposit_refund(state, op.withdrawal_credentials, op.amount)
   for op in requests.builder_exits:
     process_builder_exit_request(cfg, state, op)
+  # [New in Izar:EIP8394]
+  for op in requests.validator_deposits:
+    process_validator_deposit_request(state, op)
+  # [New in Izar:EIP8394]
+  for op in requests.builder_deposits:
+    process_builder_deposit_request(cfg, state, op)
 
   state.execution_payload_availability[
     parent_slot mod SLOTS_PER_HISTORICAL_ROOT] = true
@@ -2413,9 +2394,18 @@ proc process_parent_execution_payload*(
         "process_parent_execution_payload: execution requests not empty")
     return ok()
 
-  # [Modified in Izar]
+  ? verify_execution_requests_limits(requests)
+
+  # [Modified in Izar:EIP8394]
+  let requests_root =
+    if parent_bid.slot.epoch < cfg.IZAR_FORK_EPOCH:
+      # Parent was FULL before the fork -- its bid commits to the Heze type
+      (? toHezeExecutionRequests(requests)).hash_tree_root()
+    else:
+      hash_tree_root(requests)
+
   # Parent was FULL -- verify the bid commitment and apply the payload
-  if not (hash_tree_root(requests) == parent_bid.execution_requests_root):
+  if not (requests_root == parent_bid.execution_requests_root):
     return err(
       "process_parent_execution_payload: execution requests root mismatch")
 
@@ -2449,8 +2439,7 @@ proc process_operations(
     parent_slot: Slot): Result[BlockRewards, cstring] =
   if body.proposer_slashings.lenu64 > MAX_PROPOSER_SLASHINGS:
     return err("too many proposer_slashings")
-  # [Modified in Izar:EIP8558]
-  if body.attester_slashings.lenu64 > MAX_ATTESTER_SLASHINGS_IZAR:
+  if body.attester_slashings.lenu64 > MAX_ATTESTER_SLASHINGS_ELECTRA:
     return err("too many attester_slashings")
   if body.attestations.lenu64 > MAX_ATTESTATIONS_IZAR:
     return err("too many attestations")
@@ -2490,7 +2479,8 @@ proc process_operations(
 proc verify_execution_payload_envelope*(
     timeParams: TimeParams, fork: Fork, state: izar.HashedBeaconState,
     signed_envelope: PqSignedExecutionPayloadEnvelope,
-    genesis_validators_root: Eth2Digest): Result[void, cstring] =
+    genesis_validators_root: Eth2Digest,
+    flags: UpdateFlags = {}): Result[void, cstring] =
   template envelope: auto = signed_envelope.message
   template payload: auto = envelope.payload
   template bid: auto = state.data.latest_execution_payload_bid
@@ -2509,7 +2499,8 @@ proc verify_execution_payload_envelope*(
           return err("verify_execution_payload_envelope: invalid builder index")
         state.data.builders.item(builderIndex).pubkey
 
-  if not verify_execution_payload_envelope_signature(
+  if skipBlsValidation notin flags and
+      not verify_execution_payload_envelope_signature(
       fork, genesis_validators_root, payload.slot_number.epoch, envelope,
       pubkey, signed_envelope.signature):
     return err("verify_execution_payload_envelope: invalid signature")

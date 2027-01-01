@@ -31,7 +31,11 @@ template runSuite(
           testDir/"pre.ssz_snappy", SSZ, ref consensusFork.BeaconState)
         var cache {.inject, used.}: StateCache
         template state: untyped {.inject, used.} = preState[]
-        template cfg: untyped {.inject, used.} = defaultRuntimeConfig
+        let cfg {.inject, used.} =
+          if fileExists(testDir/"config.yaml"):
+            readRuntimeConfig(testDir/"config.yaml")[0]
+          else:
+            defaultRuntimeConfig
         when consensusFork == ConsensusFork.Phase0:
           var epochInfo {.inject.}: phase0.EpochInfo
           init(epochInfo, preState[])
