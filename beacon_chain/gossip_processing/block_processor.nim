@@ -18,8 +18,7 @@ from std/sequtils import anyIt, filterIt, findIt, toSeq
 from ../consensus_object_pools/consensus_manager import
   ConsensusManager, to, updateHead, updateExecutionHead, checkExpectedEnvelope
 from ../consensus_object_pools/blockchain_dag import
-  genesis_validators_root, getBlockRef, getForkedBlock, getProposer,
-  forkAtEpoch, loadExecutionBlockHash,
+  getBlockRef, getForkedBlock, getProposer, loadExecutionBlockHash,
   markExecutionValid, validatorKey, is_optimistic
 from ../beacon_clock import GetBeaconTimeFn, toFloatSeconds
 from ../consensus_object_pools/block_dag import
@@ -42,6 +41,7 @@ from ../validators/validator_monitor import
   registerSyncAggregateInBlock
 from ../beacon_chain_db import
   containsExecutionPayloadEnvelope, getDataColumnSidecar, putDataColumnSidecars
+from ./gossip_validation import validateExecutionPayload
 
 export sszdump, signatures_batch
 
@@ -668,55 +668,6 @@ proc verifyPayload(
     return err(PayloadVerifierError.Invalid)
   ok(OptimisticStatus.notValidated)
 
-proc verifyEnvelope(
-    dag: ChainDAGRef,
-    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
-                 izar.SignedBeaconBlock,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope |
-                    izar.SignedExecutionPayloadEnvelope,
-): bool =
-  template bid: auto =
-    signedBlock.message.body.signed_execution_payload_bid.message
-  template envelope: auto = signedEnvelope.message
-  template reqs: auto = envelope.execution_requests
-
-  if not (
-    envelope.beacon_block_root == signedBlock.root and
-    envelope.parent_beacon_block_root == signedBlock.message.parent_root and
-    envelope.builder_index == bid.builder_index and
-    envelope.payload.slot_number == signedBlock.message.slot and
-    envelope.payload.block_hash == bid.block_hash and
-    envelope.payload.parent_hash == bid.parent_block_hash and
-    hash_tree_root(reqs) == bid.execution_requests_root and
-
-    verify_execution_requests_limits(reqs).isOk and
-    envelope.payload.withdrawals.lenu64 <= MAX_WITHDRAWALS_PER_PAYLOAD
-  ):
-    return false
-
-  let builderKey =
-    withState(dag.headState):
-      when consensusFork >= ConsensusFork.Gloas and
-          (consensusFork >= ConsensusFork.Izar) ==
-            (typeof(signedEnvelope).kind >= ConsensusFork.Izar):
-        if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
-          forkyState.data.validators.item(
-            signedBlock.message.proposer_index).pubkey
-        else:
-          if bid.builder_index >= forkyState.data.builders.lenu64:
-            return false
-          forkyState.data.builders.item(bid.builder_index).pubkey
-      else:
-        return false
-  verify_execution_payload_envelope_signature(
-    dag.forkAtEpoch(envelope.slot.epoch),
-    dag.genesis_validators_root,
-    envelope.slot.epoch,
-    envelope,
-    builderKey,
-    signedEnvelope.signature)
-
 func slotMaybeFinalized(currentSlot, lastPayload, wallSlot: Slot): bool =
   (lastPayload + SLOTS_PER_PAYLOAD) > currentSlot and
     (currentSlot + PAYLOAD_PRE_WALL_SLOTS) < wallSlot
@@ -1333,12 +1284,11 @@ proc enqueuePayload*(
               "There is only one valid envelope, " &
               "so batch verifying is not optimized for this scenario; " &
               "TODO: non-blocking; penalize and disconnect from dishonest peers")
-            verifyEnvelope(dag, blck, it) and
-            it.message.compute_execution_block_hash() == bid.message.block_hash
+            dag.validateExecutionPayload(
+              self.consensusManager.quarantine, self.envelopeQuarantine, it,
+              self.getBeaconTime()).isOk()
 
         if index > -1:
-          self.envelopeQuarantine[].addSeen(
-            blck.root, bid.message.builder_index, self.getBeaconTime())
           orphans[index]
         else:
           self.envelopeQuarantine[].addMissing(blck.root)
