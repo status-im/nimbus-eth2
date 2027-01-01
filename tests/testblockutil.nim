@@ -191,6 +191,7 @@ func makeExecutionPayloadForSigning*(
     consensusFork: static ConsensusFork,
     state: ForkyBeaconState,
     blobsBundle: testblockutil.BlobsBundle,
+    executionRequests: consensusFork.ExecutionRequests,
     shouldExtendPayload: bool,
 ): consensusFork.ExecutionPayloadForSigning =
   ## Construct an execution payload that is sufficiently valid to pass consensus
@@ -274,10 +275,9 @@ func makeExecutionPayloadForSigning*(
   let parent_root = state.latest_block_root(ZERO_HASH)
   payload.block_hash =
     when consensusFork >= ConsensusFork.Electra:
-      let emptyRequestsHash = computeRequestsHash(default(electra.ExecutionRequests))
       compute_execution_block_hash(
-        consensusFork, payload, parent_root, requestsHash = Opt.some emptyRequestsHash
-      )
+        consensusFork, payload, parent_root,
+        requestsHash = Opt.some computeRequestsHash(executionRequests))
     else:
       compute_execution_block_hash(
         consensusFork, payload, parent_root
@@ -349,6 +349,7 @@ proc addTestEngineBlock*(
             state.data.slot > cfg.lastPremergeSlotInTestCfg:
           makeExecutionPayloadForSigning(
             cfg, consensusFork, state.data, blobs_bundle,
+            static(default(consensusFork.ExecutionRequests)),
             should_extend_payload)
         else:
           default(consensusFork.ExecutionPayloadForSigning)
