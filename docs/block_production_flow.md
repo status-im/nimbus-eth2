@@ -281,7 +281,7 @@ payload (via the `execution_payload` gossip topic / builder API).
 - bid requests: `getBuilderExecutionPayloadBid` signs a `BuilderRequestAuth`
   for the builder's auth data, then calls the builder's
   `getExecutionPayloadBid` endpoint, bounded by
-  `BUILDER_PROPOSAL_DELAY_TOLERANCE = 1500.milliseconds`
+  `BUILDER_PROPOSAL_DELAY_TOLERANCE_GLOAS = 500.milliseconds`
   (`debug "Builder getBid API: success|request timeout|invalid bid|failed to get bid"`)
 - bid selection: `selectBestBidFromRequests` merges the per-builder request
   bids with the gossip pool bid (`executionPayloadBidPool[].getHighestBidForProposalState`,

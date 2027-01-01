@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2026 Status Research & Development GmbH
+# Copyright (c) 2026-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -15,6 +15,9 @@ const
   # https://github.com/ethereum/builder-specs/blob/5aef563dc3532a5009fef02bae97ca563ec28e5b/specs/gloas/builder.md#constants
   DOMAIN_BUILDER_REQUEST_AUTH* = DomainType([byte 0x0b, 0x00, 0x00, 0x01])
   MAX_BUILDER_AUTH_DATA_SIZE: int64 = 4096
+
+  # https://github.com/ethereum/builder-specs/blob/441cb56362034022ca50d5f38104f004af250171/specs/gloas/validator.md#modified-constants
+  BUILDER_PROPOSAL_DELAY_TOLERANCE_GLOAS* = 500.milliseconds
 
   # https://github.com/ethereum/beacon-APIs/blob/e76cf1c173be80101e130266cd08f9a108442a97/types/gloas/builder_entry.yaml
   MAX_BUILDER_ENTRIES*: int64 = 64
