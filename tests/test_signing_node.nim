@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2023-2026 Status Research & Development GmbH
+# Copyright (c) 2023-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -826,9 +826,9 @@ block:
         sres3.get() == rres3.get()
 
     asyncTest "Signing execution payload envelope (getExecutionPayloadEnvelopeSignature())":
-      let
-        slot = Slot(10)
-        envelope = gloas.ExecutionPayloadEnvelope(
+      template testEnvelope(consensusFork: static ConsensusFork) =
+        const slot = Slot(10)
+        var envelope = consensusFork.ExecutionPayloadEnvelope(
           payload: gloas.ExecutionPayload(
             fee_recipient: ExecutionAddress.fromHex(
               SigningExpectedFeeRecipient),
@@ -836,24 +836,33 @@ block:
           builder_index: 1'u64,
           beacon_block_root: SomeOtherRoot,
           parent_beacon_block_root: GenesisValidatorsRoot)
+        when consensusFork >= ConsensusFork.Heze:
+          envelope.execution_requests.validator_pq_registrations.add(
+            default(heze.ValidatorPQRegistrationRequest))
+          envelope.execution_requests.builder_pq_registrations.add(
+            default(heze.BuilderPQRegistrationRequest))
 
-        sres1 = await validator1.getExecutionPayloadEnvelopeSignature(
-          SigningFork, GenesisValidatorsRoot, slot, envelope)
-        sres2 = await validator2.getExecutionPayloadEnvelopeSignature(
-          SigningFork, GenesisValidatorsRoot, slot, envelope)
-        sres3 = await validator3.getExecutionPayloadEnvelopeSignature(
-          SigningFork, GenesisValidatorsRoot, slot, envelope)
-        rres1 = await validator4.getExecutionPayloadEnvelopeSignature(
-          SigningFork, GenesisValidatorsRoot, slot, envelope)
-        rres2 = await validator5.getExecutionPayloadEnvelopeSignature(
-          SigningFork, GenesisValidatorsRoot, slot, envelope)
-        rres3 = await validator6.getExecutionPayloadEnvelopeSignature(
-          SigningFork, GenesisValidatorsRoot, slot, envelope)
+        let
+          sres1 = await validator1.getExecutionPayloadEnvelopeSignature(
+            SigningFork, GenesisValidatorsRoot, slot, envelope)
+          sres2 = await validator2.getExecutionPayloadEnvelopeSignature(
+            SigningFork, GenesisValidatorsRoot, slot, envelope)
+          sres3 = await validator3.getExecutionPayloadEnvelopeSignature(
+            SigningFork, GenesisValidatorsRoot, slot, envelope)
+          rres1 = await validator4.getExecutionPayloadEnvelopeSignature(
+            SigningFork, GenesisValidatorsRoot, slot, envelope)
+          rres2 = await validator5.getExecutionPayloadEnvelopeSignature(
+            SigningFork, GenesisValidatorsRoot, slot, envelope)
+          rres3 = await validator6.getExecutionPayloadEnvelopeSignature(
+            SigningFork, GenesisValidatorsRoot, slot, envelope)
 
-      check:
-        sres1.get() == rres1.get()
-        sres2.get() == rres2.get()
-        sres3.get() == rres3.get()
+        check:
+          sres1.get() == rres1.get()
+          sres2.get() == rres2.get()
+          sres3.get() == rres3.get()
+
+      testEnvelope(ConsensusFork.Gloas)
+      testEnvelope(ConsensusFork.Heze)
 
     asyncTest "Signing proposer preferences (getProposerPreferencesSignature())":
       let

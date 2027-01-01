@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -877,8 +877,12 @@ proc writeValue*(w: var RestJsonWriter, value: Web3SignerRequest) {.writer.} =
     of Web3SignerRequestKind.ExecutionPayloadEnvelope:
       doAssert(value.forkInfo.isSome(), "forkInfo should be set for " & $value.kind)
       # https://github.com/ethereum/remote-signing-api/blob/44e9e0dcc115c91f8b739684f4789a8310476bd9/signing/schemas.yaml#L410-L421
-      w.writeWeb3SignerVersionedField("execution_payload_envelope",
-        ConsensusFork.Gloas, value.executionPayloadEnvelope)
+      if value.executionPayloadEnvelope.kind >= ConsensusFork.Heze:
+        w.writeWeb3SignerVersionedField("execution_payload_envelope",
+          ConsensusFork.Heze, value.executionPayloadEnvelope.hezeData)
+      else:
+        w.writeWeb3SignerVersionedField("execution_payload_envelope",
+          ConsensusFork.Gloas, value.executionPayloadEnvelope.gloasData)
     of Web3SignerRequestKind.PayloadAttestationMessage:
       doAssert(value.forkInfo.isSome(), "forkInfo should be set for " & $value.kind)
       # https://github.com/ethereum/remote-signing-api/blob/44e9e0dcc115c91f8b739684f4789a8310476bd9/signing/schemas.yaml#L448-L459
@@ -912,8 +916,7 @@ type RawWeb3SignerRequest = object
   sync_aggregator_selection_data: Opt[SyncAggregatorSelectionData]
   contribution_and_proof: Opt[ContributionAndProof]
   validator_registration: Opt[Web3SignerValidatorRegistration]
-  execution_payload_envelope:
-    Opt[Web3SignerVersioned[gloas.ExecutionPayloadEnvelope]]
+  execution_payload_envelope: Opt[VersionedData]
   payload_attestation_message:
     Opt[Web3SignerVersioned[gloas.PayloadAttestationData]]
   proposer_preferences: Opt[Web3SignerVersioned[gloas.ProposerPreferences]]
@@ -1054,12 +1057,27 @@ proc readValue*(r: var RestJsonReader, value: var Web3SignerRequest) {.reader.} 
       )
     of Web3SignerRequestKind.ExecutionPayloadEnvelope:
       # https://github.com/ethereum/remote-signing-api/blob/44e9e0dcc115c91f8b739684f4789a8310476bd9/signing/schemas.yaml#L397-L434
+      let versioned = expectedField(execution_payload_envelope)
       Web3SignerRequest(
         kind: Web3SignerRequestKind.ExecutionPayloadEnvelope,
         forkInfo: expectedForkInfo,
         signingRoot: v.signingRoot,
-        executionPayloadEnvelope: expectedVersionedField(
-          execution_payload_envelope, ConsensusFork.Gloas),
+        executionPayloadEnvelope: (
+          case versioned.version
+          of ConsensusFork.Heze:
+            Web3SignerForkedExecutionPayloadEnvelope(
+              kind: ConsensusFork.Heze,
+              hezeData: RestJson.decode(
+                string(versioned.data), heze.ExecutionPayloadEnvelope))
+          of ConsensusFork.Gloas:
+            Web3SignerForkedExecutionPayloadEnvelope(
+              kind: ConsensusFork.Gloas,
+              gloasData: RestJson.decode(
+                string(versioned.data), gloas.ExecutionPayloadEnvelope))
+          else:
+            r.raiseUnexpectedValue(
+              "Unsupported EXECUTION_PAYLOAD_ENVELOPE version: " &
+              versioned.version.toString())),
       )
     of Web3SignerRequestKind.PayloadAttestationMessage:
       # https://github.com/ethereum/remote-signing-api/blob/44e9e0dcc115c91f8b739684f4789a8310476bd9/signing/schemas.yaml#L435-L472
