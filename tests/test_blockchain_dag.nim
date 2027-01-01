@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -2746,6 +2746,22 @@ suite "Gloas block validity":
         check:
           proposer.isSome
           proposer == dag.getProposer(head, slot)
+
+    # Block of the next epoch that is not built on `head`
+    let parent = head.parent
+    check dag.updateState(
+      state[], BlockSlotId.init(parent.bid, lookaheadEpoch.start_slot),
+      false, cache, {})
+    let blck = addTestEngineBlock(
+      cfg, currentFork, state[].gloasData, cache).blck
+    template verifyProposer(proposer_index: uint64): untyped =
+      dag.verifyBlockProposer(
+        parent, blck.message.slot, proposer_index, blck.root, blck.signature,
+        quarantine.latest_sidecar_signatures)
+    check:
+      verifyProposer(blck.message.proposer_index).isOk
+      verifyProposer(blck.message.proposer_index + 1).error.invalid
+      dag.findEpochRef(parent.bid, lookaheadEpoch).isNone
 
 suite "Validators that differ between branches":
   # A queued deposit for a new key with builder credentials becomes a validator
