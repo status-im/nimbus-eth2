@@ -945,6 +945,11 @@ proc validateExecutionPayload*(
     return dag.checkedReject(
       "ExecutionPayload: envelope's builder index does not match the bid's builder index")
 
+  # Covers envelopes that are no longer in `seenEnvelopes`, e.g., after restart
+  if dag.db.containsExecutionPayloadEnvelope(envelope.beacon_block_root):
+    return errIgnore(
+      "ExecutionPayload: already seen envelope for this block root from this builder")
+
   # [REJECT] The payload's previous randao matches the bid's previous randao
   if payload.prev_randao != bid.prev_randao:
     return dag.checkedReject(

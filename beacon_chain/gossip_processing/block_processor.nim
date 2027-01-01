@@ -1183,6 +1183,8 @@ proc storePayload(
   # Covers envelopes that skipped gossip validation, e.g., requested by root
   self.envelopeQuarantine[].addSeen(
     blck.root, signedEnvelope.message.builder_index, wallTime)
+  if sidecarsOpt.isSome():
+    self.envelopeQuarantine[].setBlobDataAvailable(blck.root)
 
   # Notify fork choice so it materializes the block's FULL node.
   let fcRes = self.consensusManager.attestationPool[].forkChoice
@@ -1331,7 +1333,8 @@ proc enqueuePayload*(
               "There is only one valid envelope, " &
               "so batch verifying is not optimized for this scenario; " &
               "TODO: non-blocking; penalize and disconnect from dishonest peers")
-            verifyEnvelope(dag, blck, it)
+            verifyEnvelope(dag, blck, it) and
+            it.message.compute_execution_block_hash() == bid.message.block_hash
 
         if index > -1:
           self.envelopeQuarantine[].addSeen(
