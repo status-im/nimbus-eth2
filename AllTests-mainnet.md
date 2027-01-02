@@ -1128,6 +1128,11 @@ AllTests-mainnet
 + sumByValidator orders validators by their first position                                   OK
 + sumByValidator sums the rewards of a validator with several positions                      OK
 ```
+## REST API utilities - validator keys
+```diff
++ keysToIndices fills every position of a repeated key                                       OK
++ keysToIndices handles repeated keys that are partly cached                                 OK
+```
 ## REST API utilities - validator status
 ```diff
 + Balance does not matter before the withdrawable epoch                                      OK
