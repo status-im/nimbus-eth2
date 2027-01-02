@@ -1,4 +1,4 @@
-# Copyright (c) 2019-2026 Status Research & Development GmbH. Licensed under
+# Copyright (c) 2019-2027 Status Research & Development GmbH. Licensed under
 # either of:
 # - Apache License, version 2.0
 # - MIT license

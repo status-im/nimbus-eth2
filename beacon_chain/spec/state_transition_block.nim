@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -33,7 +33,7 @@ import
 
 from std/algorithm import binarySearch, fill, sorted
 from std/sequtils import count, foldl, filterIt, mapIt
-from nimcrypto/keccak import init, output, shake256, update, xof
+from nimcrypto/keccak import update
 from nimcrypto/sha2 import update
 from stew/assign2 import assign
 from stew/objects import isZeroMemory, toArray
@@ -124,26 +124,6 @@ proc process_randao(
     mix.data xor rr
 
   ok()
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-shake256
-template withShake256(body: untyped): array[40, byte] =
-  block:
-    var
-      h {.inject.}: shake256
-      res {.noinit.}: array[40, byte]
-    init(h)
-    body
-    xof(h)
-    discard output(h, res)
-    res
-
-# https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-compute_vrf_leaf
-func compute_vrf_leaf(secret: VRFRoot, index: uint64): array[40, byte] =
-  ## Return the leaf at ``index`` of a VRF tree, which commits to ``secret``.
-  withShake256:
-    h.update(VRF_LEAF_DOMAIN)
-    h.update(secret.data)
-    h.update(uint_to_bytes(index))
 
 # https://github.com/ethereum/consensus-specs/blob/v1.7.3/specs/izar/beacon-chain.md#new-is_valid_vrf_proof
 func is_valid_vrf_proof(

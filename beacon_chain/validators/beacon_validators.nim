@@ -93,11 +93,6 @@ func getValidator*(validators: auto,
     Opt.some ValidatorAndIndex(index: ValidatorIndex(idx),
                                validator: validators[idx])
 
-func blockConsensusValue(r: BlockRewards): UInt256 {.noinit.} =
-  # Returns value of `block-consensus-value` in Wei units.
-  u256(r.attestations + r.sync_aggregate +
-    r.proposer_slashings + r.attester_slashings) * u256(1000000000)
-
 proc getFeeRecipient(node: BeaconNode,
                      pubkey: ValidatorPubKey,
                      validatorIdx: Opt[ValidatorIndex],
@@ -216,6 +211,7 @@ func getValidator*(node: BeaconNode, idx: ValidatorIndex): Opt[AttachedValidator
 proc getValidatorForDuties*(
     node: BeaconNode, idx: ValidatorIndex, slot: Slot,
     slashingSafe = false): Opt[AttachedValidator] =
+  debugIzarComment "attached validators need XMSS pubkeys"
   let key = ? node.dag.validatorKey(idx)
 
   node.attachedValidators[].getValidatorForDuties(
@@ -422,6 +418,7 @@ proc proposeBlockAux(
     node: BeaconNode,
     fork: static ConsensusFork,
     validator: AttachedValidator,
+    validator_index: ValidatorIndex,
     head: BlockRef,
     shouldExtendPayload: bool,
     slot: Slot,
@@ -436,7 +433,6 @@ proc proposeBlockAux(
 
   let
     graffiti = node.getGraffitiBytes(validator)
-    validator_index = validator.index.expect("index set for proposer")
 
     parentExecutionRequests = block:
       when fork >= ConsensusFork.Gloas:
@@ -447,7 +443,7 @@ proc proposeBlockAux(
             parentId = state[].latest_block_id
             # When proposal should extend the head payload, the envelope must
             # exist or otherwise we shouldn't proceed.
-            parentExecutionRequests = node.getParentExecutionRequests(
+            parentExecutionRequests = node.dag.getParentExecutionRequests(
                 fork, parentId).valueOr:
               warn "Proposal parent payload is missing",
                 slot, head = shortLog(head), parentId = shortLog(parentId)
@@ -492,14 +488,14 @@ proc proposeBlockAux(
     engineBid =
       when fork in [ConsensusFork.Heze, ConsensusFork.Izar]:
         await node.getExecutionPayload(
-          fork, head, state, validator_index, validator.pubkey,
-          Opt.none(ProposerPreferences), shouldExtendPayload,
+          fork, head, state, validator_index, Opt.none(ProposerPreferences),
+          shouldExtendPayload,
         )
       elif fork == ConsensusFork.Gloas:
         # Fetch only engine payload for now
         await node.getExecutionPayload(
-          fork, head, state, validator_index, validator.pubkey,
-          Opt.none(ProposerPreferences), shouldExtendPayload,
+          fork, head, state, validator_index, Opt.none(ProposerPreferences),
+          shouldExtendPayload,
         )
       elif fork == ConsensusFork.Fulu:
         # Fetch both builder and engine payloads then use the better one to
@@ -786,7 +782,8 @@ proc proposeBlockAux(
 
 proc proposeBlock(
     node: BeaconNode, validator: AttachedValidator,
-    head: BlockRef, shouldExtendPayload: bool, slot: Slot
+    validator_index: ValidatorIndex, head: BlockRef, shouldExtendPayload: bool,
+    slot: Slot
 ): Future[BlockRef] {.async: (raises: [CancelledError]).} =
   let
     fork = node.dag.forkAtEpoch(slot.epoch)
@@ -804,7 +801,7 @@ proc proposeBlock(
       head
     elif consensusFork >= ConsensusFork.Fulu:
       await node.proposeBlockAux(
-        consensusFork, validator, head, shouldExtendPayload,
+        consensusFork, validator, validator_index, head, shouldExtendPayload,
         slot, randao_reveal)
     else:
       warn "Block proposals for fork no longer supported", consensusFork
@@ -1213,7 +1210,8 @@ proc handleProposal(
                                         proposer = shortLog(proposerKey)
       return head
 
-  await proposeBlock(node, validator, head, shouldExtendPayload, slot)
+  await proposeBlock(
+    node, validator, proposer, head, shouldExtendPayload, slot)
 
 proc signAndSendAggregate(
     node: BeaconNode, validator: AttachedValidator, shufflingRef: ShufflingRef,

@@ -61,8 +61,9 @@ func getSimulationConfig*(): RuntimeConfig {.compileTime.} =
   cfg.DENEB_FORK_EPOCH = 0.Epoch
   cfg.ELECTRA_FORK_EPOCH = 0.Epoch
   cfg.FULU_FORK_EPOCH = 0.Epoch
-  cfg.GLOAS_FORK_EPOCH = 3.Epoch
-  cfg.HEZE_FORK_EPOCH = 5.Epoch
+  cfg.GLOAS_FORK_EPOCH = 0.Epoch
+  cfg.HEZE_FORK_EPOCH = 1.Epoch
+  cfg.IZAR_FORK_EPOCH = 4.Epoch
   cfg
 
 proc loadGenesis*(validators: Natural): ref ForkedHashedBeaconState =
@@ -121,7 +122,7 @@ proc loadGenesis*(validators: Natural): ref ForkedHashedBeaconState =
 
     info "Saving genesis file", fileName = genesisFn
     try:
-      SSZ.saveFile(genesisFn, res.fuluData.data)
+      SSZ.saveFile(genesisFn, res.gloasData.data)
     except IOError as exc:
       fatal "Genesis file failed to save",
         fileName = genesisFn, exc = exc.msg
@@ -138,13 +139,16 @@ proc makeValidatorPQRegistrations*(
     first_index + MAX_VALIDATOR_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD)
   for validator_index in first_index ..< end_index:
     template validator: untyped = state.validators.item(validator_index)
-    let pubkey = MockXmssPubKeys[validator_index]
+    let
+      pubkey = MockXmssPubKeys[validator_index]
+      vrf_root = get_vrf_root(validator_index)
     var request = heze.ValidatorPQRegistrationRequest(
       validator_pubkey: validator.pubkey)
     assign(
       request.source_address.data,
       validator.withdrawal_credentials.data.toOpenArray(12, 31))
     assign(request.pq_data.data.toOpenArray(0, 39), pubkey.data)
+    assign(request.pq_data.data.toOpenArray(40, 79), vrf_root.data)
     requests.add request
   requests
 
@@ -175,7 +179,8 @@ proc printTimers*[Timers: enum](
 proc printTimers*[Timers: enum](
     state: ForkedHashedBeaconState, attesters: RunningStat, validate: bool,
     timers: array[Timers, RunningStat]) =
-  echo "Validators: ", state.validators.len,
-    ", epoch length: ", SLOTS_PER_EPOCH
+  withState(state):
+    echo "Validators: ", forkyState.data.validators.len,
+      ", epoch length: ", SLOTS_PER_EPOCH
   echo "Validators per attestation (mean): ", attesters.mean
   printTimers(validate, timers)

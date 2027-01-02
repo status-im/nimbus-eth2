@@ -1716,7 +1716,7 @@ proc validateVoluntaryExit*(
     return errIgnore("VoluntaryExit: voluntary exit epoch is in the future")
 
   # [REJECT] The validator index is valid
-  if voluntary_exit.validator_index >= pool.dag.headState.validators.lenu64:
+  if voluntary_exit.validator_index >= pool.dag.headState.validatorsLen:
     return pool.checkedReject("VoluntaryExit: validator index out of range")
 
   withState(pool.dag.headState):

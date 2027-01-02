@@ -847,6 +847,18 @@ template TrustedSignedExecutionPayloadEnvelope*(
   else:
     {.error: "TrustedSignedExecutionPayloadEnvelope unsupported in " & $kind.}
 
+template RandaoReveal*(kind: static ConsensusFork): typedesc =
+  when kind >= ConsensusFork.Izar:
+    izar.VRFProof
+  else:
+    ValidatorSig
+
+template SignedExecutionPayloadBid*(kind: static ConsensusFork): typedesc =
+  when kind >= ConsensusFork.Izar:
+    izar.SignedExecutionPayloadBid
+  else:
+    gloas.SignedExecutionPayloadBid
+
 template KzgCommitments*(kind: static ConsensusFork): typedesc =
   when kind >= ConsensusFork.Gloas:
     gloas.KzgCommitments
@@ -1218,6 +1230,9 @@ func validators*(state: ForkedHashedBeaconState): lent seq[phase0.Validator] =
       raiseAssert "validators: not available for Izar"
     else:
       addr forkyState.data.validators.asSeq)[]
+
+func validatorsLen*(state: ForkedHashedBeaconState): uint64 =
+  withState(state): forkyState.data.validators.lenu64
 
 func balances*(state: ForkedHashedBeaconState): lent seq[Gwei] =
   (block: withState(state): addr forkyState.data.balances.asSeq)[]

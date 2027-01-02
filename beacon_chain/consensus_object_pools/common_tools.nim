@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2024-2026 Status Research & Development GmbH
+# Copyright (c) 2024-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -8,7 +8,6 @@
 {.push raises: [], gcsafe.}
 
 import
-  std/typetraits,
   results,
   ../spec/datatypes/phase0
 
@@ -17,16 +16,18 @@ from ../spec/eth2_apis/dynamic_fee_recipients import
 from ../validators/keystore_management import
      getPerValidatorDefaultFeeRecipient, getSuggestedGasLimit,
      getSuggestedFeeRecipient, getSuggestedGraffiti
-from ../spec/beaconstate import has_execution_withdrawal_credential
+from ../spec/beaconstate import
+  execution_address, has_execution_withdrawal_credential
+from ../spec/datatypes/izar import XMSSPubkey
 from ../spec/presets import Eth1Address
 
 export Eth1Address, DynamicFeeRecipientsStore
 
 proc getFeeRecipient*(
     dynamicFeeRecipientsStore: ref DynamicFeeRecipientsStore,
-    pubkey: ValidatorPubKey,
+    pubkey: ValidatorPubKey | XMSSPubkey,
     validatorIdx: Opt[ValidatorIndex],
-    stateValidator: Opt[Validator],
+    stateValidator: Opt[Validator] | Opt[izar.Validator],
     configFeeRecipient: Opt[Eth1Address],
     configValidatorsDir: string,
     epoch: Epoch
@@ -44,9 +45,7 @@ proc getFeeRecipient*(
         if stateValidator.isSome():
           let validator = stateValidator.get()
           if has_execution_withdrawal_credential(validator):
-            var address: distinctBase(Eth1Address)
-            address[0 .. ^1] = validator.withdrawal_credentials.data[12 .. ^1]
-            Opt.some Eth1Address(address)
+            Opt.some validator.execution_address
           else:
             Opt.none Eth1Address
         else:
@@ -60,7 +59,7 @@ proc getFeeRecipient*(
 
 proc getGasLimit*(configValidatorsDir: string,
                   configGasLimit: uint64,
-                  pubkey: ValidatorPubKey): uint64 =
+                  pubkey: ValidatorPubKey | XMSSPubkey): uint64 =
   getSuggestedGasLimit(configValidatorsDir, pubkey, configGasLimit).valueOr:
     configGasLimit
 

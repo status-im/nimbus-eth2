@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -212,8 +212,9 @@ template validateRequestType(request_type_and_payload, prev_type): untyped =
       return err("Execution layer request types duplicated")
   prev_type.ok request_type
 
-# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/validator.md#execution-requests
-func decodePayloadRequests(
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/heze/validator.md#execution-requests
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/validator.md#execution-requests
+func decodePayloadRequests*(
     consensusFork: static ConsensusFork,
     eps: fulu.ExecutionPayloadForSigning | gloas.ExecutionPayloadForSigning
 ): Result[consensusFork.ExecutionRequests, string] =
@@ -242,8 +243,10 @@ func decodePayloadRequests(
       # [New in Gloas:EIP8282]
       of BUILDER_DEPOSIT_REQUEST_TYPE:
         when consensusFork >= ConsensusFork.Izar:
-          debugIzarComment "needs the Izar execution request types"
-          return err("Execution layer invalid request type")
+          # [Modified in Izar:EIP8394]
+          execution_requests_buffer.legacy_builder_deposits = SSZ.decode(
+            request_payload,
+            typeof(execution_requests_buffer.legacy_builder_deposits))
         elif consensusFork >= ConsensusFork.Gloas:
           execution_requests_buffer.builder_deposits = SSZ.decode(
             request_payload, typeof(execution_requests_buffer.builder_deposits))
@@ -272,8 +275,27 @@ func decodePayloadRequests(
             typeof(execution_requests_buffer.builder_pq_registrations))
         else:
           return err("Execution layer invalid request type")
+      # [New in Izar:EIP8394]
+      of VALIDATOR_DEPOSIT_REQUEST_TYPE:
+        when consensusFork >= ConsensusFork.Izar:
+          execution_requests_buffer.validator_deposits = SSZ.decode(
+            request_payload,
+            typeof(execution_requests_buffer.validator_deposits))
+        else:
+          return err("Execution layer invalid request type")
+      # [New in Izar:EIP8394]
+      of BUILDER_DEPOSIT_REQUEST_TYPE_IZAR:
+        when consensusFork >= ConsensusFork.Izar:
+          execution_requests_buffer.builder_deposits = SSZ.decode(
+            request_payload, typeof(execution_requests_buffer.builder_deposits))
+        else:
+          return err("Execution layer invalid request type")
       else:
         return err("Execution layer invalid request type")
+
+    when consensusFork >= ConsensusFork.Izar:
+      verify_execution_requests_limits(execution_requests_buffer).isOkOr:
+        return err($error)
 
     ok execution_requests_buffer
   except SerializationError:
@@ -296,13 +318,13 @@ func makeExecutionPayloadEnvelope*(
   )
 
 func makeSignedExecutionPayloadBid(
+    consensusFork: static ConsensusFork,
     executionPayload: gloas.ExecutionPayload,
-    execution_requests: gloas.ExecutionRequests | heze.ExecutionRequests |
-                        izar.ExecutionRequests,
+    execution_requests: consensusFork.ExecutionRequests,
     blob_kzg_commitments: gloas.KzgCommitments,
     parentBlockRoot: Eth2Digest,
     slot: Slot,
-): gloas.SignedExecutionPayloadBid =
+): consensusFork.SignedExecutionPayloadBid =
   let bid = gloas.ExecutionPayloadBid(
     parent_block_hash: executionPayload.parent_hash,
     parent_block_root: parentBlockRoot,
@@ -317,10 +339,20 @@ func makeSignedExecutionPayloadBid(
     blob_kzg_commitments: blob_kzg_commitments,
     execution_requests_root: hash_tree_root(execution_requests),
   )
-  gloas.SignedExecutionPayloadBid(
+  consensusFork.SignedExecutionPayloadBid(
     message: bid,
-    signature: ValidatorSig.infinity()
+    signature:
+      when consensusFork >= ConsensusFork.Izar:
+        # [Modified in Izar:EIP8530]
+        (static(default(XMSSSignature)))
+      else:
+        ValidatorSig.infinity()
   )
+
+func blockConsensusValue(r: BlockRewards): UInt256 {.noinit.} =
+  # Returns value of `block-consensus-value` in Wei units.
+  u256(r.attestations + r.sync_aggregate +
+    r.proposer_slashings + r.attester_slashings) * static(u256(1000000000))
 
 proc makeEngineBlock*(
     node: BeaconNode,
@@ -328,7 +360,7 @@ proc makeEngineBlock*(
     state: var ForkyHashedBeaconState,
     cache: var StateCache,
     validator_index: ValidatorIndex,
-    randao_reveal: ValidatorSig,
+    randao_reveal: consensusFork.RandaoReveal,
     graffiti: GraffitiBytes,
     head: BlockRef,
     slot: Slot,
@@ -336,25 +368,29 @@ proc makeEngineBlock*(
     execution_requests: consensusFork.ExecutionRequests,
     parent_execution_requests: consensusFork.ExecutionRequests,
     verification_flags: UpdateFlags,
-    builderBid: Opt[gloas.SignedExecutionPayloadBid] = Opt.none(
-      gloas.SignedExecutionPayloadBid),
+    builderBid: Opt[consensusFork.SignedExecutionPayloadBid] = Opt.none(
+      consensusFork.SignedExecutionPayloadBid),
 ): EngineBlockResult[consensusFork.BeaconBlock, consensusFork.BlobsBundle] =
   let
     attestations = node.attestationPool[].getAttestationsForBlock(state, cache)
     exits = node.validatorChangePool[].getBeaconBlockValidatorChanges(
       node.dag.cfg, state.data
     )
-    sync_aggregate = node.syncCommitteeMsgPool[].produceSyncAggregate(head.bid, slot)
+    sync_aggregate =
+      when consensusFork < ConsensusFork.Izar:
+        node.syncCommitteeMsgPool[].produceSyncAggregate(head.bid, slot)
+      else:
+        (static(default(SyncAggregate)))
     signed_execution_payload_bid =
       when consensusFork >= ConsensusFork.Gloas:
         builderBid.valueOr:
           makeSignedExecutionPayloadBid(
-            eps.executionPayload, execution_requests, eps.kzg_commitments,
-            state.latest_block_root, slot)
+            consensusFork, eps.executionPayload, execution_requests,
+            eps.kzg_commitments, state.latest_block_root, slot)
       else:
         default(gloas.SignedExecutionPayloadBid)
     payload_attestations =
-      when consensusFork >= ConsensusFork.Gloas:
+      when consensusFork in ConsensusFork.Gloas ..< ConsensusFork.Izar:
         node.payloadAttestationPool[].getPayloadAttestationsForBlock(
           slot, state.latest_block_root)
       else:
@@ -399,12 +435,13 @@ proc makeEngineBlock*(
 proc getSeenProposerPreferences*(
     node: BeaconNode, parent: BlockId,
     proposalSlot: Slot): Opt[ProposerPreferences] =
+  debugIzarComment "Izar proposer preferences never found"
   node.processor.seenProposerPreferences.getProposerPreferences(
     node.dag.get_dependent_root(parent, proposalSlot), proposalSlot)
 
 proc getProposerPreferences(
     node: BeaconNode, preferences: Opt[ProposerPreferences],
-    proposalSlot: Slot, proposerPubkey: ValidatorPubKey,
+    proposalSlot: Slot, proposerPubkey: ValidatorPubKey | XMSSPubkey,
     proposerIndex: Opt[ValidatorIndex]): ProposerPreferences =
   preferences.valueOr:
     debugHezeComment "rm fee and gas fallback"
@@ -419,7 +456,6 @@ proc getExecutionPayload*(
     head: BlockRef,
     proposalState: ref ForkedHashedBeaconState,
     validator_index: ValidatorIndex,
-    validator_pubkey: ValidatorPubKey,
     preferences: Opt[ProposerPreferences],
     should_extend_payload: bool,
 ): Future[Opt[EngineBid[consensusFork]]] {.async: (raises: [CancelledError]).} =
@@ -428,7 +464,9 @@ proc getExecutionPayload*(
   template forkyState(): untyped =
     proposalState[].forky(consensusFork)
 
-  let slot = forkyState.data.slot
+  let
+    slot = forkyState.data.slot
+    validator_pubkey = forkyState.data.validators.item(validator_index).pubkey
   when consensusFork >= ConsensusFork.Gloas:
     let
       preferences = node.getProposerPreferences(
@@ -876,7 +914,7 @@ proc collectBids*(
         nil
 
     enginePayloadFut = node.getExecutionPayload(
-      consensusFork, head, proposalState, validator_index, validator_pubkey,
+      consensusFork, head, proposalState, validator_index,
       Opt.none(ProposerPreferences), false,
     )
 
@@ -1098,26 +1136,43 @@ proc selectBestBidFromRequests*(
 
   node.selectBestBid(engineBlockValue, candidates)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/validator.md#parent-execution-requests
-# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/validator.md#parent-execution-requests
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/validator.md#parent-execution-requests
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/heze/validator.md#parent-execution-requests
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/validator.md#parent-execution-requests
 proc getParentExecutionRequests*(
-    node: BeaconNode, consensusFork: static ConsensusFork, parentId: BlockId
+    dag: ChainDAGRef, consensusFork: static ConsensusFork, parentId: BlockId
 ): Opt[consensusFork.ExecutionRequests] =
   static: doAssert consensusFork >= ConsensusFork.Gloas
   let parentEpoch = parentId.slot.epoch()
-  if parentEpoch < node.dag.cfg.GLOAS_FORK_EPOCH:
+  if parentEpoch < dag.cfg.GLOAS_FORK_EPOCH:
     # For parent in pre-Gloas, we should extend the payload with empty
     # execution requests.
     return ok(default(consensusFork.ExecutionRequests))
 
-  when consensusFork >= ConsensusFork.Heze:
-    debugIzarComment "Izar parent envelopes"
-    if parentEpoch >= node.dag.cfg.HEZE_FORK_EPOCH:
-      let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
+  when consensusFork >= ConsensusFork.Izar:
+    if parentEpoch >= dag.cfg.IZAR_FORK_EPOCH:
+      let envelope = ? dag.db.getExecutionPayloadEnvelope(
+        ConsensusFork.Izar, parentId.root)
+      ok(envelope.message.execution_requests)
+    else:
+      let envelope = ? dag.db.getExecutionPayloadEnvelope(
+        ConsensusFork.Heze, parentId.root)
+      template requests: untyped = envelope.message.execution_requests
+      ok(izar.ExecutionRequests(
+        deposits: requests.deposits,
+        withdrawals: requests.withdrawals,
+        consolidations: requests.consolidations,
+        legacy_builder_deposits: requests.builder_deposits,
+        builder_exits: requests.builder_exits,
+        validator_pq_registrations: requests.validator_pq_registrations,
+        builder_pq_registrations: requests.builder_pq_registrations))
+  elif consensusFork >= ConsensusFork.Heze:
+    if parentEpoch >= dag.cfg.HEZE_FORK_EPOCH:
+      let envelope = ? dag.db.getExecutionPayloadEnvelope(
         ConsensusFork.Heze, parentId.root)
       ok(envelope.message.execution_requests)
     else:
-      let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
+      let envelope = ? dag.db.getExecutionPayloadEnvelope(
         ConsensusFork.Gloas, parentId.root)
       template requests: untyped = envelope.message.execution_requests
       ok(heze.ExecutionRequests(
@@ -1127,7 +1182,7 @@ proc getParentExecutionRequests*(
         builder_deposits: requests.builder_deposits,
         builder_exits: requests.builder_exits))
   else:
-    let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
+    let envelope = ? dag.db.getExecutionPayloadEnvelope(
       consensusFork, parentId.root)
     ok(envelope.message.execution_requests)
 
@@ -1135,7 +1190,7 @@ proc makeBlockAndMaybeEnvelopeForHeadAndSlot*(
     node: BeaconNode,
     consensusFork: static ConsensusFork,
     validator_index: ValidatorIndex,
-    randao_reveal: ValidatorSig,
+    randao_reveal: consensusFork.RandaoReveal,
     graffiti: GraffitiBytes,
     head: BlockRef,
     slot: Slot,
@@ -1170,14 +1225,13 @@ proc makeBlockAndMaybeEnvelopeForHeadAndSlot*(
   let
     shouldExtendPayload = node.attestationPool[].forkChoice.should_build_on_full(
       node.dag, head, node.dag.headPayloadFull, slot)
-    proposerKey = node.dag.validatorKey(validator_index).get().toPubKey()
 
     # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/validator.md#parent-execution-requests
     parentExecutionRequests =
       if shouldExtendPayload:
         let
           parentId = state[].latest_block_id
-          parentRequests = node.getParentExecutionRequests(
+          parentRequests = node.dag.getParentExecutionRequests(
               consensusFork, parentId).valueOr:
             return err("Proposal parent payload is missing")
         apply_parent_execution_payload(
@@ -1191,48 +1245,64 @@ proc makeBlockAndMaybeEnvelopeForHeadAndSlot*(
       else:
         default(consensusFork.ExecutionRequests)
 
-    executionHead = proposalExecutionHead(state[].forky(consensusFork).data)
-    parentBlockHash =
-      if shouldExtendPayload:
-        executionHead
-      else:
-        state[].forky(consensusFork).data
-          .latest_execution_payload_bid.parent_block_hash
-    parentBlockRoot =
-      state[].forky(consensusFork).data.get_block_root_at_slot(slot - 1)
-
-  let builderFuts = builderConfig.builders.mapIt:
-    node.getBuilderExecutionPayloadBid(
-      consensusFork, state, string.fromBytes(it.url.asSeq()), it.auth, slot,
-      parentBlockHash, parentBlockRoot, proposerKey, Opt.some(validator_index))
+  when consensusFork < ConsensusFork.Izar:
+    let
+      proposerKey = state[].forky(consensusFork).data
+        .validators.item(validator_index).pubkey
+      executionHead = proposalExecutionHead(state[].forky(consensusFork).data)
+      parentBlockHash =
+        if shouldExtendPayload:
+          executionHead
+        else:
+          state[].forky(consensusFork).data
+            .latest_execution_payload_bid.parent_block_hash
+      parentBlockRoot =
+        state[].forky(consensusFork).data.get_block_root_at_slot(slot - 1)
+      builderFuts = builderConfig.builders.mapIt:
+        node.getBuilderExecutionPayloadBid(
+          consensusFork, state, string.fromBytes(it.url.asSeq()), it.auth, slot,
+          parentBlockHash, parentBlockRoot, proposerKey,
+          Opt.some(validator_index))
+  else:
+    debugIzarComment "request Izar builder bids"
 
   let engineBidOpt = await node.getExecutionPayload(
-    consensusFork, head, state, validator_index, proposerKey,
+    consensusFork, head, state, validator_index,
     node.getSeenProposerPreferences(head.bid, slot), shouldExtendPayload)
   if engineBidOpt.isNone:
-    for fut in builderFuts:
-      fut.cancelSoon()
+    when consensusFork < ConsensusFork.Izar:
+      for fut in builderFuts:
+        fut.cancelSoon()
+    else:
+      debugIzarComment "cancel Izar builder bid requests"
     return err("Engine payload is not available")
   let engineBid = engineBidOpt.get()
 
+  when consensusFork < ConsensusFork.Izar:
+    let
+      payloadAvailability = node.dag.payloadAvailability(head, executionHead)
+      poolBid =
+        if payloadAvailability.isSome:
+          node.executionPayloadBidPool[].getHighestBidForProposalState(
+            state[].forky(consensusFork).data, payloadAvailability.unsafeGet)
+        else:
+          Opt.none gloas.SignedExecutionPayloadBid
+
+      selected = await node.selectBestBidFromRequests(
+        state[].forky(consensusFork).data.builders, builderConfig,
+        engineBid.eps.blockValue, poolBid, builderFuts)
+      selectedBuilderBid =
+        if selected.isSome:
+          Opt.some(selected.get.bid)
+        else:
+          Opt.none(gloas.SignedExecutionPayloadBid)
+  else:
+    debugIzarComment "select from Izar builder bids"
+    const
+      selected = Opt.none(SelectedBid)
+      selectedBuilderBid = Opt.none(izar.SignedExecutionPayloadBid)
+
   let
-    payloadAvailability = node.dag.payloadAvailability(head, executionHead)
-    poolBid =
-      if payloadAvailability.isSome:
-        node.executionPayloadBidPool[].getHighestBidForProposalState(
-          state[].forky(consensusFork).data, payloadAvailability.unsafeGet)
-      else:
-        Opt.none gloas.SignedExecutionPayloadBid
-
-    selected = await node.selectBestBidFromRequests(
-      state[].forky(consensusFork).data.builders, builderConfig,
-      engineBid.eps.blockValue, poolBid, builderFuts)
-    selectedBuilderBid =
-      if selected.isSome:
-        Opt.some(selected.get.bid)
-      else:
-        Opt.none(gloas.SignedExecutionPayloadBid)
-
     verificationFlags =
       if shouldExtendPayload: {skipApplyParentExecutionPayload} else: {}
     engineBlock = node.makeEngineBlock(

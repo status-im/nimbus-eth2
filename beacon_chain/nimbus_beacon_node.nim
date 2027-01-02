@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -903,7 +903,12 @@ proc init*(
     path = config.validatorsDir()
 
   func getValidatorAndIdx(pubkey: ValidatorPubKey): Opt[ValidatorAndIndex] =
-    getValidator(dag.headState.validators, pubkey)
+    withState(dag.headState):
+      when consensusFork < ConsensusFork.Izar:
+        getValidator(forkyState.data.validators.asSeq(), pubkey)
+      else:
+        debugIzarComment "validator lookup needs XMSS pubkeys"
+        Opt.none ValidatorAndIndex
 
   func getCapellaForkVersion(): Opt[presets.Version] =
     Opt.some(metadata.cfg.CAPELLA_FORK_VERSION)
@@ -1027,7 +1032,7 @@ proc updateAttestationSubnetHandlers(node: BeaconNode, slot: Slot) =
       node.consensusManager[].actionTracker.stabilitySubnets(
         node.dag.cfg.consensusForkAtEpoch(slot.epoch), slot)
     subnets = aggregateSubnets + stabilitySubnets
-    validatorsCount = node.dag.headState.validators.lenu64
+    validatorsCount = node.dag.headState.validatorsLen
 
   node.network.updateStabilitySubnetMetadata(stabilitySubnets)
 
@@ -1117,7 +1122,7 @@ proc updateEnvelopeGossipStatus*(
 
 proc addPhase0MessageHandlers(
     node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
-  let validatorsCount = node.dag.headState.validators.lenu64
+  let validatorsCount = node.dag.headState.validatorsLen
   node.network.subscribe(
     getAttesterSlashingsTopic(forkDigest),
     getAttesterSlashingTopicParams(node.dag.timeParams))
@@ -1224,7 +1229,7 @@ proc addAltairMessageHandlers(
   # replaced as usual by trackSyncCommitteeTopics, which runs at slot end.
   let
     syncnets = node.getSyncCommitteeSubnets(slot.epoch)
-    validatorsCount = node.dag.headState.validators.lenu64
+    validatorsCount = node.dag.headState.validatorsLen
 
   for subcommitteeIdx in SyncSubcommitteeIndex:
     if syncnets[subcommitteeIdx]:
@@ -1270,7 +1275,7 @@ proc addGloasMessageHandlers(
 proc addIzarMessageHandlers(
     node: BeaconNode, forkDigest: ForkDigest, slot: Slot) =
   let attestersCount = min(
-    node.dag.headState.validators.lenu64,
+    node.dag.headState.validatorsLen,
     node.dag.cfg.CORE_SIZE + node.dag.cfg.ORBIT_SIZE)
 
   node.network.subscribe(
@@ -1373,7 +1378,7 @@ proc updateSyncCommitteeTopics(node: BeaconNode, slot: Slot) =
       syncnets - node.network.metadata.syncnets
     oldSyncnets =
       node.network.metadata.syncnets - syncnets
-    validatorsCount = node.dag.headState.validators.lenu64
+    validatorsCount = node.dag.headState.validatorsLen
 
   for subcommitteeIdx in SyncSubcommitteeIndex:
     doAssert not (newSyncnets[subcommitteeIdx] and

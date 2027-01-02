@@ -39,6 +39,18 @@ AllTests-mainnet
 + EL-invalid payload only invalidates the FULL variant                                       OK
 + Stored payload envelopes are replayed into fork choice on restart                          OK
 ```
+## Attestation pool izar processing [Preset: mainnet]
+```diff
++ Can add and retrieve simple izar attestations [Preset: mainnet]                            OK
++ Committees without votes are left out [Preset: mainnet]                                    OK
++ Orbit signature limit [Preset: mainnet]                                                    OK
++ Signature limit [Preset: mainnet]                                                          OK
++ Signatures verify in the order of the validators [Preset: mainnet]                         OK
++ The data with the most votes goes first [Preset: mainnet]                                  OK
++ Votes of the previous epoch [Preset: mainnet]                                              OK
++ Votes that a block cannot include are skipped [Preset: mainnet]                            OK
++ Votes that are on chain are skipped [Preset: mainnet]                                      OK
+```
 ## Backfill
 ```diff
 + Backfill to genesis                                                                        OK
@@ -132,6 +144,7 @@ AllTests-mainnet
 + builderBetterBid(builderBoostFactor) test                                                  OK
 + builderBetterBid(localBlockValueBoost) with Gwei-to-Wei conversion                         OK
 + checkProposerPreferences                                                                   OK
++ getParentExecutionRequests                                                                 OK
 ```
 ## Blinded block conversions
 ```diff
@@ -699,6 +712,10 @@ AllTests-mainnet
 ```diff
 + validateBeaconBlock - Proposer equivocation                                                OK
 ```
+## Gossip validation - Izar
+```diff
++ validateVoluntaryExit                                                                      OK
+```
 ## Graffiti management [Beacon Node] [Preset: mainnet]
 ```diff
 + Configuring the graffiti [Beacon Node] [Preset: mainnet]                                   OK
@@ -742,11 +759,23 @@ AllTests-mainnet
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
 ```
+## Izar block production
+```diff
++ Engine blocks and their envelopes are valid                                                OK
++ Payload preparation for the next proposer                                                  OK
+```
+## Izar execution requests
+```diff
++ All request types                                                                          OK
++ Deposit request bounds                                                                     OK
++ Deposit request encoding                                                                   OK
+```
 ## Izar proposer keys
 ```diff
 + Backfill from an Izar checkpoint                                                           OK
 + Backfill of blocks before Izar stops without BLS keys                                      OK
 + First Izar proposers while the head is from before Izar                                    OK
++ Izar block as head, including after a restart                                              OK
 ```
 ## Key splitting
 ```diff
@@ -1270,6 +1299,7 @@ AllTests-mainnet
 ```
 ## Spec helpers
 ```diff
++ StateCache.prune                                                                           OK
 + build_proof - BeaconState                                                                  OK
 + get_default_auth_data                                                                      OK
 + integer_squareroot                                                                         OK

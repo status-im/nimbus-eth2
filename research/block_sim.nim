@@ -38,13 +38,15 @@ from ../beacon_chain/consensus_object_pools/sync_committee_msg_pool import
   SyncCommitteeMsgPool, addContribution, addSyncCommitteeMessage, init,
   produceContribution, produceSyncAggregate, pruneData
 from ../beacon_chain/fork_choice/fork_choice import on_execution_payload
+from ../beacon_chain/spec/leanxmss/signing import LeanXmssSecretKey
 from ../beacon_chain/spec/beaconstate import
   get_beacon_committee, get_beacon_proposer_index, get_committee_count_per_slot,
   get_committee_indices, get_ptc, latest_block_root
 from ../tests/testbcutil import addHeadBlock, willSelectNewHead
 from ../tests/testblockutil import
   BlobsBundle, makeAttestationData, makeExecutionPayloadForSigning,
-  MockPrivKeys, MockXmssPubKeys, `[]`
+  MockPrivKeys, MockXmssPrivKeys, MockXmssPubKeys, get_vrf_proof, get_vrf_root,
+  `[]`
 
 type Timers = enum
   tBlock = "Process non-epoch slot with block"
@@ -55,6 +57,20 @@ type Timers = enum
   tSyncCommittees = "Produce sync committee actions"
   tReplay = "Replay all produced blocks"
   tPayloadAttestations = "Produce payload attestations"
+
+type AttestationSigningTask = object
+  fork: Fork
+  genesis_validators_root: Eth2Digest
+  privKey: LeanXmssSecretKey
+  leaf_index: uint64
+  attestation: izar.SingleAttestation
+
+func signAttestation(task: ptr AttestationSigningTask): bool =
+  task[].attestation.signature = get_attestation_signature(
+      task[].fork, task[].genesis_validators_root, task[].attestation.data,
+      task[].privKey, task[].leaf_index).valueOr:
+    return false
+  true
 
 # TODO confutils is an impenetrable black box. how can a help text be added here?
 cli do(
@@ -106,9 +122,16 @@ cli do(
     timers: array[Timers, RunningStat]
     attesters: RunningStat
     r = initRand(1)
+    xmssLeafCounters = newSeq[uint64](validators)
   let tmpState = assignClone(dag.headState)
 
   let replayState = assignClone(dag.headState)
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/validator.md#new-get_next_xmss_leaf_index
+  func get_next_xmss_leaf_index(validator_index: ValidatorIndex): uint64 =
+    let leaf_index = xmssLeafCounters[validator_index]
+    xmssLeafCounters[validator_index] += 1
+    leaf_index
 
   proc handleAttestations(slot: Slot) =
     let attestationHead = dag.head.atSlot(slot)
@@ -119,6 +142,7 @@ cli do(
         genesis_validators_root = dag.genesis_validators_root
         committees_per_slot =
           get_committee_count_per_slot(updatedState, slot.epoch, cache)
+      var signingTasks: seq[AttestationSigningTask]
 
       for committee_index in get_committee_indices(committees_per_slot):
         let committee = get_beacon_committee(updatedState, slot, committee_index, cache)
@@ -127,6 +151,19 @@ cli do(
           if rand(r, 1.0) <= attesterRatio:
             if tmpState.kind < ConsensusFork.Electra:
               discard # no longer supported
+            elif tmpState.kind >= ConsensusFork.Izar:
+              signingTasks.add AttestationSigningTask(
+                fork: fork,
+                genesis_validators_root: genesis_validators_root,
+                privKey: MockXmssPrivKeys[validator_index.uint64],
+                leaf_index: get_next_xmss_leaf_index(validator_index),
+                attestation: izar.SingleAttestation(
+                  committee_index: committee_index.uint64,
+                  attester_index: validator_index.uint64,
+                  data: makeAttestationData(
+                    updatedState, slot,
+                    dag.attestationDataIndex(attestationHead.blck, slot),
+                    bid.root)))
             else:
               let
                 data = makeAttestationData(
@@ -150,6 +187,16 @@ cli do(
                 index_in_committee,
                 sig,
                 data.slot.start_beacon_time(cfg.timeParams))
+
+      var signed: seq[Flowvar[bool]]
+      for task in signingTasks.mitems:
+        signed.add taskpool.spawn signAttestation(addr task)
+      for i, res in signed.mpairs:
+        doAssert sync(move(res))
+        template attestation: untyped = signingTasks[i].attestation
+        attPool.addAttestation(
+          attestation, MockXmssPubKeys[attestation.attester_index],
+          slot.start_beacon_time(cfg.timeParams))
     do:
       raiseAssert "withUpdatedState failed"
 
@@ -281,7 +328,7 @@ cli do(
   # See: https://github.com/nim-lang/Nim/issues/20811
   let blockRatio = blockRatio
   var
-    hezeRequests: heze.ExecutionRequests
+    parentPQRegistrations: heze.ValidatorPQRegistrationRequests
     numPQRegistrationRequests = 0'u64
 
   proc proposeBlock(
@@ -295,21 +342,25 @@ cli do(
     let
       slot = state.data.slot
       proposerIdx = get_beacon_proposer_index(state.data, cache, slot).get()
-      privKey = MockPrivKeys[proposerIdx]
-      randao_reveal = get_epoch_signature(
-        state.data.fork, state.data.genesis_validators_root, slot.epoch, privKey
-      )
-      attestations =
+      privKey =
         when consensusFork >= ConsensusFork.Izar:
-          debugIzarComment "needs Izar attestation pool"
-          newSeq[electra.Attestation]()
+          MockXmssPrivKeys[proposerIdx.uint64]
         else:
-          attPool.getAttestationsForBlock(state, cache)
+          MockPrivKeys[proposerIdx]
+      randao_reveal =
+        when consensusFork >= ConsensusFork.Izar:
+          get_vrf_proof(proposerIdx, slot)
+        else:
+          get_epoch_signature(
+            state.data.fork, state.data.genesis_validators_root, slot.epoch,
+            privKey).toValidatorSig()
+      attestations = attPool.getAttestationsForBlock(state, cache)
       sync_aggregate = syncCommitteePool[].produceSyncAggregate(dag.head.bid, slot)
 
       parent_execution_requests =
-        when consensusFork == ConsensusFork.Heze:
-          hezeRequests
+        when consensusFork >= ConsensusFork.Heze:
+          consensusFork.ExecutionRequests(
+            validator_pq_registrations: parentPQRegistrations)
         else:
           (static(default(consensusFork.ExecutionRequests)))
       execution_requests =
@@ -340,8 +391,11 @@ cli do(
               execution_payment: 0.Gwei,
               blob_kzg_commitments: default(gloas.KzgCommitments),
               execution_requests_root: hash_tree_root(execution_requests))
-          gloas.SignedExecutionPayloadBid(
-            message: bid, signature: ValidatorSig.infinity())
+          when consensusFork >= ConsensusFork.Izar:
+            izar.SignedExecutionPayloadBid(message: bid)
+          else:
+            gloas.SignedExecutionPayloadBid(
+              message: bid, signature: ValidatorSig.infinity())
         else:
           default(gloas.SignedExecutionPayloadBid)
 
@@ -358,7 +412,7 @@ cli do(
         state,
         cache,
         proposerIdx,
-        randao_reveal.toValidatorSig(),
+        randao_reveal,
         default(Eth1Data),
         default(GraffitiBytes),
         attestations,
@@ -380,7 +434,10 @@ cli do(
     # Careful, state no longer valid after here because of the await..
     newBlock.signature = withTimerRet(timers[tSignBlock]):
       when consensusFork >= ConsensusFork.Izar:
-        default(XMSSSignature)
+        get_block_signature(
+          state.data.fork, state.data.genesis_validators_root, newBlock.message.slot,
+          blockRoot, privKey, get_next_xmss_leaf_index(proposerIdx)
+        ).expect("unused leaf")
       else:
         get_block_signature(
           state.data.fork, state.data.genesis_validators_root, newBlock.message.slot,
@@ -418,7 +475,10 @@ cli do(
           message: envelope,
           signature:
             when consensusFork >= ConsensusFork.Izar:
-              (static(default(XMSSSignature)))
+              get_execution_payload_envelope_signature(
+                state.data.fork, state.data.genesis_validators_root, slot.epoch,
+                envelope, privKey, get_next_xmss_leaf_index(proposerIdx)
+              ).expect("unused leaf")
             else:
               get_execution_payload_envelope_signature(
                 state.data.fork, state.data.genesis_validators_root, slot.epoch,
@@ -437,7 +497,9 @@ cli do(
         numPQRegistrationRequests
       numPQRegistrationRequests +=
         execution_requests.validator_pq_registrations.lenu64
-      hezeRequests = execution_requests
+
+    when consensusFork >= ConsensusFork.Heze:
+      parentPQRegistrations = execution_requests.validator_pq_registrations
 
     if dag.needStateCachesAndForkChoicePruning():
       dag.pruneStateCachesDAG()
@@ -445,12 +507,14 @@ cli do(
 
   # Precache generated XMSS pubkeys
   if Slot(slots).epoch >= cfg.HEZE_FORK_EPOCH:
+    discard get_vrf_root(0)
     for i in 0'u64 ..< validators:
       discard MockXmssPubKeys[i]
 
   for i in 0 ..< slots:
     let
       slot = Slot(i + 1)
+      consensusFork = cfg.consensusForkAtEpoch(slot.epoch)
       t = if slot.is_epoch: tEpoch else: tBlock
 
     if blockRatio > 0.0:
@@ -467,10 +531,10 @@ cli do(
     if attesterRatio > 0.0:
       withTimer(timers[tAttest]):
         handleAttestations(slot)
-    if syncCommitteeRatio > 0.0:
+    if syncCommitteeRatio > 0.0 and consensusFork < ConsensusFork.Izar:
       withTimer(timers[tSyncCommittees]):
         handleSyncCommitteeActions(slot)
-    if payloadAttestationRatio > 0.0:
+    if payloadAttestationRatio > 0.0 and consensusFork < ConsensusFork.Izar:
       withTimer(timers[tPayloadAttestations]):
         handlePayloadAttestations(slot)
 

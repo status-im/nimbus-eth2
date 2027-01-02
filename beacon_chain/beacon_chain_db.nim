@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -1446,21 +1446,21 @@ proc getStateOnlyMutableValidators(
   # TODO rollback is needed to deal with bug - use `noRollback` to ignore:
   #      https://github.com/nim-lang/Nim/issues/14126
   const consensusFork = typeof(output).kind
-  let
-    # The validators that `output` already has can only be left alone when
-    # they're the same on every branch - which those of a state that's been
-    # there since before Gloas was finalized needn't be either
-    prevNumShared =
+  # The validators that `output` already has can only be left alone when
+  # they're the same on every branch - which those of a state that's been
+  # there since before Gloas was finalized needn't be either
+  when consensusFork < ConsensusFork.Izar:
+    let prevNumShared =
       case gloasValidators
       of GloasValidators.Differ, GloasValidators.JustFinalized:
         finalizedValidatorCount(output)
       of GloasValidators.BeforeFork, GloasValidators.Finalized:
         output.validators.len
-    getResult =
-      when consensusFork >= ConsensusFork.Bellatrix:
-        store.getSZSSZ(key, toBeaconStateNoImmutableValidators(output))
-      else:
-        store.getSnappySSZ(key, toBeaconStateNoImmutableValidators(output))
+  let getResult =
+    when consensusFork >= ConsensusFork.Bellatrix:
+      store.getSZSSZ(key, toBeaconStateNoImmutableValidators(output))
+    else:
+      store.getSnappySSZ(key, toBeaconStateNoImmutableValidators(output))
 
   case getResult
   of GetResult.found:
