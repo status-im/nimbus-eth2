@@ -1120,26 +1120,43 @@ proc selectBestBidFromRequests*(
 
   node.selectBestBid(engineBlockValue, candidates)
 
-# https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/specs/gloas/validator.md#parent-execution-requests
-# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/validator.md#parent-execution-requests
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/gloas/validator.md#parent-execution-requests
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/heze/validator.md#parent-execution-requests
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/validator.md#parent-execution-requests
 proc getParentExecutionRequests*(
-    node: BeaconNode, consensusFork: static ConsensusFork, parentId: BlockId
+    dag: ChainDAGRef, consensusFork: static ConsensusFork, parentId: BlockId
 ): Opt[consensusFork.ExecutionRequests] =
   static: doAssert consensusFork >= ConsensusFork.Gloas
   let parentEpoch = parentId.slot.epoch()
-  if parentEpoch < node.dag.cfg.GLOAS_FORK_EPOCH:
+  if parentEpoch < dag.cfg.GLOAS_FORK_EPOCH:
     # For parent in pre-Gloas, we should extend the payload with empty
     # execution requests.
     return ok(default(consensusFork.ExecutionRequests))
 
-  when consensusFork >= ConsensusFork.Heze:
-    debugIzarComment "Izar parent envelopes"
-    if parentEpoch >= node.dag.cfg.HEZE_FORK_EPOCH:
-      let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
+  when consensusFork >= ConsensusFork.Izar:
+    if parentEpoch >= dag.cfg.IZAR_FORK_EPOCH:
+      let envelope = ? dag.db.getExecutionPayloadEnvelope(
+        ConsensusFork.Izar, parentId.root)
+      ok(envelope.message.execution_requests)
+    else:
+      let envelope = ? dag.db.getExecutionPayloadEnvelope(
+        ConsensusFork.Heze, parentId.root)
+      template requests: untyped = envelope.message.execution_requests
+      ok(izar.ExecutionRequests(
+        deposits: requests.deposits,
+        withdrawals: requests.withdrawals,
+        consolidations: requests.consolidations,
+        legacy_builder_deposits: requests.builder_deposits,
+        builder_exits: requests.builder_exits,
+        validator_pq_registrations: requests.validator_pq_registrations,
+        builder_pq_registrations: requests.builder_pq_registrations))
+  elif consensusFork >= ConsensusFork.Heze:
+    if parentEpoch >= dag.cfg.HEZE_FORK_EPOCH:
+      let envelope = ? dag.db.getExecutionPayloadEnvelope(
         ConsensusFork.Heze, parentId.root)
       ok(envelope.message.execution_requests)
     else:
-      let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
+      let envelope = ? dag.db.getExecutionPayloadEnvelope(
         ConsensusFork.Gloas, parentId.root)
       template requests: untyped = envelope.message.execution_requests
       ok(heze.ExecutionRequests(
@@ -1149,7 +1166,7 @@ proc getParentExecutionRequests*(
         builder_deposits: requests.builder_deposits,
         builder_exits: requests.builder_exits))
   else:
-    let envelope = ? node.dag.db.getExecutionPayloadEnvelope(
+    let envelope = ? dag.db.getExecutionPayloadEnvelope(
       consensusFork, parentId.root)
     ok(envelope.message.execution_requests)
 
@@ -1199,7 +1216,7 @@ proc makeBlockAndMaybeEnvelopeForHeadAndSlot*(
       if shouldExtendPayload:
         let
           parentId = state[].latest_block_id
-          parentRequests = node.getParentExecutionRequests(
+          parentRequests = node.dag.getParentExecutionRequests(
               consensusFork, parentId).valueOr:
             return err("Proposal parent payload is missing")
         apply_parent_execution_payload(
