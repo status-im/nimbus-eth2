@@ -359,7 +359,7 @@ func get_total_core_balance*(
     return tab
 
 # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.7/specs/electra/beacon-chain.md#new-get_balance_churn_limit
-func get_balance_churn_limit(
+func get_balance_churn_limit*(
     cfg: RuntimeConfig,
     state: electra.BeaconState | fulu.BeaconState,
     cache: var StateCache): Gwei =
