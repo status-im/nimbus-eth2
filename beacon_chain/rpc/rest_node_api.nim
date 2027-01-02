@@ -11,7 +11,7 @@ import
   stew/byteutils,
   chronicles,
   eth/enr/enr,
-  libp2p/[multiaddress, multicodec, peerstore],
+  libp2p/[multiaddress, multicodec, peerstore, switch],
   ../version, ../beacon_node,
   ../networking/[eth2_network, peer_pool],
   ../spec/datatypes/base,
@@ -134,7 +134,7 @@ proc getDiscoveryAddresses(node: BeaconNode): seq[string] =
 
 proc getP2PAddresses(node: BeaconNode): seq[string] =
   let
-    pinfo = node.network.switch.peerInfo
+    pinfo = node.network.switch.peerInfo()
     maddress = MultiAddress.init(multiCodec("p2p"), pinfo.peerId).valueOr:
       return default(seq[string])
 
