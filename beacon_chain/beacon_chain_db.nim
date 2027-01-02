@@ -887,6 +887,8 @@ proc close*(db: BeaconChainDB) =
       discard kv.close()
   if not isNil(db.blobs):
     discard db.blobs.close()
+  if not isNil(db.envelopes):
+    discard db.envelopes.close()
   db.lcData.close()
   db.finalizedBlocks.close()
   discard db.summaries.close()
