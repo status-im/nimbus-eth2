@@ -901,7 +901,7 @@ proc validateExecutionPayload*(
       # re-gossiped to peers who may also be missing it.
       discard quarantine[].addMissing(envelope.beacon_block_root)
       envelopeQuarantine[].addUntrustedOrphan(
-        dag.finalizedHead.slot, signed_execution_payload_envelope)
+        dag.finalizedHead.slot, signed_execution_payload_envelope, wallTime)
     return errIgnore("ExecutionPayload: envelope's block has not been seen")
 
   # [IGNORE] The envelope is from a slot greater than or equal to the latest

@@ -1285,11 +1285,11 @@ proc enqueuePayload*(
               "so batch verifying is not optimized for this scenario; " &
               "TODO: non-blocking; penalize and disconnect from dishonest peers")
             dag.validateExecutionPayload(
-              self.consensusManager.quarantine, self.envelopeQuarantine, it,
-              self.getBeaconTime()).isOk()
+              self.consensusManager.quarantine, self.envelopeQuarantine,
+              it.envelope, it.arrivalTime).isOk()
 
         if index > -1:
-          orphans[index]
+          orphans[index].envelope
         else:
           self.envelopeQuarantine[].addMissing(blck.root)
           return

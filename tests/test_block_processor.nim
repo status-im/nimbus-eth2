@@ -583,6 +583,35 @@ suite "Block processor" & preset():
           quarantine, envelopeQuarantine, otherBuilder,
           wallTime).error()[0] == ValidationResult.Reject
 
+  asyncTest "Gloas pre-arrived envelope keeps its arrival time" & preset():
+    process_slots(
+      cfg, state[], start_slot(cfg.GLOAS_FORK_EPOCH),
+      cache, info, {}
+    ).expect("OK")
+
+    withState(state[]):
+      when consensusFork == ConsensusFork.Gloas:
+        let
+          engineBlock = addTestEngineBlock(
+            cfg, ConsensusFork.Gloas, forkyState, cache)
+          root = engineBlock.blck.root
+          arrivalTime = getTimeFn()
+          processor = BlockProcessor.new(
+            false, "", "", batchVerifier, consensusManager, validatorMonitor,
+            dataColumnQuarantine, gloasColumnQuarantine, envelopeQuarantine,
+            proc(): BeaconTime = arrivalTime + chronos.seconds(4))
+
+        check:
+          dag.validateExecutionPayload(
+            quarantine, envelopeQuarantine, engineBlock.envelope,
+            arrivalTime).error()[0] == ValidationResult.Ignore
+          (await processor.addBlock(
+            MsgSource.gossip, engineBlock.blck, noSidecars)).isOk()
+          envelopeQuarantine[].peekSeen(root) ==
+            Opt.some(SeenEnvelope(
+              builderIdx: engineBlock.envelope.message.builder_index,
+              time: arrivalTime, blobDataAvailable: true))
+
   asyncTest "Gloas pre-arrived wrong envelope is not seen" & preset():
     process_slots(
       cfg, state[], start_slot(cfg.GLOAS_FORK_EPOCH),
@@ -611,7 +640,7 @@ suite "Block processor" & preset():
           MockPrivKeys[engineBlock.blck.message.proposer_index]
         ).toValidatorSig()
         envelopeQuarantine[].addUntrustedOrphan(
-          dag.finalizedHead.slot, wrongPayload)
+          dag.finalizedHead.slot, wrongPayload, getTimeFn())
 
         check:
           (await processor.addBlock(
