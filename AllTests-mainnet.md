@@ -709,6 +709,10 @@ AllTests-mainnet
 ```diff
 + validateBeaconBlock - Proposer equivocation                                                OK
 ```
+## Gossip validation - Izar
+```diff
++ validateVoluntaryExit                                                                      OK
+```
 ## Graffiti management [Beacon Node] [Preset: mainnet]
 ```diff
 + Configuring the graffiti [Beacon Node] [Preset: mainnet]                                   OK
@@ -768,6 +772,7 @@ AllTests-mainnet
 + Backfill from an Izar checkpoint                                                           OK
 + Backfill of blocks before Izar stops without BLS keys                                      OK
 + First Izar proposers while the head is from before Izar                                    OK
++ Izar block as head, including after a restart                                              OK
 ```
 ## Key splitting
 ```diff

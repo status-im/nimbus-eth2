@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2022-2026 Status Research & Development GmbH
+# Copyright (c) 2022-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -1009,6 +1009,9 @@ proc initLightClientDataCache*(dag: ChainDAGRef) =
   dag.lcDataStore.cache.tailSlot = max(maxHeadSlot, targetTailSlot)
   if maxHeadSlot < dag.lcDataStore.cache.tailSlot:
     return
+  if maxHeadSlot.epoch >= dag.cfg.IZAR_FORK_EPOCH:
+    debugIzarComment "Izar currently lacks sync committees"
+    return
 
   # Import light client data for finalized period through finalized head
   let
@@ -1085,6 +1088,8 @@ proc processNewBlockForLightClient*(
   when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
     template forkyState: untyped = state.forky(consensusFork)
     dag.createLightClientUpdate(forkyState, signedBlock, parentBid)
+  elif consensusFork >= ConsensusFork.Izar:
+    debugIzarComment "Izar currently lacks sync committees"
   else:
     raiseAssert "Unreachable"  # `tailSlot` cannot be before Altair
 
@@ -1092,6 +1097,9 @@ proc processHeadChangeForLightClient*(dag: ChainDAGRef) =
   ## Update light client data to account for a new head block.
   ## Note that `dag.finalizedHead` is not yet updated when this is called.
   if not dag.shouldImportLcData:
+    return
+  if dag.head.slot.epoch >= dag.cfg.IZAR_FORK_EPOCH:
+    debugIzarComment "Izar currently lacks sync committees"
     return
   let tailSlot = dag.lcDataStore.cache.tailSlot
   if dag.head.slot < tailSlot:
@@ -1169,6 +1177,9 @@ proc processFinalizationForLightClient*(
   ## `LightClientUpdate` and `LightClientBootstrap` instances.
   ## This needs to be called whenever `finalized_checkpoint` changes.
   if not dag.shouldImportLcData:
+    return
+  if dag.head.slot.epoch >= dag.cfg.IZAR_FORK_EPOCH:
+    debugIzarComment "Izar currently lacks sync committees"
     return
   let finalizedSlot = dag.finalizedHead.slot
   if finalizedSlot < dag.lcDataStore.cache.tailSlot:
@@ -1307,21 +1318,22 @@ proc getLightClientBootstrap*(
     debug "LC bootstrap unavailable: Not finalized", blockRoot
     return default(ForkedLightClientBootstrap)
   withBlck(bdata):
-    when consensusFork >= ConsensusFork.Altair:
+    when consensusFork in ConsensusFork.Altair ..< ConsensusFork.Izar:
       const lcDataFork = lcDataForkAtConsensusFork(consensusFork)
       let header = forkyBlck.toLightClientHeader(lcDataFork)
       result = dag.getLightClientBootstrap(header)
       if result.kind > LightClientDataFork.None:
         dag.lcDataStore.db.putHeader(header)
     else:
-      debug "LC bootstrap unavailable: Block before Altair", blockRoot
+      debug "LC bootstrap unavailable: No sync committee", blockRoot
       return default(ForkedLightClientBootstrap)
 
 proc getLightClientUpdateForPeriod*(
     dag: ChainDAGRef,
     period: SyncCommitteePeriod): ForkedLightClientUpdate =
   if dag.lcDataStore.importMode == LightClientDataImportMode.OnDemand and
-      period < dag.finalizedHead.blck.slot.sync_committee_period:
+      period < dag.finalizedHead.blck.slot.sync_committee_period and
+      (period + 1).start_epoch <= dag.cfg.IZAR_FORK_EPOCH:
     if dag.initLightClientUpdateForPeriod(period).isErr:
       return default(ForkedLightClientUpdate)
   result = dag.lcDataStore.db.getBestUpdate(period)

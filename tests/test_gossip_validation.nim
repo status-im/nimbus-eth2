@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -26,7 +26,10 @@ import
   ./testutil, ./testdbutil, ./testblockutil, ./consensus_spec/fixtures_utils
 
 from std/sequtils import count, toSeq
+from stew/assign2 import assign
 from ./testbcutil import addHeadBlock
+from ../beacon_chain/consensus_object_pools/validator_change_pool import
+  ValidatorChangePool, init
 from ../beacon_chain/spec/beaconstate import
   get_proposer_dependent_root, latest_block_root
 
@@ -545,3 +548,42 @@ suite "Gossip validation - Fulu":
     check:
       added.isOk()
       validate(b2).error()[0] == ValidationResult.Ignore  # From quarantine
+
+suite "Gossip validation - Izar":
+  test "validateVoluntaryExit":
+    const numValidators = SLOTS_PER_EPOCH
+    let
+      cfg = block:
+        var cfg = genesisTestRuntimeConfig(ConsensusFork.Heze)
+        cfg.IZAR_FORK_EPOCH = Epoch(1)
+        cfg.SHARD_COMMITTEE_PERIOD = 1
+        cfg
+      dag = ChainDAGRef.init(
+        cfg, cfg.makeTestDB(numValidators),
+        newClone(ValidatorMonitor.init(cfg)), {})
+      pool = ValidatorChangePool.init(dag)
+      izarSlot = cfg.IZAR_FORK_EPOCH.start_slot
+    var
+      cache: StateCache
+      info: ForkedEpochInfo
+    for i in 0'u64 ..< numValidators:
+      var registration = heze.ValidatorPQRegistration(
+        validator_index: i, target_index: i, slot: GENESIS_SLOT)
+      assign(
+        registration.pq_data.data.toOpenArray(0, 39), MockXmssPubKeys[i].data)
+      check dag.headState.hezeData.data.validator_pq_registrations.add(
+        registration)
+
+    check:
+      cfg.process_slots(dag.headState, izarSlot, cache, info, {}).isOk()
+      dag.headState.kind == ConsensusFork.Izar
+
+    template validate(index: uint64): untyped =
+      pool.validateVoluntaryExit(
+        SignedVoluntaryExit(message: VoluntaryExit(
+          epoch: cfg.IZAR_FORK_EPOCH, validator_index: index)),
+        izarSlot.start_beacon_time(cfg.timeParams))
+
+    check:
+      validate(0).error()[0] == ValidationResult.Ignore
+      validate(numValidators).error()[0] == ValidationResult.Reject

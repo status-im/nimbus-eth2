@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2019-2026 Status Research & Development GmbH
+# Copyright (c) 2019-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at http://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at http://www.apache.org/licenses/LICENSE-2.0).
@@ -1707,7 +1707,7 @@ proc validateVoluntaryExit*(
     return errIgnore("VoluntaryExit: voluntary exit epoch is in the future")
 
   # [REJECT] The validator index is valid
-  if voluntary_exit.validator_index >= pool.dag.headState.validators.lenu64:
+  if voluntary_exit.validator_index >= pool.dag.headState.validatorsLen:
     return pool.checkedReject("VoluntaryExit: validator index out of range")
 
   withState(pool.dag.headState):
