@@ -10,6 +10,8 @@
 
 import
   unittest2,
+  ../beacon_chain/beacon_chain_db,
+  ../beacon_chain/consensus_object_pools/block_pools_types,
   ../beacon_chain/spec/eth2_apis/eth2_rest_serialization,
   ../beacon_chain/validators/block_payloads
 
@@ -152,6 +154,90 @@ suite "Beacon validators test suite":
       255'u8, gweiToWei(100), gweiToWei(100)) == false
     check builderBetterBid(
       255'u8, gweiToWei(356), gweiToWei(100)) == true
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/validator.md#parent-execution-requests
+  test "getParentExecutionRequests":
+    let cfg = block:
+      var res = defaultRuntimeConfig
+      res.GLOAS_FORK_EPOCH = 1.Epoch
+      res.HEZE_FORK_EPOCH = 2.Epoch
+      res.IZAR_FORK_EPOCH = 3.Epoch
+      res
+    let
+      db = BeaconChainDB.new("", cfg, inMemory = true)
+      dag = ChainDAGRef(cfg: cfg, db: db)
+
+      preGloasParent = BlockId(
+        slot: cfg.GLOAS_FORK_EPOCH.start_slot - 1, root: eth2digest([0'u8]))
+      gloasParent = BlockId(
+        slot: cfg.HEZE_FORK_EPOCH.start_slot - 1, root: eth2digest([1'u8]))
+      hezeParent = BlockId(
+        slot: cfg.IZAR_FORK_EPOCH.start_slot - 1, root: eth2digest([2'u8]))
+      izarParent = BlockId(
+        slot: cfg.IZAR_FORK_EPOCH.start_slot, root: eth2digest([3'u8]))
+
+      gloasRequests = gloas.ExecutionRequests(
+        deposits: @[DepositRequest(index: 1)],
+        withdrawals: @[WithdrawalRequest(amount: 2.Gwei)],
+        consolidations: @[default(ConsolidationRequest)],
+        builder_deposits: @[gloas.BuilderDepositRequest(amount: 3.Gwei)],
+        builder_exits: @[default(BuilderExitRequest)])
+      gloasRequestsInHeze = heze.ExecutionRequests(
+        deposits: gloasRequests.deposits,
+        withdrawals: gloasRequests.withdrawals,
+        consolidations: gloasRequests.consolidations,
+        builder_deposits: gloasRequests.builder_deposits,
+        builder_exits: gloasRequests.builder_exits)
+      hezeRequests = block:
+        var res = gloasRequestsInHeze
+        res.validator_pq_registrations =
+          @[default(ValidatorPQRegistrationRequest)]
+        res.builder_pq_registrations = @[default(BuilderPQRegistrationRequest)]
+        res
+      hezeRequestsInIzar = izar.ExecutionRequests(
+        deposits: hezeRequests.deposits,
+        withdrawals: hezeRequests.withdrawals,
+        consolidations: hezeRequests.consolidations,
+        legacy_builder_deposits: hezeRequests.builder_deposits,
+        builder_exits: hezeRequests.builder_exits,
+        validator_pq_registrations: hezeRequests.validator_pq_registrations,
+        builder_pq_registrations: hezeRequests.builder_pq_registrations)
+      izarRequests = block:
+        var res = hezeRequestsInIzar
+        res.validator_deposits = @[izar.ValidatorDepositRequest(amount: 4.Gwei)]
+        res.builder_deposits = @[izar.BuilderDepositRequest(amount: 5.Gwei)]
+        res
+
+    template put(
+        consensusFork: static ConsensusFork, parent: BlockId,
+        requests: untyped) =
+      db.putExecutionPayloadEnvelope(
+        consensusFork.SignedExecutionPayloadEnvelope(
+          message: consensusFork.ExecutionPayloadEnvelope(
+            execution_requests: requests, beacon_block_root: parent.root)))
+
+    check:
+      dag.getParentExecutionRequests(
+        ConsensusFork.Izar, preGloasParent).get ==
+        static(default(izar.ExecutionRequests))
+      dag.getParentExecutionRequests(ConsensusFork.Izar, hezeParent).isNone
+      dag.getParentExecutionRequests(ConsensusFork.Izar, izarParent).isNone
+
+    put(ConsensusFork.Gloas, gloasParent, gloasRequests)
+    put(ConsensusFork.Heze, hezeParent, hezeRequests)
+    put(ConsensusFork.Izar, izarParent, izarRequests)
+
+    check:
+      dag.getParentExecutionRequests(
+        ConsensusFork.Gloas, gloasParent).get == gloasRequests
+      dag.getParentExecutionRequests(
+        ConsensusFork.Heze, gloasParent).get == gloasRequestsInHeze
+      dag.getParentExecutionRequests(
+        ConsensusFork.Heze, hezeParent).get == hezeRequests
+      dag.getParentExecutionRequests(
+        ConsensusFork.Izar, hezeParent).get == hezeRequestsInIzar
+      dag.getParentExecutionRequests(
+        ConsensusFork.Izar, izarParent).get == izarRequests
 
   test "checkProposerPreferences":
     const parentGasLimit = 60_000_000'u64

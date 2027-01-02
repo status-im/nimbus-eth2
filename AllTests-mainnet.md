@@ -144,6 +144,7 @@ AllTests-mainnet
 + builderBetterBid(builderBoostFactor) test                                                  OK
 + builderBetterBid(localBlockValueBoost) with Gwei-to-Wei conversion                         OK
 + checkProposerPreferences                                                                   OK
++ getParentExecutionRequests                                                                 OK
 ```
 ## Blinded block conversions
 ```diff
