@@ -3242,15 +3242,22 @@ suite "Izar proposer keys":
       for i in 0'u64 ..< numValidators:
         var registration = heze.ValidatorPQRegistration(
           validator_index: i, target_index: i, slot: GENESIS_SLOT)
-        let pubkey = MockXmssPubKeys[i]
-        assign(registration.pq_data.data.toOpenArray(0, 39), pubkey.data)
+        template pq_data: untyped = registration.pq_data.data
+        assign(pq_data.toOpenArray(0, 39), MockXmssPubKeys[i].data)
+        assign(pq_data.toOpenArray(40, 79), get_vrf_root(i).data)
         check state.data.validator_pq_registrations.add registration
       state.root = hash_tree_root(state.data)
+
+    proc loadDag(
+        db: BeaconChainDB, importMode: LightClientDataImportMode): ChainDAGRef =
+      init(
+        ChainDAGRef, cfg, db, newClone(ValidatorMonitor.init(cfg)), {},
+        lcDataConfig = LightClientDataConfig(importMode: importMode))
 
     proc initDag(state: ForkedHashedBeaconState): ChainDAGRef =
       let db = BeaconChainDB.new("", cfg, inMemory = true)
       ChainDAGRef.preInit(db, state)
-      init(ChainDAGRef, cfg, db, newClone(ValidatorMonitor.init(cfg)), {})
+      loadDag(db, LightClientDataImportMode.OnlyNew)
 
     proc sign(
         dag: ChainDAGRef, slot: Slot, root: Eth2Digest,
@@ -3320,6 +3327,43 @@ suite "Izar proposer keys":
       not verify(
         izarSlot - 1, proposer,
         dag.sign(izarSlot - 1, root, proposer)).error.invalid
+
+  test "Izar block as head, including after a restart":
+    let
+      dag = initDag(genesis[])
+      state = assignClone(dag.headState)
+    process_slots(
+      cfg, state[], Slot(1), cache, info, {}).expect("next slot")
+    let parent = dag.addHeadBlock(
+      verifier, addTestEngineBlock(
+        cfg, ConsensusFork.Heze, state[].hezeData, cache,
+        should_extend_payload = false).blck,
+      OnBlockAdded[ConsensusFork.Heze](nil)).expect("Heze block")
+    dag.updateHead(parent, quarantine, [])
+
+    process_slots(
+      cfg, state[], izarSlot, cache, info, {}).expect("Izar fork")
+    var blck = addTestEngineBlock(
+      cfg, ConsensusFork.Izar, state[].izarData, cache,
+      should_extend_payload = false).blck
+    assign(
+      blck.signature,
+      dag.sign(izarSlot, blck.root, blck.message.proposer_index))
+    let head = dag.addHeadBlock(
+      verifier, blck,
+      OnBlockAdded[ConsensusFork.Izar](nil)).expect("Izar block")
+    dag.updateHead(head, quarantine, [])
+
+    check:
+      parent.bid in dag.lcDataStore.cache.data
+      head.bid notin dag.lcDataStore.cache.data
+    for importMode in LightClientDataImportMode:
+      let dag = loadDag(dag.db, importMode)
+      check:
+        dag.head.bid == head.bid
+        dag.headState.kind == ConsensusFork.Izar
+        dag.headState.validatorsLen == numValidators
+        dag.lcDataStore.cache.data.len == 0
 
   test "Backfill from an Izar checkpoint":
     # The latest block of a checkpoint state is the first one to backfill

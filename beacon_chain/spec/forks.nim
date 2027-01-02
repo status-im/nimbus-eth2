@@ -1231,6 +1231,9 @@ func validators*(state: ForkedHashedBeaconState): lent seq[phase0.Validator] =
     else:
       addr forkyState.data.validators.asSeq)[]
 
+func validatorsLen*(state: ForkedHashedBeaconState): uint64 =
+  withState(state): forkyState.data.validators.lenu64
+
 func balances*(state: ForkedHashedBeaconState): lent seq[Gwei] =
   (block: withState(state): addr forkyState.data.balances.asSeq)[]
 
