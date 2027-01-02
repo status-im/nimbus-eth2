@@ -1122,6 +1122,11 @@ AllTests-mainnet
 + selectBlobs orders blobs by first occurrence in the block                                  OK
 + selectBlobs returns one blob per requested versioned hash                                  OK
 ```
+## REST API utilities - state RANDAO
+```diff
++ RANDAO of a phase0 state for the epochs in randao_mixes                                    OK
++ RANDAO of an Altair state for the epochs in randao_mixes                                   OK
+```
 ## REST API utilities - sync committee rewards
 ```diff
 + sumByValidator adds rewards and penalties of the same validator                            OK

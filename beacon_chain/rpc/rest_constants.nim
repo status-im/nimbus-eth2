@@ -151,6 +151,8 @@ const
     "Requested slot is from incorrect fork"
   EpochFromTheIncorrectForkError* =
     "Requested epoch is from incorrect fork"
+  EpochOutOfRandaoMixesRangeError* =
+    "Epoch is out of range for the `randao_mixes` of the state"
   ProposerNotFoundError* =
     "Could not find proposer for the head and slot"
   EpochOverflowValueError* =
