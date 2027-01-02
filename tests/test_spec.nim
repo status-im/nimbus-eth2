@@ -27,6 +27,25 @@ suite "Beacon state" & preset():
       cfg, ZERO_HASH, 0, makeInitialDeposits(cfg, SLOTS_PER_EPOCH), {}))
     check: state.data.validators.lenu64 == SLOTS_PER_EPOCH
 
+  test "slash_validator returns the reward that the proposer receives":
+    let state = initGenesisState(cfg, SLOTS_PER_EPOCH)
+    var cache: StateCache
+    withState(state[]):
+      let
+        proposer_index =
+          get_beacon_proposer_index(forkyState.data, cache).expect("proposer")
+        slashed_index =
+          if proposer_index == ValidatorIndex(0): ValidatorIndex(1)
+          else: ValidatorIndex(0)
+        balance_before = forkyState.data.balances.item(proposer_index)
+        (proposer_reward, _) = slash_validator(
+          cfg, forkyState.data, slashed_index,
+          get_state_exit_queue_info(forkyState.data), cache).expect("slashed")
+      check:
+        proposer_reward > 0.Gwei
+        forkyState.data.balances.item(proposer_index) - balance_before ==
+          proposer_reward
+
   test "process_slots":
     let state = initGenesisState(cfg, SLOTS_PER_EPOCH)
     var
