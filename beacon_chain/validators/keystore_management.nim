@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -26,6 +26,7 @@ from std/terminal import
   setForegroundColor, setStyle
 from std/wordwrap import wrapWords
 from zxcvbn import passwordEntropy
+from ../spec/datatypes/izar import XMSSPubkey
 
 export
   keystore, validator_pool, crypto, rand, Web3SignerUrl
@@ -610,6 +611,9 @@ proc removeValidatorFiles*(validatorsDir, secretsDir, keyName: string,
 func fsName(pubkey: ValidatorPubKey|CookedPubKey): string =
   "0x" & pubkey.toHex()
 
+func fsName(pubkey: XMSSPubkey): string =
+  "0x" & byteutils.toHex(pubkey.data)
+
 proc removeValidator*(pool: var ValidatorPool,
                       validatorsDir, secretsDir: string,
                       publicKey: ValidatorPubKey,
@@ -825,7 +829,7 @@ type
     malformedConfigFile
 
 func validatorKeystoreDir(
-    validatorsDir: string, pubkey: ValidatorPubKey): string =
+    validatorsDir: string, pubkey: ValidatorPubKey | XMSSPubkey): string =
   validatorsDir / pubkey.fsName
 
 proc checkValidatorKeystoreDir(validatorsDir: string,
@@ -833,7 +837,7 @@ proc checkValidatorKeystoreDir(validatorsDir: string,
   dirExists(validatorsDir.validatorKeystoreDir(pubkey))
 
 func configFilePath*(validatorsDir: string, kind: ConfigFileKind,
-                     pubkey: ValidatorPubKey): string =
+                     pubkey: ValidatorPubKey | XMSSPubkey): string =
   case kind
   of ConfigFileKind.KeystoreFile:
     validatorsDir.validatorKeystoreDir(pubkey) / KeystoreFileName
@@ -851,7 +855,7 @@ func configFilePath*(validatorsDir: string, kind: ConfigFileKind,
     validatorsDir.validatorKeystoreDir(pubkey) / GloasBuilderConfigFilename
 
 proc getSuggestedFeeRecipient*(
-    validatorsDir: string, pubkey: ValidatorPubKey,
+    validatorsDir: string, pubkey: ValidatorPubKey | XMSSPubkey,
     defaultFeeRecipient: Eth1Address):
     Result[Eth1Address, ValidatorConfigFileStatus] =
   # In this particular case, an error might be by design. If the file exists,
@@ -881,7 +885,7 @@ proc getSuggestedFeeRecipient*(
 
 proc getSuggestedGasLimit*(
     validatorsDir: string,
-    pubkey: ValidatorPubKey,
+    pubkey: ValidatorPubKey | XMSSPubkey,
     defaultGasLimit: uint64): Result[uint64, ValidatorConfigFileStatus] =
   # In this particular case, an error might be by design. If the file exists,
   # but doesn't load or parse that is more urgent. People might prefer not to

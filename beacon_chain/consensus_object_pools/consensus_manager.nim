@@ -281,52 +281,45 @@ proc checkNextProposer(
     dag: ChainDAGRef, actionTracker: ActionTracker,
     dynamicFeeRecipientsStore: ref DynamicFeeRecipientsStore,
     wallSlot: Slot):
-    Opt[(ValidatorIndex, ValidatorPubKey)] =
+    Opt[ValidatorIndex] =
   let nextWallSlot = wallSlot + 1
 
   # Avoid long rewinds during syncing, when it's not going to propose. Though
   # this is preparing for a proposal on `nextWallSlot`, it can't possibly yet
   # be on said slot, so still check just `wallSlot`.
   if not dag.isSynced(wallSlot):
-    return Opt.none((ValidatorIndex, ValidatorPubKey))
+    return Opt.none(ValidatorIndex)
 
-  let proposer = ? dag.getProposer(dag.head, nextWallSlot)
+  let proposer = ? dag.getProposerIndex(dag.head, nextWallSlot)
 
+  debugIzarComment "tracker misses proposers outside attesting set"
   if  actionTracker.getNextProposalSlot(wallSlot) != nextWallSlot and
       dynamicFeeRecipientsStore[].getDynamicFeeRecipient(
         proposer, nextWallSlot.epoch).isNone:
-    return Opt.none((ValidatorIndex, ValidatorPubKey))
-  let proposerKey = dag.validatorKey(proposer).get().toPubKey
-  Opt.some((proposer, proposerKey))
+    return Opt.none(ValidatorIndex)
+  Opt.some(proposer)
 
 proc checkNextProposer*(self: ref ConsensusManager, wallSlot: Slot):
-    Opt[(ValidatorIndex, ValidatorPubKey)] =
+    Opt[ValidatorIndex] =
   self.dag.checkNextProposer(
     self.actionTracker, self.dynamicFeeRecipientsStore, wallSlot)
 
 proc getFeeRecipient*(
-    self: ConsensusManager, pubkey: ValidatorPubKey,
+    self: ConsensusManager, pubkey: ValidatorPubKey | XMSSPubkey,
     validatorIdx: Opt[ValidatorIndex], epoch: Epoch): Eth1Address =
+  withState(self.dag.headState):
+    let validator =
+      if validatorIdx.isSome() and
+          validatorIdx.get < forkyState.data.validators.lenu64:
+        Opt.some forkyState.data.validators.item(validatorIdx.get)
+      else:
+        Opt.none typeof(forkyState.data.validators.item(0))
+    getFeeRecipient(self.dynamicFeeRecipientsStore, pubkey, validatorIdx,
+                    validator, self.defaultFeeRecipient, self.validatorsDir,
+                    epoch)
 
-  let validator =
-    if validatorIdx.isSome():
-      withState(self.dag.headState):
-        when consensusFork < ConsensusFork.Izar:
-          if validatorIdx.get < forkyState.data.validators.lenu64:
-            Opt.some forkyState.data.validators.item(validatorIdx.get)
-          else:
-            Opt.none Validator
-        else:
-          debugIzarComment "fee recipient fallback needs `execution_address`"
-          Opt.none Validator
-    else:
-      Opt.none Validator
-
-  getFeeRecipient(self.dynamicFeeRecipientsStore, pubkey, validatorIdx,
-                  validator, self.defaultFeeRecipient, self.validatorsDir,
-                  epoch)
-
-proc getGasLimit*(self: ConsensusManager, pubkey: ValidatorPubKey): uint64 =
+proc getGasLimit*(
+    self: ConsensusManager, pubkey: ValidatorPubKey | XMSSPubkey): uint64 =
   getGasLimit(self.validatorsDir, self.defaultGasLimit, pubkey)
 
 func pendingBuilderPayment(
@@ -382,7 +375,7 @@ proc prepareNextSlot*(
 
   let
     preSlot = proposalSlot - 1
-    (validatorIndex, nextProposer) = self.checkNextProposer(preSlot).valueOr:
+    validatorIndex = self.checkNextProposer(preSlot).valueOr:
       debug "Skipping proposal fcU, no proposers registered", head, proposalSlot
       return
 
@@ -394,7 +387,9 @@ proc prepareNextSlot*(
   # opportunistically, so mismatches are fine if not too frequent.
   withState(dag.clearanceState):
     when consensusFork >= ConsensusFork.Electra:
-      debug "Sending proposal fcU", proposalSlot, validatorIndex, nextProposer
+      let nextProposer = forkyState.data.validators.item(validatorIndex).pubkey
+      debug "Sending proposal fcU", proposalSlot, validatorIndex,
+        nextProposer = shortLog(nextProposer)
       when consensusFork >= ConsensusFork.Gloas:
         let shouldExtend = self.attestationPool[].forkChoice
           .should_build_on_full(
