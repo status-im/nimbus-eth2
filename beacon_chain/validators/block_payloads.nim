@@ -318,13 +318,13 @@ func makeExecutionPayloadEnvelope*(
   )
 
 func makeSignedExecutionPayloadBid(
+    consensusFork: static ConsensusFork,
     executionPayload: gloas.ExecutionPayload,
-    execution_requests: gloas.ExecutionRequests | heze.ExecutionRequests |
-                        izar.ExecutionRequests,
+    execution_requests: consensusFork.ExecutionRequests,
     blob_kzg_commitments: gloas.KzgCommitments,
     parentBlockRoot: Eth2Digest,
     slot: Slot,
-): gloas.SignedExecutionPayloadBid =
+): consensusFork.SignedExecutionPayloadBid =
   let bid = gloas.ExecutionPayloadBid(
     parent_block_hash: executionPayload.parent_hash,
     parent_block_root: parentBlockRoot,
@@ -339,10 +339,20 @@ func makeSignedExecutionPayloadBid(
     blob_kzg_commitments: blob_kzg_commitments,
     execution_requests_root: hash_tree_root(execution_requests),
   )
-  gloas.SignedExecutionPayloadBid(
+  consensusFork.SignedExecutionPayloadBid(
     message: bid,
-    signature: ValidatorSig.infinity()
+    signature:
+      when consensusFork >= ConsensusFork.Izar:
+        # [Modified in Izar:EIP8530]
+        (static(default(XMSSSignature)))
+      else:
+        ValidatorSig.infinity()
   )
+
+func blockConsensusValue(r: BlockRewards): UInt256 {.noinit.} =
+  # Returns value of `block-consensus-value` in Wei units.
+  u256(r.attestations + r.sync_aggregate +
+    r.proposer_slashings + r.attester_slashings) * static(u256(1000000000))
 
 proc makeEngineBlock*(
     node: BeaconNode,
@@ -350,7 +360,7 @@ proc makeEngineBlock*(
     state: var ForkyHashedBeaconState,
     cache: var StateCache,
     validator_index: ValidatorIndex,
-    randao_reveal: ValidatorSig,
+    randao_reveal: consensusFork.RandaoReveal,
     graffiti: GraffitiBytes,
     head: BlockRef,
     slot: Slot,
@@ -358,25 +368,29 @@ proc makeEngineBlock*(
     execution_requests: consensusFork.ExecutionRequests,
     parent_execution_requests: consensusFork.ExecutionRequests,
     verification_flags: UpdateFlags,
-    builderBid: Opt[gloas.SignedExecutionPayloadBid] = Opt.none(
-      gloas.SignedExecutionPayloadBid),
+    builderBid: Opt[consensusFork.SignedExecutionPayloadBid] = Opt.none(
+      consensusFork.SignedExecutionPayloadBid),
 ): EngineBlockResult[consensusFork.BeaconBlock, consensusFork.BlobsBundle] =
   let
     attestations = node.attestationPool[].getAttestationsForBlock(state, cache)
     exits = node.validatorChangePool[].getBeaconBlockValidatorChanges(
       node.dag.cfg, state.data
     )
-    sync_aggregate = node.syncCommitteeMsgPool[].produceSyncAggregate(head.bid, slot)
+    sync_aggregate =
+      when consensusFork < ConsensusFork.Izar:
+        node.syncCommitteeMsgPool[].produceSyncAggregate(head.bid, slot)
+      else:
+        (static(default(SyncAggregate)))
     signed_execution_payload_bid =
       when consensusFork >= ConsensusFork.Gloas:
         builderBid.valueOr:
           makeSignedExecutionPayloadBid(
-            eps.executionPayload, execution_requests, eps.kzg_commitments,
-            state.latest_block_root, slot)
+            consensusFork, eps.executionPayload, execution_requests,
+            eps.kzg_commitments, state.latest_block_root, slot)
       else:
         default(gloas.SignedExecutionPayloadBid)
     payload_attestations =
-      when consensusFork >= ConsensusFork.Gloas:
+      when consensusFork in ConsensusFork.Gloas ..< ConsensusFork.Izar:
         node.payloadAttestationPool[].getPayloadAttestationsForBlock(
           slot, state.latest_block_root)
       else:

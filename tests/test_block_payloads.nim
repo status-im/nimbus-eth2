@@ -10,15 +10,25 @@
 
 import
   unittest2,
-  ../beacon_chain/beacon_chain_db,
+  ../beacon_chain/[beacon_chain_db, beacon_node],
   ../beacon_chain/consensus_object_pools/block_pools_types,
+  ../beacon_chain/spec/state_transition,
   ../beacon_chain/spec/eth2_apis/eth2_rest_serialization,
-  ../beacon_chain/validators/block_payloads
+  ../beacon_chain/validators/block_payloads,
+  ./testblockutil
 
 from std/sequtils import concat, mapIt, newSeqWith, toSeq
+from stew/assign2 import assign
 from stew/endians2 import toBytesLE
 from ../beacon_chain/el/engine_api_conversions import asEngineExecutionRequests
+from ../beacon_chain/spec/beaconstate import
+  get_beacon_committee, get_beacon_proposer_index, get_initial_beacon_block
 from ../beacon_chain/spec/helpers import GWEI_TO_WEI, computeRequestsHash
+from ../beacon_chain/spec/signatures import
+  get_attestation_signature, get_block_signature,
+  get_execution_payload_envelope_signature
+from ./consensus_spec/fixtures_utils import genesisTestRuntimeConfig
+from ./teststateutil import initGenesisState
 
 func gweiToWei(gwei: uint64): UInt256 =
   gwei.u256 * GWEI_TO_WEI.u256
@@ -350,3 +360,132 @@ suite "Izar execution requests":
       encoded.mapIt(it[0]) == toSeq(0'u8 .. 8'u8)
       ConsensusFork.Izar.decode(encoded).get == requests
       requests.computeRequestsHash().data == requestsHash.data
+
+suite "Izar block production":
+  test "Engine blocks and their envelopes are valid":
+    const
+      numValidators = SLOTS_PER_EPOCH
+      izarEpoch = Epoch(1)
+    let
+      cfg = block:
+        var cfg = genesisTestRuntimeConfig(ConsensusFork.Heze)
+        cfg.IZAR_FORK_EPOCH = izarEpoch
+        cfg
+      state = initGenesisState(cfg, numValidators)
+    var
+      cache: StateCache
+      info: ForkedEpochInfo
+
+    block:
+      template genesis: untyped = state[].hezeData
+      # Tell the payload of genesis, that no block extends, from no payload
+      genesis.data.latest_execution_payload_bid.block_hash.data[0] = 1
+      genesis.data.latest_block_header.body_root = hash_tree_root(
+        get_initial_beacon_block(genesis).message.body)
+      for i in 0'u64 ..< numValidators:
+        var registration = heze.ValidatorPQRegistration(
+          validator_index: i, target_index: i, slot: GENESIS_SLOT)
+        template pq_data: untyped = registration.pq_data.data
+        assign(pq_data.toOpenArray(0, 39), MockXmssPubKeys[i].data)
+        assign(pq_data.toOpenArray(40, 79), get_vrf_root(i).data)
+        check genesis.data.validator_pq_registrations.add registration
+      genesis.root = hash_tree_root(genesis.data)
+
+    let
+      dag = block:
+        let db = BeaconChainDB.new("", cfg, inMemory = true)
+        ChainDAGRef.preInit(db, state[])
+        init(ChainDAGRef, cfg, db, newClone(ValidatorMonitor.init(cfg)), {})
+      attestationPool = newClone(
+        AttestationPool.init(dag, newClone(Quarantine.init(cfg))))
+      node = BeaconNode(
+        dag: dag,
+        attestationPool: attestationPool,
+        validatorChangePool: newClone(
+          ValidatorChangePool.init(dag, attestationPool)))
+
+    template izarState: untyped = state[].izarData
+
+    proc propose(
+        execution_requests, parent_execution_requests: izar.ExecutionRequests,
+        shouldExtendPayload: bool): izar.BeaconBlock =
+      let preState = assignClone(state[])
+      if shouldExtendPayload:
+        check apply_parent_execution_payload(
+          cfg, izarState.data, parent_execution_requests, cache).isOk
+      let
+        slot = state[].slot
+        proposer = get_beacon_proposer_index(izarState.data, cache, slot).get
+        eps = makeExecutionPayloadForSigning(
+          cfg, ConsensusFork.Izar, izarState.data,
+          static(default(testblockutil.BlobsBundle)), execution_requests,
+          shouldExtendPayload)
+        blck = node.makeEngineBlock(
+          ConsensusFork.Izar, izarState, cache, proposer,
+          get_vrf_proof(proposer, slot), static(default(GraffitiBytes)),
+          dag.head, slot, eps, execution_requests, parent_execution_requests,
+          if shouldExtendPayload: {skipApplyParentExecutionPayload} else: {}
+        ).expect("block").blck
+        blockRoot = hash_tree_root(blck)
+        privKey = MockXmssPrivKeys[proposer.uint64]
+        signedBlock = izar.SignedBeaconBlock(
+          message: blck,
+          signature: get_block_signature(
+            state[].fork, dag.genesis_validators_root, slot, blockRoot, privKey,
+            0).expect("unused leaf"),
+          root: blockRoot)
+      check state_transition_block(
+        cfg, preState[], signedBlock, cache, {}, noRollback).isOk
+
+      let
+        envelope = makeExecutionPayloadEnvelope(
+          ConsensusFork.Izar, eps, execution_requests, blockRoot,
+          blck.parent_root)
+        signedEnvelope = izar.SignedExecutionPayloadEnvelope(
+          message: envelope,
+          signature: get_execution_payload_envelope_signature(
+            state[].fork, dag.genesis_validators_root, slot.epoch, envelope,
+            privKey, 1).expect("unused leaf"))
+      check verify_execution_payload_envelope(
+        cfg.timeParams, state[].fork, izarState, signedEnvelope,
+        dag.genesis_validators_root).isOk
+      blck
+
+    check process_slots(
+      cfg, state[], izarEpoch.start_slot + 1, cache, info, {}).isOk
+
+    let
+      voter = get_beacon_committee(
+        state[], state[].slot, 0.CommitteeIndex, cache)[0].uint64
+      data = makeAttestationData(
+        state[], state[].slot, 0.CommitteeIndex, state[].latest_block_root)
+    attestationPool[].addAttestation(
+      izar.SingleAttestation(
+        attester_index: voter,
+        data: data,
+        signature: get_attestation_signature(
+          state[].fork, dag.genesis_validators_root, data,
+          MockXmssPrivKeys[voter], 2).expect("unused leaf")),
+      MockXmssPubKeys[voter], data.slot.start_beacon_time(cfg.timeParams))
+
+    check process_slots(
+      cfg, state[], state[].slot + 1, cache, info, {}).isOk
+    let
+      requests = izar.ExecutionRequests(
+        validator_deposits: @[izar.ValidatorDepositRequest(amount: 1.Gwei)])
+      blck = propose(
+        requests, static(default(izar.ExecutionRequests)),
+        shouldExtendPayload = false)
+    check:
+      blck.body.attestations.len == 1
+      blck.body.signed_execution_payload_bid.message.execution_requests_root ==
+        hash_tree_root(requests)
+
+    check process_slots(
+      cfg, state[], state[].slot + 1, cache, info, {}).isOk
+    let child = propose(
+      static(default(izar.ExecutionRequests)), requests,
+      shouldExtendPayload = true)
+    check:
+      child.parent_root == hash_tree_root(blck)
+      child.body.parent_execution_requests == requests
