@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -918,7 +918,8 @@ template gossipMaxSize(cfg: RuntimeConfig, T: untyped): uint32 =
        T is electra.SignedAggregateAndProof or T is electra.Attestation or
        T is electra.AttesterSlashing or T is altair.SignedBeaconBlock or
        T is SomeForkyLightClientObject or T is gloas.SignedExecutionPayloadBid or
-       T is gloas.SignedAggregateAndProof or T is gloas.AttesterSlashing:
+       T is gloas.SignedAggregateAndProof or T is gloas.AttesterSlashing or
+       T is izar.AttesterSlashing:
     MAX_PAYLOAD_SIZE.uint32
   else:
     {.fatal: "unknown type " & name(T).}

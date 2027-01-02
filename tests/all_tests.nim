@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -31,6 +31,7 @@ import # Unit test
   ./test_el_manager,
   ./test_el_conf,
   ./test_era,
+  ./test_eth2_processor,
   ./test_eth2_rest_serialization,
   ./test_eth2_ssz_serialization,
   ./test_execution_payload_pool,

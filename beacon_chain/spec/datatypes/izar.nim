@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2026 Status Research & Development GmbH
+# Copyright (c) 2026-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -589,6 +589,32 @@ func shortLog*(v: SingleAttestation): auto =
     attester_index: v.attester_index,
     data: shortLog(v.data),
     signature: shortLog(v.signature)
+  )
+
+func shortLog*(
+    v: SignedBeaconBlockHeader | TrustedSignedBeaconBlockHeader): auto =
+  (
+    message: shortLog(v.message),
+    signature: shortLog(v.signature)
+  )
+
+func shortLog*(v: SomeProposerSlashing): auto =
+  (
+    signed_header_1: shortLog(v.signed_header_1),
+    signed_header_2: shortLog(v.signed_header_2)
+  )
+
+func shortLog*(v: SomeIndexedAttestation): auto =
+  (
+    attesting_indices: v.attesting_indices,
+    data: shortLog(v.data),
+    signature_len: v.signature.len
+  )
+
+func shortLog*(v: SomeAttesterSlashing): auto =
+  (
+    attestation_1: shortLog(v.attestation_1),
+    attestation_2: shortLog(v.attestation_2)
   )
 
 func shortLog*(v: SomeBeaconBlock): auto =

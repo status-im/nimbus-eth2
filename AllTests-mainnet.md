@@ -542,6 +542,14 @@ AllTests-mainnet
 ```diff
 + Response codes that are not in the specification                                           OK
 ```
+## Eth2 processor: Izar gossip [Preset: mainnet]
+```diff
++ Attestation counts in fork choice [Preset: mainnet]                                        OK
++ Attester slashing removes the vote from fork choice [Preset: mainnet]                      OK
++ Payload attestation counts in fork choice [Preset: mainnet]                                OK
++ Proposer preferences are kept [Preset: mainnet]                                            OK
++ Proposer slashing [Preset: mainnet]                                                        OK
+```
 ## Eth2 specific discovery tests
 ```diff
 + Attestation subnet query                                                                   OK

@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -2070,7 +2070,16 @@ proc installMessageValidators(node: BeaconNode) =
 
           # payload_attestation_message
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-payload_attestation_message
-          when consensusFork >= ConsensusFork.Gloas:
+          when consensusFork >= ConsensusFork.Izar:
+            node.network.addValidator(
+              getPayloadAttestationMessageTopic(digest), proc (
+                payloadAttestationMessage: izar.PayloadAttestationMessage,
+                src: PeerId
+              ): ValidationResult =
+                toValidationResult(
+                  node.processor.processPayloadAttestationMessage(
+                    payloadAttestationMessage)))
+          elif consensusFork >= ConsensusFork.Gloas:
             node.network.addAsyncValidator(
               getPayloadAttestationMessageTopic(digest), proc (
                 payloadAttestationMessage: PayloadAttestationMessage,
@@ -2084,7 +2093,16 @@ proc installMessageValidators(node: BeaconNode) =
 
           # proposer_preferences
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#new-proposer_preferences
-          when consensusFork >= ConsensusFork.Gloas:
+          when consensusFork >= ConsensusFork.Izar:
+            node.network.addValidator(
+              getProposerPreferencesTopic(digest), proc (
+                signed_preferences: izar.SignedProposerPreferences,
+                src: PeerId
+              ): ValidationResult =
+                toValidationResult(
+                  node.processor.processProposerPreferences(
+                    MsgSource.gossip, signed_preferences)))
+          elif consensusFork >= ConsensusFork.Gloas:
             node.network.addValidator(
               getProposerPreferencesTopic(digest), proc(
                 signed_preferences: SignedProposerPreferences,
@@ -2097,18 +2115,31 @@ proc installMessageValidators(node: BeaconNode) =
           # beacon_attestation_{subnet_id}
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/electra/p2p-interface.md#modified-beacon_attestation_subnet_id
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/gloas/p2p-interface.md#modified-beacon_attestation_subnet_id
-          for it in SubnetId:
-            closureScope:  # Needed for inner `proc`; don't lift it out of loop.
-              let subnet_id = it
-              node.network.addAsyncValidator(
-                getAttestationTopic(digest, subnet_id), proc (
-                  attestation: SingleAttestation, src: PeerId
-                ): Future[ValidationResult] {.
-                    async: (raises: [CancelledError]).} =
-                  return toValidationResult(
-                    await node.processor.processAttestation(
-                      MsgSource.gossip, attestation, subnet_id,
-                      checkSignature = true, checkValidator = false)))
+          # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/p2p-interface.md#modified-beacon_attestation_subnet_id
+          when consensusFork >= ConsensusFork.Izar:
+            for it in 0'u64 ..< ATTESTATION_SUBNET_COUNT_IZAR:
+              closureScope:  # Needed for inner `proc`; don't lift it out of loop.
+                let subnet_id = SubnetId(it)
+                node.network.addValidator(
+                  getAttestationTopic(digest, subnet_id), proc (
+                    attestation: izar.SingleAttestation, src: PeerId
+                  ): ValidationResult =
+                    toValidationResult(
+                      node.processor.processAttestation(
+                        MsgSource.gossip, attestation, subnet_id)))
+          else:
+            for it in SubnetId:
+              closureScope:  # Needed for inner `proc`; don't lift it out of loop.
+                let subnet_id = it
+                node.network.addAsyncValidator(
+                  getAttestationTopic(digest, subnet_id), proc (
+                    attestation: SingleAttestation, src: PeerId
+                  ): Future[ValidationResult] {.
+                      async: (raises: [CancelledError]).} =
+                    return toValidationResult(
+                      await node.processor.processAttestation(
+                        MsgSource.gossip, attestation, subnet_id,
+                        checkSignature = true, checkValidator = false)))
 
           # beacon_aggregate_and_proof
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/electra/p2p-interface.md#modified-beacon_aggregate_and_proof
@@ -2138,7 +2169,16 @@ proc installMessageValidators(node: BeaconNode) =
           # attester_slashing
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#attester_slashing
           # https://github.com/ethereum/consensus-specs/blob/v1.5.0-alpha.6/specs/electra/p2p-interface.md#modifications-in-electra
-          when consensusFork >= ConsensusFork.Gloas:
+          when consensusFork >= ConsensusFork.Izar:
+            node.network.addValidator(
+              getAttesterSlashingsTopic(digest), proc (
+                attesterSlashing: izar.AttesterSlashing,
+                src: PeerId
+              ): ValidationResult =
+                toValidationResult(
+                  node.processor[].processAttesterSlashing(
+                    MsgSource.gossip, attesterSlashing)))
+          elif consensusFork >= ConsensusFork.Gloas:
             node.network.addValidator(
               getAttesterSlashingsTopic(digest), proc (
                 attesterSlashing: gloas.AttesterSlashing,
@@ -2159,14 +2199,25 @@ proc installMessageValidators(node: BeaconNode) =
 
           # proposer_slashing
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#proposer_slashing
-          node.network.addValidator(
-            getProposerSlashingsTopic(digest), proc (
-              proposerSlashing: ProposerSlashing,
-              src: PeerId
-            ): ValidationResult =
-              toValidationResult(
-                node.processor[].processProposerSlashing(
-                  MsgSource.gossip, proposerSlashing)))
+          # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/p2p-interface.md#modified-proposer_slashing
+          when consensusFork >= ConsensusFork.Izar:
+            node.network.addValidator(
+              getProposerSlashingsTopic(digest), proc (
+                proposerSlashing: izar.ProposerSlashing,
+                src: PeerId
+              ): ValidationResult =
+                toValidationResult(
+                  node.processor[].processProposerSlashing(
+                    MsgSource.gossip, proposerSlashing)))
+          else:
+            node.network.addValidator(
+              getProposerSlashingsTopic(digest), proc (
+                proposerSlashing: ProposerSlashing,
+                src: PeerId
+              ): ValidationResult =
+                toValidationResult(
+                  node.processor[].processProposerSlashing(
+                    MsgSource.gossip, proposerSlashing)))
 
           # voluntary_exit
           # https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.0/specs/phase0/p2p-interface.md#voluntary_exit
