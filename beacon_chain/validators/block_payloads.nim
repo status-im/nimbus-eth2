@@ -707,8 +707,8 @@ proc getBuilderExecutionPayloadBid(
         getExecutionPayloadBidFromBuilder(
           payloadBuilderClient, slot, parent_block_hash, parent_block_root,
           proposerPubkey, node.dag.cfg.consensusForkAtEpoch(slot.epoch()),
-          reqStartedAt, BUILDER_PROPOSAL_DELAY_TOLERANCE, requestAuth),
-        BUILDER_PROPOSAL_DELAY_TOLERANCE):
+          reqStartedAt, BUILDER_PROPOSAL_DELAY_TOLERANCE_GLOAS, requestAuth),
+        BUILDER_PROPOSAL_DELAY_TOLERANCE_GLOAS):
       scopedDebug "Builder getBid API: request timeout"
       return Opt.none(gloas.SignedExecutionPayloadBid)
 
