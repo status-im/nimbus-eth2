@@ -16,7 +16,7 @@ import
   ../beacon_chain/spec/[crypto, keystore],
   ./testutil
 
-from std/strutils import replace
+from std/strutils import repeat, replace
 
 func isEqual(a, b: ValidatorPrivKey): bool =
   # `==` on secret keys is not allowed
@@ -455,3 +455,21 @@ suite "eth2.0-deposits-cli compatibility":
 
       v3SK.toHex == "1445cec3861d7cbf80e409d79aeee131622dcb0c815ff97ceab2515e14c41a1a"
       v3WK.toHex == "1ccd5dce4c842bd3f65bbd59a382662e689fcf01ddc39aaaf2dcc7d073f11a93"
+
+  test "seed phrase with a wrong checksum":
+    const phrase = "swear umbrella lesson couch void gentle rocket valley distance match floor rocket flag solve muscle common modify target city youth pottery predict flip ghost"
+    var m: Mnemonic
+
+    check:
+      validateMnemonic(phrase, m)
+      not validateMnemonic(phrase.replace("swear umbrella", "umbrella swear"), m)
+      not validateMnemonic(phrase.replace("match", "march"), m)
+
+    # All-zero entropy for each phrase length
+    for (count, last) in [
+        (12, "about"), (15, "address"), (18, "agent"), (21, "admit"),
+        (24, "art")]:
+      let start = "abandon ".repeat(count - 1)
+      check:
+        validateMnemonic(start & last, m)
+        not validateMnemonic(start & "abandon", m)
