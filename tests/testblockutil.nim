@@ -222,14 +222,13 @@ func signBlock(
     flags: UpdateFlags,
 ): auto =
   let
-    slot = blck.slot
     root = hash_tree_root(blck)
     signature =
       when ForkyBeaconBlock.kind >= ConsensusFork.Izar:
         default(XMSSSignature)
       else:
         if skipBlsValidation notin flags:
-          get_block_signature(fork, genesis_validators_root, slot, root, privKey)
+          get_block_signature(fork, genesis_validators_root, blck.slot, root, privKey)
           .toValidatorSig()
         else:
           ValidatorSig()

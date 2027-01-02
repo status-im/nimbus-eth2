@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -212,8 +212,9 @@ template validateRequestType(request_type_and_payload, prev_type): untyped =
       return err("Execution layer request types duplicated")
   prev_type.ok request_type
 
-# https://github.com/ethereum/consensus-specs/blob/02c6914d339734be9aacc6c1cb627970b27c4cd4/specs/heze/validator.md#execution-requests
-func decodePayloadRequests(
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/heze/validator.md#execution-requests
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/validator.md#execution-requests
+func decodePayloadRequests*(
     consensusFork: static ConsensusFork,
     eps: fulu.ExecutionPayloadForSigning | gloas.ExecutionPayloadForSigning
 ): Result[consensusFork.ExecutionRequests, string] =
@@ -242,8 +243,10 @@ func decodePayloadRequests(
       # [New in Gloas:EIP8282]
       of BUILDER_DEPOSIT_REQUEST_TYPE:
         when consensusFork >= ConsensusFork.Izar:
-          debugIzarComment "needs the Izar execution request types"
-          return err("Execution layer invalid request type")
+          # [Modified in Izar:EIP8394]
+          execution_requests_buffer.legacy_builder_deposits = SSZ.decode(
+            request_payload,
+            typeof(execution_requests_buffer.legacy_builder_deposits))
         elif consensusFork >= ConsensusFork.Gloas:
           execution_requests_buffer.builder_deposits = SSZ.decode(
             request_payload, typeof(execution_requests_buffer.builder_deposits))
@@ -272,8 +275,27 @@ func decodePayloadRequests(
             typeof(execution_requests_buffer.builder_pq_registrations))
         else:
           return err("Execution layer invalid request type")
+      # [New in Izar:EIP8394]
+      of VALIDATOR_DEPOSIT_REQUEST_TYPE:
+        when consensusFork >= ConsensusFork.Izar:
+          execution_requests_buffer.validator_deposits = SSZ.decode(
+            request_payload,
+            typeof(execution_requests_buffer.validator_deposits))
+        else:
+          return err("Execution layer invalid request type")
+      # [New in Izar:EIP8394]
+      of BUILDER_DEPOSIT_REQUEST_TYPE_IZAR:
+        when consensusFork >= ConsensusFork.Izar:
+          execution_requests_buffer.builder_deposits = SSZ.decode(
+            request_payload, typeof(execution_requests_buffer.builder_deposits))
+        else:
+          return err("Execution layer invalid request type")
       else:
         return err("Execution layer invalid request type")
+
+    when consensusFork >= ConsensusFork.Izar:
+      verify_execution_requests_limits(execution_requests_buffer).isOkOr:
+        return err($error)
 
     ok execution_requests_buffer
   except SerializationError:

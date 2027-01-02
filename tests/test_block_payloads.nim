@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2024-2026 Status Research & Development GmbH
+# Copyright (c) 2024-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -13,7 +13,10 @@ import
   ../beacon_chain/spec/eth2_apis/eth2_rest_serialization,
   ../beacon_chain/validators/block_payloads
 
-from ../beacon_chain/spec/helpers import GWEI_TO_WEI
+from std/sequtils import concat, mapIt, newSeqWith, toSeq
+from stew/endians2 import toBytesLE
+from ../beacon_chain/el/engine_api_conversions import asEngineExecutionRequests
+from ../beacon_chain/spec/helpers import GWEI_TO_WEI, computeRequestsHash
 
 func gweiToWei(gwei: uint64): UInt256 =
   gwei.u256 * GWEI_TO_WEI.u256
@@ -175,3 +178,89 @@ suite "Beacon validators test suite":
     otherGasLimit.gas_limit = parentGasLimit + 1
     check otherGasLimit.checkProposerPreferences(
       preferences, Opt.some(parentGasLimit)).isErr
+
+suite "Izar execution requests":
+  func decode(
+      consensusFork: static ConsensusFork, encoded: seq[seq[byte]]): auto =
+    decodePayloadRequests(
+      consensusFork,
+      gloas.ExecutionPayloadForSigning(executionRequests: encoded))
+
+  func filled(T: type, value: byte): T =
+    var res: T
+    for b in distinctBase(res.data).mitems:
+      b = value
+    res
+
+  const amount = 32_000_000_000.Gwei
+  let
+    validator = izar.ValidatorDepositRequest(
+      pubkey: XMSSPubkey.filled(0x11),
+      vrf_root: VRFRoot.filled(0x22),
+      execution_address: ExecutionAddress.filled(0x33),
+      max_effective_balance: 512_000_000_000.Gwei,
+      amount: amount)
+    builder = izar.BuilderDepositRequest(
+      pubkey: XMSSPubkey.filled(0x11),
+      execution_address: ExecutionAddress.filled(0x33),
+      amount: amount)
+    legacy = izar.LegacyBuilderDepositRequest(amount: amount)
+
+  # https://github.com/ethereum/consensus-specs/blob/v1.7.5/tests/core/pyspec/eth_consensus_specs/test/izar/unittests/test_execution_requests.py
+  test "Deposit request encoding":
+    const
+      key = newSeqWith(40, 0x11'u8)
+      root = newSeqWith(40, 0x22'u8)
+      address = newSeqWith(20, 0x33'u8)
+    let
+      value = @(amount.uint64.toBytesLE())
+      record = key & root & address & @(512_000_000_000'u64.toBytesLE()) & value
+      encoded = @[
+        @[0x07'u8] & record & record, @[0x08'u8] & key & address & value]
+    var requests = izar.ExecutionRequests(
+      validator_deposits: @[validator, validator], builder_deposits: @[builder])
+    check:
+      requests.asEngineExecutionRequests() == encoded
+      ConsensusFork.Izar.decode(encoded).get == requests
+      ConsensusFork.Izar.decode(@[encoded[1], encoded[0]]).isErr
+      ConsensusFork.Izar.decode(@[encoded[0], encoded[0]]).isErr
+      ConsensusFork.Heze.decode(@[encoded[0]]).isErr
+      ConsensusFork.Heze.decode(@[encoded[1]]).isErr
+
+    requests.legacy_builder_deposits = @[legacy]
+    let mixed = @[@[0x03'u8] & SSZ.encode(legacy)] & encoded
+    check:
+      requests.asEngineExecutionRequests() == mixed
+      ConsensusFork.Izar.decode(mixed).get == requests
+
+  test "Deposit request bounds":
+    for (prefix, size, limit) in [
+        (0x03'u8, 184, MAX_LEGACY_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD),
+        (0x07'u8, 116, MAX_VALIDATOR_DEPOSIT_REQUESTS_PER_PAYLOAD),
+        (0x08'u8, 68, MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD)]:
+      template encoded(len: int): seq[seq[byte]] =
+        @[@[prefix] & newSeq[byte](len)]
+      check:
+        ConsensusFork.Izar.decode(encoded(size * limit.int)).get
+          .asEngineExecutionRequests() == encoded(size * limit.int)
+        ConsensusFork.Izar.decode(encoded(size - 1)).isErr
+        ConsensusFork.Izar.decode(encoded(size * (limit.int + 1))).isErr
+
+  test "All request types":
+    let
+      requests = izar.ExecutionRequests(
+        deposits: @[DepositRequest(index: 1)],
+        withdrawals: @[WithdrawalRequest(amount: 2.Gwei)],
+        consolidations: @[default(ConsolidationRequest)],
+        legacy_builder_deposits: @[legacy],
+        builder_exits: @[default(BuilderExitRequest)],
+        validator_pq_registrations: @[default(ValidatorPQRegistrationRequest)],
+        builder_pq_registrations: @[default(BuilderPQRegistrationRequest)],
+        validator_deposits: @[validator],
+        builder_deposits: @[builder])
+      encoded = requests.asEngineExecutionRequests()
+      requestsHash = eth2digest(concat(encoded.mapIt(@(eth2digest(it).data))))
+    check:
+      encoded.mapIt(it[0]) == toSeq(0'u8 .. 8'u8)
+      ConsensusFork.Izar.decode(encoded).get == requests
+      requests.computeRequestsHash().data == requestsHash.data

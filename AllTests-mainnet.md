@@ -751,6 +751,12 @@ AllTests-mainnet
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
 ```
+## Izar execution requests
+```diff
++ All request types                                                                          OK
++ Deposit request bounds                                                                     OK
++ Deposit request encoding                                                                   OK
+```
 ## Izar proposer keys
 ```diff
 + Backfill from an Izar checkpoint                                                           OK

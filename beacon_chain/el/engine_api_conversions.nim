@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2024-2026 Status Research & Development GmbH
+# Copyright (c) 2024-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -389,7 +389,34 @@ proc asEngineExecutionRequests*(
       requests.add @[request_type.byte] & request_data
   requests
 
-proc asEngineExecutionRequests*(
+# https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#modified-get_execution_requests_list
+func asEngineExecutionRequests*(
     execution_requests: izar.ExecutionRequests): seq[seq[byte]] =
-  debugIzarComment "needs the Izar execution request types"
-  default(seq[seq[byte]])
+  static:
+    doAssert DEPOSIT_REQUEST_TYPE == 0
+    doAssert WITHDRAWAL_REQUEST_TYPE == 1
+    doAssert CONSOLIDATION_REQUEST_TYPE == 2
+    doAssert LEGACY_BUILDER_DEPOSIT_REQUEST_TYPE == 3
+    doAssert BUILDER_EXIT_REQUEST_TYPE == 4
+    doAssert VALIDATOR_PQ_REGISTRATION_REQUEST_TYPE == 5
+    doAssert BUILDER_PQ_REGISTRATION_REQUEST_TYPE == 6
+    doAssert VALIDATOR_DEPOSIT_REQUEST_TYPE == 7
+    doAssert BUILDER_DEPOSIT_REQUEST_TYPE_IZAR == 8
+  var requests: seq[seq[byte]]
+  for request_type, request_data in [
+    SSZ.encode(execution_requests.deposits),
+    SSZ.encode(execution_requests.withdrawals),
+    SSZ.encode(execution_requests.consolidations),
+    # [Modified in Izar:EIP8394]
+    SSZ.encode(execution_requests.legacy_builder_deposits),
+    SSZ.encode(execution_requests.builder_exits),
+    SSZ.encode(execution_requests.validator_pq_registrations),
+    SSZ.encode(execution_requests.builder_pq_registrations),
+    # [New in Izar:EIP8394]
+    SSZ.encode(execution_requests.validator_deposits),
+    # [New in Izar:EIP8394]
+    SSZ.encode(execution_requests.builder_deposits),
+  ]:
+    if request_data.len > 0:
+      requests.add @[request_type.byte] & request_data
+  requests
