@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2018-2026 Status Research & Development GmbH
+# Copyright (c) 2018-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -18,8 +18,7 @@ from std/sequtils import anyIt, filterIt, findIt, toSeq
 from ../consensus_object_pools/consensus_manager import
   ConsensusManager, to, updateHead, updateExecutionHead, checkExpectedEnvelope
 from ../consensus_object_pools/blockchain_dag import
-  genesis_validators_root, getBlockRef, getForkedBlock, getProposer,
-  forkAtEpoch, loadExecutionBlockHash,
+  getBlockRef, getForkedBlock, getProposer, loadExecutionBlockHash,
   markExecutionValid, validatorKey, is_optimistic
 from ../beacon_clock import GetBeaconTimeFn, toFloatSeconds
 from ../consensus_object_pools/block_dag import
@@ -35,13 +34,14 @@ from ../consensus_object_pools/column_quarantine import
   FuluColumnQuarantine, GloasColumnQuarantine, popSidecars, put, slot,
   popPendingVerify, popVerifiedSidecars
 from ../consensus_object_pools/envelope_quarantine import
-  EnvelopeQuarantine, addMissing, addOrphan, addUnviable,
-  popOrphan, popUntrustedOrphans, remove
+  EnvelopeQuarantine, addMissing, addOrphan, addSeen, addUnviable,
+  popOrphan, popUntrustedOrphans, remove, setBlobDataAvailable
 from ../validators/validator_monitor import
   MsgSource, ValidatorMonitor, registerAttestationInBlock, registerBeaconBlock,
   registerSyncAggregateInBlock
 from ../beacon_chain_db import
   containsExecutionPayloadEnvelope, getDataColumnSidecar, putDataColumnSidecars
+from ./gossip_validation import validateExecutionPayload
 
 export sszdump, signatures_batch
 
@@ -668,55 +668,6 @@ proc verifyPayload(
     return err(PayloadVerifierError.Invalid)
   ok(OptimisticStatus.notValidated)
 
-proc verifyEnvelope(
-    dag: ChainDAGRef,
-    signedBlock: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
-                 izar.SignedBeaconBlock,
-    signedEnvelope: gloas.SignedExecutionPayloadEnvelope |
-                    heze.SignedExecutionPayloadEnvelope |
-                    izar.SignedExecutionPayloadEnvelope,
-): bool =
-  template bid: auto =
-    signedBlock.message.body.signed_execution_payload_bid.message
-  template envelope: auto = signedEnvelope.message
-  template reqs: auto = envelope.execution_requests
-
-  if not (
-    envelope.beacon_block_root == signedBlock.root and
-    envelope.parent_beacon_block_root == signedBlock.message.parent_root and
-    envelope.builder_index == bid.builder_index and
-    envelope.payload.slot_number == signedBlock.message.slot and
-    envelope.payload.block_hash == bid.block_hash and
-    envelope.payload.parent_hash == bid.parent_block_hash and
-    hash_tree_root(reqs) == bid.execution_requests_root and
-
-    verify_execution_requests_limits(reqs).isOk and
-    envelope.payload.withdrawals.lenu64 <= MAX_WITHDRAWALS_PER_PAYLOAD
-  ):
-    return false
-
-  let builderKey =
-    withState(dag.headState):
-      when consensusFork >= ConsensusFork.Gloas and
-          (consensusFork >= ConsensusFork.Izar) ==
-            (typeof(signedEnvelope).kind >= ConsensusFork.Izar):
-        if bid.builder_index == BUILDER_INDEX_SELF_BUILD:
-          forkyState.data.validators.item(
-            signedBlock.message.proposer_index).pubkey
-        else:
-          if bid.builder_index >= forkyState.data.builders.lenu64:
-            return false
-          forkyState.data.builders.item(bid.builder_index).pubkey
-      else:
-        return false
-  verify_execution_payload_envelope_signature(
-    dag.forkAtEpoch(envelope.slot.epoch),
-    dag.genesis_validators_root,
-    envelope.slot.epoch,
-    envelope,
-    builderKey,
-    signedEnvelope.signature)
-
 func slotMaybeFinalized(currentSlot, lastPayload, wallSlot: Slot): bool =
   (lastPayload + SLOTS_PER_PAYLOAD) > currentSlot and
     (currentSlot + PAYLOAD_PRE_WALL_SLOTS) < wallSlot
@@ -1176,11 +1127,15 @@ proc storePayload(
   if OptimisticStatus.invalidated == optimisticStatus:
     return err(PayloadVerifierError.Invalid)
 
-  ?verifySidecars(signedBlock, sidecarsOpt)
-
   # Try adding the envelope to clearance state.
   let blck = ?addHeadExecutionPayload(
     dag, signedBlock, signedEnvelope, optimisticStatus)
+
+  # Covers envelopes that skipped gossip validation, e.g., requested by root
+  self.envelopeQuarantine[].addSeen(
+    blck.root, signedEnvelope.message.builder_index, wallTime)
+  if sidecarsOpt.isSome():
+    self.envelopeQuarantine[].setBlobDataAvailable(blck.root)
 
   # Notify fork choice so it materializes the block's FULL node.
   let fcRes = self.consensusManager.attestationPool[].forkChoice
@@ -1243,18 +1198,31 @@ proc addPayload*(
       blockRoot = shortLog(signedBlock.root)
     return err(PayloadVerifierError.Invalid)
 
-  self.pendingStores += 1
-  await self.storeLock.acquire()
-  let res =
-    try:
-      await self.storePayload(
-        signedBlock, signedEnvelope, sidecarsOpt, maybeFinalized)
-    finally:
-      self.pendingStores -= 1
-      try:
-        self.storeLock.release()
-      except AsyncLockError:
-        raiseAssert "release matched with acquire, shouldn't happen"
+  let
+    sidecarsRes =
+      if self.consensusManager.dag.db
+          .containsExecutionPayloadEnvelope(signedBlock.root):
+        Result[void, PayloadVerifierError].err(PayloadVerifierError.Duplicate)
+      else:
+        verifySidecars(signedBlock, sidecarsOpt)
+    res =
+      if sidecarsRes.isErr():
+        Result[BlockRef, PayloadVerifierError].err(sidecarsRes.error())
+      else:
+        if sidecarsOpt.isSome():
+          self.envelopeQuarantine[].setBlobDataAvailable(signedBlock.root)
+
+        self.pendingStores += 1
+        await self.storeLock.acquire()
+        try:
+          await self.storePayload(
+            signedBlock, signedEnvelope, sidecarsOpt, maybeFinalized)
+        finally:
+          self.pendingStores -= 1
+          try:
+            self.storeLock.release()
+          except AsyncLockError:
+            raiseAssert "release matched with acquire, shouldn't happen"
   if res.isOk():
     # Once a block is successfully stored, enqueue the direct descendants
     self.enqueueQuarantine(res.get())
@@ -1316,10 +1284,12 @@ proc enqueuePayload*(
               "There is only one valid envelope, " &
               "so batch verifying is not optimized for this scenario; " &
               "TODO: non-blocking; penalize and disconnect from dishonest peers")
-            verifyEnvelope(dag, blck, it)
+            dag.validateExecutionPayload(
+              self.consensusManager.quarantine, self.envelopeQuarantine,
+              it.envelope, it.arrivalTime).isOk()
 
         if index > -1:
-          orphans[index]
+          orphans[index].envelope
         else:
           self.envelopeQuarantine[].addMissing(blck.root)
           return

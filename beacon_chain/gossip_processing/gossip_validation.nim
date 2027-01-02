@@ -874,8 +874,9 @@ proc validateExecutionPayload*(
 
   # [IGNORE] The node has not seen another valid envelope for this block root
   # from this builder
-  if dag.db.containsExecutionPayloadEnvelope(envelope.beacon_block_root) or
-      envelope.beacon_block_root in envelopeQuarantine.unviable or
+  if envelope.beacon_block_root in envelopeQuarantine.unviable or
+      envelopeQuarantine[].hasSeen(
+        envelope.beacon_block_root, envelope.builder_index) or
       # Check if a valid envelope exists by the key
       envelopeQuarantine[].hasTrustedOrphan(
         envelope.beacon_block_root, envelope.builder_index) or
@@ -900,7 +901,7 @@ proc validateExecutionPayload*(
       # re-gossiped to peers who may also be missing it.
       discard quarantine[].addMissing(envelope.beacon_block_root)
       envelopeQuarantine[].addUntrustedOrphan(
-        dag.finalizedHead.slot, signed_execution_payload_envelope)
+        dag.finalizedHead.slot, signed_execution_payload_envelope, wallTime)
     return errIgnore("ExecutionPayload: envelope's block has not been seen")
 
   # [IGNORE] The envelope is from a slot greater than or equal to the latest
@@ -943,6 +944,11 @@ proc validateExecutionPayload*(
   if not (envelope.builder_index == bid.builder_index):
     return dag.checkedReject(
       "ExecutionPayload: envelope's builder index does not match the bid's builder index")
+
+  # Covers envelopes that are no longer in `seenEnvelopes`, e.g., after restart
+  if dag.db.containsExecutionPayloadEnvelope(envelope.beacon_block_root):
+    return errIgnore(
+      "ExecutionPayload: already seen envelope for this block root from this builder")
 
   # [REJECT] The payload's previous randao matches the bid's previous randao
   if payload.prev_randao != bid.prev_randao:
@@ -1060,6 +1066,9 @@ proc validateExecutionPayload*(
           "ExecutionPayload: payload's withdrawals do not match the expected withdrawals")
     else:
       return dag.checkedReject("ExecutionPayload: invalid fork")
+
+  envelopeQuarantine[].addSeen(
+    envelope.beacon_block_root, envelope.builder_index, wallTime)
 
   ok()
 

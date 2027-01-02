@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2025-2026 Status Research & Development GmbH
+# Copyright (c) 2025-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -28,11 +28,18 @@ const
 
 type
   OrphanCacheKey = (Eth2Digest, uint64, Eth2Digest)
-  OrphanRecord = object
-    trusted: bool
+  OrphanSource = object
+    case trusted: bool
       ## It is set to true when there is source from gossip validated, by root
       ## and by range requests. When it is true, the queue from not-validated
       ## gossip source will be ignored.
+    of false:
+      arrivalTime: BeaconTime
+    of true:
+      discard
+
+  OrphanRecord = object
+    source: OrphanSource
     case kind: ConsensusFork
     of ConsensusFork.Izar:
       izarEnvelope: izar.SignedExecutionPayloadEnvelope
@@ -43,6 +50,13 @@ type
 
   OrphanLru = LruCache[OrphanCacheKey, OrphanRecord]
   UnviableLru = LruCache[Eth2Digest, ()]
+
+  SeenEnvelope* = object
+    builderIdx*: uint64
+    time*: BeaconTime
+    blobDataAvailable*: bool
+
+  SeenEnvelopesLru = LruCache[Eth2Digest, SeenEnvelope]
 
   EnvelopeQuarantine* = object
     orphans: OrphanLru
@@ -58,6 +72,10 @@ type
 
     unviable*: UnviableLru
       ## List of block roots whose canonical envelopes are unviable.
+
+    seenEnvelopes: SeenEnvelopesLru
+      ## Block roots of envelopes whose builder signature was verified,
+      ## regardless of whether they have been added to the DAG yet
 
     missingEvent*: AsyncEvent
       ## This asynchronous event is triggered when a new orphaned block is added
@@ -84,13 +102,13 @@ template withEnvelope(record: OrphanRecord, body: untyped): untyped =
 
 func init(
     T: typedesc[OrphanRecord], envelope: ForkySignedExecutionPayloadEnvelope,
-    trusted: bool): T =
+    source: OrphanSource): T =
   when typeof(envelope).kind >= ConsensusFork.Izar:
-    T(trusted: trusted, kind: ConsensusFork.Izar, izarEnvelope: envelope)
+    T(source: source, kind: ConsensusFork.Izar, izarEnvelope: envelope)
   elif typeof(envelope).kind >= ConsensusFork.Heze:
-    T(trusted: trusted, kind: ConsensusFork.Heze, hezeEnvelope: envelope)
+    T(source: source, kind: ConsensusFork.Heze, hezeEnvelope: envelope)
   else:
-    T(trusted: trusted, kind: ConsensusFork.Gloas, gloasEnvelope: envelope)
+    T(source: source, kind: ConsensusFork.Gloas, gloasEnvelope: envelope)
 
 func get(
     record: OrphanRecord, consensusFork: static ConsensusFork
@@ -115,9 +133,32 @@ proc init*(T: typedesc[EnvelopeQuarantine]): T =
   T(
     orphans: OrphanLru.init(MaxOrphans),
     unviable: UnviableLru.init(MaxUnviables),
+    seenEnvelopes: SeenEnvelopesLru.init(MaxSeenProposerSlots),
     missing: MissingTable.init(missingEvent),
     missingEvent: missingEvent
   )
+
+func addSeen*(
+    self: var EnvelopeQuarantine, root: Eth2Digest, builderIdx: uint64,
+    time: BeaconTime) =
+  if root notin self.seenEnvelopes:
+    self.seenEnvelopes.put(
+      root, SeenEnvelope(builderIdx: builderIdx, time: time))
+
+func setBlobDataAvailable*(self: var EnvelopeQuarantine, root: Eth2Digest) =
+  var seen = self.seenEnvelopes.peek(root).valueOr:
+    return
+  seen.blobDataAvailable = true
+  discard self.seenEnvelopes.update(root, seen)
+
+func peekSeen*(self: EnvelopeQuarantine, root: Eth2Digest): Opt[SeenEnvelope] =
+  self.seenEnvelopes.peek(root)
+
+func hasSeen*(
+    self: EnvelopeQuarantine, root: Eth2Digest, builderIdx: uint64): bool =
+  let seen = self.peekSeen(root).valueOr:
+    return false
+  seen.builderIdx == builderIdx
 
 proc addMissing*(self: var EnvelopeQuarantine, root: Eth2Digest) =
   self.missing.add(root)
@@ -156,7 +197,7 @@ func delOrphan(
 func hasTrustedOrphan*(
     self: EnvelopeQuarantine, root: Eth2Digest, builderIdx: uint64): bool =
   for _, v in self.peekOrphans(root, builderIdx):
-    return v.trusted
+    return v.source.trusted
   false
 
 func hasOrphan*(self: EnvelopeQuarantine, root: Eth2Digest): bool =
@@ -173,19 +214,19 @@ func hasOrphan*(
 func addOrphan(
     self: var EnvelopeQuarantine,
     envelope: ForkySignedExecutionPayloadEnvelope,
-    trusted: bool) =
+    source: OrphanSource) =
   let cacheKey = envelope.toOrphanCacheKey()
 
   if self.hasTrustedOrphan(cacheKey[0], cacheKey[1]):
     # Overwrite the trusted orphan with the new one.
-    if trusted:
+    if source.trusted:
       self.delOrphan(cacheKey[0], cacheKey[1])
     # ignore untrusted source when there is trusted source.
     else:
       return
   else:
     # remove untrusted envelopes when a trusted source comes in.
-    if trusted:
+    if source.trusted:
       self.delOrphan(cacheKey[0], cacheKey[1])
     # ignore if we already have one with the same signature.
     else:
@@ -196,21 +237,23 @@ func addOrphan(
         MaxUntrustedEnvelopes:
       return
 
-  self.orphans.put(cacheKey, OrphanRecord.init(envelope, trusted))
+  self.orphans.put(cacheKey, OrphanRecord.init(envelope, source))
 
 func addOrphan*(
     self: var EnvelopeQuarantine,
     finalizedSlot: Slot,
     envelope: ForkySignedExecutionPayloadEnvelope) =
   self.cleanupOrphans(finalizedSlot)
-  self.addOrphan(envelope, true)
+  self.addOrphan(envelope, OrphanSource(trusted: true))
 
 func addUntrustedOrphan*(
     self: var EnvelopeQuarantine,
     finalizedSlot: Slot,
-    envelope: ForkySignedExecutionPayloadEnvelope) =
+    envelope: ForkySignedExecutionPayloadEnvelope,
+    arrivalTime: BeaconTime) =
   self.cleanupOrphans(finalizedSlot)
-  self.addOrphan(envelope, false)
+  self.addOrphan(
+    envelope, OrphanSource(trusted: false, arrivalTime: arrivalTime))
 
 func popOrphan*(
     self: var EnvelopeQuarantine,
@@ -223,7 +266,7 @@ func popOrphan*(
     blck.message.body.signed_execution_payload_bid.message.builder_index
 
   for k, v in self.peekOrphans(blck.root, builderIdx):
-    if v.trusted:
+    if v.source.trusted:
       self.orphans.pop(k).isErrOr:
         return value().get(consensusFork)
     break
@@ -234,21 +277,23 @@ func popUntrustedOrphans*(
     blck: gloas.SignedBeaconBlock | heze.SignedBeaconBlock |
           izar.SignedBeaconBlock,
 ): auto =
-  ## Pop orphaned envelope from untrusted source
+  ## Pop orphaned envelopes from untrusted source, with their arrival time
   const consensusFork = typeof(blck).kind
   let builderIdx =
     blck.message.body.signed_execution_payload_bid.message.builder_index
 
   var
-    res: seq[consensusFork.SignedExecutionPayloadEnvelope]
+    res: seq[tuple[
+      envelope: consensusFork.SignedExecutionPayloadEnvelope,
+      arrivalTime: BeaconTime]]
     toDel: seq[OrphanCacheKey]
 
   for k, v in self.peekOrphans(blck.root, builderIdx):
-    if v.trusted:
-      return default(seq[consensusFork.SignedExecutionPayloadEnvelope])
+    if v.source.trusted:
+      return default(typeof(res))
     toDel.add(k)
     v.get(consensusFork).isErrOr:
-      res.add(value)
+      res.add((envelope: value, arrivalTime: v.source.arrivalTime))
 
   for k in toDel:
     self.orphans.del(k)

@@ -1,5 +1,5 @@
 # beacon_chain
-# Copyright (c) 2025-2026 Status Research & Development GmbH
+# Copyright (c) 2025-2027 Status Research & Development GmbH
 # Licensed and distributed under either of
 #   * MIT license (license terms in the root directory or at https://opensource.org/licenses/MIT).
 #   * Apache v2 license (license terms in the root directory or at https://www.apache.org/licenses/LICENSE-2.0).
@@ -20,6 +20,9 @@ suite "Envelope Quarantine":
     # Block root for testing
     let root1 = Eth2Digest.fromHex(
       "0x6aaaaaaaaa5aaaaaaaaa4aaaaaaaaa3aaaaaaaaa2aaaaaaaaa1aaaaaaaaa0001")
+    let
+      wallTime = Slot(1).start_beacon_time(defaultRuntimeConfig.timeParams)
+      laterTime = Slot(2).start_beacon_time(defaultRuntimeConfig.timeParams)
 
   test "Add missing":
     check root1 notin quarantine.missing
@@ -39,7 +42,7 @@ suite "Envelope Quarantine":
       quarantine.hasOrphan(envelope)
     quarantine.remove(root1)
 
-    quarantine.addUntrustedOrphan(Slot 0, envelope)
+    quarantine.addUntrustedOrphan(Slot 0, envelope, wallTime)
     check:
       quarantine.hasOrphan(root1)
       quarantine.hasOrphan(envelope)
@@ -65,39 +68,39 @@ suite "Envelope Quarantine":
           signed_execution_payload_bid: blckBid))
       signedBlck = gloas.SignedBeaconBlock(root: root1, message: blck)
 
-    quarantine.addUntrustedOrphan(Slot 0, envelope)
+    quarantine.addUntrustedOrphan(Slot 0, envelope, wallTime)
     check:
       quarantine.popOrphan(signedBlck) ==
         Opt.none(gloas.SignedExecutionPayloadEnvelope)
-      quarantine.popUntrustedOrphans(signedBlck) == @[envelope]
+      quarantine.popUntrustedOrphans(signedBlck) ==
+        @[(envelope: envelope, arrivalTime: wallTime)]
       not quarantine.hasOrphan(envelope)
 
     quarantine.addOrphan(Slot 0, envelope)
-    quarantine.addUntrustedOrphan(Slot 0, envelope)
+    quarantine.addUntrustedOrphan(Slot 0, envelope, wallTime)
     check:
       quarantine.popOrphan(signedBlck) == Opt.some(envelope)
-      quarantine.popUntrustedOrphans(signedBlck) ==
-        default(seq[gloas.SignedExecutionPayloadEnvelope])
+      quarantine.popUntrustedOrphans(signedBlck).len == 0
       not quarantine.hasOrphan(envelope)
 
-    quarantine.addUntrustedOrphan(Slot 0, envelope)
-    quarantine.addUntrustedOrphan(Slot 0, envelope)
+    quarantine.addUntrustedOrphan(Slot 0, envelope, wallTime)
+    quarantine.addUntrustedOrphan(Slot 0, envelope, laterTime)
     check:
       quarantine.popOrphan(signedBlck) ==
         Opt.none(gloas.SignedExecutionPayloadEnvelope)
-      quarantine.popUntrustedOrphans(signedBlck) == @[envelope]
+      quarantine.popUntrustedOrphans(signedBlck) ==
+        @[(envelope: envelope, arrivalTime: wallTime)]
       not quarantine.hasOrphan(envelope)
 
-    quarantine.addUntrustedOrphan(Slot 0, envelope)
+    quarantine.addUntrustedOrphan(Slot 0, envelope, wallTime)
     quarantine.addOrphan(Slot 0, envelope)
     quarantine.addUntrustedOrphan(Slot 0, gloas.SignedExecutionPayloadEnvelope(
       message: envelope.message,
       signature: ValidatorSig.fromHex(
         "0x" & "00".repeat(95) & "0a").expect("envelope signature")
-    ))
+    ), wallTime)
     check:
-      quarantine.popUntrustedOrphans(signedBlck) ==
-        default(seq[gloas.SignedExecutionPayloadEnvelope])
+      quarantine.popUntrustedOrphans(signedBlck).len == 0
       quarantine.popOrphan(signedBlck) == Opt.some(envelope)
       not quarantine.hasOrphan(envelope)
 
@@ -135,8 +138,8 @@ suite "Envelope Quarantine":
       not quarantine.hasOrphan(root1)
       not quarantine.hasOrphan(envelope1)
 
-    quarantine.addUntrustedOrphan(Slot(0), envelope1)
-    quarantine.addUntrustedOrphan(Slot(0), envelope2)
+    quarantine.addUntrustedOrphan(Slot(0), envelope1, wallTime)
+    quarantine.addUntrustedOrphan(Slot(0), envelope2, wallTime)
     check:
       quarantine.hasOrphan(envelope1)
       quarantine.hasOrphan(envelope2)
