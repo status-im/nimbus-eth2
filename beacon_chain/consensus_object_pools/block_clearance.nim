@@ -139,7 +139,8 @@ proc addResolvedHeadBlock(
   # Pre-heat the shuffling cache with the shuffling caused by this block - this
   # is useful for attestation duty lookahead, REST API queries and attestation
   # validation of untaken forks (in case of instability / multiple heads)
-  if dag.findShufflingRef(blockRef.bid, blockRef.slot.epoch + 1).isNone:
+  if not dag.isIzarUpgradeEpoch(blockRef.slot.epoch + 1) and
+      dag.findShufflingRef(blockRef.bid, blockRef.slot.epoch + 1).isNone:
     dag.putShufflingRef(
       ShufflingRef.init(state, cache, blockRef.slot.epoch + 1))
 

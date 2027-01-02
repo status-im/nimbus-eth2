@@ -699,11 +699,23 @@ func findParticipatingBalances*(
     dag: ChainDAGRef, bid: BlockId): Opt[ParticipatingBalances] =
   ok (? dag.participatingBalances.findIt(it.bid == bid)).balances
 
+func isIzarUpgradeEpoch*(dag: ChainDAGRef, epoch: Epoch): bool =
+  ## Whether the upgrade to Izar sets the duties of `epoch`. It draws the
+  ## attesting set, proposers and PTCs from the state that it upgrades, so they
+  ## depend on all blocks before `epoch`, and not only on those up to
+  ## `attester_dependent_slot`: only an `EpochKey` identifies them.
+  epoch == dag.cfg.IZAR_FORK_EPOCH and epoch > GENESIS_EPOCH
+
 func putShufflingRef*(dag: ChainDAGRef, shufflingRef: ShufflingRef) =
   ## Store shuffling in the cache
   if shufflingRef.epoch < dag.finalizedHead.slot.epoch():
     # Only cache epoch information for unfinalized blocks - earlier states
     # are seldomly used (ie RPC), so no need to cache
+    return
+
+  if dag.isIzarUpgradeEpoch(shufflingRef.epoch):
+    # Another branch, or a state from before the upgrade, can have a different
+    # shuffling for the same dependent root
     return
 
   dag.shufflingRefs.put shufflingRef
@@ -712,6 +724,10 @@ func findShufflingRef*(
     dag: ChainDAGRef, bid: BlockId, epoch: Epoch): Opt[ShufflingRef] =
   ## Lookup a shuffling in the cache, returning `none` if it's not present - see
   ## `getShufflingRef` for a version that creates a new instance if it's missing
+  if dag.isIzarUpgradeEpoch(epoch):
+    let key = ? dag.epochKey(bid, epoch)
+    return ok (? dag.epochRefs.peekIt(it.key == key)).shufflingRef
+
   let
     dependent_slot = epoch.attester_dependent_slot()
     dependent_bsi = ? dag.atSlot(bid, dependent_slot)
@@ -1158,9 +1174,11 @@ proc putState(dag: ChainDAGRef, state: ForkedHashedBeaconState, bid: BlockId) =
 proc advanceSlots*(
     dag: ChainDAGRef, state: var ForkedHashedBeaconState, slot: Slot, save: bool,
     cache: var StateCache, info: var ForkedEpochInfo,
-    updateFlags: UpdateFlags) =
+    updateFlags: UpdateFlags): Result[void, cstring] =
   # Given a state, advance it zero or more slots by applying empty slot
-  # processing - the state must be positioned at or before `slot`
+  # processing - the state must be positioned at or before `slot`. On failure,
+  # which happens if the state cannot be upgraded to the next fork, the state is
+  # left inconsistent.
   doAssert state.slot <= slot
 
   let stateBid = state.latest_block_id
@@ -1169,9 +1187,8 @@ proc advanceSlots*(
 
     loadStateCache(dag, cache, stateBid, state.slot.epoch)
 
-    process_slots(
-      dag.cfg, state, state.slot + 1, cache, info,
-      updateFlags).expect("process_slots shouldn't fail when state slot is correct")
+    ? process_slots(
+      dag.cfg, state, state.slot + 1, cache, info, updateFlags)
     if preEpoch != state.slot.epoch:
       withState(state):
         # Validators get finalized here, and not only in the states that are
@@ -1196,6 +1213,8 @@ proc advanceSlots*(
 
           dag.validatorMonitor[].registerEpochInfo(
             forkyState.data, proposers, info)
+
+  ok()
 
 proc loadExecutionAndParentBlockHash*(dag: ChainDAGRef, bid: BlockId):
     tuple[blockHash: Opt[Eth2Digest], parentHash: Opt[Eth2Digest]] =
@@ -2014,6 +2033,12 @@ proc computeShufflingRef*(
     blck: BlockRef, epoch: Epoch): Opt[ShufflingRef] =
   ## Compute `ShufflingRef` for `blck@epoch` based on `state`.
   ## If `state` has unviable `get_active_validator_indices`, return `none`.
+  if dag.isIzarUpgradeEpoch(epoch):
+    return Opt.none ShufflingRef
+  when typeof(state).kind < ConsensusFork.Izar:
+    # The attesting sets are not known before the upgrade
+    if epoch >= dag.cfg.IZAR_FORK_EPOCH:
+      return Opt.none ShufflingRef
 
   let
     dependentBid = (? dag.atSlot(blck.bid, epoch.attester_dependent_slot)).bid
@@ -2306,7 +2331,14 @@ proc updateState*(
       return false
 
   # ...and make sure to process empty slots as requested
-  dag.advanceSlots(state, bsi.slot, save, cache, info, updateFlags)
+  dag.advanceSlots(state, bsi.slot, save, cache, info, updateFlags).isOkOr:
+    debug "Cannot advance state",
+      request = shortLog(bsi), stateSlot = state.slot, error
+    if addr(state) != addr(dag.headState):
+      # Don't let others find the inconsistent state
+      assign(state, dag.headState)
+    reset(cache)
+    return false
 
   # ...and make sure to load the state cache, if it exists
   loadStateCache(dag, cache, bsi.bid, state.slot.epoch)
@@ -3237,7 +3269,9 @@ template withLookaheadState(
     withState(state):
       when consensusFork >= ConsensusFork.Fulu:
         let stateEpoch {.inject.} = forkyState.data.get_current_epoch()
-        if epoch >= stateEpoch and epoch <= stateEpoch + MIN_SEED_LOOKAHEAD and
+        # The upgrade to Izar replaces the lookahead of the state before it
+        if not dag.isIzarUpgradeEpoch(epoch) and
+            epoch >= stateEpoch and epoch <= stateEpoch + MIN_SEED_LOOKAHEAD and
             forkyState.get_proposer_dependent_root(epoch) == dependent_root:
           body
   tryWithState dag.clearanceState
@@ -3371,7 +3405,10 @@ proc getProposalState*(
   if state[].slot < slot:
     process_slots(
       dag.cfg, state[], slot, cache, info,
-      {skipLastStateRootCalculation}).expect("advancing 1 slot should not fail")
+      {skipLastStateRootCalculation}).isOkOr:
+        error "Cannot get proposal state - skipping block production",
+          head = shortLog(head), slot, error
+        return err()
 
   ok state
 

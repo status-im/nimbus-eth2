@@ -3778,6 +3778,42 @@ func process_legacy_deposits(
         credentials = validator.withdrawal_credentials
     queue_legacy_deposit_refund(post, credentials, deposit.amount)
 
+func has_izar_attesters*(pre: heze.BeaconState): bool =
+  ## Non-spec: whether the upgrade to Izar leaves an attester for each slot of
+  ## its epoch and of the next. It exits the validators without a finalized
+  ## registration, which can be all of them on a branch that has not finalized,
+  ## e.g., when advancing an old head while syncing. There is no valid state
+  ## after the upgrade then, as `compute_ptc` needs an attester.
+  let
+    epoch = get_current_epoch(pre)
+    finalized_slot = pre.finalized_checkpoint.epoch.start_slot
+  var
+    seen = newSeq[bool](pre.validators.len)
+    current, next: uint64
+  # The upgrade uses the last registration of a validator
+  for i in countdown(pre.validator_pq_registrations.len - 1, 0):
+    template registration: untyped = pre.validator_pq_registrations.item(i)
+    if registration.slot > finalized_slot or
+        registration.validator_index != registration.target_index or
+        seen[registration.validator_index]:
+      continue
+    seen[registration.validator_index] = true
+
+    template validator: untyped =
+      pre.validators.item(registration.validator_index)
+    var pubkey {.noinit.}: XMSSPubkey
+    assign(pubkey.data, registration.pq_data.data.toOpenArray(0, 39))
+    if validator.slashed or
+        pubkey == compute_legacy_xmss_pubkey(validator.pubkey):
+      continue
+    if is_active_validator(validator, epoch):
+      inc current
+    if is_active_validator(validator, epoch + 1):
+      inc next
+    if current >= SLOTS_PER_EPOCH and next >= SLOTS_PER_EPOCH:
+      return true
+  false
+
 # https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/fork.md#upgrading-the-state
 # upgrade_to_izar
 func upgrade_to_next*(

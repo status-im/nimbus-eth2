@@ -751,6 +751,12 @@ AllTests-mainnet
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
 ```
+## Izar fork shuffling
+```diff
++ A Heze state gives no shuffling for the first epoch of Izar                                OK
++ A head that too few validators registered on has no Izar state                             OK
++ The duties of the first Izar epoch follow the blocks before it                             OK
+```
 ## Izar proposer keys
 ```diff
 + Backfill from an Izar checkpoint                                                           OK
