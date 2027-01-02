@@ -17,7 +17,9 @@ import
   ../beacon_chain/validators/block_payloads,
   ./testblockutil
 
+from chronos/unittest2/asynctests import asyncTest
 from std/sequtils import concat, mapIt, newSeqWith, toSeq
+from std/strutils import toHex
 from stew/assign2 import assign
 from stew/endians2 import toBytesLE
 from ../beacon_chain/el/engine_api_conversions import asEngineExecutionRequests
@@ -362,7 +364,7 @@ suite "Izar execution requests":
       requests.computeRequestsHash().data == requestsHash.data
 
 suite "Izar block production":
-  test "Engine blocks and their envelopes are valid":
+  setup:
     const
       numValidators = SLOTS_PER_EPOCH
       izarEpoch = Epoch(1)
@@ -380,8 +382,13 @@ suite "Izar block production":
       template genesis: untyped = state[].hezeData
       # Tell the payload of genesis, that no block extends, from no payload
       genesis.data.latest_execution_payload_bid.block_hash.data[0] = 1
-      genesis.data.latest_block_header.body_root = hash_tree_root(
-        get_initial_beacon_block(genesis).message.body)
+      genesis.data.latest_execution_payload_bid.parent_block_hash.data[0] = 2
+      assign(
+        genesis.data.latest_block_hash,
+        genesis.data.latest_execution_payload_bid.parent_block_hash)
+      assign(
+        genesis.data.latest_block_header.body_root,
+        hash_tree_root(get_initial_beacon_block(genesis).message.body))
       for i in 0'u64 ..< numValidators:
         var registration = heze.ValidatorPQRegistration(
           validator_index: i, target_index: i, slot: GENESIS_SLOT)
@@ -389,22 +396,42 @@ suite "Izar block production":
         assign(pq_data.toOpenArray(0, 39), MockXmssPubKeys[i].data)
         assign(pq_data.toOpenArray(40, 79), get_vrf_root(i).data)
         check genesis.data.validator_pq_registrations.add registration
-      genesis.root = hash_tree_root(genesis.data)
+      assign(genesis.root, hash_tree_root(genesis.data))
 
-    let
-      dag = block:
-        let db = BeaconChainDB.new("", cfg, inMemory = true)
-        ChainDAGRef.preInit(db, state[])
-        init(ChainDAGRef, cfg, db, newClone(ValidatorMonitor.init(cfg)), {})
-      attestationPool = newClone(
-        AttestationPool.init(dag, newClone(Quarantine.init(cfg))))
-      node = BeaconNode(
+    proc initNode(
+        state: ForkedHashedBeaconState,
+        genesisBlock: heze.TrustedSignedBeaconBlock): BeaconNode =
+      let db = BeaconChainDB.new("", cfg, inMemory = true)
+      db.putBlock(genesisBlock)
+      ChainDAGRef.preInit(db, state)
+      let
+        dag = init(
+          ChainDAGRef, cfg, db, newClone(ValidatorMonitor.init(cfg)), {})
+        quarantine = newClone(Quarantine.init(cfg))
+        attestationPool = newClone(AttestationPool.init(dag, quarantine))
+        elManager = new ELManager
+        dynamicFeeRecipientsStore = newClone(DynamicFeeRecipientsStore.init())
+      BeaconNode(
         dag: dag,
         attestationPool: attestationPool,
         validatorChangePool: newClone(
-          ValidatorChangePool.init(dag, attestationPool)))
+          ValidatorChangePool.init(dag, attestationPool)),
+        elManager: elManager,
+        processor: new Eth2Processor,
+        dynamicFeeRecipientsStore: dynamicFeeRecipientsStore,
+        consensusManager: ConsensusManager.new(
+          dag, attestationPool, quarantine, elManager,
+          static(default(ActionTracker)),
+          dynamicFeeRecipientsStore, "", Opt.none(Eth1Address),
+          defaultGasLimit))
 
+    let genesisBlock = get_initial_beacon_block(state[].hezeData)
     template izarState: untyped = state[].izarData
+
+  test "Engine blocks and their envelopes are valid":
+    let
+      node = initNode(state[], genesisBlock)
+      dag = node.dag
 
     proc propose(
         execution_requests, parent_execution_requests: izar.ExecutionRequests,
@@ -459,7 +486,7 @@ suite "Izar block production":
         state[], state[].slot, 0.CommitteeIndex, cache)[0].uint64
       data = makeAttestationData(
         state[], state[].slot, 0.CommitteeIndex, state[].latest_block_root)
-    attestationPool[].addAttestation(
+    node.attestationPool[].addAttestation(
       izar.SingleAttestation(
         attester_index: voter,
         data: data,
@@ -489,3 +516,47 @@ suite "Izar block production":
     check:
       child.parent_root == hash_tree_root(blck)
       child.body.parent_execution_requests == requests
+
+  asyncTest "Payload preparation for the next proposer":
+    const prepared = Eth1Address.fromHex(
+      "0x00000000000000000000000000000000000000aa")
+    check process_slots(
+      cfg, state[], izarEpoch.start_slot, cache, info, {}).isOk
+    for i in 0'u64 ..< numValidators:
+      assign(
+        izarState.data.validators.mitem(i).execution_address,
+        Eth1Address.fromHex("0x" & toHex(i + 1, 40)))
+    assign(izarState.root, hash_tree_root(izarState.data))
+
+    let
+      node = initNode(state[], genesisBlock)
+      dag = node.dag
+      slot = state[].slot + 1
+      proposer = dag.getProposerIndex(dag.head, slot).expect("proposer")
+      validator = izarState.data.validators.item(proposer)
+      deadline = sleepAsync(chronos.seconds(10))
+    check:
+      node.consensusManager[].getFeeRecipient(
+        validator.pubkey, Opt.some(proposer), slot.epoch) ==
+          validator.execution_address
+      node.consensusManager[].getGasLimit(validator.pubkey) == defaultGasLimit
+
+    dag.head.markExecutionValid(true)
+    check node.dynamicFeeRecipientsStore[].addMapping(
+      proposer, prepared, slot.epoch)
+    var attributes: seq[RestPayloadAttributes]
+    dag.setPayloadAttributesCb(proc(data: EventPayloadAttributesObject) =
+      attributes.add data.data.payload_attributes)
+    await node.consensusManager.prepareNextSlot(
+      slot, Opt.none(ProposerPreferences), deadline)
+    await deadline.cancelAndWait()
+    check:
+      attributes.len == 1
+      attributes[0].suggested_fee_recipient == prepared
+      attributes[0].target_gas_limit == defaultGasLimit
+
+    let res = await node.makeBlockAndMaybeEnvelopeForHeadAndSlot(
+      ConsensusFork.Izar, proposer, get_vrf_proof(proposer, slot),
+      static(default(GraffitiBytes)), dag.head, slot,
+      static(default(gloas_mev.BuilderConfig)))
+    check res.error == "Engine payload is not available"

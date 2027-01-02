@@ -1759,7 +1759,7 @@ func has_execution_withdrawal_credential*(validator: Validator): bool =
 func has_execution_withdrawal_credential*(validator: izar.Validator): bool =
   not validator.execution_address.isZeroMemory
 
-func execution_address(validator: Validator): ExecutionAddress =
+func execution_address*(validator: Validator): ExecutionAddress =
   var address {.noinit.}: ExecutionAddress
   assign(
     distinctBase(address),
