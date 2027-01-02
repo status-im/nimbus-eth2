@@ -752,6 +752,10 @@ AllTests-mainnet
 + Invalid Authorization Token [Beacon Node] [Preset: mainnet]                                OK
 + Missing Authorization header [Beacon Node] [Preset: mainnet]                               OK
 ```
+## Izar block production
+```diff
++ Engine blocks and their envelopes are valid                                                OK
+```
 ## Izar execution requests
 ```diff
 + All request types                                                                          OK
