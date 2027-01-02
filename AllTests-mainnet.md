@@ -1318,6 +1318,7 @@ AllTests-mainnet
 + An empty pool is safe to prune                                                             OK
 + An empty pool is safe to prune 2                                                           OK
 + An empty pool is safe to use                                                               OK
++ Contributions for a missed slot are not covered by an earlier slot                         OK
 + Missed slots across fork transition                                                        OK
 + Missed slots across sync committee period boundary                                         OK
 + Votes that cancel out are skipped                                                          OK

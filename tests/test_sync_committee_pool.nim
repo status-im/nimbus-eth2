@@ -271,12 +271,12 @@ suite "Sync committee pool":
         contribution.signature == sig.toValidatorSig
 
       check:
-        not pool.covers(contribution, bid1)
+        not pool.covers(contribution)
 
       pool.addContribution(outContribution, bid1, sig)
       check:
         pool.isSeen(outContribution.message)
-        pool.covers(contribution, bid1)
+        pool.covers(contribution)
 
       # Adding a contribution with fewer votes (the best one should be kept)
       contribution.aggregation_bits.clearBit 10
@@ -303,11 +303,11 @@ suite "Sync committee pool":
         contribution.signature == sig3.toValidatorSig
 
       check:
-        not pool.covers(contribution, bid1)
+        not pool.covers(contribution)
       pool.addContribution(outContribution, bid1, sig3)
       check:
         pool.isSeen(outContribution.message)
-        pool.covers(contribution, bid1)
+        pool.covers(contribution)
 
     block:
       # Checking another committee with a signle participant
@@ -330,12 +330,12 @@ suite "Sync committee pool":
         contribution.signature == sig4.toValidatorSig
 
       check:
-        not pool.covers(contribution, bid2)
+        not pool.covers(contribution)
       pool.addContribution(outContribution, bid2, sig4)
 
       check:
         pool.isSeen(outContribution.message)
-        pool.covers(contribution, bid2)
+        pool.covers(contribution)
 
     block:
       # Checking a block root nobody voted for
@@ -404,3 +404,44 @@ suite "Sync committee pool":
       check:
         aggregate.sync_committee_bits.isZeros
         aggregate.sync_committee_signature == ValidatorSig.infinity
+
+  test "Contributions for a missed slot are not covered by an earlier slot":
+    let
+      bid = BlockId(slot: Slot(100), root: eth2digest(@[1.byte]))
+      sig = get_sync_committee_message_signature(
+        altairFork(cfg), eth2digest(@[5.byte, 6, 7]), bid.slot, bid.root,
+        MockPrivKeys[1.ValidatorIndex])
+
+    var first: SignedContributionAndProof
+    first.message.contribution.slot = bid.slot
+    first.message.contribution.beacon_block_root = bid.root
+    first.message.contribution.aggregation_bits.setBit 1
+    first.message.contribution.aggregation_bits.setBit 2
+    first.message.contribution.signature = sig.toValidatorSig
+
+    # No block is produced in the next slot, so the same block root is signed
+    var second = first
+    second.message.aggregator_index = 1
+    second.message.contribution.slot = bid.slot + 1
+
+    var subset = second
+    subset.message.aggregator_index = 2
+    subset.message.contribution.aggregation_bits.clearBit 2
+
+    pool.addContribution(first, bid, sig)
+    check:
+      pool.covers(first.message.contribution)
+      not pool.covers(second.message.contribution)
+
+    pool.addContribution(second, bid, sig)
+    check:
+      pool.covers(second.message.contribution)
+      pool.covers(subset.message.contribution)
+
+    # The other subcommittees remain unaffected
+    var other = second
+    other.message.contribution.subcommittee_index = 1
+    check not pool.covers(other.message.contribution)
+
+    pool.pruneData(bid.slot + 1)
+    check not pool.covers(second.message.contribution)
