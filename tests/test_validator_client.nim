@@ -14,8 +14,9 @@ import chronos/apps/http/httpserver
 import chronos/unittest2/asynctests
 import ../beacon_chain/spec/eth2_apis/eth2_rest_serialization,
        ../beacon_chain/validator_client/[api, common, scoring, fallback_service,
-                                         duties_service]
+                                         duties_service, selection_proofs]
 import ../beacon_chain/validators/validator_pool
+from ./testblockutil import MockPrivKeys, `[]`
 
 const
   HostNames = [
@@ -1550,3 +1551,73 @@ suite "Validator Client test suite":
          (duties.getOrDefault(epoch).dependentRoot != newRoot):
         inc(stale)
     check stale == 0
+
+  asyncTest "fillSyncCommitteeSelectionProofs() follows the next period's " &
+            "positions at the last slot of a period":
+    # Sync committee messages and contributions for slot `S` are made by the
+    # committee of slot `S + 1`, so at the last slot of a period the selection
+    # proofs must follow the positions of the next period.
+    let
+      vconf = ValidatorClientConf.load(
+        cmdLine = mapIt(["--beacon-node=http://127.0.0.1"], it))
+      pool = (ref ValidatorPool)()
+      vc = ValidatorClientRef(
+        config: vconf, attachedValidators: pool, forks: @[default(Fork)],
+        timeParams: defaultRuntimeConfig.timeParams)
+      period = SyncCommitteePeriod(1)
+      lastSlot = (period + 1).start_epoch().start_slot() - 1
+      # Both positions are in the same subcommittee, so the selection proof
+      # is the same and only the position used for the lookup changes.
+      oldPosition = IndexInSyncCommittee(SYNC_SUBCOMMITTEE_SIZE + 1)
+      newPosition = IndexInSyncCommittee(SYNC_SUBCOMMITTEE_SIZE + 4)
+      joinPosition = IndexInSyncCommittee(2 * SYNC_SUBCOMMITTEE_SIZE)
+
+    proc addValidator(index: uint64): ValidatorPubKey =
+      let
+        privateKey = MockPrivKeys[index]
+        pubkey = privateKey.toPubKey().toPubKey()
+        validator = AttachedValidator(
+          kind: ValidatorKind.Local,
+          data: KeystoreData(
+            kind: KeystoreKind.Local, pubkey: pubkey, privateKey: privateKey))
+      pool[].validators[pubkey] = validator
+      pool[].setValidatorIndex(validator, ValidatorIndex(index))
+      pubkey
+
+    proc addDuty(pubkey: ValidatorPubKey, index: uint64,
+                 period: SyncCommitteePeriod, position: IndexInSyncCommittee) =
+      vc.syncCommitteeDuties.mgetOrPut(pubkey, default(SyncPeriodDuties)).
+        duties[period] = SyncCommitteeDuty(
+          pubkey: pubkey, validator_index: ValidatorIndex(index),
+          validator_sync_committee_indices: @[position])
+
+    let
+      moving = addValidator(0)
+      joining = addValidator(1)
+
+    addDuty(moving, 0, period, oldPosition)
+    addDuty(moving, 0, period + 1, newPosition)
+    addDuty(joining, 1, period + 1, joinPosition)
+
+    discard await vc.fillSyncCommitteeSelectionProofs(
+      lastSlot.epoch().start_slot(), lastSlot)
+
+    let expected = get_sync_committee_selection_proof(
+      default(Fork), vc.beaconGenesis.genesis_validators_root, lastSlot,
+      getSubcommitteeIndex(newPosition), MockPrivKeys[0]).toValidatorSig()
+
+    check:
+      # Up to the last slot, the current period's positions are used.
+      vc.getSyncCommitteeSelectionProof(
+        moving, lastSlot - 1, oldPosition).isSome()
+      vc.getSyncCommitteeSelectionProof(
+        moving, lastSlot - 1, newPosition).isNone()
+      vc.getSyncCommitteeSelectionProof(
+        joining, lastSlot - 1, joinPosition).isNone()
+      # At the last slot, the next period's positions are used.
+      vc.getSyncCommitteeSelectionProof(
+        moving, lastSlot, oldPosition).isNone()
+      vc.getSyncCommitteeSelectionProof(
+        moving, lastSlot, newPosition) == Opt.some(expected)
+      vc.getSyncCommitteeSelectionProof(
+        joining, lastSlot, joinPosition).isSome()
